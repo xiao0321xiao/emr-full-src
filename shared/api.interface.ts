@@ -218,3 +218,39 @@ export interface UserAssessmentsResponse {
   pageSize: number;
 }
 
+export interface AdminDashboardStats {
+  totalUsers: number;
+  todayNewUsers: number;
+  totalAssessments: number;
+  todayAssessments: number;
+  anonymousAssessments: number;
+}
+
+export interface AdminDashboardTrendItem {
+  date: string;
+  count: number;
+}
+
+export interface AdminDashboardScaleRankItem {
+  scaleKey: string;
+  scaleName: string;
+  count: number;
+}
+
+export interface AdminDashboardRecentItem {
+  id: string;
+  scaleKey: string;
+  scaleName: string;
+  userName: string;
+  isAnonymous: boolean;
+  resultLevel: string;
+  createdAt: string;
+}
+
+export interface AdminDashboardResponse {
+  stats: AdminDashboardStats;
+  trend: AdminDashboardTrendItem[];
+  scaleRank: AdminDashboardScaleRankItem[];
+  recentAssessments: AdminDashboardRecentItem[];
+}
+

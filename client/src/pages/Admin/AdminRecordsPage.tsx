@@ -19,6 +19,7 @@ import {
   Eye,
   ArrowLeft,
   Megaphone,
+  BarChart3,
 } from 'lucide-react';
 
 const PAGE_SIZE = 20;
@@ -196,6 +197,13 @@ const AdminRecordsPage: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => navigate('/admin/dashboard')}
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span className="hidden md:inline">数据看板</span>
+            </button>
             <button
               onClick={() => navigate('/admin/announcements')}
               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"

@@ -15,7 +15,7 @@ const AdminLoginPage: React.FC = () => {
 
   useEffect(() => {
     if (isAdmin) {
-      navigate('/admin/records', { replace: true });
+      navigate('/admin/dashboard', { replace: true });
     }
   }, [isAdmin, navigate]);
 
@@ -32,7 +32,7 @@ const AdminLoginPage: React.FC = () => {
     try {
       const result = await adminLogin({ username: username.trim(), password });
       login(result.token, result.username);
-      navigate('/admin/records', { replace: true });
+      navigate('/admin/dashboard', { replace: true });
     } catch (err: unknown) {
       logger.error('管理员登录失败', err);
       const axiosErr = err as { response?: { data?: { error?: { message?: string } } } };
