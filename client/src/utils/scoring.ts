@@ -6,6 +6,7 @@ export interface ScoringResult {
   resultLevel: string;
   resultDiagnosis: string;
   resultSuggestion: string;
+  symptomDescription?: string;
   scl90Extra?: {
     totalAvg: number;
     positiveItems: number;
@@ -73,6 +74,7 @@ export function calculateScore(
     resultLevel: level.level,
     resultDiagnosis: level.diagnosis,
     resultSuggestion: level.suggestion,
+    symptomDescription: level.symptom,
     scl90Extra,
   };
 }

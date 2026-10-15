@@ -39,6 +39,8 @@ export class AssessmentService {
       userName: dto.userName,
       gender: dto.gender,
       age: dto.age,
+      education: dto.education,
+      maritalStatus: dto.maritalStatus,
       isAnonymous: dto.isAnonymous,
       answers: dto.answers as unknown as Record<string, unknown>,
       totalScore: dto.totalScore,
@@ -46,6 +48,7 @@ export class AssessmentService {
       resultLevel: dto.resultLevel,
       resultDiagnosis: dto.resultDiagnosis,
       resultSuggestion: dto.resultSuggestion,
+      symptomDescription: dto.symptomDescription ?? '',
       reliability: dto.reliability !== null
         ? (dto.reliability as unknown as Record<string, unknown>)
         : null,
@@ -90,6 +93,8 @@ export class AssessmentService {
       userName: row.userName,
       gender: row.gender,
       age: row.age,
+      education: row.education,
+      maritalStatus: row.maritalStatus,
       isAnonymous: row.isAnonymous,
       answers: (row.answers ?? []) as number[],
       totalScore: row.totalScore ?? 0,
@@ -97,6 +102,7 @@ export class AssessmentService {
       resultLevel: row.resultLevel ?? '',
       resultDiagnosis: row.resultDiagnosis ?? '',
       resultSuggestion: row.resultSuggestion ?? '',
+      symptomDescription: row.symptomDescription ?? '',
       reliability: (row.reliability ?? null) as ReliabilityResult | null,
       durationMs: row.durationMs ?? 0,
       createdAt: row.createdAt.toISOString(),

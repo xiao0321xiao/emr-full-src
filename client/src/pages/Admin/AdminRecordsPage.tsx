@@ -359,9 +359,11 @@ const AdminRecordsPage: React.FC = () => {
                     <thead>
                       <tr style={{ backgroundColor: '#f7fafc', borderBottom: '1px solid #e2e8f0' }}>
                         <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">姓名</th>
-                        <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">性别</th>
-                        <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">年龄</th>
-                        <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">量表名称</th>
+                         <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">性别</th>
+                         <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">年龄</th>
+                         <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">文化程度</th>
+                         <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">婚姻状况</th>
+                         <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">量表名称</th>
                         <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">总分</th>
                         <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">结果等级</th>
                         <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">测评时间</th>
@@ -380,10 +382,16 @@ const AdminRecordsPage: React.FC = () => {
                           <td className="px-4 py-3 text-center text-gray-600">
                             {record.gender || '-'}
                           </td>
-                          <td className="px-4 py-3 text-center text-gray-600">
-                            {record.age || '-'}
-                          </td>
-                          <td className="px-4 py-3 text-gray-800 font-medium">
+                           <td className="px-4 py-3 text-center text-gray-600">
+                             {record.age || '-'}
+                           </td>
+                           <td className="px-4 py-3 text-center text-gray-600">
+                             {record.education || '-'}
+                           </td>
+                           <td className="px-4 py-3 text-center text-gray-600">
+                             {record.maritalStatus || '-'}
+                           </td>
+                           <td className="px-4 py-3 text-gray-800 font-medium">
                             {record.scaleName}
                           </td>
                           <td className="px-4 py-3 text-center text-gray-700 font-medium">

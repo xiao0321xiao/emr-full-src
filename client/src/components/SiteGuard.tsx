@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { getPublicSettings } from '@client/src/api';
+import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import { AlertTriangle } from 'lucide-react';
 
 interface SiteGuardProps {
@@ -9,10 +10,14 @@ interface SiteGuardProps {
 
 export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { isLoggedIn } = useUserAuth();
   const [checking, setChecking] = useState(true);
   const [siteClosed, setSiteClosed] = useState(false);
+  const [requireLogin, setRequireLogin] = useState(false);
 
   const isAdminPath = location.pathname.startsWith('/admin');
+  const isUserLoginPath = location.pathname.startsWith('/user/login');
 
   useEffect(() => {
     if (isAdminPath) {
@@ -24,6 +29,7 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
       .then((s) => {
         if (cancelled) return;
         setSiteClosed(s.siteOpen === false);
+        setRequireLogin(s.requireLogin === true);
       })
       .catch(() => {
         if (cancelled) return;
@@ -66,6 +72,12 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
         </div>
       </div>
     );
+  }
+
+  if (requireLogin && !isAdminPath && !isUserLoginPath && !isLoggedIn) {
+    const redirectPath = location.pathname + location.search;
+    navigate('/user/login', { replace: true, state: { redirect: redirectPath } });
+    return null;
   }
 
   return <>{children}</>;

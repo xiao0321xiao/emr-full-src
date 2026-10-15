@@ -193,6 +193,8 @@ export const assessments = pgTable("assessments", {
   reliability: jsonb("reliability").default('{}'),
   durationMs: integer("duration_ms").default(0),
   appUserId: uuid("app_user_id"),
+  education: varchar("education", { length: 20 }).notNull(),
+  maritalStatus: varchar("marital_status", { length: 20 }).notNull(),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
