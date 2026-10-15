@@ -22,6 +22,7 @@ import {
   Check,
   BarChart3,
   FileText,
+  ListTodo,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Announcement } from '@shared/api.interface';
@@ -204,6 +205,14 @@ const AdminAnnouncementsPage: React.FC = () => {
             >
               <FileText className="w-4 h-4 mr-1" />
               <span className="hidden md:inline">测评记录</span>
+            </Button>
+            <Button
+              onClick={() => navigate('/admin/tasks')}
+              variant="outline"
+              className="h-9"
+            >
+              <ListTodo className="w-4 h-4 mr-1" />
+              <span className="hidden md:inline">测评任务</span>
             </Button>
             <Button
               onClick={handleOpenCreate}
