@@ -9,10 +9,19 @@ import {
   Query,
   Req,
   Res,
+  HttpCode,
+  HttpStatus,
   UnauthorizedException,
+  BadRequestException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AdminService } from './admin.service';
+import {
+  IsString,
+  IsNotEmpty,
+  MaxLength,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import type {
   AdminListAssessmentsResponse,
   AdminListUsersResponse,
@@ -27,13 +36,29 @@ import type {
   Announcement,
 } from '@shared/api.interface';
 
+class LoginDto {
+  @IsString()
+  @IsNotEmpty({ message: '用户名不能为空' })
+  @MaxLength(50)
+  username!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '密码不能为空' })
+  @MaxLength(100)
+  password!: string
+}
+
 @Controller('api/admin')
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
   @Post('login')
-  async login(@Body() dto: AdminLoginRequest): Promise<AdminLoginResponse> {
-    return this.adminService.login(dto.username, dto.password);
+  @HttpCode(HttpStatus.OK)
+  async login(@Body() dto: LoginDto): Promise<AdminLoginResponse> {
+    if (!dto.username || !dto.password) {
+      throw new BadRequestException('用户名和密码不能为空');
+    }
+    return this.adminService.login(dto.username.trim(), dto.password);
   }
 
   @Get('assessments')

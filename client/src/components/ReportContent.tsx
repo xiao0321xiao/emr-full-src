@@ -135,7 +135,17 @@ const getOverallMaxScore = (scale: ScaleConfig): number => {
   if (scale.scoreRule.maxScore !== undefined) return scale.scoreRule.maxScore;
   const optionCount = typeof scale.optionType === 'number' ? scale.optionType : 0;
   const qCount = scale.questions?.length ?? 0;
-  return qCount * Math.max(optionCount - 1, 1);
+  // 金赛等"单题索引即总分"量表：满分 = 选项数 - 1（索引最大值）
+  // 判断依据：levels 最高级别的 max 远小于题目数 × 选项最大值
+  const derivedMax = qCount * Math.max(optionCount - 1, 1);
+  const levels = scale.scoreRule.levels ?? [];
+  if (levels.length > 0) {
+    const levelMax = Math.max(...levels.map((l) => l.max ?? 0));
+    if (levelMax > 0 && levelMax < derivedMax * 0.5) {
+      return levelMax;
+    }
+  }
+  return derivedMax;
 };
 
 const getScoreGradientLevels = (scale: ScaleConfig): Array<{ min: number; max: number; label: string; color: string }> => {
@@ -144,7 +154,7 @@ const getScoreGradientLevels = (scale: ScaleConfig): Array<{ min: number; max: n
     min: l.min ?? 0,
     max: l.max ?? 100,
     label: l.level,
-    color: getLevelColor(l.level),
+    color: l.color || getLevelColor(l.level),
   }));
 };
 
@@ -154,13 +164,40 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
   // 标准分计算
   const standardScore = computeStandardScore(record.totalScore, scale.scoreRule.toStandard);
 
-  // 维度列表（按 scale.factors 顺序）
-  const factorEntries = scale.factors ? Object.entries(scale.factors) : [];
+  // 维度列表（按 scale.factors 顺序），仅保留有 index 且能实际计分的因子
+  const factorEntries = scale.factors
+    ? Object.entries(scale.factors).filter(([, f]: [string, ScaleFactor]) =>
+        Array.isArray(f.index) && f.index.length > 0
+      )
+    : [];
+
+  // 已有因子分数据（后端/前端已算出）——不论配置里有没有 index
+  const computedFactorNames = Object.keys(record.factorScores || {}).filter(
+    (k: string) => (record.factorScores[k] ?? 0) !== 0 || scale.factors?.[k]?.norm !== undefined
+  );
+
+  // 展示用的因子列表：优先用 factorEntries 的顺序，补充 record.factorScores 里已有的
+  const displayFactorEntries: Array<[string, ScaleFactor | null]> = [];
+  const seen = new Set<string>();
+  for (const [name, f] of factorEntries) {
+    displayFactorEntries.push([name, f]);
+    seen.add(name);
+  }
+  for (const name of computedFactorNames) {
+    if (!seen.has(name)) {
+      displayFactorEntries.push([name, scale.factors?.[name] ?? null]);
+      seen.add(name);
+    }
+  }
+
+  // 是否展示维度分析表+图：至少有 2 个有分的维度
+  const hasValidFactors = displayFactorEntries.length >= 2;
 
   // 单因子/小题量量表：是否展示条目得分分布
   const showItemDistribution = scale.questions && scale.questions.length > 0
-    && scale.questions.length <= 15
-    && record.answers && record.answers.length > 0;
+    && scale.questions.length <= 20
+    && record.answers && record.answers.length > 0
+    && !hasValidFactors;
 
   // SCL-90 专用：在前端计算额外汇总指标（0-based 计分，≥2 为阳性）
   const scl90Summary = useMemo(() => {
@@ -180,35 +217,34 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
 
   // 维度得分柱状图配置（仅通用报告）
   const chartOption = useMemo<EChartsOption | null>(() => {
-    if (factorEntries.length === 0) return null;
+    if (!hasValidFactors) return null;
 
     const factorCutOff = scale.scoreRule.factorCutOff;
     const optionCount = typeof scale.optionType === 'number' ? scale.optionType : 0;
-    const hasNorm = factorEntries.some(([, f]: [string, ScaleFactor]) => f.norm !== undefined);
+    const hasNorm = displayFactorEntries.some(([, f]) => f?.norm !== undefined);
 
-    // 计算每个因子的严重程度颜色
+    // 计算每个因子的严重程度颜色（统一四档：正常绿/轻度黄/中度橙/重度红）
     const getSeverityColor = (name: string, score: number): string => {
       const factor = scale.factors?.[name];
       const count = factor?.count ?? 1;
 
       if (factorCutOff !== undefined && factorCutOff > 0) {
-        // 按 cutoff 分档（以 cutoff 为轻度阈值，cutoff*1.5 中度，cutoff*2 重度）
-        if (score < factorCutOff) return '#38a169'; // 正常/轻度及以下-绿
-        if (score < factorCutOff * 1.5) return '#e0a020'; // 轻度/中度-黄
-        if (score < factorCutOff * 2) return '#dd6b20'; // 中度偏重-橙
-        return '#c53030'; // 重度-红
+        if (score < factorCutOff) return '#28a745'; // 正常-绿
+        if (score < factorCutOff * 1.5) return '#ffc107'; // 轻度-黄
+        if (score < factorCutOff * 2) return '#fd7e14'; // 中度-橙
+        return '#dc3545'; // 重度-红
       }
 
-      // 按百分比简单分档：因子满分 = 题目数 * (选项数 - 1)
       const maxScore = count * Math.max(optionCount - 1, 1);
       const ratio = maxScore > 0 ? score / maxScore : 0;
-      if (ratio <= 0.33) return '#38a169';
-      if (ratio <= 0.66) return '#e0a020';
-      return '#c53030';
+      if (ratio <= 0.33) return '#28a745'; // 正常-绿
+      if (ratio <= 0.66) return '#ffc107'; // 轻度-黄
+      if (ratio <= 0.85) return '#fd7e14'; // 中度-橙
+      return '#dc3545'; // 重度-红
     };
 
-    const categories = factorEntries.map(([name]: [string, ScaleFactor]) => name);
-    const data = factorEntries.map(([name]: [string, ScaleFactor]) => {
+    const categories = displayFactorEntries.map(([name]) => name);
+    const data = displayFactorEntries.map(([name]) => {
       const score = record.factorScores[name] ?? 0;
       return score;
     });
@@ -230,34 +266,52 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       data: [{ xAxis: factorCutOff }],
     } : undefined;
 
-    // 如果使用均分（有 norm），x 轴最大设为 5（SCL-90 等 5 级量表），否则自适应
-    const xMax = hasNorm ? 5 : undefined;
+    // 计算 x 轴最大值：每个因子的实际满分（factor.count * (optionType-1)），取最大值
+    const optionCountNum = typeof scale.optionType === 'number' ? scale.optionType : 2;
+    const factorMaxScores: number[] = displayFactorEntries.map(([, f]) => {
+      const count = f?.count ?? 1;
+      return count * Math.max(optionCountNum - 1, 1);
+    });
+    const maxFactorMax = Math.max(...factorMaxScores, 1);
+    const xAxisDataMax = Math.max(maxFactorMax, ...data, 1);
+
+    // 计算整数刻度间隔
+    let xInterval: number;
+    if (xAxisDataMax <= 5) {
+      xInterval = 1;
+    } else if (xAxisDataMax <= 10) {
+      xInterval = 2;
+    } else if (xAxisDataMax <= 30) {
+      xInterval = 5;
+    } else if (xAxisDataMax <= 60) {
+      xInterval = 10;
+    } else {
+      xInterval = Math.ceil(xAxisDataMax / 6);
+    }
+    const xMax = Math.ceil(xAxisDataMax / xInterval) * xInterval;
+    const rawInterval = xInterval;
 
     return {
       backgroundColor: 'transparent',
       animation: false,
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' },
-        formatter: (params: CallbackDataParams | CallbackDataParams[]) => {
-          const p = Array.isArray(params) ? params[0] : params;
-          const val = p.value as number;
-          const valStr = Number.isInteger(val) ? val : val.toFixed(2);
-          return `${p.name}<br/>得分：${valStr}`;
-        },
-      },
+      tooltip: { show: false },
       grid: {
         left: '3%',
-        right: '12%',
-        top: '5%',
-        bottom: '5%',
+        right: '8%',
+        top: 20,
+        bottom: 28,
         containLabel: true,
       },
       xAxis: {
         type: 'value',
+        min: 0,
         max: xMax,
-        axisLabel: { fontSize: 11 },
-        axisLine: { lineStyle: { color: '#999' } },
+        interval: rawInterval,
+        axisLabel: {
+          fontSize: 11,
+          formatter: (val: number) => String(Math.round(val)),
+        },
+        axisLine: { lineStyle: { color: '#bbb' } },
         splitLine: { lineStyle: { color: '#eee' } },
       },
       yAxis: {
@@ -294,98 +348,115 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         },
       ],
     };
-  }, [factorEntries, record.factorScores, scale.factors, scale.optionType, scale.scoreRule.factorCutOff]);
+  }, [hasValidFactors, displayFactorEntries, record.factorScores, scale.factors, scale.optionType, scale.scoreRule.factorCutOff]);
 
-  // 总分刻度（得分梯度图）配置
+  const getGaugeDisplayScore = (s: ScaleConfig, total: number): number => {
+    if (standardScore !== null && s.scoreRule.toStandard) {
+      return Math.round(standardScore * 10) / 10;
+    }
+    return total;
+  };
+
+  // 总分刻度（得分梯度图）配置 — 标准 180° 上半圆速度表
   const scoreGaugeOption = useMemo<EChartsOption | null>(() => {
     const maxScore = getOverallMaxScore(scale);
     if (maxScore <= 0) return null;
 
-    const score = record.totalScore;
+    const rawScore = record.totalScore;
+    const score = getGaugeDisplayScore(scale, rawScore);
     const gradientLevels = getScoreGradientLevels(scale);
-    const displayMax = Math.max(maxScore, gradientLevels.length > 0 ? gradientLevels[gradientLevels.length - 1].max : 0);
 
-    // 构造分段视觉映射
-    const pieces = gradientLevels.map((l) => ({
-      gte: l.min,
-      lt: l.max + (l === gradientLevels[gradientLevels.length - 1] ? 1 : 0),
-      color: l.color,
-    }));
+    // 计算整洁的整数刻度间隔（基于量表真实满分）
+    // 控制总刻度数在 4-6 档，避免标签重叠
+    const targetSplits = maxScore <= 10 ? maxScore : (maxScore <= 30 ? 5 : 6);
+    let tickInterval = Math.ceil(maxScore / targetSplits);
+    // 向上取整到 1/2/5/10 等整齐数
+    const magnitude = Math.pow(10, Math.floor(Math.log10(Math.max(tickInterval, 1))));
+    const normalized = tickInterval / magnitude;
+    if (normalized <= 1) tickInterval = 1 * magnitude;
+    else if (normalized <= 2) tickInterval = 2 * magnitude;
+    else if (normalized <= 2.5) tickInterval = 2.5 * magnitude;
+    else if (normalized <= 5) tickInterval = 5 * magnitude;
+    else tickInterval = 10 * magnitude;
+    tickInterval = Math.max(1, Math.round(tickInterval));
+    const finalMax = Math.ceil(maxScore / tickInterval) * tickInterval;
+    const splitNumber = Math.round(finalMax / tickInterval);
+
+    // 分段颜色：严格按 levels 分界值比例划分
+    const axisColors: [number, string][] = gradientLevels.length > 0
+      ? gradientLevels.map((l, idx) => {
+          const levelMax = idx === gradientLevels.length - 1 ? finalMax : Math.min(l.max, finalMax);
+          const levelMin = Math.max(l.min, 0);
+          const span = Math.max(levelMax - levelMin, 0);
+          const ratio = Math.min(Math.max(span / finalMax, 0.001), 1);
+          return [ratio, l.color] as [number, string];
+        })
+      : [[1, '#ddd']];
 
     return {
       backgroundColor: 'transparent',
       animation: false,
-      tooltip: {
-        formatter: `总分：${score}`,
-      },
+      tooltip: { show: false },
       series: [
         {
           type: 'gauge',
           startAngle: 180,
           endAngle: 0,
           center: ['50%', '70%'],
-          radius: '90%',
+          radius: '85%',
           min: 0,
-          max: displayMax,
-          splitNumber: gradientLevels.length || 4,
+          max: finalMax,
+          splitNumber,
           axisLine: {
             lineStyle: {
-              width: 24,
-              color: gradientLevels.length > 0
-                ? gradientLevels.map((l, idx) => {
-                    const len = (l.max - l.min + (idx === gradientLevels.length - 1 ? 1 : 0)) / displayMax;
-                    return [len, l.color];
-                  })
-                : [[1, '#ddd']],
+              width: 16,
+              color: axisColors,
             },
           },
           pointer: {
             icon: 'triangle',
-            length: '65%',
-            width: 12,
-            offsetCenter: [0, '-10%'],
+            length: '70%',
+            width: 8,
             itemStyle: {
-              color: '#333',
+              color: '#444',
             },
           },
           axisTick: {
-            distance: -24,
-            length: 6,
+            distance: -16,
+            length: 4,
             lineStyle: { color: '#fff', width: 1 },
           },
           splitLine: {
-            distance: -28,
-            length: 12,
+            distance: -18,
+            length: 7,
             lineStyle: { color: '#fff', width: 2 },
           },
           axisLabel: {
             color: '#666',
-            distance: 32,
+            distance: 16,
             fontSize: 11,
+            formatter: (val: number) => String(Math.round(val)),
           },
           detail: {
-            valueAnimation: true,
-            formatter: `{value}分`,
-            fontSize: 22,
+            valueAnimation: false,
+            formatter: () => `${score}分`,
+            fontSize: 28,
             fontWeight: 'bold',
             color: levelColor,
-            offsetCenter: [0, '20%'],
+            offsetCenter: [0, '0%'],
           },
           title: {
-            offsetCenter: [0, '-40%'],
-            fontSize: 13,
-            color: '#666',
+            show: false,
           },
           data: [
             {
               value: score,
-              name: record.resultLevel,
             },
           ],
         },
       ],
     };
-  }, [record.totalScore, record.resultLevel, scale, levelColor]);
+  }, [record.totalScore, record.resultLevel, scale, levelColor, standardScore]);
 
   // 计算每题实际得分（考虑反向计分、1-based/0-based等）
   const computeItemScoresForChart = (): number[] => {
@@ -459,24 +530,18 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       data: [{ yAxis: maxVal / 2 }],
     };
 
+    const yInterval = maxVal <= 3 ? 1 : Math.ceil(maxVal / 5);
+    const yMax = Math.ceil(maxVal / yInterval) * yInterval;
+
     return {
       backgroundColor: 'transparent',
       animation: false,
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' },
-        formatter: (params: CallbackDataParams | CallbackDataParams[]) => {
-          const p = Array.isArray(params) ? params[0] : params;
-          const idx = p.dataIndex as number;
-          const qText = scale.questions?.[idx] ?? '';
-          return `第${idx + 1}题：${qText}<br/>得分：${p.value}`;
-        },
-      },
+      tooltip: { show: false },
       grid: {
-        left: '3%',
-        right: '3%',
-        top: '8%',
-        bottom: '12%',
+        left: 36,
+        right: 24,
+        top: 30,
+        bottom: 48,
         containLabel: true,
       },
       xAxis: {
@@ -484,25 +549,28 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         data: labels,
         name: '题目编号',
         nameLocation: 'middle' as const,
-        nameGap: 22,
+        nameGap: 24,
         nameTextStyle: { fontSize: 11, color: '#666' },
         axisLabel: {
-          fontSize: 10,
-          rotate: qCount > 10 ? 0 : 0,
+          fontSize: 11,
           color: '#666',
-          interval: 0,
+          interval: qCount > 15 ? 'auto' : 0,
         },
-        axisLine: { lineStyle: { color: '#999' } },
+        axisLine: { lineStyle: { color: '#bbb' } },
+        axisTick: { show: false },
       },
       yAxis: {
         type: 'value',
         min: 0,
-        max: maxVal,
-        interval: maxVal <= 3 ? 1 : undefined,
-        name: '得分',
-        nameTextStyle: { fontSize: 11, color: '#666' },
-        axisLabel: { fontSize: 11, color: '#666' },
-        axisLine: { lineStyle: { color: '#999' } },
+        max: yMax,
+        interval: yInterval,
+        name: '',
+        axisLabel: {
+          fontSize: 11,
+          color: '#666',
+          formatter: (val: number) => String(Math.round(val)),
+        },
+        axisLine: { lineStyle: { color: '#bbb' } },
         splitLine: { lineStyle: { color: '#eee' } },
       },
       series: [
@@ -511,21 +579,21 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           data: itemScores.map((v: number) => ({
             value: v,
             itemStyle: {
-              color: v <= maxVal * 0.33 ? '#28a745' : v <= maxVal * 0.66 ? '#e0a020' : '#dc3545',
-              borderRadius: [3, 3, 0, 0] as [number, number, number, number],
+              color: v <= maxVal / 3 ? '#28a745' : v <= (maxVal * 2) / 3 ? '#ffc107' : '#dc3545',
+              borderRadius: [4, 4, 0, 0] as [number, number, number, number],
             },
           })),
-          barWidth: qCount > 12 ? '50%' : '60%',
+          barWidth: qCount > 15 ? '45%' : qCount > 10 ? '55%' : '65%',
           markLine: itemRefLine,
         },
       ],
     };
   }, [showItemDistribution, record.answers, scale]);
 
-  const chartHeight = Math.max(200, factorEntries.length * 32 + 50);
+  const chartHeight = Math.max(200, displayFactorEntries.length * 36 + 60);
 
   // SCL-90 专用：10 因子柱状图高度加大
-  const scl90ChartHeight = factorEntries.length >= 9 ? 340 : chartHeight;
+  const scl90ChartHeight = displayFactorEntries.length >= 9 ? 340 : chartHeight;
 
   const reportStyles: React.CSSProperties = {
     fontFamily: '"SimSun", "宋体", "Microsoft YaHei", sans-serif',
@@ -1030,28 +1098,37 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
 
       {/* 6.5 得分梯度图（所有量表都有） */}
       {scoreGaugeOption && (
-        <>
+        <div className="report-section" style={{ marginBottom: '8px' }}>
           <div style={sectionTitleStyle}>得分梯度</div>
-          <div style={{ margin: '4px 0 12px', textAlign: 'center' }}>
+          <div style={{ margin: '6px 0 4px', textAlign: 'center' }}>
+            <div style={{ fontSize: '15px', fontWeight: 'bold', color: levelColor, marginBottom: '4px' }}>
+              {record.resultLevel}
+            </div>
             <ReactECharts
               option={scoreGaugeOption}
               style={{ height: 220, width: '100%' }}
               opts={{ renderer: 'canvas' }}
             />
-            <div style={{ fontSize: '12px', color: '#666', marginTop: '4px' }}>
-              临床分界值参考：
-              {getScoreGradientLevels(scale).slice(0, 6).map((l, i, arr) => (
-                <span key={l.label} style={{ marginRight: i < arr.length - 1 ? '12px' : 0 }}>
-                  <span style={{ color: l.color, fontWeight: 'bold' }}>●</span> {l.label}（{l.min}-{l.max}分）
-                </span>
-              ))}
+            <div style={{ fontSize: '12px', color: '#666', marginTop: '8px', lineHeight: '2', textAlign: 'left', padding: '0 12px' }}>
+              <span style={{ fontWeight: 'bold' }}>临床分界值参考：</span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px', marginTop: '2px', justifyContent: 'flex-start' }}>
+                {getScoreGradientLevels(scale).map((l) => (
+                  <span
+                    key={l.label}
+                    style={{ display: 'inline-flex', alignItems: 'center', fontSize: '12px', whiteSpace: 'nowrap', minWidth: 'auto' }}
+                  >
+                    <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', backgroundColor: l.color, marginRight: '5px', flexShrink: 0 }} />
+                    {l.label}（{l.min}-{l.max}分）
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* 7. 维度分析：表格 + 柱状图 */}
-      {factorEntries.length > 0 && (
+      {hasValidFactors && (
         <>
           <div style={sectionTitleStyle}>维度分析</div>
           <table
@@ -1139,14 +1216,14 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               </tr>
             </thead>
             <tbody>
-              {factorEntries.map(([name, factor]: [string, ScaleFactor], idx: number) => {
+              {displayFactorEntries.map(([name, factor], idx: number) => {
                 const rawScore = record.factorScores[name] ?? 0;
-                const count = factor.count || 1;
-                const avgScore = factor.norm !== undefined || scale.scoreRule.factorCutOff !== undefined
+                const count = factor?.count || 1;
+                const avgScore = (factor?.norm !== undefined || scale.scoreRule.factorCutOff !== undefined)
                   ? rawScore
                   : rawScore / count;
-                const sd = extractNormSd(factor);
-                const normText = factor.normText || '-';
+                const sd = factor ? extractNormSd(factor) : '';
+                const normText = factor?.normText || '-';
                 const sev = getFactorSeverity(name, rawScore, scale.factors, scale.scoreRule.factorCutOff, scale.optionType);
                 return (
                   <tr key={name}>

@@ -47,6 +47,7 @@ export async function exportImage(
   const originalStyle = element.getAttribute('style') || '';
   const savedScrollX = window.scrollX;
   const savedScrollY = window.scrollY;
+  const canvasReplacements: Array<{ canvas: HTMLCanvasElement; img: HTMLImageElement }> = [];
 
   try {
     // 先将页面滚动到顶部，避免视口偏移导致截图截断
@@ -95,25 +96,81 @@ export async function exportImage(
       requestAnimationFrame(tick);
     });
 
-    // 预生成所有 canvas 的 dataURL，用于 onclone 中替换为 img
+    // 预生成所有 canvas 的 dataURL，并在原 DOM 中临时替换为 img
     // 解决 html2canvas 无法可靠捕获 ECharts canvas 内容的问题
-    const canvasSnapshots: Array<{ selector: string; dataUrl: string; width: number; height: number }> = [];
     const canvases = element.querySelectorAll('canvas');
-    canvases.forEach((cvs: HTMLCanvasElement, idx: number) => {
+    const imgLoadPromises: Array<Promise<void>> = [];
+
+    canvases.forEach((cvs: HTMLCanvasElement) => {
       try {
-        const dataUrl = cvs.toDataURL('image/png');
-        const marker = `__canvas_snapshot_${idx}`;
-        cvs.dataset.canvasSnapshotIdx = String(idx);
-        canvasSnapshots.push({
-          selector: marker,
-          dataUrl,
-          width: cvs.width / (window.devicePixelRatio || 1),
-          height: cvs.height / (window.devicePixelRatio || 1),
-        });
+        const cssWidth = cvs.clientWidth || cvs.offsetWidth;
+        const cssHeight = cvs.clientHeight || cvs.offsetHeight;
+        if (cssWidth <= 0 || cssHeight <= 0) return;
+
+        // 优先尝试 canvas 原生 toDataURL 获取图像数据
+        let dataUrl: string | null = null;
+        try {
+          dataUrl = cvs.toDataURL('image/png');
+        } catch {
+          // 可能因跨域污染失败，尝试 fallback
+          dataUrl = null;
+        }
+
+        // 如果原生 toDataURL 失败，尝试从 ECharts 实例获取（通过 echarts-for-react 的实例）
+        if (!dataUrl || dataUrl === 'data:,') {
+          // fallback：让 html2canvas 自己尝试渲染这个 canvas
+          return;
+        }
+
+        const img = document.createElement('img');
+        img.src = dataUrl;
+        img.style.width = `${cssWidth}px`;
+        img.style.height = `${cssHeight}px`;
+        img.style.display = cvs.style.display || 'block';
+        img.style.position = cvs.style.position || 'relative';
+        img.style.objectFit = 'contain';
+        img.style.verticalAlign = 'top';
+        img.alt = '';
+        img.crossOrigin = 'anonymous';
+
+        // 记录加载 Promise
+        imgLoadPromises.push(
+          new Promise<void>((resolve: () => void) => {
+            if (img.complete) {
+              resolve();
+            } else {
+              img.onload = () => resolve();
+              img.onerror = () => resolve();
+            }
+          })
+        );
+
+        const parent = cvs.parentNode;
+        if (!parent) return;
+        parent.replaceChild(img, cvs);
+        canvasReplacements.push({ canvas: cvs, img });
       } catch {
         // canvas 可能因跨域污染而无法 toDataURL，跳过并保留原样
       }
     });
+
+    // 等待所有替换的 img 加载/解码完成 + 重排
+    if (canvasReplacements.length > 0) {
+      try {
+        await Promise.all(imgLoadPromises);
+      } catch {
+        // 忽略图片加载失败
+      }
+
+      // 等待浏览器完成绘制：300ms + 2 帧 requestAnimationFrame
+      await new Promise<void>((resolve: () => void) => {
+        setTimeout(() => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(resolve);
+          });
+        }, 300);
+      });
+    }
 
     // 使用 offsetHeight/offsetWidth 测量展开后的完整尺寸
     const fullWidth = Math.ceil(element.offsetWidth || element.scrollWidth);
@@ -185,26 +242,9 @@ export async function exportImage(
             clonedEl.style.margin = '0';
           }
           // 隐藏打印时应该隐藏的元素
-          const printHidden = clonedDoc.querySelectorAll('.print\\:hidden');
+          const printHidden = clonedDoc.querySelectorAll('.print\:hidden');
           printHidden.forEach((el: Element) => {
             (el as HTMLElement).style.display = 'none';
-          });
-          // 将 canvas 替换为 img（使用预生成的 dataURL），确保 ECharts 图表被正确捕获
-          const clonedCanvases = clonedDoc.querySelectorAll('canvas');
-          clonedCanvases.forEach((cvs: HTMLCanvasElement, idx: number) => {
-            const snapshot = canvasSnapshots[idx];
-            if (!snapshot) return;
-            const img = clonedDoc.createElement('img');
-            img.src = snapshot.dataUrl;
-            img.style.width = `${cvs.clientWidth || snapshot.width}px`;
-            img.style.height = `${cvs.clientHeight || snapshot.height}px`;
-            img.style.display = 'block';
-            img.style.maxWidth = '100%';
-            // 复制位置相关样式
-            const parent = cvs.parentNode;
-            if (parent) {
-              parent.replaceChild(img, cvs);
-            }
           });
         },
       });
@@ -229,6 +269,17 @@ export async function exportImage(
     const msg = err instanceof Error ? err.message : '导出图片失败，请稍后重试';
     throw new Error(msg);
   } finally {
+    // 恢复 canvas 元素（先恢复，再恢复样式，避免顺序问题）
+    for (const { canvas, img } of canvasReplacements) {
+      try {
+        const parent = img.parentNode;
+        if (parent) {
+          parent.replaceChild(canvas, img);
+        }
+      } catch {
+        // 忽略恢复失败
+      }
+    }
     // 恢复元素原始样式
     element.setAttribute('style', originalStyle);
     // 恢复滚动位置
@@ -705,7 +756,6 @@ let docxCache: any = null;
 async function loadDocx(): Promise<any> {
   if (docxCache) return docxCache;
   try {
-    // @ts-ignore - 可能未安装
     const mod = await import(/* @vite-ignore */ 'docx');
     docxCache = mod;
     return docxCache;
@@ -719,7 +769,6 @@ let fileSaverCache: any = null;
 async function loadFileSaver(): Promise<any> {
   if (fileSaverCache) return fileSaverCache;
   try {
-    // @ts-ignore - 可能未安装
     const mod = await import(/* @vite-ignore */ 'file-saver');
     fileSaverCache = mod;
     return fileSaverCache;
