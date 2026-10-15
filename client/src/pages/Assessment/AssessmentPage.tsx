@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Home, Loader2 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -44,6 +44,10 @@ export const AssessmentPage: React.FC = () => {
   const [settings, setSettings] = useState<PublicSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [profileLoaded, setProfileLoaded] = useState(false);
+  const userInfoRef = useRef(userInfo);
+  useEffect(() => {
+    userInfoRef.current = userInfo;
+  }, [userInfo]);
 
   // 加载用户资料（登录用户自动填充）
   useEffect(() => {
@@ -134,11 +138,12 @@ export const AssessmentPage: React.FC = () => {
       setSubmitError(null);
 
       try {
+        const currentUserInfo = userInfoRef.current;
         // 计分
-        const scoringResult = calculateScore(scale, finalAnswers, userInfo.gender);
+        const scoringResult = calculateScore(scale, finalAnswers, currentUserInfo.gender);
 
         // 可靠性评估（未开启时传 null）
-        const reliability = userInfo.enableReliability
+        const reliability = currentUserInfo.enableReliability
           ? evaluateReliability(finalAnswers, timestamps)
           : null;
 
@@ -154,12 +159,12 @@ export const AssessmentPage: React.FC = () => {
           {
             scaleKey: scale.key,
             scaleName: scale.name,
-            userName: userInfo.isAnonymous ? '匿名' : userInfo.userName || '匿名',
-            gender: userInfo.gender,
-            age: userInfo.age,
-            education: userInfo.education,
-            maritalStatus: userInfo.maritalStatus,
-            isAnonymous: userInfo.isAnonymous,
+            userName: currentUserInfo.isAnonymous ? '匿名' : currentUserInfo.userName || '匿名',
+            gender: currentUserInfo.gender,
+            age: currentUserInfo.age,
+            education: currentUserInfo.education,
+            maritalStatus: currentUserInfo.maritalStatus,
+            isAnonymous: currentUserInfo.isAnonymous,
             answers: finalAnswers,
             totalScore: scoringResult.totalScore,
             factorScores: scoringResult.factorScores,
@@ -181,7 +186,7 @@ export const AssessmentPage: React.FC = () => {
         setPhase('quiz');
       }
     },
-    [scale, userInfo, navigate],
+    [scale, navigate],
   );
 
   const handleBackHome = useCallback(() => {
