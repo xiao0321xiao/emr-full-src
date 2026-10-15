@@ -753,34 +753,10 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     }
 
     const qCount = scale.questions.length;
-    const getShortLabel = (text: string, n: number): string => {
-      const trimmed = text.replace(/[。？！，、；：.?!,;:]+$/g, '');
-      if (trimmed.length <= n) return trimmed;
-      return trimmed.slice(0, n) + '...';
-    };
-
-    let labels: string[];
-    let xAxisRotate: number;
-    let gridBottom: number;
-    let xAxisName: string;
-    if (qCount <= 10) {
-      labels = scale.questions.map((q: string) => getShortLabel(q, 6));
-      xAxisRotate = 0;
-      gridBottom = 48;
-      xAxisName = '题目';
-    } else if (qCount <= 20) {
-      labels = scale.questions.map((q: string) => getShortLabel(q, 4));
-      xAxisRotate = 45;
-      gridBottom = 72;
-      xAxisName = '题目';
-    } else {
-      labels = scale.questions.map((_, idx: number) => `${idx + 1}`);
-      xAxisRotate = 0;
-      gridBottom = 48;
-      xAxisName = '题目编号';
-    }
-
+    const labels = scale.questions.map((_, idx: number) => `${idx + 1}`);
     const questions = scale.questions;
+    const gridBottom = 40;
+    const xAxisName = '题目编号';
 
     // 临床分界参考线（单题层面一般用均分来判断，这里画 maxVal 的 1/2 作为参考）
     const itemRefLine = {
@@ -818,22 +794,22 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         bottom: gridBottom,
         containLabel: true,
       },
-      xAxis: {
-        type: 'category',
-        data: labels,
-        name: xAxisName,
-        nameLocation: 'middle' as const,
-        nameGap: 24,
-        nameTextStyle: { fontSize: 11, color: '#666' },
-        axisLabel: {
-          fontSize: 11,
-          color: '#666',
-          interval: qCount > 15 && qCount <= 20 ? 0 : qCount > 20 ? 'auto' : 0,
-          rotate: xAxisRotate,
+        xAxis: {
+          type: 'category',
+          data: labels,
+          name: xAxisName,
+          nameLocation: 'middle' as const,
+          nameGap: 20,
+          nameTextStyle: { fontSize: 11, color: '#666' },
+          axisLabel: {
+            fontSize: 11,
+            color: '#666',
+            interval: 0,
+            rotate: 0,
+          },
+          axisLine: { lineStyle: { color: '#bbb' } },
+          axisTick: { alignWithLabel: true },
         },
-        axisLine: { lineStyle: { color: '#bbb' } },
-        axisTick: { show: false },
-      },
       yAxis: {
         type: 'value',
         min: 0,
@@ -863,7 +839,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               borderRadius: [4, 4, 0, 0] as [number, number, number, number],
             },
           })),
-          barWidth: qCount > 15 ? '45%' : qCount > 10 ? '55%' : '65%',
+          barWidth: qCount > 15 ? '50%' : qCount > 10 ? '60%' : '70%',
           markLine: itemRefLine,
         },
       ],
@@ -1837,12 +1813,14 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {scoreGaugeOption && !epqData && (
         <div className="report-section" style={{ marginBottom: '8px' }}>
           <div style={{ ...sectionTitleStyle, textAlign: 'center' }}>得分梯度</div>
-          <div style={{ margin: '6px auto 4px', textAlign: 'center', maxWidth: '420px' }}>
-            <ReactECharts
-              option={scoreGaugeOption}
-              style={{ height: 280, width: '100%' }}
-              opts={{ renderer: 'canvas' }}
-            />
+          <div style={{ margin: '6px auto 4px', textAlign: 'center' }}>
+            <div style={{ maxWidth: '360px', margin: '0 auto', aspectRatio: '2 / 1.3', width: '100%' }}>
+              <ReactECharts
+                option={scoreGaugeOption}
+                style={{ height: '100%', width: '100%' }}
+                opts={{ renderer: 'canvas' }}
+              />
+            </div>
             <div
               style={{
                 fontSize: '16px',

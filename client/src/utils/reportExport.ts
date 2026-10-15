@@ -84,14 +84,18 @@ export async function exportImage(
     }
 
     // 临时调整元素样式，强制展开完整尺寸，避免被 overflow 父容器截断
-    // 固定宽度 720px 确保移动端也能导出完整宽度的报告
+    // 固定宽度与报告一致（A4 210mm ≈ 794px @ 96dpi），确保导出内容完整不裁切
     element.style.position = 'relative';
-    element.style.width = '720px';
+    element.style.width = '794px';
     element.style.height = 'auto';
+    element.style.maxWidth = 'none';
     element.style.maxHeight = 'none';
     element.style.overflow = 'visible';
     element.style.transform = 'none';
     element.style.boxShadow = 'none';
+    element.style.margin = '0 auto';
+    element.style.left = 'auto';
+    element.style.right = 'auto';
 
     // 等待多帧 + 延迟，确保 ECharts 图表渲染完成 + 样式重排
     await new Promise<void>((resolve: () => void) => {
@@ -244,6 +248,7 @@ export async function exportImage(
             clonedEl.style.top = '0';
             clonedEl.style.left = '0';
             clonedEl.style.width = `${fullWidth}px`;
+            clonedEl.style.maxWidth = `${fullWidth}px`;
             clonedEl.style.height = 'auto';
             clonedEl.style.minHeight = `${fullHeight}px`;
             clonedEl.style.maxHeight = 'none';
