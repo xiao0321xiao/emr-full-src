@@ -2,13 +2,22 @@ import {
   Inject,
   Injectable,
   Logger,
+  BadRequestException,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, count, isNull, gte, lt, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
-import { assessments, adminSessions, appSettings, appUsers, announcements } from '@server/database/schema';
+import {
+  assessments,
+  adminSessions,
+  appSettings,
+  appUsers,
+  announcements,
+  assessmentTasks,
+  assessmentTaskRecords,
+} from '@server/database/schema';
 import type {
   AdminListAssessmentsResponse,
   AdminListUsersResponse,
@@ -26,6 +35,11 @@ import type {
   AdminDashboardTrendItem,
   AdminDashboardScaleRankItem,
   AdminDashboardRecentItem,
+  AssessmentTask,
+  AssessmentTaskListResponse,
+  CreateAssessmentTaskRequest,
+  UpdateAssessmentTaskRequest,
+  TaskResultItem,
 } from '@shared/api.interface';
 
 const ADMIN_USERNAME = 'XYH';
@@ -552,5 +566,212 @@ export class AdminService {
     }));
 
     return { stats, trend, scaleRank, recentAssessments };
+  }
+
+  // ===== Assessment Tasks =====
+
+  async listTasks(page: number, pageSize: number): Promise<AssessmentTaskListResponse> {
+    const offset = (page - 1) * pageSize;
+
+    const [rows, countResult] = await Promise.all([
+      this.db
+        .select({
+          id: assessmentTasks.id,
+          name: assessmentTasks.name,
+          description: assessmentTasks.description,
+          scaleKeys: assessmentTasks.scaleKeys,
+          requireInfo: assessmentTasks.requireInfo,
+          isActive: assessmentTasks.isActive,
+          createdAt: assessmentTasks.createdAt,
+          recordCount: this.db.$count(
+            assessmentTaskRecords,
+            eq(assessmentTaskRecords.taskId, assessmentTasks.id),
+          ),
+        })
+        .from(assessmentTasks)
+        .orderBy(desc(assessmentTasks.createdAt))
+        .limit(pageSize)
+        .offset(offset),
+      this.db.select({ count: count() }).from(assessmentTasks),
+    ]);
+
+    const total = Number(countResult[0]?.count ?? 0);
+    const items: AssessmentTask[] = rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      description: row.description ?? '',
+      scaleKeys: (row.scaleKeys ?? []) as string[],
+      requireInfo: row.requireInfo,
+      isActive: row.isActive,
+      createdAt: row.createdAt.toISOString(),
+      recordCount: Number(row.recordCount),
+    }));
+
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  async createTask(dto: CreateAssessmentTaskRequest): Promise<{ id: string }> {
+    const [row] = await this.db
+      .insert(assessmentTasks)
+      .values({
+        name: dto.name,
+        description: dto.description ?? '',
+        scaleKeys: dto.scaleKeys as unknown as Record<string, unknown>,
+        requireInfo: dto.requireInfo,
+        isActive: dto.isActive,
+      })
+      .returning({ id: assessmentTasks.id });
+
+    if (!row) {
+      throw new Error('创建测评任务失败');
+    }
+
+    this.logger.log(`测评任务已创建: ${row.id}`);
+    return { id: row.id };
+  }
+
+  private isValidTaskUuid(id: string): boolean {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  }
+
+  async getTask(id: string): Promise<AssessmentTask & { recordCount: number }> {
+    if (!this.isValidTaskUuid(id)) throw new NotFoundException('任务不存在');
+    const [row] = await this.db
+      .select({
+        id: assessmentTasks.id,
+        name: assessmentTasks.name,
+        description: assessmentTasks.description,
+        scaleKeys: assessmentTasks.scaleKeys,
+        requireInfo: assessmentTasks.requireInfo,
+        isActive: assessmentTasks.isActive,
+        createdAt: assessmentTasks.createdAt,
+        recordCount: this.db.$count(
+          assessmentTaskRecords,
+          eq(assessmentTaskRecords.taskId, assessmentTasks.id),
+        ),
+      })
+      .from(assessmentTasks)
+      .where(eq(assessmentTasks.id, id))
+      .limit(1);
+
+    if (!row) {
+      throw new NotFoundException('测评任务不存在');
+    }
+
+    return {
+      id: row.id,
+      name: row.name,
+      description: row.description ?? '',
+      scaleKeys: (row.scaleKeys ?? []) as string[],
+      requireInfo: row.requireInfo,
+      isActive: row.isActive,
+      createdAt: row.createdAt.toISOString(),
+      recordCount: Number(row.recordCount),
+    };
+  }
+
+  async updateTask(
+    id: string,
+    dto: UpdateAssessmentTaskRequest,
+  ): Promise<{ id: string }> {
+    if (!this.isValidTaskUuid(id)) throw new NotFoundException('任务不存在');
+    const patch: Partial<typeof assessmentTasks.$inferInsert> = {};
+    if (dto.name !== undefined) patch.name = dto.name;
+    if (dto.description !== undefined) patch.description = dto.description;
+    if (dto.scaleKeys !== undefined) {
+      patch.scaleKeys = dto.scaleKeys as unknown as Record<string, unknown>;
+    }
+    if (dto.requireInfo !== undefined) patch.requireInfo = dto.requireInfo;
+    if (dto.isActive !== undefined) patch.isActive = dto.isActive;
+    if (Object.keys(patch).length === 0) {
+      throw new BadRequestException('未提供可更新字段');
+    }
+
+    patch.updatedAt = new Date();
+
+    const updated = await this.db
+      .update(assessmentTasks)
+      .set(patch)
+      .where(eq(assessmentTasks.id, id))
+      .returning({ id: assessmentTasks.id });
+
+    if (updated.length === 0) {
+      throw new NotFoundException('测评任务不存在');
+    }
+
+    return { id: updated[0].id };
+  }
+
+  async deleteTask(id: string): Promise<void> {
+    if (!this.isValidTaskUuid(id)) throw new NotFoundException('任务不存在');
+    const deleted = await this.db
+      .delete(assessmentTasks)
+      .where(eq(assessmentTasks.id, id))
+      .returning({ id: assessmentTasks.id });
+
+    if (deleted.length === 0) {
+      throw new NotFoundException('测评任务不存在');
+    }
+
+    this.logger.log(`测评任务已删除: ${id}`);
+  }
+
+  async listTaskRecords(
+    taskId: string,
+    page: number,
+    pageSize: number,
+  ): Promise<{ items: TaskResultItem[]; total: number; page: number; pageSize: number }> {
+    if (!this.isValidTaskUuid(taskId)) throw new NotFoundException('任务不存在');
+    const offset = (page - 1) * pageSize;
+
+    const [rows, countResult] = await Promise.all([
+      this.db
+        .select({
+          assessmentId: assessmentTaskRecords.assessmentId,
+          participantKey: assessmentTaskRecords.participantKey,
+          scaleKey: assessments.scaleKey,
+          scaleName: assessments.scaleName,
+          totalScore: assessments.totalScore,
+          resultLevel: assessments.resultLevel,
+          userName: assessments.userName,
+          createdAt: assessmentTaskRecords.createdAt,
+        })
+        .from(assessmentTaskRecords)
+        .innerJoin(
+          assessments,
+          eq(assessmentTaskRecords.assessmentId, assessments.id),
+        )
+        .where(eq(assessmentTaskRecords.taskId, taskId))
+        .orderBy(desc(assessmentTaskRecords.createdAt))
+        .limit(pageSize)
+        .offset(offset),
+      this.db
+        .select({ count: count() })
+        .from(assessmentTaskRecords)
+        .where(eq(assessmentTaskRecords.taskId, taskId)),
+    ]);
+
+    const total = Number(countResult[0]?.count ?? 0);
+    const items: TaskResultItem[] = rows.map((row) => ({
+      assessmentId: row.assessmentId,
+      scaleKey: row.scaleKey,
+      scaleName: row.scaleName,
+      totalScore: row.totalScore ?? 0,
+      resultLevel: row.resultLevel ?? '',
+      userName: row.userName,
+      createdAt: row.createdAt.toISOString(),
+    }));
+
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+    };
   }
 }

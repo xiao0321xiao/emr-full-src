@@ -1,11 +1,13 @@
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq } from 'drizzle-orm';
-import { assessments } from '@server/database/schema';
+import { assessments, assessmentTasks, assessmentTaskRecords } from '@server/database/schema';
 import type {
   CreateAssessmentRequest,
   GetAssessmentResponse,
   ReliabilityResult,
+  AssessmentTask,
+  TaskSubmitAssessmentRequest,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -83,6 +85,68 @@ export class AssessmentService {
     }
 
     return this.mapToResponse(row);
+  }
+
+  private isValidUuid(id: string): boolean {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  }
+
+  async getActiveTask(id: string): Promise<AssessmentTask> {
+    if (!this.isValidUuid(id)) {
+      throw new NotFoundException('任务不存在');
+    }
+    const [row] = await this.db
+      .select()
+      .from(assessmentTasks)
+      .where(eq(assessmentTasks.id, id))
+      .limit(1);
+
+    if (!row || !row.isActive) {
+      throw new NotFoundException('测评任务不存在或未激活');
+    }
+
+    return {
+      id: row.id,
+      name: row.name,
+      description: row.description ?? '',
+      scaleKeys: (row.scaleKeys ?? []) as string[],
+      requireInfo: row.requireInfo,
+      isActive: row.isActive,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  async submitTaskAssessment(dto: TaskSubmitAssessmentRequest): Promise<{ assessmentId: string }> {
+    const task = await this.getActiveTask(dto.taskId);
+
+    const assessmentId = await this.create({
+      scaleKey: dto.scaleKey,
+      scaleName: dto.scaleName,
+      userName: dto.userName,
+      gender: dto.gender,
+      age: dto.age,
+      education: dto.education,
+      maritalStatus: dto.maritalStatus,
+      isAnonymous: dto.isAnonymous,
+      answers: dto.answers,
+      totalScore: dto.totalScore,
+      factorScores: dto.factorScores,
+      resultLevel: dto.resultLevel,
+      resultDiagnosis: dto.resultDiagnosis,
+      resultSuggestion: dto.resultSuggestion,
+      symptomDescription: dto.symptomDescription,
+      reliability: dto.reliability,
+      durationMs: dto.durationMs,
+    });
+
+    await this.db.insert(assessmentTaskRecords).values({
+      taskId: task.id,
+      assessmentId,
+      participantKey: dto.participantKey,
+    });
+
+    this.logger.log(`任务测评已提交: task=${task.id}, assessment=${assessmentId}`);
+    return { assessmentId };
   }
 
   private mapToResponse(row: typeof assessments.$inferSelect): GetAssessmentResponse {

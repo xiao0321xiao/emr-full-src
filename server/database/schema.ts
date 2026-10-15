@@ -117,6 +117,50 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const assessmentTaskRecords = pgTable("assessment_task_records", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  taskId: uuid("task_id").notNull(),
+  assessmentId: uuid("assessment_id").notNull(),
+  participantKey: varchar("participant_key", { length: 100 }).notNull(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [
+  uniqueIndex("assessment_task_records_task_id_assessment_id_key").on(table.taskId, table.assessmentId),
+  index("idx_assessment_task_records_task_id").on(table.taskId),
+  index("idx_assessment_task_records_assessment_id").on(table.assessmentId),
+  foreignKey({
+    columns: [table.taskId],
+    foreignColumns: [assessmentTasks.id],
+    name: "assessment_task_records_task_id_fkey",
+  }).onDelete("cascade"),
+  foreignKey({
+    columns: [table.assessmentId],
+    foreignColumns: [assessments.id],
+    name: "assessment_task_records_assessment_id_fkey",
+  }).onDelete("cascade"),
+]);
+
+export const assessmentTasks = pgTable("assessment_tasks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description"),
+  scaleKeys: jsonb("scale_keys").notNull().default('[]'),
+  requireInfo: boolean("require_info").notNull().default(true),
+  isActive: boolean("is_active").notNull().default(true),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("idx_assessment_tasks_active").on(table.isActive),
+]);
+
 export const announcements = pgTable("announcements", {
   id: uuid("id").primaryKey().defaultRandom(),
   title: varchar("title", { length: 200 }).notNull(),
@@ -252,5 +296,7 @@ export const adminSessionsTable = adminSessions;
 export const announcementsTable = announcements;
 export const appSettingsTable = appSettings;
 export const appUsersTable = appUsers;
+export const assessmentTaskRecordsTable = assessmentTaskRecords;
+export const assessmentTasksTable = assessmentTasks;
 export const assessmentsTable = assessments;
 export const userSessionsTable = userSessions;
