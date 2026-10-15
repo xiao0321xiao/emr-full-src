@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { ErrorBoundary } from 'react-error-boundary';
 import { getAssessment, getPublicSettings } from '@client/src/api';
 import { scales } from '@client/src/data/scales';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import ReportContent from '@client/src/components/ReportContent';
 import { printReport, exportImage, exportWord } from '@client/src/utils/reportExport';
-import { Home, Printer, Image, FileText, Loader2, ArrowLeft } from 'lucide-react';
+import { Home, Printer, Image, FileText, Loader2, ArrowLeft, AlertTriangle } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 
@@ -54,6 +55,43 @@ const ReportPage: React.FC = () => {
   }, [recordId]);
 
   const scale = record ? scales[record.scaleKey] : null;
+
+  // 基本字段校验：旧记录可能缺关键字段
+  const isRecordIncomplete = record && (
+    typeof record.totalScore !== 'number' ||
+    !record.resultLevel ||
+    !record.resultDiagnosis
+  );
+
+  // 报告渲染错误的兜底 UI
+  const reportErrorFallback = (params: { error: unknown }) => {
+    const err = params.error as Error;
+    return (
+      <div className="bg-white rounded-lg p-8" style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+        <div className="flex items-start gap-3 mb-4">
+          <AlertTriangle className="w-6 h-6 flex-shrink-0" style={{ color: '#dd6b20' }} />
+          <div>
+            <h3 className="text-lg font-bold text-gray-800 mb-1">报告数据异常</h3>
+            <p className="text-[14px] text-gray-600">
+              该记录可能为历史数据，部分字段缺失，无法完整展示报告内容。
+            </p>
+          </div>
+        </div>
+        {record && (
+          <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+            <div className="text-[14px] text-gray-700 space-y-1">
+              <div><span className="font-medium">量表：</span>{scale?.name || record.scaleKey || '-'}</div>
+              <div><span className="font-medium">姓名：</span>{record.isAnonymous ? '匿名' : record.userName || '-'}</div>
+              <div><span className="font-medium">编号：</span>{record.id || '-'}</div>
+              <div><span className="font-medium">总分：</span>{typeof record.totalScore === 'number' ? record.totalScore : '-'}</div>
+              <div><span className="font-medium">结果：</span>{record.resultLevel || '-'}</div>
+            </div>
+          </div>
+        )}
+        <p className="text-[12px] text-gray-400 mt-4">错误详情：{err?.message || '未知错误'}</p>
+      </div>
+    );
+  };
 
   const handlePrint = () => {
     try {
@@ -140,12 +178,39 @@ const ReportPage: React.FC = () => {
 
       {/* 报告内容 */}
       <div className="px-4">
-        <ReportContent
-          scaleKey={record.scaleKey}
-          scale={scale}
-          record={record}
-          showReliability={showReliability}
-        />
+        {isRecordIncomplete ? (
+          <div className="bg-white rounded-lg p-6 mb-4" style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+            <div className="flex items-start gap-3 mb-3">
+              <AlertTriangle className="w-6 h-6 flex-shrink-0" style={{ color: '#dd6b20' }} />
+              <div>
+                <h3 className="text-lg font-bold text-gray-800 mb-1">该记录数据不完整</h3>
+                <p className="text-[14px] text-gray-600 mb-2">
+                  这可能是一条历史记录，部分字段缺失。以下是可用的基本信息：
+                </p>
+              </div>
+            </div>
+            <div className="border border-gray-200 rounded-lg p-4 bg-gray-50 mb-4">
+              <div className="text-[14px] text-gray-700 space-y-1">
+                <div><span className="font-medium">量表：</span>{scale?.name || '-'}</div>
+                <div><span className="font-medium">姓名：</span>{record.isAnonymous ? '匿名' : record.userName || '-'}</div>
+                <div><span className="font-medium">性别：</span>{record.gender || '-'}</div>
+                <div><span className="font-medium">年龄：</span>{record.age ? `${record.age}岁` : '-'}</div>
+                <div><span className="font-medium">总分：</span>{typeof record.totalScore === 'number' ? record.totalScore : '-'}</div>
+                <div><span className="font-medium">结果：</span>{record.resultLevel || '-'}</div>
+                <div><span className="font-medium">提交时间：</span>{record.createdAt || '-'}</div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <ErrorBoundary fallbackRender={reportErrorFallback}>
+            <ReportContent
+              scaleKey={record.scaleKey}
+              scale={scale}
+              record={record}
+              showReliability={showReliability}
+            />
+          </ErrorBoundary>
+        )}
       </div>
 
       {/* 底部操作按钮 - 打印时隐藏 */}

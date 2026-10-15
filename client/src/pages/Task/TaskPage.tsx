@@ -11,6 +11,7 @@ import {
   Send,
   CheckCircle2,
   ArrowRight,
+  AlertTriangle,
 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
@@ -32,14 +33,13 @@ import {
   SelectValue,
 } from '@client/src/components/ui/select';
 import { scales, type ScaleConfig } from '@client/src/data/scales';
-import {
-  getPublicTask,
-  submitTaskAssessment,
-} from '@client/src/api/index';
+import { getPublicTask, submitTaskAssessment, getPublicSettings } from '@client/src/api/index';
 import { calculateScore } from '@client/src/utils/scoring';
+import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import type {
   AssessmentTask,
   TaskSubmitAssessmentRequest,
+  PublicSettingsResponse,
 } from '@shared/api.interface';
 
 type Phase = 'loading' | 'intro' | 'info' | 'quiz' | 'scale-complete' | 'error';
@@ -92,6 +92,31 @@ const TaskPage: React.FC = () => {
   const [assessmentIds, setAssessmentIds] = useState<string[]>([]);
   const [participantKey, setParticipantKey] = useState<string>('');
   const [showConfirmBack, setShowConfirmBack] = useState(false);
+
+  const { isLoggedIn } = useUserAuth();
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [requireLogin, setRequireLogin] = useState(false);
+
+  // 二次校验：强制登录模式下未登录则不展示任务内容
+  useEffect(() => {
+    let cancelled = false;
+    getPublicSettings()
+      .then((s: PublicSettingsResponse) => {
+        if (cancelled) return;
+        setRequireLogin(s.requireLogin === true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // 拉取失败时默认不强制登录（与 SiteGuard 保持一致的降级策略）
+        setRequireLogin(false);
+      })
+      .finally(() => {
+        if (!cancelled) setSettingsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const validScales: ScaleConfig[] = (task?.scaleKeys ?? [])
     .map((k) => scales[k])
@@ -398,6 +423,49 @@ const TaskPage: React.FC = () => {
   };
 
   // ===== 渲染 =====
+
+  // 设置加载中：与 SiteGuard 行为对齐，显示 loading 而非任务内容
+  if (settingsLoading) {
+    return (
+      <div className="mx-auto max-w-[960px] px-4 py-8">
+        <div className="flex flex-col items-center gap-3 rounded-lg bg-white p-12 text-center shadow-sm">
+          <Loader2 className="h-8 w-8 animate-spin" style={{ color: '#2b6cb0' }} />
+          <p className="text-gray-500">加载中...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // 强制登录 + 未登录：展示登录提示页，阻止进入测评
+  if (requireLogin && !isLoggedIn) {
+    const redirectPath = `/task/${taskId || ''}`;
+    return (
+      <div className="mx-auto max-w-[960px] px-4 py-8">
+        <div className="rounded-lg bg-white p-8 text-center shadow-sm sm:p-12">
+          <div
+            className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full"
+            style={{ backgroundColor: '#ebf4ff' }}
+          >
+            <AlertTriangle className="h-7 w-7" style={{ color: '#2b6cb0' }} />
+          </div>
+          <h1 className="mb-2 text-xl font-bold text-gray-800">请先登录后参与测评</h1>
+          <p className="mb-8 text-[15px] text-gray-500 leading-relaxed">
+            该任务需要登录后才能参与，请先登录账号。
+          </p>
+          <Button
+            className="h-11 bg-[#2b6cb0] px-6 font-medium hover:bg-[#234e7c]"
+            onClick={() => {
+              navigate(`/user/login?redirect=${encodeURIComponent(redirectPath)}`, {
+                state: { redirect: redirectPath },
+              });
+            }}
+          >
+            去登录
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (phase === 'loading') {
     return (

@@ -208,6 +208,11 @@ const AdminTasksPage: React.FC = () => {
     setViewMode('list');
   };
 
+  const handleViewReport = (item: TaskResultItem) => {
+    if (!selectedTaskId) return;
+    navigate(`/admin/tasks/${selectedTaskId}/records/${encodeURIComponent(item.participantKey)}`);
+  };
+
   const handleOpenCreate = () => {
     setEditingId(null);
     setFormName('');
@@ -719,9 +724,10 @@ const AdminTasksPage: React.FC = () => {
                           <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">量表名称</th>
                           <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">姓名</th>
                           <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">总分</th>
-                          <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">结果等级</th>
-                          <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">完成时间</th>
-                        </tr>
+                           <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">结果等级</th>
+                           <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">完成时间</th>
+                           <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">操作</th>
+                         </tr>
                       </thead>
                       <tbody>
                         {taskRecords.map((item, index) => (
@@ -744,11 +750,22 @@ const AdminTasksPage: React.FC = () => {
                             <td className="px-4 py-3 text-center font-medium" style={{ color: getLevelColor(item.resultLevel) }}>
                               {item.resultLevel}
                             </td>
-                            <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                              {formatDateTime(item.createdAt)}
-                            </td>
-                          </tr>
-                        ))}
+                             <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
+                               {formatDateTime(item.createdAt)}
+                             </td>
+                             <td className="px-4 py-3 text-center">
+                               <Button
+                                 variant="outline"
+                                 size="sm"
+                                 onClick={() => handleViewReport(item)}
+                                 className="h-7 text-xs"
+                               >
+                                 <FileText className="w-3.5 h-3.5 mr-1" />
+                                 查看综合报告
+                               </Button>
+                             </td>
+                           </tr>
+                         ))}
                       </tbody>
                     </table>
                   </div>

@@ -160,35 +160,59 @@ const getScoreGradientLevels = (scale: ScaleConfig): Array<{ min: number; max: n
 };
 
 const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliability }) => {
-  const levelColor = getLevelColor(record.resultLevel);
+  // ===== 安全兜底：旧记录可能缺字段 =====
+  const safeTotalScore: number =
+    typeof record.totalScore === 'number' && !Number.isNaN(record.totalScore)
+      ? record.totalScore
+      : 0;
+  const safeResultLevel: string = record.resultLevel || '未评定';
+  const safeResultDiagnosis: string = record.resultDiagnosis || '暂无诊断信息';
+  const safeResultSuggestion: string = record.resultSuggestion || '暂无建议';
+  const safeDurationMs: number =
+    typeof record.durationMs === 'number' && record.durationMs >= 0
+      ? record.durationMs
+      : 0;
+  const safeId: string = record.id || 'unknown';
+  const safeCreatedAt: string = record.createdAt || new Date().toISOString();
+
+  const levelColor = getLevelColor(safeResultLevel);
 
   // 基于答案重算因子分，作为权威数据源
   // （数据库中 factorScores 可能为空、键名不匹配或版本不一致，一律以答案重算为准）
+  const safeAnswers: number[] = Array.isArray(record.answers) ? record.answers : [];
+  const safeFactorScores: Record<string, number> =
+    record.factorScores &&
+    typeof record.factorScores === 'object' &&
+    !Array.isArray(record.factorScores)
+      ? (record.factorScores as Record<string, number>)
+      : {};
+
   const recalculatedFactors = useMemo<Record<string, number>>(() => {
-    if (!record.answers || record.answers.length === 0) return record.factorScores ?? {};
+    if (safeAnswers.length === 0) return safeFactorScores;
     try {
-      const result = calculateScore(scale, record.answers, record.gender);
-      return result.factorScores ?? {};
+      const result = calculateScore(scale, safeAnswers, record.gender);
+      return result.factorScores ?? safeFactorScores;
     } catch {
-      return record.factorScores ?? {};
+      return safeFactorScores;
     }
-  }, [scale, record.answers, record.gender, record.factorScores]);
+  }, [scale, safeAnswers, record.gender, safeFactorScores]);
 
   const factorScores = recalculatedFactors;
 
   // 标准分计算
-  const standardScore = computeStandardScore(record.totalScore, scale.scoreRule.toStandard);
+  const standardScore = computeStandardScore(safeTotalScore, scale.scoreRule.toStandard);
 
   // 维度列表（按 scale.factors 顺序），仅保留有 index 且能实际计分的因子
   const factorEntries = scale.factors
     ? Object.entries(scale.factors).filter(([, f]: [string, ScaleFactor]) =>
-        Array.isArray(f.index) && f.index.length > 0
+        Array.isArray(f.index) && f.index.length > 0,
       )
     : [];
 
   // 已有因子分数据（后端/前端已算出）——不论配置里有没有 index
   const computedFactorNames = Object.keys(factorScores || {}).filter(
-    (k: string) => (factorScores[k] ?? 0) !== 0 || scale.factors?.[k]?.norm !== undefined
+    (k: string) =>
+      (factorScores[k] ?? 0) !== 0 || scale.factors?.[k]?.norm !== undefined,
   );
 
   // 展示用的因子列表：优先用 factorEntries 的顺序，补充 factorScores 里已有的
@@ -209,16 +233,18 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
   const hasValidFactors = displayFactorEntries.length >= 2;
 
   // 单因子/小题量量表：是否展示条目得分分布
-  const showItemDistribution = scale.questions && scale.questions.length > 0
-    && scale.questions.length <= 20
-    && record.answers && record.answers.length > 0
-    && !hasValidFactors;
+  const showItemDistribution =
+    scale.questions &&
+    scale.questions.length > 0 &&
+    scale.questions.length <= 20 &&
+    safeAnswers.length > 0 &&
+    !hasValidFactors;
 
   // SCL-90 专用：在前端计算额外汇总指标（0-based 计分，≥2 为阳性）
   const scl90Summary = useMemo(() => {
     if (scale.specialReport !== 'scl90') return null;
-    if (!record.answers || record.answers.length === 0) return null;
-    const answers = record.answers;
+    if (safeAnswers.length === 0) return null;
+    const answers = safeAnswers;
     const total = answers.reduce((s: number, v: number) => s + v, 0);
     const totalAvg = total / 90;
     const positiveItems = answers.filter((s: number) => s >= 2).length;
@@ -228,7 +254,132 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     const positiveSymptomAvg = positiveItems > 0 ? positiveSum / positiveItems : 0;
     const isPositive = total >= 160 || positiveItems >= 43;
     return { totalAvg, positiveItems, positiveSymptomAvg, isPositive };
-  }, [record.answers, scale.specialReport]);
+  }, [safeAnswers, scale.specialReport]);
+
+  // EPQ 专用：计算原始分 + 气质类型 + 各维度水平
+  const epqData = useMemo(() => {
+    if (scale.specialReport !== 'epq') return null;
+    if (!scale.scoring) return null;
+
+    const answers = safeAnswers;
+    const scoring = scale.scoring as Record<
+      string,
+      { positive: number[]; reverse: number[] }
+    >;
+    const factorKeys = ['P', 'E', 'N', 'L'] as const;
+    const rawScores: Record<string, number> = {};
+
+    // 从答案重算原始分（yesno：1=是, 0=否）
+    for (const key of factorKeys) {
+      const sf = scoring[key];
+      if (!sf) continue;
+      let score = 0;
+      for (const idx of sf.positive) {
+        if (answers[idx] === 1) score += 1;
+      }
+      for (const idx of sf.reverse) {
+        if (answers[idx] === 0) score += 1;
+      }
+      rawScores[key] = score;
+    }
+
+    // 标准分 T 分：从 factorScores 读取（键名可能是 P/E/N/L 或中文）
+    const tScores: Record<string, number> = {};
+    for (const key of factorKeys) {
+      if (typeof factorScores[key] === 'number') {
+        tScores[key] = factorScores[key];
+      } else {
+        // 尝试中文键名匹配
+        const cnKey = Object.keys(factorScores).find((k: string) =>
+          k.startsWith(key) || k.includes(key),
+        );
+        if (cnKey && typeof factorScores[cnKey] === 'number') {
+          tScores[key] = factorScores[cnKey];
+        }
+      }
+    }
+
+    const hasData = factorKeys.every((k) => tScores[k] !== undefined);
+    if (!hasData) {
+      return {
+        rawScores,
+        tScores: {} as Record<string, number>,
+        temperament: '',
+        hasData: false,
+      };
+    }
+
+    const eT = tScores.E;
+    const nT = tScores.N;
+
+    // 气质类型判断
+    let temperament = '';
+    if (eT > 50 && nT > 50) temperament = '胆汁质（外向、不稳定）';
+    else if (eT > 50 && nT <= 50) temperament = '多血质（外向、稳定）';
+    else if (eT <= 50 && nT > 50) temperament = '抑郁质（内向、不稳定）';
+    else temperament = '粘液质（内向、稳定）';
+
+    // 各维度水平判断（T >= 61.5 偏高，T <= 38.5 偏低，中间型）
+    const getLevel = (t: number, dim: string): string => {
+      if (t >= 61.5) {
+        if (dim === 'P') return '偏高';
+        if (dim === 'E') return '偏外向';
+        if (dim === 'N') return '情绪不稳定';
+        if (dim === 'L') return '掩饰性高';
+      }
+      if (t <= 38.5) {
+        if (dim === 'P') return '偏低';
+        if (dim === 'E') return '偏内向';
+        if (dim === 'N') return '情绪稳定';
+        if (dim === 'L') return '掩饰性低';
+      }
+      return '中间型';
+    };
+
+    const levels: Record<string, string> = {};
+    for (const key of factorKeys) {
+      levels[key] = getLevel(tScores[key], key);
+    }
+
+    // 各维度解读文字
+    const getInterpretation = (key: string, t: number): string => {
+      if (t >= 61.5) {
+        if (key === 'P')
+          return '精神质（倔强性）高分：您可能较为孤独，不太关心他人，较难适应外部环境，有时不近人情、感觉迟钝。对他人可能抱有一定敌意，好攻击，喜欢奇特的事情，有时不顾危险。建议在人际互动中多体察他人感受，学习温和的表达方式。';
+        if (key === 'E')
+          return '外向性高分：您爱社交、广交朋友，渴望兴奋与冒险，情绪易冲动，行事有时轻佻。乐观好谈笑，情绪容易失控，做事有时欠踏实。外向性格有利于拓展人际与机会，建议同时培养专注力与踏实性。';
+        if (key === 'N')
+          return '神经质（情绪性）高分：您容易焦虑、紧张、易怒，可能伴有抑郁和睡眠困扰。情绪反应强烈，有时会出现不理智的行为，常忧心忡忡。建议学习情绪调节技巧，如深呼吸、正念冥想，必要时寻求专业心理支持。';
+        if (key === 'L')
+          return '掩饰性高分：您在作答中表现出较高的掩饰倾向，可能在迎合社会期望。测验结果的可信度需要谨慎解释，其他维度分数仅供参考。';
+      }
+      if (t <= 38.5) {
+        if (key === 'P')
+          return '精神质（倔强性）低分：您能与人友好相处，较好地适应环境，态度温和、不粗暴，善解人意。这是良好的人际适应特质，有助于建立稳定的社会支持系统。';
+        if (key === 'E')
+          return '外向性低分：您偏内向，喜欢安静、离群、内省，读书多而不喜欢与人广泛接触。为人较保守，与人保持一定距离，生活有规律、严谨、踏实可靠，攻击性弱。内向是正常的人格类型，建议保持自己的节奏，不必勉强合群。';
+        if (key === 'N')
+          return '神经质（情绪性）低分：您的情绪反应缓慢且轻微，很容易恢复平静。通常稳重、性情温和，善于自我控制。情绪稳定是重要的心理资本，有助于应对生活中的各种压力与挑战。';
+        if (key === 'L')
+          return '掩饰性低分：您回答真实坦率，掩饰性低。本次测验结果可信度较高，各维度分数能够较好地反映您的真实人格特征。';
+      }
+      // 中间型
+      if (key === 'P')
+        return '精神质（倔强性）中间型：您在倔强性维度上处于中等水平，既能保持一定的独立性，也能较好地与人相处，具有一定的弹性和适应性。';
+      if (key === 'E')
+        return '外向性中间型：您的内外向倾向处于中间水平，既能享受社交活动，也需要独处的时间，适应能力较强，在不同场合都能较好地调节自己。';
+      if (key === 'N')
+        return '神经质（情绪性）中间型：您的情绪稳定性处于中等水平，大多数时候情绪比较平稳，遇到压力时会有一定波动，但通常能够自我调节恢复。';
+      return '掩饰性中等：您的作答有一定程度的社会赞许倾向，但整体较为真实，测验结果具有较好的参考价值。';
+    };
+
+    const interpretations: Record<string, string> = {};
+    for (const key of factorKeys) {
+      interpretations[key] = getInterpretation(key, tScores[key]);
+    }
+
+    return { rawScores, tScores, temperament, levels, interpretations, hasData: true };
+  }, [scale, safeAnswers, factorScores]);
 
   // 维度得分柱状图配置（仅通用报告）
   const chartOption = useMemo<EChartsOption | null>(() => {
@@ -265,21 +416,24 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     });
 
     // markLine 数据：有 factorCutOff 时画临床分界参考线
-    const markLine = factorCutOff && factorCutOff > 0 ? {
-      symbol: 'none',
-      lineStyle: {
-        type: 'dashed' as const,
-        color: '#c53030',
-        width: 1.5,
-      },
-      label: {
-        fontSize: 11,
-        color: '#c53030',
-        formatter: `分界值${factorCutOff}`,
-        position: 'end' as const,
-      },
-      data: [{ xAxis: factorCutOff }],
-    } : undefined;
+    const markLine =
+      factorCutOff && factorCutOff > 0
+        ? {
+            symbol: 'none',
+            lineStyle: {
+              type: 'dashed' as const,
+              color: '#c53030',
+              width: 1.5,
+            },
+            label: {
+              fontSize: 11,
+              color: '#c53030',
+              formatter: `分界值${factorCutOff}`,
+              position: 'end' as const,
+            },
+            data: [{ xAxis: factorCutOff }],
+          }
+        : undefined;
 
     // 计算 x 轴最大值：每个因子的实际满分（factor.count * (optionType-1)），取最大值
     const optionCountNum = typeof scale.optionType === 'number' ? scale.optionType : 2;
@@ -363,7 +517,14 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         },
       ],
     };
-  }, [hasValidFactors, displayFactorEntries, factorScores, scale.factors, scale.optionType, scale.scoreRule.factorCutOff]);
+  }, [
+    hasValidFactors,
+    displayFactorEntries,
+    factorScores,
+    scale.factors,
+    scale.optionType,
+    scale.scoreRule.factorCutOff,
+  ]);
 
   const getGaugeDisplayScore = (s: ScaleConfig, total: number): number => {
     if (standardScore !== null && s.scoreRule.toStandard) {
@@ -379,7 +540,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
 
     // 若有标准分转换，仪表盘刻度最大值也用标准分，保证指针位置正确
     let finalMax = rawMax;
-    const rawScore = record.totalScore;
+    const rawScore = safeTotalScore;
     let displayScore = rawScore;
     if (standardScore !== null && scale.scoreRule.toStandard) {
       displayScore = Math.round(standardScore * 10) / 10;
@@ -388,7 +549,11 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         const fn = new Function(`return ${scale.scoreRule.toStandard}`)();
         if (typeof fn === 'function') {
           const maxStandard = fn(rawMax);
-          if (typeof maxStandard === 'number' && !Number.isNaN(maxStandard) && maxStandard > 0) {
+          if (
+            typeof maxStandard === 'number' &&
+            !Number.isNaN(maxStandard) &&
+            maxStandard > 0
+          ) {
             finalMax = maxStandard;
           }
         }
@@ -400,20 +565,22 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     const gradientLevels = getScoreGradientLevels(scale);
 
     // 刻度算法：max = 量表真实满分（或标准分满分）；优先找能整除的整齐步长
-    // 刻度数控制在 5-8 档之间（ECharts gauge 标签数 = splitNumber + 1，档数过多易错位）
-    // 步长取 1/2/4/5/10 等整齐数，保证每个 split line 都有对应 label
+    // 刻度数控制在 5-8 档之间
     const candidates = [10, 5, 20, 4, 8, 25, 15, 2, 1];
     let bestInterval = 10;
     let bestSplitCount = Math.ceil(finalMax / bestInterval);
     for (const c of candidates) {
       const count = finalMax / c;
-      if (count >= 5 && count <= 8 && Math.abs(count - Math.round(count)) < 0.001) {
+      if (
+        count >= 5 &&
+        count <= 8 &&
+        Math.abs(count - Math.round(count)) < 0.001
+      ) {
         bestInterval = c;
         bestSplitCount = Math.round(count);
         break;
       }
     }
-    // 若没找到整齐步长，退化为 6 档均匀分割（刻度值 formatter 取整显示）
     if (bestSplitCount > 8 || bestSplitCount < 5) {
       bestSplitCount = 6;
       bestInterval = finalMax / bestSplitCount;
@@ -422,17 +589,16 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     void bestInterval;
 
     // 分段颜色：严格按 levels 分界值比例划分，铺满整段 225° 弧
-    // ECharts gauge axisLine.color 格式：[[累积终点比例, 颜色], ...]，比例必须递增且最后一段为 1
-    const axisColors: [number, string][] = gradientLevels.length > 0
-      ? gradientLevels.map((l, idx) => {
-          // level 的 max 是原始分阈值，有标准分时需等比例换算
-          const levelRawMax = Math.min(l.max, rawMax);
-          const levelRatio = rawMax > 0 ? levelRawMax / rawMax : 0;
-          const isLast = idx === gradientLevels.length - 1;
-          const ratio = isLast ? 1 : Math.min(Math.max(levelRatio, 0.001), 0.999);
-          return [ratio, l.color] as [number, string];
-        })
-      : [[1, '#ddd']];
+    const axisColors: [number, string][] =
+      gradientLevels.length > 0
+        ? gradientLevels.map((l, idx) => {
+            const levelRawMax = Math.min(l.max, rawMax);
+            const levelRatio = rawMax > 0 ? levelRawMax / rawMax : 0;
+            const isLast = idx === gradientLevels.length - 1;
+            const ratio = isLast ? 1 : Math.min(Math.max(levelRatio, 0.001), 0.999);
+            return [ratio, l.color] as [number, string];
+          })
+        : [[1, '#ddd']];
 
     return {
       backgroundColor: 'transparent',
@@ -527,12 +693,12 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         },
       ],
     };
-  }, [record.totalScore, record.resultLevel, scale, levelColor, standardScore]);
+  }, [safeTotalScore, safeResultLevel, scale, levelColor, standardScore]);
 
   // 计算每题实际得分（考虑反向计分、1-based/0-based等）
   const computeItemScoresForChart = (): number[] => {
-    if (!record.answers || !scale.questions) return [];
-    const answers = record.answers;
+    if (safeAnswers.length === 0 || !scale.questions) return [];
+    const answers = safeAnswers;
     const reverseSet = new Set(scale.reverse ?? []);
     const result: number[] = [];
 
@@ -650,7 +816,12 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           data: itemScores.map((v: number) => ({
             value: v,
             itemStyle: {
-              color: v <= maxVal / 3 ? '#28a745' : v <= (maxVal * 2) / 3 ? '#ffc107' : '#dc3545',
+              color:
+                v <= maxVal / 3
+                  ? '#28a745'
+                  : v <= (maxVal * 2) / 3
+                    ? '#ffc107'
+                    : '#dc3545',
               borderRadius: [4, 4, 0, 0] as [number, number, number, number],
             },
           })),
@@ -659,7 +830,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         },
       ],
     };
-  }, [showItemDistribution, record.answers, scale]);
+  }, [showItemDistribution, safeAnswers, scale]);
 
   const chartHeight = Math.max(200, displayFactorEntries.length * 36 + 60);
 
@@ -847,7 +1018,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {/* 报告头部 - 打印时不拆页 */}
       <div className="report-header">
         {/* 1. 右上角编号 */}
-        <div style={reportIdStyle}>编号：{record.id.slice(-12).toUpperCase()}</div>
+        <div style={reportIdStyle}>编号：{safeId.slice(-12).toUpperCase()}</div>
 
         {/* 2. 主标题 */}
         <div style={mainTitleStyle}>心理测评报告单</div>
@@ -858,301 +1029,757 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         {/* 4. 信息行 */}
         <div style={infoRowStyle}>
           <span style={infoSpanStyle}>
-            姓名：{record.isAnonymous ? '匿名' : record.userName}
+            姓名：{record.isAnonymous ? '匿名' : record.userName || '-'}
           </span>
           <span style={infoSpanStyle}>性别：{record.gender || '-'}</span>
           <span style={infoSpanStyle}>年龄：{record.age ? `${record.age}岁` : '-'}</span>
           <span style={infoSpanStyle}>文化程度：{record.education || '-'}</span>
           <span style={infoSpanStyle}>婚姻状况：{record.maritalStatus || '-'}</span>
-          <span>测验耗时：{formatDuration(record.durationMs)}</span>
+          <span>测验耗时：{formatDuration(safeDurationMs)}</span>
         </div>
       </div>
 
       {/* 作答可靠性评估 */}
-      {showReliability === true && record.reliability && (
-        <div className="report-section">
-          <div style={sectionTitleStyle}>作答可靠性评估</div>
-          <div
-            style={{
-              border: '1px solid #ddd',
-              padding: '10px 15px',
-              marginBottom: '4px',
-              fontSize: '13px',
-              lineHeight: '1.8',
-            }}
-          >
-            <div style={{ fontWeight: 'bold', marginBottom: '4px', color: getReliabilityColor(record.reliability.level) }}>
-              整体可靠性：{getReliabilityText(record.reliability.level)}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#555' }}>答题速度</span>
-              <span>平均每题{(record.reliability.avgTimePerQuestion / 1000).toFixed(1)}秒</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#555' }}>作答模式</span>
-              <span>一致性{(record.reliability.patternConsistency * 100).toFixed(0)}%</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: '#555' }}>规律性检测</span>
-              <span>{record.reliability.straightLineDetected ? '存在规律模式' : '未发现明显规律'}</span>
-            </div>
-            <div style={{ marginTop: '4px', color: '#666', fontSize: '12px' }}>
-              {record.reliability.details}
+      {showReliability === true &&
+        record.reliability &&
+        typeof record.reliability === 'object' &&
+        !Array.isArray(record.reliability) && (
+          <div className="report-section">
+            <div style={sectionTitleStyle}>作答可靠性评估</div>
+            <div
+              style={{
+                border: '1px solid #ddd',
+                padding: '10px 15px',
+                marginBottom: '4px',
+                fontSize: '13px',
+                lineHeight: '1.8',
+              }}
+            >
+              <div
+                style={{
+                  fontWeight: 'bold',
+                  marginBottom: '4px',
+                  color: getReliabilityColor(record.reliability?.level || 'unknown'),
+                }}
+              >
+                整体可靠性：
+                {getReliabilityText(record.reliability?.level || 'unknown')}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: '#555' }}>答题速度</span>
+                <span>
+                  平均每题
+                  {((record.reliability?.avgTimePerQuestion ?? 0) / 1000).toFixed(1)}秒
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: '#555' }}>作答模式</span>
+                <span>
+                  一致性
+                  {((record.reliability?.patternConsistency ?? 0) * 100).toFixed(0)}%
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: '#555' }}>规律性检测</span>
+                <span>
+                  {record.reliability?.straightLineDetected
+                    ? '存在规律模式'
+                    : '未发现明显规律'}
+                </span>
+              </div>
+              <div style={{ marginTop: '4px', color: '#666', fontSize: '12px' }}>
+                {record.reliability?.details || ''}
+              </div>
             </div>
           </div>
+        )}
+
+      {/* EPQ 专用报告：E-N 二维坐标图 + 气质类型 + 四维度表 + 解读 */}
+      {epqData && (
+        <>
+          {/* 量表说明 */}
+          <div
+            style={{ fontSize: '12px', color: '#666', marginBottom: '8px', lineHeight: '1.6' }}
+          >
+            P：精神质（倔强性） E：外向-内向 N：神经质（情绪性） L：掩饰性（自身隐蔽）
+          </div>
+
+          {/* E-N 二维坐标散点图 */}
+          <div className="report-section">
+            <div style={sectionTitleStyle}>E-N 人格剖面图</div>
+            {epqData.hasData ? (
+              <div style={{ textAlign: 'center', margin: '10px 0' }}>
+                <svg
+                  viewBox="0 0 320 320"
+                  style={{ width: '100%', maxWidth: '320px', height: 'auto' }}
+                  preserveAspectRatio="xMidYMid meet"
+                >
+                  {/* 绘图区：左上角 (40, 20)，大小 260×260，坐标 0-100 映射到 0-260px */}
+                  {/* X 轴 = E 分（左 0 → 右 100），Y 轴 = N 分（下 0 → 上 100，SVG 翻转） */}
+                  {(() => {
+                    const left = 40;
+                    const top = 20;
+                    const w = 260;
+                    const h = 260;
+                    const eT = Math.max(0, Math.min(100, epqData.tScores.E));
+                    const nT = Math.max(0, Math.min(100, epqData.tScores.N));
+                    // 坐标映射：E → left + (eT/100)*w；N（翻转）→ top + h - (nT/100)*h
+                    const px = left + (eT / 100) * w;
+                    const py = top + h - (nT / 100) * h;
+
+                    const ticks = [0, 38.5, 50, 61.5, 100];
+
+                    return (
+                      <>
+                        {/* 四象限背景色（淡色区分） */}
+                        {/* 右上：胆汁质（外向不稳定）- 淡橙 */}
+                        <rect
+                          x={left + w / 2}
+                          y={top}
+                          width={w / 2}
+                          height={h / 2}
+                          fill="#fff4e6"
+                        />
+                        {/* 左上：抑郁质（内向不稳定）- 淡紫灰 */}
+                        <rect x={left} y={top} width={w / 2} height={h / 2} fill="#f0edf4" />
+                        {/* 右下：多血质（外向稳定）- 淡绿 */}
+                        <rect
+                          x={left + w / 2}
+                          y={top + h / 2}
+                          width={w / 2}
+                          height={h / 2}
+                          fill="#e8f5e9"
+                        />
+                        {/* 左下：粘液质（内向稳定）- 淡蓝 */}
+                        <rect
+                          x={left}
+                          y={top + h / 2}
+                          width={w / 2}
+                          height={h / 2}
+                          fill="#e3f2fd"
+                        />
+
+                        {/* 外边框 */}
+                        <rect
+                          x={left}
+                          y={top}
+                          width={w}
+                          height={h}
+                          fill="none"
+                          stroke="#333"
+                          strokeWidth="1"
+                        />
+
+                        {/* X 轴刻度线（竖线） */}
+                        {ticks.map((t) => {
+                          const x = left + (t / 100) * w;
+                          const isMiddle = t === 50;
+                          const isSd = t === 38.5 || t === 61.5;
+                          return (
+                            <line
+                              key={`xt-${t}`}
+                              x1={x}
+                              y1={top}
+                              x2={x}
+                              y2={top + h}
+                              stroke={isMiddle ? '#333' : isSd ? '#999' : '#ccc'}
+                              strokeWidth={isMiddle ? 1.2 : 0.8}
+                              strokeDasharray={isMiddle ? '4,3' : isSd ? '2,3' : 'none'}
+                            />
+                          );
+                        })}
+
+                        {/* Y 轴刻度线（横线） */}
+                        {ticks.map((t) => {
+                          const y = top + h - (t / 100) * h;
+                          const isMiddle = t === 50;
+                          const isSd = t === 38.5 || t === 61.5;
+                          return (
+                            <line
+                              key={`yt-${t}`}
+                              x1={left}
+                              y1={y}
+                              x2={left + w}
+                              y2={y}
+                              stroke={isMiddle ? '#333' : isSd ? '#999' : '#ccc'}
+                              strokeWidth={isMiddle ? 1.2 : 0.8}
+                              strokeDasharray={isMiddle ? '4,3' : isSd ? '2,3' : 'none'}
+                            />
+                          );
+                        })}
+
+                        {/* 坐标轴标签 */}
+                        <text
+                          x={left + w / 2}
+                          y={top + h + 18}
+                          fontSize="11"
+                          fill="#333"
+                          textAnchor="middle"
+                          fontWeight="bold"
+                        >
+                          E (内外向)
+                        </text>
+                        <text
+                          x={left - 8}
+                          y={top + h / 2}
+                          fontSize="11"
+                          fill="#333"
+                          textAnchor="middle"
+                          fontWeight="bold"
+                          transform={`rotate(-90, ${left - 8}, ${top + h / 2})`}
+                        >
+                          N (神经质)
+                        </text>
+
+                        {/* 四象限标签 */}
+                        {/* 右上：胆汁质 */}
+                        <text
+                          x={left + w - 5}
+                          y={top + 14}
+                          fontSize="10"
+                          fill="#c05621"
+                          textAnchor="end"
+                          fontWeight="bold"
+                        >
+                          胆汁质
+                        </text>
+                        <text
+                          x={left + w - 5}
+                          y={top + 26}
+                          fontSize="9"
+                          fill="#c05621"
+                          textAnchor="end"
+                        >
+                          外向·不稳定
+                        </text>
+                        {/* 左上：抑郁质 */}
+                        <text
+                          x={left + 5}
+                          y={top + 14}
+                          fontSize="10"
+                          fill="#6b46c1"
+                          textAnchor="start"
+                          fontWeight="bold"
+                        >
+                          抑郁质
+                        </text>
+                        <text
+                          x={left + 5}
+                          y={top + 26}
+                          fontSize="9"
+                          fill="#6b46c1"
+                          textAnchor="start"
+                        >
+                          内向·不稳定
+                        </text>
+                        {/* 右下：多血质 */}
+                        <text
+                          x={left + w - 5}
+                          y={top + h - 14}
+                          fontSize="10"
+                          fill="#2f855a"
+                          textAnchor="end"
+                          fontWeight="bold"
+                        >
+                          多血质
+                        </text>
+                        <text
+                          x={left + w - 5}
+                          y={top + h - 2}
+                          fontSize="9"
+                          fill="#2f855a"
+                          textAnchor="end"
+                        >
+                          外向·稳定
+                        </text>
+                        {/* 左下：粘液质 */}
+                        <text
+                          x={left + 5}
+                          y={top + h - 14}
+                          fontSize="10"
+                          fill="#2b6cb0"
+                          textAnchor="start"
+                          fontWeight="bold"
+                        >
+                          粘液质
+                        </text>
+                        <text
+                          x={left + 5}
+                          y={top + h - 2}
+                          fontSize="9"
+                          fill="#2b6cb0"
+                          textAnchor="start"
+                        >
+                          内向·稳定
+                        </text>
+
+                        {/* 数据点（红色实心圆） */}
+                        <circle
+                          cx={px}
+                          cy={py}
+                          r="5"
+                          fill="#dc3545"
+                          stroke="#fff"
+                          strokeWidth="1.5"
+                        />
+                        <circle
+                          cx={px}
+                          cy={py}
+                          r="8"
+                          fill="none"
+                          stroke="#dc3545"
+                          strokeWidth="1"
+                          opacity="0.5"
+                        />
+
+                        {/* 数据点坐标标注 */}
+                        <text
+                          x={px + 10}
+                          y={py - 8}
+                          fontSize="10"
+                          fill="#dc3545"
+                          fontWeight="bold"
+                        >
+                          ({eT.toFixed(1)}, {nT.toFixed(1)})
+                        </text>
+                      </>
+                    );
+                  })()}
+                </svg>
+              </div>
+            ) : (
+              <div style={{ textAlign: 'center', padding: '20px', color: '#999' }}>
+                数据不完整，无法生成 E-N 剖面图
+              </div>
+            )}
+
+            {/* 气质类型 */}
+            {epqData.hasData && (
+              <div
+                style={{
+                  textAlign: 'center',
+                  fontSize: '18px',
+                  fontWeight: 'bold',
+                  color: '#2b4b80',
+                  margin: '4px 0 12px',
+                }}
+              >
+                气质类型：{epqData.temperament}
+              </div>
+            )}
+          </div>
+
+          {/* 四维度结果表 */}
+          <div className="report-section">
+            <div style={sectionTitleStyle}>测验结果</div>
+            {epqData.hasData ? (
+              <table
+                style={{
+                  width: '100%',
+                  borderCollapse: 'collapse',
+                  fontSize: '13px',
+                  marginBottom: '8px',
+                }}
+              >
+                <thead>
+                  <tr>
+                    <th
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        backgroundColor: TABLE_HEAD_BG,
+                        padding: '6px 4px',
+                        textAlign: 'center',
+                        fontWeight: 'bold',
+                        width: '30%',
+                      }}
+                    >
+                      维度
+                    </th>
+                    <th
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        backgroundColor: TABLE_HEAD_BG,
+                        padding: '6px 4px',
+                        textAlign: 'center',
+                        fontWeight: 'bold',
+                        width: '18%',
+                      }}
+                    >
+                      原始分
+                    </th>
+                    <th
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        backgroundColor: TABLE_HEAD_BG,
+                        padding: '6px 4px',
+                        textAlign: 'center',
+                        fontWeight: 'bold',
+                        width: '20%',
+                      }}
+                    >
+                      标准分(T)
+                    </th>
+                    <th
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        backgroundColor: TABLE_HEAD_BG,
+                        padding: '6px 4px',
+                        textAlign: 'center',
+                        fontWeight: 'bold',
+                        width: '32%',
+                      }}
+                    >
+                      结果说明
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(['P', 'E', 'N', 'L'] as const).map((key) => {
+                    const nameMap: Record<string, string> = {
+                      P: 'P 精神质',
+                      E: 'E 内外向',
+                      N: 'N 神经质',
+                      L: 'L 掩饰性',
+                    };
+                    const name = nameMap[key] || key;
+                    const raw = epqData.rawScores[key] ?? 0;
+                    const t = epqData.tScores[key];
+                    const level = epqData.levels?.[key] ?? '-';
+                    return (
+                      <tr key={key}>
+                        <td
+                          style={{
+                            border: `1px solid ${BORDER_COLOR}`,
+                            padding: '6px 4px',
+                            textAlign: 'left',
+                            fontWeight: 'bold',
+                          }}
+                        >
+                          {name}
+                        </td>
+                        <td
+                          style={{
+                            border: `1px solid ${BORDER_COLOR}`,
+                            padding: '6px 4px',
+                            textAlign: 'center',
+                            fontWeight: 'bold',
+                          }}
+                        >
+                          {raw}
+                        </td>
+                        <td
+                          style={{
+                            border: `1px solid ${BORDER_COLOR}`,
+                            padding: '6px 4px',
+                            textAlign: 'center',
+                            fontWeight: 'bold',
+                          }}
+                        >
+                          {typeof t === 'number' ? t.toFixed(1) : '-'}
+                        </td>
+                        <td
+                          style={{
+                            border: `1px solid ${BORDER_COLOR}`,
+                            padding: '6px 4px',
+                            textAlign: 'center',
+                            fontWeight: 'bold',
+                            color: levelColor,
+                          }}
+                        >
+                          {level}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <div style={{ textAlign: 'center', padding: '16px', color: '#999' }}>
+                数据不完整，无法显示结果表
+              </div>
+            )}
+          </div>
+
+          {/* 各维度详细解读 */}
+          {epqData.hasData && epqData.interpretations && (
+            <div className="report-section">
+              <div style={sectionTitleStyle}>维度分析与解读</div>
+              <div style={{ fontSize: '14px', lineHeight: '1.8', color: '#333' }}>
+                {[
+                  { key: 'P', title: 'P 精神质（倔强性）' },
+                  { key: 'E', title: 'E 外向-内向' },
+                  { key: 'N', title: 'N 神经质（情绪性）' },
+                  { key: 'L', title: 'L 掩饰性' },
+                ].map(({ key, title }) => (
+                  <div key={key} style={{ marginBottom: '10px' }}>
+                    <div
+                      style={{ fontWeight: 'bold', color: '#2b4b80', marginBottom: '2px' }}
+                    >
+                      {title}：{epqData.levels?.[key]}
+                    </div>
+                    <div style={{ textIndent: '2em', textAlign: 'justify' }}>
+                      {epqData.interpretations?.[key]}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* 5. 测验结果 四列表格（EPQ 专用报告已覆盖，跳过通用表） */}
+      {!epqData && (
+        <div className="report-section">
+          <div style={sectionTitleStyle}>测验结果</div>
+          <table
+            style={{
+              width: '100%',
+              borderCollapse: 'collapse',
+              fontSize: '13px',
+              marginBottom: '4px',
+            }}
+          >
+            <thead>
+              <tr>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '25%',
+                  }}
+                >
+                  项目
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  总粗分
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  标准分
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '35%',
+                  }}
+                >
+                  严重程度
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  测评结果
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {safeTotalScore}
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {standardScore !== null ? standardScore : '-'}
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    color: levelColor,
+                  }}
+                >
+                  {safeResultLevel}
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       )}
 
-      {/* 5. 测验结果 四列表格 */}
-      <div className="report-section">
-      <div style={sectionTitleStyle}>测验结果</div>
-      <table
-        style={{
-          width: '100%',
-          borderCollapse: 'collapse',
-          fontSize: '13px',
-          marginBottom: '4px',
-        }}
-      >
-        <thead>
-          <tr>
-            <th
-              style={{
-                border: `1px solid ${BORDER_COLOR}`,
-                backgroundColor: TABLE_HEAD_BG,
-                padding: '6px 4px',
-                textAlign: 'center',
-                fontWeight: 'bold',
-                width: '25%',
-              }}
-            >
-              项目
-            </th>
-            <th
-              style={{
-                border: `1px solid ${BORDER_COLOR}`,
-                backgroundColor: TABLE_HEAD_BG,
-                padding: '6px 4px',
-                textAlign: 'center',
-                fontWeight: 'bold',
-                width: '20%',
-              }}
-            >
-              总粗分
-            </th>
-            <th
-              style={{
-                border: `1px solid ${BORDER_COLOR}`,
-                backgroundColor: TABLE_HEAD_BG,
-                padding: '6px 4px',
-                textAlign: 'center',
-                fontWeight: 'bold',
-                width: '20%',
-              }}
-            >
-              标准分
-            </th>
-            <th
-              style={{
-                border: `1px solid ${BORDER_COLOR}`,
-                backgroundColor: TABLE_HEAD_BG,
-                padding: '6px 4px',
-                textAlign: 'center',
-                fontWeight: 'bold',
-                width: '35%',
-              }}
-            >
-              严重程度
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td
-              style={{
-                border: `1px solid ${BORDER_COLOR}`,
-                padding: '6px 4px',
-                textAlign: 'center',
-                fontWeight: 'bold',
-              }}
-            >
-              测评结果
-            </td>
-            <td
-              style={{
-                border: `1px solid ${BORDER_COLOR}`,
-                padding: '6px 4px',
-                textAlign: 'center',
-                fontWeight: 'bold',
-              }}
-            >
-              {record.totalScore}
-            </td>
-            <td
-              style={{
-                border: `1px solid ${BORDER_COLOR}`,
-                padding: '6px 4px',
-                textAlign: 'center',
-                fontWeight: 'bold',
-              }}
-            >
-              {standardScore !== null ? standardScore : '-'}
-            </td>
-            <td
-              style={{
-                border: `1px solid ${BORDER_COLOR}`,
-                padding: '6px 4px',
-                textAlign: 'center',
-                fontWeight: 'bold',
-                color: levelColor,
-              }}
-            >
-              {record.resultLevel}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      </div>
+      {/* SCL-90 专用：五项汇总表 */}
+      {scl90Summary && (
+        <>
+          <div style={sectionTitleStyle}>测验结果汇总</div>
+          <table
+            style={{
+              width: '100%',
+              borderCollapse: 'collapse',
+              fontSize: '13px',
+              marginBottom: '8px',
+            }}
+          >
+            <thead>
+              <tr>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  总分
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  总均分
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  阳性项目数
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  阳性症状均分
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '20%',
+                  }}
+                >
+                  筛查结果
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {safeTotalScore}
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {scl90Summary.totalAvg.toFixed(2)}
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {scl90Summary.positiveItems}
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                  }}
+                >
+                  {scl90Summary.positiveSymptomAvg.toFixed(2)}
+                </td>
+                <td
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    color: scl90Summary.isPositive ? '#dc3545' : '#28a745',
+                  }}
+                >
+                  {scl90Summary.isPositive ? '筛查阳性' : '筛查阴性'}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </>
+      )}
 
-       {/* SCL-90 专用：五项汇总表 */}
-       {scl90Summary && (
-         <>
-           <div style={sectionTitleStyle}>测验结果汇总</div>
-           <table
-             style={{
-               width: '100%',
-               borderCollapse: 'collapse',
-               fontSize: '13px',
-               marginBottom: '8px',
-             }}
-           >
-             <thead>
-               <tr>
-                 <th
-                   style={{
-                     border: `1px solid ${BORDER_COLOR}`,
-                     backgroundColor: TABLE_HEAD_BG,
-                     padding: '6px 4px',
-                     textAlign: 'center',
-                     fontWeight: 'bold',
-                     width: '20%',
-                   }}
-                 >
-                   总分
-                 </th>
-                 <th
-                   style={{
-                     border: `1px solid ${BORDER_COLOR}`,
-                     backgroundColor: TABLE_HEAD_BG,
-                     padding: '6px 4px',
-                     textAlign: 'center',
-                     fontWeight: 'bold',
-                     width: '20%',
-                   }}
-                 >
-                   总均分
-                 </th>
-                 <th
-                   style={{
-                     border: `1px solid ${BORDER_COLOR}`,
-                     backgroundColor: TABLE_HEAD_BG,
-                     padding: '6px 4px',
-                     textAlign: 'center',
-                     fontWeight: 'bold',
-                     width: '20%',
-                   }}
-                 >
-                   阳性项目数
-                 </th>
-                 <th
-                   style={{
-                     border: `1px solid ${BORDER_COLOR}`,
-                     backgroundColor: TABLE_HEAD_BG,
-                     padding: '6px 4px',
-                     textAlign: 'center',
-                     fontWeight: 'bold',
-                     width: '20%',
-                   }}
-                 >
-                   阳性症状均分
-                 </th>
-                 <th
-                   style={{
-                     border: `1px solid ${BORDER_COLOR}`,
-                     backgroundColor: TABLE_HEAD_BG,
-                     padding: '6px 4px',
-                     textAlign: 'center',
-                     fontWeight: 'bold',
-                     width: '20%',
-                   }}
-                 >
-                   筛查结果
-                 </th>
-               </tr>
-             </thead>
-             <tbody>
-               <tr>
-                 <td
-                   style={{
-                     border: `1px solid ${BORDER_COLOR}`,
-                     padding: '6px 4px',
-                     textAlign: 'center',
-                     fontWeight: 'bold',
-                   }}
-                 >
-                   {record.totalScore}
-                 </td>
-                 <td
-                   style={{
-                     border: `1px solid ${BORDER_COLOR}`,
-                     padding: '6px 4px',
-                     textAlign: 'center',
-                     fontWeight: 'bold',
-                   }}
-                 >
-                   {scl90Summary.totalAvg.toFixed(2)}
-                 </td>
-                 <td
-                   style={{
-                     border: `1px solid ${BORDER_COLOR}`,
-                     padding: '6px 4px',
-                     textAlign: 'center',
-                     fontWeight: 'bold',
-                   }}
-                 >
-                   {scl90Summary.positiveItems}
-                 </td>
-                 <td
-                   style={{
-                     border: `1px solid ${BORDER_COLOR}`,
-                     padding: '6px 4px',
-                     textAlign: 'center',
-                     fontWeight: 'bold',
-                   }}
-                 >
-                   {scl90Summary.positiveSymptomAvg.toFixed(2)}
-                 </td>
-                 <td
-                   style={{
-                     border: `1px solid ${BORDER_COLOR}`,
-                     padding: '6px 4px',
-                     textAlign: 'center',
-                     fontWeight: 'bold',
-                     color: scl90Summary.isPositive ? '#dc3545' : '#28a745',
-                   }}
-                 >
-                   {scl90Summary.isPositive ? '筛查阳性' : '筛查阴性'}
-                 </td>
-               </tr>
-             </tbody>
-           </table>
-         </>
-       )}
-
-       {/* 6. 临床诊断提示 */}
-       <div>
-         <div style={sectionTitleStyle}>临床诊断提示</div>
-         <div
+      {/* 6. 临床诊断提示 */}
+      <div>
+        <div style={sectionTitleStyle}>临床诊断提示</div>
+        <div
           style={{
             borderLeft: `5px solid ${PRIMARY_COLOR}`,
             backgroundColor: DIAGNOSIS_BG,
@@ -1163,12 +1790,12 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             color: '#333',
           }}
         >
-          <p style={{ margin: 0, textIndent: '2em' }}>{record.resultDiagnosis}</p>
+          <p style={{ margin: 0, textIndent: '2em' }}>{safeResultDiagnosis}</p>
         </div>
       </div>
 
-      {/* 6.5 得分梯度图（所有量表都有） */}
-      {scoreGaugeOption && (
+      {/* 6.5 得分梯度图（EPQ 为人格量表，不展示严重程度梯度） */}
+      {scoreGaugeOption && !epqData && (
         <div className="report-section" style={{ marginBottom: '8px' }}>
           <div style={sectionTitleStyle}>得分梯度</div>
           <div style={{ margin: '6px 0 4px', textAlign: 'center' }}>
@@ -1177,18 +1804,59 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               style={{ height: 280, width: '100%' }}
               opts={{ renderer: 'canvas' }}
             />
-            <div style={{ fontSize: '16px', fontWeight: 'bold', color: levelColor, marginTop: '-10px', marginBottom: '4px' }}>
-              {record.resultLevel}
+            <div
+              style={{
+                fontSize: '16px',
+                fontWeight: 'bold',
+                color: levelColor,
+                marginTop: '-10px',
+                marginBottom: '4px',
+              }}
+            >
+              {safeResultLevel}
             </div>
-            <div style={{ fontSize: '12px', color: '#666', marginTop: '8px', lineHeight: '2', textAlign: 'left', padding: '0 12px' }}>
+            <div
+              style={{
+                fontSize: '12px',
+                color: '#666',
+                marginTop: '8px',
+                lineHeight: '2',
+                textAlign: 'left',
+                padding: '0 12px',
+              }}
+            >
               <span style={{ fontWeight: 'bold' }}>临床分界值参考：</span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px', marginTop: '2px', justifyContent: 'flex-start' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: '6px 18px',
+                  marginTop: '2px',
+                  justifyContent: 'flex-start',
+                }}
+              >
                 {getScoreGradientLevels(scale).map((l) => (
                   <span
                     key={l.label}
-                    style={{ display: 'inline-flex', alignItems: 'center', fontSize: '12px', whiteSpace: 'nowrap', minWidth: 'auto' }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      fontSize: '12px',
+                      whiteSpace: 'nowrap',
+                      minWidth: 'auto',
+                    }}
                   >
-                    <span style={{ display: 'inline-block', width: '10px', height: '10px', borderRadius: '50%', backgroundColor: l.color, marginRight: '5px', flexShrink: 0 }} />
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: '10px',
+                        height: '10px',
+                        borderRadius: '50%',
+                        backgroundColor: l.color,
+                        marginRight: '5px',
+                        flexShrink: 0,
+                      }}
+                    />
                     {l.label}（{l.min}-{l.max}分）
                   </span>
                 ))}
@@ -1198,8 +1866,8 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         </div>
       )}
 
-      {/* 7. 维度分析：表格 + 柱状图 */}
-      {hasValidFactors && (
+      {/* 7. 维度分析：表格 + 柱状图（EPQ 专用报告已覆盖，跳过通用维度分析） */}
+      {hasValidFactors && !epqData && (
         <>
           <div style={sectionTitleStyle}>维度分析</div>
           <table
@@ -1290,12 +1958,20 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               {displayFactorEntries.map(([name, factor], idx: number) => {
                 const rawScore = factorScores[name] ?? 0;
                 const count = factor?.count || 1;
-                const avgScore = (factor?.norm !== undefined || scale.scoreRule.factorCutOff !== undefined)
-                  ? rawScore
-                  : rawScore / count;
+                const avgScore =
+                  factor?.norm !== undefined ||
+                  scale.scoreRule.factorCutOff !== undefined
+                    ? rawScore
+                    : rawScore / count;
                 const sd = factor ? extractNormSd(factor) : '';
                 const normText = factor?.normText || '-';
-                const sev = getFactorSeverity(name, rawScore, scale.factors, scale.scoreRule.factorCutOff, scale.optionType);
+                const sev = getFactorSeverity(
+                  name,
+                  rawScore,
+                  scale.factors,
+                  scale.scoreRule.factorCutOff,
+                  scale.optionType,
+                );
                 return (
                   <tr key={name}>
                     <td
@@ -1334,7 +2010,8 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
                         fontWeight: 'bold',
                       }}
                     >
-                      {factor.norm !== undefined || scale.scoreRule.factorCutOff !== undefined
+                      {factor?.norm !== undefined ||
+                      scale.scoreRule.factorCutOff !== undefined
                         ? rawScore.toFixed(2)
                         : avgScore.toFixed(2)}
                     </td>
@@ -1388,7 +2065,14 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               style={{ height: 240, width: '100%' }}
               opts={{ renderer: 'canvas' }}
             />
-            <div style={{ fontSize: '11px', color: '#888', textAlign: 'center', marginTop: '2px' }}>
+            <div
+              style={{
+                fontSize: '11px',
+                color: '#888',
+                textAlign: 'center',
+                marginTop: '2px',
+              }}
+            >
               虚线为中等程度参考线；柱色：绿-轻 / 黄-中 / 红-重
             </div>
           </div>
@@ -1409,7 +2093,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               color: '#333',
             }}
           >
-            <p style={{ margin: 0 }}>{record.symptomDescription}</p>
+            <p style={{ margin: 0 }}>{record.symptomDescription || ''}</p>
           </div>
         </div>
       )}
@@ -1427,7 +2111,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             color: '#333',
           }}
         >
-          <p style={{ margin: 0 }}>{record.resultSuggestion}</p>
+          <p style={{ margin: 0 }}>{safeResultSuggestion}</p>
         </div>
       </div>
 
@@ -1447,7 +2131,9 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         >
           <div style={{ width: '33%', textAlign: 'left' }}>心理咨询师：乐可</div>
           <div style={{ width: '34%', textAlign: 'center' }}>评定者：乐可</div>
-          <div style={{ width: '33%', textAlign: 'right' }}>报告日期：{formatDate(record.createdAt)}</div>
+          <div style={{ width: '33%', textAlign: 'right' }}>
+            报告日期：{formatDate(safeCreatedAt)}
+          </div>
         </div>
 
         {/* 底部注释 */}

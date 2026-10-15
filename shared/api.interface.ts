@@ -312,11 +312,16 @@ export interface TaskSubmitAssessmentRequest {
 
 export interface TaskResultItem {
   assessmentId: string;
+  participantKey: string;
   scaleKey: string;
   scaleName: string;
   totalScore: number;
   resultLevel: string;
   userName: string;
   createdAt: string;
+}
+
+export interface TaskParticipantAssessmentsResponse {
+  items: GetAssessmentResponse[];
 }
 

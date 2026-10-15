@@ -487,6 +487,24 @@ export async function listTaskRecords(
   }
 }
 
+export async function getTaskParticipantAssessments(
+  taskId: string,
+  participantKey: string,
+  adminToken: string
+): Promise<import('@shared/api.interface').TaskParticipantAssessmentsResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/admin/tasks/${taskId}/records/${encodeURIComponent(participantKey)}/assessments`,
+      method: 'GET',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取任务参与者测评记录失败', error);
+    throw error;
+  }
+}
+
 export async function getPublicTask(
   taskId: string,
 ): Promise<import('@shared/api.interface').AssessmentTask> {

@@ -9,15 +9,18 @@ import {
   Loader2,
   Printer,
   Download,
+  AlertTriangle,
 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig } from '@client/src/data/scales';
-import { getAssessment, getPublicTask } from '@client/src/api/index';
+import { getAssessment, getPublicTask, getPublicSettings } from '@client/src/api/index';
 import { calculateScore } from '@client/src/utils/scoring';
+import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import type {
   AssessmentTask,
   GetAssessmentResponse,
+  PublicSettingsResponse,
 } from '@shared/api.interface';
 
 const formatDate = (dateStr: string): string => {
@@ -81,6 +84,30 @@ const TaskReportPage: React.FC = () => {
   const [records, setRecords] = useState<GetAssessmentResponse[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+
+  const { isLoggedIn } = useUserAuth();
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const [requireLogin, setRequireLogin] = useState(false);
+
+  // 二次校验：强制登录模式下未登录则不展示报告内容
+  useEffect(() => {
+    let cancelled = false;
+    getPublicSettings()
+      .then((s: PublicSettingsResponse) => {
+        if (cancelled) return;
+        setRequireLogin(s.requireLogin === true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setRequireLogin(false);
+      })
+      .finally(() => {
+        if (!cancelled) setSettingsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (assessmentIds.length === 0 || !taskId) {
@@ -163,6 +190,49 @@ const TaskReportPage: React.FC = () => {
       setExporting(false);
     }
   }, [userName, testDate]);
+
+  // 设置加载中：显示 loading 而非报告内容
+  if (settingsLoading) {
+    return (
+      <div className="mx-auto max-w-[960px] px-4 py-8">
+        <div className="flex flex-col items-center gap-3 rounded-lg bg-white p-12 text-center shadow-sm">
+          <Loader2 className="h-8 w-8 animate-spin" style={{ color: '#2b6cb0' }} />
+          <p className="text-gray-500">加载中...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // 强制登录 + 未登录：展示登录提示页，阻止查看报告
+  if (requireLogin && !isLoggedIn) {
+    const redirectPath = `/task/${taskId || ''}/report${window.location.search}`;
+    return (
+      <div className="mx-auto max-w-[960px] px-4 py-8">
+        <div className="rounded-lg bg-white p-8 text-center shadow-sm sm:p-12">
+          <div
+            className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full"
+            style={{ backgroundColor: '#ebf4ff' }}
+          >
+            <AlertTriangle className="h-7 w-7" style={{ color: '#2b6cb0' }} />
+          </div>
+          <h1 className="mb-2 text-xl font-bold text-gray-800">请先登录后查看报告</h1>
+          <p className="mb-8 text-[15px] text-gray-500 leading-relaxed">
+            该任务报告需要登录后才能查看，请先登录账号。
+          </p>
+          <Button
+            className="h-11 bg-[#2b6cb0] px-6 font-medium hover:bg-[#234e7c]"
+            onClick={() => {
+              navigate(`/user/login?redirect=${encodeURIComponent(redirectPath)}`, {
+                state: { redirect: redirectPath },
+              });
+            }}
+          >
+            去登录
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -297,6 +367,41 @@ const TaskReportPage: React.FC = () => {
                 const scaleName = scale?.name || record.scaleName;
                 const totalScore = record.totalScore ?? 0;
                 const scl90Special = scale?.specialReport === 'scl90';
+                const epqSpecial = scale?.specialReport === 'epq';
+
+                // EPQ 四维度数据
+                let epqData: { raw: Record<string, number>; t: Record<string, number>; temperament: string } | null = null;
+                if (epqSpecial && scale?.scoring && record.answers && record.answers.length > 0) {
+                  const answers = record.answers;
+                  const scoring = scale.scoring;
+                  const keys = ['P', 'E', 'N', 'L'] as const;
+                  const raw: Record<string, number> = {};
+                  for (const k of keys) {
+                    const sf = scoring[k];
+                    if (!sf) continue;
+                    let s = 0;
+                    for (const idx of sf.positive) {
+                      if (answers[idx] === 1) s += 1;
+                    }
+                    for (const idx of sf.reverse) {
+                      if (answers[idx] === 0) s += 1;
+                    }
+                    raw[k] = s;
+                  }
+                  const t: Record<string, number> = {};
+                  const fs = record.factorScores || {};
+                  for (const k of keys) {
+                    if (typeof fs[k] === 'number') t[k] = fs[k];
+                  }
+                  let temperament = '';
+                  if (typeof t.E === 'number' && typeof t.N === 'number') {
+                    if (t.E > 50 && t.N > 50) temperament = '胆汁质（外向不稳定）';
+                    else if (t.E > 50 && t.N <= 50) temperament = '多血质（外向稳定）';
+                    else if (t.E <= 50 && t.N > 50) temperament = '抑郁质（内向不稳定）';
+                    else temperament = '粘液质（内向稳定）';
+                  }
+                  epqData = { raw, t, temperament };
+                }
 
                 // 计算 SCL-90 汇总
                 let scl90Summary: { totalAvg: number; positiveItems: number; positiveSymptomAvg: number } | null = null;
@@ -376,9 +481,57 @@ const TaskReportPage: React.FC = () => {
                     </div>
 
                     <div style={{ padding: '10px 12px', fontSize: '14px' }}>
-                      {scl90Special && scl90Summary ? (
-                        <>
-                          {/* SCL-90 汇总指标 */}
+                      {epqSpecial && epqData ? (
+                         <>
+                           {/* EPQ 气质类型 */}
+                           {epqData.temperament && (
+                             <div style={{ marginBottom: '8px', fontSize: '15px', fontWeight: 600, color: '#2b6cb0', textAlign: 'center' }}>
+                               气质类型：{epqData.temperament}
+                             </div>
+                           )}
+                           {/* EPQ 四维度结果表 */}
+                           <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px' }}>
+                             <thead>
+                               <tr style={{ backgroundColor: '#f0f0f0' }}>
+                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '30%', fontSize: '13px', fontWeight: 600 }}>维度</th>
+                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '18%', fontSize: '13px', fontWeight: 600 }}>原始分</th>
+                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '22%', fontSize: '13px', fontWeight: 600 }}>标准分(T)</th>
+                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600 }}>水平</th>
+                               </tr>
+                             </thead>
+                             <tbody>
+                               {[
+                                 { key: 'P', name: 'P 精神质' },
+                                 { key: 'E', name: 'E 内外向' },
+                                 { key: 'N', name: 'N 神经质' },
+                                 { key: 'L', name: 'L 掩饰性' },
+                               ].map(({ key, name }) => {
+                                 const raw = epqData.raw[key] ?? 0;
+                                 const tScore = epqData.t[key];
+                                 let level = '-';
+                                 let color = '#333';
+                                 if (typeof tScore === 'number') {
+                                   if (tScore >= 61.5) { level = key === 'E' ? '偏外向' : key === 'N' ? '情绪不稳定' : key === 'P' ? '偏高' : '掩饰性高'; color = '#dc3545'; }
+                                   else if (tScore <= 38.5) { level = key === 'E' ? '偏内向' : key === 'N' ? '情绪稳定' : key === 'P' ? '偏低' : '掩饰性低'; color = '#28a745'; }
+                                   else { level = '中间型'; color = '#555'; }
+                                 }
+                                 return (
+                                   <tr key={key}>
+                                     <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px' }}>{name}</td>
+                                     <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', fontSize: '13px' }}>{raw}</td>
+                                     <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', fontSize: '13px', fontWeight: 600 }}>
+                                       {typeof tScore === 'number' ? tScore.toFixed(1) : '-'}
+                                     </td>
+                                     <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', fontSize: '13px', fontWeight: 600, color }}>{level}</td>
+                                   </tr>
+                                 );
+                               })}
+                             </tbody>
+                           </table>
+                         </>
+                       ) : scl90Special && scl90Summary ? (
+                         <>
+                           {/* SCL-90 汇总指标 */}
                           <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px' }}>
                             <tbody>
                               <tr>
