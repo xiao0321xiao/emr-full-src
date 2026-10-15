@@ -164,7 +164,7 @@ const ReportPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7fafc] py-6 md:py-10">
+    <div className="min-h-screen bg-[#f7fafc] py-6 md:py-10 print:bg-white print:py-0">
       {/* 顶部操作栏 - 打印时隐藏 */}
       <div className="print:hidden max-w-[800px] mx-auto px-4 mb-6">
         <button

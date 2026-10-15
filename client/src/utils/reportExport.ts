@@ -252,11 +252,11 @@ export async function exportImage(
             clonedEl.style.boxShadow = 'none';
             clonedEl.style.margin = '0';
           }
-          // 隐藏打印时应该隐藏的元素
-          const printHidden = clonedDoc.querySelectorAll('.print\:hidden');
-          printHidden.forEach((el: Element) => {
-            (el as HTMLElement).style.display = 'none';
-          });
+          // 隐藏导出时应该隐藏的元素（print:hidden 类）
+          const printHidden = clonedDoc.getElementsByClassName('print:hidden');
+          for (let i = 0; i < printHidden.length; i++) {
+            (printHidden[i] as HTMLElement).style.display = 'none';
+          }
         },
       });
     } catch (renderErr: unknown) {

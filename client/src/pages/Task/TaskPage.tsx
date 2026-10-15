@@ -94,6 +94,7 @@ const TaskPage: React.FC = () => {
   const [showConfirmBack, setShowConfirmBack] = useState(false);
 
   const { isLoggedIn } = useUserAuth();
+  const userToken = typeof window !== 'undefined' ? localStorage.getItem('user_token') || '' : '';
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [requireLogin, setRequireLogin] = useState(false);
 
@@ -131,7 +132,7 @@ const TaskPage: React.FC = () => {
     let cancelled = false;
     setPhase('loading');
     setLoadError(null);
-    getPublicTask(taskId)
+    getPublicTask(taskId, userToken || undefined)
       .then((t) => {
         if (cancelled) return;
         setTask(t);
@@ -361,7 +362,7 @@ const TaskPage: React.FC = () => {
         participantKey,
       };
 
-      const response = await submitTaskAssessment(task.id, requestData);
+      const response = await submitTaskAssessment(task.id, requestData, userToken || undefined);
 
       setAssessmentIds((prev) => [...prev, response.assessmentId]);
       setLastScaleResult({

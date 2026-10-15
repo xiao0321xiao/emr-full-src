@@ -194,7 +194,7 @@ const AdminTaskReportPage: React.FC = () => {
   const reportNo = `BG${taskId ? taskId.slice(0, 8).toUpperCase() : '00000000'}`;
 
   return (
-    <div className="min-h-screen py-6 px-4" style={{ backgroundColor: '#e8e8e8' }}>
+    <div className="min-h-screen py-6 px-4 print:py-0 print:bg-white" style={{ backgroundColor: '#e8e8e8' }}>
       {/* 操作栏 */}
       <div className="mx-auto mb-4 flex justify-between gap-2 print:hidden" style={{ maxWidth: '800px' }}>
         <Button variant="outline" size="sm" onClick={() => navigate('/admin/tasks')}>
@@ -301,6 +301,41 @@ const AdminTaskReportPage: React.FC = () => {
                 const scaleName = scale?.name || record.scaleName;
                 const totalScore = record.totalScore ?? 0;
                 const scl90Special = scale?.specialReport === 'scl90';
+                const epqSpecial = scale?.specialReport === 'epq';
+
+                // EPQ 四维度 + 气质类型 + E-N图
+                let epqData: { raw: Record<string, number>; t: Record<string, number>; temperament: string } | null = null;
+                if (epqSpecial && scale?.scoring && record.answers && record.answers.length > 0) {
+                  const answers = record.answers;
+                  const scoring = scale.scoring;
+                  const keys = ['P', 'E', 'N', 'L'] as const;
+                  const raw: Record<string, number> = {};
+                  for (const k of keys) {
+                    const sf = (scoring as Record<string, { positive: number[]; reverse: number[] }>)[k];
+                    if (!sf) continue;
+                    let s = 0;
+                    for (const idx of sf.positive) {
+                      if (answers[idx] === 1) s += 1;
+                    }
+                    for (const idx of sf.reverse) {
+                      if (answers[idx] === 0) s += 1;
+                    }
+                    raw[k] = s;
+                  }
+                  const t: Record<string, number> = {};
+                  const fs = record.factorScores || {};
+                  for (const k of keys) {
+                    if (typeof fs[k] === 'number') t[k] = fs[k];
+                  }
+                  let temperament = '';
+                  if (typeof t.E === 'number' && typeof t.N === 'number') {
+                    if (t.E > 50 && t.N > 50) temperament = '胆汁质（外向不稳定）';
+                    else if (t.E > 50 && t.N <= 50) temperament = '多血质（外向稳定）';
+                    else if (t.E <= 50 && t.N > 50) temperament = '抑郁质（内向不稳定）';
+                    else temperament = '粘液质（内向稳定）';
+                  }
+                  epqData = { raw, t, temperament };
+                }
 
                 // 计算 SCL-90 汇总
                 let scl90Summary: { totalAvg: number; positiveItems: number; positiveSymptomAvg: number } | null = null;
@@ -380,7 +415,133 @@ const AdminTaskReportPage: React.FC = () => {
                     </div>
 
                     <div style={{ padding: '10px 12px', fontSize: '14px' }}>
-                      {scl90Special && scl90Summary ? (
+                      {epqSpecial && epqData ? (
+                        <>
+                          {epqData.temperament && (
+                            <div style={{ marginBottom: '8px', fontSize: '15px', fontWeight: 600, color: '#2b6cb0', textAlign: 'center' }}>
+                              气质类型：{epqData.temperament}
+                            </div>
+                          )}
+                          {typeof epqData.t.E === 'number' && typeof epqData.t.N === 'number' && (
+                            <div style={{ margin: '8px 0' }}>
+                              <div style={{ fontSize: '13px', fontWeight: 600, textAlign: 'center', marginBottom: '4px' }}>
+                                E-N 人格剖面图
+                              </div>
+                              <div style={{ textAlign: 'center' }}>
+                                <svg
+                                  viewBox="0 0 320 320"
+                                  style={{ width: '100%', maxWidth: '280px', height: 'auto', display: 'block', margin: '0 auto' }}
+                                  preserveAspectRatio="xMidYMid meet"
+                                >
+                                  {(() => {
+                                    const left = 40;
+                                    const top = 20;
+                                    const w = 260;
+                                    const h = 260;
+                                    const eT = Math.max(0, Math.min(100, epqData.t.E));
+                                    const nT = Math.max(0, Math.min(100, epqData.t.N));
+                                    const px = left + (eT / 100) * w;
+                                    const py = top + h - (nT / 100) * h;
+                                    const ticks = [0, 38.5, 50, 61.5, 100];
+                                    return (
+                                      <>
+                                        <rect x={left + w / 2} y={top} width={w / 2} height={h / 2} fill="#fff4e6" />
+                                        <rect x={left} y={top} width={w / 2} height={h / 2} fill="#f0edf4" />
+                                        <rect x={left + w / 2} y={top + h / 2} width={w / 2} height={h / 2} fill="#e8f5e9" />
+                                        <rect x={left} y={top + h / 2} width={w / 2} height={h / 2} fill="#e3f2fd" />
+                                        <rect x={left} y={top} width={w} height={h} fill="none" stroke="#333" strokeWidth="1" />
+                                        {ticks.map((tick) => {
+                                          const x = left + (tick / 100) * w;
+                                          const isMid = tick === 50;
+                                          const isSd = tick === 38.5 || tick === 61.5;
+                                          return (
+                                            <line
+                                              key={`xt-${tick}`}
+                                              x1={x}
+                                              y1={top}
+                                              x2={x}
+                                              y2={top + h}
+                                              stroke={isMid ? '#333' : isSd ? '#999' : '#ccc'}
+                                              strokeWidth={isMid ? 1.2 : 0.8}
+                                              strokeDasharray={isMid ? '4,3' : isSd ? '2,3' : 'none'}
+                                            />
+                                          );
+                                        })}
+                                        {ticks.map((tick) => {
+                                          const y = top + h - (tick / 100) * h;
+                                          const isMid = tick === 50;
+                                          const isSd = tick === 38.5 || tick === 61.5;
+                                          return (
+                                            <line
+                                              key={`yt-${tick}`}
+                                              x1={left}
+                                              y1={y}
+                                              x2={left + w}
+                                              y2={y}
+                                              stroke={isMid ? '#333' : isSd ? '#999' : '#ccc'}
+                                              strokeWidth={isMid ? 1.2 : 0.8}
+                                              strokeDasharray={isMid ? '4,3' : isSd ? '2,3' : 'none'}
+                                            />
+                                          );
+                                        })}
+                                        <text x={left} y={top + h + 14} fontSize="10" textAnchor="middle" fill="#666">0</text>
+                                        <text x={left + w / 2} y={top + h + 14} fontSize="10" textAnchor="middle" fill="#333">E 50</text>
+                                        <text x={left + w} y={top + h + 14} fontSize="10" textAnchor="middle" fill="#666">100</text>
+                                        <text x={left - 6} y={top + 4} fontSize="10" textAnchor="end" fill="#666">100</text>
+                                        <text x={left - 6} y={top + h / 2 + 4} fontSize="10" textAnchor="end" fill="#333">N 50</text>
+                                        <text x={left - 6} y={top + h + 4} fontSize="10" textAnchor="end" fill="#666">0</text>
+                                        <circle cx={px} cy={py} r="6" fill="#dc3545" stroke="#fff" strokeWidth="2" />
+                                        <text x={left + w * 0.75} y={top + 14} fontSize="9" textAnchor="middle" fill="#999">胆汁质</text>
+                                        <text x={left + w * 0.25} y={top + 14} fontSize="9" textAnchor="middle" fill="#999">抑郁质</text>
+                                        <text x={left + w * 0.75} y={top + h - 4} fontSize="9" textAnchor="middle" fill="#999">多血质</text>
+                                        <text x={left + w * 0.25} y={top + h - 4} fontSize="9" textAnchor="middle" fill="#999">粘液质</text>
+                                      </>
+                                    );
+                                  })()}
+                                </svg>
+                              </div>
+                            </div>
+                          )}
+                          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px' }}>
+                            <thead>
+                              <tr style={{ backgroundColor: '#f0f0f0' }}>
+                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '30%', fontSize: '13px', fontWeight: 600 }}>维度</th>
+                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '18%', fontSize: '13px', fontWeight: 600 }}>原始分</th>
+                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '22%', fontSize: '13px', fontWeight: 600 }}>标准分(T)</th>
+                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600 }}>水平</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {[
+                                { key: 'P', name: 'P 精神质' },
+                                { key: 'E', name: 'E 内外向' },
+                                { key: 'N', name: 'N 神经质' },
+                                { key: 'L', name: 'L 掩饰性' },
+                              ].map(({ key, name }) => {
+                                const raw = epqData.raw[key] ?? 0;
+                                const tScore = epqData.t[key];
+                                let level = '-';
+                                let color = '#333';
+                                if (typeof tScore === 'number') {
+                                  if (tScore >= 61.5) { level = key === 'E' ? '偏外向' : key === 'N' ? '情绪不稳定' : key === 'P' ? '偏高' : '掩饰性高'; color = '#dc3545'; }
+                                  else if (tScore <= 38.5) { level = key === 'E' ? '偏内向' : key === 'N' ? '情绪稳定' : key === 'P' ? '偏低' : '掩饰性低'; color = '#28a745'; }
+                                  else { level = '中间型'; color = '#555'; }
+                                }
+                                return (
+                                  <tr key={key}>
+                                    <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px' }}>{name}</td>
+                                    <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', fontSize: '13px' }}>{raw}</td>
+                                    <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', fontSize: '13px', fontWeight: 600 }}>
+                                      {typeof tScore === 'number' ? tScore.toFixed(1) : '-'}
+                                    </td>
+                                    <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', fontSize: '13px', fontWeight: 600, color }}>{level}</td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </>
+                      ) : scl90Special && scl90Summary ? (
                         <>
                           {/* SCL-90 汇总指标 */}
                           <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px' }}>
