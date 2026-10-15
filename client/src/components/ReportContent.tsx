@@ -1,4 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import ReactECharts from 'echarts-for-react';
+import type { EChartsOption } from 'echarts';
+import type { CallbackDataParams } from 'echarts/types/dist/shared';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
 
@@ -110,6 +113,95 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
 
   // 维度列表（按 scale.factors 顺序）
   const factorEntries = scale.factors ? Object.entries(scale.factors) : [];
+
+  // 维度得分柱状图配置（仅通用报告）
+  const chartOption = useMemo<EChartsOption | null>(() => {
+    if (factorEntries.length === 0) return null;
+    if (scale.specialReport === 'scl90') return null;
+
+    const factorCutOff = scale.scoreRule.factorCutOff;
+    const optionCount = typeof scale.optionType === 'number' ? scale.optionType : 0;
+
+    // 计算每个因子的严重程度颜色
+    const getSeverityColor = (name: string, score: number): string => {
+      const factor = scale.factors?.[name];
+      const count = factor?.count ?? 1;
+
+      if (factorCutOff !== undefined && factorCutOff > 0) {
+        // 按 cutoff 分档（以 cutoff 为中度阈值，重度为 cutoff * 1.5）
+        if (score < factorCutOff) return '#38a169'; // 轻度及以下-绿
+        if (score < factorCutOff * 1.5) return '#dd6b20'; // 中度-黄
+        return '#c53030'; // 重度-红
+      }
+
+      // 按百分比简单分档：因子满分 = 题目数 * (选项数 - 1)
+      const maxScore = count * Math.max(optionCount - 1, 1);
+      const ratio = maxScore > 0 ? score / maxScore : 0;
+      if (ratio <= 0.33) return '#38a169'; // 轻度及以下-绿
+      if (ratio <= 0.66) return '#dd6b20'; // 中度-黄
+      return '#c53030'; // 重度-红
+    };
+
+    const categories = factorEntries.map(([name]: [string, ScaleFactor]) => name);
+    const data = factorEntries.map(([name]: [string, ScaleFactor]) => {
+      const score = record.factorScores[name] ?? 0;
+      return score;
+    });
+
+    return {
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+      },
+      grid: {
+        left: '3%',
+        right: '10%',
+        top: '3%',
+        bottom: '3%',
+        containLabel: true,
+      },
+      xAxis: {
+        type: 'value',
+        axisLabel: { fontSize: 11 },
+        axisLine: { lineStyle: { color: '#999' } },
+        splitLine: { lineStyle: { color: '#eee' } },
+      },
+      yAxis: {
+        type: 'category',
+        data: categories,
+        axisLabel: { fontSize: 12, color: '#333' },
+        axisLine: { lineStyle: { color: '#999' } },
+      },
+      series: [
+        {
+          type: 'bar',
+          data,
+          barWidth: '60%',
+          itemStyle: {
+            borderRadius: [0, 4, 4, 0],
+            color: (params: CallbackDataParams) => {
+              const idx = params.dataIndex as number;
+              const name = categories[idx];
+              const score = data[idx];
+              return getSeverityColor(name, score);
+            },
+          },
+          label: {
+            show: true,
+            position: 'right',
+            fontSize: 12,
+            formatter: (params: CallbackDataParams) => {
+              const val = params.value as number;
+              return Number.isInteger(val) ? String(val) : val.toFixed(1);
+            },
+          },
+        },
+      ],
+    };
+  }, [factorEntries, record.factorScores, scale.factors, scale.optionType, scale.scoreRule.factorCutOff, scale.specialReport]);
+
+  const chartHeight = Math.max(200, factorEntries.length * 30 + 40);
 
   const reportStyles: React.CSSProperties = {
     fontFamily: '"SimSun", "宋体", "Microsoft YaHei", sans-serif',
@@ -497,22 +589,35 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               })}
             </tbody>
           </table>
+
+          {/* 维度分析柱状图 */}
+          {chartOption && (
+            <div style={{ margin: '8px 0 12px' }}>
+              <ReactECharts
+                option={chartOption}
+                style={{ height: chartHeight, width: '100%' }}
+                opts={{ renderer: 'canvas' }}
+              />
+            </div>
+          )}
         </>
       )}
 
       {/* 8. 症状描述段落 */}
-      <div
-        style={{
-          fontSize: '14px',
-          lineHeight: '1.8',
-          textIndent: '2em',
-          margin: '8px 0',
-          textAlign: 'justify',
-          color: '#333',
-        }}
-      >
-        <p style={{ margin: 0 }}>{record.resultDiagnosis}</p>
-      </div>
+      {record.symptomDescription && (
+        <div
+          style={{
+            fontSize: '14px',
+            lineHeight: '1.8',
+            textIndent: '2em',
+            margin: '8px 0',
+            textAlign: 'justify',
+            color: '#333',
+          }}
+        >
+          <p style={{ margin: 0 }}>{record.symptomDescription}</p>
+        </div>
+      )}
 
       {/* 9. 专业建议（纯文本，无背景色） */}
       <div style={sectionTitleStyle}>专业建议</div>

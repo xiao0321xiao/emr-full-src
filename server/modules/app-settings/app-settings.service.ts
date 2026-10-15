@@ -24,6 +24,7 @@ export class AppSettingsService {
       allowAnonymous: map.get('allow_anonymous') === 'true',
       enableReliability: map.get('enable_reliability') === 'true',
       siteOpen: map.get('site_open') !== 'false',
+      requireLogin: map.get('require_login') === 'true',
     };
   }
 
@@ -40,6 +41,9 @@ export class AppSettingsService {
     }
     if (dto.siteOpen !== undefined) {
       await this.upsertSetting('site_open', String(dto.siteOpen));
+    }
+    if (dto.requireLogin !== undefined) {
+      await this.upsertSetting('require_login', String(dto.requireLogin));
     }
     return this.getAllSettings();
   }

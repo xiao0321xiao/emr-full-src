@@ -16,6 +16,7 @@ export interface AssessmentRecord {
   resultLevel: string;
   resultDiagnosis: string;
   resultSuggestion: string;
+  symptomDescription?: string;
   reliability: ReliabilityResult | null;
   durationMs: number;
   createdAt: string;
@@ -45,6 +46,7 @@ export interface CreateAssessmentRequest {
   resultLevel: string;
   resultDiagnosis: string;
   resultSuggestion: string;
+  symptomDescription?: string;
   reliability: ReliabilityResult | null;
   durationMs: number;
 }
@@ -67,6 +69,7 @@ export interface GetAssessmentResponse {
   resultLevel: string;
   resultDiagnosis: string;
   resultSuggestion: string;
+  symptomDescription?: string;
   reliability: ReliabilityResult | null;
   durationMs: number;
   education: string;
@@ -118,18 +121,21 @@ export interface PublicSettingsResponse {
   allowAnonymous: boolean;
   enableReliability: boolean;
   siteOpen: boolean;
+  requireLogin: boolean;
 }
 
 export interface AdminUpdateSettingsRequest {
   allowAnonymous?: boolean;
   enableReliability?: boolean;
   siteOpen?: boolean;
+  requireLogin?: boolean;
 }
 
 export interface AdminSettingsResponse {
   allowAnonymous: boolean;
   enableReliability: boolean;
   siteOpen: boolean;
+  requireLogin: boolean;
 }
 
 // ==== Users Auth ====

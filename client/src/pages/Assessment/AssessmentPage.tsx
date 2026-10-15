@@ -131,6 +131,7 @@ export const AssessmentPage: React.FC = () => {
             resultLevel: scoringResult.resultLevel,
             resultDiagnosis: scoringResult.resultDiagnosis,
             resultSuggestion: scoringResult.resultSuggestion,
+            symptomDescription: scoringResult.symptomDescription,
             reliability,
             durationMs,
           },

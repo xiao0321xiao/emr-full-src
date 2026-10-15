@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Settings,
   Globe,
+  LogIn,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -23,6 +24,7 @@ const AdminSettingsPage: React.FC = () => {
   const [allowAnonymous, setAllowAnonymous] = useState(true);
   const [enableReliability, setEnableReliability] = useState(true);
   const [siteOpen, setSiteOpen] = useState(true);
+  const [requireLogin, setRequireLogin] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -35,6 +37,7 @@ const AdminSettingsPage: React.FC = () => {
       setAllowAnonymous(result.allowAnonymous);
       setEnableReliability(result.enableReliability);
       setSiteOpen(result.siteOpen);
+      setRequireLogin(result.requireLogin);
     } catch (err: unknown) {
       logger.error('加载设置失败', err);
       const axiosErr = err as {
@@ -66,6 +69,7 @@ const AdminSettingsPage: React.FC = () => {
         allowAnonymous,
         enableReliability,
         siteOpen,
+        requireLogin,
       });
       toast.success('设置已保存');
     } catch (err: unknown) {
@@ -172,7 +176,7 @@ const AdminSettingsPage: React.FC = () => {
               </div>
 
               {/* 启用作答可靠性评估 */}
-              <div className="flex items-start justify-between gap-4 py-4">
+              <div className="flex items-start justify-between gap-4 py-4 border-b border-gray-100">
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-[#2b6cb0]" />
@@ -187,6 +191,26 @@ const AdminSettingsPage: React.FC = () => {
                 <Switch
                   checked={enableReliability}
                   onCheckedChange={setEnableReliability}
+                  className="flex-shrink-0"
+                />
+              </div>
+
+              {/* 强制注册后测评 */}
+              <div className="flex items-start justify-between gap-4 py-4">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <LogIn className="w-4 h-4 text-[#2b6cb0]" />
+                    <h3 className="text-[15px] font-medium text-gray-800">
+                      强制注册后测评
+                    </h3>
+                  </div>
+                  <p className="text-[13px] text-gray-500 mt-1 leading-relaxed">
+                    开启后用户必须注册/登录账号才能开始测评，点击任何量表将先跳转登录/注册页
+                  </p>
+                </div>
+                <Switch
+                  checked={requireLogin}
+                  onCheckedChange={setRequireLogin}
                   className="flex-shrink-0"
                 />
               </div>

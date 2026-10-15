@@ -282,13 +282,13 @@ const UserLoginPage: React.FC = () => {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[14px] font-medium text-gray-700">手机号码</label>
+                  <label className="text-[14px] font-medium text-gray-700">手机号码 <span className="text-red-500">*</span></label>
                   <div className="relative">
                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                     <Input
                       type="tel"
                       value={regPhone}
-                      onChange={(e) => setRegPhone(e.target.value)}
+                      onChange={(e) => setRegPhone(e.target.value.replace(/\D/g, '').slice(0, 11))}
                       placeholder="请输入11位手机号码"
                       className="pl-10"
                       maxLength={11}
@@ -305,20 +305,6 @@ const UserLoginPage: React.FC = () => {
                       value={regPassword}
                       onChange={(e) => setRegPassword(e.target.value)}
                       placeholder="6-32 个字符"
-                      className="pl-10"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[14px] font-medium text-gray-700">手机号码 <span className="text-red-500">*</span></label>
-                  <div className="relative">
-                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                    <Input
-                      type="tel"
-                      value={regPhone}
-                      onChange={(e) => setRegPhone(e.target.value.replace(/\D/g, '').slice(0, 11))}
-                      placeholder="请输入11位手机号码"
                       className="pl-10"
                     />
                   </div>

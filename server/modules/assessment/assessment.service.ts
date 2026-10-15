@@ -48,6 +48,7 @@ export class AssessmentService {
       resultLevel: dto.resultLevel,
       resultDiagnosis: dto.resultDiagnosis,
       resultSuggestion: dto.resultSuggestion,
+      symptomDescription: dto.symptomDescription ?? '',
       reliability: dto.reliability !== null
         ? (dto.reliability as unknown as Record<string, unknown>)
         : null,
@@ -101,6 +102,7 @@ export class AssessmentService {
       resultLevel: row.resultLevel ?? '',
       resultDiagnosis: row.resultDiagnosis ?? '',
       resultSuggestion: row.resultSuggestion ?? '',
+      symptomDescription: row.symptomDescription ?? '',
       reliability: (row.reliability ?? null) as ReliabilityResult | null,
       durationMs: row.durationMs ?? 0,
       createdAt: row.createdAt.toISOString(),
