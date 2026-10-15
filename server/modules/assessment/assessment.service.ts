@@ -14,25 +14,50 @@ export class AssessmentService {
 
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
 
-  async create(dto: CreateAssessmentRequest): Promise<string> {
+  async create(dto: CreateAssessmentRequest, appUserToken?: string): Promise<string> {
+    let appUserId: string | undefined;
+    if (appUserToken) {
+      // Direct DB check of user session to avoid circular module dependency
+      try {
+        const { userSessions } = await import('@server/database/schema');
+        const [session] = await this.db
+          .select()
+          .from(userSessions)
+          .where(eq(userSessions.sessionToken, appUserToken))
+          .limit(1);
+        if (session && session.expiresAt.getTime() > Date.now()) {
+          appUserId = session.userId;
+        }
+      } catch {
+        // ignore verification errors, proceed without user association
+      }
+    }
+
+    const values: Record<string, unknown> = {
+      scaleKey: dto.scaleKey,
+      scaleName: dto.scaleName,
+      userName: dto.userName,
+      gender: dto.gender,
+      age: dto.age,
+      isAnonymous: dto.isAnonymous,
+      answers: dto.answers as unknown as Record<string, unknown>,
+      totalScore: dto.totalScore,
+      factorScores: dto.factorScores as unknown as Record<string, unknown>,
+      resultLevel: dto.resultLevel,
+      resultDiagnosis: dto.resultDiagnosis,
+      resultSuggestion: dto.resultSuggestion,
+      reliability: dto.reliability !== null
+        ? (dto.reliability as unknown as Record<string, unknown>)
+        : null,
+      durationMs: dto.durationMs,
+    };
+    if (appUserId) {
+      values.appUserId = appUserId;
+    }
+
     const [row] = await this.db
       .insert(assessments)
-      .values({
-        scaleKey: dto.scaleKey,
-        scaleName: dto.scaleName,
-        userName: dto.userName,
-        gender: dto.gender,
-        age: dto.age,
-        isAnonymous: dto.isAnonymous,
-        answers: dto.answers as unknown as Record<string, unknown>,
-        totalScore: dto.totalScore,
-        factorScores: dto.factorScores as unknown as Record<string, unknown>,
-        resultLevel: dto.resultLevel,
-        resultDiagnosis: dto.resultDiagnosis,
-        resultSuggestion: dto.resultSuggestion,
-        reliability: dto.reliability as unknown as Record<string, unknown>,
-        durationMs: dto.durationMs,
-      })
+      .values(values as typeof assessments.$inferInsert)
       .returning({ id: assessments.id });
 
     if (!row) {
@@ -72,7 +97,7 @@ export class AssessmentService {
       resultLevel: row.resultLevel ?? '',
       resultDiagnosis: row.resultDiagnosis ?? '',
       resultSuggestion: row.resultSuggestion ?? '',
-      reliability: (row.reliability ?? {}) as ReliabilityResult,
+      reliability: (row.reliability ?? null) as ReliabilityResult | null,
       durationMs: row.durationMs ?? 0,
       createdAt: row.createdAt.toISOString(),
     };

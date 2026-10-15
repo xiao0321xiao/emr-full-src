@@ -1,0 +1,215 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { adminGetSettings, adminUpdateSettings } from '@client/src/api';
+import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
+import { Switch } from '@client/src/components/ui/switch';
+import { Button } from '@client/src/components/ui/button';
+import {
+  Shield,
+  ArrowLeft,
+  Loader2,
+  AlertTriangle,
+  CheckCircle2,
+  Settings,
+  Globe,
+} from 'lucide-react';
+import { toast } from 'sonner';
+
+const AdminSettingsPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { isAdmin } = useAdminAuth();
+
+  const [allowAnonymous, setAllowAnonymous] = useState(true);
+  const [enableReliability, setEnableReliability] = useState(true);
+  const [siteOpen, setSiteOpen] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const fetchSettings = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await adminGetSettings();
+      setAllowAnonymous(result.allowAnonymous);
+      setEnableReliability(result.enableReliability);
+      setSiteOpen(result.siteOpen);
+    } catch (err: unknown) {
+      logger.error('加载设置失败', err);
+      const axiosErr = err as {
+        response?: { status?: number; data?: { error?: { message?: string } } };
+      };
+      if (axiosErr.response?.status === 401) {
+        navigate('/admin/login', { replace: true });
+        return;
+      }
+      setError(axiosErr.response?.data?.error?.message || '加载失败，请稍后重试');
+    } finally {
+      setLoading(false);
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      navigate('/admin/login', { replace: true });
+      return;
+    }
+    void fetchSettings();
+  }, [isAdmin, navigate, fetchSettings]);
+
+  const handleSave = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      await adminUpdateSettings({
+        allowAnonymous,
+        enableReliability,
+        siteOpen,
+      });
+      toast.success('设置已保存');
+    } catch (err: unknown) {
+      logger.error('保存设置失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      setError(axiosErr.response?.data?.error?.message || '保存失败，请稍后重试');
+      toast.error('保存失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!isAdmin) return null;
+
+  return (
+    <div className="min-h-screen py-6 px-4 md:px-6" style={{ backgroundColor: '#f7fafc' }}>
+      <div className="mx-auto" style={{ maxWidth: '640px' }}>
+        {/* 顶部 */}
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div
+              className="w-10 h-10 rounded-lg flex items-center justify-center"
+              style={{ backgroundColor: '#2b6cb0' }}
+            >
+              <Settings className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-xl md:text-2xl font-bold text-gray-800">全局设置</h1>
+              <p className="text-[13px] text-gray-500">管理测评功能开关</p>
+            </div>
+          </div>
+          <button
+            onClick={() => navigate('/admin/records')}
+            className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span className="hidden md:inline">返回记录</span>
+          </button>
+        </div>
+
+        {/* 错误提示 */}
+        {error && (
+          <div
+            className="flex items-center gap-2 p-4 rounded-lg mb-4"
+            style={{ backgroundColor: '#fef2f2', color: '#c53030' }}
+          >
+            <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+            <span className="text-[14px]">{error}</span>
+          </div>
+        )}
+
+        {/* 设置卡片 */}
+        <div
+          className="bg-white rounded-lg"
+          style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
+        >
+          {loading ? (
+            <div className="flex items-center justify-center py-16">
+              <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+              <span className="ml-3 text-gray-500">加载中...</span>
+            </div>
+          ) : (
+            <div className="p-5 md:p-6 space-y-1">
+              {/* 网站开放 */}
+              <div className="flex items-start justify-between gap-4 py-4 border-b border-gray-100">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-[#2b6cb0]" />
+                    <h3 className="text-[15px] font-medium text-gray-800">
+                      网站开放
+                    </h3>
+                  </div>
+                  <p className="text-[13px] text-gray-500 mt-1 leading-relaxed">
+                    关闭后普通用户将看到"网站维护中"提示，无法进行测评；管理员仍可正常登录后台
+                  </p>
+                </div>
+                <Switch
+                  checked={siteOpen}
+                  onCheckedChange={setSiteOpen}
+                  className="flex-shrink-0"
+                />
+              </div>
+
+              {/* 允许匿名测评 */}
+              <div className="flex items-start justify-between gap-4 py-4 border-b border-gray-100">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-[#2b6cb0]" />
+                    <h3 className="text-[15px] font-medium text-gray-800">
+                      允许匿名测评
+                    </h3>
+                  </div>
+                  <p className="text-[13px] text-gray-500 mt-1 leading-relaxed">
+                    开启后，用户填写信息页可选择匿名测评，不显示真实姓名
+                  </p>
+                </div>
+                <Switch
+                  checked={allowAnonymous}
+                  onCheckedChange={setAllowAnonymous}
+                  className="flex-shrink-0"
+                />
+              </div>
+
+              {/* 启用作答可靠性评估 */}
+              <div className="flex items-start justify-between gap-4 py-4">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#2b6cb0]" />
+                    <h3 className="text-[15px] font-medium text-gray-800">
+                      启用作答可靠性评估
+                    </h3>
+                  </div>
+                  <p className="text-[13px] text-gray-500 mt-1 leading-relaxed">
+                    开启后，用户可选择启用可靠性评估，报告中显示可靠性章节
+                  </p>
+                </div>
+                <Switch
+                  checked={enableReliability}
+                  onCheckedChange={setEnableReliability}
+                  className="flex-shrink-0"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* 保存按钮 */}
+        {!loading && (
+          <div className="mt-6 flex justify-end">
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              className="px-8 h-11 bg-[#2b6cb0] hover:bg-[#234e7c]"
+            >
+              {saving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
+              {saving ? '保存中...' : '保存设置'}
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default AdminSettingsPage;

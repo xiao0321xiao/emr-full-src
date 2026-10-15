@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getAssessment } from '@client/src/api';
+import { getAssessment, getPublicSettings } from '@client/src/api';
 import { scales } from '@client/src/data/scales';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import ReportContent from '@client/src/components/ReportContent';
@@ -16,6 +16,7 @@ const ReportPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<'image' | 'word' | null>(null);
+  const [showReliability, setShowReliability] = useState(true);
 
   useEffect(() => {
     if (!recordId) {
@@ -25,10 +26,19 @@ const ReportPage: React.FC = () => {
     }
     let cancelled = false;
     setLoading(true);
-    getAssessment(recordId)
-      .then((data: GetAssessmentResponse) => {
+
+    // 并行加载记录和全局设置
+    Promise.all([
+      getAssessment(recordId),
+      getPublicSettings().catch((err: unknown) => {
+        logger.warn('加载公开设置失败，使用默认值', err);
+        return { allowAnonymous: true, enableReliability: true };
+      }),
+    ])
+      .then(([data, settings]) => {
         if (cancelled) return;
         setRecord(data);
+        setShowReliability(settings.enableReliability);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -60,9 +70,10 @@ const ReportPage: React.FC = () => {
     try {
       await exportImage(scale, record);
       toast.success('图片已导出');
-    } catch (err) {
+    } catch (err: unknown) {
       logger.error('导出图片失败', err);
-      toast.error('导出图片失败，请重试');
+      const msg = err instanceof Error ? err.message : '导出图片失败，请重试';
+      toast.error(msg);
     } finally {
       setExporting(null);
     }
@@ -129,7 +140,12 @@ const ReportPage: React.FC = () => {
 
       {/* 报告内容 */}
       <div className="px-4">
-        <ReportContent scaleKey={record.scaleKey} scale={scale} record={record} />
+        <ReportContent
+          scaleKey={record.scaleKey}
+          scale={scale}
+          record={record}
+          showReliability={showReliability}
+        />
       </div>
 
       {/* 底部操作按钮 - 打印时隐藏 */}

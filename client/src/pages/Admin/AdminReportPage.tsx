@@ -1,11 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { adminGetAssessment, adminDeleteAssessment } from '@client/src/api';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import { scales } from '@client/src/data/scales';
 import ReportContent from '@client/src/components/ReportContent';
+import { printReport, exportImage } from '@client/src/utils/reportExport';
 import type { GetAssessmentResponse } from '@shared/api.interface';
+import { toast } from 'sonner';
 import {
   ArrowLeft,
   Printer,
@@ -25,7 +27,7 @@ const AdminReportPage: React.FC = () => {
   const [error, setError] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const reportRef = useRef<HTMLDivElement>(null);
+  const [exporting, setExporting] = useState<'image' | null>(null);
 
   useEffect(() => {
     if (!isAdmin) {
@@ -58,109 +60,26 @@ const AdminReportPage: React.FC = () => {
   }, [isAdmin, id, navigate, logout]);
 
   const handlePrint = () => {
-    window.print();
-  };
-
-  const handleExportImage = async () => {
     try {
-      const html2canvas = (await import('html2canvas')).default;
-      if (!reportRef.current) return;
-      const canvas = await html2canvas(reportRef.current, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-      });
-      const link = document.createElement('a');
-      link.download = `${record?.scaleName || '测评报告'}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-    } catch (err: unknown) {
-      logger.error('导出图片失败', err);
-      setError('导出图片失败，请稍后重试');
+      printReport();
+    } catch (err) {
+      logger.error('打印失败', err);
+      toast.error('打印失败，请重试');
     }
   };
 
-  const handleExportWord = async () => {
+  const handleExportImage = async () => {
+    if (!record || !scale) return;
+    setExporting('image');
     try {
-      const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, BorderStyle } = await import('docx');
-      if (!record) return;
-
-      const children: Paragraph[] = [];
-
-      // 标题
-      children.push(
-        new Paragraph({
-          text: record.scaleName,
-          heading: HeadingLevel.HEADING_1,
-          alignment: AlignmentType.CENTER,
-          spacing: { after: 100 },
-        })
-      );
-      children.push(
-        new Paragraph({
-          text: '测 评 报 告',
-          alignment: AlignmentType.CENTER,
-          spacing: { after: 400 },
-          border: {
-            bottom: { style: BorderStyle.SINGLE, size: 6, color: '2B6CB0' },
-          },
-        })
-      );
-
-      // 基本信息
-      children.push(
-        new Paragraph({ text: '基本信息', heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 200 } })
-      );
-      children.push(new Paragraph({ text: `姓名：${record.isAnonymous ? '匿名' : record.userName}` }));
-      children.push(new Paragraph({ text: `性别：${record.gender || '-'}` }));
-      children.push(new Paragraph({ text: `年龄：${record.age || '-'}` }));
-      children.push(new Paragraph({ text: `测评日期：${new Date(record.createdAt).toLocaleDateString('zh-CN')}` }));
-
-      // 诊断
-      children.push(
-        new Paragraph({ text: '诊断提示', heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 200 } })
-      );
-      children.push(new Paragraph({ text: `总分：${record.totalScore}` }));
-      children.push(new Paragraph({ text: `结果等级：${record.resultLevel}` }));
-      children.push(new Paragraph({ text: record.resultDiagnosis, spacing: { after: 200 } }));
-
-      // 维度分析
-      if (record.factorScores && Object.keys(record.factorScores).length > 0) {
-        children.push(
-          new Paragraph({ text: '维度分析', heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 200 } })
-        );
-        for (const [name, score] of Object.entries(record.factorScores)) {
-          children.push(new Paragraph({ text: `${name}：${score} 分` }));
-        }
-      }
-
-      // 建议
-      children.push(
-        new Paragraph({ text: '专业建议', heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 200 } })
-      );
-      children.push(new Paragraph({ text: record.resultSuggestion, spacing: { after: 200 } }));
-
-      // 签名
-      children.push(
-        new Paragraph({ text: '心理咨询师：乐可', spacing: { before: 400 } })
-      );
-      children.push(new Paragraph({ text: '评定者：乐可' }));
-      children.push(new Paragraph({ text: `报告日期：${new Date(record.createdAt).toLocaleDateString('zh-CN')}` }));
-
-      const doc = new Document({
-        sections: [{ properties: {}, children }],
-      });
-
-      const blob = await Packer.toBlob(doc);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${record.scaleName || '测评报告'}.docx`;
-      link.click();
-      URL.revokeObjectURL(url);
+      await exportImage(scale, record);
+      toast.success('图片已导出');
     } catch (err: unknown) {
-      logger.error('导出Word失败', err);
-      setError('导出Word失败，请稍后重试');
+      logger.error('导出图片失败', err);
+      const msg = err instanceof Error ? err.message : '导出图片失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setExporting(null);
     }
   };
 
@@ -198,44 +117,9 @@ const AdminReportPage: React.FC = () => {
               返回列表
             </Link>
             <span className="text-gray-300">|</span>
-            <h1 className="text-xl font-bold text-gray-800">报告详情</h1>
+            <h1 className="text-xl font-bold text-gray-800">测评报告详情</h1>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handlePrint}
-              disabled={!record}
-              className="flex items-center gap-1.5 px-3 py-2 text-[14px] text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-all print:hidden"
-            >
-              <Printer className="w-4 h-4" />
-              <span className="hidden sm:inline">打印</span>
-            </button>
-            <button
-              onClick={handleExportImage}
-              disabled={!record}
-              className="flex items-center gap-1.5 px-3 py-2 text-[14px] text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-all print:hidden"
-            >
-              <ImageIcon className="w-4 h-4" />
-              <span className="hidden sm:inline">导出图片</span>
-            </button>
-            <button
-              onClick={handleExportWord}
-              disabled={!record}
-              className="flex items-center gap-1.5 px-3 py-2 text-[14px] text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-all print:hidden"
-            >
-              <FileText className="w-4 h-4" />
-              <span className="hidden sm:inline">导出Word</span>
-            </button>
-            <button
-              onClick={() => setShowDeleteConfirm(true)}
-              disabled={!record}
-              className="flex items-center gap-1.5 px-3 py-2 text-[14px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90 print:hidden"
-              style={{ backgroundColor: '#c53030' }}
-            >
-              <Trash2 className="w-4 h-4" />
-              <span className="hidden sm:inline">删除</span>
-            </button>
-          </div>
         </div>
 
         {/* 错误提示 */}
@@ -266,12 +150,55 @@ const AdminReportPage: React.FC = () => {
             <FileText className="w-12 h-12 mb-3 opacity-30" />
             <p className="text-[15px]">报告不存在或已被删除</p>
           </div>
-        ) : (
-          <div ref={reportRef}>
-            <ReportContent scaleKey={record.scaleKey} scale={scale} record={record} />
-          </div>
-        )}
-      </div>
+         ) : (
+           <>
+             <ReportContent
+               scaleKey={record.scaleKey}
+               scale={scale}
+               record={record}
+               showReliability={true}
+             />
+             {/* 底部操作栏 */}
+             <div className="mt-6 flex flex-wrap items-center justify-center gap-3 print:hidden">
+               <button
+                 onClick={() => navigate('/admin/records')}
+                 className="flex items-center gap-2 px-5 py-2.5 text-[14px] text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all"
+               >
+                 <ArrowLeft className="w-4 h-4" />
+                 返回列表
+               </button>
+               <button
+                 onClick={handlePrint}
+                 className="flex items-center gap-2 px-5 py-2.5 text-[14px] text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 transition-all"
+               >
+                 <Printer className="w-4 h-4" />
+                 打印
+               </button>
+               <button
+                 onClick={handleExportImage}
+                 disabled={exporting !== null}
+                 className="flex items-center gap-2 px-5 py-2.5 text-[14px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
+                 style={{ backgroundColor: '#2b6cb0' }}
+               >
+                 {exporting === 'image' ? (
+                   <Loader2 className="w-4 h-4 animate-spin" />
+                 ) : (
+                   <ImageIcon className="w-4 h-4" />
+                 )}
+                 导出图片
+               </button>
+               <button
+                 onClick={() => setShowDeleteConfirm(true)}
+                 className="flex items-center gap-2 px-5 py-2.5 text-[14px] text-white rounded-lg transition-all hover:opacity-90"
+                 style={{ backgroundColor: '#c53030' }}
+               >
+                 <Trash2 className="w-4 h-4" />
+                 删除记录
+               </button>
+             </div>
+           </>
+         )}
+       </div>
 
       {/* 删除确认弹窗 */}
       {showDeleteConfirm && (

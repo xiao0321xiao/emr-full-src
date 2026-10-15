@@ -21,16 +21,25 @@ export interface UserInfo {
   enableReliability: boolean;
 }
 
+export interface PublicSettings {
+  allowAnonymous: boolean;
+  enableReliability: boolean;
+}
+
 interface InfoFormProps {
   scale: ScaleConfig;
   userInfo: UserInfo;
   onStart: (info: UserInfo) => void;
   onBack: () => void;
+  settings?: PublicSettings;
 }
 
-export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, onBack }) => {
+export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, onBack, settings }) => {
   const [formData, setFormData] = useState<UserInfo>(userInfo);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const allowAnonymous = settings?.allowAnonymous ?? true;
+  const enableReliabilitySetting = settings?.enableReliability ?? true;
 
   // 当匿名勾选变化时，同步处理姓名
   useEffect(() => {
@@ -41,6 +50,11 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
 
   const validate = useCallback((): boolean => {
     const newErrors: Record<string, string> = {};
+
+    // 未勾选匿名时，姓名必填
+    if (!formData.isAnonymous && !formData.userName.trim()) {
+      newErrors.userName = '请填写姓名';
+    }
 
     if (!formData.gender) {
       newErrors.gender = '请选择性别';
@@ -59,7 +73,7 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  }, [formData]);
+  }, [formData, allowAnonymous]);
 
   const handleSubmit = useCallback(
     (e: React.FormEvent) => {
@@ -106,7 +120,9 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
           <div>
             <label className="mb-1.5 block text-sm font-medium text-gray-700">
               姓名
-              <span className="ml-1 text-gray-400">（可选）</span>
+              {!formData.isAnonymous && (
+                <span className="ml-1 text-red-500">*</span>
+              )}
             </label>
             <Input
               type="text"
@@ -118,6 +134,9 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
               placeholder="请输入姓名"
               className={formData.isAnonymous ? 'bg-gray-100' : ''}
             />
+            {errors.userName && (
+              <p className="mt-1 text-xs text-red-500">{errors.userName}</p>
+            )}
           </div>
 
           {/* 性别 + 年龄 并排 */}
@@ -166,21 +185,23 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
 
           {/* 勾选项 */}
           <div className="space-y-3 border-t border-gray-100 pt-4">
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id="anonymous"
-                checked={formData.isAnonymous}
-                onCheckedChange={(checked) =>
-                  handleAnonymousChange(checked === true)
-                }
-              />
-              <label
-                htmlFor="anonymous"
-                className="cursor-pointer text-sm leading-5 text-gray-700"
-              >
-                匿名测评（不显示真实姓名）
-              </label>
-            </div>
+            {allowAnonymous && (
+              <div className="flex items-start gap-3">
+                <Checkbox
+                  id="anonymous"
+                  checked={formData.isAnonymous}
+                  onCheckedChange={(checked) =>
+                    handleAnonymousChange(checked === true)
+                  }
+                />
+                <label
+                  htmlFor="anonymous"
+                  className="cursor-pointer text-sm leading-5 text-gray-700"
+                >
+                  匿名测评（不显示真实姓名）
+                </label>
+              </div>
+            )}
 
             <div className="flex items-start gap-3">
               <Checkbox
@@ -201,24 +222,26 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
               </label>
             </div>
 
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id="reliability"
-                checked={formData.enableReliability}
-                onCheckedChange={(checked) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    enableReliability: checked === true,
-                  }))
-                }
-              />
-              <label
-                htmlFor="reliability"
-                className="cursor-pointer text-sm leading-5 text-gray-700"
-              >
-                启用作答可靠性评估
-              </label>
-            </div>
+            {enableReliabilitySetting && (
+              <div className="flex items-start gap-3">
+                <Checkbox
+                  id="reliability"
+                  checked={formData.enableReliability}
+                  onCheckedChange={(checked) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      enableReliability: checked === true,
+                    }))
+                  }
+                />
+                <label
+                  htmlFor="reliability"
+                  className="cursor-pointer text-sm leading-5 text-gray-700"
+                >
+                  启用作答可靠性评估
+                </label>
+              </div>
+            )}
           </div>
 
           {/* 按钮组 */}

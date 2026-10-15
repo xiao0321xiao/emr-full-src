@@ -6,12 +6,15 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, count, like } from 'drizzle-orm';
+import { eq, desc, and, count, isNull } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
-import { assessments, adminSessions } from '@server/database/schema';
+import { assessments, adminSessions, appSettings, appUsers } from '@server/database/schema';
 import type {
   AdminListAssessmentsResponse,
+  AdminListUsersResponse,
   AdminLoginResponse,
+  AdminSettingsResponse,
+  AdminUpdateSettingsRequest,
   GetAssessmentResponse,
   ReliabilityResult,
 } from '@shared/api.interface';
@@ -60,6 +63,108 @@ export class AdminService {
     }
 
     return true;
+  }
+
+  async listUsers(
+    page: number,
+    pageSize: number,
+  ): Promise<AdminListUsersResponse> {
+    const offset = (page - 1) * pageSize;
+
+    const [rows, countResult] = await Promise.all([
+      this.db
+        .select({
+          id: appUsers.id,
+          username: appUsers.username,
+          phone: appUsers.phone,
+          createdAt: appUsers.createdAt,
+          assessmentCount: this.db.$count(
+            assessments,
+            eq(assessments.appUserId, appUsers.id),
+          ),
+        })
+        .from(appUsers)
+        .orderBy(desc(appUsers.createdAt))
+        .limit(pageSize)
+        .offset(offset),
+      this.db.select({ count: count() }).from(appUsers),
+    ]);
+
+    const registeredTotal = Number(countResult[0]?.count ?? 0);
+
+    // Count anonymous assessments (appUserId IS NULL)
+    const [anonymousCountRow] = await this.db
+      .select({ count: count() })
+      .from(assessments)
+      .where(isNull(assessments.appUserId));
+    const anonymousCount = Number(anonymousCountRow?.count ?? 0);
+
+    const items = rows.map((row) => ({
+      id: row.id,
+      username: row.username,
+      phone: row.phone ?? '',
+      createdAt: row.createdAt.toISOString(),
+      assessmentCount: Number(row.assessmentCount),
+    }));
+
+    // Prepend anonymous row on first page
+    if (page === 1 && anonymousCount > 0) {
+      items.unshift({
+        id: 'anonymous',
+        username: '未登录用户',
+        phone: '-',
+        createdAt: '',
+        assessmentCount: anonymousCount,
+      });
+    }
+
+    const total = registeredTotal + (anonymousCount > 0 ? 1 : 0);
+
+    return {
+      items,
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  async listUserAssessments(
+    userId: string,
+    page: number,
+    pageSize: number,
+  ): Promise<AdminListAssessmentsResponse> {
+    const whereConditions = [];
+    if (userId === 'anonymous') {
+      whereConditions.push(isNull(assessments.appUserId));
+    } else {
+      whereConditions.push(eq(assessments.appUserId, userId));
+    }
+
+    const whereClause = and(...whereConditions);
+    const offset = (page - 1) * pageSize;
+
+    const [items, countResult] = await Promise.all([
+      this.db
+        .select()
+        .from(assessments)
+        .where(whereClause)
+        .orderBy(desc(assessments.createdAt))
+        .limit(pageSize)
+        .offset(offset),
+      this.db
+        .select({ count: count() })
+        .from(assessments)
+        .where(whereClause),
+    ]);
+
+    const total = Number(countResult[0]?.count ?? 0);
+
+    return {
+      items: items.map((item) => this.mapToResponse(item)),
+      total,
+      page,
+      pageSize,
+    };
   }
 
   async listAssessments(
@@ -129,6 +234,85 @@ export class AdminService {
     this.logger.log(`测评记录已删除: ${id}`);
   }
 
+  async exportAssessmentsCsv(): Promise<string> {
+    const rows = await this.db
+      .select()
+      .from(assessments)
+      .orderBy(desc(assessments.createdAt));
+
+    const header = ['姓名', '性别', '年龄', '量表名称', '总分', '结果等级', '测评时间'];
+    const lines: string[] = [header.join(',')];
+
+    for (const row of rows) {
+      const line = [
+        this.escapeCsv(row.userName),
+        this.escapeCsv(row.gender),
+        this.escapeCsv(row.age),
+        this.escapeCsv(row.scaleName),
+        String(row.totalScore ?? 0),
+        this.escapeCsv(row.resultLevel ?? ''),
+        this.escapeCsv(row.createdAt.toISOString()),
+      ].join(',');
+      lines.push(line);
+    }
+
+    // Add BOM for Excel UTF-8 compatibility
+    return '\uFEFF' + lines.join('\n');
+  }
+
+  async getSettings(): Promise<AdminSettingsResponse> {
+    const rows = await this.db.select().from(appSettings);
+    const map = new Map<string, string>();
+    for (const row of rows) {
+      map.set(row.settingKey, row.settingValue);
+    }
+    return {
+      allowAnonymous: map.get('allow_anonymous') === 'true',
+      enableReliability: map.get('enable_reliability') === 'true',
+      siteOpen: map.get('site_open') !== 'false',
+    };
+  }
+
+  async updateSettings(dto: AdminUpdateSettingsRequest): Promise<AdminSettingsResponse> {
+    if (dto.allowAnonymous !== undefined) {
+      await this.upsertSetting('allow_anonymous', String(dto.allowAnonymous));
+    }
+    if (dto.enableReliability !== undefined) {
+      await this.upsertSetting('enable_reliability', String(dto.enableReliability));
+    }
+    if (dto.siteOpen !== undefined) {
+      await this.upsertSetting('site_open', String(dto.siteOpen));
+    }
+    return this.getSettings();
+  }
+
+  private async upsertSetting(key: string, value: string): Promise<void> {
+    const [existing] = await this.db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, key))
+      .limit(1);
+
+    if (existing) {
+      await this.db
+        .update(appSettings)
+        .set({ settingValue: value })
+        .where(eq(appSettings.settingKey, key));
+    } else {
+      await this.db.insert(appSettings).values({
+        settingKey: key,
+        settingValue: value,
+      });
+    }
+  }
+
+  private escapeCsv(value: string): string {
+    if (value.includes(',') || value.includes('"') || value.includes('\n')) {
+      return '"' + value.replace(/"/g, '""') + '"';
+    }
+    return value;
+  }
+
   private generateToken(): string {
     return randomBytes(32).toString('hex');
   }
@@ -148,7 +332,7 @@ export class AdminService {
       resultLevel: row.resultLevel ?? '',
       resultDiagnosis: row.resultDiagnosis ?? '',
       resultSuggestion: row.resultSuggestion ?? '',
-      reliability: (row.reliability ?? {}) as ReliabilityResult,
+      reliability: (row.reliability ?? null) as ReliabilityResult | null,
       durationMs: row.durationMs ?? 0,
       createdAt: row.createdAt.toISOString(),
     };

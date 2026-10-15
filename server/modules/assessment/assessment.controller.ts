@@ -1,4 +1,5 @@
-import { Controller, Post, Get, Body, Param } from '@nestjs/common';
+import { Controller, Post, Get, Body, Param, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import { AssessmentService } from './assessment.service';
 import type {
   CreateAssessmentRequest,
@@ -12,9 +13,12 @@ export class AssessmentController {
 
   @Post()
   async create(
+    @Req() req: Request,
     @Body() dto: CreateAssessmentRequest,
   ): Promise<CreateAssessmentResponse> {
-    const id = await this.assessmentService.create(dto);
+    const appUserToken = req.headers['x-app-user-token'];
+    const token = typeof appUserToken === 'string' ? appUserToken : undefined;
+    const id = await this.assessmentService.create(dto, token);
     return { id };
   }
 

@@ -31,7 +31,8 @@ export function printReport(): void {
 }
 
 /**
- * 导出图片（使用 html2canvas，动态加载）
+ * 导出图片（使用 html2canvas）
+ * 确保长报告完整截图，无截断、无空白、无黑块
  */
 export async function exportImage(
   scale: ScaleConfig,
@@ -39,52 +40,195 @@ export async function exportImage(
 ): Promise<void> {
   const element = document.getElementById('report-content');
   if (!element) {
-    throw new Error('未找到报告内容元素');
+    throw new Error('未找到报告内容元素，请刷新页面后重试');
   }
 
-  const html2canvas = await loadHtml2Canvas();
+  // 保存原始样式与滚动位置，导出完成后恢复
+  const originalStyle = element.getAttribute('style') || '';
+  const savedScrollX = window.scrollX;
+  const savedScrollY = window.scrollY;
 
-  const canvas = await html2canvas(element, {
-    scale: 2,
-    useCORS: true,
-    allowTaint: true,
-    backgroundColor: '#ffffff',
-  });
+  try {
+    // 先将页面滚动到顶部，避免视口偏移导致截图截断
+    window.scrollTo(0, 0);
+    element.scrollTop = 0;
 
-  const link = document.createElement('a');
-  link.download = getFileName(scale, record, 'png');
-  link.href = canvas.toDataURL('image/png');
-  link.click();
+    // 等待字体加载完成，避免字体未就绪导致文字渲染异常
+    if ('fonts' in document && typeof (document as any).fonts?.ready === 'object') {
+      try {
+        await (document as any).fonts.ready;
+      } catch {
+        // 字体 ready 失败不阻塞导出
+      }
+    }
+
+    // 加载 html2canvas（仅 npm 包，不依赖 CDN）
+    let html2canvas: any;
+    try {
+      html2canvas = await loadHtml2Canvas();
+    } catch (loadErr: unknown) {
+      const msg = loadErr instanceof Error ? loadErr.message : String(loadErr);
+      throw new Error(`导出组件加载失败：${msg}`);
+    }
+
+    // 临时调整元素样式，强制展开完整尺寸，避免被 overflow 父容器截断
+    // 固定宽度 720px 确保移动端也能导出完整宽度的报告
+    element.style.position = 'relative';
+    element.style.width = '720px';
+    element.style.height = 'auto';
+    element.style.maxHeight = 'none';
+    element.style.overflow = 'visible';
+    element.style.transform = 'none';
+    element.style.boxShadow = 'none';
+
+    // 等待两帧 + 短暂延迟，确保样式重排完成
+    await new Promise<void>((resolve: () => void) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setTimeout(resolve, 100);
+        });
+      });
+    });
+
+    // 使用 offsetHeight/offsetWidth 测量展开后的完整尺寸
+    const fullWidth = Math.ceil(element.offsetWidth || element.scrollWidth);
+    const fullHeight = Math.ceil(element.offsetHeight || element.scrollHeight);
+
+    if (fullHeight <= 0 || fullWidth <= 0) {
+      throw new Error('报告内容尺寸异常，无法导出图片');
+    }
+
+    // 检测浏览器 canvas 最大高度限制（一般为 16384px，移动端可能更低）
+    const maxCanvasHeight = getMaxCanvasHeight();
+    // 按 scale=2 预估实际画布高度
+    const estimatedCanvasHeight = fullHeight * 2;
+    if (estimatedCanvasHeight > maxCanvasHeight) {
+      // 再尝试 1.5 倍看是否能放下
+      if (fullHeight * 1.5 <= maxCanvasHeight) {
+        // 1.5 倍能放下，继续
+      } else {
+        throw new Error(
+          `报告过长（约 ${fullHeight}px），超出浏览器图片导出限制。建议使用「打印」功能保存为 PDF。`
+        );
+      }
+    }
+
+    // 根据高度自适应 scale：超长报告降低 scale 避免画布超限
+    const scale = fullHeight > 8000 ? 1.5 : 2;
+
+    // windowWidth/windowHeight 设为元素尺寸 + 缓冲区，防止视口裁剪
+    const windowWidth = fullWidth + 200;
+    const windowHeight = fullHeight + 200;
+
+    let canvas: HTMLCanvasElement;
+    try {
+      canvas = await html2canvas(element, {
+        scale,
+        // 允许跨域图片
+        useCORS: true,
+        allowTaint: false,
+        // 强制白色背景，避免透明区域变成黑块
+        backgroundColor: '#ffffff',
+        // 关闭日志
+        logging: false,
+        // 用足够大的窗口尺寸确保长报告不被视口截断
+        windowWidth,
+        windowHeight,
+        // 画布尺寸与元素实际尺寸一致
+        width: fullWidth,
+        height: fullHeight,
+        // 从元素左上角开始渲染，不考虑滚动偏移
+        scrollX: 0,
+        scrollY: 0,
+        // 保证文字渲染清晰
+        letterRendering: false,
+        // onclone：在克隆文档上做导出前的最后调整
+        onclone: (clonedDoc: Document) => {
+          const clonedEl = clonedDoc.getElementById('report-content');
+          if (clonedEl) {
+            // 确保克隆元素完整展开
+            clonedEl.style.position = 'relative';
+            clonedEl.style.top = '0';
+            clonedEl.style.left = '0';
+            clonedEl.style.width = `${fullWidth}px`;
+            clonedEl.style.height = 'auto';
+            clonedEl.style.minHeight = `${fullHeight}px`;
+            clonedEl.style.maxHeight = 'none';
+            clonedEl.style.overflow = 'visible';
+            clonedEl.style.transform = 'none';
+            clonedEl.style.boxShadow = 'none';
+            clonedEl.style.margin = '0';
+          }
+          // 隐藏打印时应该隐藏的元素
+          const printHidden = clonedDoc.querySelectorAll('.print\\:hidden');
+          printHidden.forEach((el: Element) => {
+            (el as HTMLElement).style.display = 'none';
+          });
+        },
+      });
+    } catch (renderErr: unknown) {
+      const msg = renderErr instanceof Error ? renderErr.message : String(renderErr);
+      throw new Error(`图片生成失败：${msg}。请稍后重试或使用打印功能。`);
+    }
+
+    if (!canvas || canvas.width === 0 || canvas.height === 0) {
+      throw new Error('图片生成失败，画布为空，请稍后重试');
+    }
+
+    // 下载 PNG
+    const link = document.createElement('a');
+    link.download = getFileName(scale, record, 'png');
+    link.href = canvas.toDataURL('image/png');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  } catch (err: unknown) {
+    // 重新抛出带中文提示的 Error，调用方用 toast 展示
+    const msg = err instanceof Error ? err.message : '导出图片失败，请稍后重试';
+    throw new Error(msg);
+  } finally {
+    // 恢复元素原始样式
+    element.setAttribute('style', originalStyle);
+    // 恢复滚动位置
+    window.scrollTo(savedScrollX, savedScrollY);
+  }
+}
+
+/**
+ * 检测浏览器支持的最大 canvas 高度
+ * 一般桌面浏览器为 16384px，移动端可能为 8192px 或更低
+ */
+function getMaxCanvasHeight(): number {
+  // 常见值：桌面 Chrome/Firefox/Safari 约 16384，iOS Safari 约 8192
+  // 保守估计：用 16384 作为默认上限
+  const testCanvas = document.createElement('canvas');
+  const ctx = testCanvas.getContext('2d');
+  if (!ctx) return 16384;
+
+  // 二分检测太耗时，直接按常见设备给一个保守值
+  // 移动端（包括平板）按 8192 估算
+  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+    navigator.userAgent
+  );
+  return isMobile ? 8192 : 16384;
 }
 
 let html2canvasCache: any = null;
 
+/**
+ * 加载 html2canvas：通过动态 import 从已安装的 npm 包加载
+ * 不依赖 CDN，确保内网/离线环境可用
+ */
 async function loadHtml2Canvas(): Promise<any> {
   if (html2canvasCache) return html2canvasCache;
 
   try {
-    // @ts-ignore - 可能未安装，使用 CDN 兜底
-    const mod = await import(/* @vite-ignore */ 'html2canvas');
+    const mod = await import('html2canvas');
     html2canvasCache = mod.default || mod;
     return html2canvasCache;
-  } catch {
-    return new Promise((resolve, reject) => {
-      const existing = document.getElementById('html2canvas-cdn') as HTMLScriptElement | null;
-      if (existing && (window as any).html2canvas) {
-        html2canvasCache = (window as any).html2canvas;
-        resolve(html2canvasCache);
-        return;
-      }
-      const script = document.createElement('script');
-      script.id = 'html2canvas-cdn';
-      script.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
-      script.onload = () => {
-        html2canvasCache = (window as any).html2canvas;
-        resolve(html2canvasCache);
-      };
-      script.onerror = () => reject(new Error('html2canvas 加载失败'));
-      document.head.appendChild(script);
-    });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`html2canvas 加载失败：${msg}`);
   }
 }
 
@@ -136,14 +280,14 @@ export async function exportWord(
       alignment: AlignmentType.CENTER,
       spacing: { after: 400 },
       border: {
-        bottom: { color: '2b6cb0', space: 10, style: BorderStyle.SINGLE, size: 12 },
+        bottom: { color: '1a4d8c', space: 10, style: BorderStyle.SINGLE, size: 12 },
       },
       children: [
         new TextRun({
           text: '测 评 报 告',
           bold: true,
           size: 28,
-          color: '2b6cb0',
+          color: '1a4d8c',
           font: '宋体',
         }),
       ],
@@ -164,7 +308,7 @@ export async function exportWord(
         new TextRun({ text: '    性别：', bold: true, size: 24, font: '宋体' }),
         new TextRun({ text: record.gender || '-', size: 24, font: '宋体' }),
         new TextRun({ text: '    年龄：', bold: true, size: 24, font: '宋体' }),
-        new TextRun({ text: record.age || '-', size: 24, font: '宋体' }),
+        new TextRun({ text: `${record.age || '-'}岁`, size: 24, font: '宋体' }),
       ],
     })
   );
@@ -184,7 +328,7 @@ export async function exportWord(
       heading: HeadingLevel.HEADING_2,
       spacing: { before: 200, after: 200 },
       children: [
-        new TextRun({ text: '诊断结果', bold: true, size: 28, font: '宋体', color: '2b6cb0' }),
+        new TextRun({ text: '诊断结果', bold: true, size: 28, font: '宋体', color: '1a4d8c' }),
       ],
     })
   );
@@ -228,7 +372,7 @@ export async function exportWord(
       heading: HeadingLevel.HEADING_2,
       spacing: { before: 200, after: 200 },
       children: [
-        new TextRun({ text: '维度分析', bold: true, size: 28, font: '宋体', color: '2b6cb0' }),
+        new TextRun({ text: '维度分析', bold: true, size: 28, font: '宋体', color: '1a4d8c' }),
       ],
     })
   );
@@ -376,7 +520,7 @@ export async function exportWord(
       heading: HeadingLevel.HEADING_2,
       spacing: { before: 200, after: 200 },
       children: [
-        new TextRun({ text: '专业建议', bold: true, size: 28, font: '宋体', color: '2b6cb0' }),
+        new TextRun({ text: '专业建议', bold: true, size: 28, font: '宋体', color: '1a4d8c' }),
       ],
     })
   );
@@ -402,7 +546,7 @@ export async function exportWord(
             bold: true,
             size: 28,
             font: '宋体',
-            color: '2b6cb0',
+            color: '1a4d8c',
           }),
         ],
       })
@@ -430,11 +574,18 @@ export async function exportWord(
   children.push(
     new Paragraph({
       spacing: { before: 600, after: 100 },
+      alignment: AlignmentType.RIGHT,
       border: { top: { color: 'cccccc', space: 10, style: BorderStyle.SINGLE, size: 6 } },
       children: [
-        new TextRun({ text: '心理咨询师：乐可    ', size: 24, font: '宋体' }),
-        new TextRun({ text: '评定者：乐可    ', size: 24, font: '宋体' }),
-        new TextRun({ text: `报告日期：${formatDate(record.createdAt)}`, size: 24, font: '宋体' }),
+        new TextRun({ text: '心理咨询师：乐可', size: 24, font: '宋体' }),
+      ],
+    })
+  );
+  children.push(
+    new Paragraph({
+      alignment: AlignmentType.RIGHT,
+      children: [
+        new TextRun({ text: '评定者：乐可', size: 24, font: '宋体' }),
       ],
     })
   );
@@ -444,6 +595,7 @@ export async function exportWord(
     children.push(
       new Paragraph({
         spacing: { before: 200, after: 100 },
+        alignment: AlignmentType.CENTER,
         children: [
           new TextRun({
             text: scale.remark,
@@ -496,12 +648,12 @@ function makeWordCell(
         ],
       }),
     ],
-    shading: isHeader ? { fill: '2b6cb0' } : undefined,
+    shading: isHeader ? { fill: '1a4d8c' } : undefined,
     borders: {
-      top: { style: BorderStyle.SINGLE, size: 4, color: 'e2e8f0' },
-      bottom: { style: BorderStyle.SINGLE, size: 4, color: 'e2e8f0' },
-      left: { style: BorderStyle.SINGLE, size: 4, color: 'e2e8f0' },
-      right: { style: BorderStyle.SINGLE, size: 4, color: 'e2e8f0' },
+      top: { style: BorderStyle.SINGLE, size: 4, color: 'cccccc' },
+      bottom: { style: BorderStyle.SINGLE, size: 4, color: 'cccccc' },
+      left: { style: BorderStyle.SINGLE, size: 4, color: 'cccccc' },
+      right: { style: BorderStyle.SINGLE, size: 4, color: 'cccccc' },
     },
   });
 }

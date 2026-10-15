@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { SCALE_CATEGORIES, scales } from '@client/src/data/scales';
+import AppHeader from '@client/src/components/AppHeader';
 import CategoryTabs from '@client/src/components/CategoryTabs';
 import ScaleCard from '@client/src/components/ScaleCard';
 
@@ -15,6 +16,7 @@ const HomePage = () => {
 
   return (
     <div className="min-h-screen bg-[#f7fafc]">
+      <AppHeader />
       <CategoryTabs activeKey={activeCategory} onChange={setActiveCategory} />
 
       <main className="max-w-[960px] mx-auto px-4 md:px-6 py-5 md:py-6">

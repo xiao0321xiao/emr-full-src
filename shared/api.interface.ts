@@ -14,7 +14,7 @@ export interface AssessmentRecord {
   resultLevel: string;
   resultDiagnosis: string;
   resultSuggestion: string;
-  reliability: ReliabilityResult;
+  reliability: ReliabilityResult | null;
   durationMs: number;
   createdAt: string;
 }
@@ -41,7 +41,7 @@ export interface CreateAssessmentRequest {
   resultLevel: string;
   resultDiagnosis: string;
   resultSuggestion: string;
-  reliability: ReliabilityResult;
+  reliability: ReliabilityResult | null;
   durationMs: number;
 }
 
@@ -63,7 +63,7 @@ export interface GetAssessmentResponse {
   resultLevel: string;
   resultDiagnosis: string;
   resultSuggestion: string;
-  reliability: ReliabilityResult;
+  reliability: ReliabilityResult | null;
   durationMs: number;
   createdAt: string;
 }
@@ -81,6 +81,21 @@ export interface AdminListAssessmentsResponse {
   pageSize: number;
 }
 
+export interface AdminUserItem {
+  id: string;
+  username: string;
+  phone: string;
+  createdAt: string;
+  assessmentCount: number;
+}
+
+export interface AdminListUsersResponse {
+  items: AdminUserItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface AdminLoginRequest {
   username: string;
   password: string;
@@ -90,3 +105,61 @@ export interface AdminLoginResponse {
   token: string;
   username: string;
 }
+
+// ==== App Settings ====
+
+export interface PublicSettingsResponse {
+  allowAnonymous: boolean;
+  enableReliability: boolean;
+  siteOpen: boolean;
+}
+
+export interface AdminUpdateSettingsRequest {
+  allowAnonymous?: boolean;
+  enableReliability?: boolean;
+  siteOpen?: boolean;
+}
+
+export interface AdminSettingsResponse {
+  allowAnonymous: boolean;
+  enableReliability: boolean;
+  siteOpen: boolean;
+}
+
+// ==== Users Auth ====
+
+export interface UserRegisterRequest {
+  username: string;
+  password: string;
+  phone: string;
+}
+
+export interface UserRegisterResponse {
+  userId: string;
+  username: string;
+  phone: string;
+}
+
+export interface UserLoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface UserLoginResponse {
+  token: string;
+  username: string;
+}
+
+export interface UserProfileResponse {
+  userId: string;
+  username: string;
+  phone: string;
+}
+
+export interface UserAssessmentsResponse {
+  items: AssessmentRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+

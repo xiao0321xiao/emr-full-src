@@ -1,0 +1,66 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+import { eq } from 'drizzle-orm';
+import { appSettings } from '@server/database/schema';
+import type {
+  AdminSettingsResponse,
+  AdminUpdateSettingsRequest,
+  PublicSettingsResponse,
+} from '@shared/api.interface';
+
+@Injectable()
+export class AppSettingsService {
+  constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+
+  async getPublicSettings(): Promise<PublicSettingsResponse> {
+    const rows = await this.db.select().from(appSettings);
+
+    const map = new Map<string, string>();
+    for (const row of rows) {
+      map.set(row.settingKey, row.settingValue);
+    }
+
+    return {
+      allowAnonymous: map.get('allow_anonymous') === 'true',
+      enableReliability: map.get('enable_reliability') === 'true',
+      siteOpen: map.get('site_open') !== 'false',
+    };
+  }
+
+  async getAllSettings(): Promise<AdminSettingsResponse> {
+    return this.getPublicSettings();
+  }
+
+  async updateSettings(dto: AdminUpdateSettingsRequest): Promise<AdminSettingsResponse> {
+    if (dto.allowAnonymous !== undefined) {
+      await this.upsertSetting('allow_anonymous', String(dto.allowAnonymous));
+    }
+    if (dto.enableReliability !== undefined) {
+      await this.upsertSetting('enable_reliability', String(dto.enableReliability));
+    }
+    if (dto.siteOpen !== undefined) {
+      await this.upsertSetting('site_open', String(dto.siteOpen));
+    }
+    return this.getAllSettings();
+  }
+
+  private async upsertSetting(key: string, value: string): Promise<void> {
+    const [existing] = await this.db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, key))
+      .limit(1);
+
+    if (existing) {
+      await this.db
+        .update(appSettings)
+        .set({ settingValue: value })
+        .where(eq(appSettings.settingKey, key));
+    } else {
+      await this.db.insert(appSettings).values({
+        settingKey: key,
+        settingValue: value,
+      });
+    }
+  }
+}

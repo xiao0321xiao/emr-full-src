@@ -154,7 +154,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   const isAnswered = selectedAnswer !== null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24">
       {/* 顶部进度栏 */}
       <div className="rounded-lg bg-white p-4 shadow-sm sm:p-5">
         <div className="mb-3 flex items-center justify-between">
@@ -210,56 +210,50 @@ export const QuizView: React.FC<QuizViewProps> = ({
         </div>
       </div>
 
-      {/* 底部按钮 */}
-      <div className="flex items-center justify-between gap-3">
-        <Button variant="outline" onClick={onBackHome} className="gap-1.5">
-          <Home className="h-4 w-4" />
-          <span className="hidden sm:inline">返回首页</span>
-        </Button>
+      {/* 底部固定按钮栏：三栏布局 — 左：上一题 / 中：返回首页 / 右：下一题或提交 */}
+      <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-gray-200 bg-white/95 px-3 py-3 backdrop-blur sm:px-6">
+        <div className="mx-auto grid max-w-[960px] grid-cols-3 items-center gap-2 sm:gap-3">
+          {/* 左：上一题 */}
+          <Button
+            variant="outline"
+            onClick={goToPrev}
+            disabled={currentIndex === 0}
+            className="h-12 w-full gap-1 px-1 text-sm sm:px-4 sm:text-base"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            <span>上一题</span>
+          </Button>
 
-        <div className="flex gap-3">
-          {!autoNext && (
-            <>
-              <Button
-                variant="outline"
-                onClick={goToPrev}
-                disabled={currentIndex === 0}
-                className="gap-1"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                上一题
-              </Button>
+          {/* 中：返回首页 */}
+          <Button
+            variant="outline"
+            onClick={onBackHome}
+            className="h-12 w-full gap-1 px-1 text-sm sm:px-4 sm:text-base"
+          >
+            <Home className="h-4 w-4" />
+            <span className="hidden sm:inline">返回首页</span>
+            <span className="sm:hidden">首页</span>
+          </Button>
 
-              {isLastQuestion ? (
-                <Button
-                  onClick={handleSubmit}
-                  disabled={!isAnswered}
-                  className="bg-[#2b6cb0] hover:bg-[#234e7c]"
-                >
-                  提交
-                  <Send className="h-4 w-4" />
-                </Button>
-              ) : (
-                <Button
-                  onClick={goToNext}
-                  disabled={!isAnswered}
-                  className="bg-[#2b6cb0] hover:bg-[#234e7c]"
-                >
-                  下一题
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              )}
-            </>
-          )}
-
-          {autoNext && isLastQuestion && (
+          {/* 右：下一题 / 提交并生成报告 */}
+          {isLastQuestion ? (
             <Button
               onClick={handleSubmit}
               disabled={!isAnswered}
-              className="bg-[#2b6cb0] hover:bg-[#234e7c]"
+              className="h-12 w-full gap-1 bg-[#2b6cb0] px-1 text-sm font-medium hover:bg-[#234e7c] sm:px-4 sm:text-base"
             >
-              提交
+              <span className="hidden sm:inline">提交并生成报告</span>
+              <span className="sm:hidden">提交</span>
               <Send className="h-4 w-4" />
+            </Button>
+          ) : (
+            <Button
+              onClick={goToNext}
+              disabled={!isAnswered}
+              className="h-12 w-full gap-1 bg-[#2b6cb0] px-1 text-sm font-medium hover:bg-[#234e7c] sm:px-4 sm:text-base"
+            >
+              <span>下一题</span>
+              <ChevronRight className="h-4 w-4" />
             </Button>
           )}
         </div>

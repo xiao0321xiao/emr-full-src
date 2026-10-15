@@ -2,19 +2,24 @@ import {
   Controller,
   Post,
   Get,
+  Put,
   Delete,
   Body,
   Param,
   Query,
   Req,
+  Res,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { AdminService } from './admin.service';
 import type {
   AdminListAssessmentsResponse,
+  AdminListUsersResponse,
   AdminLoginRequest,
   AdminLoginResponse,
+  AdminSettingsResponse,
+  AdminUpdateSettingsRequest,
   GetAssessmentResponse,
 } from '@shared/api.interface';
 
@@ -40,6 +45,43 @@ export class AdminController {
     return this.adminService.listAssessments(pageNum, pageSizeNum, scaleKey);
   }
 
+  @Get('users')
+  async listUsers(
+    @Req() req: Request,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+  ): Promise<AdminListUsersResponse> {
+    await this.validateToken(req);
+    const pageNum = parseInt(page, 10) || 1;
+    const pageSizeNum = parseInt(pageSize, 10) || 20;
+    return this.adminService.listUsers(pageNum, pageSizeNum);
+  }
+
+  @Get('users/:userId/assessments')
+  async listUserAssessments(
+    @Req() req: Request,
+    @Param('userId') userId: string,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+  ): Promise<AdminListAssessmentsResponse> {
+    await this.validateToken(req);
+    const pageNum = parseInt(page, 10) || 1;
+    const pageSizeNum = parseInt(pageSize, 10) || 20;
+    return this.adminService.listUserAssessments(userId, pageNum, pageSizeNum);
+  }
+
+  @Get('assessments/export')
+  async exportAssessments(
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    await this.validateToken(req);
+    const csv = await this.adminService.exportAssessmentsCsv();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="assessments.csv"');
+    res.send(csv);
+  }
+
   @Get('assessments/:id')
   async getAssessment(
     @Req() req: Request,
@@ -57,6 +99,21 @@ export class AdminController {
     await this.validateToken(req);
     await this.adminService.deleteAssessment(id);
     return { success: true };
+  }
+
+  @Get('settings')
+  async getSettings(@Req() req: Request): Promise<AdminSettingsResponse> {
+    await this.validateToken(req);
+    return this.adminService.getSettings();
+  }
+
+  @Put('settings')
+  async updateSettings(
+    @Req() req: Request,
+    @Body() dto: AdminUpdateSettingsRequest,
+  ): Promise<AdminSettingsResponse> {
+    await this.validateToken(req);
+    return this.adminService.updateSettings(dto);
   }
 
   private async validateToken(req: Request): Promise<void> {
