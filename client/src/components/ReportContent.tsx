@@ -207,8 +207,8 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         </span>
         <span style={infoSpanStyle}>性别：{record.gender || '-'}</span>
         <span style={infoSpanStyle}>年龄：{record.age ? `${record.age}岁` : '-'}</span>
-        <span style={infoSpanStyle}>文化程度：-</span>
-        <span style={infoSpanStyle}>婚姻状况：-</span>
+        <span style={infoSpanStyle}>文化程度：{record.education || '-'}</span>
+        <span style={infoSpanStyle}>婚姻状况：{record.maritalStatus || '-'}</span>
         <span>测验耗时：{formatDuration(record.durationMs)}</span>
       </div>
 

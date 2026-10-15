@@ -240,7 +240,7 @@ export class AdminService {
       .from(assessments)
       .orderBy(desc(assessments.createdAt));
 
-    const header = ['姓名', '性别', '年龄', '量表名称', '总分', '结果等级', '测评时间'];
+    const header = ['姓名', '性别', '年龄', '文化程度', '婚姻状况', '量表名称', '总分', '结果等级', '测评时间'];
     const lines: string[] = [header.join(',')];
 
     for (const row of rows) {
@@ -248,6 +248,8 @@ export class AdminService {
         this.escapeCsv(row.userName),
         this.escapeCsv(row.gender),
         this.escapeCsv(row.age),
+        this.escapeCsv(row.education),
+        this.escapeCsv(row.maritalStatus),
         this.escapeCsv(row.scaleName),
         String(row.totalScore ?? 0),
         this.escapeCsv(row.resultLevel ?? ''),
@@ -325,6 +327,8 @@ export class AdminService {
       userName: row.userName,
       gender: row.gender,
       age: row.age,
+      education: row.education,
+      maritalStatus: row.maritalStatus,
       isAnonymous: row.isAnonymous,
       answers: (row.answers ?? []) as number[],
       totalScore: row.totalScore ?? 0,

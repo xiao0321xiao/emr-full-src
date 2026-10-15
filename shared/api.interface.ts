@@ -7,6 +7,8 @@ export interface AssessmentRecord {
   userName: string;
   gender: string;
   age: string;
+  education: string;
+  maritalStatus: string;
   isAnonymous: boolean;
   answers: number[];
   totalScore: number;
@@ -34,6 +36,8 @@ export interface CreateAssessmentRequest {
   userName: string;
   gender: string;
   age: string;
+  education: string;
+  maritalStatus: string;
   isAnonymous: boolean;
   answers: number[];
   totalScore: number;
@@ -65,6 +69,8 @@ export interface GetAssessmentResponse {
   resultSuggestion: string;
   reliability: ReliabilityResult | null;
   durationMs: number;
+  education: string;
+  maritalStatus: string;
   createdAt: string;
 }
 

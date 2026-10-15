@@ -16,6 +16,8 @@ export interface UserInfo {
   userName: string;
   gender: string;
   age: string;
+  education: string;
+  maritalStatus: string;
   isAnonymous: boolean;
   autoNext: boolean;
   enableReliability: boolean;
@@ -180,6 +182,54 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
               {errors.age && (
                 <p className="mt-1 text-xs text-red-500">{errors.age}</p>
               )}
+            </div>
+          </div>
+
+          {/* 文化程度 + 婚姻状况 并排 */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                文化程度
+              </label>
+              <Select
+                value={formData.education}
+                onValueChange={(val) =>
+                  setFormData((prev) => ({ ...prev, education: val }))
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="请选择文化程度" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="小学">小学</SelectItem>
+                  <SelectItem value="初中">初中</SelectItem>
+                  <SelectItem value="高中/中专">高中/中专</SelectItem>
+                  <SelectItem value="大专">大专</SelectItem>
+                  <SelectItem value="本科及以上">本科及以上</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                婚姻状况
+              </label>
+              <Select
+                value={formData.maritalStatus}
+                onValueChange={(val) =>
+                  setFormData((prev) => ({ ...prev, maritalStatus: val }))
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="请选择婚姻状况" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="未婚">未婚</SelectItem>
+                  <SelectItem value="已婚">已婚</SelectItem>
+                  <SelectItem value="离异">离异</SelectItem>
+                  <SelectItem value="丧偶">丧偶</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
