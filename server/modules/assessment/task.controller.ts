@@ -1,5 +1,7 @@
-import { Controller, Get, Post, Body, Param, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Param, Post, Body, NotFoundException, UnauthorizedException, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import { AssessmentService } from './assessment.service';
+import { AppSettingsService } from '../app-settings/app-settings.service';
 import {
   IsString,
   IsNotEmpty,
@@ -86,18 +88,33 @@ class SubmitTaskDto implements TaskSubmitAssessmentRequest {
 
 @Controller('api/tasks')
 export class TaskController {
-  constructor(private readonly assessmentService: AssessmentService) {}
+  constructor(
+    private readonly assessmentService: AssessmentService,
+    private readonly appSettingsService: AppSettingsService,
+  ) {}
+
+  private async enforceLoginIfRequired(req: Request): Promise<void> {
+    const settings = await this.appSettingsService.getPublicSettings();
+    if (!settings.requireLogin) return;
+    const userId = req.userContext?.userId;
+    if (!userId) {
+      throw new UnauthorizedException('请先登录或注册后再参与测评');
+    }
+  }
 
   @Get(':id')
-  async getTask(@Param('id') id: string): Promise<AssessmentTask> {
+  async getTask(@Req() req: Request, @Param('id') id: string): Promise<AssessmentTask> {
+    await this.enforceLoginIfRequired(req);
     return this.assessmentService.getActiveTask(id);
   }
 
   @Post(':id/submit')
   async submit(
+    @Req() req: Request,
     @Param('id') id: string,
     @Body() dto: SubmitTaskDto,
   ): Promise<{ assessmentId: string }> {
+    await this.enforceLoginIfRequired(req);
     if (id !== dto.taskId) {
       throw new NotFoundException('任务ID不匹配');
     }

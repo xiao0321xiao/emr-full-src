@@ -44,6 +44,7 @@ import type {
   AssessmentTask,
    TaskResultItem,
    TaskParticipantAssessmentsResponse,
+   TaskParticipantListResponse,
  } from '@shared/api.interface';
 
 class LoginDto {
@@ -312,6 +313,19 @@ export class AdminController {
     const pageNum = parseInt(page, 10) || 1;
     const pageSizeNum = parseInt(pageSize, 10) || 20;
     return this.adminService.listTaskRecords(id, pageNum, pageSizeNum);
+  }
+
+  @Get('tasks/:id/participants')
+  async listTaskParticipants(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+  ): Promise<TaskParticipantListResponse> {
+    await this.validateToken(req);
+    const pageNum = parseInt(page, 10) || 1;
+    const pageSizeNum = parseInt(pageSize, 10) || 20;
+    return this.adminService.listTaskParticipants(id, pageNum, pageSizeNum);
   }
 
   @Get('tasks/:taskId/records/:participantKey/assessments')

@@ -481,16 +481,101 @@ const TaskReportPage: React.FC = () => {
                     </div>
 
                     <div style={{ padding: '10px 12px', fontSize: '14px' }}>
-                      {epqSpecial && epqData ? (
-                         <>
-                           {/* EPQ 气质类型 */}
-                           {epqData.temperament && (
-                             <div style={{ marginBottom: '8px', fontSize: '15px', fontWeight: 600, color: '#2b6cb0', textAlign: 'center' }}>
-                               气质类型：{epqData.temperament}
-                             </div>
-                           )}
-                           {/* EPQ 四维度结果表 */}
-                           <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px' }}>
+                       {epqSpecial && epqData ? (
+                          <>
+                            {/* EPQ 气质类型 */}
+                            {epqData.temperament && (
+                              <div style={{ marginBottom: '8px', fontSize: '15px', fontWeight: 600, color: '#2b6cb0', textAlign: 'center' }}>
+                                气质类型：{epqData.temperament}
+                              </div>
+                            )}
+                            {/* E-N 人格剖面图 */}
+                            {typeof epqData.t.E === 'number' && typeof epqData.t.N === 'number' && (
+                              <div style={{ margin: '8px 0' }}>
+                                <div style={{ fontSize: '13px', fontWeight: 600, textAlign: 'center', marginBottom: '4px' }}>
+                                  E-N 人格剖面图
+                                </div>
+                                <div style={{ textAlign: 'center' }}>
+                                  <svg
+                                    viewBox="0 0 320 320"
+                                    style={{ width: '100%', maxWidth: '280px', height: 'auto', display: 'block', margin: '0 auto' }}
+                                    preserveAspectRatio="xMidYMid meet"
+                                  >
+                                    {(() => {
+                                      const left = 40;
+                                      const top = 20;
+                                      const w = 260;
+                                      const h = 260;
+                                      const eT = Math.max(0, Math.min(100, epqData.t.E));
+                                      const nT = Math.max(0, Math.min(100, epqData.t.N));
+                                      const px = left + (eT / 100) * w;
+                                      const py = top + h - (nT / 100) * h;
+                                      const ticks = [0, 38.5, 50, 61.5, 100];
+                                      return (
+                                        <>
+                                          <rect x={left + w / 2} y={top} width={w / 2} height={h / 2} fill="#fff4e6" />
+                                          <rect x={left} y={top} width={w / 2} height={h / 2} fill="#f0edf4" />
+                                          <rect x={left + w / 2} y={top + h / 2} width={w / 2} height={h / 2} fill="#e8f5e9" />
+                                          <rect x={left} y={top + h / 2} width={w / 2} height={h / 2} fill="#e3f2fd" />
+                                          <rect x={left} y={top} width={w} height={h} fill="none" stroke="#333" strokeWidth="1" />
+                                          {ticks.map((t) => {
+                                            const x = left + (t / 100) * w;
+                                            const isMid = t === 50;
+                                            const isSd = t === 38.5 || t === 61.5;
+                                            return (
+                                              <line
+                                                key={`xt-${t}`}
+                                                x1={x}
+                                                y1={top}
+                                                x2={x}
+                                                y2={top + h}
+                                                stroke={isMid ? '#333' : isSd ? '#999' : '#ccc'}
+                                                strokeWidth={isMid ? 1.2 : 0.8}
+                                                strokeDasharray={isMid ? '4,3' : isSd ? '2,3' : 'none'}
+                                              />
+                                            );
+                                          })}
+                                          {ticks.map((t) => {
+                                            const y = top + h - (t / 100) * h;
+                                            const isMid = t === 50;
+                                            const isSd = t === 38.5 || t === 61.5;
+                                            return (
+                                              <line
+                                                key={`yt-${t}`}
+                                                x1={left}
+                                                y1={y}
+                                                x2={left + w}
+                                                y2={y}
+                                                stroke={isMid ? '#333' : isSd ? '#999' : '#ccc'}
+                                                strokeWidth={isMid ? 1.2 : 0.8}
+                                                strokeDasharray={isMid ? '4,3' : isSd ? '2,3' : 'none'}
+                                              />
+                                            );
+                                          })}
+                                          {/* X 轴标签 */}
+                                          <text x={left} y={top + h + 14} fontSize="10" textAnchor="middle" fill="#666">0</text>
+                                          <text x={left + w / 2} y={top + h + 14} fontSize="10" textAnchor="middle" fill="#333">E 50</text>
+                                          <text x={left + w} y={top + h + 14} fontSize="10" textAnchor="middle" fill="#666">100</text>
+                                          {/* Y 轴标签 */}
+                                          <text x={left - 6} y={top + 4} fontSize="10" textAnchor="end" fill="#666">100</text>
+                                          <text x={left - 6} y={top + h / 2 + 4} fontSize="10" textAnchor="end" fill="#333">N 50</text>
+                                          <text x={left - 6} y={top + h + 4} fontSize="10" textAnchor="end" fill="#666">0</text>
+                                          {/* 数据点 */}
+                                          <circle cx={px} cy={py} r="6" fill="#dc3545" stroke="#fff" strokeWidth="2" />
+                                          {/* 四象限标注 */}
+                                          <text x={left + w * 0.75} y={top + 14} fontSize="9" textAnchor="middle" fill="#999">胆汁质</text>
+                                          <text x={left + w * 0.25} y={top + 14} fontSize="9" textAnchor="middle" fill="#999">抑郁质</text>
+                                          <text x={left + w * 0.75} y={top + h - 4} fontSize="9" textAnchor="middle" fill="#999">多血质</text>
+                                          <text x={left + w * 0.25} y={top + h - 4} fontSize="9" textAnchor="middle" fill="#999">粘液质</text>
+                                        </>
+                                      );
+                                    })()}
+                                  </svg>
+                                </div>
+                              </div>
+                            )}
+                            {/* EPQ 四维度结果表 */}
+                            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px' }}>
                              <thead>
                                <tr style={{ backgroundColor: '#f0f0f0' }}>
                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '30%', fontSize: '13px', fontWeight: 600 }}>维度</th>
