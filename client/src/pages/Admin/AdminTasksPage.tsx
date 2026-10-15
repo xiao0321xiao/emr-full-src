@@ -36,8 +36,11 @@ import {
   Megaphone,
   BarChart3,
   ListChecks,
+  Download,
+  QrCode,
 } from 'lucide-react';
 import { scales, SCALE_CATEGORIES } from '@client/src/data/scales';
+import { QRCodeCanvas } from 'qrcode.react';
 import type {
   AssessmentTask,
   TaskResultItem,
@@ -327,6 +330,16 @@ const AdminTasksPage: React.FC = () => {
     });
   };
 
+  const handleDownloadQR = () => {
+    if (!taskDetail) return;
+    const canvas = document.getElementById(`qr-${taskDetail.id}`) as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = `task-${taskDetail.id}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  };
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const recordsTotalPages = Math.max(1, Math.ceil(recordsTotal / PAGE_SIZE));
 
@@ -601,29 +614,75 @@ const AdminTasksPage: React.FC = () => {
               ) : null}
             </div>
 
-            {/* 分享链接 */}
+            {/* 分享链接与二维码 */}
             {taskDetail && (
               <div
                 className="bg-white rounded-lg p-5 md:p-6"
                 style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
               >
-                <div className="flex items-center gap-2 mb-3">
+                <div className="flex items-center gap-2 mb-4">
                   <ListChecks className="w-5 h-5" style={{ color: '#2b6cb0' }} />
-                  <h3 className="text-[15px] font-semibold text-gray-800">分享链接</h3>
+                  <h3 className="text-[15px] font-semibold text-gray-800">分享与二维码</h3>
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-[13px] text-gray-700 font-mono truncate">
-                    {getShareUrl()}
+                <div className="flex flex-col md:flex-row gap-5 items-start">
+                  <div className="flex-1 w-full space-y-3">
+                    <div>
+                      <p className="text-[13px] text-gray-500 mb-2">任务链接</p>
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-md text-[13px] text-gray-700 font-mono truncate">
+                          {getShareUrl()}
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleCopyLink}
+                          className="h-9 flex-shrink-0"
+                        >
+                          <Copy className="w-4 h-4 mr-1" />
+                          复制链接
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="text-[13px] text-gray-500 leading-relaxed">
+                      将链接或二维码分享给他人，对方扫码或打开链接即可参与测评。
+                      {!taskDetail.isActive && (
+                        <span className="block mt-1 text-amber-600">⚠ 当前任务已停用，扫码后将提示任务不可用。</span>
+                      )}
+                    </div>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleCopyLink}
-                    className="h-9 flex-shrink-0"
-                  >
-                    <Copy className="w-4 h-4 mr-1" />
-                    复制链接
-                  </Button>
+                  <div className="flex flex-col items-center gap-2 w-full md:w-auto">
+                    <div
+                      className="bg-white border border-gray-100 rounded-lg p-3 flex items-center justify-center"
+                      style={{ width: 180, height: 180 }}
+                    >
+                      {taskDetail.isActive ? (
+                        <QRCodeCanvas
+                          id={`qr-${taskDetail.id}`}
+                          value={getShareUrl()}
+                          size={160}
+                          level="H"
+                          includeMargin={false}
+                          fgColor="#1a202c"
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center justify-center text-center">
+                          <QrCode className="w-12 h-12 text-gray-300" />
+                          <p className="text-[12px] text-gray-400 mt-2">任务已停用</p>
+                        </div>
+                      )}
+                    </div>
+                    {taskDetail.isActive && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleDownloadQR}
+                        className="h-9 w-full"
+                      >
+                        <Download className="w-4 h-4 mr-1" />
+                        下载二维码
+                      </Button>
+                    )}
+                  </div>
                 </div>
               </div>
             )}

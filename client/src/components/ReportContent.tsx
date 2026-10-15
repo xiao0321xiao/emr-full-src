@@ -372,23 +372,41 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     return total;
   };
 
-  // 总分刻度（得分梯度图）配置 — 标准 180° 上半圆速度表
+  // 总分刻度（得分梯度图）配置 — 225° 圆弧速度表（更饱满）
   const scoreGaugeOption = useMemo<EChartsOption | null>(() => {
-    const maxScore = getOverallMaxScore(scale);
-    if (maxScore <= 0) return null;
+    const rawMax = getOverallMaxScore(scale);
+    if (rawMax <= 0) return null;
 
+    // 若有标准分转换，仪表盘刻度最大值也用标准分，保证指针位置正确
+    let finalMax = rawMax;
     const rawScore = record.totalScore;
-    const score = getGaugeDisplayScore(scale, rawScore);
+    let displayScore = rawScore;
+    if (standardScore !== null && scale.scoreRule.toStandard) {
+      displayScore = Math.round(standardScore * 10) / 10;
+      try {
+        // eslint-disable-next-line no-new-func
+        const fn = new Function(`return ${scale.scoreRule.toStandard}`)();
+        if (typeof fn === 'function') {
+          const maxStandard = fn(rawMax);
+          if (typeof maxStandard === 'number' && !Number.isNaN(maxStandard) && maxStandard > 0) {
+            finalMax = maxStandard;
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+    const score = displayScore;
     const gradientLevels = getScoreGradientLevels(scale);
 
-    // 刻度算法：max = 量表真实满分；优先找能整除的整齐步长
+    // 刻度算法：max = 量表真实满分（或标准分满分）；优先找能整除的整齐步长
     // 刻度数控制在 5-8 档之间（ECharts gauge 标签数 = splitNumber + 1，档数过多易错位）
     // 步长取 1/2/4/5/10 等整齐数，保证每个 split line 都有对应 label
     const candidates = [10, 5, 20, 4, 8, 25, 15, 2, 1];
     let bestInterval = 10;
-    let bestSplitCount = Math.ceil(maxScore / bestInterval);
+    let bestSplitCount = Math.ceil(finalMax / bestInterval);
     for (const c of candidates) {
-      const count = maxScore / c;
+      const count = finalMax / c;
       if (count >= 5 && count <= 8 && Math.abs(count - Math.round(count)) < 0.001) {
         bestInterval = c;
         bestSplitCount = Math.round(count);
@@ -398,25 +416,23 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     // 若没找到整齐步长，退化为 6 档均匀分割（刻度值 formatter 取整显示）
     if (bestSplitCount > 8 || bestSplitCount < 5) {
       bestSplitCount = 6;
-      bestInterval = maxScore / bestSplitCount;
+      bestInterval = finalMax / bestSplitCount;
     }
-    const finalMax = maxScore;
     const splitNumber = bestSplitCount;
-    const step = bestInterval;
-    void step;
+    void bestInterval;
 
-    // 分段颜色：严格按 levels 分界值比例划分，铺满整段 180° 弧
+    // 分段颜色：严格按 levels 分界值比例划分，铺满整段 225° 弧
     // ECharts gauge axisLine.color 格式：[[累积终点比例, 颜色], ...]，比例必须递增且最后一段为 1
     const axisColors: [number, string][] = gradientLevels.length > 0
       ? gradientLevels.map((l, idx) => {
-          const levelMax = Math.min(l.max, finalMax);
+          // level 的 max 是原始分阈值，有标准分时需等比例换算
+          const levelRawMax = Math.min(l.max, rawMax);
+          const levelRatio = rawMax > 0 ? levelRawMax / rawMax : 0;
           const isLast = idx === gradientLevels.length - 1;
-          const ratio = isLast ? 1 : Math.min(Math.max(levelMax / finalMax, 0.001), 0.999);
+          const ratio = isLast ? 1 : Math.min(Math.max(levelRatio, 0.001), 0.999);
           return [ratio, l.color] as [number, string];
         })
       : [[1, '#ddd']];
-
-    void bestInterval;
 
     return {
       backgroundColor: 'transparent',
@@ -425,10 +441,10 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       series: [
         {
           type: 'gauge',
-          startAngle: 180,
-          endAngle: 0,
-          center: ['50%', '80%'],
-          radius: '80%',
+          startAngle: 202.5,
+          endAngle: -22.5,
+          center: ['50%', '72%'],
+          radius: '82%',
           min: 0,
           max: finalMax,
           splitNumber,
@@ -480,10 +496,10 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         },
         {
           type: 'gauge',
-          startAngle: 180,
-          endAngle: 0,
-          center: ['50%', '80%'],
-          radius: '104%',
+          startAngle: 202.5,
+          endAngle: -22.5,
+          center: ['50%', '72%'],
+          radius: '106%',
           min: 0,
           max: finalMax,
           splitNumber,
