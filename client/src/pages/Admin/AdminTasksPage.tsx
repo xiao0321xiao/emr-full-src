@@ -41,9 +41,10 @@ import {
 } from 'lucide-react';
 import { scales, SCALE_CATEGORIES } from '@client/src/data/scales';
 import { QRCodeCanvas } from 'qrcode.react';
+import { listTaskParticipants } from '@client/src/api/index';
 import type {
   AssessmentTask,
-  TaskResultItem,
+  TaskParticipantItem,
 } from '@shared/api.interface';
 
 const PAGE_SIZE = 10;
@@ -89,7 +90,7 @@ const AdminTasksPage: React.FC = () => {
 
   // 详情状态
   const [taskDetail, setTaskDetail] = useState<AssessmentTask | null>(null);
-  const [taskRecords, setTaskRecords] = useState<TaskResultItem[]>([]);
+  const [taskParticipants, setTaskParticipants] = useState<TaskParticipantItem[]>([]);
   const [recordsTotal, setRecordsTotal] = useState(0);
   const [recordsPage, setRecordsPage] = useState(1);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -162,15 +163,15 @@ const AdminTasksPage: React.FC = () => {
     if (!isAdmin || !selectedTaskId || !adminToken) return;
     setRecordsLoading(true);
     try {
-      const result = await listTaskRecords(
+      const result = await listTaskParticipants(
         selectedTaskId,
         { page: recordsPage, pageSize: PAGE_SIZE },
         adminToken
       );
-      setTaskRecords(result.items);
+      setTaskParticipants(result.items);
       setRecordsTotal(result.total);
     } catch (err: unknown) {
-      logger.error('加载任务记录失败', err);
+      logger.error('加载任务参与记录失败', err);
       const axiosErr = err as {
         response?: { data?: { error?: { message?: string } } };
       };
@@ -197,18 +198,18 @@ const AdminTasksPage: React.FC = () => {
     setSelectedTaskId(id);
     setRecordsPage(1);
     setTaskDetail(null);
-    setTaskRecords([]);
+    setTaskParticipants([]);
     setViewMode('detail');
   };
 
   const handleBackToList = () => {
     setSelectedTaskId(null);
     setTaskDetail(null);
-    setTaskRecords([]);
+    setTaskParticipants([]);
     setViewMode('list');
   };
 
-  const handleViewReport = (item: TaskResultItem) => {
+  const handleViewReport = (item: TaskParticipantItem) => {
     if (!selectedTaskId) return;
     navigate(`/admin/tasks/${selectedTaskId}/records/${encodeURIComponent(item.participantKey)}`);
   };
@@ -702,14 +703,14 @@ const AdminTasksPage: React.FC = () => {
             >
               <div className="px-5 py-4 border-b border-gray-100">
                 <h3 className="text-[15px] font-semibold text-gray-800">参与记录</h3>
-                <p className="text-[12px] text-gray-500 mt-0.5">共 {recordsTotal} 条记录</p>
+                <p className="text-[12px] text-gray-500 mt-0.5">共 {recordsTotal} 位参与者</p>
               </div>
               {recordsLoading ? (
                 <div className="flex items-center justify-center py-12">
                   <Loader2 className="w-6 h-6 animate-spin" style={{ color: '#2b6cb0' }} />
                   <span className="ml-3 text-gray-500 text-[14px]">加载中...</span>
                 </div>
-              ) : taskRecords.length === 0 ? (
+              ) : taskParticipants.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-[#718096]">
                   <FileText className="w-10 h-10 mb-2 text-gray-300" />
                   <p className="text-[14px]">暂无参与记录</p>
@@ -719,39 +720,51 @@ const AdminTasksPage: React.FC = () => {
                   <div className="overflow-x-auto">
                     <table className="w-full text-[14px]">
                       <thead>
-                        <tr style={{ backgroundColor: '#f7fafc', borderBottom: '1px solid #e2e8f0' }}>
-                          <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">序号</th>
-                          <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">量表名称</th>
-                          <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">姓名</th>
-                          <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">总分</th>
-                           <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">结果等级</th>
+                         <tr style={{ backgroundColor: '#f7fafc', borderBottom: '1px solid #e2e8f0' }}>
+                           <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">序号</th>
+                           <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">姓名</th>
+                           <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">性别 / 年龄</th>
+                           <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">完成进度</th>
+                           <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">状态</th>
                            <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">完成时间</th>
                            <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">操作</th>
                          </tr>
                       </thead>
                       <tbody>
-                        {taskRecords.map((item, index) => (
+                        {taskParticipants.map((item, index) => (
                           <tr
-                            key={item.assessmentId}
+                            key={item.participantKey}
                             className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
                           >
                             <td className="px-4 py-3 text-center text-gray-600">
                               {(recordsPage - 1) * PAGE_SIZE + index + 1}
                             </td>
                             <td className="px-4 py-3 text-gray-800 font-medium">
-                              {item.scaleName}
-                            </td>
-                            <td className="px-4 py-3 text-gray-700">
                               {item.userName || '-'}
                             </td>
-                            <td className="px-4 py-3 text-center text-gray-700 font-medium">
-                              {item.totalScore}
+                            <td className="px-4 py-3 text-gray-700">
+                              {item.gender || '-'} / {item.age || '-'}
                             </td>
-                            <td className="px-4 py-3 text-center font-medium" style={{ color: getLevelColor(item.resultLevel) }}>
-                              {item.resultLevel}
+                            <td className="px-4 py-3 text-center text-gray-700">
+                              <span className="font-medium">{item.scaleCount}</span>
+                              <span className="text-gray-400"> / {item.totalScales}</span>
+                              <span className="ml-2 text-[12px] text-gray-500">
+                                ({item.completedScales.slice(0, 3).join('、')}{item.completedScales.length > 3 ? '...' : ''})
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-center">
+                              <span
+                                className="inline-block px-2 py-0.5 text-[12px] rounded-full"
+                                style={{
+                                  backgroundColor: item.status === 'completed' ? '#e8f5e9' : '#fff3e0',
+                                  color: item.status === 'completed' ? '#2e7d32' : '#e65100',
+                                }}
+                              >
+                                {item.status === 'completed' ? '已完成' : '进行中'}
+                              </span>
                             </td>
                              <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                               {formatDateTime(item.createdAt)}
+                               {formatDateTime(item.latestSubmitAt)}
                              </td>
                              <td className="px-4 py-3 text-center">
                                <Button

@@ -7,7 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, count, isNull, gte, lt, sql } from 'drizzle-orm';
+import { eq, desc, and, count, isNull, gte, lt, sql, inArray } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import {
   assessments,
@@ -41,6 +41,8 @@ import type {
   UpdateAssessmentTaskRequest,
    TaskResultItem,
    TaskParticipantAssessmentsResponse,
+   TaskParticipantItem,
+   TaskParticipantListResponse,
  } from '@shared/api.interface';
 
 const ADMIN_USERNAME = 'XYH';
@@ -777,13 +779,102 @@ export class AdminService {
     };
   }
 
+  async listTaskParticipants(
+    taskId: string,
+    page: number,
+    pageSize: number,
+  ): Promise<TaskParticipantListResponse> {
+    if (!this.isValidTaskUuid(taskId)) throw new NotFoundException('任务不存在');
+    const offset = (page - 1) * pageSize;
+
+    const allRows = await this.db
+      .select({
+        participantKey: assessmentTaskRecords.participantKey,
+        scaleKey: assessments.scaleKey,
+        scaleName: assessments.scaleName,
+        userName: assessments.userName,
+        gender: assessments.gender,
+        age: assessments.age,
+        createdAt: assessmentTaskRecords.createdAt,
+      })
+      .from(assessmentTaskRecords)
+      .innerJoin(
+        assessments,
+        eq(assessmentTaskRecords.assessmentId, assessments.id),
+      )
+      .where(eq(assessmentTaskRecords.taskId, taskId))
+      .orderBy(desc(assessmentTaskRecords.createdAt));
+
+    const groups = new Map<string, {
+      participantKey: string;
+      userName: string;
+      gender: string;
+      age: string;
+      scales: { key: string; name: string; at: Date }[];
+      firstAt: Date;
+      latestAt: Date;
+    }>();
+
+    for (const row of allRows) {
+      const key = row.participantKey;
+      const existing = groups.get(key);
+      if (existing) {
+        existing.scales.push({ key: row.scaleKey, name: row.scaleName, at: row.createdAt });
+        if (row.createdAt < existing.firstAt) existing.firstAt = row.createdAt;
+        if (row.createdAt > existing.latestAt) existing.latestAt = row.createdAt;
+      } else {
+        groups.set(key, {
+          participantKey: key,
+          userName: row.userName,
+          gender: row.gender ?? '',
+          age: row.age ?? '',
+          scales: [{ key: row.scaleKey, name: row.scaleName, at: row.createdAt }],
+          firstAt: row.createdAt,
+          latestAt: row.createdAt,
+        });
+      }
+    }
+
+    const task = await this.db
+      .select({ scaleKeys: assessmentTasks.scaleKeys })
+      .from(assessmentTasks)
+      .where(eq(assessmentTasks.id, taskId))
+      .limit(1);
+    const taskScaleKeys: string[] = (task[0]?.scaleKeys as string[] | undefined) ?? [];
+    const totalScales = taskScaleKeys.length;
+
+    const participantList: TaskParticipantItem[] = Array.from(groups.values())
+      .sort((a, b) => b.latestAt.getTime() - a.latestAt.getTime())
+      .map((g) => ({
+        participantKey: g.participantKey,
+        userName: g.userName,
+        gender: g.gender,
+        age: g.age,
+        scaleCount: g.scales.length,
+        completedScales: g.scales.map((s) => s.name),
+        totalScales,
+        status: g.scales.length >= totalScales && totalScales > 0 ? 'completed' : 'in_progress',
+        firstSubmitAt: g.firstAt.toISOString(),
+        latestSubmitAt: g.latestAt.toISOString(),
+      }));
+
+    const total = participantList.length;
+    const items = participantList.slice(offset, offset + pageSize);
+
+    return { items, total, page, pageSize };
+  }
+
   async getTaskParticipantAssessments(
     taskId: string,
     participantKey: string,
   ): Promise<TaskParticipantAssessmentsResponse> {
     if (!this.isValidTaskUuid(taskId)) throw new NotFoundException('任务不存在');
 
-    const rows = await this.db
+    const encodedKey = encodeURIComponent(participantKey);
+    const targetKeys = [participantKey];
+    if (encodedKey !== participantKey) targetKeys.push(encodedKey);
+
+    let rows = await this.db
       .select()
       .from(assessmentTaskRecords)
       .innerJoin(
@@ -792,9 +883,28 @@ export class AdminService {
       )
       .where(and(
         eq(assessmentTaskRecords.taskId, taskId),
-        eq(assessmentTaskRecords.participantKey, participantKey),
+        inArray(assessmentTaskRecords.participantKey, targetKeys),
       ))
       .orderBy(desc(assessmentTaskRecords.createdAt));
+
+    if (rows.length === 0) {
+      const likePattern = `%${participantKey.includes('_') ? participantKey.split('_').pop() ?? '' : ''}%`;
+      if (likePattern !== '%%') {
+        rows = await this.db
+          .select()
+          .from(assessmentTaskRecords)
+          .innerJoin(
+            assessments,
+            eq(assessmentTaskRecords.assessmentId, assessments.id),
+          )
+          .where(and(
+            eq(assessmentTaskRecords.taskId, taskId),
+            sql`${assessmentTaskRecords.participantKey} LIKE ${likePattern}`,
+          ))
+          .orderBy(desc(assessmentTaskRecords.createdAt))
+          .limit(20);
+      }
+    }
 
     const items = rows.map((row) => this.mapToResponse(row.assessments));
 

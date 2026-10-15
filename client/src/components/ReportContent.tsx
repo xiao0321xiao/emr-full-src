@@ -1106,12 +1106,12 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
 
           {/* E-N 二维坐标散点图 */}
           <div className="report-section">
-            <div style={sectionTitleStyle}>E-N 人格剖面图</div>
+            <div style={{ ...sectionTitleStyle, textAlign: 'center' }}>E-N 人格剖面图</div>
             {epqData.hasData ? (
               <div style={{ textAlign: 'center', margin: '10px 0' }}>
                 <svg
                   viewBox="0 0 320 320"
-                  style={{ width: '100%', maxWidth: '320px', height: 'auto' }}
+                  style={{ width: '100%', maxWidth: '320px', height: 'auto', display: 'block', margin: '0 auto' }}
                   preserveAspectRatio="xMidYMid meet"
                 >
                   {/* 绘图区：左上角 (40, 20)，大小 260×260，坐标 0-100 映射到 0-260px */}
@@ -2058,7 +2058,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {/* 各条目得分分布（小题量量表） */}
       {itemScoreOption && (
         <>
-          <div style={sectionTitleStyle}>条目得分分布</div>
+          <div style={{ ...sectionTitleStyle, textAlign: 'center' }}>条目得分分布</div>
           <div style={{ margin: '4px 0 12px' }}>
             <ReactECharts
               option={itemScoreOption}

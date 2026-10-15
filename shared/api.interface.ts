@@ -321,6 +321,26 @@ export interface TaskResultItem {
   createdAt: string;
 }
 
+export interface TaskParticipantItem {
+  participantKey: string;
+  userName: string;
+  gender: string;
+  age: string;
+  scaleCount: number;
+  completedScales: string[];
+  totalScales: number;
+  status: 'completed' | 'in_progress';
+  firstSubmitAt: string;
+  latestSubmitAt: string;
+}
+
+export interface TaskParticipantListResponse {
+  items: TaskParticipantItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface TaskParticipantAssessmentsResponse {
   items: GetAssessmentResponse[];
 }

@@ -487,6 +487,27 @@ export async function listTaskRecords(
   }
 }
 
+export async function listTaskParticipants(
+  id: string,
+  params: { page?: number; pageSize?: number },
+  adminToken: string
+): Promise<import('@shared/api.interface').TaskParticipantListResponse> {
+  try {
+    const query = new URLSearchParams();
+    if (params.page) query.set('page', String(params.page));
+    if (params.pageSize) query.set('pageSize', String(params.pageSize));
+    const response = await axiosForBackend({
+      url: `/api/admin/tasks/${id}/participants?${query.toString()}`,
+      method: 'GET',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取任务参与者列表失败', error);
+    throw error;
+  }
+}
+
 export async function getTaskParticipantAssessments(
   taskId: string,
   participantKey: string,
