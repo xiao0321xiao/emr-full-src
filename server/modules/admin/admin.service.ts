@@ -525,11 +525,21 @@ export class AdminService {
       trend.push({ date: dateStr, count: trendMap.get(dateStr) ?? 0 });
     }
 
-    const scaleRank: AdminDashboardScaleRankItem[] = scaleRankRows.map((r) => ({
-      scaleKey: r.scaleKey,
-      scaleName: r.scaleName,
-      count: Number(r.count),
-    }));
+    const scaleRankMap = new Map<string, { scaleKey: string; scaleName: string; count: number }>();
+    for (const r of scaleRankRows) {
+      const existing = scaleRankMap.get(r.scaleKey);
+      if (existing) {
+        existing.count += Number(r.count);
+      } else {
+        scaleRankMap.set(r.scaleKey, {
+          scaleKey: r.scaleKey,
+          scaleName: r.scaleName,
+          count: Number(r.count),
+        });
+      }
+    }
+    const scaleRank: AdminDashboardScaleRankItem[] = Array.from(scaleRankMap.values())
+      .sort((a, b) => b.count - a.count);
 
     const recentAssessments: AdminDashboardRecentItem[] = recentRows.map((r) => ({
       id: r.id,
