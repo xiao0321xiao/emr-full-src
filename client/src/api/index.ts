@@ -243,3 +243,5 @@ export async function adminUpdateSettings(
     throw error;
   }
 }
+
+export * as admin from './admin';

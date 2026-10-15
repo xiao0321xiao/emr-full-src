@@ -31,7 +31,7 @@ export function printReport(): void {
 }
 
 /**
- * 导出图片（使用 html2canvas，动态加载 + CDN 兜底）
+ * 导出图片（使用 html2canvas）
  * 确保长报告完整截图，无截断、无空白、无黑块
  */
 export async function exportImage(
@@ -43,28 +43,24 @@ export async function exportImage(
     throw new Error('未找到报告内容元素，请刷新页面后重试');
   }
 
-  // 保存当前滚动位置，导出完成后恢复
+  // 保存原始样式与滚动位置，导出完成后恢复
+  const originalStyle = element.getAttribute('style') || '';
   const savedScrollX = window.scrollX;
   const savedScrollY = window.scrollY;
-
-  // 克隆元素用的占位容器，导出完成后移除
-  let cloneWrapper: HTMLDivElement | null = null;
 
   try {
     // 先将页面滚动到顶部，避免视口偏移导致截图截断
     window.scrollTo(0, 0);
-
-    // 确保元素内部也滚到顶部
     element.scrollTop = 0;
 
-    // 等待两帧 + 短暂延迟，确保页面重排完成、字体图片等资源已渲染
-    await new Promise<void>((resolve: () => void) => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setTimeout(resolve, 100);
-        });
-      });
-    });
+    // 等待字体加载完成，避免字体未就绪导致文字渲染异常
+    if ('fonts' in document && typeof (document as any).fonts?.ready === 'object') {
+      try {
+        await (document as any).fonts.ready;
+      } catch {
+        // 字体 ready 失败不阻塞导出
+      }
+    }
 
     // 加载 html2canvas（仅 npm 包，不依赖 CDN）
     let html2canvas: any;
@@ -75,24 +71,59 @@ export async function exportImage(
       throw new Error(`导出组件加载失败：${msg}`);
     }
 
-    // 读取元素完整尺寸（导出前读取，避免布局偏移）
-    const rect = element.getBoundingClientRect();
-    const fullWidth = Math.ceil(Math.max(element.scrollWidth, rect.width));
-    const fullHeight = Math.ceil(Math.max(element.scrollHeight, rect.height));
+    // 临时调整元素样式，强制展开完整尺寸，避免被 overflow 父容器截断
+    // 固定宽度 720px 确保移动端也能导出完整宽度的报告
+    element.style.position = 'relative';
+    element.style.width = '720px';
+    element.style.height = 'auto';
+    element.style.maxHeight = 'none';
+    element.style.overflow = 'visible';
+    element.style.transform = 'none';
+    element.style.boxShadow = 'none';
+
+    // 等待两帧 + 短暂延迟，确保样式重排完成
+    await new Promise<void>((resolve: () => void) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setTimeout(resolve, 100);
+        });
+      });
+    });
+
+    // 使用 offsetHeight/offsetWidth 测量展开后的完整尺寸
+    const fullWidth = Math.ceil(element.offsetWidth || element.scrollWidth);
+    const fullHeight = Math.ceil(element.offsetHeight || element.scrollHeight);
 
     if (fullHeight <= 0 || fullWidth <= 0) {
       throw new Error('报告内容尺寸异常，无法导出图片');
     }
 
-    if (fullHeight > 20000) {
-      throw new Error(`报告内容过长（${fullHeight}px），超出图片导出限制`);
+    // 检测浏览器 canvas 最大高度限制（一般为 16384px，移动端可能更低）
+    const maxCanvasHeight = getMaxCanvasHeight();
+    // 按 scale=2 预估实际画布高度
+    const estimatedCanvasHeight = fullHeight * 2;
+    if (estimatedCanvasHeight > maxCanvasHeight) {
+      // 再尝试 1.5 倍看是否能放下
+      if (fullHeight * 1.5 <= maxCanvasHeight) {
+        // 1.5 倍能放下，继续
+      } else {
+        throw new Error(
+          `报告过长（约 ${fullHeight}px），超出浏览器图片导出限制。建议使用「打印」功能保存为 PDF。`
+        );
+      }
     }
+
+    // 根据高度自适应 scale：超长报告降低 scale 避免画布超限
+    const scale = fullHeight > 8000 ? 1.5 : 2;
+
+    // windowWidth/windowHeight 设为元素尺寸 + 缓冲区，防止视口裁剪
+    const windowWidth = fullWidth + 200;
+    const windowHeight = fullHeight + 200;
 
     let canvas: HTMLCanvasElement;
     try {
       canvas = await html2canvas(element, {
-        // 2 倍清晰度，兼顾文件大小和清晰度
-        scale: 2,
+        scale,
         // 允许跨域图片
         useCORS: true,
         allowTaint: false,
@@ -100,33 +131,36 @@ export async function exportImage(
         backgroundColor: '#ffffff',
         // 关闭日志
         logging: false,
-        // 用元素完整尺寸确保长报告不截断
-        windowWidth: fullWidth,
-        windowHeight: fullHeight,
+        // 用足够大的窗口尺寸确保长报告不被视口截断
+        windowWidth,
+        windowHeight,
         // 画布尺寸与元素实际尺寸一致
         width: fullWidth,
         height: fullHeight,
-        // 从元素左上角开始渲染，不考虑滚动偏移（已先 scrollTo 到顶）
+        // 从元素左上角开始渲染，不考虑滚动偏移
         scrollX: 0,
         scrollY: 0,
         // 保证文字渲染清晰
         letterRendering: false,
-        // onclone：在克隆节点上做导出前的最后调整
-        onclone: (_doc: Document, clonedEl: HTMLElement) => {
-          // 强制克隆元素使用完整高度、完整宽度，避免被父容器裁剪
-          clonedEl.style.position = 'relative';
-          clonedEl.style.top = '0';
-          clonedEl.style.left = '0';
-          clonedEl.style.width = `${fullWidth}px`;
-          clonedEl.style.height = 'auto';
-          clonedEl.style.minHeight = `${fullHeight}px`;
-          clonedEl.style.maxHeight = 'none';
-          clonedEl.style.overflow = 'visible';
-          clonedEl.style.transform = 'none';
-          clonedEl.style.boxShadow = 'none';
-          clonedEl.style.margin = '0';
+        // onclone：在克隆文档上做导出前的最后调整
+        onclone: (clonedDoc: Document) => {
+          const clonedEl = clonedDoc.getElementById('report-content');
+          if (clonedEl) {
+            // 确保克隆元素完整展开
+            clonedEl.style.position = 'relative';
+            clonedEl.style.top = '0';
+            clonedEl.style.left = '0';
+            clonedEl.style.width = `${fullWidth}px`;
+            clonedEl.style.height = 'auto';
+            clonedEl.style.minHeight = `${fullHeight}px`;
+            clonedEl.style.maxHeight = 'none';
+            clonedEl.style.overflow = 'visible';
+            clonedEl.style.transform = 'none';
+            clonedEl.style.boxShadow = 'none';
+            clonedEl.style.margin = '0';
+          }
           // 隐藏打印时应该隐藏的元素
-          const printHidden = clonedEl.querySelectorAll('.print\\:hidden');
+          const printHidden = clonedDoc.querySelectorAll('.print\\:hidden');
           printHidden.forEach((el: Element) => {
             (el as HTMLElement).style.display = 'none';
           });
@@ -134,7 +168,7 @@ export async function exportImage(
       });
     } catch (renderErr: unknown) {
       const msg = renderErr instanceof Error ? renderErr.message : String(renderErr);
-      throw new Error(`图片生成失败：${msg}。请稍后重试。`);
+      throw new Error(`图片生成失败：${msg}。请稍后重试或使用打印功能。`);
     }
 
     if (!canvas || canvas.width === 0 || canvas.height === 0) {
@@ -149,17 +183,34 @@ export async function exportImage(
     link.click();
     document.body.removeChild(link);
   } catch (err: unknown) {
-    // 重新抛出，调用方（页面）用 toast 展示
-    const msg = err instanceof Error ? err.message : '导出图片失败';
+    // 重新抛出带中文提示的 Error，调用方用 toast 展示
+    const msg = err instanceof Error ? err.message : '导出图片失败，请稍后重试';
     throw new Error(msg);
   } finally {
-    // 清理克隆容器
-    if (cloneWrapper && cloneWrapper.parentNode) {
-      cloneWrapper.parentNode.removeChild(cloneWrapper);
-    }
-    // 无论成功失败，都恢复滚动位置
+    // 恢复元素原始样式
+    element.setAttribute('style', originalStyle);
+    // 恢复滚动位置
     window.scrollTo(savedScrollX, savedScrollY);
   }
+}
+
+/**
+ * 检测浏览器支持的最大 canvas 高度
+ * 一般桌面浏览器为 16384px，移动端可能为 8192px 或更低
+ */
+function getMaxCanvasHeight(): number {
+  // 常见值：桌面 Chrome/Firefox/Safari 约 16384，iOS Safari 约 8192
+  // 保守估计：用 16384 作为默认上限
+  const testCanvas = document.createElement('canvas');
+  const ctx = testCanvas.getContext('2d');
+  if (!ctx) return 16384;
+
+  // 二分检测太耗时，直接按常见设备给一个保守值
+  // 移动端（包括平板）按 8192 估算
+  const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+    navigator.userAgent
+  );
+  return isMobile ? 8192 : 16384;
 }
 
 let html2canvasCache: any = null;

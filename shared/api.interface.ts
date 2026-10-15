@@ -81,6 +81,21 @@ export interface AdminListAssessmentsResponse {
   pageSize: number;
 }
 
+export interface AdminUserItem {
+  id: string;
+  username: string;
+  phone: string;
+  createdAt: string;
+  assessmentCount: number;
+}
+
+export interface AdminListUsersResponse {
+  items: AdminUserItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface AdminLoginRequest {
   username: string;
   password: string;

@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { adminListAssessments, adminDeleteAssessment } from '@client/src/api';
+import { admin } from '@client/src/api';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
-import { scales } from '@client/src/data/scales';
-import type { AssessmentRecord } from '@shared/api.interface';
+import type { AdminUserItem, AssessmentRecord } from '@shared/api.interface';
 import {
   Shield,
   LogOut,
@@ -16,12 +15,15 @@ import {
   AlertTriangle,
   X,
   Settings,
-  Download,
+  Users,
+  Eye,
+  ArrowLeft,
 } from 'lucide-react';
 
 const PAGE_SIZE = 20;
 
 const formatDateTime = (dateStr: string): string => {
+  if (!dateStr) return '-';
   const d = new Date(dateStr);
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
@@ -45,32 +47,40 @@ const getLevelColor = (level: string): string => {
 };
 
 const AdminRecordsPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { isAdmin, logout } = useAdminAuth();
+
+  type ViewMode = 'users' | 'records';
+  const [viewMode, setViewMode] = useState<ViewMode>('users');
+  const [currentUser, setCurrentUser] = useState<AdminUserItem | null>(null);
+
+  // 用户列表状态
+  const [users, setUsers] = useState<AdminUserItem[]>([]);
+  const [usersTotal, setUsersTotal] = useState(0);
+  const [usersPage, setUsersPage] = useState(1);
+  const [usersLoading, setUsersLoading] = useState(false);
+
+  // 记录列表状态
   const [records, setRecords] = useState<AssessmentRecord[]>([]);
-  const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
-  const [scaleFilter, setScaleFilter] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [recordsTotal, setRecordsTotal] = useState(0);
+  const [recordsPage, setRecordsPage] = useState(1);
+  const [recordsLoading, setRecordsLoading] = useState(false);
+
+  // 通用状态
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
 
-  const navigate = useNavigate();
-  const { isAdmin, logout } = useAdminAuth();
-
-  const fetchRecords = useCallback(async () => {
+  const fetchUsers = useCallback(async () => {
     if (!isAdmin) return;
-    setLoading(true);
+    setUsersLoading(true);
     setError('');
     try {
-      const result = await adminListAssessments(
-        page,
-        PAGE_SIZE,
-        scaleFilter || undefined
-      );
-      setRecords(result.items);
-      setTotal(result.total);
+      const result = await admin.listUsers(usersPage, PAGE_SIZE);
+      setUsers(result.items);
+      setUsersTotal(result.total);
     } catch (err: unknown) {
-      logger.error('加载测评记录失败', err);
+      logger.error('加载用户列表失败', err);
       const axiosErr = err as { response?: { status?: number; data?: { error?: { message?: string } } } };
       if (axiosErr.response?.status === 401) {
         logout();
@@ -79,33 +89,73 @@ const AdminRecordsPage: React.FC = () => {
       }
       setError(axiosErr.response?.data?.error?.message || '加载失败，请稍后重试');
     } finally {
-      setLoading(false);
+      setUsersLoading(false);
     }
-  }, [isAdmin, page, scaleFilter, logout, navigate]);
+  }, [isAdmin, usersPage, logout, navigate]);
+
+  const fetchUserRecords = useCallback(async () => {
+    if (!isAdmin || !currentUser) return;
+    setRecordsLoading(true);
+    setError('');
+    try {
+      const result = await admin.listUserAssessments(
+        currentUser.id,
+        recordsPage,
+        PAGE_SIZE
+      );
+      setRecords(result.items);
+      setRecordsTotal(result.total);
+    } catch (err: unknown) {
+      logger.error('加载用户测评记录失败', err);
+      const axiosErr = err as { response?: { status?: number; data?: { error?: { message?: string } } } };
+      if (axiosErr.response?.status === 401) {
+        logout();
+        navigate('/admin/login', { replace: true });
+        return;
+      }
+      setError(axiosErr.response?.data?.error?.message || '加载失败，请稍后重试');
+    } finally {
+      setRecordsLoading(false);
+    }
+  }, [isAdmin, currentUser, recordsPage, logout, navigate]);
 
   useEffect(() => {
     if (!isAdmin) {
       navigate('/admin/login', { replace: true });
       return;
     }
-    fetchRecords();
-  }, [isAdmin, navigate, fetchRecords]);
+    if (viewMode === 'users') {
+      fetchUsers();
+    } else if (viewMode === 'records') {
+      fetchUserRecords();
+    }
+  }, [isAdmin, viewMode, navigate, fetchUsers, fetchUserRecords]);
 
   const handleLogout = () => {
     logout();
     navigate('/admin/login', { replace: true });
   };
 
+  const handleViewUserRecords = (user: AdminUserItem) => {
+    setCurrentUser(user);
+    setRecordsPage(1);
+    setViewMode('records');
+  };
+
+  const handleBackToUsers = () => {
+    setCurrentUser(null);
+    setViewMode('users');
+  };
+
   const handleDelete = async (id: string) => {
     setDeleting(true);
     try {
-      await adminDeleteAssessment(id);
+      await admin.deleteAssessment(id);
       setDeleteConfirm(null);
-      // 刷新列表
-      if (records.length === 1 && page > 1) {
-        setPage(page - 1);
+      if (records.length === 1 && recordsPage > 1) {
+        setRecordsPage(recordsPage - 1);
       } else {
-        fetchRecords();
+        fetchUserRecords();
       }
     } catch (err: unknown) {
       logger.error('删除记录失败', err);
@@ -116,46 +166,10 @@ const AdminRecordsPage: React.FC = () => {
     }
   };
 
-  const handleScaleChange = (value: string) => {
-    setScaleFilter(value);
-    setPage(1);
-  };
-
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-
-  const handleExportCSV = () => {
-    if (records.length === 0) return;
-    const headers = ['姓名', '性别', '年龄', '量表名称', '总分', '结果等级', '测评时间'];
-    const rows = records.map((r: AssessmentRecord) => [
-      r.isAnonymous ? '匿名' : r.userName,
-      r.gender || '-',
-      r.age || '-',
-      r.scaleName,
-      String(r.totalScore),
-      r.resultLevel,
-      formatDateTime(r.createdAt),
-    ]);
-    const csvContent = [headers, ...rows]
-      .map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(','))
-      .join('\n');
-    const bom = '\uFEFF';
-    const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `测评记录_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
+  const usersTotalPages = Math.max(1, Math.ceil(usersTotal / PAGE_SIZE));
+  const recordsTotalPages = Math.max(1, Math.ceil(recordsTotal / PAGE_SIZE));
 
   if (!isAdmin) return null;
-
-  const scaleOptions = Object.entries(scales).map(([key, cfg]) => ({
-    key,
-    name: cfg.name,
-  }));
 
   return (
     <div className="min-h-screen py-6 px-4 md:px-6" style={{ backgroundColor: '#f7fafc' }}>
@@ -171,9 +185,13 @@ const AdminRecordsPage: React.FC = () => {
             </div>
             <div>
               <h1 className="text-xl md:text-2xl font-bold text-gray-800">
-                测评记录管理
+                {viewMode === 'users' ? '测评记录管理' : `${currentUser?.username} 的测评记录`}
               </h1>
-              <p className="text-[13px] text-gray-500">共 {total} 条记录</p>
+              <p className="text-[13px] text-gray-500">
+                {viewMode === 'users'
+                  ? `共 ${usersTotal} 位注册用户`
+                  : `共 ${recordsTotal} 条记录`}
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -194,38 +212,16 @@ const AdminRecordsPage: React.FC = () => {
           </div>
         </div>
 
-        {/* 筛选区 */}
-        <div
-          className="bg-white rounded-lg p-5 mb-4"
-          style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
-        >
-            <div className="flex flex-wrap items-center justify-between gap-4">
-             <div className="flex items-center gap-2">
-               <label className="text-[14px] text-gray-600 whitespace-nowrap">量表：</label>
-               <select
-                 value={scaleFilter}
-                 onChange={(e) => handleScaleChange(e.target.value)}
-                 className="px-3 py-2 border border-gray-300 rounded-lg text-[14px] bg-white focus:outline-none focus:ring-2 focus:ring-[#2b6cb0] focus:border-transparent min-w-[200px]"
-               >
-                 <option value="">全部量表</option>
-                 {scaleOptions.map((opt) => (
-                   <option key={opt.key} value={opt.key}>
-                     {opt.name}
-                   </option>
-                 ))}
-               </select>
-             </div>
-             <button
-               onClick={handleExportCSV}
-               disabled={records.length === 0 || loading}
-               className="flex items-center gap-2 px-4 py-2 text-[14px] text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:opacity-90"
-               style={{ backgroundColor: '#2b6cb0' }}
-             >
-               <Download className="w-4 h-4" />
-               导出CSV
-             </button>
-           </div>
-        </div>
+        {/* 返回按钮（记录列表视图显示） */}
+        {viewMode === 'records' && (
+          <button
+            onClick={handleBackToUsers}
+            className="flex items-center gap-2 mb-4 text-[14px] text-gray-600 hover:text-[#2b6cb0] transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            返回用户列表
+          </button>
+        )}
 
         {/* 错误提示 */}
         {error && (
@@ -247,113 +243,208 @@ const AdminRecordsPage: React.FC = () => {
           </div>
         )}
 
-        {/* 记录列表 */}
-        <div
-          className="bg-white rounded-lg overflow-hidden"
-          style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
-        >
-          {loading ? (
-            <div className="flex items-center justify-center py-16">
-              <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
-              <span className="ml-3 text-gray-500">加载中...</span>
-            </div>
-          ) : records.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-gray-400">
-              <FileText className="w-12 h-12 mb-3 opacity-30" />
-              <p className="text-[15px]">暂无测评记录</p>
-            </div>
-          ) : (
-            <>
-              <div className="overflow-x-auto">
-                <table className="w-full text-[14px]">
-                  <thead>
-                     <tr style={{ backgroundColor: '#f7fafc', borderBottom: '1px solid #e2e8f0' }}>
-                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">姓名</th>
-                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">性别</th>
-                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">年龄</th>
-                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">量表名称</th>
-                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">总分</th>
-                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">结果等级</th>
-                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">测评时间</th>
-                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">操作</th>
-                     </tr>
-                  </thead>
-                  <tbody>
-                     {records.map((record: AssessmentRecord) => (
-                       <tr
-                         key={record.id}
-                         className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
-                       >
-                         <td className="px-4 py-3 text-gray-700">
-                           {record.isAnonymous ? '匿名' : record.userName}
-                         </td>
-                         <td className="px-4 py-3 text-center text-gray-600">
-                           {record.gender || '-'}
-                         </td>
-                         <td className="px-4 py-3 text-center text-gray-600">
-                           {record.age || '-'}
-                         </td>
-                         <td className="px-4 py-3 text-gray-800 font-medium">
-                           {record.scaleName}
-                         </td>
-                         <td className="px-4 py-3 text-center text-gray-700 font-medium">
-                           {record.totalScore}
-                         </td>
-                         <td className="px-4 py-3 text-center font-medium" style={{ color: getLevelColor(record.resultLevel) }}>
-                           {record.resultLevel}
-                         </td>
-                         <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                           {formatDateTime(record.createdAt)}
-                         </td>
-                         <td className="px-4 py-3">
-                           <div className="flex items-center justify-center gap-3">
-                             <button
-                               onClick={() => navigate(`/admin/records/${record.id}`)}
-                               className="text-[#2b6cb0] hover:text-[#1a4970] text-[14px] font-medium transition-colors"
-                             >
-                               查看详情
-                             </button>
-                             <button
-                               onClick={() => setDeleteConfirm(record.id)}
-                               className="text-[#c53030] hover:text-[#9b2c2c] text-[14px] font-medium transition-colors"
-                             >
-                               删除
-                             </button>
-                           </div>
-                         </td>
-                       </tr>
-                     ))}
-                  </tbody>
-                </table>
+        {/* 用户列表视图 */}
+        {viewMode === 'users' && (
+          <div
+            className="bg-white rounded-lg overflow-hidden"
+            style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
+          >
+            {usersLoading ? (
+              <div className="flex items-center justify-center py-16">
+                <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+                <span className="ml-3 text-gray-500">加载中...</span>
               </div>
+            ) : users.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-gray-400">
+                <Users className="w-12 h-12 mb-3 opacity-30" />
+                <p className="text-[15px]">暂无注册用户</p>
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[14px]">
+                    <thead>
+                      <tr style={{ backgroundColor: '#f7fafc', borderBottom: '1px solid #e2e8f0' }}>
+                        <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">用户名</th>
+                        <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">手机号</th>
+                        <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">注册时间</th>
+                        <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">测评次数</th>
+                        <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {users.map((user: AdminUserItem) => (
+                        <tr
+                          key={user.id}
+                          className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
+                        >
+                          <td className="px-4 py-3 text-gray-800 font-medium">
+                            {user.username}
+                          </td>
+                          <td className="px-4 py-3 text-gray-600">
+                            {user.phone || '-'}
+                          </td>
+                          <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
+                            {formatDateTime(user.createdAt)}
+                          </td>
+                          <td className="px-4 py-3 text-center text-gray-700 font-medium">
+                            {user.assessmentCount}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center justify-center">
+                              <button
+                                onClick={() => handleViewUserRecords(user)}
+                                className="flex items-center gap-1 text-[#2b6cb0] hover:text-[#1a4970] text-[14px] font-medium transition-colors"
+                              >
+                                <Eye className="w-4 h-4" />
+                                查看记录
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
 
-              {/* 分页 */}
-              <div className="flex items-center justify-between px-4 py-4 border-t border-gray-100">
-                <div className="text-[13px] text-gray-500">
-                  第 {page} / {totalPages} 页，共 {total} 条
+                {/* 分页 */}
+                <div className="flex items-center justify-between px-4 py-4 border-t border-gray-100">
+                  <div className="text-[13px] text-gray-500">
+                    第 {usersPage} / {usersTotalPages} 页，共 {usersTotal} 位用户
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setUsersPage(Math.max(1, usersPage - 1))}
+                      disabled={usersPage <= 1 || usersLoading}
+                      className="flex items-center gap-1 px-3 py-1.5 text-[13px] border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      上一页
+                    </button>
+                    <button
+                      onClick={() => setUsersPage(Math.min(usersTotalPages, usersPage + 1))}
+                      disabled={usersPage >= usersTotalPages || usersLoading}
+                      className="flex items-center gap-1 px-3 py-1.5 text-[13px] border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      下一页
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setPage(Math.max(1, page - 1))}
-                    disabled={page <= 1 || loading}
-                    className="flex items-center gap-1 px-3 py-1.5 text-[13px] border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    上一页
-                  </button>
-                  <button
-                    onClick={() => setPage(Math.min(totalPages, page + 1))}
-                    disabled={page >= totalPages || loading}
-                    className="flex items-center gap-1 px-3 py-1.5 text-[13px] border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                  >
-                    下一页
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* 记录列表视图 */}
+        {viewMode === 'records' && (
+          <div
+            className="bg-white rounded-lg overflow-hidden"
+            style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
+          >
+            {recordsLoading ? (
+              <div className="flex items-center justify-center py-16">
+                <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+                <span className="ml-3 text-gray-500">加载中...</span>
               </div>
-            </>
-          )}
-        </div>
+            ) : records.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-gray-400">
+                <FileText className="w-12 h-12 mb-3 opacity-30" />
+                <p className="text-[15px]">暂无测评记录</p>
+              </div>
+            ) : (
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[14px]">
+                    <thead>
+                      <tr style={{ backgroundColor: '#f7fafc', borderBottom: '1px solid #e2e8f0' }}>
+                        <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">姓名</th>
+                        <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">性别</th>
+                        <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">年龄</th>
+                        <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">量表名称</th>
+                        <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">总分</th>
+                        <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">结果等级</th>
+                        <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">测评时间</th>
+                        <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {records.map((record: AssessmentRecord) => (
+                        <tr
+                          key={record.id}
+                          className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
+                        >
+                          <td className="px-4 py-3 text-gray-700">
+                            {record.isAnonymous ? '匿名' : record.userName}
+                          </td>
+                          <td className="px-4 py-3 text-center text-gray-600">
+                            {record.gender || '-'}
+                          </td>
+                          <td className="px-4 py-3 text-center text-gray-600">
+                            {record.age || '-'}
+                          </td>
+                          <td className="px-4 py-3 text-gray-800 font-medium">
+                            {record.scaleName}
+                          </td>
+                          <td className="px-4 py-3 text-center text-gray-700 font-medium">
+                            {record.totalScore}
+                          </td>
+                          <td className="px-4 py-3 text-center font-medium" style={{ color: getLevelColor(record.resultLevel) }}>
+                            {record.resultLevel}
+                          </td>
+                          <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
+                            {formatDateTime(record.createdAt)}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center justify-center gap-3">
+                              <button
+                                onClick={() => navigate(`/admin/records/${record.id}`)}
+                                className="text-[#2b6cb0] hover:text-[#1a4970] text-[14px] font-medium transition-colors"
+                              >
+                                查看详情
+                              </button>
+                              <button
+                                onClick={() => setDeleteConfirm(record.id)}
+                                className="text-[#c53030] hover:text-[#9b2c2c] text-[14px] font-medium transition-colors"
+                              >
+                                删除
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* 分页 */}
+                <div className="flex items-center justify-between px-4 py-4 border-t border-gray-100">
+                  <div className="text-[13px] text-gray-500">
+                    第 {recordsPage} / {recordsTotalPages} 页，共 {recordsTotal} 条
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setRecordsPage(Math.max(1, recordsPage - 1))}
+                      disabled={recordsPage <= 1 || recordsLoading}
+                      className="flex items-center gap-1 px-3 py-1.5 text-[13px] border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                      上一页
+                    </button>
+                    <button
+                      onClick={() => setRecordsPage(Math.min(recordsTotalPages, recordsPage + 1))}
+                      disabled={recordsPage >= recordsTotalPages || recordsLoading}
+                      className="flex items-center gap-1 px-3 py-1.5 text-[13px] border border-gray-300 rounded-lg text-gray-600 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                    >
+                      下一页
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 删除确认弹窗 */}

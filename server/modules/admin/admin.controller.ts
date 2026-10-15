@@ -15,6 +15,7 @@ import type { Request, Response } from 'express';
 import { AdminService } from './admin.service';
 import type {
   AdminListAssessmentsResponse,
+  AdminListUsersResponse,
   AdminLoginRequest,
   AdminLoginResponse,
   AdminSettingsResponse,
@@ -42,6 +43,31 @@ export class AdminController {
     const pageNum = parseInt(page, 10) || 1;
     const pageSizeNum = parseInt(pageSize, 10) || 10;
     return this.adminService.listAssessments(pageNum, pageSizeNum, scaleKey);
+  }
+
+  @Get('users')
+  async listUsers(
+    @Req() req: Request,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+  ): Promise<AdminListUsersResponse> {
+    await this.validateToken(req);
+    const pageNum = parseInt(page, 10) || 1;
+    const pageSizeNum = parseInt(pageSize, 10) || 20;
+    return this.adminService.listUsers(pageNum, pageSizeNum);
+  }
+
+  @Get('users/:userId/assessments')
+  async listUserAssessments(
+    @Req() req: Request,
+    @Param('userId') userId: string,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+  ): Promise<AdminListAssessmentsResponse> {
+    await this.validateToken(req);
+    const pageNum = parseInt(page, 10) || 1;
+    const pageSizeNum = parseInt(pageSize, 10) || 20;
+    return this.adminService.listUserAssessments(userId, pageNum, pageSizeNum);
   }
 
   @Get('assessments/export')

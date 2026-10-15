@@ -154,7 +154,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
   const isAnswered = selectedAnswer !== null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24">
       {/* 顶部进度栏 */}
       <div className="rounded-lg bg-white p-4 shadow-sm sm:p-5">
         <div className="mb-3 flex items-center justify-between">
@@ -210,53 +210,49 @@ export const QuizView: React.FC<QuizViewProps> = ({
         </div>
       </div>
 
-      {/* 底部按钮：三栏布局 — 左：上一题 / 中：返回首页 / 右：下一题或提交 */}
-      <div className="grid grid-cols-3 items-center gap-2 sm:gap-3">
-        {/* 左：上一题 */}
-        <div className="flex justify-start">
+      {/* 底部固定按钮栏：三栏布局 — 左：上一题 / 中：返回首页 / 右：下一题或提交 */}
+      <div className="fixed bottom-0 left-0 right-0 z-20 border-t border-gray-200 bg-white/95 px-3 py-3 backdrop-blur sm:px-6">
+        <div className="mx-auto grid max-w-[960px] grid-cols-3 items-center gap-2 sm:gap-3">
+          {/* 左：上一题 */}
           <Button
             variant="outline"
             onClick={goToPrev}
             disabled={currentIndex === 0}
-            className="h-12 w-full gap-1 px-2 sm:px-4"
+            className="h-12 w-full gap-1 px-1 text-sm sm:px-4 sm:text-base"
           >
             <ChevronLeft className="h-4 w-4" />
-            <span className="text-sm sm:text-base">上一题</span>
+            <span>上一题</span>
           </Button>
-        </div>
 
-        {/* 中：返回首页 */}
-        <div className="flex justify-center">
+          {/* 中：返回首页 */}
           <Button
             variant="outline"
             onClick={onBackHome}
-            className="h-12 w-full gap-1 px-2 sm:px-4"
+            className="h-12 w-full gap-1 px-1 text-sm sm:px-4 sm:text-base"
           >
             <Home className="h-4 w-4" />
-            <span className="text-sm sm:text-base">返回首页</span>
+            <span className="hidden sm:inline">返回首页</span>
+            <span className="sm:hidden">首页</span>
           </Button>
-        </div>
 
-        {/* 右：下一题 / 提交并生成报告 */}
-        <div className="flex justify-end">
+          {/* 右：下一题 / 提交并生成报告 */}
           {isLastQuestion ? (
             <Button
               onClick={handleSubmit}
               disabled={!isAnswered}
-              className="h-12 w-full gap-1 bg-[#2b6cb0] px-2 font-medium hover:bg-[#234e7c] sm:px-4"
+              className="h-12 w-full gap-1 bg-[#2b6cb0] px-1 text-sm font-medium hover:bg-[#234e7c] sm:px-4 sm:text-base"
             >
-              <span className="text-sm sm:text-base">
-                {isLastQuestion && !isAnswered ? '提交并生成报告' : '提交并生成报告'}
-              </span>
+              <span className="hidden sm:inline">提交并生成报告</span>
+              <span className="sm:hidden">提交</span>
               <Send className="h-4 w-4" />
             </Button>
           ) : (
             <Button
               onClick={goToNext}
               disabled={!isAnswered}
-              className="h-12 w-full gap-1 bg-[#2b6cb0] px-2 font-medium hover:bg-[#234e7c] sm:px-4"
+              className="h-12 w-full gap-1 bg-[#2b6cb0] px-1 text-sm font-medium hover:bg-[#234e7c] sm:px-4 sm:text-base"
             >
-              <span className="text-sm sm:text-base">下一题</span>
+              <span>下一题</span>
               <ChevronRight className="h-4 w-4" />
             </Button>
           )}
