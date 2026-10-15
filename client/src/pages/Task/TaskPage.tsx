@@ -76,6 +76,8 @@ const TaskPage: React.FC = () => {
   const [answers, setAnswers] = useState<number[]>([]);
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
   const questionStartTimeRef = useRef<number>(Date.now());
+  const autoNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [autoNext, setAutoNext] = useState(true);
 
   const [submitLoading, setSubmitLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -203,6 +205,14 @@ const TaskPage: React.FC = () => {
     }
   }, [phase, currentScaleIndex, currentQuestionIndex]);
 
+  useEffect(() => {
+    return () => {
+      if (autoNextTimerRef.current) {
+        clearTimeout(autoNextTimerRef.current);
+      }
+    };
+  }, []);
+
   const totalQuestions = currentScale?.total ?? 0;
   const progress =
     totalQuestions > 0 ? ((currentQuestionIndex + 1) / totalQuestions) * 100 : 0;
@@ -233,7 +243,18 @@ const TaskPage: React.FC = () => {
     const newTimestamps = [...answerTimestamps];
     newTimestamps[currentQuestionIndex] = Date.now();
     setAnswerTimestamps(newTimestamps);
-  }, [currentScale, answers, answerTimestamps, currentQuestionIndex]);
+
+    if (autoNextTimerRef.current) {
+      clearTimeout(autoNextTimerRef.current);
+      autoNextTimerRef.current = null;
+    }
+
+    if (autoNext && currentQuestionIndex < currentScale.total - 1) {
+      autoNextTimerRef.current = setTimeout(() => {
+        setCurrentQuestionIndex((prev) => prev + 1);
+      }, 300);
+    }
+  }, [currentScale, answers, answerTimestamps, currentQuestionIndex, autoNext]);
 
   const goToPrev = useCallback(() => {
     if (currentQuestionIndex > 0) {
@@ -561,6 +582,13 @@ const TaskPage: React.FC = () => {
                   }
                 />
                 <span className="text-sm text-gray-600">匿名测评（不记录姓名）</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <Checkbox
+                  checked={autoNext}
+                  onCheckedChange={(checked) => setAutoNext(checked as boolean)}
+                />
+                <span className="text-sm text-gray-600">自动跳转下一题</span>
               </label>
             </div>
 
