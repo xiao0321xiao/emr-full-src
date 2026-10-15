@@ -6,7 +6,7 @@ import { getUserProfile } from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Image } from '@client/src/components/ui/image';
 
-const DEFAULT_AVATAR = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="%232b6cb0"/><circle cx="20" cy="16" r="6" fill="white"/><path d="M8 34c2-6 8-9 12-9s10 3 12 9" fill="white"/></svg>';
+const DEFAULT_AVATAR = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="%233182ce"/><circle cx="20" cy="16" r="6" fill="white"/><path d="M8 34c2-6 8-9 12-9s10 3 12 9" fill="white"/></svg>';
 
 const Layout = () => {
   const navigate = useNavigate();
@@ -54,7 +54,7 @@ const Layout = () => {
       <header className="bg-white border-b border-gray-200 sticky top-0 z-20 print:hidden" data-print="hide">
         <div className="max-w-[960px] mx-auto px-4 md:px-6 h-14 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-md bg-[#2b6cb0] flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#3182ce] flex items-center justify-center">
               <svg
                 className="w-5 h-5 text-white"
                 fill="none"
@@ -80,14 +80,14 @@ const Layout = () => {
               <div className="flex items-center gap-1">
                 <Link
                   to="/user/my-records"
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#2b6cb0] rounded-md hover:bg-[#f7fafc] transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-colors"
                 >
                   <FileText size={16} strokeWidth={2} />
                   <span className="hidden sm:inline">我的记录</span>
                 </Link>
                 <Link
                   to="/user/profile"
-                  className="flex items-center gap-2 px-2 py-1.5 text-sm text-[#2b6cb0] hover:bg-[#f7fafc] rounded-md transition-colors"
+                  className="flex items-center gap-2 px-2 py-1.5 text-sm text-[#3182ce] hover:bg-[#ebf8ff] rounded-lg transition-colors"
                   title="个人资料"
                 >
                   {avatarUrl ? (
@@ -119,7 +119,7 @@ const Layout = () => {
             ) : (
               <Link
                 to="/user/login"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#2b6cb0] font-medium rounded-md hover:bg-[#f7fafc] transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#3182ce] font-medium rounded-lg hover:bg-[#ebf8ff] transition-colors"
               >
                 <User size={16} strokeWidth={2} />
                 <span>登录/注册</span>
@@ -129,7 +129,7 @@ const Layout = () => {
             {/* 管理员入口（保留原有） */}
             <Link
               to="/admin/login"
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#2b6cb0] rounded-md hover:bg-[#f7fafc] transition-colors"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-colors"
             >
               <Settings size={16} strokeWidth={2} />
               <span className="hidden sm:inline">管理</span>

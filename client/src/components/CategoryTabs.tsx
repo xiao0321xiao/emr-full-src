@@ -18,13 +18,13 @@ const CategoryTabs = ({ activeKey, onChange }: CategoryTabsProps) => {
                 onClick={() => onChange(cat.key)}
                 className={`relative px-4 py-3 text-sm md:text-base font-medium transition-colors whitespace-nowrap ${
                   isActive
-                    ? 'text-[#2b6cb0]'
-                    : 'text-[#4a5568] hover:text-[#2b6cb0]'
+                    ? 'text-[#3182ce]'
+                    : 'text-[#4a5568] hover:text-[#3182ce]'
                 }`}
               >
                 {cat.name}
                 {isActive && (
-                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-[3px] bg-[#2b6cb0] rounded-t-full" />
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-[3px] bg-[#3182ce] rounded-t-full" />
                 )}
               </button>
             );

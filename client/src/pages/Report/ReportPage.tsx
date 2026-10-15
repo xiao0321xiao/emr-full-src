@@ -67,7 +67,7 @@ const ReportPage: React.FC = () => {
   const reportErrorFallback = (params: { error: unknown }) => {
     const err = params.error as Error;
     return (
-      <div className="bg-white rounded-lg p-8" style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+      <div className="bg-white rounded-lg p-8" style={{ boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
         <div className="flex items-start gap-3 mb-4">
           <AlertTriangle className="w-6 h-6 flex-shrink-0" style={{ color: '#dd6b20' }} />
           <div>
@@ -139,7 +139,7 @@ const ReportPage: React.FC = () => {
     return (
       <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <Loader2 className="w-10 h-10 text-[#2b6cb0] animate-spin" />
+          <Loader2 className="w-10 h-10 text-[#3182ce] animate-spin" />
           <p className="text-gray-600 text-[16px]">正在加载报告...</p>
         </div>
       </div>
@@ -149,11 +149,11 @@ const ReportPage: React.FC = () => {
   if (error || !record || !scale) {
     return (
       <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center">
-        <div className="bg-white rounded-lg shadow-sm p-8 text-center max-w-md">
+        <div className="bg-white rounded-xl text-center max-w-md">
           <p className="text-gray-600 text-[16px] mb-6">{error || '报告不存在'}</p>
           <button
             onClick={handleGoHome}
-            className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#2b6cb0] text-white rounded-lg hover:bg-[#2c5282] transition-colors"
+            className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#3182ce] text-white rounded-lg hover:bg-[#2c5282] transition-colors"
           >
             <Home className="w-4 h-4" />
             返回首页
@@ -169,7 +169,7 @@ const ReportPage: React.FC = () => {
       <div className="print:hidden max-w-[800px] mx-auto px-4 mb-6">
         <button
           onClick={handleGoHome}
-          className="inline-flex items-center gap-2 text-gray-600 hover:text-[#2b6cb0] transition-colors text-[15px]"
+          className="inline-flex items-center gap-2 text-gray-600 hover:text-[#3182ce] transition-colors text-[15px]"
         >
           <ArrowLeft className="w-4 h-4" />
           返回首页
@@ -179,7 +179,7 @@ const ReportPage: React.FC = () => {
       {/* 报告内容 */}
       <div className="px-4">
         {isRecordIncomplete ? (
-          <div className="bg-white rounded-lg p-6 mb-4" style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+          <div className="bg-white rounded-lg p-6 mb-4" style={{ boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
             <div className="flex items-start gap-3 mb-3">
               <AlertTriangle className="w-6 h-6 flex-shrink-0" style={{ color: '#dd6b20' }} />
               <div>
@@ -225,7 +225,7 @@ const ReportPage: React.FC = () => {
           </button>
           <button
             onClick={handlePrint}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#2b6cb0] text-white rounded-lg hover:bg-[#2c5282] transition-colors text-[15px] font-medium"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#3182ce] text-white rounded-lg hover:bg-[#2c5282] transition-colors text-[15px] font-medium"
           >
             <Printer className="w-4 h-4" />
             打印报告

@@ -180,7 +180,7 @@ const AdminAnnouncementsPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: '#2b6cb0' }}
+              style={{ backgroundColor: '#3182ce' }}
             >
               <Megaphone className="w-5 h-5 text-white" />
             </div>
@@ -216,7 +216,7 @@ const AdminAnnouncementsPage: React.FC = () => {
             </Button>
             <Button
               onClick={handleOpenCreate}
-              className="h-9 bg-[#2b6cb0] hover:bg-[#234e7c]"
+              className="h-9 bg-[#3182ce] hover:bg-[#2c5282]"
             >
               <Plus className="w-4 h-4 mr-1" />
               新建公告
@@ -242,7 +242,7 @@ const AdminAnnouncementsPage: React.FC = () => {
         >
           {loading ? (
             <div className="flex items-center justify-center py-16">
-              <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+              <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#3182ce' }} />
               <span className="ml-3 text-gray-500">加载中...</span>
             </div>
           ) : announcements.length === 0 ? (
@@ -287,7 +287,7 @@ const AdminAnnouncementsPage: React.FC = () => {
                     />
                     <button
                       onClick={() => handleOpenEdit(item)}
-                      className="p-2 text-gray-400 hover:text-[#2b6cb0] hover:bg-blue-50 rounded-lg transition-colors"
+                      className="p-2 text-gray-400 hover:text-[#3182ce] hover:bg-[#ebf8ff] rounded-lg transition-colors"
                       aria-label="编辑公告"
                     >
                       <Pencil className="w-4 h-4" />
@@ -406,7 +406,7 @@ const AdminAnnouncementsPage: React.FC = () => {
               <Button
                 onClick={handleSave}
                 disabled={saving}
-                className="h-9 bg-[#2b6cb0] hover:bg-[#234e7c]"
+                className="h-9 bg-[#3182ce] hover:bg-[#2c5282]"
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
                 {saving ? '保存中...' : '保存'}

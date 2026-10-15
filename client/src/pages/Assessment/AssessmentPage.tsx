@@ -224,7 +224,7 @@ export const AssessmentPage: React.FC = () => {
     return (
       <div className="mx-auto max-w-[960px] px-4 py-8">
         <div className="rounded-lg bg-white p-12 text-center shadow-sm flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+          <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#3182ce' }} />
           <p className="text-gray-500">加载中...</p>
         </div>
       </div>
@@ -257,7 +257,7 @@ export const AssessmentPage: React.FC = () => {
 
       {phase === 'submitting' && (
         <div className="rounded-lg bg-white p-12 text-center shadow-sm">
-          <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-blue-200 border-t-[#2b6cb0]" />
+          <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-blue-200 border-t-[#3182ce]" />
           <p className="text-gray-600">正在提交测评结果...</p>
           {submitError && (
             <p className="mt-2 text-sm text-red-500">{submitError}</p>

@@ -192,7 +192,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
           <div
-            className="h-full rounded-full bg-[#2b6cb0] transition-all duration-300"
+            className="h-full rounded-full bg-[#3182ce] transition-all duration-300"
             style={{ width: `${progress}%` }}
           />
         </div>
@@ -201,7 +201,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
       {/* 题目卡片 */}
       <div className="rounded-lg bg-white p-5 shadow-sm sm:p-8">
         <h2 className="mb-6 text-base font-medium leading-relaxed text-gray-900 sm:text-lg">
-          <span className="mr-2 font-bold text-[#2b6cb0]">
+          <span className="mr-2 font-bold text-[#3182ce]">
             {currentIndex + 1}.
           </span>
           {scale.questions[currentIndex]}
@@ -220,8 +220,8 @@ export const QuizView: React.FC<QuizViewProps> = ({
                 onClick={() => handleSelectOption(index)}
                 className={`flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-all sm:text-base ${
                   isSelected
-                    ? 'border-[#2b6cb0] bg-blue-50 text-[#2b6cb0]'
-                    : 'border-gray-200 bg-white text-gray-700 hover:border-[#2b6cb0]/50 hover:bg-gray-50'
+                    ? 'border-[#3182ce] bg-[#ebf8ff] text-[#3182ce]'
+                    : 'border-gray-200 bg-white text-gray-700 hover:border-[#3182ce]/50 hover:bg-gray-50'
                 }`}
               >
                 <span
@@ -229,7 +229,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                     isCurrentMultiSelect ? 'rounded' : 'rounded-full'
                   } ${
                     isSelected
-                      ? 'border-[#2b6cb0] bg-[#2b6cb0] text-white'
+                      ? 'border-[#3182ce] bg-[#3182ce] text-white'
                       : 'border-gray-300 bg-white text-gray-500'
                   }`}
                 >
@@ -281,7 +281,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
             <Button
               onClick={handleSubmit}
               disabled={!isAnswered}
-              className="h-12 w-full gap-1 bg-[#2b6cb0] px-1 text-sm font-medium hover:bg-[#234e7c] sm:px-4 sm:text-base"
+              className="h-12 w-full gap-1 bg-[#3182ce] px-1 text-sm font-medium hover:bg-[#2c5282] sm:px-4 sm:text-base"
             >
               <span className="hidden sm:inline">提交并生成报告</span>
               <span className="sm:hidden">提交</span>
@@ -291,7 +291,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
             <Button
               onClick={goToNext}
               disabled={!isAnswered}
-              className="h-12 w-full gap-1 bg-[#2b6cb0] px-1 text-sm font-medium hover:bg-[#234e7c] sm:px-4 sm:text-base"
+              className="h-12 w-full gap-1 bg-[#3182ce] px-1 text-sm font-medium hover:bg-[#2c5282] sm:px-4 sm:text-base"
             >
               <span>下一题</span>
               <ChevronRight className="h-4 w-4" />

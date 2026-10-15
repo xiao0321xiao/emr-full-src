@@ -52,7 +52,7 @@ const AdminLoginPage: React.FC = () => {
       <div className="w-full" style={{ maxWidth: '420px' }}>
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-gray-500 hover:text-[#2b6cb0] text-[14px] mb-6 transition-colors"
+          className="inline-flex items-center gap-2 text-gray-500 hover:text-[#3182ce] text-[14px] mb-6 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
           返回首页
@@ -65,7 +65,7 @@ const AdminLoginPage: React.FC = () => {
           <div className="text-center mb-8">
             <div
               className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
-              style={{ backgroundColor: '#2b6cb0' }}
+              style={{ backgroundColor: '#3182ce' }}
             >
               <Shield className="w-8 h-8 text-white" />
             </div>
@@ -85,7 +85,7 @@ const AdminLoginPage: React.FC = () => {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="请输入用户名"
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg text-[15px] focus:outline-none focus:ring-2 focus:ring-[#2b6cb0] focus:border-transparent transition-all"
+                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg text-[15px] focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent transition-all"
                   autoComplete="username"
                 />
               </div>
@@ -102,7 +102,7 @@ const AdminLoginPage: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="请输入密码"
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg text-[15px] focus:outline-none focus:ring-2 focus:ring-[#2b6cb0] focus:border-transparent transition-all"
+                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg text-[15px] focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent transition-all"
                   autoComplete="current-password"
                 />
               </div>
@@ -122,7 +122,7 @@ const AdminLoginPage: React.FC = () => {
               type="submit"
               disabled={loading}
               className="w-full py-3 px-4 text-white font-medium rounded-lg text-[16px] transition-all disabled:opacity-50 disabled:cursor-not-allowed hover:opacity-90"
-              style={{ backgroundColor: '#2b6cb0' }}
+              style={{ backgroundColor: '#3182ce' }}
             >
               {loading ? '登录中...' : '登 录'}
             </button>

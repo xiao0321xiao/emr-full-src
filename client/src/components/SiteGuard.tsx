@@ -60,7 +60,7 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
   if (checking) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f7fafc]">
-        <div className="w-8 h-8 border-4 border-blue-200 border-t-[#2b6cb0] rounded-full animate-spin" />
+        <div className="w-8 h-8 border-4 border-blue-200 border-t-[#3182ce] rounded-full animate-spin" />
       </div>
     );
   }
@@ -105,7 +105,7 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
             className="w-16 h-16 mx-auto mb-5 rounded-full flex items-center justify-center"
             style={{ backgroundColor: '#ebf4ff' }}
           >
-            <AlertTriangle className="w-8 h-8" style={{ color: '#2b6cb0' }} />
+            <AlertTriangle className="w-8 h-8" style={{ color: '#3182ce' }} />
           </div>
           <h1 className="text-2xl font-bold text-gray-800 mb-3">
             请先登录
@@ -115,7 +115,7 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
           </p>
           <Link
             to={`/user/login?redirect=${encodeURIComponent(redirectPath)}`}
-            className="inline-flex h-11 items-center justify-center rounded-md bg-[#2b6cb0] px-6 text-sm font-medium text-white transition-colors hover:bg-[#234e7c]"
+            className="inline-flex h-11 items-center justify-center rounded-md bg-[#3182ce] px-6 text-sm font-medium text-white transition-colors hover:bg-[#2c5282]"
           >
             去登录
           </Link>

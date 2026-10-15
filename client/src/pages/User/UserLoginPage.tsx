@@ -162,7 +162,7 @@ const UserLoginPage: React.FC = () => {
         {/* Logo */}
         <div className="text-center mb-8">
           <Link to="/" className="inline-flex items-center gap-2">
-            <div className="w-12 h-12 rounded-lg bg-[#2b6cb0] flex items-center justify-center">
+            <div className="w-12 h-12 rounded-xl bg-[#3182ce] flex items-center justify-center">
               <Heart className="w-6 h-6 text-white" />
             </div>
           </Link>
@@ -174,8 +174,8 @@ const UserLoginPage: React.FC = () => {
 
         {/* 卡片 */}
         <div
-          className="bg-white rounded-lg p-6 md:p-8"
-          style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
+          className="bg-white rounded-xl p-6 md:p-8"
+            style={{ boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}
         >
           <Tabs
             value={activeTab}
@@ -197,7 +197,7 @@ const UserLoginPage: React.FC = () => {
                 {loginError && (
                   <div
                     className="flex items-center gap-2 p-3 rounded-lg text-[14px]"
-                    style={{ backgroundColor: '#fef2f2', color: '#c53030' }}
+                    style={{ backgroundColor: '#fff5f5', color: '#e53e3e' }}
                   >
                     <AlertCircle className="w-4 h-4 flex-shrink-0" />
                     <span>{loginError}</span>
@@ -235,7 +235,7 @@ const UserLoginPage: React.FC = () => {
                 <Button
                   type="submit"
                   disabled={loginLoading}
-                  className="w-full h-11 bg-[#2b6cb0] hover:bg-[#234e7c]"
+                  className="w-full h-11 bg-[#3182ce] hover:bg-[#2c5282]"
                 >
                   {loginLoading ? '登录中...' : '登 录'}
                 </Button>
@@ -245,7 +245,7 @@ const UserLoginPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveTab('register')}
-                    className="text-[#2b6cb0] hover:underline font-medium"
+                    className="text-[#3182ce] hover:underline font-medium"
                   >
                     立即注册
                   </button>
@@ -259,7 +259,7 @@ const UserLoginPage: React.FC = () => {
                 {regError && (
                   <div
                     className="flex items-center gap-2 p-3 rounded-lg text-[14px]"
-                    style={{ backgroundColor: '#fef2f2', color: '#c53030' }}
+                    style={{ backgroundColor: '#fff5f5', color: '#e53e3e' }}
                   >
                     <AlertCircle className="w-4 h-4 flex-shrink-0" />
                     <span>{regError}</span>
@@ -335,7 +335,7 @@ const UserLoginPage: React.FC = () => {
                 <Button
                   type="submit"
                   disabled={regLoading || regSuccess}
-                  className="w-full h-11 bg-[#2b6cb0] hover:bg-[#234e7c]"
+                  className="w-full h-11 bg-[#3182ce] hover:bg-[#2c5282]"
                 >
                   {regLoading ? '注册中...' : '注 册'}
                 </Button>
@@ -345,7 +345,7 @@ const UserLoginPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setActiveTab('login')}
-                    className="text-[#2b6cb0] hover:underline font-medium"
+                    className="text-[#3182ce] hover:underline font-medium"
                   >
                     去登录
                   </button>
@@ -359,7 +359,7 @@ const UserLoginPage: React.FC = () => {
         <div className="text-center mt-6">
           <Link
             to="/"
-            className="text-[14px] text-[#718096] hover:text-[#2b6cb0] transition-colors"
+            className="text-[14px] text-[#718096] hover:text-[#3182ce] transition-colors"
           >
             ← 返回首页
           </Link>

@@ -307,7 +307,7 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
             </Button>
             <Button
               type="submit"
-              className="w-full bg-[#2b6cb0] hover:bg-[#234e7c] sm:w-auto"
+              className="w-full bg-[#3182ce] hover:bg-[#2c5282] sm:w-auto"
             >
               开始答题
               <ArrowRight className="h-4 w-4" />

@@ -21,9 +21,9 @@ const HomePage = () => {
       <AppHeader />
       <CategoryTabs activeKey={activeCategory} onChange={setActiveCategory} />
 
-      <main className="max-w-[960px] mx-auto px-4 md:px-6 py-5 md:py-6">
+      <main className="max-w-[960px] mx-auto px-4 md:px-6 py-6">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg md:text-xl font-bold text-[#1a202c]">
+          <h2 className="text-lg md:text-xl font-bold text-[#1a202c] tracking-tight">
             {activeCategoryName}测评
           </h2>
           <span className="text-sm text-[#718096]">

@@ -17,7 +17,7 @@ const AppHeader = () => {
         <div className="flex items-center gap-2">
           <Link
             to="/admin/login"
-            className="p-1.5 text-gray-400 hover:text-[#2b6cb0] transition-colors rounded hover:bg-gray-50"
+            className="p-1.5 text-gray-400 hover:text-[#3182ce] transition-colors rounded hover:bg-gray-50"
             aria-label="管理员入口"
             title="管理员入口"
           >
@@ -25,7 +25,7 @@ const AppHeader = () => {
           </Link>
           <Link
             to="/"
-            className="text-lg md:text-xl font-bold text-[#2b6cb0] hover:opacity-80 transition-opacity"
+            className="text-lg md:text-xl font-bold text-[#3182ce] hover:opacity-80 transition-opacity"
           >
             心理测评助手
           </Link>
@@ -39,7 +39,7 @@ const AppHeader = () => {
               </span>
               <Link
                 to="/user/my-records"
-                className="text-sm text-[#2b6cb0] hover:text-[#2c5282] font-medium px-2 py-1 rounded hover:bg-blue-50 transition-colors"
+                className="text-sm text-[#3182ce] hover:text-[#2c5282] font-medium px-2 py-1 rounded-lg hover:bg-[#ebf8ff] transition-colors"
               >
                 我的记录
               </Link>
@@ -53,7 +53,7 @@ const AppHeader = () => {
           ) : (
             <Link
               to="/user/login"
-              className="text-sm md:text-base font-medium text-white bg-[#2b6cb0] hover:bg-[#2c5282] px-4 py-2 rounded-md transition-colors"
+              className="text-sm md:text-base font-medium text-white bg-[#3182ce] hover:bg-[#2c5282] px-4 py-2 rounded-lg transition-colors"
             >
               登录/注册
             </Link>
