@@ -153,6 +153,7 @@ export const appUsers = pgTable("app_users", {
   realName: varchar("real_name", { length: 50 }),
   gender: varchar("gender", { length: 10 }),
   age: varchar("age", { length: 10 }),
+  avatarUrl: varchar("avatar_url", { length: 500 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

@@ -1,10 +1,36 @@
+import React, { useState, useEffect } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
-import { Settings, User, LogOut, FileText } from 'lucide-react';
+import { Settings, LogOut, FileText, User } from 'lucide-react';
 import { useUserAuth } from '@client/src/hooks/useUserAuth';
+import { getUserProfile } from '@client/src/api';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { Image } from '@client/src/components/ui/image';
+
+const DEFAULT_AVATAR = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="%232b6cb0"/><circle cx="20" cy="16" r="6" fill="white"/><path d="M8 34c2-6 8-9 12-9s10 3 12 9" fill="white"/></svg>';
 
 const Layout = () => {
   const navigate = useNavigate();
   const { isLoggedIn, username, logout: userLogout } = useUserAuth();
+  const [avatarUrl, setAvatarUrl] = useState<string>('');
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setAvatarUrl('');
+      return;
+    }
+    let cancelled = false;
+    getUserProfile()
+      .then((p) => {
+        if (cancelled) return;
+        setAvatarUrl(p.avatarUrl || '');
+      })
+      .catch((err: unknown) => {
+        logger.error('获取用户头像失败', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn]);
 
   const handleLogout = () => {
     userLogout();
@@ -47,12 +73,28 @@ const Layout = () => {
                   <FileText size={16} strokeWidth={2} />
                   <span className="hidden sm:inline">我的记录</span>
                 </Link>
-                <div className="flex items-center gap-1.5 px-2 py-1.5 text-sm text-[#2b6cb0]">
-                  <User size={16} strokeWidth={2} />
+                <Link
+                  to="/user/profile"
+                  className="flex items-center gap-2 px-2 py-1.5 text-sm text-[#2b6cb0] hover:bg-[#f7fafc] rounded-md transition-colors"
+                  title="个人资料"
+                >
+                  {avatarUrl ? (
+                    <Image
+                      src={avatarUrl}
+                      alt="头像"
+                      className="w-6 h-6 rounded-full object-cover"
+                    />
+                  ) : (
+                    <Image
+                      src={DEFAULT_AVATAR}
+                      alt="默认头像"
+                      className="w-6 h-6 rounded-full"
+                    />
+                  )}
                   <span className="hidden sm:inline max-w-[80px] truncate">
                     {username}
                   </span>
-                </div>
+                </Link>
                 <button
                   onClick={handleLogout}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#c53030] rounded-md hover:bg-[#f7fafc] transition-colors"

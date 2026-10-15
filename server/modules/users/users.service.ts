@@ -158,6 +158,7 @@ export class UsersService {
       realName: user.realName ?? '',
       gender: user.gender ?? '',
       age: user.age ?? '',
+      avatarUrl: user.avatarUrl ?? '',
     };
   }
 
@@ -169,6 +170,7 @@ export class UsersService {
     if (dto.realName !== undefined) patch.realName = dto.realName;
     if (dto.gender !== undefined) patch.gender = dto.gender;
     if (dto.age !== undefined) patch.age = dto.age;
+    if (dto.avatarUrl !== undefined) patch.avatarUrl = dto.avatarUrl;
 
     if (Object.keys(patch).length === 0) {
       return this.getProfile(userId);

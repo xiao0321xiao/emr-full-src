@@ -105,6 +105,49 @@ const extractNormSd = (factor: ScaleFactor): string => {
   return '-';
 };
 
+const getFactorSeverity = (
+  name: string,
+  score: number,
+  factors: Record<string, ScaleFactor> | undefined,
+  factorCutOff: number | undefined,
+  optionCount: number | 'yesno' | 'item' | undefined,
+): { level: string; color: string } => {
+  const factor = factors?.[name];
+  const count = factor?.count ?? 1;
+  const options = typeof optionCount === 'number' ? optionCount : 0;
+  const maxScore = count * Math.max(options - 1, 1);
+
+  if (factorCutOff !== undefined && factorCutOff > 0) {
+    if (score < factorCutOff) return { level: '正常', color: '#28a745' };
+    if (score < factorCutOff * 1.5) return { level: '轻度', color: '#f0a020' };
+    if (score < factorCutOff * 2) return { level: '中度', color: '#dd6b20' };
+    return { level: '重度', color: '#dc3545' };
+  }
+
+  const ratio = maxScore > 0 ? score / maxScore : 0;
+  if (ratio <= 0.25) return { level: '正常', color: '#28a745' };
+  if (ratio <= 0.5) return { level: '轻度', color: '#f0a020' };
+  if (ratio <= 0.75) return { level: '中度', color: '#dd6b20' };
+  return { level: '重度', color: '#dc3545' };
+};
+
+const getOverallMaxScore = (scale: ScaleConfig): number => {
+  if (scale.scoreRule.maxScore !== undefined) return scale.scoreRule.maxScore;
+  const optionCount = typeof scale.optionType === 'number' ? scale.optionType : 0;
+  const qCount = scale.questions?.length ?? 0;
+  return qCount * Math.max(optionCount - 1, 1);
+};
+
+const getScoreGradientLevels = (scale: ScaleConfig): Array<{ min: number; max: number; label: string; color: string }> => {
+  const levels = scale.scoreRule.levels ?? [];
+  return levels.map((l) => ({
+    min: l.min ?? 0,
+    max: l.max ?? 100,
+    label: l.level,
+    color: getLevelColor(l.level),
+  }));
+};
+
 const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliability }) => {
   const levelColor = getLevelColor(record.resultLevel);
 
@@ -201,6 +244,158 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     };
   }, [factorEntries, record.factorScores, scale.factors, scale.optionType, scale.scoreRule.factorCutOff, scale.specialReport]);
 
+  // 总分刻度（得分梯度图）配置
+  const scoreGaugeOption = useMemo<EChartsOption | null>(() => {
+    const maxScore = getOverallMaxScore(scale);
+    if (maxScore <= 0) return null;
+
+    const score = record.totalScore;
+    const gradientLevels = getScoreGradientLevels(scale);
+    const displayMax = Math.max(maxScore, gradientLevels.length > 0 ? gradientLevels[gradientLevels.length - 1].max : 0);
+
+    // 构造分段视觉映射
+    const pieces = gradientLevels.map((l) => ({
+      gte: l.min,
+      lt: l.max + (l === gradientLevels[gradientLevels.length - 1] ? 1 : 0),
+      color: l.color,
+    }));
+
+    return {
+      backgroundColor: 'transparent',
+      tooltip: {
+        formatter: `总分：${score}`,
+      },
+      series: [
+        {
+          type: 'gauge',
+          startAngle: 180,
+          endAngle: 0,
+          center: ['50%', '70%'],
+          radius: '90%',
+          min: 0,
+          max: displayMax,
+          splitNumber: gradientLevels.length || 4,
+          axisLine: {
+            lineStyle: {
+              width: 24,
+              color: gradientLevels.length > 0
+                ? gradientLevels.map((l, idx) => {
+                    const len = (l.max - l.min + (idx === gradientLevels.length - 1 ? 1 : 0)) / displayMax;
+                    return [len, l.color];
+                  })
+                : [[1, '#ddd']],
+            },
+          },
+          pointer: {
+            icon: 'triangle',
+            length: '65%',
+            width: 12,
+            offsetCenter: [0, '-10%'],
+            itemStyle: {
+              color: '#333',
+            },
+          },
+          axisTick: {
+            distance: -24,
+            length: 6,
+            lineStyle: { color: '#fff', width: 1 },
+          },
+          splitLine: {
+            distance: -28,
+            length: 12,
+            lineStyle: { color: '#fff', width: 2 },
+          },
+          axisLabel: {
+            color: '#666',
+            distance: 32,
+            fontSize: 11,
+          },
+          detail: {
+            valueAnimation: true,
+            formatter: `{value}分`,
+            fontSize: 22,
+            fontWeight: 'bold',
+            color: levelColor,
+            offsetCenter: [0, '20%'],
+          },
+          title: {
+            offsetCenter: [0, '-40%'],
+            fontSize: 13,
+            color: '#666',
+          },
+          data: [
+            {
+              value: score,
+              name: record.resultLevel,
+            },
+          ],
+        },
+      ],
+    };
+  }, [record.totalScore, record.resultLevel, scale, levelColor]);
+
+  // 各条目得分分布柱状图（单因子量表用）
+  const itemScoreOption = useMemo<EChartsOption | null>(() => {
+    if (factorEntries.length > 0) return null;
+    if (!scale.questions || scale.questions.length === 0) return null;
+    if (!record.answers || record.answers.length === 0) return null;
+    if (scale.questions.length > 30) return null; // 题太多不画
+
+    const optionCount = typeof scale.optionType === 'number' ? scale.optionType : 0;
+    const maxVal = Math.max(optionCount - 1, 1);
+
+    const labels = scale.questions.map((_, idx: number) => `第${idx + 1}题`);
+    const values = record.answers.map((a: number) => a);
+
+    return {
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+      },
+      grid: {
+        left: '3%',
+        right: '5%',
+        top: '10%',
+        bottom: '15%',
+        containLabel: true,
+      },
+      xAxis: {
+        type: 'category',
+        data: labels,
+        axisLabel: {
+          fontSize: 10,
+          rotate: scale.questions && scale.questions.length > 15 ? 45 : 0,
+          color: '#666',
+          interval: 0,
+        },
+        axisLine: { lineStyle: { color: '#999' } },
+      },
+      yAxis: {
+        type: 'value',
+        min: 0,
+        max: maxVal,
+        interval: 1,
+        axisLabel: { fontSize: 11, color: '#666' },
+        axisLine: { lineStyle: { color: '#999' } },
+        splitLine: { lineStyle: { color: '#eee' } },
+      },
+      series: [
+        {
+          type: 'bar',
+          data: values.map((v: number) => ({
+            value: v,
+            itemStyle: {
+              color: v <= maxVal * 0.33 ? '#28a745' : v <= maxVal * 0.66 ? '#f0a020' : '#dc3545',
+            },
+          })),
+          barWidth: '60%',
+          itemStyle: { borderRadius: [3, 3, 0, 0] },
+        },
+      ],
+    };
+  }, [factorEntries.length, record.answers, scale.questions, scale.optionType]);
+
   const chartHeight = Math.max(200, factorEntries.length * 30 + 40);
 
   const reportStyles: React.CSSProperties = {
@@ -211,7 +406,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     background: '#fff',
     padding: '20mm 18mm',
     width: '210mm',
-    minHeight: '297mm',
+    minHeight: 'auto',
     margin: '0 auto',
     boxSizing: 'border-box',
     position: 'relative',
@@ -266,18 +461,36 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         @media print {
           @page {
             size: A4 portrait;
-            margin: 0;
+            margin: 8mm 10mm;
           }
           body {
             margin: 0;
             padding: 0;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
+            background: #fff !important;
+          }
+          header,
+          nav,
+          .print\:hidden,
+          [data-print="hide"] {
+            display: none !important;
           }
           #report-content {
             box-shadow: none !important;
-            margin: 0 !important;
-            page-break-after: avoid;
+            margin: 0 auto !important;
+            padding: 0 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            page-break-after: auto;
+            page-break-inside: auto;
+          }
+          #report-content * {
+            page-break-inside: avoid;
+          }
+          #report-content tr,
+          #report-content img,
+          #report-content canvas {
             page-break-inside: avoid;
           }
         }
@@ -524,69 +737,96 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
                 >
                   原始分
                 </th>
-                <th
-                  style={{
-                    padding: '6px 4px',
-                    textAlign: 'right',
-                    fontWeight: 'bold',
-                    width: '30%',
-                    borderBottom: `1px solid ${BORDER_COLOR}`,
-                    borderLeft: 'none',
-                    borderRight: 'none',
-                    borderTop: 'none',
-                  }}
-                >
-                  均分±标准差
-                </th>
+                 <th
+                   style={{
+                     padding: '6px 4px',
+                     textAlign: 'right',
+                     fontWeight: 'bold',
+                     width: '20%',
+                     borderBottom: `1px solid ${BORDER_COLOR}`,
+                     borderLeft: 'none',
+                     borderRight: 'none',
+                     borderTop: 'none',
+                   }}
+                 >
+                   均分±标准差
+                 </th>
+                 <th
+                   style={{
+                     padding: '6px 4px',
+                     textAlign: 'center',
+                     fontWeight: 'bold',
+                     width: '10%',
+                     borderBottom: `1px solid ${BORDER_COLOR}`,
+                     borderLeft: 'none',
+                     borderRight: 'none',
+                     borderTop: 'none',
+                   }}
+                 >
+                   程度
+                 </th>
               </tr>
             </thead>
             <tbody>
-              {factorEntries.map(([name, factor]: [string, ScaleFactor], idx: number) => {
-                const rawScore = record.factorScores[name] ?? 0;
-                const count = factor.count || 1;
-                const avgScore = rawScore / count;
-                const sd = extractNormSd(factor);
-                return (
-                  <tr key={name}>
-                    <td
-                      style={{
-                        padding: '5px 4px',
-                        textAlign: 'left',
-                        border: 'none',
-                      }}
-                    >
-                      {idx + 1}
-                    </td>
-                    <td
-                      style={{
-                        padding: '5px 4px',
-                        textAlign: 'left',
-                        border: 'none',
-                      }}
-                    >
-                      {name}
-                    </td>
-                    <td
-                      style={{
-                        padding: '5px 4px',
-                        textAlign: 'right',
-                        border: 'none',
-                      }}
-                    >
-                      {Number.isInteger(rawScore) ? rawScore : rawScore.toFixed(1)}
-                    </td>
-                    <td
-                      style={{
-                        padding: '5px 4px',
-                        textAlign: 'right',
-                        border: 'none',
-                      }}
-                    >
-                      {avgScore.toFixed(2)}±{sd}
-                    </td>
-                  </tr>
-                );
-              })}
+               {factorEntries.map(([name, factor]: [string, ScaleFactor], idx: number) => {
+                 const rawScore = record.factorScores[name] ?? 0;
+                 const count = factor.count || 1;
+                 const avgScore = rawScore / count;
+                 const sd = extractNormSd(factor);
+                 const sev = getFactorSeverity(name, rawScore, scale.factors, scale.scoreRule.factorCutOff, scale.optionType);
+                 return (
+                   <tr key={name}>
+                     <td
+                       style={{
+                         padding: '5px 4px',
+                         textAlign: 'left',
+                         border: 'none',
+                       }}
+                     >
+                       {idx + 1}
+                     </td>
+                     <td
+                       style={{
+                         padding: '5px 4px',
+                         textAlign: 'left',
+                         border: 'none',
+                       }}
+                     >
+                       {name}
+                     </td>
+                     <td
+                       style={{
+                         padding: '5px 4px',
+                         textAlign: 'right',
+                         border: 'none',
+                       }}
+                     >
+                       {Number.isInteger(rawScore) ? rawScore : rawScore.toFixed(1)}
+                     </td>
+                     <td
+                       style={{
+                         padding: '5px 4px',
+                         textAlign: 'right',
+                         border: 'none',
+                       }}
+                     >
+                       {avgScore.toFixed(2)}±{sd}
+                     </td>
+                     <td
+                       style={{
+                         padding: '5px 4px',
+                         textAlign: 'center',
+                         border: 'none',
+                         color: sev.color,
+                         fontWeight: 'bold',
+                         fontSize: '12px',
+                       }}
+                     >
+                       {sev.level}
+                     </td>
+                   </tr>
+                 );
+               })}
             </tbody>
           </table>
 
@@ -600,6 +840,43 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               />
             </div>
           )}
+        </>
+      )}
+
+      {/* 6.5 得分梯度图（所有量表都有） */}
+      {scoreGaugeOption && (
+        <>
+          <div style={sectionTitleStyle}>得分梯度</div>
+          <div style={{ margin: '4px 0 12px', textAlign: 'center' }}>
+            <ReactECharts
+              option={scoreGaugeOption}
+              style={{ height: 220, width: '100%' }}
+              opts={{ renderer: 'canvas' }}
+            />
+            <div style={{ fontSize: '12px', color: '#666', marginTop: '4px' }}>
+              临床分界值参考：
+              {getScoreGradientLevels(scale).slice(0, 4).map((l, i, arr) => (
+                <span key={l.label}>
+                  <span style={{ color: l.color, fontWeight: 'bold' }}>●</span> {l.label}（{l.min}-{l.max}分）
+                  {i < arr.length - 1 && arr.length <= 4 ? '　' : ''}
+                </span>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* 6.6 各条目得分分布（单因子量表） */}
+      {itemScoreOption && (
+        <>
+          <div style={sectionTitleStyle}>条目得分分布</div>
+          <div style={{ margin: '4px 0 12px' }}>
+            <ReactECharts
+              option={itemScoreOption}
+              style={{ height: 240, width: '100%' }}
+              opts={{ renderer: 'canvas' }}
+            />
+          </div>
         </>
       )}
 
