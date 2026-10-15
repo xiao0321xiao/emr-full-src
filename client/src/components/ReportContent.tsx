@@ -157,13 +157,34 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
   // 维度列表（按 scale.factors 顺序）
   const factorEntries = scale.factors ? Object.entries(scale.factors) : [];
 
+  // 单因子/小题量量表：是否展示条目得分分布
+  const showItemDistribution = scale.questions && scale.questions.length > 0
+    && scale.questions.length <= 15
+    && record.answers && record.answers.length > 0;
+
+  // SCL-90 专用：在前端计算额外汇总指标（0-based 计分，≥2 为阳性）
+  const scl90Summary = useMemo(() => {
+    if (scale.specialReport !== 'scl90') return null;
+    if (!record.answers || record.answers.length === 0) return null;
+    const answers = record.answers;
+    const total = answers.reduce((s: number, v: number) => s + v, 0);
+    const totalAvg = total / 90;
+    const positiveItems = answers.filter((s: number) => s >= 2).length;
+    const positiveSum = answers
+      .filter((s: number) => s >= 2)
+      .reduce((s: number, v: number) => s + v, 0);
+    const positiveSymptomAvg = positiveItems > 0 ? positiveSum / positiveItems : 0;
+    const isPositive = total >= 160 || positiveItems >= 43;
+    return { totalAvg, positiveItems, positiveSymptomAvg, isPositive };
+  }, [record.answers, scale.specialReport]);
+
   // 维度得分柱状图配置（仅通用报告）
   const chartOption = useMemo<EChartsOption | null>(() => {
     if (factorEntries.length === 0) return null;
-    if (scale.specialReport === 'scl90') return null;
 
     const factorCutOff = scale.scoreRule.factorCutOff;
     const optionCount = typeof scale.optionType === 'number' ? scale.optionType : 0;
+    const hasNorm = factorEntries.some(([, f]: [string, ScaleFactor]) => f.norm !== undefined);
 
     // 计算每个因子的严重程度颜色
     const getSeverityColor = (name: string, score: number): string => {
@@ -171,18 +192,19 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       const count = factor?.count ?? 1;
 
       if (factorCutOff !== undefined && factorCutOff > 0) {
-        // 按 cutoff 分档（以 cutoff 为中度阈值，重度为 cutoff * 1.5）
-        if (score < factorCutOff) return '#38a169'; // 轻度及以下-绿
-        if (score < factorCutOff * 1.5) return '#dd6b20'; // 中度-黄
+        // 按 cutoff 分档（以 cutoff 为轻度阈值，cutoff*1.5 中度，cutoff*2 重度）
+        if (score < factorCutOff) return '#38a169'; // 正常/轻度及以下-绿
+        if (score < factorCutOff * 1.5) return '#e0a020'; // 轻度/中度-黄
+        if (score < factorCutOff * 2) return '#dd6b20'; // 中度偏重-橙
         return '#c53030'; // 重度-红
       }
 
       // 按百分比简单分档：因子满分 = 题目数 * (选项数 - 1)
       const maxScore = count * Math.max(optionCount - 1, 1);
       const ratio = maxScore > 0 ? score / maxScore : 0;
-      if (ratio <= 0.33) return '#38a169'; // 轻度及以下-绿
-      if (ratio <= 0.66) return '#dd6b20'; // 中度-黄
-      return '#c53030'; // 重度-红
+      if (ratio <= 0.33) return '#38a169';
+      if (ratio <= 0.66) return '#e0a020';
+      return '#c53030';
     };
 
     const categories = factorEntries.map(([name]: [string, ScaleFactor]) => name);
@@ -191,21 +213,49 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       return score;
     });
 
+    // markLine 数据：有 factorCutOff 时画临床分界参考线
+    const markLine = factorCutOff && factorCutOff > 0 ? {
+      symbol: 'none',
+      lineStyle: {
+        type: 'dashed' as const,
+        color: '#c53030',
+        width: 1.5,
+      },
+      label: {
+        fontSize: 11,
+        color: '#c53030',
+        formatter: `分界值${factorCutOff}`,
+        position: 'end' as const,
+      },
+      data: [{ xAxis: factorCutOff }],
+    } : undefined;
+
+    // 如果使用均分（有 norm），x 轴最大设为 5（SCL-90 等 5 级量表），否则自适应
+    const xMax = hasNorm ? 5 : undefined;
+
     return {
       backgroundColor: 'transparent',
+      animation: false,
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
+        formatter: (params: CallbackDataParams | CallbackDataParams[]) => {
+          const p = Array.isArray(params) ? params[0] : params;
+          const val = p.value as number;
+          const valStr = Number.isInteger(val) ? val : val.toFixed(2);
+          return `${p.name}<br/>得分：${valStr}`;
+        },
       },
       grid: {
         left: '3%',
-        right: '10%',
-        top: '3%',
-        bottom: '3%',
+        right: '12%',
+        top: '5%',
+        bottom: '5%',
         containLabel: true,
       },
       xAxis: {
         type: 'value',
+        max: xMax,
         axisLabel: { fontSize: 11 },
         axisLine: { lineStyle: { color: '#999' } },
         splitLine: { lineStyle: { color: '#eee' } },
@@ -234,15 +284,17 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             show: true,
             position: 'right',
             fontSize: 12,
+            fontWeight: 'bold',
             formatter: (params: CallbackDataParams) => {
               const val = params.value as number;
-              return Number.isInteger(val) ? String(val) : val.toFixed(1);
+              return Number.isInteger(val) ? String(val) : val.toFixed(2);
             },
           },
+          markLine,
         },
       ],
     };
-  }, [factorEntries, record.factorScores, scale.factors, scale.optionType, scale.scoreRule.factorCutOff, scale.specialReport]);
+  }, [factorEntries, record.factorScores, scale.factors, scale.optionType, scale.scoreRule.factorCutOff]);
 
   // 总分刻度（得分梯度图）配置
   const scoreGaugeOption = useMemo<EChartsOption | null>(() => {
@@ -262,6 +314,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
 
     return {
       backgroundColor: 'transparent',
+      animation: false,
       tooltip: {
         formatter: `总分：${score}`,
       },
@@ -334,38 +387,108 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     };
   }, [record.totalScore, record.resultLevel, scale, levelColor]);
 
-  // 各条目得分分布柱状图（单因子量表用）
+  // 计算每题实际得分（考虑反向计分、1-based/0-based等）
+  const computeItemScoresForChart = (): number[] => {
+    if (!record.answers || !scale.questions) return [];
+    const answers = record.answers;
+    const reverseSet = new Set(scale.reverse ?? []);
+    const result: number[] = [];
+
+    // 判断计分基准：有 reverse 且有 toStandard 且 optionType=4 → 1-based (SDS/SAS)
+    // 否则 0-based（PHQ-9, GAD-7, EPDS, SCL-90 等）
+    const isOneBased =
+      scale.optionType === 4 &&
+      scale.reverse &&
+      scale.reverse.length > 0 &&
+      !!scale.scoreRule.toStandard;
+    const optionCount = typeof scale.optionType === 'number' ? scale.optionType : 2;
+
+    for (let i = 0; i < answers.length; i++) {
+      let score: number;
+      if (scale.optionType === 'yesno') {
+        score = answers[i] === 1 ? 1 : 0;
+      } else if (typeof scale.optionType === 'number') {
+        score = isOneBased ? answers[i] + 1 : answers[i];
+        if (reverseSet.has(i)) {
+          const maxOptionScore = isOneBased ? optionCount : optionCount - 1;
+          score = maxOptionScore - score;
+        }
+      } else {
+        score = answers[i];
+      }
+      result.push(score);
+    }
+    return result;
+  };
+
+  // 各条目得分分布柱状图（单因子/小题量量表用）
   const itemScoreOption = useMemo<EChartsOption | null>(() => {
-    if (factorEntries.length > 0) return null;
+    if (!showItemDistribution) return null;
     if (!scale.questions || scale.questions.length === 0) return null;
-    if (!record.answers || record.answers.length === 0) return null;
-    if (scale.questions.length > 30) return null; // 题太多不画
 
-    const optionCount = typeof scale.optionType === 'number' ? scale.optionType : 0;
-    const maxVal = Math.max(optionCount - 1, 1);
+    const itemScores = computeItemScoresForChart();
+    if (itemScores.length === 0) return null;
 
-    const labels = scale.questions.map((_, idx: number) => `第${idx + 1}题`);
-    const values = record.answers.map((a: number) => a);
+    // 计算 y 轴最大值
+    let maxVal: number;
+    if (scale.optionType === 'yesno') {
+      maxVal = 1;
+    } else if (typeof scale.optionType === 'number') {
+      const isOneBased =
+        scale.optionType === 4 &&
+        scale.reverse &&
+        scale.reverse.length > 0 &&
+        !!scale.scoreRule.toStandard;
+      maxVal = isOneBased ? scale.optionType : scale.optionType - 1;
+    } else {
+      maxVal = 3;
+    }
+
+    const labels = scale.questions.map((_, idx: number) => `${idx + 1}`);
+    const qCount = scale.questions.length;
+
+    // 临床分界参考线（单题层面一般用均分来判断，这里画 maxVal 的 1/2 作为参考）
+    const itemRefLine = {
+      symbol: 'none',
+      lineStyle: {
+        type: 'dashed' as const,
+        color: '#999',
+        width: 1,
+      },
+      label: { show: false },
+      data: [{ yAxis: maxVal / 2 }],
+    };
 
     return {
       backgroundColor: 'transparent',
+      animation: false,
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow' },
+        formatter: (params: CallbackDataParams | CallbackDataParams[]) => {
+          const p = Array.isArray(params) ? params[0] : params;
+          const idx = p.dataIndex as number;
+          const qText = scale.questions?.[idx] ?? '';
+          return `第${idx + 1}题：${qText}<br/>得分：${p.value}`;
+        },
       },
       grid: {
         left: '3%',
-        right: '5%',
-        top: '10%',
-        bottom: '15%',
+        right: '3%',
+        top: '8%',
+        bottom: '12%',
         containLabel: true,
       },
       xAxis: {
         type: 'category',
         data: labels,
+        name: '题目编号',
+        nameLocation: 'middle' as const,
+        nameGap: 22,
+        nameTextStyle: { fontSize: 11, color: '#666' },
         axisLabel: {
           fontSize: 10,
-          rotate: scale.questions && scale.questions.length > 15 ? 45 : 0,
+          rotate: qCount > 10 ? 0 : 0,
           color: '#666',
           interval: 0,
         },
@@ -375,7 +498,9 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         type: 'value',
         min: 0,
         max: maxVal,
-        interval: 1,
+        interval: maxVal <= 3 ? 1 : undefined,
+        name: '得分',
+        nameTextStyle: { fontSize: 11, color: '#666' },
         axisLabel: { fontSize: 11, color: '#666' },
         axisLine: { lineStyle: { color: '#999' } },
         splitLine: { lineStyle: { color: '#eee' } },
@@ -383,20 +508,24 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       series: [
         {
           type: 'bar',
-          data: values.map((v: number) => ({
+          data: itemScores.map((v: number) => ({
             value: v,
             itemStyle: {
-              color: v <= maxVal * 0.33 ? '#28a745' : v <= maxVal * 0.66 ? '#f0a020' : '#dc3545',
+              color: v <= maxVal * 0.33 ? '#28a745' : v <= maxVal * 0.66 ? '#e0a020' : '#dc3545',
+              borderRadius: [3, 3, 0, 0] as [number, number, number, number],
             },
           })),
-          barWidth: '60%',
-          itemStyle: { borderRadius: [3, 3, 0, 0] },
+          barWidth: qCount > 12 ? '50%' : '60%',
+          markLine: itemRefLine,
         },
       ],
     };
-  }, [factorEntries.length, record.answers, scale.questions, scale.optionType]);
+  }, [showItemDistribution, record.answers, scale]);
 
-  const chartHeight = Math.max(200, factorEntries.length * 30 + 40);
+  const chartHeight = Math.max(200, factorEntries.length * 32 + 50);
+
+  // SCL-90 专用：10 因子柱状图高度加大
+  const scl90ChartHeight = factorEntries.length >= 9 ? 340 : chartHeight;
 
   const reportStyles: React.CSSProperties = {
     fontFamily: '"SimSun", "宋体", "Microsoft YaHei", sans-serif',
@@ -461,88 +590,148 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         @media print {
           @page {
             size: A4 portrait;
-            margin: 8mm 10mm;
+            margin: 8mm;
           }
-          body {
-            margin: 0;
-            padding: 0;
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
             background: #fff !important;
+            height: auto !important;
+            min-height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+            width: auto !important;
           }
+          /* 清除所有祖先容器的最小高度和背景，避免产生空白页 */
+          body * {
+            min-height: auto !important;
+            max-height: none !important;
+          }
+          /* 隐藏所有非报告内容 */
           header,
           nav,
+          footer,
+          aside,
           .print\:hidden,
           [data-print="hide"] {
             display: none !important;
           }
+          /* 报告直接父容器清理 padding */
           #report-content {
             box-shadow: none !important;
-            margin: 0 auto !important;
+            margin: 0 !important;
             padding: 0 !important;
             width: 100% !important;
             max-width: 100% !important;
-            page-break-after: auto;
-            page-break-inside: auto;
+            min-height: auto !important;
+            page-break-after: auto !important;
+            page-break-inside: auto !important;
             font-size: 12px !important;
-            line-height: 1.45 !important;
+            line-height: 1.5 !important;
+            break-after: auto !important;
+            break-inside: auto !important;
           }
-          #report-content > div,
-          #report-content > table,
-          #report-content > div[style*="margin"] {
+          /* 报告所有祖先容器重置 */
+          body:has(#report-content),
+          #report-content,
+          #report-content * {
+            box-sizing: border-box;
+          }
+          /* 报告头部（编号+标题+量表名+信息行）尽量整组不拆页 */
+          #report-content .report-header {
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          /* section 标题不与内容分离 */
+          #report-content .report-section > div:first-child {
+            page-break-after: avoid;
+            break-after: avoid;
+          }
+          /* 每个 section 尽量不拆页，但内容过长时允许 */
+          #report-content .report-section {
+            page-break-inside: avoid;
+            break-inside: avoid;
             margin-top: 6px !important;
             margin-bottom: 4px !important;
           }
+          /* 表格不拆行 */
           #report-content table {
             font-size: 12px !important;
+            page-break-inside: avoid;
+            break-inside: avoid;
           }
           #report-content table th,
           #report-content table td {
-            padding: 4px 3px !important;
+            padding: 4px 6px !important;
           }
-          #report-content canvas {
-            max-height: 180px !important;
-          }
-          #report-content h1,
-          #report-content h2,
-          #report-content h3 {
-            page-break-after: avoid;
-            margin-top: 8px !important;
-            margin-bottom: 4px !important;
-          }
-          #report-content tr,
-          #report-content img,
-          #report-content canvas,
-          #report-content table {
+          #report-content tr {
             page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          /* 图表不被切断，打印时限制高度 */
+          #report-content canvas {
+            max-height: 160px !important;
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          #report-content img {
+            page-break-inside: avoid;
+            break-inside: avoid;
+            max-width: 100% !important;
+          }
+          /* 诊断提示框 */
+          #report-content .report-diagnosis {
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          /* 页脚签名区 */
+          #report-content .report-footer {
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          /* 段落：防止单行孤立 */
+          #report-content p {
+            margin: 0 !important;
+            orphans: 3;
+            widows: 3;
+          }
+          /* 底部注释不单独成页 */
+          #report-content .report-note {
+            page-break-before: avoid;
+            break-before: avoid;
           }
         }
       `}</style>
 
-      {/* 1. 右上角编号 */}
-      <div style={reportIdStyle}>编号：{record.id.slice(-12).toUpperCase()}</div>
+      {/* 报告头部 - 打印时不拆页 */}
+      <div className="report-header">
+        {/* 1. 右上角编号 */}
+        <div style={reportIdStyle}>编号：{record.id.slice(-12).toUpperCase()}</div>
 
-      {/* 2. 主标题 */}
-      <div style={mainTitleStyle}>心理测评报告单</div>
+        {/* 2. 主标题 */}
+        <div style={mainTitleStyle}>心理测评报告单</div>
 
-      {/* 3. 量表名称 */}
-      <div style={subTitleStyle}>{scale.name}</div>
+        {/* 3. 量表名称 */}
+        <div style={subTitleStyle}>{scale.name}</div>
 
-      {/* 4. 信息行 */}
-      <div style={infoRowStyle}>
-        <span style={infoSpanStyle}>
-          姓名：{record.isAnonymous ? '匿名' : record.userName}
-        </span>
-        <span style={infoSpanStyle}>性别：{record.gender || '-'}</span>
-        <span style={infoSpanStyle}>年龄：{record.age ? `${record.age}岁` : '-'}</span>
-        <span style={infoSpanStyle}>文化程度：{record.education || '-'}</span>
-        <span style={infoSpanStyle}>婚姻状况：{record.maritalStatus || '-'}</span>
-        <span>测验耗时：{formatDuration(record.durationMs)}</span>
+        {/* 4. 信息行 */}
+        <div style={infoRowStyle}>
+          <span style={infoSpanStyle}>
+            姓名：{record.isAnonymous ? '匿名' : record.userName}
+          </span>
+          <span style={infoSpanStyle}>性别：{record.gender || '-'}</span>
+          <span style={infoSpanStyle}>年龄：{record.age ? `${record.age}岁` : '-'}</span>
+          <span style={infoSpanStyle}>文化程度：{record.education || '-'}</span>
+          <span style={infoSpanStyle}>婚姻状况：{record.maritalStatus || '-'}</span>
+          <span>测验耗时：{formatDuration(record.durationMs)}</span>
+        </div>
       </div>
 
       {/* 作答可靠性评估 */}
       {showReliability === true && record.reliability && (
-        <>
+        <div className="report-section">
           <div style={sectionTitleStyle}>作答可靠性评估</div>
           <div
             style={{
@@ -572,10 +761,11 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               {record.reliability.details}
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* 5. 测验结果 四列表格 */}
+      <div className="report-section">
       <div style={sectionTitleStyle}>测验结果</div>
       <table
         style={{
@@ -683,188 +873,160 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           </tr>
         </tbody>
       </table>
-
-      {/* 6. 临床诊断提示 */}
-      <div style={sectionTitleStyle}>临床诊断提示</div>
-      <div
-        style={{
-          borderLeft: `5px solid ${PRIMARY_COLOR}`,
-          backgroundColor: DIAGNOSIS_BG,
-          padding: '10px 15px',
-          margin: '4px 0 8px',
-          fontSize: '14px',
-          lineHeight: '1.7',
-          color: '#333',
-        }}
-      >
-        <p style={{ margin: 0, textIndent: '2em' }}>{record.resultDiagnosis}</p>
       </div>
 
-      {/* 7. 维度分析 四列表格 */}
-      {factorEntries.length > 0 && (
-        <>
-          <div style={sectionTitleStyle}>维度分析</div>
-          <table
-            style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-              fontSize: '13px',
-              marginBottom: '8px',
-            }}
-          >
-            <thead>
-              <tr
-                style={{
-                  borderBottom: `1px solid ${BORDER_COLOR}`,
-                }}
-              >
-                <th
-                  style={{
-                    padding: '6px 4px',
-                    textAlign: 'left',
-                    fontWeight: 'bold',
-                    width: '10%',
-                    borderBottom: `1px solid ${BORDER_COLOR}`,
-                    borderLeft: 'none',
-                    borderRight: 'none',
-                    borderTop: 'none',
-                  }}
-                >
-                  序号
-                </th>
-                <th
-                  style={{
-                    padding: '6px 4px',
-                    textAlign: 'left',
-                    fontWeight: 'bold',
-                    width: '40%',
-                    borderBottom: `1px solid ${BORDER_COLOR}`,
-                    borderLeft: 'none',
-                    borderRight: 'none',
-                    borderTop: 'none',
-                  }}
-                >
-                  项目
-                </th>
-                <th
-                  style={{
-                    padding: '6px 4px',
-                    textAlign: 'right',
-                    fontWeight: 'bold',
-                    width: '20%',
-                    borderBottom: `1px solid ${BORDER_COLOR}`,
-                    borderLeft: 'none',
-                    borderRight: 'none',
-                    borderTop: 'none',
-                  }}
-                >
-                  原始分
-                </th>
+       {/* SCL-90 专用：五项汇总表 */}
+       {scl90Summary && (
+         <>
+           <div style={sectionTitleStyle}>测验结果汇总</div>
+           <table
+             style={{
+               width: '100%',
+               borderCollapse: 'collapse',
+               fontSize: '13px',
+               marginBottom: '8px',
+             }}
+           >
+             <thead>
+               <tr>
                  <th
                    style={{
-                     padding: '6px 4px',
-                     textAlign: 'right',
-                     fontWeight: 'bold',
-                     width: '20%',
-                     borderBottom: `1px solid ${BORDER_COLOR}`,
-                     borderLeft: 'none',
-                     borderRight: 'none',
-                     borderTop: 'none',
-                   }}
-                 >
-                   均分±标准差
-                 </th>
-                 <th
-                   style={{
+                     border: `1px solid ${BORDER_COLOR}`,
+                     backgroundColor: TABLE_HEAD_BG,
                      padding: '6px 4px',
                      textAlign: 'center',
                      fontWeight: 'bold',
-                     width: '10%',
-                     borderBottom: `1px solid ${BORDER_COLOR}`,
-                     borderLeft: 'none',
-                     borderRight: 'none',
-                     borderTop: 'none',
+                     width: '20%',
                    }}
                  >
-                   程度
+                   总分
                  </th>
-              </tr>
-            </thead>
-            <tbody>
-               {factorEntries.map(([name, factor]: [string, ScaleFactor], idx: number) => {
-                 const rawScore = record.factorScores[name] ?? 0;
-                 const count = factor.count || 1;
-                 const avgScore = rawScore / count;
-                 const sd = extractNormSd(factor);
-                 const sev = getFactorSeverity(name, rawScore, scale.factors, scale.scoreRule.factorCutOff, scale.optionType);
-                 return (
-                   <tr key={name}>
-                     <td
-                       style={{
-                         padding: '5px 4px',
-                         textAlign: 'left',
-                         border: 'none',
-                       }}
-                     >
-                       {idx + 1}
-                     </td>
-                     <td
-                       style={{
-                         padding: '5px 4px',
-                         textAlign: 'left',
-                         border: 'none',
-                       }}
-                     >
-                       {name}
-                     </td>
-                     <td
-                       style={{
-                         padding: '5px 4px',
-                         textAlign: 'right',
-                         border: 'none',
-                       }}
-                     >
-                       {Number.isInteger(rawScore) ? rawScore : rawScore.toFixed(1)}
-                     </td>
-                     <td
-                       style={{
-                         padding: '5px 4px',
-                         textAlign: 'right',
-                         border: 'none',
-                       }}
-                     >
-                       {avgScore.toFixed(2)}±{sd}
-                     </td>
-                     <td
-                       style={{
-                         padding: '5px 4px',
-                         textAlign: 'center',
-                         border: 'none',
-                         color: sev.color,
-                         fontWeight: 'bold',
-                         fontSize: '12px',
-                       }}
-                     >
-                       {sev.level}
-                     </td>
-                   </tr>
-                 );
-               })}
-            </tbody>
-          </table>
+                 <th
+                   style={{
+                     border: `1px solid ${BORDER_COLOR}`,
+                     backgroundColor: TABLE_HEAD_BG,
+                     padding: '6px 4px',
+                     textAlign: 'center',
+                     fontWeight: 'bold',
+                     width: '20%',
+                   }}
+                 >
+                   总均分
+                 </th>
+                 <th
+                   style={{
+                     border: `1px solid ${BORDER_COLOR}`,
+                     backgroundColor: TABLE_HEAD_BG,
+                     padding: '6px 4px',
+                     textAlign: 'center',
+                     fontWeight: 'bold',
+                     width: '20%',
+                   }}
+                 >
+                   阳性项目数
+                 </th>
+                 <th
+                   style={{
+                     border: `1px solid ${BORDER_COLOR}`,
+                     backgroundColor: TABLE_HEAD_BG,
+                     padding: '6px 4px',
+                     textAlign: 'center',
+                     fontWeight: 'bold',
+                     width: '20%',
+                   }}
+                 >
+                   阳性症状均分
+                 </th>
+                 <th
+                   style={{
+                     border: `1px solid ${BORDER_COLOR}`,
+                     backgroundColor: TABLE_HEAD_BG,
+                     padding: '6px 4px',
+                     textAlign: 'center',
+                     fontWeight: 'bold',
+                     width: '20%',
+                   }}
+                 >
+                   筛查结果
+                 </th>
+               </tr>
+             </thead>
+             <tbody>
+               <tr>
+                 <td
+                   style={{
+                     border: `1px solid ${BORDER_COLOR}`,
+                     padding: '6px 4px',
+                     textAlign: 'center',
+                     fontWeight: 'bold',
+                   }}
+                 >
+                   {record.totalScore}
+                 </td>
+                 <td
+                   style={{
+                     border: `1px solid ${BORDER_COLOR}`,
+                     padding: '6px 4px',
+                     textAlign: 'center',
+                     fontWeight: 'bold',
+                   }}
+                 >
+                   {scl90Summary.totalAvg.toFixed(2)}
+                 </td>
+                 <td
+                   style={{
+                     border: `1px solid ${BORDER_COLOR}`,
+                     padding: '6px 4px',
+                     textAlign: 'center',
+                     fontWeight: 'bold',
+                   }}
+                 >
+                   {scl90Summary.positiveItems}
+                 </td>
+                 <td
+                   style={{
+                     border: `1px solid ${BORDER_COLOR}`,
+                     padding: '6px 4px',
+                     textAlign: 'center',
+                     fontWeight: 'bold',
+                   }}
+                 >
+                   {scl90Summary.positiveSymptomAvg.toFixed(2)}
+                 </td>
+                 <td
+                   style={{
+                     border: `1px solid ${BORDER_COLOR}`,
+                     padding: '6px 4px',
+                     textAlign: 'center',
+                     fontWeight: 'bold',
+                     color: scl90Summary.isPositive ? '#dc3545' : '#28a745',
+                   }}
+                 >
+                   {scl90Summary.isPositive ? '筛查阳性' : '筛查阴性'}
+                 </td>
+               </tr>
+             </tbody>
+           </table>
+         </>
+       )}
 
-          {/* 维度分析柱状图 */}
-          {chartOption && (
-            <div style={{ margin: '8px 0 12px' }}>
-              <ReactECharts
-                option={chartOption}
-                style={{ height: chartHeight, width: '100%' }}
-                opts={{ renderer: 'canvas' }}
-              />
-            </div>
-          )}
-        </>
-      )}
+       {/* 6. 临床诊断提示 */}
+       <div>
+         <div style={sectionTitleStyle}>临床诊断提示</div>
+         <div
+          style={{
+            borderLeft: `5px solid ${PRIMARY_COLOR}`,
+            backgroundColor: DIAGNOSIS_BG,
+            padding: '10px 15px',
+            margin: '4px 0 8px',
+            fontSize: '14px',
+            lineHeight: '1.7',
+            color: '#333',
+          }}
+        >
+          <p style={{ margin: 0, textIndent: '2em' }}>{record.resultDiagnosis}</p>
+        </div>
+      </div>
 
       {/* 6.5 得分梯度图（所有量表都有） */}
       {scoreGaugeOption && (
@@ -878,10 +1040,9 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             />
             <div style={{ fontSize: '12px', color: '#666', marginTop: '4px' }}>
               临床分界值参考：
-              {getScoreGradientLevels(scale).slice(0, 4).map((l, i, arr) => (
-                <span key={l.label}>
+              {getScoreGradientLevels(scale).slice(0, 6).map((l, i, arr) => (
+                <span key={l.label} style={{ marginRight: i < arr.length - 1 ? '12px' : 0 }}>
                   <span style={{ color: l.color, fontWeight: 'bold' }}>●</span> {l.label}（{l.min}-{l.max}分）
-                  {i < arr.length - 1 && arr.length <= 4 ? '　' : ''}
                 </span>
               ))}
             </div>
@@ -889,7 +1050,187 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         </>
       )}
 
-      {/* 6.6 各条目得分分布（单因子量表） */}
+      {/* 7. 维度分析：表格 + 柱状图 */}
+      {factorEntries.length > 0 && (
+        <>
+          <div style={sectionTitleStyle}>维度分析</div>
+          <table
+            style={{
+              width: '100%',
+              borderCollapse: 'collapse',
+              fontSize: '13px',
+              marginBottom: '8px',
+            }}
+          >
+            <thead>
+              <tr>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '8%',
+                  }}
+                >
+                  序号
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'left',
+                    fontWeight: 'bold',
+                    width: '28%',
+                  }}
+                >
+                  因子名称
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '14%',
+                  }}
+                >
+                  原始分
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '18%',
+                  }}
+                >
+                  均分/标准分
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '16%',
+                  }}
+                >
+                  参考常模
+                </th>
+                <th
+                  style={{
+                    border: `1px solid ${BORDER_COLOR}`,
+                    backgroundColor: TABLE_HEAD_BG,
+                    padding: '6px 4px',
+                    textAlign: 'center',
+                    fontWeight: 'bold',
+                    width: '16%',
+                  }}
+                >
+                  严重程度
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {factorEntries.map(([name, factor]: [string, ScaleFactor], idx: number) => {
+                const rawScore = record.factorScores[name] ?? 0;
+                const count = factor.count || 1;
+                const avgScore = factor.norm !== undefined || scale.scoreRule.factorCutOff !== undefined
+                  ? rawScore
+                  : rawScore / count;
+                const sd = extractNormSd(factor);
+                const normText = factor.normText || '-';
+                const sev = getFactorSeverity(name, rawScore, scale.factors, scale.scoreRule.factorCutOff, scale.optionType);
+                return (
+                  <tr key={name}>
+                    <td
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        padding: '5px 4px',
+                        textAlign: 'center',
+                      }}
+                    >
+                      {idx + 1}
+                    </td>
+                    <td
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        padding: '5px 6px',
+                        textAlign: 'left',
+                      }}
+                    >
+                      {name}
+                    </td>
+                    <td
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        padding: '5px 4px',
+                        textAlign: 'center',
+                        fontWeight: 'bold',
+                      }}
+                    >
+                      {Number.isInteger(rawScore) ? rawScore : rawScore.toFixed(1)}
+                    </td>
+                    <td
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        padding: '5px 4px',
+                        textAlign: 'center',
+                        fontWeight: 'bold',
+                      }}
+                    >
+                      {factor.norm !== undefined || scale.scoreRule.factorCutOff !== undefined
+                        ? rawScore.toFixed(2)
+                        : avgScore.toFixed(2)}
+                    </td>
+                    <td
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        padding: '5px 4px',
+                        textAlign: 'center',
+                        color: '#666',
+                      }}
+                    >
+                      {normText}
+                    </td>
+                    <td
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        padding: '5px 4px',
+                        textAlign: 'center',
+                        color: sev.color,
+                        fontWeight: 'bold',
+                      }}
+                    >
+                      {sev.level}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+
+          {/* 维度分析柱状图 */}
+          {chartOption && (
+            <div style={{ margin: '8px 0 12px' }}>
+              <ReactECharts
+                option={chartOption}
+                style={{ height: scl90ChartHeight, width: '100%' }}
+                opts={{ renderer: 'canvas' }}
+              />
+            </div>
+          )}
+        </>
+      )}
+
+      {/* 各条目得分分布（小题量量表） */}
       {itemScoreOption && (
         <>
           <div style={sectionTitleStyle}>条目得分分布</div>
@@ -899,70 +1240,81 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               style={{ height: 240, width: '100%' }}
               opts={{ renderer: 'canvas' }}
             />
+            <div style={{ fontSize: '11px', color: '#888', textAlign: 'center', marginTop: '2px' }}>
+              虚线为中等程度参考线；柱色：绿-轻 / 黄-中 / 红-重
+            </div>
           </div>
         </>
       )}
 
       {/* 8. 症状描述段落 */}
       {record.symptomDescription && (
+        <div className="report-section">
+          <div style={sectionTitleStyle}>症状描述</div>
+          <div
+            style={{
+              fontSize: '14px',
+              lineHeight: '1.8',
+              textIndent: '2em',
+              margin: '8px 0',
+              textAlign: 'justify',
+              color: '#333',
+            }}
+          >
+            <p style={{ margin: 0 }}>{record.symptomDescription}</p>
+          </div>
+        </div>
+      )}
+
+      {/* 9. 专业建议（纯文本，无背景色） */}
+      <div className="report-section">
+        <div style={sectionTitleStyle}>专业建议</div>
         <div
           style={{
             fontSize: '14px',
             lineHeight: '1.8',
             textIndent: '2em',
-            margin: '8px 0',
+            marginBottom: '20px',
             textAlign: 'justify',
             color: '#333',
           }}
         >
-          <p style={{ margin: 0 }}>{record.symptomDescription}</p>
+          <p style={{ margin: 0 }}>{record.resultSuggestion}</p>
         </div>
-      )}
-
-      {/* 9. 专业建议（纯文本，无背景色） */}
-      <div style={sectionTitleStyle}>专业建议</div>
-      <div
-        style={{
-          fontSize: '14px',
-          lineHeight: '1.8',
-          textIndent: '2em',
-          marginBottom: '20px',
-          textAlign: 'justify',
-          color: '#333',
-        }}
-      >
-        <p style={{ margin: 0 }}>{record.resultSuggestion}</p>
       </div>
 
       {/* 10. 页脚 */}
-      <div
-        style={{
-          borderTop: `1px solid ${BORDER_COLOR}`,
-          marginTop: '20px',
-          paddingTop: '10px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: '13px',
-          lineHeight: '1.8',
-          color: '#333',
-        }}
-      >
-        <div style={{ width: '33%', textAlign: 'left' }}>心理咨询师：乐可</div>
-        <div style={{ width: '34%', textAlign: 'center' }}>评定者：乐可</div>
-        <div style={{ width: '33%', textAlign: 'right' }}>报告日期：{formatDate(record.createdAt)}</div>
-      </div>
+      <div className="report-section report-footer">
+        <div
+          style={{
+            borderTop: `1px solid ${BORDER_COLOR}`,
+            marginTop: '20px',
+            paddingTop: '10px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            fontSize: '13px',
+            lineHeight: '1.8',
+            color: '#333',
+          }}
+        >
+          <div style={{ width: '33%', textAlign: 'left' }}>心理咨询师：乐可</div>
+          <div style={{ width: '34%', textAlign: 'center' }}>评定者：乐可</div>
+          <div style={{ width: '33%', textAlign: 'right' }}>报告日期：{formatDate(record.createdAt)}</div>
+        </div>
 
-      {/* 底部注释 */}
-      <div
-        style={{
-          fontSize: '11px',
-          textAlign: 'center',
-          marginTop: '12px',
-          color: '#666',
-          lineHeight: '1.4',
-        }}
-      >
-        注：本报告仅为自评筛查参考，不构成最终临床诊断，异常请立即前往正规精神科/心理科就诊
+        {/* 底部注释 */}
+        <div
+          className="report-note"
+          style={{
+            fontSize: '11px',
+            textAlign: 'center',
+            marginTop: '12px',
+            color: '#666',
+            lineHeight: '1.4',
+          }}
+        >
+          注：本报告仅为自评筛查参考，不构成最终临床诊断，异常请立即前往正规精神科/心理科就诊
+        </div>
       </div>
     </div>
   );

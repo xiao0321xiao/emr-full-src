@@ -97,7 +97,7 @@ const UserMyRecordsPage: React.FC = () => {
             登录后可查看您的历史测评记录
           </p>
           <Link
-            to="/user/login"
+            to="/user/login?redirect=%2Fuser%2Fmy-records"
             state={{ from: '/user/my-records' }}
             className="inline-flex items-center justify-center w-full h-11 bg-[#2b6cb0] hover:bg-[#234e7c] text-white rounded-lg font-medium transition-colors"
           >

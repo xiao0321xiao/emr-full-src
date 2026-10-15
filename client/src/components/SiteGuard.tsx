@@ -49,7 +49,10 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
     if (isAdminPath || isUserLoginPath) return;
     if (requireLogin && !isLoggedIn) {
       const redirectPath = location.pathname + location.search;
-      navigate('/user/login', { replace: true, state: { redirect: redirectPath } });
+      navigate(
+        `/user/login?redirect=${encodeURIComponent(redirectPath)}`,
+        { replace: true, state: { redirect: redirectPath } },
+      );
     }
   }, [checking, siteClosed, requireLogin, isLoggedIn, isAdminPath, isUserLoginPath, location.pathname, location.search, navigate]);
 

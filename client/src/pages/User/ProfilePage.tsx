@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { User, ChevronLeft, Loader2, Save, Upload, Camera } from 'lucide-react';
+import { User, ChevronLeft, Loader2, Save, Camera } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import {
@@ -36,14 +36,14 @@ const ProfilePage: React.FC = () => {
   const [avatarUploading, setAvatarUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // 图片压缩：最大尺寸 300x300，JPEG 质量 0.8
+  // 图片压缩：最大边长 200px，JPEG 质量 0.8
   const compressImage = (file: File): Promise<Blob> => {
     return new Promise((resolve, reject) => {
       const img = new Image();
       const reader = new FileReader();
       reader.onload = () => {
         img.onload = () => {
-          const maxSize = 300;
+          const maxSize = 200;
           let { width, height } = img;
           if (width > height && width > maxSize) {
             height = (height * maxSize) / width;
@@ -113,7 +113,7 @@ const ProfilePage: React.FC = () => {
   // 未登录跳转登录页
   useEffect(() => {
     if (!isLoggedIn && typeof window !== 'undefined') {
-      navigate('/user/login', { replace: true, state: { from: '/user/profile' } });
+      navigate('/user/login?redirect=%2Fuser%2Fprofile', { replace: true, state: { from: '/user/profile' } });
     }
   }, [isLoggedIn, navigate]);
 
@@ -132,7 +132,7 @@ const ProfilePage: React.FC = () => {
         response?: { status?: number; data?: { error?: { message?: string } } };
       };
       if (axiosErr.response?.status === 401) {
-        navigate('/user/login', { replace: true, state: { from: '/user/profile' } });
+        navigate('/user/login?redirect=%2Fuser%2Fprofile', { replace: true, state: { from: '/user/profile' } });
         return;
       }
       toast.error(axiosErr.response?.data?.error?.message || '加载失败，请稍后重试');
@@ -168,6 +168,8 @@ const ProfilePage: React.FC = () => {
       const updated = await updateUserProfile({ realName, gender, age, avatarUrl });
       setProfile(updated);
       toast.success('保存成功');
+      // 通知 Layout 等组件刷新头像
+      window.dispatchEvent(new Event('app-profile-updated'));
     } catch (err: unknown) {
       logger.error('保存用户资料失败', err);
       const axiosErr = err as {
@@ -177,7 +179,7 @@ const ProfilePage: React.FC = () => {
     } finally {
       setSaving(false);
     }
-  }, [profile, realName, gender, age]);
+  }, [profile, realName, gender, age, avatarUrl]);
 
   if (!isLoggedIn) {
     return null;

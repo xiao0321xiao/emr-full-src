@@ -13,7 +13,7 @@ const Layout = () => {
   const { isLoggedIn, username, logout: userLogout } = useUserAuth();
   const [avatarUrl, setAvatarUrl] = useState<string>('');
 
-  useEffect(() => {
+  const loadAvatar = () => {
     if (!isLoggedIn) {
       setAvatarUrl('');
       return;
@@ -29,6 +29,18 @@ const Layout = () => {
       });
     return () => {
       cancelled = true;
+    };
+  };
+
+  useEffect(() => {
+    const cleanup = loadAvatar();
+    const handleProfileUpdate = () => {
+      loadAvatar();
+    };
+    window.addEventListener('app-profile-updated', handleProfileUpdate);
+    return () => {
+      cleanup?.();
+      window.removeEventListener('app-profile-updated', handleProfileUpdate);
     };
   }, [isLoggedIn]);
 

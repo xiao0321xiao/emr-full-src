@@ -81,13 +81,38 @@ export async function exportImage(
     element.style.transform = 'none';
     element.style.boxShadow = 'none';
 
-    // 等待两帧 + 短暂延迟，确保样式重排完成
+    // 等待多帧 + 延迟，确保 ECharts 图表渲染完成 + 样式重排
     await new Promise<void>((resolve: () => void) => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setTimeout(resolve, 100);
+      let frameCount = 0;
+      const tick = () => {
+        frameCount += 1;
+        if (frameCount >= 4) {
+          setTimeout(resolve, 200);
+        } else {
+          requestAnimationFrame(tick);
+        }
+      };
+      requestAnimationFrame(tick);
+    });
+
+    // 预生成所有 canvas 的 dataURL，用于 onclone 中替换为 img
+    // 解决 html2canvas 无法可靠捕获 ECharts canvas 内容的问题
+    const canvasSnapshots: Array<{ selector: string; dataUrl: string; width: number; height: number }> = [];
+    const canvases = element.querySelectorAll('canvas');
+    canvases.forEach((cvs: HTMLCanvasElement, idx: number) => {
+      try {
+        const dataUrl = cvs.toDataURL('image/png');
+        const marker = `__canvas_snapshot_${idx}`;
+        cvs.dataset.canvasSnapshotIdx = String(idx);
+        canvasSnapshots.push({
+          selector: marker,
+          dataUrl,
+          width: cvs.width / (window.devicePixelRatio || 1),
+          height: cvs.height / (window.devicePixelRatio || 1),
         });
-      });
+      } catch {
+        // canvas 可能因跨域污染而无法 toDataURL，跳过并保留原样
+      }
     });
 
     // 使用 offsetHeight/offsetWidth 测量展开后的完整尺寸
@@ -114,7 +139,7 @@ export async function exportImage(
     }
 
     // 根据高度自适应 scale：超长报告降低 scale 避免画布超限
-    const scale = fullHeight > 8000 ? 1.5 : 2;
+    const exportScale = fullHeight > 8000 ? 1.5 : 2;
 
     // windowWidth/windowHeight 设为元素尺寸 + 缓冲区，防止视口裁剪
     const windowWidth = fullWidth + 200;
@@ -123,7 +148,7 @@ export async function exportImage(
     let canvas: HTMLCanvasElement;
     try {
       canvas = await html2canvas(element, {
-        scale,
+        scale: exportScale,
         // 允许跨域图片
         useCORS: true,
         allowTaint: false,
@@ -163,6 +188,23 @@ export async function exportImage(
           const printHidden = clonedDoc.querySelectorAll('.print\\:hidden');
           printHidden.forEach((el: Element) => {
             (el as HTMLElement).style.display = 'none';
+          });
+          // 将 canvas 替换为 img（使用预生成的 dataURL），确保 ECharts 图表被正确捕获
+          const clonedCanvases = clonedDoc.querySelectorAll('canvas');
+          clonedCanvases.forEach((cvs: HTMLCanvasElement, idx: number) => {
+            const snapshot = canvasSnapshots[idx];
+            if (!snapshot) return;
+            const img = clonedDoc.createElement('img');
+            img.src = snapshot.dataUrl;
+            img.style.width = `${cvs.clientWidth || snapshot.width}px`;
+            img.style.height = `${cvs.clientHeight || snapshot.height}px`;
+            img.style.display = 'block';
+            img.style.maxWidth = '100%';
+            // 复制位置相关样式
+            const parent = cvs.parentNode;
+            if (parent) {
+              parent.replaceChild(img, cvs);
+            }
           });
         },
       });

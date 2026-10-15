@@ -187,6 +187,7 @@ export class UsersService {
         realName: appUsers.realName,
         gender: appUsers.gender,
         age: appUsers.age,
+        avatarUrl: appUsers.avatarUrl,
       });
 
     if (!updated) {
@@ -200,6 +201,7 @@ export class UsersService {
       realName: updated.realName ?? '',
       gender: updated.gender ?? '',
       age: updated.age ?? '',
+      avatarUrl: updated.avatarUrl ?? '',
     };
   }
 
