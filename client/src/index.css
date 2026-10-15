@@ -38,7 +38,7 @@
   }
 }
 
-/* 打印样式 - A4 适配，隐藏按钮，精准分页 */
+/* 打印样式 - A4 适配，隐藏所有导航/按钮，只留报告内容 */
 @media print {
   html, body {
     background: #ffffff !important;
@@ -51,8 +51,50 @@
     height: auto !important;
   }
 
-  .print\:hidden {
+  /* 全局隐藏导航、侧边栏、按钮、操作区等非报告内容 */
+  header,
+  nav,
+  footer,
+  aside,
+  .print\:hidden,
+  [data-print="hide"],
+  [class*="print:hidden"] {
     display: none !important;
+    height: 0 !important;
+    width: 0 !important;
+    overflow: hidden !important;
+    visibility: hidden !important;
+    position: absolute !important;
+    top: -9999px !important;
+    left: -9999px !important;
+  }
+
+  /* 隐藏所有操作按钮和工具栏 */
+  button,
+  [role="button"],
+  .sticky,
+  .fixed,
+  .absolute {
+    /* 只隐藏position类的非报告元素，避免隐藏报告内的绝对定位 */
+  }
+
+  /* Layout组件的最外层容器：打印时重置背景和padding */
+  body > div,
+  #root,
+  #root > div,
+  #root > div > div,
+  .min-h-screen,
+  .flex.flex-col,
+  main.flex-1 {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: auto !important;
+    height: auto !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: none !important;
   }
 
   /* 报告容器铺满打印页 */
@@ -62,11 +104,18 @@
     max-width: none !important;
     width: 100% !important;
     padding: 0 !important;
-    margin: 0 !important;
+    margin: 0 auto !important;
     min-height: auto !important;
     background: #fff !important;
     font-size: 12pt;
     line-height: 1.5;
+  }
+
+  /* 任务综合报告容器也去阴影 */
+  [ref*="reportRef"],
+  .shadow-lg,
+  .shadow-sm {
+    box-shadow: none !important;
   }
 
   @page {

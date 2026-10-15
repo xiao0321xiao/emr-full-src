@@ -658,21 +658,23 @@ const AdminTasksPage: React.FC = () => {
                       )}
                     </div>
                   </div>
-                  <div className="flex flex-col items-center gap-3 w-full md:w-auto md:min-w-[200px]">
+                  <div className="flex flex-col items-center gap-3 w-full md:w-auto md:min-w-[220px]">
                     <div
-                      className="bg-white border border-gray-200 rounded-lg p-3 flex items-center justify-center w-full"
-                      style={{ maxWidth: 200, aspectRatio: '1 / 1' }}
+                      className="bg-white border border-gray-200 rounded-lg flex items-center justify-center overflow-hidden"
+                      style={{ width: '200px', height: '200px', padding: '12px' }}
                     >
                       {taskDetail.isActive ? (
-                        <QRCodeCanvas
-                          id={`qr-${taskDetail.id}`}
-                          value={getShareUrl()}
-                          size={176}
-                          level="H"
-                          includeMargin={false}
-                          fgColor="#1a202c"
-                          className="max-w-full h-auto"
-                        />
+                        <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <QRCodeCanvas
+                            id={`qr-${taskDetail.id}`}
+                            value={getShareUrl()}
+                            size={176}
+                            level="H"
+                            includeMargin={false}
+                            fgColor="#1a202c"
+                            style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto' }}
+                          />
+                        </div>
                       ) : (
                         <div className="flex flex-col items-center justify-center text-center">
                           <QrCode className="w-12 h-12 text-gray-300" />
