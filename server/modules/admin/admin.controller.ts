@@ -34,6 +34,7 @@ import type {
   AdminCreateAnnouncementRequest,
   AdminUpdateAnnouncementRequest,
   Announcement,
+  AdminDashboardResponse,
 } from '@shared/api.interface';
 
 class LoginDto {
@@ -186,6 +187,12 @@ export class AdminController {
     await this.validateToken(req);
     await this.adminService.deleteAnnouncement(id);
     return { success: true };
+  }
+
+  @Get('dashboard')
+  async getDashboard(@Req() req: Request): Promise<AdminDashboardResponse> {
+    await this.validateToken(req);
+    return this.adminService.getDashboard();
   }
 
   private async validateToken(req: Request): Promise<void> {

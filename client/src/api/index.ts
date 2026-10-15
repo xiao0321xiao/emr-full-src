@@ -357,4 +357,19 @@ export async function adminDeleteAnnouncement(id: string): Promise<void> {
   }
 }
 
+export async function adminGetDashboard(): Promise<import('@shared/api.interface').AdminDashboardResponse> {
+  try {
+    const token = localStorage.getItem('admin_token');
+    const response = await axiosForBackend({
+      url: '/api/admin/dashboard',
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取看板数据失败', error);
+    throw error;
+  }
+}
+
 export * as admin from './admin';

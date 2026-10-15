@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, count, isNull } from 'drizzle-orm';
+import { eq, desc, and, count, isNull, gte, lt, sql } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { assessments, adminSessions, appSettings, appUsers, announcements } from '@server/database/schema';
 import type {
@@ -21,6 +21,11 @@ import type {
   AdminCreateAnnouncementRequest,
   AdminUpdateAnnouncementRequest,
   AdminListAnnouncementsResponse,
+  AdminDashboardResponse,
+  AdminDashboardStats,
+  AdminDashboardTrendItem,
+  AdminDashboardScaleRankItem,
+  AdminDashboardRecentItem,
 } from '@shared/api.interface';
 
 const ADMIN_USERNAME = 'XYH';
@@ -432,5 +437,120 @@ export class AdminService {
       durationMs: row.durationMs ?? 0,
       createdAt: row.createdAt.toISOString(),
     };
+  }
+
+  async getDashboard(): Promise<AdminDashboardResponse> {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const dayAfter = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+    const sevenDaysAgo = new Date(todayStart.getTime() - 6 * 24 * 60 * 60 * 1000);
+
+    const [
+      totalUsersRow,
+      todayUsersRow,
+      totalAssessmentsRow,
+      todayAssessmentsRow,
+      anonymousAssessmentsRow,
+      trendRows,
+      scaleRankRows,
+      recentRows,
+    ] = await Promise.all([
+      this.db
+        .select({ count: count() })
+        .from(appUsers),
+      this.db
+        .select({ count: count() })
+        .from(appUsers)
+        .where(gte(appUsers.createdAt, todayStart)),
+      this.db
+        .select({ count: count() })
+        .from(assessments),
+      this.db
+        .select({ count: count() })
+        .from(assessments)
+        .where(gte(assessments.createdAt, todayStart)),
+      this.db
+        .select({ count: count() })
+        .from(assessments)
+        .where(eq(assessments.isAnonymous, true)),
+      this.db
+        .select({
+          date: sql<string>`DATE(${assessments.createdAt})`,
+          count: count(),
+        })
+        .from(assessments)
+        .where(gte(assessments.createdAt, sevenDaysAgo))
+        .groupBy(sql`DATE(${assessments.createdAt})`)
+        .orderBy(sql`DATE(${assessments.createdAt})`),
+      this.db
+        .select({
+          scaleKey: assessments.scaleKey,
+          scaleName: assessments.scaleName,
+          count: count(),
+        })
+        .from(assessments)
+        .groupBy(assessments.scaleKey, assessments.scaleName)
+        .orderBy(({ count: cnt }) => desc(cnt)),
+      this.db
+        .select({
+          id: assessments.id,
+          scaleKey: assessments.scaleKey,
+          scaleName: assessments.scaleName,
+          userName: assessments.userName,
+          isAnonymous: assessments.isAnonymous,
+          resultLevel: assessments.resultLevel,
+          createdAt: assessments.createdAt,
+        })
+        .from(assessments)
+        .orderBy(desc(assessments.createdAt))
+        .limit(10),
+    ]);
+
+    const stats: AdminDashboardStats = {
+      totalUsers: Number(totalUsersRow[0]?.count ?? 0),
+      todayNewUsers: Number(todayUsersRow[0]?.count ?? 0),
+      totalAssessments: Number(totalAssessmentsRow[0]?.count ?? 0),
+      todayAssessments: Number(todayAssessmentsRow[0]?.count ?? 0),
+      anonymousAssessments: Number(anonymousAssessmentsRow[0]?.count ?? 0),
+    };
+
+    const trendMap = new Map<string, number>();
+    for (const r of trendRows) {
+      trendMap.set(r.date, Number(r.count));
+    }
+    const trend: AdminDashboardTrendItem[] = [];
+    for (let i = 0; i < 7; i += 1) {
+      const d = new Date(todayStart.getTime() - (6 - i) * 24 * 60 * 60 * 1000);
+      const dateStr = d.toISOString().split('T')[0];
+      trend.push({ date: dateStr, count: trendMap.get(dateStr) ?? 0 });
+    }
+
+    const scaleRankMap = new Map<string, { scaleKey: string; scaleName: string; count: number }>();
+    for (const r of scaleRankRows) {
+      const existing = scaleRankMap.get(r.scaleKey);
+      if (existing) {
+        existing.count += Number(r.count);
+      } else {
+        scaleRankMap.set(r.scaleKey, {
+          scaleKey: r.scaleKey,
+          scaleName: r.scaleName,
+          count: Number(r.count),
+        });
+      }
+    }
+    const scaleRank: AdminDashboardScaleRankItem[] = Array.from(scaleRankMap.values())
+      .sort((a, b) => b.count - a.count);
+
+    const recentAssessments: AdminDashboardRecentItem[] = recentRows.map((r) => ({
+      id: r.id,
+      scaleKey: r.scaleKey,
+      scaleName: r.scaleName,
+      userName: r.userName,
+      isAnonymous: r.isAnonymous,
+      resultLevel: r.resultLevel ?? '',
+      createdAt: r.createdAt.toISOString(),
+    }));
+
+    return { stats, trend, scaleRank, recentAssessments };
   }
 }

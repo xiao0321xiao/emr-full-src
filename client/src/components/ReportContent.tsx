@@ -367,21 +367,22 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     const gradientLevels = getScoreGradientLevels(scale);
 
     // 刻度算法：max = 量表真实满分；优先找能整除的整齐步长
-    // 刻度数控制在 5-10 档之间，步长取 1/2/4/5/10 等整齐数
-    const candidates = [1, 2, 5, 10, 4, 8, 20, 25];
-    let bestInterval = 5;
+    // 刻度数控制在 5-8 档之间（ECharts gauge 标签数 = splitNumber + 1，档数过多易错位）
+    // 步长取 1/2/4/5/10 等整齐数，保证每个 split line 都有对应 label
+    const candidates = [10, 5, 20, 4, 8, 25, 15, 2, 1];
+    let bestInterval = 10;
     let bestSplitCount = Math.ceil(maxScore / bestInterval);
     for (const c of candidates) {
       const count = maxScore / c;
-      if (count >= 4 && count <= 12 && Math.abs(count - Math.round(count)) < 0.001) {
+      if (count >= 5 && count <= 8 && Math.abs(count - Math.round(count)) < 0.001) {
         bestInterval = c;
         bestSplitCount = Math.round(count);
         break;
       }
     }
-    // 若没找到能整除的整齐步长，退化为均匀分割（刻度值可能非整数，formatter取整显示）
-    if (bestSplitCount > 12 || bestSplitCount < 4) {
-      bestSplitCount = maxScore <= 10 ? Math.max(3, Math.floor(maxScore)) : (maxScore <= 30 ? 6 : 8);
+    // 若没找到整齐步长，退化为 6 档均匀分割（刻度值 formatter 取整显示）
+    if (bestSplitCount > 8 || bestSplitCount < 5) {
+      bestSplitCount = 6;
       bestInterval = maxScore / bestSplitCount;
     }
     const finalMax = maxScore;
@@ -448,11 +449,14 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           },
           axisLabel: {
             color: '#444',
-            distance: -45,
+            distance: -52,
             fontSize: 13,
             fontWeight: 600,
             hideOverlap: false,
-            formatter: (val: number) => String(Math.round(val)),
+            formatter: (val: number) => {
+              const rounded = Math.round(val * 100) / 100;
+              return Number.isInteger(rounded) ? String(rounded) : String(Math.round(val));
+            },
           },
           detail: {
             valueAnimation: false,

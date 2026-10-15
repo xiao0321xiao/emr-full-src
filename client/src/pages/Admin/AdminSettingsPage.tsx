@@ -14,6 +14,8 @@ import {
   Settings,
   Globe,
   LogIn,
+  BarChart3,
+  FileText,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -103,13 +105,22 @@ const AdminSettingsPage: React.FC = () => {
               <p className="text-[13px] text-gray-500">管理测评功能开关</p>
             </div>
           </div>
-          <button
-            onClick={() => navigate('/admin/records')}
-            className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span className="hidden md:inline">返回记录</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => navigate('/admin/dashboard')}
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span className="hidden md:inline">数据看板</span>
+            </button>
+            <button
+              onClick={() => navigate('/admin/records')}
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+            >
+              <FileText className="w-4 h-4" />
+              <span className="hidden md:inline">测评记录</span>
+            </button>
+          </div>
         </div>
 
         {/* 错误提示 */}
