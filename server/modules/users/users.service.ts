@@ -244,6 +244,8 @@ export class UsersService {
       userName: row.userName,
       gender: row.gender,
       age: row.age,
+      education: row.education ?? '',
+      maritalStatus: row.maritalStatus ?? '',
       isAnonymous: row.isAnonymous,
       answers: (row.answers ?? []) as number[],
       totalScore: row.totalScore ?? 0,

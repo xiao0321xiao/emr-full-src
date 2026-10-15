@@ -102,7 +102,7 @@ export class AssessmentService {
       resultLevel: row.resultLevel ?? '',
       resultDiagnosis: row.resultDiagnosis ?? '',
       resultSuggestion: row.resultSuggestion ?? '',
-      symptomDescription: row.symptomDescription ?? '',
+      symptomDescription: '',
       reliability: (row.reliability ?? null) as ReliabilityResult | null,
       durationMs: row.durationMs ?? 0,
       createdAt: row.createdAt.toISOString(),
