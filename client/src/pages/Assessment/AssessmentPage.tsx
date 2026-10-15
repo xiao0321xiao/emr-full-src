@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Home, Loader2 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from '@client/src/components/ui/dialog';
 import { scales } from '@client/src/data/scales';
-import { createAssessment, getPublicSettings } from '@client/src/api/index';
+import { createAssessment, getPublicSettings, getUserProfile } from '@client/src/api/index';
 import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
 import { InfoForm, type UserInfo, type PublicSettings } from './InfoForm';
@@ -43,6 +43,45 @@ export const AssessmentPage: React.FC = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [settings, setSettings] = useState<PublicSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(true);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const userInfoRef = useRef(userInfo);
+  useEffect(() => {
+    userInfoRef.current = userInfo;
+  }, [userInfo]);
+
+  // 加载用户资料（登录用户自动填充）
+  useEffect(() => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('user_token') : null;
+    if (!token) {
+      setProfileLoaded(true);
+      return;
+    }
+
+    let cancelled = false;
+    getUserProfile()
+      .then((profile) => {
+        if (cancelled) return;
+        setUserInfo((prev) => ({
+          ...prev,
+          userName: profile.realName || profile.username,
+          gender: profile.gender || prev.gender,
+          age: profile.age || prev.age,
+          isAnonymous: false,
+        }));
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        logger.error('加载用户资料失败', err);
+        // 失败不阻塞测评流程，使用默认值
+      })
+      .finally(() => {
+        if (!cancelled) setProfileLoaded(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 加载全局设置
   useEffect(() => {
@@ -99,11 +138,12 @@ export const AssessmentPage: React.FC = () => {
       setSubmitError(null);
 
       try {
+        const currentUserInfo = userInfoRef.current;
         // 计分
-        const scoringResult = calculateScore(scale, finalAnswers, userInfo.gender);
+        const scoringResult = calculateScore(scale, finalAnswers, currentUserInfo.gender);
 
         // 可靠性评估（未开启时传 null）
-        const reliability = userInfo.enableReliability
+        const reliability = currentUserInfo.enableReliability
           ? evaluateReliability(finalAnswers, timestamps)
           : null;
 
@@ -119,12 +159,12 @@ export const AssessmentPage: React.FC = () => {
           {
             scaleKey: scale.key,
             scaleName: scale.name,
-            userName: userInfo.isAnonymous ? '匿名' : userInfo.userName || '匿名',
-            gender: userInfo.gender,
-            age: userInfo.age,
-            education: userInfo.education,
-            maritalStatus: userInfo.maritalStatus,
-            isAnonymous: userInfo.isAnonymous,
+            userName: currentUserInfo.isAnonymous ? '匿名' : currentUserInfo.userName || '匿名',
+            gender: currentUserInfo.gender,
+            age: currentUserInfo.age,
+            education: currentUserInfo.education,
+            maritalStatus: currentUserInfo.maritalStatus,
+            isAnonymous: currentUserInfo.isAnonymous,
             answers: finalAnswers,
             totalScore: scoringResult.totalScore,
             factorScores: scoringResult.factorScores,
@@ -146,7 +186,7 @@ export const AssessmentPage: React.FC = () => {
         setPhase('quiz');
       }
     },
-    [scale, userInfo, navigate],
+    [scale, navigate],
   );
 
   const handleBackHome = useCallback(() => {

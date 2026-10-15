@@ -35,7 +35,10 @@ const UserLoginPage: React.FC = () => {
   const [regError, setRegError] = useState('');
   const [regSuccess, setRegSuccess] = useState(false);
 
-  const from = (location.state as { from?: string })?.from || '/';
+  const from =
+    (location.state as { redirect?: string; from?: string })?.redirect ||
+    (location.state as { from?: string })?.from ||
+    '/';
 
   const validateUsername = (val: string): string => {
     if (!val) return '请输入用户名';
