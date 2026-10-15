@@ -12,6 +12,12 @@ export interface ScoringResult {
     positiveItems: number;
     positiveSymptomAvg: number;
   };
+  mdqExtra?: {
+    symptomScore: number;
+    impairmentCount: number;
+    impaired: boolean;
+    positive: boolean;
+  };
 }
 
 /**
@@ -31,7 +37,25 @@ export function calculateScore(
 
   // 2. 计算总分
   let totalScore: number;
-  if (scale.specialReport === 'scl90') {
+  let mdqExtra: ScoringResult['mdqExtra'];
+  if (scale.key === 'mdq') {
+    // MDQ 特殊计分：第1-13题（索引0-12）选"是"=1分；第14题（索引13）为多选题，单独统计功能受损项数
+    const symptomScore = itemScores.slice(0, 13).reduce((sum, s) => sum + s, 0);
+    // 第14题答案是位掩码，统计1的位数 = 选中的选项数
+    const q14Answer = answers[13];
+    const impairmentCount = q14Answer
+      ? countSetBits(q14Answer)
+      : 0;
+    const impaired = impairmentCount >= 2;
+    const positive = symptomScore >= 7 && impaired;
+    totalScore = symptomScore;
+    mdqExtra = {
+      symptomScore,
+      impairmentCount,
+      impaired,
+      positive,
+    };
+  } else if (scale.specialReport === 'scl90') {
     totalScore = itemScores.reduce((sum, s) => sum + s, 0);
   } else if (scale.specialReport === 'epq') {
     // EPQ 总分不用于等级判定，用各因子分
@@ -51,6 +75,11 @@ export function calculateScore(
     gender,
   );
 
+  // MDQ 特殊处理：覆写社会功能受损因子分为选中项数（而非位掩码原始值）
+  if (scale.key === 'mdq' && mdqExtra) {
+    factorScores['社会功能受损'] = mdqExtra.impairmentCount;
+  }
+
   // 4. SCL-90 额外指标
   let scl90Extra: ScoringResult['scl90Extra'];
   if (scale.specialReport === 'scl90') {
@@ -66,7 +95,22 @@ export function calculateScore(
   }
 
   // 5. 等级判定
-  const level = findLevel(totalScore, scale.scoreRule.levels);
+  let level: ScoreLevel;
+  if (scale.key === 'mdq' && mdqExtra?.positive) {
+    // MDQ 阳性：总分≥7 且 功能受损≥2，直接判为阳性
+    level = {
+      min: 7,
+      max: 13,
+      level: '筛查阳性',
+      color: '#c53030',
+      diagnosis:
+        `本次双相情感障碍筛查结果为阳性。您报告了 ${mdqExtra.symptomScore} 项躁狂/轻躁狂症状，且在 ${mdqExtra.impairmentCount} 个生活领域受到影响，达到双相谱系障碍的阳性筛查标准。`,
+      suggestion:
+        '建议尽快前往正规医院精神科/心理科就诊，进行专业的临床评估和诊断。双相情感障碍是可治疗的疾病，早识别早干预有助于改善长期预后。请避免自行诊断或用药。',
+    };
+  } else {
+    level = findLevel(totalScore, scale.scoreRule.levels);
+  }
 
   return {
     totalScore,
@@ -76,6 +120,7 @@ export function calculateScore(
     resultSuggestion: level.suggestion,
     symptomDescription: level.symptom,
     scl90Extra,
+    mdqExtra,
   };
 }
 
@@ -238,6 +283,19 @@ function applyToStandard(raw: number, toStandard: string): number {
   } catch {
     return raw;
   }
+}
+
+/**
+ * 统计整数的二进制中1的位数（位掩码选中项数）
+ */
+function countSetBits(n: number): number {
+  let count = 0;
+  let num = n;
+  while (num > 0) {
+    count += num & 1;
+    num >>= 1;
+  }
+  return count;
 }
 
 /**

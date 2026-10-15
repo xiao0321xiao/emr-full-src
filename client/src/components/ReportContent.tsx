@@ -484,13 +484,36 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             max-width: 100% !important;
             page-break-after: auto;
             page-break-inside: auto;
+            font-size: 12px !important;
+            line-height: 1.45 !important;
           }
-          #report-content * {
-            page-break-inside: avoid;
+          #report-content > div,
+          #report-content > table,
+          #report-content > div[style*="margin"] {
+            margin-top: 6px !important;
+            margin-bottom: 4px !important;
+          }
+          #report-content table {
+            font-size: 12px !important;
+          }
+          #report-content table th,
+          #report-content table td {
+            padding: 4px 3px !important;
+          }
+          #report-content canvas {
+            max-height: 180px !important;
+          }
+          #report-content h1,
+          #report-content h2,
+          #report-content h3 {
+            page-break-after: avoid;
+            margin-top: 8px !important;
+            margin-bottom: 4px !important;
           }
           #report-content tr,
           #report-content img,
-          #report-content canvas {
+          #report-content canvas,
+          #report-content table {
             page-break-inside: avoid;
           }
         }

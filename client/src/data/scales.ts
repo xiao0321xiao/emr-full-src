@@ -34,7 +34,7 @@ export interface ScaleItemOption {
 export interface ScaleItem {
   name?: string;
   desc?: string;
-  options: ScaleItemOption[];
+  options?: ScaleItemOption[];
 }
 
 export interface EpqScoringFactor {
@@ -69,6 +69,7 @@ export interface ScaleConfig {
   remark?: string;
   specialReport?: 'scl90' | 'epq' | 'iq' | 'default';
   items?: ScaleItem[];
+  multiSelect?: number[];
   scoring?: Record<string, EpqScoringFactor>;
   norms?: EpqNorms;
 }
@@ -1308,34 +1309,23 @@ export const scales: Record<string, ScaleConfig> = {
     options: ['否', '是'],
     scoreRule: {
       cutOff: 7,
+      maxScore: 13,
       levels: [
         {
           min: 0,
           max: 6,
           level: '筛查阴性',
-          diagnosis: '本次双相情感障碍筛查结果为阴性',
-          suggestion: '保持情绪稳定，规律作息。',
+          color: '#28a745',
+          diagnosis: '本次双相情感障碍筛查结果为阴性，未发现明显双相谱系症状。',
+          suggestion: '建议保持规律作息，关注情绪变化，如有波动可再次测评。',
         },
         {
           min: 7,
           max: 13,
-          level: '筛查可疑',
-          diagnosis: '本次双相情感障碍筛查结果为可疑阳性',
-          suggestion: '建议前往正规精神科就诊。',
-        },
-        {
-          min: 14,
-          max: 15,
-          level: '筛查阳性',
-          diagnosis: '本次双相情感障碍筛查结果为阳性',
-          suggestion: '请立即前往正规精神科就诊。',
-        },
-        {
-          min: 16,
-          max: 16,
-          level: '强阳性',
-          diagnosis: '本次双相情感障碍筛查结果为强阳性',
-          suggestion: '请立即联系家属或前往精神科急诊。',
+          level: '筛查临界',
+          color: '#fd7e14',
+          diagnosis: '本次双相情感障碍筛查结果为临界状态，存在一定躁狂/轻躁狂症状，但尚未达到功能受损的阳性筛查标准。',
+          suggestion: '建议密切关注情绪变化，保持规律生活作息。如症状持续或加重，或明显影响生活，建议前往正规精神科就诊进一步评估。',
         },
       ],
       positiveRule: 'function(s,f){return s>=7 && f>=2;}',
@@ -1344,14 +1334,44 @@ export const scales: Record<string, ScaleConfig> = {
       '躁狂/轻躁狂症状群': {
         index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
         count: 13,
-        desc: '反映双相核心躁狂相关症状。',
+        desc: '反映双相核心躁狂相关症状（第1-13题），每题选"是"计1分，满分13分。',
       },
-      社会功能影响程度: {
+      社会功能受损: {
         index: [13],
         count: 1,
-        desc: '反映症状对社会功能的影响程度。',
+        desc: '反映症状对社会功能的损害程度（第14题），统计受影响的生活领域数量，≥2项提示功能受损。',
       },
     },
+    multiSelect: [13],
+    items: [
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        desc: '这些症状同时存在的时期，是否给您的生活造成过下列问题？（可多选）',
+        options: [
+          { score: 1, desc: '家庭生活' },
+          { score: 1, desc: '婚姻恋爱' },
+          { score: 1, desc: '工作学业' },
+          { score: 1, desc: '经济状况' },
+          { score: 1, desc: '法律问题' },
+          { score: 1, desc: '争吵打架' },
+          { score: 1, desc: '鲁莽行为' },
+          { score: 1, desc: '药物/酒精滥用' },
+          { score: 1, desc: '其他方面' },
+        ],
+      },
+    ],
     questions: [
       '您是否曾有一段时间情绪异常高涨、兴奋？',
       '您是否曾有一段时间脾气暴躁，容易激动发怒？',
@@ -1366,7 +1386,7 @@ export const scales: Record<string, ScaleConfig> = {
       '您是否曾有一段时间社交过度，过度热情？',
       '您是否曾有一段时间计划很多，大多有始无终？',
       '您是否曾有一段时间比平时更爱开玩笑？',
-      '上述情况对您的生活造成了多大的影响？',
+      '这些症状同时存在的时期，是否给您的生活造成过下列问题？（可多选）',
     ],
     specialReport: 'default',
   },
