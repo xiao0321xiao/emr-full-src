@@ -77,6 +77,7 @@ const TaskPage: React.FC = () => {
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
   const questionStartTimeRef = useRef<number>(Date.now());
   const autoNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isNavigatingRef = useRef<boolean>(false);
   const [autoNext, setAutoNext] = useState(true);
 
   const [submitLoading, setSubmitLoading] = useState(false);
@@ -236,6 +237,7 @@ const TaskPage: React.FC = () => {
 
   const handleSelectOption = useCallback((index: number) => {
     if (!currentScale) return;
+    if (isNavigatingRef.current) return;
     const newAnswers = [...answers];
     newAnswers[currentQuestionIndex] = index;
     setAnswers(newAnswers);
@@ -250,26 +252,47 @@ const TaskPage: React.FC = () => {
     }
 
     if (autoNext && currentQuestionIndex < currentScale.total - 1) {
+      isNavigatingRef.current = true;
       autoNextTimerRef.current = setTimeout(() => {
         setCurrentQuestionIndex((prev) => prev + 1);
+        setTimeout(() => {
+          isNavigatingRef.current = false;
+        }, 50);
       }, 300);
     }
   }, [currentScale, answers, answerTimestamps, currentQuestionIndex, autoNext]);
 
   const goToPrev = useCallback(() => {
-    if (currentQuestionIndex > 0) {
+    if (currentQuestionIndex > 0 && !isNavigatingRef.current) {
+      if (autoNextTimerRef.current) {
+        clearTimeout(autoNextTimerRef.current);
+        autoNextTimerRef.current = null;
+      }
+      isNavigatingRef.current = true;
       setCurrentQuestionIndex(currentQuestionIndex - 1);
+      setTimeout(() => {
+        isNavigatingRef.current = false;
+      }, 50);
     }
   }, [currentQuestionIndex]);
 
   const goToNext = useCallback(() => {
-    if (currentScale && currentQuestionIndex < currentScale.total - 1) {
+    if (currentScale && currentQuestionIndex < currentScale.total - 1 && !isNavigatingRef.current) {
+      if (autoNextTimerRef.current) {
+        clearTimeout(autoNextTimerRef.current);
+        autoNextTimerRef.current = null;
+      }
+      isNavigatingRef.current = true;
       setCurrentQuestionIndex(currentQuestionIndex + 1);
+      setTimeout(() => {
+        isNavigatingRef.current = false;
+      }, 50);
     }
   }, [currentScale, currentQuestionIndex]);
 
   const handleSubmitCurrentScale = useCallback(async () => {
     if (!currentScale || !task || !participantKey) return;
+    if (isNavigatingRef.current || submitLoading) return;
 
     // 检查是否全部答完
     for (let i = 0; i < currentScale.total; i++) {
@@ -279,6 +302,7 @@ const TaskPage: React.FC = () => {
       }
     }
 
+    isNavigatingRef.current = true;
     setSubmitLoading(true);
     setSubmitError(null);
 
@@ -327,6 +351,7 @@ const TaskPage: React.FC = () => {
       setSubmitError('提交失败，请稍后重试');
     } finally {
       setSubmitLoading(false);
+      isNavigatingRef.current = false;
     }
   }, [currentScale, task, participantKey, answers, answerTimestamps, userInfo]);
 
