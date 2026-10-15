@@ -366,32 +366,39 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     const score = getGaugeDisplayScore(scale, rawScore);
     const gradientLevels = getScoreGradientLevels(scale);
 
-    // 计算整洁的整数刻度间隔（基于量表真实满分）
-    // 控制总刻度数在 4-6 档，避免标签重叠
-    const targetSplits = maxScore <= 10 ? maxScore : (maxScore <= 30 ? 5 : 6);
-    let tickInterval = Math.ceil(maxScore / targetSplits);
-    // 向上取整到 1/2/5/10 等整齐数
-    const magnitude = Math.pow(10, Math.floor(Math.log10(Math.max(tickInterval, 1))));
-    const normalized = tickInterval / magnitude;
-    if (normalized <= 1) tickInterval = 1 * magnitude;
-    else if (normalized <= 2) tickInterval = 2 * magnitude;
-    else if (normalized <= 2.5) tickInterval = 2.5 * magnitude;
-    else if (normalized <= 5) tickInterval = 5 * magnitude;
-    else tickInterval = 10 * magnitude;
-    tickInterval = Math.max(1, Math.round(tickInterval));
-    const finalMax = Math.ceil(maxScore / tickInterval) * tickInterval;
-    const splitNumber = Math.round(finalMax / tickInterval);
+    // 刻度算法：max = 量表真实满分；优先找能整除的整齐步长
+    // 刻度数控制在 5-10 档之间，步长取 1/2/4/5/10 等整齐数
+    const candidates = [1, 2, 5, 10, 4, 8, 20, 25];
+    let bestInterval = 5;
+    let bestSplitCount = Math.ceil(maxScore / bestInterval);
+    for (const c of candidates) {
+      const count = maxScore / c;
+      if (count >= 4 && count <= 12 && Math.abs(count - Math.round(count)) < 0.001) {
+        bestInterval = c;
+        bestSplitCount = Math.round(count);
+        break;
+      }
+    }
+    // 若没找到能整除的整齐步长，退化为均匀分割（刻度值可能非整数，formatter取整显示）
+    if (bestSplitCount > 12 || bestSplitCount < 4) {
+      bestSplitCount = maxScore <= 10 ? Math.max(3, Math.floor(maxScore)) : (maxScore <= 30 ? 6 : 8);
+      bestInterval = maxScore / bestSplitCount;
+    }
+    const finalMax = maxScore;
+    const splitNumber = bestSplitCount;
 
-    // 分段颜色：严格按 levels 分界值比例划分
+    // 分段颜色：严格按 levels 分界值比例划分，铺满整段 180° 弧
+    // ECharts gauge axisLine.color 格式：[[累积终点比例, 颜色], ...]，比例必须递增且最后一段为 1
     const axisColors: [number, string][] = gradientLevels.length > 0
       ? gradientLevels.map((l, idx) => {
-          const levelMax = idx === gradientLevels.length - 1 ? finalMax : Math.min(l.max, finalMax);
-          const levelMin = Math.max(l.min, 0);
-          const span = Math.max(levelMax - levelMin, 0);
-          const ratio = Math.min(Math.max(span / finalMax, 0.001), 1);
+          const levelMax = Math.min(l.max, finalMax);
+          const isLast = idx === gradientLevels.length - 1;
+          const ratio = isLast ? 1 : Math.min(Math.max(levelMax / finalMax, 0.001), 0.999);
           return [ratio, l.color] as [number, string];
         })
       : [[1, '#ddd']];
+
+    void bestInterval;
 
     return {
       backgroundColor: 'transparent',
@@ -402,48 +409,58 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           type: 'gauge',
           startAngle: 180,
           endAngle: 0,
-          center: ['50%', '70%'],
-          radius: '85%',
+          center: ['50%', '80%'],
+          radius: '80%',
           min: 0,
           max: finalMax,
           splitNumber,
           axisLine: {
             lineStyle: {
-              width: 16,
+              width: 28,
               color: axisColors,
             },
           },
           pointer: {
             icon: 'triangle',
-            length: '70%',
-            width: 8,
+            length: '65%',
+            width: 10,
             itemStyle: {
-              color: '#444',
+              color: '#333',
+            },
+          },
+          anchor: {
+            show: true,
+            showAbove: true,
+            size: 18,
+            itemStyle: {
+              color: '#333',
             },
           },
           axisTick: {
-            distance: -16,
-            length: 4,
+            distance: -28,
+            length: 5,
             lineStyle: { color: '#fff', width: 1 },
           },
           splitLine: {
-            distance: -18,
-            length: 7,
+            distance: -28,
+            length: 10,
             lineStyle: { color: '#fff', width: 2 },
           },
           axisLabel: {
-            color: '#666',
-            distance: 16,
-            fontSize: 11,
+            color: '#444',
+            distance: -45,
+            fontSize: 13,
+            fontWeight: 600,
+            hideOverlap: false,
             formatter: (val: number) => String(Math.round(val)),
           },
           detail: {
             valueAnimation: false,
             formatter: () => `${score}分`,
-            fontSize: 28,
+            fontSize: 30,
             fontWeight: 'bold',
             color: levelColor,
-            offsetCenter: [0, '0%'],
+            offsetCenter: [0, '10%'],
           },
           title: {
             show: false,
@@ -1101,14 +1118,14 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         <div className="report-section" style={{ marginBottom: '8px' }}>
           <div style={sectionTitleStyle}>得分梯度</div>
           <div style={{ margin: '6px 0 4px', textAlign: 'center' }}>
-            <div style={{ fontSize: '15px', fontWeight: 'bold', color: levelColor, marginBottom: '4px' }}>
-              {record.resultLevel}
-            </div>
             <ReactECharts
               option={scoreGaugeOption}
-              style={{ height: 220, width: '100%' }}
+              style={{ height: 280, width: '100%' }}
               opts={{ renderer: 'canvas' }}
             />
+            <div style={{ fontSize: '16px', fontWeight: 'bold', color: levelColor, marginTop: '-10px', marginBottom: '4px' }}>
+              {record.resultLevel}
+            </div>
             <div style={{ fontSize: '12px', color: '#666', marginTop: '8px', lineHeight: '2', textAlign: 'left', padding: '0 12px' }}>
               <span style={{ fontWeight: 'bold' }}>临床分界值参考：</span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 18px', marginTop: '2px', justifyContent: 'flex-start' }}>
