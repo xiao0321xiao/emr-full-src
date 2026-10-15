@@ -268,7 +268,7 @@ const AdminTasksPage: React.FC = () => {
           void fetchDetail();
         }
       } else {
-        await createTask(
+        const newTask = await createTask(
           {
             name: formName.trim(),
             description: formDescription,
@@ -279,9 +279,11 @@ const AdminTasksPage: React.FC = () => {
           adminToken
         );
         toast.success('任务已创建');
+        setShowDialog(false);
+        setSelectedTaskId(newTask.id);
+        setViewMode('detail');
+        void fetchList();
       }
-      setShowDialog(false);
-      void fetchList();
     } catch (err: unknown) {
       logger.error('保存任务失败', err);
       const axiosErr = err as {
