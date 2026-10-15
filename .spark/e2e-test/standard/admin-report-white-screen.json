@@ -1,0 +1,1 @@
+{"cases":[{"id":1,"priority":"p0","description":"管理员登录并打开EPQ记录详情(id=5feb14f3-0a51-47d0-8231-8f3fe53f832a)，页面不白屏，报告内容正常渲染"},{"id":2,"priority":"p1","description":"打开另一条不同量表的记录详情(如PHQ-9或SCL-90)，报告正常渲染"},{"id":3,"priority":"p1","description":"随机打开2-3条旧记录详情，均不白屏，报告主体内容可见"}]}

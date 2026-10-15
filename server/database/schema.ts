@@ -144,6 +144,9 @@ export const assessmentTasks = pgTable("assessment_tasks", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: varchar("name", { length: 200 }).notNull(),
   description: text("description"),
+  /**
+   * 包含量表
+   */
   scaleKeys: jsonb("scale_keys").notNull().default('[]'),
   requireInfo: boolean("require_info").notNull().default(true),
   isActive: boolean("is_active").notNull().default(true),
@@ -252,7 +255,7 @@ export const assessments = pgTable("assessments", {
   age: varchar("age", { length: 10 }).notNull(),
   isAnonymous: boolean("is_anonymous").notNull().default(false),
   /**
-   * 答案
+   * 答题记录
    */
   answers: jsonb("answers").notNull().default('[]'),
   totalScore: integer("total_score"),

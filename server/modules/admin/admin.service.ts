@@ -39,8 +39,9 @@ import type {
   AssessmentTaskListResponse,
   CreateAssessmentTaskRequest,
   UpdateAssessmentTaskRequest,
-  TaskResultItem,
-} from '@shared/api.interface';
+   TaskResultItem,
+   TaskParticipantAssessmentsResponse,
+ } from '@shared/api.interface';
 
 const ADMIN_USERNAME = 'XYH';
 const ADMIN_PASSWORD = '010321';
@@ -759,6 +760,7 @@ export class AdminService {
     const total = Number(countResult[0]?.count ?? 0);
     const items: TaskResultItem[] = rows.map((row) => ({
       assessmentId: row.assessmentId,
+      participantKey: row.participantKey,
       scaleKey: row.scaleKey,
       scaleName: row.scaleName,
       totalScore: row.totalScore ?? 0,
@@ -773,5 +775,29 @@ export class AdminService {
       page,
       pageSize,
     };
+  }
+
+  async getTaskParticipantAssessments(
+    taskId: string,
+    participantKey: string,
+  ): Promise<TaskParticipantAssessmentsResponse> {
+    if (!this.isValidTaskUuid(taskId)) throw new NotFoundException('任务不存在');
+
+    const rows = await this.db
+      .select()
+      .from(assessmentTaskRecords)
+      .innerJoin(
+        assessments,
+        eq(assessmentTaskRecords.assessmentId, assessments.id),
+      )
+      .where(and(
+        eq(assessmentTaskRecords.taskId, taskId),
+        eq(assessmentTaskRecords.participantKey, participantKey),
+      ))
+      .orderBy(desc(assessmentTaskRecords.createdAt));
+
+    const items = rows.map((row) => this.mapToResponse(row.assessments));
+
+    return { items };
   }
 }

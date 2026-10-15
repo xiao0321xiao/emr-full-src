@@ -13,6 +13,7 @@ import AdminSettingsPage from './pages/Admin/AdminSettingsPage';
 import AdminAnnouncementsPage from './pages/Admin/AdminAnnouncementsPage';
 import AdminDashboardPage from './pages/Admin/AdminDashboardPage';
 import AdminTasksPage from './pages/Admin/AdminTasksPage';
+import AdminTaskReportPage from './pages/Admin/AdminTaskReportPage';
 import TaskPage from './pages/Task/TaskPage';
 import TaskReportPage from './pages/Task/TaskReportPage';
 import UserLoginPage from './pages/User/UserLoginPage';
@@ -39,6 +40,7 @@ const RoutesComponent = () => {
       <Route path="admin/announcements" element={<AdminAnnouncementsPage />} />
         <Route path="admin/dashboard" element={<AdminDashboardPage />} />
         <Route path="admin/tasks" element={<AdminTasksPage />} />
+        <Route path="admin/tasks/:taskId/records/:participantKey" element={<AdminTaskReportPage />} />
         <Route path="task/:taskId" element={<TaskPage />} />
         <Route path="task/:taskId/report" element={<TaskReportPage />} />
         <Route path="*" element={<NotFound />} />

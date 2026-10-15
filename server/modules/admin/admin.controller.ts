@@ -42,8 +42,9 @@ import type {
   CreateAssessmentTaskRequest,
   UpdateAssessmentTaskRequest,
   AssessmentTask,
-  TaskResultItem,
-} from '@shared/api.interface';
+   TaskResultItem,
+   TaskParticipantAssessmentsResponse,
+ } from '@shared/api.interface';
 
 class LoginDto {
   @IsString()
@@ -311,6 +312,16 @@ export class AdminController {
     const pageNum = parseInt(page, 10) || 1;
     const pageSizeNum = parseInt(pageSize, 10) || 20;
     return this.adminService.listTaskRecords(id, pageNum, pageSizeNum);
+  }
+
+  @Get('tasks/:taskId/records/:participantKey/assessments')
+  async getTaskParticipantAssessments(
+    @Req() req: Request,
+    @Param('taskId') taskId: string,
+    @Param('participantKey') participantKey: string,
+  ): Promise<TaskParticipantAssessmentsResponse> {
+    await this.validateToken(req);
+    return this.adminService.getTaskParticipantAssessments(taskId, participantKey);
   }
 
   private async validateToken(req: Request): Promise<void> {

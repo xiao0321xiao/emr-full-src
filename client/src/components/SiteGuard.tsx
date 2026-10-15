@@ -34,6 +34,7 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
       .catch(() => {
         if (cancelled) return;
         setSiteClosed(false);
+        setRequireLogin(false);
       })
       .finally(() => {
         if (!cancelled) setChecking(false);
@@ -96,7 +97,31 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
   }
 
   if (requireLogin && !isAdminPath && !isUserLoginPath && !isLoggedIn && checking === false) {
-    return null;
+    const redirectPath = location.pathname + location.search;
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#f7fafc] px-4">
+        <div className="text-center max-w-md">
+          <div
+            className="w-16 h-16 mx-auto mb-5 rounded-full flex items-center justify-center"
+            style={{ backgroundColor: '#ebf4ff' }}
+          >
+            <AlertTriangle className="w-8 h-8" style={{ color: '#2b6cb0' }} />
+          </div>
+          <h1 className="text-2xl font-bold text-gray-800 mb-3">
+            请先登录
+          </h1>
+          <p className="text-[15px] text-gray-500 leading-relaxed mb-8">
+            登录后即可使用全部功能
+          </p>
+          <Link
+            to={`/user/login?redirect=${encodeURIComponent(redirectPath)}`}
+            className="inline-flex h-11 items-center justify-center rounded-md bg-[#2b6cb0] px-6 text-sm font-medium text-white transition-colors hover:bg-[#234e7c]"
+          >
+            去登录
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   return <>{children}</>;
