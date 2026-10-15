@@ -145,7 +145,7 @@ const AdminReportPage: React.FC = () => {
     <div className="min-h-screen py-6 px-4 md:px-6" style={{ backgroundColor: '#f7fafc' }}>
       <div className="mx-auto" style={{ maxWidth: '960px' }}>
         {/* 顶部导航 */}
-        <div className="flex items-center justify-between mb-6">
+         <div className="flex items-center justify-between mb-6 print:hidden">
           <div className="flex items-center gap-3">
             <Link
               to="/admin/records"

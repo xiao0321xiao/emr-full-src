@@ -2,6 +2,7 @@ import { Controller, Get, Param, Post, Body, NotFoundException, UnauthorizedExce
 import type { Request } from 'express';
 import { AssessmentService } from './assessment.service';
 import { AppSettingsService } from '../app-settings/app-settings.service';
+import { UsersService } from '../users/users.service';
 import {
   IsString,
   IsNotEmpty,
@@ -91,12 +92,17 @@ export class TaskController {
   constructor(
     private readonly assessmentService: AssessmentService,
     private readonly appSettingsService: AppSettingsService,
+    private readonly usersService: UsersService,
   ) {}
 
   private async enforceLoginIfRequired(req: Request): Promise<void> {
     const settings = await this.appSettingsService.getPublicSettings();
     if (!settings.requireLogin) return;
-    const userId = req.userContext?.userId;
+    const token = req.headers['x-app-user-token'];
+    if (!token || typeof token !== 'string') {
+      throw new UnauthorizedException('请先登录或注册后再参与测评');
+    }
+    const userId = await this.usersService.verifyToken(token);
     if (!userId) {
       throw new UnauthorizedException('请先登录或注册后再参与测评');
     }

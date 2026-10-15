@@ -752,8 +752,35 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       maxVal = 3;
     }
 
-    const labels = scale.questions.map((_, idx: number) => `${idx + 1}`);
     const qCount = scale.questions.length;
+    const getShortLabel = (text: string, n: number): string => {
+      const trimmed = text.replace(/[。？！，、；：.?!,;:]+$/g, '');
+      if (trimmed.length <= n) return trimmed;
+      return trimmed.slice(0, n) + '...';
+    };
+
+    let labels: string[];
+    let xAxisRotate: number;
+    let gridBottom: number;
+    let xAxisName: string;
+    if (qCount <= 10) {
+      labels = scale.questions.map((q: string) => getShortLabel(q, 6));
+      xAxisRotate = 0;
+      gridBottom = 48;
+      xAxisName = '题目';
+    } else if (qCount <= 20) {
+      labels = scale.questions.map((q: string) => getShortLabel(q, 4));
+      xAxisRotate = 45;
+      gridBottom = 72;
+      xAxisName = '题目';
+    } else {
+      labels = scale.questions.map((_, idx: number) => `${idx + 1}`);
+      xAxisRotate = 0;
+      gridBottom = 48;
+      xAxisName = '题目编号';
+    }
+
+    const questions = scale.questions;
 
     // 临床分界参考线（单题层面一般用均分来判断，这里画 maxVal 的 1/2 作为参考）
     const itemRefLine = {
@@ -773,25 +800,36 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     return {
       backgroundColor: 'transparent',
       animation: false,
-      tooltip: { show: false },
+      tooltip: {
+        trigger: 'axis' as const,
+        formatter: (params: CallbackDataParams | CallbackDataParams[]) => {
+          const arr = Array.isArray(params) ? params : [params];
+          if (arr.length === 0) return '';
+          const idx = arr[0].dataIndex as number;
+          const value = arr[0].value as number;
+          const questionText = questions[idx] || '';
+          return `第${idx + 1}题：${questionText}<br/>得分：${value}分`;
+        },
+      },
       grid: {
         left: 36,
         right: 24,
         top: 30,
-        bottom: 48,
+        bottom: gridBottom,
         containLabel: true,
       },
       xAxis: {
         type: 'category',
         data: labels,
-        name: '题目编号',
+        name: xAxisName,
         nameLocation: 'middle' as const,
         nameGap: 24,
         nameTextStyle: { fontSize: 11, color: '#666' },
         axisLabel: {
           fontSize: 11,
           color: '#666',
-          interval: qCount > 15 ? 'auto' : 0,
+          interval: qCount > 15 && qCount <= 20 ? 0 : qCount > 20 ? 'auto' : 0,
+          rotate: xAxisRotate,
         },
         axisLine: { lineStyle: { color: '#bbb' } },
         axisTick: { show: false },
@@ -932,7 +970,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           #report-content {
             box-shadow: none !important;
             margin: 0 !important;
-            padding: 0 !important;
+            padding: 0 10px !important;
             width: 100% !important;
             max-width: 100% !important;
             min-height: auto !important;
@@ -963,8 +1001,8 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           #report-content .report-section {
             page-break-inside: avoid;
             break-inside: avoid;
-            margin-top: 6px !important;
-            margin-bottom: 4px !important;
+            margin-top: 4px !important;
+            margin-bottom: 2px !important;
           }
           /* 表格不拆行 */
           #report-content table {
@@ -982,7 +1020,8 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           }
           /* 图表不被切断，打印时限制高度 */
           #report-content canvas {
-            max-height: 160px !important;
+            max-height: 200px !important;
+            width: auto !important;
             page-break-inside: avoid;
             break-inside: avoid;
           }
@@ -1797,8 +1836,8 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {/* 6.5 得分梯度图（EPQ 为人格量表，不展示严重程度梯度） */}
       {scoreGaugeOption && !epqData && (
         <div className="report-section" style={{ marginBottom: '8px' }}>
-          <div style={sectionTitleStyle}>得分梯度</div>
-          <div style={{ margin: '6px 0 4px', textAlign: 'center' }}>
+          <div style={{ ...sectionTitleStyle, textAlign: 'center' }}>得分梯度</div>
+          <div style={{ margin: '6px auto 4px', textAlign: 'center', maxWidth: '420px' }}>
             <ReactECharts
               option={scoreGaugeOption}
               style={{ height: 280, width: '100%' }}
@@ -1869,7 +1908,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {/* 7. 维度分析：表格 + 柱状图（EPQ 专用报告已覆盖，跳过通用维度分析） */}
       {hasValidFactors && !epqData && (
         <>
-          <div style={sectionTitleStyle}>维度分析</div>
+          <div style={{ ...sectionTitleStyle, textAlign: 'center' }}>维度分析</div>
           <table
             style={{
               width: '100%',
@@ -2044,7 +2083,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
 
           {/* 维度分析柱状图 */}
           {chartOption && (
-            <div style={{ margin: '8px 0 12px' }}>
+            <div style={{ margin: '8px 0 12px', textAlign: 'center' }}>
               <ReactECharts
                 option={chartOption}
                 style={{ height: scl90ChartHeight, width: '100%' }}
@@ -2059,7 +2098,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {itemScoreOption && (
         <>
           <div style={{ ...sectionTitleStyle, textAlign: 'center' }}>条目得分分布</div>
-          <div style={{ margin: '4px 0 12px' }}>
+          <div style={{ margin: '4px 0 12px', textAlign: 'center' }}>
             <ReactECharts
               option={itemScoreOption}
               style={{ height: 240, width: '100%' }}

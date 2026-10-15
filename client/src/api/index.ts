@@ -528,11 +528,17 @@ export async function getTaskParticipantAssessments(
 
 export async function getPublicTask(
   taskId: string,
+  userToken?: string,
 ): Promise<import('@shared/api.interface').AssessmentTask> {
   try {
+    const headers: Record<string, string> = {};
+    if (userToken) {
+      headers['X-App-User-Token'] = userToken;
+    }
     const response = await axiosForBackend({
       url: `/api/tasks/${taskId}`,
       method: 'GET',
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
     });
     return response.data;
   } catch (error) {
@@ -544,12 +550,18 @@ export async function getPublicTask(
 export async function submitTaskAssessment(
   taskId: string,
   data: import('@shared/api.interface').TaskSubmitAssessmentRequest,
+  userToken?: string,
 ): Promise<{ assessmentId: string }> {
   try {
+    const headers: Record<string, string> = {};
+    if (userToken) {
+      headers['X-App-User-Token'] = userToken;
+    }
     const response = await axiosForBackend({
       url: `/api/tasks/${taskId}/submit`,
       method: 'POST',
       data,
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
     });
     return response.data;
   } catch (error) {

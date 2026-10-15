@@ -86,6 +86,7 @@ const TaskReportPage: React.FC = () => {
   const [exporting, setExporting] = useState(false);
 
   const { isLoggedIn } = useUserAuth();
+  const userToken = typeof window !== 'undefined' ? localStorage.getItem('user_token') || '' : '';
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [requireLogin, setRequireLogin] = useState(false);
 
@@ -119,7 +120,7 @@ const TaskReportPage: React.FC = () => {
     setLoading(true);
     setError(null);
 
-    const taskPromise = getPublicTask(taskId).catch((err: unknown) => {
+    const taskPromise = getPublicTask(taskId, userToken || undefined).catch((err: unknown) => {
       logger.error('加载任务信息失败', err);
       return null;
     });
