@@ -35,10 +35,15 @@ const UserLoginPage: React.FC = () => {
   const [regError, setRegError] = useState('');
   const [regSuccess, setRegSuccess] = useState(false);
 
-  const from =
+  const searchParams = new URLSearchParams(location.search);
+  const redirectFromUrl = searchParams.get('redirect');
+  const stateRedirect =
     (location.state as { redirect?: string; from?: string })?.redirect ||
-    (location.state as { from?: string })?.from ||
-    '/';
+    (location.state as { from?: string })?.from;
+  const rawFrom = redirectFromUrl || stateRedirect || '/';
+  // 只允许站内相对路径跳转，防止开放重定向
+  const from = rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/';
+  const safeFrom = from.startsWith('/user/login') ? '/' : from;
 
   const validateUsername = (val: string): string => {
     if (!val) return '请输入用户名';
@@ -82,7 +87,7 @@ const UserLoginPage: React.FC = () => {
         password: loginPassword,
       });
       login(result.token, result.username);
-      navigate(from, { replace: true });
+      navigate(safeFrom, { replace: true });
     } catch (err: unknown) {
       logger.error('登录失败', err);
       const axiosErr = err as {
@@ -138,7 +143,7 @@ const UserLoginPage: React.FC = () => {
       login(loginResult.token, loginResult.username);
       setRegSuccess(true);
       setTimeout(() => {
-        navigate(from, { replace: true });
+        navigate(safeFrom, { replace: true });
       }, 800);
     } catch (err: unknown) {
       logger.error('注册失败', err);

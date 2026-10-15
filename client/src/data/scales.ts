@@ -34,7 +34,7 @@ export interface ScaleItemOption {
 export interface ScaleItem {
   name?: string;
   desc?: string;
-  options: ScaleItemOption[];
+  options?: ScaleItemOption[];
 }
 
 export interface EpqScoringFactor {
@@ -69,6 +69,7 @@ export interface ScaleConfig {
   remark?: string;
   specialReport?: 'scl90' | 'epq' | 'iq' | 'default';
   items?: ScaleItem[];
+  multiSelect?: number[];
   scoring?: Record<string, EpqScoringFactor>;
   norms?: EpqNorms;
 }
@@ -1298,75 +1299,95 @@ export const scales: Record<string, ScaleConfig> = {
   },
   mdq: {
     key: 'mdq',
-    name: '双相情感障碍筛查量表（MDQ）',
+    name: '心境障碍问卷（MDQ）',
     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b6xitgdi_ve_miaoda',
-    briefIntro: '双相情感障碍快速筛查，评估双相障碍风险',
+    briefIntro: '双相情感障碍快速筛查工具，评估双相谱系障碍风险',
     category: 'health',
-    total: 14,
-    optionType: 2,
+    total: 15,
+    optionType: 'item',
     intro: '指导语：以下列出了一些您可能有过的感受或行为，请根据您一生当中的情况作答。',
-    options: ['否', '是'],
+    options: [],
     scoreRule: {
       cutOff: 7,
+      maxScore: 13,
       levels: [
         {
           min: 0,
           max: 6,
           level: '筛查阴性',
-          diagnosis: '本次双相情感障碍筛查结果为阴性',
-          suggestion: '保持情绪稳定，规律作息。',
+          color: '#28a745',
+          diagnosis: '本次双相情感障碍筛查结果为阴性，未发现明显双相谱系症状。',
+          suggestion: '建议保持规律作息，关注情绪变化，如有波动可再次测评。',
         },
         {
           min: 7,
           max: 13,
-          level: '筛查可疑',
-          diagnosis: '本次双相情感障碍筛查结果为可疑阳性',
-          suggestion: '建议前往正规精神科就诊。',
-        },
-        {
-          min: 14,
-          max: 15,
-          level: '筛查阳性',
-          diagnosis: '本次双相情感障碍筛查结果为阳性',
-          suggestion: '请立即前往正规精神科就诊。',
-        },
-        {
-          min: 16,
-          max: 16,
-          level: '强阳性',
-          diagnosis: '本次双相情感障碍筛查结果为强阳性',
-          suggestion: '请立即联系家属或前往精神科急诊。',
+          level: '筛查临界',
+          color: '#fd7e14',
+          diagnosis: '本次双相情感障碍筛查结果为临界状态，存在一定躁狂/轻躁狂症状，但未同时满足症状同时发生及中度以上功能损害的阳性标准。',
+          suggestion: '建议密切关注情绪变化，保持规律生活作息。如症状持续或加重，或明显影响生活，建议前往正规精神科就诊进一步评估。',
         },
       ],
-      positiveRule: 'function(s,f){return s>=7 && f>=2;}',
+      positiveRule: 'function(s){return s>=7;}',
     },
     factors: {
       '躁狂/轻躁狂症状群': {
         index: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
         count: 13,
-        desc: '反映双相核心躁狂相关症状。',
+        desc: '反映双相核心躁狂相关症状（第1-13题），每题选"是"计1分，满分13分。',
       },
-      社会功能影响程度: {
+      症状同时发生: {
         index: [13],
         count: 1,
-        desc: '反映症状对社会功能的影响程度。',
+        desc: '反映上述症状是否在同一时期同时出现（第14题），答"是"计1分。',
+      },
+      功能影响程度: {
+        index: [14],
+        count: 1,
+        desc: '反映症状对工作/学习/家庭/人际关系造成的困难程度（第15题），0=无影响，1=轻微，2=中度，3=严重。',
       },
     },
+    items: [
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      { options: [{ score: 0, desc: '否' }, { score: 1, desc: '是' }] },
+      {
+        desc: '上述情况给您的工作/学习/家庭/人际关系造成了多大困难？',
+        options: [
+          { score: 0, desc: '无影响' },
+          { score: 1, desc: '轻微' },
+          { score: 2, desc: '中度' },
+          { score: 3, desc: '严重' },
+        ],
+      },
+    ],
     questions: [
-      '您是否曾有一段时间情绪异常高涨、兴奋？',
-      '您是否曾有一段时间脾气暴躁，容易激动发怒？',
-      '您是否曾有一段时间自信心爆棚？',
-      '您是否曾有一段时间睡眠需求明显减少？',
-      '您是否曾有一段时间话比平时多很多？',
-      '您是否曾有一段时间思维跳跃，想法一个接一个？',
-      '您是否曾有一段时间注意力很容易分散？',
-      '您是否曾有一段时间精力异常充沛，不停做事？',
-      '您是否曾有一段时间做事冲动，不计后果？',
-      '您是否曾有一段时间性欲明显亢进？',
-      '您是否曾有一段时间社交过度，过度热情？',
-      '您是否曾有一段时间计划很多，大多有始无终？',
-      '您是否曾有一段时间比平时更爱开玩笑？',
-      '上述情况对您的生活造成了多大的影响？',
+      '您是否曾有一段时间，您感到心情特别好或特别亢奋，并且与平时的您不一样？',
+      '在那段时间里，您是否感到比平时更有自信？',
+      '在那段时间里，您是否睡得比平时少，但仍然精力充沛？',
+      '在那段时间里，您说话比平时多，或者说话速度很快？',
+      '在那段时间里，您是否思维奔逸，脑子里想法一个接一个？',
+      '在那段时间里，您是否比平时更容易被无关的事情分散注意力？',
+      '在那段时间里，您是否比平时精力充沛得多？',
+      '在那段时间里，您是否比平时活跃得多（如：参加各种活动、做事停不下来）？',
+      '在那段时间里，您是否比平时更爱社交、更爱说话？',
+      '在那段时间里，您是否对性的兴趣比平时强烈得多？',
+      '在那段时间里，您是否做过一些在平时看来是鲁莽或冲动的事？',
+      '在那段时间里，您是否花钱大手大脚，给自己或家人带来经济困难？',
+      '在那段时间里，您是否有过易激惹、愤怒或攻击性增强？',
+      '以上这些情况是否在同一时期同时发生过？',
+      '上述情况给您的工作/学习/家庭/人际关系造成了多大困难？',
     ],
     specialReport: 'default',
   },

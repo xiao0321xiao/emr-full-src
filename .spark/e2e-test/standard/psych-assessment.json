@@ -14,5 +14,13 @@
   {"id":13,"priority":"p1","description":"报告页可靠性评估章节显示答题速度和可靠性等级"},
   {"id":14,"priority":"p1","description":"首页左上角有「管理」入口，点击跳转到管理员登录页"},
   {"id":15,"priority":"p1","description":"管理员登录页显示用户名/密码输入框和登录按钮"},
-  {"id":16,"priority":"p1","description":"报告页「临床诊断提示」只出现一次，诊断文字不重复显示"}
+  {"id":16,"priority":"p1","description":"报告页「临床诊断提示」只出现一次，诊断文字不重复显示"},
+  {"id":17,"priority":"p0","description":"报告页包含得分梯度图（半圆仪表盘样式，显示总分和等级）"},
+  {"id":18,"priority":"p0","description":"报告页维度分析表格含序号/项目/原始分/均分/参考常模/程度六列，程度列有颜色分级"},
+  {"id":19,"priority":"p0","description":"PHQ-9报告页包含条目得分分布柱状图（9个条目，每题有得分柱）"},
+  {"id":20,"priority":"p0","description":"报告页打印样式：顶部导航栏不显示、操作按钮不显示（print:hidden），报告内容占据整页宽度"},
+  {"id":21,"priority":"p1","description":"匿名测评时，报告页姓名显示「匿名」，性别和年龄仍正常显示"},
+  {"id":22,"priority":"p0","description":"点击「注册/登录」入口进入登录页，显示用户名密码输入框和登录注册切换"},
+  {"id":23,"priority":"p0","description":"报告页无水印文字（无「豆包」「AI生成」等字样）"},
+  {"id":24,"priority":"p0","description":"MDQ量表共15题，第14题是是否题（症状是否同时发生），第15题是4级程度题（功能影响）"}
 ]}

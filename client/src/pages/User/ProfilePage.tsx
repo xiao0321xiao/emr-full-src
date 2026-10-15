@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { User, ChevronLeft, Loader2, Save } from 'lucide-react';
+import { User, ChevronLeft, Loader2, Save, Camera } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import {
@@ -15,6 +15,11 @@ import {
 import { getUserProfile, updateUserProfile } from '@client/src/api';
 import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import type { UserProfileResponse } from '@shared/api.interface';
+import { getDataloom } from '@lark-apaas/client-toolkit/dataloom';
+import { getDefaultBucketId } from '@lark-apaas/client-toolkit/tools/storage';
+import { Image as UIImage } from '@client/src/components/ui/image';
+
+const DEFAULT_AVATAR = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="%232b6cb0"/><circle cx="20" cy="16" r="6" fill="white"/><path d="M8 34c2-6 8-9 12-9s10 3 12 9" fill="white"/></svg>';
 
 const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
@@ -27,11 +32,88 @@ const ProfilePage: React.FC = () => {
   const [realName, setRealName] = useState('');
   const [gender, setGender] = useState('');
   const [age, setAge] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 图片压缩：最大边长 200px，JPEG 质量 0.8
+  const compressImage = (file: File): Promise<Blob> => {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const reader = new FileReader();
+      reader.onload = () => {
+        img.onload = () => {
+          const maxSize = 200;
+          let { width, height } = img;
+          if (width > height && width > maxSize) {
+            height = (height * maxSize) / width;
+            width = maxSize;
+          } else if (height > maxSize) {
+            width = (width * maxSize) / height;
+            height = maxSize;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('画布不可用'));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          canvas.toBlob(
+            (blob) => {
+              if (blob) resolve(blob);
+              else reject(new Error('压缩失败'));
+            },
+            'image/jpeg',
+            0.8,
+          );
+        };
+        img.onerror = () => reject(new Error('图片加载失败'));
+        img.src = reader.result as string;
+      };
+      reader.onerror = () => reject(new Error('文件读取失败'));
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('请选择图片文件');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('图片不能超过 10MB');
+      return;
+    }
+    setAvatarUploading(true);
+    try {
+      const compressed = await compressImage(file);
+      const dataloom = await getDataloom();
+      const uploadFile = new File([compressed], `avatar_${Date.now()}.jpg`, { type: 'image/jpeg' });
+      const { data, error } = await dataloom
+        .storage
+        .from(getDefaultBucketId())
+        .uploadFile(uploadFile);
+      if (error || !data) throw new Error(error?.message || '上传失败');
+      setAvatarUrl(data.download_url);
+      toast.success('头像上传成功，点击保存生效');
+    } catch (err: unknown) {
+      logger.error('头像上传失败', err);
+      toast.error('头像上传失败，请重试');
+    } finally {
+      setAvatarUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
   // 未登录跳转登录页
   useEffect(() => {
     if (!isLoggedIn && typeof window !== 'undefined') {
-      navigate('/user/login', { replace: true, state: { from: '/user/profile' } });
+      navigate('/user/login?redirect=%2Fuser%2Fprofile', { replace: true, state: { from: '/user/profile' } });
     }
   }, [isLoggedIn, navigate]);
 
@@ -43,13 +125,14 @@ const ProfilePage: React.FC = () => {
       setRealName(data.realName);
       setGender(data.gender);
       setAge(data.age);
+      setAvatarUrl(data.avatarUrl || '');
     } catch (err: unknown) {
       logger.error('加载用户资料失败', err);
       const axiosErr = err as {
         response?: { status?: number; data?: { error?: { message?: string } } };
       };
       if (axiosErr.response?.status === 401) {
-        navigate('/user/login', { replace: true, state: { from: '/user/profile' } });
+        navigate('/user/login?redirect=%2Fuser%2Fprofile', { replace: true, state: { from: '/user/profile' } });
         return;
       }
       toast.error(axiosErr.response?.data?.error?.message || '加载失败，请稍后重试');
@@ -82,9 +165,11 @@ const ProfilePage: React.FC = () => {
 
     setSaving(true);
     try {
-      const updated = await updateUserProfile({ realName, gender, age });
+      const updated = await updateUserProfile({ realName, gender, age, avatarUrl });
       setProfile(updated);
       toast.success('保存成功');
+      // 通知 Layout 等组件刷新头像
+      window.dispatchEvent(new Event('app-profile-updated'));
     } catch (err: unknown) {
       logger.error('保存用户资料失败', err);
       const axiosErr = err as {
@@ -94,7 +179,7 @@ const ProfilePage: React.FC = () => {
     } finally {
       setSaving(false);
     }
-  }, [profile, realName, gender, age]);
+  }, [profile, realName, gender, age, avatarUrl]);
 
   if (!isLoggedIn) {
     return null;
@@ -143,6 +228,38 @@ const ProfilePage: React.FC = () => {
             </div>
           ) : (
             <div className="p-5 md:p-6 space-y-5">
+              {/* 头像 */}
+              <div className="flex flex-col items-center pb-2 border-b border-gray-100">
+                <div className="relative">
+                  <UIImage
+                    src={avatarUrl || DEFAULT_AVATAR}
+                    alt="头像"
+                    className="w-20 h-20 rounded-full object-cover border-2 border-white shadow-md"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={avatarUploading}
+                    className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#2b6cb0] text-white flex items-center justify-center shadow-md hover:bg-[#2c5282] transition-colors disabled:opacity-60"
+                    aria-label="上传头像"
+                  >
+                    {avatarUploading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Camera className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarChange}
+                  className="hidden"
+                />
+                <p className="mt-2 text-xs text-gray-400">点击更换头像，自动压缩</p>
+              </div>
+
               {/* 用户名（只读） */}
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">

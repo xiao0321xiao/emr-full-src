@@ -34,10 +34,20 @@ export const QuizView: React.FC<QuizViewProps> = ({
   const progress = ((currentIndex + 1) / totalQuestions) * 100;
   const isLastQuestion = currentIndex === totalQuestions - 1;
 
+  // 当前题是否为多选题
+  const isCurrentMultiSelect =
+    scale.multiSelect?.includes(currentIndex) ?? false;
+
   // 获取当前题目的选项列表
   const getCurrentOptions = useCallback((): string[] => {
     if (scale.optionType === 'item' && scale.items?.[currentIndex]) {
-      return scale.items[currentIndex].options.map((opt) => opt.desc);
+      return scale.items[currentIndex].options?.map((opt) => opt.desc) ?? [];
+    }
+    if (
+      scale.multiSelect?.includes(currentIndex) &&
+      scale.items?.[currentIndex]?.options
+    ) {
+      return scale.items[currentIndex].options!.map((opt) => opt.desc);
     }
     if (scale.optionType === 'yesno') {
       return scale.options; // ['否', '是']
@@ -73,32 +83,46 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
   const handleSelectOption = useCallback(
     (index: number) => {
-      setSelectedAnswer(index);
+      if (isCurrentMultiSelect) {
+        // 多选题：位掩码切换
+        const currentMask = answers[currentIndex] ?? 0;
+        const newMask = currentMask ^ (1 << index);
+        setSelectedAnswer(newMask);
 
-      // 记录答案
-      const newAnswers = [...answers];
-      newAnswers[currentIndex] = index;
-      onAnswersChange(newAnswers);
+        const newAnswers = [...answers];
+        newAnswers[currentIndex] = newMask;
+        onAnswersChange(newAnswers);
 
-      // 记录答题时间戳
-      recordAnswerTimestamp();
+        recordAnswerTimestamp();
+        // 多选题不自动跳转
+      } else {
+        setSelectedAnswer(index);
 
-      // 自动跳转
-      if (autoNext) {
-        if (autoNextTimerRef.current) {
-          clearTimeout(autoNextTimerRef.current);
-        }
-        autoNextTimerRef.current = setTimeout(() => {
-          if (isLastQuestion) {
-            // 最后一题自动提交
-            const finalTimestamps = [...answerTimestamps];
-            finalTimestamps[currentIndex] = Date.now();
-            onTimestampsChange(finalTimestamps);
-            onComplete(newAnswers, finalTimestamps);
-          } else {
-            goToNext();
+        // 记录答案
+        const newAnswers = [...answers];
+        newAnswers[currentIndex] = index;
+        onAnswersChange(newAnswers);
+
+        // 记录答题时间戳
+        recordAnswerTimestamp();
+
+        // 自动跳转
+        if (autoNext) {
+          if (autoNextTimerRef.current) {
+            clearTimeout(autoNextTimerRef.current);
           }
-        }, 300);
+          autoNextTimerRef.current = setTimeout(() => {
+            if (isLastQuestion) {
+              // 最后一题自动提交
+              const finalTimestamps = [...answerTimestamps];
+              finalTimestamps[currentIndex] = Date.now();
+              onTimestampsChange(finalTimestamps);
+              onComplete(newAnswers, finalTimestamps);
+            } else {
+              goToNext();
+            }
+          }, 300);
+        }
       }
     },
     [
@@ -107,6 +131,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
       answers,
       isLastQuestion,
       answerTimestamps,
+      isCurrentMultiSelect,
       onAnswersChange,
       recordAnswerTimestamp,
       onComplete,
@@ -151,7 +176,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
     onComplete(answers, finalTimestamps);
   }, [answers, answerTimestamps, currentIndex, onComplete, onTimestampsChange]);
 
-  const isAnswered = selectedAnswer !== null;
+  const isAnswered = selectedAnswer !== null && selectedAnswer !== undefined && (!isCurrentMultiSelect || selectedAnswer > 0);
 
   return (
     <div className="space-y-6 pb-24">
@@ -184,29 +209,45 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
         {/* 选项列表 */}
         <div className="space-y-3">
-          {options.map((option, index) => (
-            <button
-              key={index}
-              type="button"
-              onClick={() => handleSelectOption(index)}
-              className={`flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-all sm:text-base ${
-                selectedAnswer === index
-                  ? 'border-[#2b6cb0] bg-blue-50 text-[#2b6cb0]'
-                  : 'border-gray-200 bg-white text-gray-700 hover:border-[#2b6cb0]/50 hover:bg-gray-50'
-              }`}
-            >
-              <span
-                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-medium ${
-                  selectedAnswer === index
-                    ? 'border-[#2b6cb0] bg-[#2b6cb0] text-white'
-                    : 'border-gray-300 bg-white text-gray-500'
+          {options.map((option, index) => {
+            const isSelected = isCurrentMultiSelect
+              ? ((selectedAnswer ?? 0) & (1 << index)) !== 0
+              : selectedAnswer === index;
+            return (
+              <button
+                key={index}
+                type="button"
+                onClick={() => handleSelectOption(index)}
+                className={`flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-all sm:text-base ${
+                  isSelected
+                    ? 'border-[#2b6cb0] bg-blue-50 text-[#2b6cb0]'
+                    : 'border-gray-200 bg-white text-gray-700 hover:border-[#2b6cb0]/50 hover:bg-gray-50'
                 }`}
               >
-                {String.fromCharCode(65 + index)}
-              </span>
-              <span className="flex-1">{option}</span>
-            </button>
-          ))}
+                <span
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center border-2 text-xs font-medium ${
+                    isCurrentMultiSelect ? 'rounded' : 'rounded-full'
+                  } ${
+                    isSelected
+                      ? 'border-[#2b6cb0] bg-[#2b6cb0] text-white'
+                      : 'border-gray-300 bg-white text-gray-500'
+                  }`}
+                >
+                  {isCurrentMultiSelect
+                    ? isSelected
+                      ? '✓'
+                      : ''
+                    : String.fromCharCode(65 + index)}
+                </span>
+                <span className="flex-1">{option}</span>
+              </button>
+            );
+          })}
+          {isCurrentMultiSelect && (
+            <p className="pt-2 text-xs text-gray-400">
+              此题可多选，请选择所有符合的选项
+            </p>
+          )}
         </div>
       </div>
 

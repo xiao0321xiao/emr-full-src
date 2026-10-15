@@ -166,6 +166,7 @@ export interface UpdateUserProfileRequest {
   realName?: string;
   gender?: string;
   age?: string;
+  avatarUrl?: string;
 }
 
 export interface UserProfileResponse {
@@ -175,6 +176,7 @@ export interface UserProfileResponse {
   realName: string;
   gender: string;
   age: string;
+  avatarUrl: string;
 }
 
 export interface UserAssessmentsResponse {

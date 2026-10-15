@@ -220,7 +220,7 @@ export const AssessmentPage: React.FC = () => {
     );
   }
 
-  if (settingsLoading) {
+  if (settingsLoading || !profileLoaded) {
     return (
       <div className="mx-auto max-w-[960px] px-4 py-8">
         <div className="rounded-lg bg-white p-12 text-center shadow-sm flex flex-col items-center gap-3">

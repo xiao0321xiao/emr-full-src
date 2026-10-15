@@ -12,6 +12,12 @@ export interface ScoringResult {
     positiveItems: number;
     positiveSymptomAvg: number;
   };
+  mdqExtra?: {
+    symptomScore: number;
+    simultaneous: boolean;
+    impairmentLevel: number;
+    positive: boolean;
+  };
 }
 
 /**
@@ -31,7 +37,25 @@ export function calculateScore(
 
   // 2. 计算总分
   let totalScore: number;
-  if (scale.specialReport === 'scl90') {
+  let mdqExtra: ScoringResult['mdqExtra'];
+  if (scale.key === 'mdq') {
+    // MDQ 标准计分：
+    // 第一部分 13 题（索引 0-12）：选"是"=1 分
+    // 第14题（索引 13）：症状是否同时发生（是=1，否=0）
+    // 第15题（索引 14）：功能影响程度（0=无影响, 1=轻微, 2=中度, 3=严重）
+    // 阳性标准：症状≥7 且 同时发生=是 且 功能影响≥中度
+    const symptomScore = itemScores.slice(0, 13).reduce((sum, s) => sum + s, 0);
+    const simultaneous = itemScores[13] === 1;
+    const impairmentLevel = itemScores[14] ?? 0;
+    const positive = symptomScore >= 7 && simultaneous && impairmentLevel >= 2;
+    totalScore = symptomScore;
+    mdqExtra = {
+      symptomScore,
+      simultaneous,
+      impairmentLevel,
+      positive,
+    };
+  } else if (scale.specialReport === 'scl90') {
     totalScore = itemScores.reduce((sum, s) => sum + s, 0);
   } else if (scale.specialReport === 'epq') {
     // EPQ 总分不用于等级判定，用各因子分
@@ -51,6 +75,12 @@ export function calculateScore(
     gender,
   );
 
+  // MDQ 特殊处理：将功能影响等级写入因子分
+  if (scale.key === 'mdq' && mdqExtra) {
+    factorScores['症状同时发生'] = mdqExtra.simultaneous ? 1 : 0;
+    factorScores['功能影响程度'] = mdqExtra.impairmentLevel;
+  }
+
   // 4. SCL-90 额外指标
   let scl90Extra: ScoringResult['scl90Extra'];
   if (scale.specialReport === 'scl90') {
@@ -66,7 +96,23 @@ export function calculateScore(
   }
 
   // 5. 等级判定
-  const level = findLevel(totalScore, scale.scoreRule.levels);
+  let level: ScoreLevel;
+  if (scale.key === 'mdq' && mdqExtra?.positive) {
+    // MDQ 阳性：症状≥7 + 同时发生 + 功能影响≥中度，三条件同时满足
+    const impairmentText = ['无影响', '轻微', '中度', '严重'][mdqExtra.impairmentLevel] ?? '无影响';
+    level = {
+      min: 7,
+      max: 13,
+      level: '筛查阳性',
+      color: '#c53030',
+      diagnosis:
+        `本次双相情感障碍筛查结果为阳性。您报告了 ${mdqExtra.symptomScore} 项躁狂/轻躁狂症状，症状同时发生，且功能影响程度为${impairmentText}，达到双相谱系障碍的阳性筛查标准。`,
+      suggestion:
+        '建议尽快前往正规医院精神科/心理科就诊，进行专业的临床评估和诊断。双相情感障碍是可治疗的疾病，早识别早干预有助于改善长期预后。请避免自行诊断或用药。',
+    };
+  } else {
+    level = findLevel(totalScore, scale.scoreRule.levels);
+  }
 
   return {
     totalScore,
@@ -76,6 +122,7 @@ export function calculateScore(
     resultSuggestion: level.suggestion,
     symptomDescription: level.symptom,
     scl90Extra,
+    mdqExtra,
   };
 }
 

@@ -43,6 +43,19 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
     };
   }, [location.pathname, isAdminPath]);
 
+  useEffect(() => {
+    if (checking) return;
+    if (siteClosed) return;
+    if (isAdminPath || isUserLoginPath) return;
+    if (requireLogin && !isLoggedIn) {
+      const redirectPath = location.pathname + location.search;
+      navigate(
+        `/user/login?redirect=${encodeURIComponent(redirectPath)}`,
+        { replace: true, state: { redirect: redirectPath } },
+      );
+    }
+  }, [checking, siteClosed, requireLogin, isLoggedIn, isAdminPath, isUserLoginPath, location.pathname, location.search, navigate]);
+
   if (checking) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f7fafc]">
@@ -82,9 +95,7 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
     );
   }
 
-  if (requireLogin && !isAdminPath && !isUserLoginPath && !isLoggedIn) {
-    const redirectPath = location.pathname + location.search;
-    navigate('/user/login', { replace: true, state: { redirect: redirectPath } });
+  if (requireLogin && !isAdminPath && !isUserLoginPath && !isLoggedIn && checking === false) {
     return null;
   }
 
