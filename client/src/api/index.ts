@@ -7,16 +7,30 @@ import type {
   AdminLoginRequest,
   AdminLoginResponse,
   AdminListAssessmentsResponse,
+  UserRegisterRequest,
+  UserRegisterResponse,
+  UserLoginRequest,
+  UserLoginResponse,
+  UserProfileResponse,
+  UserAssessmentsResponse,
+  PublicSettingsResponse,
+  AdminUpdateSettingsRequest,
 } from '@shared/api.interface';
 
 export async function createAssessment(
-  data: CreateAssessmentRequest
+  data: CreateAssessmentRequest,
+  userToken?: string
 ): Promise<CreateAssessmentResponse> {
   try {
+    const headers: Record<string, string> = {};
+    if (userToken) {
+      headers['X-App-User-Token'] = userToken;
+    }
     const response = await axiosForBackend({
       url: '/api/assessments',
       method: 'POST',
       data,
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
     });
     return response.data;
   } catch (error) {
@@ -107,6 +121,125 @@ export async function adminGetAssessment(
     return response.data;
   } catch (error) {
     logger.error('获取测评详情失败', error);
+    throw error;
+  }
+}
+
+/* 用户注册登录 */
+
+export async function userRegister(
+  data: UserRegisterRequest
+): Promise<UserRegisterResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/users/register',
+      method: 'POST',
+      data,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('用户注册失败', error);
+    throw error;
+  }
+}
+
+export async function userLogin(
+  data: UserLoginRequest
+): Promise<UserLoginResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/users/login',
+      method: 'POST',
+      data,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('用户登录失败', error);
+    throw error;
+  }
+}
+
+export async function getUserProfile(): Promise<UserProfileResponse> {
+  try {
+    const token = localStorage.getItem('user_token');
+    const response = await axiosForBackend({
+      url: '/api/users/me',
+      method: 'GET',
+      headers: token ? { 'X-App-User-Token': token } : undefined,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取用户信息失败', error);
+    throw error;
+  }
+}
+
+export async function getUserAssessments(
+  page: number,
+  pageSize: number
+): Promise<UserAssessmentsResponse> {
+  try {
+    const token = localStorage.getItem('user_token');
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    const response = await axiosForBackend({
+      url: `/api/users/assessments?${params.toString()}`,
+       method: 'GET',
+       headers: token ? { 'X-App-User-Token': token } : undefined,
+     });
+     return response.data;
+   } catch (error) {
+     logger.error('获取用户测评记录失败', error);
+     throw error;
+   }
+ }
+
+ /* 全局设置 */
+
+export async function getPublicSettings(): Promise<PublicSettingsResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/app-settings/public',
+      method: 'GET',
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取公开设置失败', error);
+    throw error;
+  }
+}
+
+export async function adminGetSettings(): Promise<PublicSettingsResponse> {
+  try {
+    const token = localStorage.getItem('admin_token');
+    const response = await axiosForBackend({
+      url: '/api/admin/settings',
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取管理员设置失败', error);
+    throw error;
+  }
+}
+
+export async function adminUpdateSettings(
+  data: AdminUpdateSettingsRequest
+): Promise<{ success: boolean }> {
+  try {
+    const token = localStorage.getItem('admin_token');
+    const response = await axiosForBackend({
+      url: '/api/admin/settings',
+      method: 'PUT',
+      data,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('更新管理员设置失败', error);
     throw error;
   }
 }

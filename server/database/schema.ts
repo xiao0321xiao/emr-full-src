@@ -1,7 +1,7 @@
 /* eslint-disable */
 /** auto generated, do not edit */
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, varchar, customType } from "drizzle-orm/pg-core"
+import { boolean, foreignKey, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, varchar, customType } from "drizzle-orm/pg-core"
 
 export const customTimestamptz = customType<{
   data: Date;
@@ -117,6 +117,54 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const appSettings = pgTable("app_settings", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  settingKey: varchar("setting_key", { length: 50 }).notNull().unique(),
+  settingValue: text("setting_value").notNull(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [
+  uniqueIndex("app_settings_setting_key_key").on(table.settingKey),
+]);
+
+export const userSessions = pgTable("user_sessions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id").notNull(),
+  sessionToken: varchar("session_token", { length: 100 }).notNull().unique(),
+  expiresAt: customTimestamptz("expires_at", { precision: 3 }).notNull(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (table) => [
+  uniqueIndex("user_sessions_session_token_key").on(table.sessionToken),
+  foreignKey({
+    columns: [table.userId],
+    foreignColumns: [appUsers.id],
+    name: "user_sessions_user_id_fkey",
+  }).onDelete("cascade"),
+]);
+
+export const appUsers = pgTable("app_users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  username: varchar("username", { length: 50 }).notNull().unique(),
+  passwordHash: varchar("password_hash", { length: 200 }).notNull(),
+  phone: varchar("phone", { length: 20 }).unique(),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("app_users_username_key").on(table.username),
+  uniqueIndex("app_users_phone_key").on(table.phone),
+]);
+
 export const adminSessions = pgTable("admin_sessions", {
   id: uuid("id").primaryKey().defaultRandom(),
   sessionToken: varchar("session_token", { length: 100 }).notNull().unique(),
@@ -144,6 +192,7 @@ export const assessments = pgTable("assessments", {
   resultSuggestion: text("result_suggestion"),
   reliability: jsonb("reliability").default('{}'),
   durationMs: integer("duration_ms").default(0),
+  appUserId: uuid("app_user_id"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -157,8 +206,16 @@ export const assessments = pgTable("assessments", {
 }, (table) => [
   index("idx_assessments_scale_key").on(table.scaleKey),
   index("idx_assessments_created_at").on(table.createdAt),
+  foreignKey({
+    columns: [table.appUserId],
+    foreignColumns: [appUsers.id],
+    name: "assessments_app_user_id_fkey",
+  }),
 ]);
 
 // table aliases
 export const adminSessionsTable = adminSessions;
+export const appSettingsTable = appSettings;
+export const appUsersTable = appUsers;
 export const assessmentsTable = assessments;
+export const userSessionsTable = userSessions;

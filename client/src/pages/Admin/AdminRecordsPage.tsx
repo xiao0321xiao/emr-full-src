@@ -15,6 +15,8 @@ import {
   Loader2,
   AlertTriangle,
   X,
+  Settings,
+  Download,
 } from 'lucide-react';
 
 const PAGE_SIZE = 20;
@@ -121,6 +123,33 @@ const AdminRecordsPage: React.FC = () => {
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
+  const handleExportCSV = () => {
+    if (records.length === 0) return;
+    const headers = ['姓名', '性别', '年龄', '量表名称', '总分', '结果等级', '测评时间'];
+    const rows = records.map((r: AssessmentRecord) => [
+      r.isAnonymous ? '匿名' : r.userName,
+      r.gender || '-',
+      r.age || '-',
+      r.scaleName,
+      String(r.totalScore),
+      r.resultLevel,
+      formatDateTime(r.createdAt),
+    ]);
+    const csvContent = [headers, ...rows]
+      .map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const bom = '\uFEFF';
+    const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `测评记录_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   if (!isAdmin) return null;
 
   const scaleOptions = Object.entries(scales).map(([key, cfg]) => ({
@@ -147,13 +176,22 @@ const AdminRecordsPage: React.FC = () => {
               <p className="text-[13px] text-gray-500">共 {total} 条记录</p>
             </div>
           </div>
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-lg hover:border-[#c53030] transition-all"
-          >
-            <LogOut className="w-4 h-4" />
-            <span className="hidden md:inline">退出登录</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => navigate('/admin/settings')}
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+            >
+              <Settings className="w-4 h-4" />
+              <span className="hidden md:inline">全局设置</span>
+            </button>
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-lg hover:border-[#c53030] transition-all"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden md:inline">退出登录</span>
+            </button>
+          </div>
         </div>
 
         {/* 筛选区 */}
@@ -161,23 +199,32 @@ const AdminRecordsPage: React.FC = () => {
           className="bg-white rounded-lg p-5 mb-4"
           style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
         >
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2">
-              <label className="text-[14px] text-gray-600 whitespace-nowrap">量表：</label>
-              <select
-                value={scaleFilter}
-                onChange={(e) => handleScaleChange(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-lg text-[14px] bg-white focus:outline-none focus:ring-2 focus:ring-[#2b6cb0] focus:border-transparent min-w-[200px]"
-              >
-                <option value="">全部量表</option>
-                {scaleOptions.map((opt) => (
-                  <option key={opt.key} value={opt.key}>
-                    {opt.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+             <div className="flex items-center gap-2">
+               <label className="text-[14px] text-gray-600 whitespace-nowrap">量表：</label>
+               <select
+                 value={scaleFilter}
+                 onChange={(e) => handleScaleChange(e.target.value)}
+                 className="px-3 py-2 border border-gray-300 rounded-lg text-[14px] bg-white focus:outline-none focus:ring-2 focus:ring-[#2b6cb0] focus:border-transparent min-w-[200px]"
+               >
+                 <option value="">全部量表</option>
+                 {scaleOptions.map((opt) => (
+                   <option key={opt.key} value={opt.key}>
+                     {opt.name}
+                   </option>
+                 ))}
+               </select>
+             </div>
+             <button
+               onClick={handleExportCSV}
+               disabled={records.length === 0 || loading}
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-all hover:opacity-90"
+               style={{ backgroundColor: '#2b6cb0' }}
+             >
+               <Download className="w-4 h-4" />
+               导出CSV
+             </button>
+           </div>
         </div>
 
         {/* 错误提示 */}
@@ -220,62 +267,62 @@ const AdminRecordsPage: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-[14px]">
                   <thead>
-                    <tr style={{ backgroundColor: '#f7fafc', borderBottom: '1px solid #e2e8f0' }}>
-                      <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">序号</th>
-                      <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">量表名称</th>
-                      <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">姓名</th>
-                      <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">性别</th>
-                      <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">年龄</th>
-                      <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">结果等级</th>
-                      <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">测评时间</th>
-                      <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">操作</th>
-                    </tr>
+                     <tr style={{ backgroundColor: '#f7fafc', borderBottom: '1px solid #e2e8f0' }}>
+                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">姓名</th>
+                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">性别</th>
+                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">年龄</th>
+                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">量表名称</th>
+                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">总分</th>
+                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">结果等级</th>
+                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">测评时间</th>
+                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">操作</th>
+                     </tr>
                   </thead>
                   <tbody>
-                    {records.map((record: AssessmentRecord, idx: number) => (
-                      <tr
-                        key={record.id}
-                        className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
-                      >
-                        <td className="px-4 py-3 text-gray-600">
-                          {(page - 1) * PAGE_SIZE + idx + 1}
-                        </td>
-                        <td className="px-4 py-3 text-gray-800 font-medium">
-                          {record.scaleName}
-                        </td>
-                        <td className="px-4 py-3 text-gray-700">
-                          {record.isAnonymous ? '匿名' : record.userName}
-                        </td>
-                        <td className="px-4 py-3 text-center text-gray-600">
-                          {record.gender || '-'}
-                        </td>
-                        <td className="px-4 py-3 text-center text-gray-600">
-                          {record.age || '-'}
-                        </td>
-                        <td className="px-4 py-3 text-center font-medium" style={{ color: getLevelColor(record.resultLevel) }}>
-                          {record.resultLevel}
-                        </td>
-                        <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                          {formatDateTime(record.createdAt)}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center justify-center gap-3">
-                            <button
-                              onClick={() => navigate(`/admin/records/${record.id}`)}
-                              className="text-[#2b6cb0] hover:text-[#1a4970] text-[14px] font-medium transition-colors"
-                            >
-                              查看报告
-                            </button>
-                            <button
-                              onClick={() => setDeleteConfirm(record.id)}
-                              className="text-[#c53030] hover:text-[#9b2c2c] text-[14px] font-medium transition-colors"
-                            >
-                              删除
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                     {records.map((record: AssessmentRecord) => (
+                       <tr
+                         key={record.id}
+                         className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
+                       >
+                         <td className="px-4 py-3 text-gray-700">
+                           {record.isAnonymous ? '匿名' : record.userName}
+                         </td>
+                         <td className="px-4 py-3 text-center text-gray-600">
+                           {record.gender || '-'}
+                         </td>
+                         <td className="px-4 py-3 text-center text-gray-600">
+                           {record.age || '-'}
+                         </td>
+                         <td className="px-4 py-3 text-gray-800 font-medium">
+                           {record.scaleName}
+                         </td>
+                         <td className="px-4 py-3 text-center text-gray-700 font-medium">
+                           {record.totalScore}
+                         </td>
+                         <td className="px-4 py-3 text-center font-medium" style={{ color: getLevelColor(record.resultLevel) }}>
+                           {record.resultLevel}
+                         </td>
+                         <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
+                           {formatDateTime(record.createdAt)}
+                         </td>
+                         <td className="px-4 py-3">
+                           <div className="flex items-center justify-center gap-3">
+                             <button
+                               onClick={() => navigate(`/admin/records/${record.id}`)}
+                               className="text-[#2b6cb0] hover:text-[#1a4970] text-[14px] font-medium transition-colors"
+                             >
+                               查看详情
+                             </button>
+                             <button
+                               onClick={() => setDeleteConfirm(record.id)}
+                               className="text-[#c53030] hover:text-[#9b2c2c] text-[14px] font-medium transition-colors"
+                             >
+                               删除
+                             </button>
+                           </div>
+                         </td>
+                       </tr>
+                     ))}
                   </tbody>
                 </table>
               </div>

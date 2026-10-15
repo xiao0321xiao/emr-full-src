@@ -1,7 +1,16 @@
-import { Link, Outlet } from 'react-router-dom';
-import { Settings } from 'lucide-react';
+import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Settings, User, LogOut, FileText } from 'lucide-react';
+import { useUserAuth } from '@client/src/hooks/useUserAuth';
 
 const Layout = () => {
+  const navigate = useNavigate();
+  const { isLoggedIn, username, logout: userLogout } = useUserAuth();
+
+  const handleLogout = () => {
+    userLogout();
+    navigate('/');
+  };
+
   return (
     <div className="min-h-screen bg-[#f7fafc] flex flex-col">
       <header className="bg-white border-b border-gray-200 sticky top-0 z-20">
@@ -27,13 +36,51 @@ const Layout = () => {
             </h1>
           </Link>
 
-          <Link
-            to="/admin/login"
-            className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#2b6cb0] rounded-md hover:bg-[#f7fafc] transition-colors"
-          >
-            <Settings size={16} strokeWidth={2} />
-            <span>管理</span>
-          </Link>
+          <div className="flex items-center gap-2">
+            {/* 用户入口 */}
+            {isLoggedIn ? (
+              <div className="flex items-center gap-1">
+                <Link
+                  to="/user/my-records"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#2b6cb0] rounded-md hover:bg-[#f7fafc] transition-colors"
+                >
+                  <FileText size={16} strokeWidth={2} />
+                  <span className="hidden sm:inline">我的记录</span>
+                </Link>
+                <div className="flex items-center gap-1.5 px-2 py-1.5 text-sm text-[#2b6cb0]">
+                  <User size={16} strokeWidth={2} />
+                  <span className="hidden sm:inline max-w-[80px] truncate">
+                    {username}
+                  </span>
+                </div>
+                <button
+                  onClick={handleLogout}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#c53030] rounded-md hover:bg-[#f7fafc] transition-colors"
+                  aria-label="退出登录"
+                >
+                  <LogOut size={16} strokeWidth={2} />
+                  <span className="hidden sm:inline">退出</span>
+                </button>
+              </div>
+            ) : (
+              <Link
+                to="/user/login"
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#2b6cb0] font-medium rounded-md hover:bg-[#f7fafc] transition-colors"
+              >
+                <User size={16} strokeWidth={2} />
+                <span>登录/注册</span>
+              </Link>
+            )}
+
+            {/* 管理员入口（保留原有） */}
+            <Link
+              to="/admin/login"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#2b6cb0] rounded-md hover:bg-[#f7fafc] transition-colors"
+            >
+              <Settings size={16} strokeWidth={2} />
+              <span className="hidden sm:inline">管理</span>
+            </Link>
+          </div>
         </div>
       </header>
 

@@ -5,34 +5,91 @@
 
 @config "../../tailwind.config.ts";
 
-/* 打印样式 */
+/* 报告基础样式（与 ReportContent 一致） */
+#report-content {
+  font-family: "SimSun", "宋体", "Microsoft YaHei", "Noto Serif SC", "Source Han Serif CN", serif;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #333;
+  background: #fff;
+  width: 210mm;
+  min-height: 297mm;
+  padding: 20mm 15mm;
+  margin: 0 auto;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  box-sizing: border-box;
+  position: relative;
+}
+
+/* 移动端响应式：报告内容自适应 */
+@media (max-width: 768px) {
+  #report-content {
+    width: 100% !important;
+    padding: 20px 16px !important;
+    min-height: auto !important;
+    box-shadow: none !important;
+    font-size: 13px;
+  }
+  #report-content table {
+    font-size: 11px !important;
+  }
+  #report-content .report-title {
+    font-size: 16px !important;
+  }
+}
+
+/* 打印样式 - A4 适配，隐藏按钮，精准分页 */
 @media print {
   body {
     background: #ffffff !important;
-    margin: 0;
-    padding: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
   }
 
   .print\:hidden {
     display: none !important;
   }
 
+  /* 报告容器铺满打印页 */
   #report-content {
     box-shadow: none !important;
     border: none !important;
     max-width: 100% !important;
+    width: 100% !important;
     padding: 0 !important;
     margin: 0 !important;
+    min-height: auto !important;
+    background: #fff !important;
+    font-size: 12pt;
+    line-height: 1.5;
   }
 
   @page {
     size: A4 portrait;
-    margin: 15mm 15mm;
+    margin: 10mm 10mm;
+  }
+
+  /* 表格跨页处理 */
+  #report-content table {
+    page-break-inside: auto;
+    border-collapse: collapse !important;
+  }
+  #report-content tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+  #report-content thead {
+    display: table-header-group;
+  }
+  #report-content tfoot {
+    display: table-footer-group;
+  }
+
+  /* 诊断提示和建议框不要跨页断开 */
+  #report-content [style*="border-left"] {
+    page-break-inside: avoid;
   }
 }
-
-/* 报告内容在打印时的字体优化 */
-#report-content {
-  font-family: "Source Han Serif CN", "Noto Serif SC", "SimSun", "宋体", serif;
-}
-

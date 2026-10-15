@@ -6,6 +6,8 @@ import { GlobalExceptionFilter } from './common/filters/exception.filter';
 import { ViewModule } from './modules/view/view.module';
 import { AssessmentModule } from './modules/assessment/assessment.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { UsersModule } from './modules/users/users.module';
+import { AppSettingsModule } from './modules/app-settings/app-settings.module';
 
 @Module({
   imports: [
@@ -14,6 +16,8 @@ import { AdminModule } from './modules/admin/admin.module';
     // ====== @route-section: business-modules START ======
     AssessmentModule,
     AdminModule,
+    UsersModule,
+    AppSettingsModule,
     // ====== @route-section: business-modules END ======
 
     // ⚠️ @route-order: last

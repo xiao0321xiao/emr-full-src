@@ -1,6 +1,6 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Home } from 'lucide-react';
+import { Home, Loader2 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -12,10 +12,10 @@ import {
   DialogTitle,
 } from '@client/src/components/ui/dialog';
 import { scales } from '@client/src/data/scales';
-import { createAssessment } from '@client/src/api/index';
+import { createAssessment, getPublicSettings } from '@client/src/api/index';
 import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
-import { InfoForm, type UserInfo } from './InfoForm';
+import { InfoForm, type UserInfo, type PublicSettings } from './InfoForm';
 import { QuizView } from './QuizView';
 
 type AssessmentPhase = 'info' | 'quiz' | 'submitting';
@@ -39,6 +39,39 @@ export const AssessmentPage: React.FC = () => {
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [settings, setSettings] = useState<PublicSettings | null>(null);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+
+  // 加载全局设置
+  useEffect(() => {
+    let cancelled = false;
+    setSettingsLoading(true);
+    getPublicSettings()
+      .then((s) => {
+        if (cancelled) return;
+        setSettings(s);
+        // 若可靠性评估关闭，同步关闭默认勾选
+        if (!s.enableReliability) {
+          setUserInfo((prev) => ({ ...prev, enableReliability: false }));
+        }
+        // 若不允许匿名，确保匿名为 false
+        if (!s.allowAnonymous) {
+          setUserInfo((prev) => ({ ...prev, isAnonymous: false }));
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        logger.error('加载全局设置失败', err);
+        // 默认开启，不阻塞测评流程
+        setSettings({ allowAnonymous: true, enableReliability: true });
+      })
+      .finally(() => {
+        if (!cancelled) setSettingsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleStart = useCallback((info: UserInfo) => {
     setUserInfo(info);
@@ -67,17 +100,10 @@ export const AssessmentPage: React.FC = () => {
         // 计分
         const scoringResult = calculateScore(scale, finalAnswers, userInfo.gender);
 
-        // 可靠性评估
+        // 可靠性评估（未开启时传 null）
         const reliability = userInfo.enableReliability
           ? evaluateReliability(finalAnswers, timestamps)
-          : {
-              score: 0,
-              level: 'high' as const,
-              avgTimePerQuestion: 0,
-              patternConsistency: 0,
-              straightLineDetected: false,
-              details: '未启用作答可靠性评估',
-            };
+          : null;
 
         // 总时长
         const durationMs =
@@ -85,22 +111,27 @@ export const AssessmentPage: React.FC = () => {
             ? timestamps[timestamps.length - 1] - timestamps[0]
             : 0;
 
-        const response = await createAssessment({
-          scaleKey: scale.key,
-          scaleName: scale.name,
-          userName: userInfo.isAnonymous ? '匿名' : userInfo.userName || '匿名',
-          gender: userInfo.gender,
-          age: userInfo.age,
-          isAnonymous: userInfo.isAnonymous,
-          answers: finalAnswers,
-          totalScore: scoringResult.totalScore,
-          factorScores: scoringResult.factorScores,
-          resultLevel: scoringResult.resultLevel,
-          resultDiagnosis: scoringResult.resultDiagnosis,
-          resultSuggestion: scoringResult.resultSuggestion,
-          reliability,
-          durationMs,
-        });
+        // 登录用户带上 token，后端自动关联
+        const userToken = localStorage.getItem('user_token');
+        const response = await createAssessment(
+          {
+            scaleKey: scale.key,
+            scaleName: scale.name,
+            userName: userInfo.isAnonymous ? '匿名' : userInfo.userName || '匿名',
+            gender: userInfo.gender,
+            age: userInfo.age,
+            isAnonymous: userInfo.isAnonymous,
+            answers: finalAnswers,
+            totalScore: scoringResult.totalScore,
+            factorScores: scoringResult.factorScores,
+            resultLevel: scoringResult.resultLevel,
+            resultDiagnosis: scoringResult.resultDiagnosis,
+            resultSuggestion: scoringResult.resultSuggestion,
+            reliability,
+            durationMs,
+          },
+          userToken ?? undefined,
+        );
 
         // 跳转到报告页
         navigate(`/report/${response.id}`);
@@ -144,10 +175,27 @@ export const AssessmentPage: React.FC = () => {
     );
   }
 
+  if (settingsLoading) {
+    return (
+      <div className="mx-auto max-w-[960px] px-4 py-8">
+        <div className="rounded-lg bg-white p-12 text-center shadow-sm flex flex-col items-center gap-3">
+          <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+          <p className="text-gray-500">加载中...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-[960px] px-4 py-6 sm:py-8">
       {phase === 'info' && (
-        <InfoForm scale={scale} userInfo={userInfo} onStart={handleStart} onBack={handleBackHome} />
+        <InfoForm
+          scale={scale}
+          userInfo={userInfo}
+          onStart={handleStart}
+          onBack={handleBackHome}
+          settings={settings ?? undefined}
+        />
       )}
 
       {phase === 'quiz' && (

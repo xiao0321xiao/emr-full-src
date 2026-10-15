@@ -2,19 +2,23 @@ import {
   Controller,
   Post,
   Get,
+  Put,
   Delete,
   Body,
   Param,
   Query,
   Req,
+  Res,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { AdminService } from './admin.service';
 import type {
   AdminListAssessmentsResponse,
   AdminLoginRequest,
   AdminLoginResponse,
+  AdminSettingsResponse,
+  AdminUpdateSettingsRequest,
   GetAssessmentResponse,
 } from '@shared/api.interface';
 
@@ -40,6 +44,18 @@ export class AdminController {
     return this.adminService.listAssessments(pageNum, pageSizeNum, scaleKey);
   }
 
+  @Get('assessments/export')
+  async exportAssessments(
+    @Req() req: Request,
+    @Res() res: Response,
+  ): Promise<void> {
+    await this.validateToken(req);
+    const csv = await this.adminService.exportAssessmentsCsv();
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="assessments.csv"');
+    res.send(csv);
+  }
+
   @Get('assessments/:id')
   async getAssessment(
     @Req() req: Request,
@@ -57,6 +73,21 @@ export class AdminController {
     await this.validateToken(req);
     await this.adminService.deleteAssessment(id);
     return { success: true };
+  }
+
+  @Get('settings')
+  async getSettings(@Req() req: Request): Promise<AdminSettingsResponse> {
+    await this.validateToken(req);
+    return this.adminService.getSettings();
+  }
+
+  @Put('settings')
+  async updateSettings(
+    @Req() req: Request,
+    @Body() dto: AdminUpdateSettingsRequest,
+  ): Promise<AdminSettingsResponse> {
+    await this.validateToken(req);
+    return this.adminService.updateSettings(dto);
   }
 
   private async validateToken(req: Request): Promise<void> {
