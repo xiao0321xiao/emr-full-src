@@ -387,6 +387,8 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     }
     const finalMax = maxScore;
     const splitNumber = bestSplitCount;
+    const step = bestInterval;
+    void step;
 
     // 分段颜色：严格按 levels 分界值比例划分，铺满整段 180° 弧
     // ECharts gauge axisLine.color 格式：[[累积终点比例, 颜色], ...]，比例必须递增且最后一段为 1
@@ -448,15 +450,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             lineStyle: { color: '#fff', width: 2 },
           },
           axisLabel: {
-            color: '#444',
-            distance: -52,
-            fontSize: 13,
-            fontWeight: 600,
-            hideOverlap: false,
-            formatter: (val: number) => {
-              const rounded = Math.round(val * 100) / 100;
-              return Number.isInteger(rounded) ? String(rounded) : String(Math.round(val));
-            },
+            show: false,
           },
           detail: {
             valueAnimation: false,
@@ -466,14 +460,39 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             color: levelColor,
             offsetCenter: [0, '10%'],
           },
-          title: {
-            show: false,
-          },
-          data: [
-            {
-              value: score,
+          title: { show: false },
+          data: [{ value: score }],
+        },
+        {
+          type: 'gauge',
+          startAngle: 180,
+          endAngle: 0,
+          center: ['50%', '80%'],
+          radius: '104%',
+          min: 0,
+          max: finalMax,
+          splitNumber,
+          axisLine: { show: false },
+          pointer: { show: false },
+          anchor: { show: false },
+          axisTick: { show: false },
+          splitLine: { show: false },
+          axisLabel: {
+            show: true,
+            color: '#444',
+            distance: 0,
+            fontSize: 13,
+            fontWeight: 600,
+            hideOverlap: false,
+            overflow: 'none',
+            formatter: (val: number) => {
+              const rounded = Math.round(val * 100) / 100;
+              return Number.isInteger(rounded) ? String(rounded) : val.toFixed(1);
             },
-          ],
+          },
+          detail: { show: false },
+          title: { show: false },
+          data: [],
         },
       ],
     };
