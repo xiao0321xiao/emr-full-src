@@ -1,0 +1,249 @@
+import React, { useState, useCallback, useEffect } from 'react';
+import { Home, ArrowRight } from 'lucide-react';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@client/src/components/ui/select';
+import type { ScaleConfig } from '@client/src/data/scales';
+
+export interface UserInfo {
+  userName: string;
+  gender: string;
+  age: string;
+  isAnonymous: boolean;
+  autoNext: boolean;
+  enableReliability: boolean;
+}
+
+interface InfoFormProps {
+  scale: ScaleConfig;
+  userInfo: UserInfo;
+  onStart: (info: UserInfo) => void;
+  onBack: () => void;
+}
+
+export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, onBack }) => {
+  const [formData, setFormData] = useState<UserInfo>(userInfo);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // 当匿名勾选变化时，同步处理姓名
+  useEffect(() => {
+    if (formData.isAnonymous) {
+      setFormData((prev) => ({ ...prev, userName: '匿名' }));
+    }
+  }, [formData.isAnonymous]);
+
+  const validate = useCallback((): boolean => {
+    const newErrors: Record<string, string> = {};
+
+    if (!formData.gender) {
+      newErrors.gender = '请选择性别';
+    }
+
+    if (!formData.age) {
+      newErrors.age = '请输入年龄';
+    } else if (!/^\d+$/.test(formData.age)) {
+      newErrors.age = '年龄必须为数字';
+    } else {
+      const ageNum = parseInt(formData.age, 10);
+      if (ageNum < 1 || ageNum > 120) {
+        newErrors.age = '请输入有效年龄';
+      }
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  }, [formData]);
+
+  const handleSubmit = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      if (validate()) {
+        onStart(formData);
+      }
+    },
+    [validate, formData, onStart],
+  );
+
+  const handleAnonymousChange = useCallback((checked: boolean) => {
+    setFormData((prev) => ({
+      ...prev,
+      isAnonymous: checked,
+      userName: checked ? '匿名' : '',
+    }));
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      {/* 量表信息卡片 */}
+      <div className="rounded-lg bg-white p-5 shadow-sm sm:p-6">
+        <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
+          {scale.name}
+        </h1>
+        <p className="mt-3 text-sm leading-relaxed text-gray-600 sm:text-base">
+          {scale.intro}
+        </p>
+        <div className="mt-4 flex items-center gap-4 text-sm text-gray-500">
+          <span>共 {scale.total} 题</span>
+          <span>预计 {Math.max(3, Math.round(scale.total * 0.3))} 分钟</span>
+        </div>
+      </div>
+
+      {/* 信息填写卡片 */}
+      <div className="rounded-lg bg-white p-5 shadow-sm sm:p-6">
+        <h2 className="mb-4 text-lg font-semibold text-gray-900">
+          填写基本信息
+        </h2>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* 姓名 */}
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-gray-700">
+              姓名
+              <span className="ml-1 text-gray-400">（可选）</span>
+            </label>
+            <Input
+              type="text"
+              value={formData.userName}
+              disabled={formData.isAnonymous}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, userName: e.target.value }))
+              }
+              placeholder="请输入姓名"
+              className={formData.isAnonymous ? 'bg-gray-100' : ''}
+            />
+          </div>
+
+          {/* 性别 + 年龄 并排 */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                性别 <span className="text-red-500">*</span>
+              </label>
+              <Select
+                value={formData.gender}
+                onValueChange={(val) =>
+                  setFormData((prev) => ({ ...prev, gender: val }))
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="请选择性别" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="男">男</SelectItem>
+                  <SelectItem value="女">女</SelectItem>
+                  <SelectItem value="其他">其他</SelectItem>
+                </SelectContent>
+              </Select>
+              {errors.gender && (
+                <p className="mt-1 text-xs text-red-500">{errors.gender}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                年龄 <span className="text-red-500">*</span>
+              </label>
+              <Input
+                type="text"
+                value={formData.age}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, age: e.target.value }))
+                }
+                placeholder="请输入年龄"
+              />
+              {errors.age && (
+                <p className="mt-1 text-xs text-red-500">{errors.age}</p>
+              )}
+            </div>
+          </div>
+
+          {/* 勾选项 */}
+          <div className="space-y-3 border-t border-gray-100 pt-4">
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="anonymous"
+                checked={formData.isAnonymous}
+                onCheckedChange={(checked) =>
+                  handleAnonymousChange(checked === true)
+                }
+              />
+              <label
+                htmlFor="anonymous"
+                className="cursor-pointer text-sm leading-5 text-gray-700"
+              >
+                匿名测评（不显示真实姓名）
+              </label>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="autoNext"
+                checked={formData.autoNext}
+                onCheckedChange={(checked) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    autoNext: checked === true,
+                  }))
+                }
+              />
+              <label
+                htmlFor="autoNext"
+                className="cursor-pointer text-sm leading-5 text-gray-700"
+              >
+                自动跳转到下一题
+              </label>
+            </div>
+
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="reliability"
+                checked={formData.enableReliability}
+                onCheckedChange={(checked) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    enableReliability: checked === true,
+                  }))
+                }
+              />
+              <label
+                htmlFor="reliability"
+                className="cursor-pointer text-sm leading-5 text-gray-700"
+              >
+                启用作答可靠性评估
+              </label>
+            </div>
+          </div>
+
+          {/* 按钮组 */}
+          <div className="flex flex-col gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onBack}
+              className="w-full sm:w-auto"
+            >
+              <Home className="h-4 w-4" />
+              返回首页
+            </Button>
+            <Button
+              type="submit"
+              className="w-full bg-[#2b6cb0] hover:bg-[#234e7c] sm:w-auto"
+            >
+              开始答题
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default InfoForm;

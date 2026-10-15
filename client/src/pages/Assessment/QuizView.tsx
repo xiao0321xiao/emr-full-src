@@ -1,0 +1,271 @@
+import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { Home, ChevronLeft, ChevronRight, Send } from 'lucide-react';
+import { Button } from '@client/src/components/ui/button';
+import type { ScaleConfig } from '@client/src/data/scales';
+
+interface QuizViewProps {
+  scale: ScaleConfig;
+  autoNext: boolean;
+  answers: number[];
+  onAnswersChange: (answers: number[]) => void;
+  onTimestampsChange: (timestamps: number[]) => void;
+  onComplete: (answers: number[], timestamps: number[]) => void;
+  onBackHome: () => void;
+}
+
+export const QuizView: React.FC<QuizViewProps> = ({
+  scale,
+  autoNext,
+  answers,
+  onAnswersChange,
+  onTimestampsChange,
+  onComplete,
+  onBackHome,
+}) => {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [selectedAnswer, setSelectedAnswer] = useState<number | null>(
+    answers[0] ?? null,
+  );
+  const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
+  const questionStartTimeRef = useRef<number>(Date.now());
+  const autoNextTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const totalQuestions = scale.total;
+  const progress = ((currentIndex + 1) / totalQuestions) * 100;
+  const isLastQuestion = currentIndex === totalQuestions - 1;
+
+  // 获取当前题目的选项列表
+  const getCurrentOptions = useCallback((): string[] => {
+    if (scale.optionType === 'item' && scale.items?.[currentIndex]) {
+      return scale.items[currentIndex].options.map((opt) => opt.desc);
+    }
+    if (scale.optionType === 'yesno') {
+      return scale.options; // ['否', '是']
+    }
+    return scale.options;
+  }, [scale, currentIndex]);
+
+  const options = getCurrentOptions();
+
+  // 当切换题目时，重置选中状态并记录开始时间
+  useEffect(() => {
+    setSelectedAnswer(answers[currentIndex] ?? null);
+    questionStartTimeRef.current = Date.now();
+  }, [currentIndex, answers]);
+
+  // 清理自动跳转定时器
+  useEffect(() => {
+    return () => {
+      if (autoNextTimerRef.current) {
+        clearTimeout(autoNextTimerRef.current);
+      }
+    };
+  }, []);
+
+  const recordAnswerTimestamp = useCallback(() => {
+    const now = Date.now();
+    setAnswerTimestamps((prev) => {
+      const newTimestamps = [...prev];
+      newTimestamps[currentIndex] = now;
+      return newTimestamps;
+    });
+  }, [currentIndex]);
+
+  const handleSelectOption = useCallback(
+    (index: number) => {
+      setSelectedAnswer(index);
+
+      // 记录答案
+      const newAnswers = [...answers];
+      newAnswers[currentIndex] = index;
+      onAnswersChange(newAnswers);
+
+      // 记录答题时间戳
+      recordAnswerTimestamp();
+
+      // 自动跳转
+      if (autoNext) {
+        if (autoNextTimerRef.current) {
+          clearTimeout(autoNextTimerRef.current);
+        }
+        autoNextTimerRef.current = setTimeout(() => {
+          if (isLastQuestion) {
+            // 最后一题自动提交
+            const finalTimestamps = [...answerTimestamps];
+            finalTimestamps[currentIndex] = Date.now();
+            onTimestampsChange(finalTimestamps);
+            onComplete(newAnswers, finalTimestamps);
+          } else {
+            goToNext();
+          }
+        }, 300);
+      }
+    },
+    [
+      autoNext,
+      currentIndex,
+      answers,
+      isLastQuestion,
+      answerTimestamps,
+      onAnswersChange,
+      recordAnswerTimestamp,
+      onComplete,
+      onTimestampsChange,
+    ],
+  );
+
+  const goToPrev = useCallback(() => {
+    if (currentIndex > 0) {
+      setCurrentIndex(currentIndex - 1);
+    }
+  }, [currentIndex]);
+
+  const goToNext = useCallback(() => {
+    if (currentIndex < totalQuestions - 1) {
+      setCurrentIndex(currentIndex + 1);
+    }
+  }, [currentIndex, totalQuestions]);
+
+  const handleSubmit = useCallback(() => {
+    // 检查是否全部答完
+    const unanswered = answers.filter(
+      (a) => a === undefined || a === null,
+    ).length;
+    if (unanswered > 0) {
+      // 跳到第一题未答的
+      const firstUnanswered = answers.findIndex(
+        (a) => a === undefined || a === null,
+      );
+      if (firstUnanswered !== -1) {
+        setCurrentIndex(firstUnanswered);
+      }
+      return;
+    }
+
+    // 确保时间戳完整
+    const finalTimestamps = [...answerTimestamps];
+    if (finalTimestamps[currentIndex] === undefined) {
+      finalTimestamps[currentIndex] = Date.now();
+    }
+    onTimestampsChange(finalTimestamps);
+    onComplete(answers, finalTimestamps);
+  }, [answers, answerTimestamps, currentIndex, onComplete, onTimestampsChange]);
+
+  const isAnswered = selectedAnswer !== null;
+
+  return (
+    <div className="space-y-6">
+      {/* 顶部进度栏 */}
+      <div className="rounded-lg bg-white p-4 shadow-sm sm:p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <span className="text-sm font-medium text-gray-700">
+            第 {currentIndex + 1} 题 / 共 {totalQuestions} 题
+          </span>
+          <span className="text-sm text-gray-500">
+            {Math.round(progress)}%
+          </span>
+        </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100">
+          <div
+            className="h-full rounded-full bg-[#2b6cb0] transition-all duration-300"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      </div>
+
+      {/* 题目卡片 */}
+      <div className="rounded-lg bg-white p-5 shadow-sm sm:p-8">
+        <h2 className="mb-6 text-base font-medium leading-relaxed text-gray-900 sm:text-lg">
+          <span className="mr-2 font-bold text-[#2b6cb0]">
+            {currentIndex + 1}.
+          </span>
+          {scale.questions[currentIndex]}
+        </h2>
+
+        {/* 选项列表 */}
+        <div className="space-y-3">
+          {options.map((option, index) => (
+            <button
+              key={index}
+              type="button"
+              onClick={() => handleSelectOption(index)}
+              className={`flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-all sm:text-base ${
+                selectedAnswer === index
+                  ? 'border-[#2b6cb0] bg-blue-50 text-[#2b6cb0]'
+                  : 'border-gray-200 bg-white text-gray-700 hover:border-[#2b6cb0]/50 hover:bg-gray-50'
+              }`}
+            >
+              <span
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-medium ${
+                  selectedAnswer === index
+                    ? 'border-[#2b6cb0] bg-[#2b6cb0] text-white'
+                    : 'border-gray-300 bg-white text-gray-500'
+                }`}
+              >
+                {String.fromCharCode(65 + index)}
+              </span>
+              <span className="flex-1">{option}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 底部按钮 */}
+      <div className="flex items-center justify-between gap-3">
+        <Button variant="outline" onClick={onBackHome} className="gap-1.5">
+          <Home className="h-4 w-4" />
+          <span className="hidden sm:inline">返回首页</span>
+        </Button>
+
+        <div className="flex gap-3">
+          {!autoNext && (
+            <>
+              <Button
+                variant="outline"
+                onClick={goToPrev}
+                disabled={currentIndex === 0}
+                className="gap-1"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                上一题
+              </Button>
+
+              {isLastQuestion ? (
+                <Button
+                  onClick={handleSubmit}
+                  disabled={!isAnswered}
+                  className="bg-[#2b6cb0] hover:bg-[#234e7c]"
+                >
+                  提交
+                  <Send className="h-4 w-4" />
+                </Button>
+              ) : (
+                <Button
+                  onClick={goToNext}
+                  disabled={!isAnswered}
+                  className="bg-[#2b6cb0] hover:bg-[#234e7c]"
+                >
+                  下一题
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              )}
+            </>
+          )}
+
+          {autoNext && isLastQuestion && (
+            <Button
+              onClick={handleSubmit}
+              disabled={!isAnswered}
+              className="bg-[#2b6cb0] hover:bg-[#234e7c]"
+            >
+              提交
+              <Send className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default QuizView;

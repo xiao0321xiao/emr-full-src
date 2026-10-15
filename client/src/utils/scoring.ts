@@ -1,0 +1,258 @@
+import type { ScaleConfig, ScoreLevel } from '@client/src/data/scales';
+
+export interface ScoringResult {
+  totalScore: number;
+  factorScores: Record<string, number>;
+  resultLevel: string;
+  resultDiagnosis: string;
+  resultSuggestion: string;
+  scl90Extra?: {
+    totalAvg: number;
+    positiveItems: number;
+    positiveSymptomAvg: number;
+  };
+}
+
+/**
+ * 通用计分函数
+ * @param scale 量表配置
+ * @param answers 答案数组（选项索引）
+ * @param gender 性别（EPQ 等量表需要）
+ * @returns 计分结果
+ */
+export function calculateScore(
+  scale: ScaleConfig,
+  answers: number[],
+  gender?: string,
+): ScoringResult {
+  // 1. 计算每题的得分（考虑反向计分、item 类型等）
+  const itemScores: number[] = computeItemScores(scale, answers);
+
+  // 2. 计算总分
+  let totalScore: number;
+  if (scale.specialReport === 'scl90') {
+    totalScore = itemScores.reduce((sum, s) => sum + s, 0);
+  } else if (scale.specialReport === 'epq') {
+    // EPQ 总分不用于等级判定，用各因子分
+    totalScore = itemScores.reduce((sum, s) => sum + s, 0);
+  } else if (scale.scoreRule.toStandard) {
+    // SDS/SAS 等有标准分转换
+    const raw = itemScores.reduce((sum, s) => sum + s, 0);
+    totalScore = applyToStandard(raw, scale.scoreRule.toStandard);
+  } else {
+    totalScore = itemScores.reduce((sum, s) => sum + s, 0);
+  }
+
+  // 3. 计算各维度分数
+  const factorScores: Record<string, number> = computeFactorScores(
+    scale,
+    itemScores,
+    gender,
+  );
+
+  // 4. SCL-90 额外指标
+  let scl90Extra: ScoringResult['scl90Extra'];
+  if (scale.specialReport === 'scl90') {
+    const positiveItems = itemScores.filter((s) => s >= 2).length;
+    const positiveSum = itemScores
+      .filter((s) => s >= 2)
+      .reduce((sum, s) => sum + s, 0);
+    scl90Extra = {
+      totalAvg: totalScore / 90,
+      positiveItems,
+      positiveSymptomAvg: positiveItems > 0 ? positiveSum / positiveItems : 0,
+    };
+  }
+
+  // 5. 等级判定
+  const level = findLevel(totalScore, scale.scoreRule.levels);
+
+  return {
+    totalScore,
+    factorScores,
+    resultLevel: level.level,
+    resultDiagnosis: level.diagnosis,
+    resultSuggestion: level.suggestion,
+    scl90Extra,
+  };
+}
+
+/**
+ * 计算每题得分
+ */
+function computeItemScores(scale: ScaleConfig, answers: number[]): number[] {
+  const itemScores: number[] = [];
+  const reverseSet = new Set(scale.reverse ?? []);
+
+  for (let i = 0; i < answers.length; i++) {
+    const answerIndex = answers[i];
+    let score: number;
+
+    if (scale.optionType === 'item' && scale.items?.[i]) {
+      // item 类型：每题独立选项和分值
+      const option = scale.items[i].options[answerIndex];
+      score = option?.score ?? 0;
+    } else if (scale.optionType === 'yesno') {
+      // yesno 类型：是=1分，否=0分
+      score = answerIndex === 1 ? 1 : 0;
+    } else if (typeof scale.optionType === 'number') {
+      // 标准 Likert 量表
+      // 判断是 0-based 还是 1-based 计分
+      // SCL-90(5选项) 是 0-4 分；SDS/SAS(4选项) 是 1-4 分
+      // 通过 reverse 数组和 maxScore 推断：
+      // - 如果有 toStandard，说明是 1-based（原始分需要转换）
+      // - SCL-90 是 0-based（cutOff 160，90题*0~4 = 0~360，符合）
+      // - BRMS/SAPS 等 5 选项量表如果是他评量表通常 0-4
+      // 简化规则：有 reverse 且 optionType=4 时是 1-based（SDS/SAS）
+      // SCL-90 optionType=5 是 0-based
+      // 更通用的判断：如果 maxScore > questions.length * optionType / 2，
+      // 且有 toStandard 或有 maxScore 约等于 total*optionType...
+      // 实际上：
+      // - 0-based: score = answerIndex
+      // - 1-based: score = answerIndex + 1
+      const isOneBased = isOneBasedScoring(scale);
+      score = isOneBased ? answerIndex + 1 : answerIndex;
+
+      // 反向计分
+      if (reverseSet.has(i)) {
+        const maxOptionScore = isOneBased
+          ? (scale.optionType as number)
+          : (scale.optionType as number) - 1;
+        score = maxOptionScore - score;
+      }
+    } else {
+      score = answerIndex;
+    }
+
+    itemScores.push(score);
+  }
+
+  return itemScores;
+}
+
+/**
+ * 判断是否为 1-based 计分
+ * - SDS/SAS 等 4 选项量表（有 reverse + toStandard/maxScore=100）是 1-based
+ * - SCL-90 等 5 选项量表是 0-based
+ * - 有 reverse 但没有 toStandard 的 4 选项量表：需要看具体量表
+ *
+ * 简化规则：
+ * - optionType=4 且有 reverse → 1-based（SDS/SAS/PHQ-9/GAD-7/EPDS 等）
+ * - optionType=5 且 reverse 为空 → 0-based
+ * - 其他情况按 0-based
+ *
+ * 但 PHQ-9/GAD-7/EPDS 是 4 选项 0-based（0-3分），没有 reverse
+ * HCL-32 是 2 选项（是/否），0/1 计分
+ */
+function isOneBasedScoring(scale: ScaleConfig): boolean {
+  // SDS/SAS 特征：optionType=4 + 有 reverse + 有 toStandard
+  if (
+    scale.optionType === 4 &&
+    scale.reverse &&
+    scale.reverse.length > 0 &&
+    scale.scoreRule.toStandard
+  ) {
+    return true;
+  }
+  // 默认 0-based
+  return false;
+}
+
+/**
+ * 计算各维度分数
+ */
+function computeFactorScores(
+  scale: ScaleConfig,
+  itemScores: number[],
+  gender?: string,
+): Record<string, number> {
+  const result: Record<string, number> = {};
+
+  if (!scale.factors && !scale.scoring) {
+    return result;
+  }
+
+  // EPQ 特殊计分
+  if (scale.scoring && scale.specialReport === 'epq') {
+    for (const [factorKey, factorScoring] of Object.entries(scale.scoring)) {
+      let score = 0;
+      // 正向题：答"是"(1) 得分
+      for (const idx of factorScoring.positive) {
+        if (itemScores[idx] === 1) score += 1;
+      }
+      // 反向题：答"否"(0) 得分
+      for (const idx of factorScoring.reverse) {
+        if (itemScores[idx] === 0) score += 1;
+      }
+
+      // 如果有常模，计算 T 分
+      if (scale.norms) {
+        const normKey = gender === '女' ? 'female' : 'male';
+        const norm = scale.norms[normKey]?.[factorKey];
+        if (norm) {
+          // T = 50 + 10 * (X - M) / SD
+          const tScore = 50 + (10 * (score - norm.m)) / norm.sd;
+          result[factorKey] = Math.round(tScore * 10) / 10;
+          continue;
+        }
+      }
+      result[factorKey] = score;
+    }
+    return result;
+  }
+
+  // 通用维度计分
+  if (scale.factors) {
+    for (const [factorName, factor] of Object.entries(scale.factors)) {
+      if (!factor.index) continue;
+      const factorItemScores = factor.index.map(
+        (idx: number) => itemScores[idx] ?? 0,
+      );
+      const sum = factorItemScores.reduce((s, v) => s + v, 0);
+
+      // 有 norm 字段的用均分（如 SCL-90 各因子）
+      if (factor.norm !== undefined && factor.count && factor.count > 0) {
+        result[factorName] = Math.round((sum / factor.count) * 100) / 100;
+      } else {
+        result[factorName] = sum;
+      }
+    }
+  }
+
+  return result;
+}
+
+/**
+ * 标准分转换
+ */
+function applyToStandard(raw: number, toStandard: string): number {
+  try {
+    // eslint-disable-next-line no-new-func
+    const fn = new Function(`return ${toStandard}`)();
+    if (typeof fn === 'function') {
+      return fn(raw);
+    }
+    return raw;
+  } catch {
+    return raw;
+  }
+}
+
+/**
+ * 根据总分查找等级
+ */
+function findLevel(totalScore: number, levels: ScoreLevel[]): ScoreLevel {
+  for (const level of levels) {
+    if (totalScore >= level.min && totalScore <= level.max) {
+      return level;
+    }
+  }
+  // 兜底：返回最后一个等级
+  return levels[levels.length - 1] ?? {
+    min: 0,
+    max: 0,
+    level: '',
+    diagnosis: '',
+    suggestion: '',
+  };
+}
