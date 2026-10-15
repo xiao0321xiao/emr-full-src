@@ -162,10 +162,19 @@ export interface UserLoginResponse {
   username: string;
 }
 
+export interface UpdateUserProfileRequest {
+  realName?: string;
+  gender?: string;
+  age?: string;
+}
+
 export interface UserProfileResponse {
   userId: string;
   username: string;
-  phone: string;
+  phone: string | null;
+  realName: string;
+  gender: string;
+  age: string;
 }
 
 export interface UserAssessmentsResponse {

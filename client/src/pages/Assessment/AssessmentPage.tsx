@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from '@client/src/components/ui/dialog';
 import { scales } from '@client/src/data/scales';
-import { createAssessment, getPublicSettings } from '@client/src/api/index';
+import { createAssessment, getPublicSettings, getUserProfile } from '@client/src/api/index';
 import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
 import { InfoForm, type UserInfo, type PublicSettings } from './InfoForm';
@@ -43,6 +43,41 @@ export const AssessmentPage: React.FC = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [settings, setSettings] = useState<PublicSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(true);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+
+  // 加载用户资料（登录用户自动填充）
+  useEffect(() => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('user_token') : null;
+    if (!token) {
+      setProfileLoaded(true);
+      return;
+    }
+
+    let cancelled = false;
+    getUserProfile()
+      .then((profile) => {
+        if (cancelled) return;
+        setUserInfo((prev) => ({
+          ...prev,
+          userName: profile.realName || profile.username,
+          gender: profile.gender || prev.gender,
+          age: profile.age || prev.age,
+          isAnonymous: false,
+        }));
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        logger.error('加载用户资料失败', err);
+        // 失败不阻塞测评流程，使用默认值
+      })
+      .finally(() => {
+        if (!cancelled) setProfileLoaded(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 加载全局设置
   useEffect(() => {

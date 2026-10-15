@@ -17,6 +17,7 @@ import type {
   UserLoginRequest,
   UserLoginResponse,
   UserProfileResponse,
+  UpdateUserProfileRequest,
   UserAssessmentsResponse,
   ReliabilityResult,
 } from '@shared/api.interface';
@@ -153,7 +154,50 @@ export class UsersService {
     return {
       userId: user.id,
       username: user.username,
-      phone: user.phone,
+      phone: user.phone ?? null,
+      realName: user.realName ?? '',
+      gender: user.gender ?? '',
+      age: user.age ?? '',
+    };
+  }
+
+  async updateProfile(
+    userId: string,
+    dto: UpdateUserProfileRequest,
+  ): Promise<UserProfileResponse> {
+    const patch: Partial<typeof appUsers.$inferInsert> = {};
+    if (dto.realName !== undefined) patch.realName = dto.realName;
+    if (dto.gender !== undefined) patch.gender = dto.gender;
+    if (dto.age !== undefined) patch.age = dto.age;
+
+    if (Object.keys(patch).length === 0) {
+      return this.getProfile(userId);
+    }
+
+    const [updated] = await this.db
+      .update(appUsers)
+      .set(patch)
+      .where(eq(appUsers.id, userId))
+      .returning({
+        id: appUsers.id,
+        username: appUsers.username,
+        phone: appUsers.phone,
+        realName: appUsers.realName,
+        gender: appUsers.gender,
+        age: appUsers.age,
+      });
+
+    if (!updated) {
+      throw new NotFoundException('用户不存在');
+    }
+
+    return {
+      userId: updated.id,
+      username: updated.username,
+      phone: updated.phone ?? null,
+      realName: updated.realName ?? '',
+      gender: updated.gender ?? '',
+      age: updated.age ?? '',
     };
   }
 

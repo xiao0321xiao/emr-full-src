@@ -88,6 +88,8 @@ export const scales: Record<string, ScaleConfig> = {
   scl90: {
     key: 'scl90',
     name: '90项症状清单（SCL-90）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    briefIntro: '国际通用心理健康综合筛查工具，十个维度评估心理症状',
     category: 'health',
     total: 90,
     optionType: 5,
@@ -273,6 +275,8 @@ export const scales: Record<string, ScaleConfig> = {
   sds: {
     key: 'sds',
     name: '抑郁自评量表（SDS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7n5cmdo_ve_miaoda',
+    briefIntro: '自评抑郁症状严重程度，快速筛查抑郁风险水平',
     category: 'health',
     total: 20,
     optionType: 4,
@@ -345,6 +349,8 @@ export const scales: Record<string, ScaleConfig> = {
   sas: {
     key: 'sas',
     name: '焦虑自评量表（SAS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbicv4bg_ve_miaoda',
+    briefIntro: '自评焦虑症状严重程度，快速评估焦虑情绪水平',
     category: 'health',
     total: 20,
     optionType: 4,
@@ -417,6 +423,8 @@ export const scales: Record<string, ScaleConfig> = {
   brms: {
     key: 'brms',
     name: 'Bech-Rafaelsen 躁狂量表（BRMS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbo4tcca_ve_miaoda',
+    briefIntro: '评估躁狂发作严重程度，用于躁狂症状专业评定',
     category: 'health',
     total: 11,
     optionType: 5,
@@ -487,6 +495,8 @@ export const scales: Record<string, ScaleConfig> = {
   saps: {
     key: 'saps',
     name: '阳性症状量表（SAPS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cat6vado_ve_miaoda',
+    briefIntro: '评估精神病性阳性症状，用于精神症状筛查评估',
     category: 'health',
     total: 20,
     optionType: 6,
@@ -575,6 +585,8 @@ export const scales: Record<string, ScaleConfig> = {
   adl: {
     key: 'adl',
     name: '日常生活能力评定量表（ADL，巴氏指数）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7plemeg_ve_miaoda',
+    briefIntro: '评估基本日常生活自理能力，巴氏指数量表',
     category: 'health',
     total: 10,
     optionType: 'item',
@@ -730,6 +742,8 @@ export const scales: Record<string, ScaleConfig> = {
   tess: {
     key: 'tess',
     name: '药物副作用量表（TESS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbgijsfg_ve_miaoda',
+    briefIntro: '评估精神类药物不良反应，监测用药副作用情况',
     category: 'health',
     total: 34,
     optionType: 5,
@@ -849,6 +863,8 @@ export const scales: Record<string, ScaleConfig> = {
   hrsd: {
     key: 'hrsd',
     name: '汉密尔顿抑郁量表（HAMD）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cadql2aq_ve_miaoda',
+    briefIntro: '临床常用抑郁严重程度他评工具，专业评估抑郁',
     category: 'health',
     total: 24,
     optionType: 'item',
@@ -1202,6 +1218,8 @@ export const scales: Record<string, ScaleConfig> = {
   hama: {
     key: 'hama',
     name: '汉密尔顿焦虑量表（HAMA）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2caeztueg_ve_miaoda',
+    briefIntro: '临床常用焦虑严重程度他评工具，专业评估焦虑',
     category: 'health',
     total: 14,
     optionType: 5,
@@ -1281,6 +1299,8 @@ export const scales: Record<string, ScaleConfig> = {
   mdq: {
     key: 'mdq',
     name: '双相情感障碍筛查量表（MDQ）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b6xitgdi_ve_miaoda',
+    briefIntro: '双相情感障碍快速筛查，评估双相障碍风险',
     category: 'health',
     total: 14,
     optionType: 2,
@@ -1353,6 +1373,8 @@ export const scales: Record<string, ScaleConfig> = {
   ssi: {
     key: 'ssi',
     name: '自杀风险评估量表（SSI）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7i2rucg_ve_miaoda',
+    briefIntro: '评估自杀意念强度与风险等级，自杀风险预警',
     category: 'health',
     total: 15,
     optionType: 5,
@@ -1443,6 +1465,8 @@ export const scales: Record<string, ScaleConfig> = {
   epq: {
     key: 'epq',
     name: '艾森克人格测验（EPQ）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7qvesdi_ve_miaoda',
+    briefIntro: '从内外向神经质等四个维度评估人格特质',
     category: 'personality',
     total: 88,
     optionType: 'yesno',
@@ -1606,6 +1630,8 @@ export const scales: Record<string, ScaleConfig> = {
   kinsey: {
     key: 'kinsey',
     name: '性取向自评量表（金赛量表）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2canhjckq_ve_miaoda',
+    briefIntro: '评估性取向连续分布，金赛性学经典量表',
     category: 'sexual',
     total: 7,
     optionType: 7,
@@ -1727,6 +1753,8 @@ export const scales: Record<string, ScaleConfig> = {
   pcl5: {
     key: 'pcl5',
     name: '创伤后应激障碍检查表（PCL-5）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2capbqiba_ve_miaoda',
+    briefIntro: '评估PTSD症状严重程度，创伤后应激筛查工具',
     category: 'health',
     total: 20,
     optionType: 5,
@@ -1827,6 +1855,8 @@ export const scales: Record<string, ScaleConfig> = {
   mssmhs: {
     key: 'mssmhs',
     name: '中国中学生心理健康量表（MSSMHS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7kcyaii_ve_miaoda',
+    briefIntro: '专为中学生设计的心理健康综合评估工具',
     category: 'health',
     total: 60,
     optionType: 5,
@@ -1989,6 +2019,8 @@ export const scales: Record<string, ScaleConfig> = {
   iq: {
     key: 'iq',
     name: '综合智商测试（IQ）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2ca47bmhg_ve_miaoda',
+    briefIntro: '综合评估逻辑推理数学运算等认知能力',
     category: 'ability',
     total: 30,
     optionType: 'item',
@@ -2384,6 +2416,8 @@ export const scales: Record<string, ScaleConfig> = {
   phq9: {
     key: 'phq9',
     name: '患者健康问卷（PHQ-9）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2ca6v3adi_ve_miaoda',
+    briefIntro: '国际通用抑郁快速筛查工具，九项症状评估',
     category: 'health',
     total: 9,
     optionType: 4,
@@ -2453,6 +2487,8 @@ export const scales: Record<string, ScaleConfig> = {
   gad7: {
     key: 'gad7',
     name: '广泛性焦虑量表（GAD-7）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7dkgkgq_ve_miaoda',
+    briefIntro: '快速筛查广泛性焦虑症状，七项评估工具',
     category: 'health',
     total: 7,
     optionType: 4,
@@ -2512,6 +2548,8 @@ export const scales: Record<string, ScaleConfig> = {
   epds: {
     key: 'epds',
     name: '爱丁堡产后抑郁量表（EPDS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b6xwmgco_ve_miaoda',
+    briefIntro: '专为产后女性设计的抑郁情绪筛查工具',
     category: 'health',
     total: 10,
     optionType: 4,
@@ -2571,6 +2609,8 @@ export const scales: Record<string, ScaleConfig> = {
   hcl32: {
     key: 'hcl32',
     name: '轻躁狂症状自评量表（HCL-32）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b72nugai_ve_miaoda',
+    briefIntro: '筛查轻躁狂症状，识别双相情感障碍风险',
     category: 'health',
     total: 32,
     optionType: 2,
@@ -2645,6 +2685,8 @@ export const scales: Record<string, ScaleConfig> = {
   bdi2: {
     key: 'bdi2',
     name: '贝克抑郁自评量表第二版（BDI-II）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7rh4egq_ve_miaoda',
+    briefIntro: '贝克抑郁量表第二版，评估抑郁症状严重程度',
     category: 'health',
     total: 21,
     optionType: 4,
@@ -2721,6 +2763,8 @@ export const scales: Record<string, ScaleConfig> = {
   bai: {
     key: 'bai',
     name: '贝克焦虑自评量表（BAI）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7jelkho_ve_miaoda',
+    briefIntro: '贝克焦虑量表，评估焦虑症状严重程度',
     category: 'health',
     total: 21,
     optionType: 4,
@@ -2797,6 +2841,8 @@ export const scales: Record<string, ScaleConfig> = {
   psqi: {
     key: 'psqi',
     name: '匹兹堡睡眠质量指数（PSQI）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbfbrmio_ve_miaoda',
+    briefIntro: '评估睡眠质量与睡眠障碍，匹兹堡睡眠指数',
     category: 'health',
     total: 19,
     optionType: 4,
@@ -2877,6 +2923,8 @@ export const scales: Record<string, ScaleConfig> = {
   cesd: {
     key: 'cesd',
     name: '流调中心抑郁量表（CES-D）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7oyjeio_ve_miaoda',
+    briefIntro: '流行病学调查用抑郁症状筛查量表',
     category: 'health',
     total: 20,
     optionType: 4,
@@ -2955,6 +3003,8 @@ export const scales: Record<string, ScaleConfig> = {
   ybocs: {
     key: 'ybocs',
     name: '耶鲁-布朗强迫量表（Y-BOCS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7kockdi_ve_miaoda',
+    briefIntro: '评估强迫症状严重程度，耶鲁布朗强迫量表',
     category: 'health',
     total: 10,
     optionType: 5,
@@ -3028,6 +3078,8 @@ export const scales: Record<string, ScaleConfig> = {
   mbti: {
     key: 'mbti',
     name: 'MBTI性格类型测试（精简版）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7eg6cbo_ve_miaoda',
+    briefIntro: 'MBTI十六型人格测试，探索性格类型偏好',
     category: 'personality',
     total: 32,
     optionType: 2,
@@ -3092,6 +3144,8 @@ export const scales: Record<string, ScaleConfig> = {
   bigfive: {
     key: 'bigfive',
     name: '大五人格测试（精简版）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b73cpycg_ve_miaoda',
+    briefIntro: '大五人格特质测评，五大维度评估性格',
     category: 'personality',
     total: 40,
     optionType: 5,
@@ -3166,6 +3220,8 @@ export const scales: Record<string, ScaleConfig> = {
   disc: {
     key: 'disc',
     name: 'DISC性格测试',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cabpuqdi_ve_miaoda',
+    briefIntro: 'DISC行为风格测评，支配影响稳健谨慎四型',
     category: 'personality',
     total: 28,
     optionType: 4,
@@ -3226,6 +3282,8 @@ export const scales: Record<string, ScaleConfig> = {
   enneagram: {
     key: 'enneagram',
     name: '九型人格测试（精简版）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7xbgwkg_ve_miaoda',
+    briefIntro: '九型人格测试，探索九种性格类型特征',
     category: 'personality',
     total: 36,
     optionType: 5,
@@ -3299,6 +3357,8 @@ export const scales: Record<string, ScaleConfig> = {
   raven: {
     key: 'raven',
     name: '瑞文推理能力测试（精简版）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbjgdsbq_ve_miaoda',
+    briefIntro: '瑞文图形推理测试，评估非文字智力水平',
     category: 'ability',
     total: 30,
     optionType: 'item',
@@ -3412,6 +3472,8 @@ export const scales: Record<string, ScaleConfig> = {
   attention: {
     key: 'attention',
     name: '注意力测试（数字广度）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cawogmio_ve_miaoda',
+    briefIntro: '数字广度注意力测试，评估专注与短时记忆',
     category: 'ability',
     total: 15,
     optionType: 5,
@@ -3484,6 +3546,8 @@ export const scales: Record<string, ScaleConfig> = {
   eq: {
     key: 'eq',
     name: '情绪智力测试（EQ）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbmon4ey_ve_miaoda',
+    briefIntro: '情绪智力情商测评，评估情绪感知管理能力',
     category: 'ability',
     total: 30,
     optionType: 5,
@@ -3572,6 +3636,8 @@ export const scales: Record<string, ScaleConfig> = {
   memory: {
     key: 'memory',
     name: '记忆力测试',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b772dacg_ve_miaoda',
+    briefIntro: '评估记忆能力水平，测试短时与工作记忆',
     category: 'ability',
     total: 20,
     optionType: 5,
@@ -3652,6 +3718,8 @@ export const scales: Record<string, ScaleConfig> = {
   relationship: {
     key: 'relationship',
     name: '恋爱关系满意度测试',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cafdtuco_ve_miaoda',
+    briefIntro: '评估恋爱关系满意度，了解亲密关系质量',
     category: 'marriage',
     total: 20,
     optionType: 5,
@@ -3730,6 +3798,8 @@ export const scales: Record<string, ScaleConfig> = {
   marriagequality: {
     key: 'marriagequality',
     name: '婚姻质量问卷（精简版）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbr54yhi_ve_miaoda',
+    briefIntro: '评估婚姻关系质量与满意度，婚姻调适问卷',
     category: 'marriage',
     total: 24,
     optionType: 5,
@@ -3815,6 +3885,8 @@ export const scales: Record<string, ScaleConfig> = {
   attachment: {
     key: 'attachment',
     name: '成人依恋风格测试',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7oiascg_ve_miaoda',
+    briefIntro: '探索成人依恋风格，了解亲密关系模式',
     category: 'marriage',
     total: 30,
     optionType: 5,
@@ -3876,6 +3948,8 @@ export const scales: Record<string, ScaleConfig> = {
   lovetriangle: {
     key: 'lovetriangle',
     name: '爱情三角形量表',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2can6g6bg_ve_miaoda',
+    briefIntro: '基于斯滕伯格爱情三角理论的爱情成分评估',
     category: 'marriage',
     total: 27,
     optionType: 5,
@@ -3960,6 +4034,8 @@ export const scales: Record<string, ScaleConfig> = {
   ias: {
     key: 'ias',
     name: '社交焦虑量表（IAS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbplwmdq_ve_miaoda',
+    briefIntro: '评估社交焦虑程度，人际交往敏感度测试',
     category: 'interpersonal',
     total: 15,
     optionType: 5,
@@ -4031,6 +4107,8 @@ export const scales: Record<string, ScaleConfig> = {
   ucla: {
     key: 'ucla',
     name: 'UCLA孤独感量表',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbr54wri_ve_miaoda',
+    briefIntro: 'UCLA孤独感量表，评估主观孤独感程度',
     category: 'interpersonal',
     total: 20,
     optionType: 4,
@@ -4108,6 +4186,8 @@ export const scales: Record<string, ScaleConfig> = {
   its: {
     key: 'its',
     name: '人际信任量表（ITS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7oiamkg_ve_miaoda',
+    briefIntro: '评估人际信任程度，测量对他人的信任水平',
     category: 'interpersonal',
     total: 25,
     optionType: 5,
@@ -4190,6 +4270,8 @@ export const scales: Record<string, ScaleConfig> = {
   shyness: {
     key: 'shyness',
     name: '羞怯量表',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2caie6wda_ve_miaoda',
+    briefIntro: '评估社交羞怯程度，了解害羞性格特质',
     category: 'interpersonal',
     total: 18,
     optionType: 5,
@@ -4266,6 +4348,8 @@ export const scales: Record<string, ScaleConfig> = {
   sexualsatisfaction: {
     key: 'sexualsatisfaction',
     name: '性满意度量表',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7sbrkco_ve_miaoda',
+    briefIntro: '评估性生活满意度，了解两性亲密关系质量',
     category: 'sexual',
     total: 15,
     optionType: 5,
@@ -4340,6 +4424,8 @@ export const scales: Record<string, ScaleConfig> = {
   bsri: {
     key: 'bsri',
     name: '性别角色量表（BSRI）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7sdemhg_ve_miaoda',
+    briefIntro: '贝姆性别角色量表，评估双性化性别角色特质',
     category: 'sexual',
     total: 30,
     optionType: 5,
@@ -4400,6 +4486,8 @@ export const scales: Record<string, ScaleConfig> = {
   sexualattitude: {
     key: 'sexualattitude',
     name: '性态度量表',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2caie6wca_ve_miaoda',
+    briefIntro: '评估性观念开放程度，了解性认知与态度',
     category: 'sexual',
     total: 20,
     optionType: 5,
@@ -4452,6 +4540,8 @@ export const scales: Record<string, ScaleConfig> = {
   mbi: {
     key: 'mbi',
     name: '职业倦怠量表（MBI精简版）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7sbrkdo_ve_miaoda',
+    briefIntro: 'MBI职业倦怠量表，评估工作耗竭与职业倦怠',
     category: 'career',
     total: 22,
     optionType: 5,
@@ -4531,6 +4621,8 @@ export const scales: Record<string, ScaleConfig> = {
   workstress: {
     key: 'workstress',
     name: '工作压力量表',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbnhy4ji_ve_miaoda',
+    briefIntro: '评估职场压力程度，识别工作压力源',
     category: 'career',
     total: 20,
     optionType: 5,
@@ -4611,6 +4703,8 @@ export const scales: Record<string, ScaleConfig> = {
   holland: {
     key: 'holland',
     name: '霍兰德职业兴趣测试（精简版）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbgaykky_ve_miaoda',
+    briefIntro: '霍兰德职业兴趣测评，探索六种职业倾向',
     category: 'career',
     total: 36,
     optionType: 5,
@@ -4681,6 +4775,8 @@ export const scales: Record<string, ScaleConfig> = {
   jobsatisfaction: {
     key: 'jobsatisfaction',
     name: '工作满意度量表',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7px2oci_ve_miaoda',
+    briefIntro: '评估工作满意度，了解职场幸福与职业认同',
     category: 'career',
     total: 20,
     optionType: 5,
@@ -4760,6 +4856,8 @@ export const scales: Record<string, ScaleConfig> = {
   parentchild: {
     key: 'parentchild',
     name: '亲子关系测试',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cabemwaq_ve_miaoda',
+    briefIntro: '评估亲子关系质量，了解家庭亲子互动模式',
     category: 'parenting',
     total: 20,
     optionType: 5,
@@ -4839,6 +4937,8 @@ export const scales: Record<string, ScaleConfig> = {
   parentingstyle: {
     key: 'parentingstyle',
     name: '教养方式量表',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cblcsoay_ve_miaoda',
+    briefIntro: '评估父母教养风格，了解家庭教育方式类型',
     category: 'parenting',
     total: 24,
     optionType: 5,
@@ -4895,6 +4995,8 @@ export const scales: Record<string, ScaleConfig> = {
   cbcl: {
     key: 'cbcl',
     name: '儿童行为量表（CBCL精简版）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2caysbako_ve_miaoda',
+    briefIntro: 'CBCL儿童行为量表，评估儿童心理行为问题',
     category: 'parenting',
     total: 30,
     optionType: 3,
@@ -4982,6 +5084,8 @@ export const scales: Record<string, ScaleConfig> = {
   fad: {
     key: 'fad',
     name: '家庭功能评定量表（FAD精简版）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cagfyweo_ve_miaoda',
+    briefIntro: 'FAD家庭功能评定，评估家庭系统功能状态',
     category: 'parenting',
     total: 20,
     optionType: 4,
@@ -5062,6 +5166,8 @@ export const scales: Record<string, ScaleConfig> = {
   asrs: {
     key: 'asrs',
     name: '成人ADHD自评量表（ASRS-v1.1）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b62wywdy_ve_miaoda',
+    briefIntro: '成人注意力缺陷多动障碍自评筛查量表',
     category: 'health',
     total: 18,
     optionType: 5,
@@ -5135,6 +5241,8 @@ export const scales: Record<string, ScaleConfig> = {
   ctq: {
     key: 'ctq',
     name: '童年创伤问卷（CTQ-SF）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7krl2kg_ve_miaoda',
+    briefIntro: '童年期创伤经历评估，了解童年创伤心理影响',
     category: 'health',
     total: 28,
     optionType: 5,
@@ -5214,6 +5322,8 @@ export const scales: Record<string, ScaleConfig> = {
   ssrs: {
     key: 'ssrs',
     name: '社会支持评定量表（SSRS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7mp4ygi_ve_miaoda',
+    briefIntro: '评估社会支持程度，了解社会支持网络资源',
     category: 'health',
     total: 10,
     optionType: 4,
@@ -5272,6 +5382,8 @@ export const scales: Record<string, ScaleConfig> = {
   lsr: {
     key: 'lsr',
     name: '生活满意度量表（SWLS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2caqojugi_ve_miaoda',
+    briefIntro: '生活满意度评定量表，评估生活质量与幸福感',
     category: 'health',
     total: 5,
     optionType: 7,
@@ -5328,6 +5440,8 @@ export const scales: Record<string, ScaleConfig> = {
   pss: {
     key: 'pss',
     name: '知觉压力量表（PSS-14）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbqku4dq_ve_miaoda',
+    briefIntro: '评估知觉压力程度，了解心理压力感知水平',
     category: 'health',
     total: 14,
     optionType: 5,
@@ -5390,6 +5504,8 @@ export const scales: Record<string, ScaleConfig> = {
   dass21: {
     key: 'dass21',
     name: '抑郁焦虑压力量表（DASS-21）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7hfhmai_ve_miaoda',
+    briefIntro: 'DASS-21三维度情绪评估，抑郁焦虑压力同测',
     category: 'health',
     total: 21,
     optionType: 4,
@@ -5467,6 +5583,8 @@ export const scales: Record<string, ScaleConfig> = {
   gwb: {
     key: 'gwb',
     name: '总体幸福感量表（GWB）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cacp2cgg_ve_miaoda',
+    briefIntro: '总体幸福感量表，评估心理健康与幸福指数',
     category: 'health',
     total: 25,
     optionType: 5,
@@ -5544,6 +5662,8 @@ export const scales: Record<string, ScaleConfig> = {
   maacl: {
     key: 'maacl',
     name: '多项情感形容词检核表（MAACL）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7y3uecg_ve_miaoda',
+    briefIntro: '情绪状态快速评估，多项情感形容词检核',
     category: 'health',
     total: 30,
     optionType: 'yesno',
@@ -5632,6 +5752,8 @@ export const scales: Record<string, ScaleConfig> = {
   stai: {
     key: 'stai',
     name: '状态-特质焦虑问卷（STAI）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7z356eo_ve_miaoda',
+    briefIntro: '状态与特质焦虑双维度评估，区分临时与稳定焦虑',
     category: 'health',
     total: 40,
     optionType: 4,
@@ -5720,6 +5842,8 @@ export const scales: Record<string, ScaleConfig> = {
   pf16: {
     key: 'pf16',
     name: '卡特尔16种人格因素测验（16PF简化版）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7qvlifq_ve_miaoda',
+    briefIntro: '卡特尔16PF人格测验，十六种人格因素全面评估',
     category: 'personality',
     total: 32,
     optionType: 3,
@@ -5797,6 +5921,8 @@ export const scales: Record<string, ScaleConfig> = {
   temperament: {
     key: 'temperament',
     name: '气质类型测试',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cac3r2ao_ve_miaoda',
+    briefIntro: '四种气质类型测试，多血质胆汁质粘液质抑郁质',
     category: 'personality',
     total: 60,
     optionType: 5,
@@ -5889,6 +6015,8 @@ export const scales: Record<string, ScaleConfig> = {
   typea: {
     key: 'typea',
     name: 'A型行为类型问卷',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7z354do_ve_miaoda',
+    briefIntro: 'A型行为模式评估，时间紧迫感与竞争性测试',
     category: 'personality',
     total: 60,
     optionType: 'yesno',
@@ -6013,6 +6141,8 @@ export const scales: Record<string, ScaleConfig> = {
   dsq: {
     key: 'dsq',
     name: '防御方式问卷（DSQ简化版）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b754ocnq_ve_miaoda',
+    briefIntro: '心理防御机制评估，了解防御策略与心理适应',
     category: 'personality',
     total: 24,
     optionType: 9,
@@ -6070,6 +6200,8 @@ export const scales: Record<string, ScaleConfig> = {
   creativity: {
     key: 'creativity',
     name: '创造力测试',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7qvlieq_ve_miaoda',
+    briefIntro: '创造力测评，评估创新思维与发散思维能力',
     category: 'ability',
     total: 20,
     optionType: 'yesno',
@@ -6139,6 +6271,8 @@ export const scales: Record<string, ScaleConfig> = {
   learningstyle: {
     key: 'learningstyle',
     name: '学习风格测试（VARK）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cac3r2bo_ve_miaoda',
+    briefIntro: 'VARK学习风格测试，发现你的学习偏好类型',
     category: 'ability',
     total: 20,
     optionType: 4,
@@ -6191,6 +6325,8 @@ export const scales: Record<string, ScaleConfig> = {
   logicalreasoning: {
     key: 'logicalreasoning',
     name: '逻辑推理能力测试',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbqxsybq_ve_miaoda',
+    briefIntro: '逻辑思维能力测试，评估演绎推理与逻辑分析',
     category: 'ability',
     total: 15,
     optionType: 'item',
@@ -6266,6 +6402,8 @@ export const scales: Record<string, ScaleConfig> = {
   mat: {
     key: 'mat',
     name: '婚姻调适测验（MAT）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbo6fqjq_ve_miaoda',
+    briefIntro: '婚姻调适测验，评估婚姻关系协调与适应程度',
     category: 'marriage',
     total: 15,
     optionType: 'yesno',
@@ -6330,6 +6468,8 @@ export const scales: Record<string, ScaleConfig> = {
   ecr: {
     key: 'ecr',
     name: '亲密关系经历量表（ECR）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cadiwccg_ve_miaoda',
+    briefIntro: '成人依恋风格评估，亲密关系经历与依恋模式',
     category: 'marriage',
     total: 36,
     optionType: 7,
@@ -6396,6 +6536,8 @@ export const scales: Record<string, ScaleConfig> = {
   las: {
     key: 'las',
     name: '爱情态度量表（LAS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7ljo2gq_ve_miaoda',
+    briefIntro: '爱情态度量表，评估你的爱情观与恋爱态度',
     category: 'marriage',
     total: 24,
     optionType: 5,
@@ -6454,6 +6596,8 @@ export const scales: Record<string, ScaleConfig> = {
   iss: {
     key: 'iss',
     name: '人际敏感量表（ISS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b6364sdg_ve_miaoda',
+    briefIntro: '人际敏感程度评估，了解人际交往敏感特质',
     category: 'interpersonal',
     total: 20,
     optionType: 5,
@@ -6530,6 +6674,8 @@ export const scales: Record<string, ScaleConfig> = {
   sad: {
     key: 'sad',
     name: '社交回避与苦恼量表（SAD）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cadmcqgq_ve_miaoda',
+    briefIntro: '社交回避与苦恼量表，评估社交焦虑与回避行为',
     category: 'interpersonal',
     total: 28,
     optionType: 'yesno',
@@ -6613,6 +6759,8 @@ export const scales: Record<string, ScaleConfig> = {
   ics: {
     key: 'ics',
     name: '包容-控制-情感量表（ICS）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7jbcapo_ve_miaoda',
+    briefIntro: '亲密关系动力三维评估，包容控制与情感',
     category: 'interpersonal',
     total: 18,
     optionType: 6,
@@ -6663,6 +6811,8 @@ export const scales: Record<string, ScaleConfig> = {
   fsfi: {
     key: 'fsfi',
     name: '女性性功能指数（FSFI）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b72nwmhi_ve_miaoda',
+    briefIntro: '女性性功能指数评估，女性性健康多维度测量',
     category: 'sexual',
     total: 19,
     optionType: 6,
@@ -6734,6 +6884,8 @@ export const scales: Record<string, ScaleConfig> = {
   malesexualconfidence: {
     key: 'malesexualconfidence',
     name: '男性性自信量表',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbrhwafa_ve_miaoda',
+    briefIntro: '男性性自信程度评估，了解性心理自信水平',
     category: 'sexual',
     total: 15,
     optionType: 5,
@@ -6797,6 +6949,8 @@ export const scales: Record<string, ScaleConfig> = {
   turnoverintention: {
     key: 'turnoverintention',
     name: '离职倾向量表',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cadvlmfq_ve_miaoda',
+    briefIntro: '离职意愿程度评估，预测员工离职风险倾向',
     category: 'career',
     total: 6,
     optionType: 5,
@@ -6854,6 +7008,8 @@ export const scales: Record<string, ScaleConfig> = {
   organizationalcommitment: {
     key: 'organizationalcommitment',
     name: '职业承诺量表',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbrhwaga_ve_miaoda',
+    briefIntro: '组织承诺与职业忠诚度评估，员工归属感测量',
     category: 'career',
     total: 18,
     optionType: 5,
@@ -6903,6 +7059,8 @@ export const scales: Record<string, ScaleConfig> = {
   pcq24: {
     key: 'pcq24',
     name: '心理资本量表（PCQ-24）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cadvlmgq_ve_miaoda',
+    briefIntro: '积极心理资本评估，自我效能希望韧性乐观',
     category: 'career',
     total: 24,
     optionType: 6,
@@ -6976,6 +7134,8 @@ export const scales: Record<string, ScaleConfig> = {
   ippa: {
     key: 'ippa',
     name: '亲子依恋量表（IPPA）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbp52ybg_ve_miaoda',
+    briefIntro: '青少年亲子与同伴依恋评估，IPPA依恋量表',
     category: 'parenting',
     total: 28,
     optionType: 5,
@@ -7053,6 +7213,8 @@ export const scales: Record<string, ScaleConfig> = {
   sei: {
     key: 'sei',
     name: '儿童自尊量表（SEI）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2b7rkecbi_ve_miaoda',
+    briefIntro: '儿童自尊水平评估，自我价值感与自我接纳',
     category: 'parenting',
     total: 20,
     optionType: 'yesno',
@@ -7117,6 +7279,8 @@ export const scales: Record<string, ScaleConfig> = {
   fes: {
     key: 'fes',
     name: '家庭环境量表（FES简化版）',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cadu7ggi_ve_miaoda',
+    briefIntro: '家庭环境氛围评估，家庭关系环境多维度测量',
     category: 'parenting',
     total: 30,
     optionType: 'yesno',

@@ -12,9 +12,11 @@ import type {
   UserLoginRequest,
   UserLoginResponse,
   UserProfileResponse,
+  UpdateUserProfileRequest,
   UserAssessmentsResponse,
   PublicSettingsResponse,
   AdminUpdateSettingsRequest,
+  AdminSettingsResponse,
 } from '@shared/api.interface';
 
 export async function createAssessment(
@@ -174,6 +176,24 @@ export async function getUserProfile(): Promise<UserProfileResponse> {
   }
 }
 
+export async function updateUserProfile(
+  data: UpdateUserProfileRequest
+): Promise<UserProfileResponse> {
+  try {
+    const token = localStorage.getItem('user_token');
+    const response = await axiosForBackend({
+      url: '/api/users/profile',
+      method: 'PUT',
+      data,
+      headers: token ? { 'X-App-User-Token': token } : undefined,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('更新用户资料失败', error);
+    throw error;
+  }
+}
+
 export async function getUserAssessments(
   page: number,
   pageSize: number
@@ -228,7 +248,7 @@ export async function adminGetSettings(): Promise<PublicSettingsResponse> {
 
 export async function adminUpdateSettings(
   data: AdminUpdateSettingsRequest
-): Promise<{ success: boolean }> {
+): Promise<AdminSettingsResponse> {
   try {
     const token = localStorage.getItem('admin_token');
     const response = await axiosForBackend({

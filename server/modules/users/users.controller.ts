@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Get,
+  Put,
   Body,
   Req,
   Query,
@@ -15,6 +16,7 @@ import type {
   UserLoginRequest,
   UserLoginResponse,
   UserProfileResponse,
+  UpdateUserProfileRequest,
   UserAssessmentsResponse,
 } from '@shared/api.interface';
 
@@ -36,6 +38,15 @@ export class UsersController {
   async me(@Req() req: Request): Promise<UserProfileResponse> {
     const userId = await this.validateToken(req);
     return this.usersService.getProfile(userId);
+  }
+
+  @Put('profile')
+  async updateProfile(
+    @Req() req: Request,
+    @Body() dto: UpdateUserProfileRequest,
+  ): Promise<UserProfileResponse> {
+    const userId = await this.validateToken(req);
+    return this.usersService.updateProfile(userId, dto);
   }
 
   @Get('assessments')

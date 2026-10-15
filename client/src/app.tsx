@@ -12,6 +12,7 @@ import AdminReportPage from './pages/Admin/AdminReportPage';
 import AdminSettingsPage from './pages/Admin/AdminSettingsPage';
 import UserLoginPage from './pages/User/UserLoginPage';
 import UserMyRecordsPage from './pages/User/UserMyRecordsPage';
+import UserProfilePage from './pages/User/ProfilePage';
 import NotFound from './pages/NotFound/NotFound';
 
 const RoutesComponent = () => {
@@ -25,6 +26,7 @@ const RoutesComponent = () => {
       </Route>
       <Route path="user/login" element={<UserLoginPage />} />
       <Route path="user/my-records" element={<UserMyRecordsPage />} />
+      <Route path="user/profile" element={<UserProfilePage />} />
       <Route path="admin/login" element={<AdminLoginPage />} />
       <Route path="admin/records" element={<AdminRecordsPage />} />
       <Route path="admin/records/:id" element={<AdminReportPage />} />

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { getPublicSettings } from '@client/src/api';
 import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import { AlertTriangle } from 'lucide-react';
@@ -69,6 +69,14 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
             <br />
             给您带来不便，敬请谅解。
           </p>
+          <div className="mt-8 pt-5 border-t border-gray-100">
+            <Link
+              to="/admin/login"
+              className="text-xs text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              管理员登录
+            </Link>
+          </div>
         </div>
       </div>
     );

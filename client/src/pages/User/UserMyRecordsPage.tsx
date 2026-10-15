@@ -12,6 +12,7 @@ import {
   Calendar,
   BarChart3,
   ArrowRight,
+  User,
 } from 'lucide-react';
 
 const PAGE_SIZE = 10;
@@ -126,12 +127,21 @@ const UserMyRecordsPage: React.FC = () => {
               </p>
             </div>
           </div>
-          <Link
-            to="/"
-            className="text-[14px] text-[#2b6cb0] hover:underline"
-          >
-            首页
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              to="/user/profile"
+              className="inline-flex items-center gap-1 text-[14px] text-[#2b6cb0] hover:underline"
+            >
+              <User className="w-4 h-4" />
+              个人资料
+            </Link>
+            <Link
+              to="/"
+              className="text-[14px] text-[#2b6cb0] hover:underline"
+            >
+              首页
+            </Link>
+          </div>
         </div>
 
         {/* 错误提示 */}

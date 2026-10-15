@@ -150,6 +150,9 @@ export const appUsers = pgTable("app_users", {
   username: varchar("username", { length: 50 }).notNull().unique(),
   passwordHash: varchar("password_hash", { length: 200 }).notNull(),
   phone: varchar("phone", { length: 20 }).unique(),
+  realName: varchar("real_name", { length: 50 }),
+  gender: varchar("gender", { length: 10 }),
+  age: varchar("age", { length: 10 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -184,12 +187,21 @@ export const assessments = pgTable("assessments", {
   gender: varchar("gender", { length: 10 }).notNull(),
   age: varchar("age", { length: 10 }).notNull(),
   isAnonymous: boolean("is_anonymous").notNull().default(false),
+  /**
+   * 答案
+   */
   answers: jsonb("answers").notNull().default('[]'),
   totalScore: integer("total_score"),
+  /**
+   * 因子得分
+   */
   factorScores: jsonb("factor_scores").default('{}'),
   resultLevel: varchar("result_level", { length: 100 }),
   resultDiagnosis: text("result_diagnosis"),
   resultSuggestion: text("result_suggestion"),
+  /**
+   * 可靠性评估
+   */
   reliability: jsonb("reliability").default('{}'),
   durationMs: integer("duration_ms").default(0),
   appUserId: uuid("app_user_id"),
