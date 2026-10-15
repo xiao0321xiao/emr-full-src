@@ -254,3 +254,69 @@ export interface AdminDashboardResponse {
   recentAssessments: AdminDashboardRecentItem[];
 }
 
+export interface AssessmentTask {
+  id: string;
+  name: string;
+  description: string;
+  scaleKeys: string[];
+  requireInfo: boolean;
+  isActive: boolean;
+  createdAt: string;
+  recordCount?: number;
+}
+
+export interface CreateAssessmentTaskRequest {
+  name: string;
+  description?: string;
+  scaleKeys: string[];
+  requireInfo: boolean;
+  isActive: boolean;
+}
+
+export interface UpdateAssessmentTaskRequest {
+  name?: string;
+  description?: string;
+  scaleKeys?: string[];
+  requireInfo?: boolean;
+  isActive?: boolean;
+}
+
+export interface AssessmentTaskListResponse {
+  items: AssessmentTask[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface TaskSubmitAssessmentRequest {
+  taskId: string;
+  scaleKey: string;
+  scaleName: string;
+  userName: string;
+  gender: string;
+  age: string;
+  education: string;
+  maritalStatus: string;
+  isAnonymous: boolean;
+  answers: number[];
+  totalScore: number;
+  factorScores: Record<string, number>;
+  resultLevel: string;
+  resultDiagnosis: string;
+  resultSuggestion: string;
+  symptomDescription?: string;
+  reliability: ReliabilityResult | null;
+  durationMs: number;
+  participantKey: string;
+}
+
+export interface TaskResultItem {
+  assessmentId: string;
+  scaleKey: string;
+  scaleName: string;
+  totalScore: number;
+  resultLevel: string;
+  userName: string;
+  createdAt: string;
+}
+

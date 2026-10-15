@@ -4,6 +4,7 @@ import type { EChartsOption } from 'echarts';
 import type { CallbackDataParams } from 'echarts/types/dist/shared';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
+import { calculateScore } from '@client/src/utils/scoring';
 
 export interface ReportContentProps {
   scaleKey: string;
@@ -161,6 +162,20 @@ const getScoreGradientLevels = (scale: ScaleConfig): Array<{ min: number; max: n
 const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliability }) => {
   const levelColor = getLevelColor(record.resultLevel);
 
+  // 基于答案重算因子分，作为权威数据源
+  // （数据库中 factorScores 可能为空、键名不匹配或版本不一致，一律以答案重算为准）
+  const recalculatedFactors = useMemo<Record<string, number>>(() => {
+    if (!record.answers || record.answers.length === 0) return record.factorScores ?? {};
+    try {
+      const result = calculateScore(scale, record.answers, record.gender);
+      return result.factorScores ?? {};
+    } catch {
+      return record.factorScores ?? {};
+    }
+  }, [scale, record.answers, record.gender, record.factorScores]);
+
+  const factorScores = recalculatedFactors;
+
   // 标准分计算
   const standardScore = computeStandardScore(record.totalScore, scale.scoreRule.toStandard);
 
@@ -172,11 +187,11 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     : [];
 
   // 已有因子分数据（后端/前端已算出）——不论配置里有没有 index
-  const computedFactorNames = Object.keys(record.factorScores || {}).filter(
-    (k: string) => (record.factorScores[k] ?? 0) !== 0 || scale.factors?.[k]?.norm !== undefined
+  const computedFactorNames = Object.keys(factorScores || {}).filter(
+    (k: string) => (factorScores[k] ?? 0) !== 0 || scale.factors?.[k]?.norm !== undefined
   );
 
-  // 展示用的因子列表：优先用 factorEntries 的顺序，补充 record.factorScores 里已有的
+  // 展示用的因子列表：优先用 factorEntries 的顺序，补充 factorScores 里已有的
   const displayFactorEntries: Array<[string, ScaleFactor | null]> = [];
   const seen = new Set<string>();
   for (const [name, f] of factorEntries) {
@@ -245,7 +260,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
 
     const categories = displayFactorEntries.map(([name]) => name);
     const data = displayFactorEntries.map(([name]) => {
-      const score = record.factorScores[name] ?? 0;
+      const score = factorScores[name] ?? 0;
       return score;
     });
 
@@ -348,7 +363,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         },
       ],
     };
-  }, [hasValidFactors, displayFactorEntries, record.factorScores, scale.factors, scale.optionType, scale.scoreRule.factorCutOff]);
+  }, [hasValidFactors, displayFactorEntries, factorScores, scale.factors, scale.optionType, scale.scoreRule.factorCutOff]);
 
   const getGaugeDisplayScore = (s: ScaleConfig, total: number): number => {
     if (standardScore !== null && s.scoreRule.toStandard) {
@@ -1257,7 +1272,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             </thead>
             <tbody>
               {displayFactorEntries.map(([name, factor], idx: number) => {
-                const rawScore = record.factorScores[name] ?? 0;
+                const rawScore = factorScores[name] ?? 0;
                 const count = factor?.count || 1;
                 const avgScore = (factor?.norm !== undefined || scale.scoreRule.factorCutOff !== undefined)
                   ? rawScore

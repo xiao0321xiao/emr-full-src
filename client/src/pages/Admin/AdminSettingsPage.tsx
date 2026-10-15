@@ -16,6 +16,7 @@ import {
   LogIn,
   BarChart3,
   FileText,
+  ListTodo,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -119,6 +120,13 @@ const AdminSettingsPage: React.FC = () => {
             >
               <FileText className="w-4 h-4" />
               <span className="hidden md:inline">测评记录</span>
+            </button>
+            <button
+              onClick={() => navigate('/admin/tasks')}
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+            >
+              <ListTodo className="w-4 h-4" />
+              <span className="hidden md:inline">测评任务</span>
             </button>
           </div>
         </div>

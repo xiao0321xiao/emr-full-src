@@ -20,6 +20,9 @@ import {
   IsString,
   IsNotEmpty,
   MaxLength,
+  IsBoolean,
+  IsArray,
+  IsOptional,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import type {
@@ -35,6 +38,11 @@ import type {
   AdminUpdateAnnouncementRequest,
   Announcement,
   AdminDashboardResponse,
+  AssessmentTaskListResponse,
+  CreateAssessmentTaskRequest,
+  UpdateAssessmentTaskRequest,
+  AssessmentTask,
+  TaskResultItem,
 } from '@shared/api.interface';
 
 class LoginDto {
@@ -47,6 +55,51 @@ class LoginDto {
   @IsNotEmpty({ message: '密码不能为空' })
   @MaxLength(100)
   password!: string
+}
+
+class CreateTaskDto implements CreateAssessmentTaskRequest {
+  @IsString()
+  @IsNotEmpty({ message: '任务名称不能为空' })
+  @MaxLength(200)
+  name!: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsArray()
+  @IsString({ each: true })
+  scaleKeys!: string[];
+
+  @IsBoolean()
+  requireInfo!: boolean;
+
+  @IsBoolean()
+  isActive!: boolean;
+}
+
+class UpdateTaskDto implements UpdateAssessmentTaskRequest {
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  scaleKeys?: string[];
+
+  @IsOptional()
+  @IsBoolean()
+  requireInfo?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }
 
 @Controller('api/admin')
@@ -193,6 +246,71 @@ export class AdminController {
   async getDashboard(@Req() req: Request): Promise<AdminDashboardResponse> {
     await this.validateToken(req);
     return this.adminService.getDashboard();
+  }
+
+  // ===== Assessment Tasks =====
+
+  @Get('tasks')
+  async listTasks(
+    @Req() req: Request,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+  ): Promise<AssessmentTaskListResponse> {
+    await this.validateToken(req);
+    const pageNum = parseInt(page, 10) || 1;
+    const pageSizeNum = parseInt(pageSize, 10) || 20;
+    return this.adminService.listTasks(pageNum, pageSizeNum);
+  }
+
+  @Post('tasks')
+  async createTask(
+    @Req() req: Request,
+    @Body() dto: CreateTaskDto,
+  ): Promise<{ id: string }> {
+    await this.validateToken(req);
+    return this.adminService.createTask(dto);
+  }
+
+  @Get('tasks/:id')
+  async getTask(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<AssessmentTask & { recordCount: number }> {
+    await this.validateToken(req);
+    return this.adminService.getTask(id);
+  }
+
+  @Put('tasks/:id')
+  async updateTask(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: UpdateTaskDto,
+  ): Promise<{ id: string }> {
+    await this.validateToken(req);
+    return this.adminService.updateTask(id, dto);
+  }
+
+  @Delete('tasks/:id')
+  async deleteTask(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<{ success: boolean }> {
+    await this.validateToken(req);
+    await this.adminService.deleteTask(id);
+    return { success: true };
+  }
+
+  @Get('tasks/:id/records')
+  async listTaskRecords(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+  ): Promise<{ items: TaskResultItem[]; total: number; page: number; pageSize: number }> {
+    await this.validateToken(req);
+    const pageNum = parseInt(page, 10) || 1;
+    const pageSizeNum = parseInt(pageSize, 10) || 20;
+    return this.adminService.listTaskRecords(id, pageNum, pageSizeNum);
   }
 
   private async validateToken(req: Request): Promise<void> {

@@ -1,5 +1,6 @@
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
+import { calculateScore } from '@client/src/utils/scoring';
 
 const formatDate = (dateStr: string): string => {
   const d = new Date(dateStr);
@@ -23,6 +24,15 @@ const getFileName = (scale: ScaleConfig, record: GetAssessmentResponse, ext: str
   return `${safeScaleName}_${name}_${formatDateShort(record.createdAt)}.${ext}`;
 };
 
+const recalcFactorScores = (scale: ScaleConfig, record: GetAssessmentResponse): Record<string, number> => {
+  if (!record.answers || record.answers.length === 0) return record.factorScores ?? {};
+  try {
+    return calculateScore(scale, record.answers, record.gender).factorScores ?? {};
+  } catch {
+    return record.factorScores ?? {};
+  }
+};
+
 /**
  * 打印报告
  */
@@ -38,6 +48,7 @@ export async function exportImage(
   scale: ScaleConfig,
   record: GetAssessmentResponse
 ): Promise<void> {
+  const factorScores = recalcFactorScores(scale, record);
   const element = document.getElementById('report-content');
   if (!element) {
     throw new Error('未找到报告内容元素，请刷新页面后重试');
@@ -332,6 +343,7 @@ export async function exportWord(
   scale: ScaleConfig,
   record: GetAssessmentResponse
 ): Promise<void> {
+  const factorScores = recalcFactorScores(scale, record);
   const docx = await loadDocx();
   const fileSaver = await loadFileSaver();
 
@@ -483,7 +495,7 @@ export async function exportWord(
       ],
     });
     const bodyRows = factorEntries.map(([name, factor]: [string, ScaleFactor]) => {
-      const rawScore = record.factorScores[name] ?? 0;
+      const rawScore = factorScores[name] ?? 0;
       const count = factor.count || 1;
       const avgScore = rawScore / count;
       const isPositive = avgScore >= 2;
@@ -560,7 +572,7 @@ export async function exportWord(
     const headerRow = new TableRow({ tableHeader: true, children: headerCells });
 
     const bodyRows = factorEntries.map(([name, factor]: [string, ScaleFactor]) => {
-      const rawScore = record.factorScores[name] ?? 0;
+      const rawScore = factorScores[name] ?? 0;
       const avgScore = factor.count ? rawScore / factor.count : null;
       let interpretation = '正常范围';
       let color = '2f855a';

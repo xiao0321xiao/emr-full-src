@@ -372,4 +372,151 @@ export async function adminGetDashboard(): Promise<import('@shared/api.interface
   }
 }
 
+/* 测评任务管理 */
+
+export async function listTasks(
+  params: { page?: number; pageSize?: number },
+  adminToken: string
+): Promise<import('@shared/api.interface').AssessmentTaskListResponse> {
+  try {
+    const query = new URLSearchParams();
+    if (params.page) query.set('page', String(params.page));
+    if (params.pageSize) query.set('pageSize', String(params.pageSize));
+    const response = await axiosForBackend({
+      url: `/api/admin/tasks?${query.toString()}`,
+      method: 'GET',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取测评任务列表失败', error);
+    throw error;
+  }
+}
+
+export async function createTask(
+  data: import('@shared/api.interface').CreateAssessmentTaskRequest,
+  adminToken: string
+): Promise<import('@shared/api.interface').AssessmentTask> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/admin/tasks',
+      method: 'POST',
+      data,
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('创建测评任务失败', error);
+    throw error;
+  }
+}
+
+export async function getTask(
+  id: string,
+  adminToken: string
+): Promise<import('@shared/api.interface').AssessmentTask> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/admin/tasks/${id}`,
+      method: 'GET',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取测评任务详情失败', error);
+    throw error;
+  }
+}
+
+export async function updateTask(
+  id: string,
+  data: import('@shared/api.interface').UpdateAssessmentTaskRequest,
+  adminToken: string
+): Promise<import('@shared/api.interface').AssessmentTask> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/admin/tasks/${id}`,
+      method: 'PUT',
+      data,
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('更新测评任务失败', error);
+    throw error;
+  }
+}
+
+export async function deleteTask(id: string, adminToken: string): Promise<void> {
+  try {
+    await axiosForBackend({
+      url: `/api/admin/tasks/${id}`,
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+  } catch (error) {
+    logger.error('删除测评任务失败', error);
+    throw error;
+  }
+}
+
+export async function listTaskRecords(
+  id: string,
+  params: { page?: number; pageSize?: number },
+  adminToken: string
+): Promise<{
+  items: import('@shared/api.interface').TaskResultItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}> {
+  try {
+    const query = new URLSearchParams();
+    if (params.page) query.set('page', String(params.page));
+    if (params.pageSize) query.set('pageSize', String(params.pageSize));
+    const response = await axiosForBackend({
+      url: `/api/admin/tasks/${id}/records?${query.toString()}`,
+      method: 'GET',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取任务测评记录失败', error);
+    throw error;
+  }
+}
+
+export async function getPublicTask(
+  taskId: string,
+): Promise<import('@shared/api.interface').AssessmentTask> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/tasks/${taskId}`,
+      method: 'GET',
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取任务详情失败', error);
+    throw error;
+  }
+}
+
+export async function submitTaskAssessment(
+  taskId: string,
+  data: import('@shared/api.interface').TaskSubmitAssessmentRequest,
+): Promise<{ assessmentId: string }> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/tasks/${taskId}/submit`,
+      method: 'POST',
+      data,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('提交任务测评失败', error);
+    throw error;
+  }
+}
+
 export * as admin from './admin';
