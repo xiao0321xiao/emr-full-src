@@ -652,19 +652,20 @@ const AdminTasksPage: React.FC = () => {
                       )}
                     </div>
                   </div>
-                  <div className="flex flex-col items-center gap-2 w-full md:w-auto">
+                  <div className="flex flex-col items-center gap-3 w-full md:w-auto md:min-w-[200px]">
                     <div
-                      className="bg-white border border-gray-100 rounded-lg p-3 flex items-center justify-center"
-                      style={{ width: 180, height: 180 }}
+                      className="bg-white border border-gray-200 rounded-lg p-3 flex items-center justify-center w-full"
+                      style={{ maxWidth: 200, aspectRatio: '1 / 1' }}
                     >
                       {taskDetail.isActive ? (
                         <QRCodeCanvas
                           id={`qr-${taskDetail.id}`}
                           value={getShareUrl()}
-                          size={160}
+                          size={176}
                           level="H"
                           includeMargin={false}
                           fgColor="#1a202c"
+                          className="max-w-full h-auto"
                         />
                       ) : (
                         <div className="flex flex-col items-center justify-center text-center">
@@ -678,7 +679,7 @@ const AdminTasksPage: React.FC = () => {
                         variant="outline"
                         size="sm"
                         onClick={handleDownloadQR}
-                        className="h-9 w-full"
+                        className="h-9 w-full max-w-[200px]"
                       >
                         <Download className="w-4 h-4 mr-1" />
                         下载二维码
