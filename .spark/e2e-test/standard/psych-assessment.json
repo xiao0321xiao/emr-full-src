@@ -1,0 +1,17 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开首页，看到应用标题「心理测评助手」和分类页签（健康/人格/能力/婚恋/人际/性心理/职场/亲子）"},
+  {"id":2,"priority":"p0","description":"首页默认选中「健康」分类，显示至少5个量表卡片（含名称和开始测评按钮）"},
+  {"id":3,"priority":"p0","description":"点击「人格」分类页签，显示EPQ量表卡片；点击「能力」显示IQ卡片"},
+  {"id":4,"priority":"p0","description":"空分类（如婚恋）显示「暂无测评量表」占位提示"},
+  {"id":5,"priority":"p0","description":"点击PHQ-9量表卡片的「开始测评」，跳转到测评信息填写页"},
+  {"id":6,"priority":"p0","description":"测评信息页显示姓名/性别/年龄表单，以及3个勾选框（匿名/自动跳转/可靠性评估）"},
+  {"id":7,"priority":"p0","description":"勾选「匿名测评」后，姓名字段变禁用且值为「匿名」"},
+  {"id":8,"priority":"p0","description":"填写信息后点击开始答题，进入第一题，显示进度条和选项"},
+  {"id":9,"priority":"p0","description":"逐题作答（选答案自动跳转），完成9题后提交，跳转到报告页"},
+  {"id":10,"priority":"p0","description":"报告页显示量表名称、基本信息、诊断结果、维度分析、专业建议、签名（无印章）"},
+  {"id":11,"priority":"p1","description":"答题过程中点击「返回首页」，弹出确认对话框"},
+  {"id":12,"priority":"p1","description":"报告页有返回首页按钮，点击可返回首页"},
+  {"id":13,"priority":"p1","description":"报告页可靠性评估章节显示答题速度和可靠性等级"},
+  {"id":14,"priority":"p1","description":"首页左上角有「管理」入口，点击跳转到管理员登录页"},
+  {"id":15,"priority":"p1","description":"管理员登录页显示用户名/密码输入框和登录按钮"}
+]}
