@@ -8,7 +8,7 @@ import {
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, count, isNull } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
-import { assessments, adminSessions, appSettings, appUsers } from '@server/database/schema';
+import { assessments, adminSessions, appSettings, appUsers, announcements } from '@server/database/schema';
 import type {
   AdminListAssessmentsResponse,
   AdminListUsersResponse,
@@ -17,6 +17,10 @@ import type {
   AdminUpdateSettingsRequest,
   GetAssessmentResponse,
   ReliabilityResult,
+  Announcement,
+  AdminCreateAnnouncementRequest,
+  AdminUpdateAnnouncementRequest,
+  AdminListAnnouncementsResponse,
 } from '@shared/api.interface';
 
 const ADMIN_USERNAME = 'XYH';
@@ -321,6 +325,90 @@ export class AdminService {
 
   private generateToken(): string {
     return randomBytes(32).toString('hex');
+  }
+
+  // ===== Announcements =====
+
+  async listAnnouncements(page: number, pageSize: number): Promise<AdminListAnnouncementsResponse> {
+    const offset = (page - 1) * pageSize;
+    const [countResult] = await this.db.select({ count: count() }).from(announcements);
+    const rows = await this.db
+      .select()
+      .from(announcements)
+      .orderBy(desc(announcements.createdAt))
+      .limit(pageSize)
+      .offset(offset);
+    return {
+      items: rows.map((row) => this.mapAnnouncement(row)),
+      total: Number(countResult.count),
+    };
+  }
+
+  async createAnnouncement(dto: AdminCreateAnnouncementRequest): Promise<Announcement> {
+    const [row] = await this.db
+      .insert(announcements)
+      .values({
+        title: dto.title,
+        content: dto.content,
+        isActive: dto.isActive ?? false,
+      })
+      .returning();
+    return this.mapAnnouncement(row);
+  }
+
+  async updateAnnouncement(
+    id: string,
+    dto: AdminUpdateAnnouncementRequest,
+  ): Promise<Announcement> {
+    const patch: Partial<typeof announcements.$inferInsert> = {};
+    if (dto.title !== undefined) patch.title = dto.title;
+    if (dto.content !== undefined) patch.content = dto.content;
+    if (dto.isActive !== undefined) patch.isActive = dto.isActive;
+    if (Object.keys(patch).length === 0) {
+      throw new Error('未提供可更新字段');
+    }
+    const [row] = await this.db
+      .update(announcements)
+      .set(patch)
+      .where(eq(announcements.id, id))
+      .returning();
+    if (!row) {
+      throw new NotFoundException('公告不存在');
+    }
+    return this.mapAnnouncement(row);
+  }
+
+  async deleteAnnouncement(id: string): Promise<void> {
+    const deleted = await this.db
+      .delete(announcements)
+      .where(eq(announcements.id, id))
+      .returning({ id: announcements.id });
+    if (deleted.length === 0) {
+      throw new NotFoundException('公告不存在');
+    }
+  }
+
+  async getLatestActiveAnnouncement(): Promise<Announcement | null> {
+    const [row] = await this.db
+      .select()
+      .from(announcements)
+      .where(eq(announcements.isActive, true))
+      .orderBy(desc(announcements.createdAt))
+      .limit(1);
+    return row ? this.mapAnnouncement(row) : null;
+  }
+
+  private mapAnnouncement(
+    row: typeof announcements.$inferSelect,
+  ): Announcement {
+    return {
+      id: row.id,
+      title: row.title,
+      content: row.content,
+      isActive: row.isActive,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
   }
 
   private mapToResponse(row: typeof assessments.$inferSelect): GetAssessmentResponse {

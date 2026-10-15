@@ -138,6 +138,38 @@ export interface AdminSettingsResponse {
   requireLogin: boolean;
 }
 
+// ==== Announcements ====
+
+export interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminListAnnouncementsResponse {
+  items: Announcement[];
+  total: number;
+}
+
+export interface AdminCreateAnnouncementRequest {
+  title: string;
+  content: string;
+  isActive?: boolean;
+}
+
+export interface AdminUpdateAnnouncementRequest {
+  title?: string;
+  content?: string;
+  isActive?: boolean;
+}
+
+export interface PublicLatestAnnouncementResponse {
+  announcement: Announcement | null;
+}
+
 // ==== Users Auth ====
 
 export interface UserRegisterRequest {

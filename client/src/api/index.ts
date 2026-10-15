@@ -17,6 +17,11 @@ import type {
   PublicSettingsResponse,
   AdminUpdateSettingsRequest,
   AdminSettingsResponse,
+  Announcement,
+  AdminListAnnouncementsResponse,
+  AdminCreateAnnouncementRequest,
+  AdminUpdateAnnouncementRequest,
+  PublicLatestAnnouncementResponse,
 } from '@shared/api.interface';
 
 export async function createAssessment(
@@ -260,6 +265,94 @@ export async function adminUpdateSettings(
     return response.data;
   } catch (error) {
     logger.error('更新管理员设置失败', error);
+    throw error;
+  }
+}
+
+/* 公告管理 */
+
+export async function getLatestAnnouncement(): Promise<PublicLatestAnnouncementResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/app-settings/latest-announcement',
+      method: 'GET',
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取最新公告失败', error);
+    throw error;
+  }
+}
+
+export async function adminListAnnouncements(
+  page: number,
+  pageSize: number
+): Promise<AdminListAnnouncementsResponse> {
+  try {
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    const token = localStorage.getItem('admin_token');
+    const response = await axiosForBackend({
+      url: `/api/admin/announcements?${params.toString()}`,
+      method: 'GET',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取公告列表失败', error);
+    throw error;
+  }
+}
+
+export async function adminCreateAnnouncement(
+  data: AdminCreateAnnouncementRequest
+): Promise<Announcement> {
+  try {
+    const token = localStorage.getItem('admin_token');
+    const response = await axiosForBackend({
+      url: '/api/admin/announcements',
+      method: 'POST',
+      data,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('创建公告失败', error);
+    throw error;
+  }
+}
+
+export async function adminUpdateAnnouncement(
+  id: string,
+  data: AdminUpdateAnnouncementRequest
+): Promise<Announcement> {
+  try {
+    const token = localStorage.getItem('admin_token');
+    const response = await axiosForBackend({
+      url: `/api/admin/announcements/${id}`,
+      method: 'PUT',
+      data,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('更新公告失败', error);
+    throw error;
+  }
+}
+
+export async function adminDeleteAnnouncement(id: string): Promise<void> {
+  try {
+    const token = localStorage.getItem('admin_token');
+    await axiosForBackend({
+      url: `/api/admin/announcements/${id}`,
+      method: 'DELETE',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+  } catch (error) {
+    logger.error('删除公告失败', error);
     throw error;
   }
 }
