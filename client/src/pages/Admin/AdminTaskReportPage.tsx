@@ -182,9 +182,9 @@ const AdminTaskReportPage: React.FC = () => {
       <div className="mx-auto max-w-[960px] px-4 py-8">
         <div className="rounded-lg bg-white p-6 text-center shadow-sm">
           <p className="text-gray-600">{error}</p>
-          <Button variant="outline" className="mt-4" onClick={() => navigate(`/admin/tasks/${taskId}`)}>
+          <Button variant="outline" className="mt-4" onClick={() => navigate('/admin/tasks')}>
             <ArrowLeft className="h-4 w-4" />
-            返回任务详情
+            返回任务管理
           </Button>
         </div>
       </div>
@@ -197,9 +197,9 @@ const AdminTaskReportPage: React.FC = () => {
     <div className="min-h-screen py-6 px-4" style={{ backgroundColor: '#e8e8e8' }}>
       {/* 操作栏 */}
       <div className="mx-auto mb-4 flex justify-between gap-2 print:hidden" style={{ maxWidth: '800px' }}>
-        <Button variant="outline" size="sm" onClick={() => navigate(`/admin/tasks/${taskId}`)}>
+        <Button variant="outline" size="sm" onClick={() => navigate('/admin/tasks')}>
           <ArrowLeft className="h-4 w-4 mr-1" />
-          返回任务详情
+          返回任务管理
         </Button>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={handlePrint}>
