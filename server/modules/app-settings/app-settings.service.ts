@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq } from 'drizzle-orm';
-import { appSettings } from '@server/database/schema';
+import { eq, desc } from 'drizzle-orm';
+import { appSettings, announcements } from '@server/database/schema';
 import type {
   AdminSettingsResponse,
   AdminUpdateSettingsRequest,
   PublicSettingsResponse,
+  PublicLatestAnnouncementResponse,
+  Announcement,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -66,5 +68,25 @@ export class AppSettingsService {
         settingValue: value,
       });
     }
+  }
+
+  async getLatestAnnouncement(): Promise<PublicLatestAnnouncementResponse> {
+    const [row] = await this.db
+      .select()
+      .from(announcements)
+      .where(eq(announcements.isActive, true))
+      .orderBy(desc(announcements.createdAt))
+      .limit(1);
+    const announcement: Announcement | null = row
+      ? {
+          id: row.id,
+          title: row.title,
+          content: row.content,
+          isActive: row.isActive,
+          createdAt: row.createdAt.toISOString(),
+          updatedAt: row.updatedAt.toISOString(),
+        }
+      : null;
+    return { announcement };
   }
 }

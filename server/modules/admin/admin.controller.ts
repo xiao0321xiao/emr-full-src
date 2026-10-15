@@ -21,6 +21,10 @@ import type {
   AdminSettingsResponse,
   AdminUpdateSettingsRequest,
   GetAssessmentResponse,
+  AdminListAnnouncementsResponse,
+  AdminCreateAnnouncementRequest,
+  AdminUpdateAnnouncementRequest,
+  Announcement,
 } from '@shared/api.interface';
 
 @Controller('api/admin')
@@ -114,6 +118,49 @@ export class AdminController {
   ): Promise<AdminSettingsResponse> {
     await this.validateToken(req);
     return this.adminService.updateSettings(dto);
+  }
+
+  // ===== Announcements =====
+
+  @Get('announcements')
+  async listAnnouncements(
+    @Req() req: Request,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+  ): Promise<AdminListAnnouncementsResponse> {
+    await this.validateToken(req);
+    const pageNum = parseInt(page, 10) || 1;
+    const pageSizeNum = parseInt(pageSize, 10) || 20;
+    return this.adminService.listAnnouncements(pageNum, pageSizeNum);
+  }
+
+  @Post('announcements')
+  async createAnnouncement(
+    @Req() req: Request,
+    @Body() dto: AdminCreateAnnouncementRequest,
+  ): Promise<Announcement> {
+    await this.validateToken(req);
+    return this.adminService.createAnnouncement(dto);
+  }
+
+  @Put('announcements/:id')
+  async updateAnnouncement(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: AdminUpdateAnnouncementRequest,
+  ): Promise<Announcement> {
+    await this.validateToken(req);
+    return this.adminService.updateAnnouncement(id, dto);
+  }
+
+  @Delete('announcements/:id')
+  async deleteAnnouncement(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<{ success: boolean }> {
+    await this.validateToken(req);
+    await this.adminService.deleteAnnouncement(id);
+    return { success: true };
   }
 
   private async validateToken(req: Request): Promise<void> {

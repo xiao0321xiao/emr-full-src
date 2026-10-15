@@ -3,6 +3,7 @@ import { SCALE_CATEGORIES, scales } from '@client/src/data/scales';
 import AppHeader from '@client/src/components/AppHeader';
 import CategoryTabs from '@client/src/components/CategoryTabs';
 import ScaleCard from '@client/src/components/ScaleCard';
+import AnnouncementBanner from '@client/src/components/AnnouncementBanner';
 
 const HomePage = () => {
   const [activeCategory, setActiveCategory] = useState<string>('health');
@@ -16,6 +17,7 @@ const HomePage = () => {
 
   return (
     <div className="min-h-screen bg-[#f7fafc]">
+      <AnnouncementBanner />
       <AppHeader />
       <CategoryTabs activeKey={activeCategory} onChange={setActiveCategory} />
 

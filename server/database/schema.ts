@@ -117,6 +117,25 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const announcements = pgTable("announcements", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: varchar("title", { length: 200 }).notNull(),
+  content: text("content").notNull(),
+  isActive: boolean("is_active").notNull().default(false),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("idx_announcements_created_at").on(table.createdAt),
+]);
+
 export const appSettings = pgTable("app_settings", {
   id: uuid("id").primaryKey().defaultRandom(),
   settingKey: varchar("setting_key", { length: 50 }).notNull().unique(),
@@ -230,6 +249,7 @@ export const assessments = pgTable("assessments", {
 
 // table aliases
 export const adminSessionsTable = adminSessions;
+export const announcementsTable = announcements;
 export const appSettingsTable = appSettings;
 export const appUsersTable = appUsers;
 export const assessmentsTable = assessments;
