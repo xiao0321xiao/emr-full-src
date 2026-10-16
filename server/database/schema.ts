@@ -117,6 +117,30 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const passwordResetCodes = pgTable("password_reset_codes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: varchar("email", { length: 255 }).notNull(),
+  code: varchar("code", { length: 6 }).notNull(),
+  expiresAt: customTimestamptz("expires_at", { precision: 3 }).notNull(),
+  isUsed: boolean("is_used").notNull().default(false),
+  resetToken: varchar("reset_token", { length: 100 }).unique(),
+  resetTokenExpiresAt: customTimestamptz("reset_token_expires_at", { precision: 3 }),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  index("idx_password_reset_codes_email").on(table.email),
+  index("idx_password_reset_codes_email_active").on(table.email, table.isUsed, table.expiresAt),
+  uniqueIndex("idx_password_reset_codes_reset_token").on(table.resetToken),
+]);
+
 export const assessmentTaskRecords = pgTable("assessment_task_records", {
   id: uuid("id").primaryKey().defaultRandom(),
   taskId: uuid("task_id").notNull(),
@@ -304,4 +328,5 @@ export const appUsersTable = appUsers;
 export const assessmentTaskRecordsTable = assessmentTaskRecords;
 export const assessmentTasksTable = assessmentTasks;
 export const assessmentsTable = assessments;
+export const passwordResetCodesTable = passwordResetCodes;
 export const userSessionsTable = userSessions;

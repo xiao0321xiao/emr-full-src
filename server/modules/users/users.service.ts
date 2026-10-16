@@ -8,9 +8,9 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, count } from 'drizzle-orm';
+import { eq, desc, count, and, gt, lt } from 'drizzle-orm';
 import { pbkdf2Sync, randomBytes } from 'crypto';
-import { appUsers, userSessions, assessments } from '@server/database/schema';
+import { appUsers, userSessions, assessments, passwordResetCodes } from '@server/database/schema';
  import { MailService } from '../mail/mail.service';
 import type {
   UserRegisterRequest,
@@ -38,21 +38,6 @@ const VERIFY_CODE_RESEND_COOLDOWN_MS = 60 * 1000; // 发送冷却 60 秒
 const VERIFY_CODE_MAX_ATTEMPTS = 5; // 最多连续错误 5 次
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000; // 重置 token 30 分钟有效
 
-interface CodeEntry {
-  code: string;
-  expiresAt: number;
-  lastSentAt: number;
-  failedAttempts: number;
-  lockedUntil: number;
-}
-
-interface ResetTokenEntry {
-   email: string;
-   expiresAt: number;
- }
-
-const verificationCodes = new Map<string, CodeEntry>();
-const resetTokens = new Map<string, ResetTokenEntry>();
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString('hex');
@@ -181,109 +166,142 @@ export class UsersService {
        throw new BadRequestException('该邮箱未注册');
      }
 
-     const now = Date.now();
-     const existing = verificationCodes.get(dto.email);
-     if (existing && now - existing.lastSentAt < VERIFY_CODE_RESEND_COOLDOWN_MS) {
-       const waitSec = Math.ceil(
-         (VERIFY_CODE_RESEND_COOLDOWN_MS - (now - existing.lastSentAt)) / 1000,
-       );
-       throw new BadRequestException(`验证码发送过于频繁，请 ${waitSec} 秒后再试`);
-     }
+      const now = new Date();
+      const [lastCode] = await this.db
+        .select()
+        .from(passwordResetCodes)
+        .where(eq(passwordResetCodes.email, dto.email))
+        .orderBy(desc(passwordResetCodes.createdAt))
+        .limit(1);
 
-     const code = Math.floor(100000 + Math.random() * 900000).toString();
-     verificationCodes.set(dto.email, {
-       code,
-       expiresAt: now + VERIFY_CODE_TTL_MS,
-       lastSentAt: now,
-       failedAttempts: 0,
-       lockedUntil: 0,
-     });
+      if (lastCode && now.getTime() - lastCode.createdAt.getTime() < VERIFY_CODE_RESEND_COOLDOWN_MS) {
+        const waitSec = Math.ceil(
+          (VERIFY_CODE_RESEND_COOLDOWN_MS - (now.getTime() - lastCode.createdAt.getTime())) / 1000,
+        );
+        throw new BadRequestException(`验证码发送过于频繁，请 ${waitSec} 秒后再试`);
+      }
 
-     const sent = await this.mailService.sendVerificationCode(dto.email, code);
-     if (!sent) {
-       if (this.mailService.isConfigured()) {
-         this.logger.error(`邮件发送失败: ${dto.email}`);
-         verificationCodes.delete(dto.email);
-         throw new BadRequestException('邮件发送失败，请稍后再试或联系管理员');
-       }
-       this.logger.warn(`SMTP 未配置，验证码记录在服务端日志中: ${dto.email}`);
-       return { message: '邮件服务暂未配置，请联系管理员配置 SMTP 后使用' };
-     }
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      const expiresAt = new Date(now.getTime() + VERIFY_CODE_TTL_MS);
+
+      const [inserted] = await this.db
+        .insert(passwordResetCodes)
+        .values({
+          email: dto.email,
+          code,
+          expiresAt,
+          isUsed: false,
+        })
+        .returning({ id: passwordResetCodes.id });
+
+      const sent = await this.mailService.sendVerificationCode(dto.email, code);
+      if (!sent) {
+        if (this.mailService.isConfigured()) {
+          this.logger.error(`邮件发送失败: ${dto.email}`);
+          if (inserted) {
+            await this.db.delete(passwordResetCodes).where(eq(passwordResetCodes.id, inserted.id));
+          }
+          throw new BadRequestException('邮件发送失败，请稍后再试或联系管理员');
+        }
+        this.logger.warn(`SMTP 未配置，验证码记录在服务端日志中: ${dto.email}`);
+        return { message: '邮件服务暂未配置，请联系管理员配置 SMTP 后使用' };
+      }
 
      this.logger.log(`重置密码验证码已发送: ${dto.email}`);
      return { message: '验证码已发送至您的邮箱，请注意查收' };
    }
 
-  async verifyForgotPasswordCode(
-     dto: ForgotPasswordVerifyRequest,
-   ): Promise<ForgotPasswordVerifyResponse> {
-     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dto.email)) {
-       throw new BadRequestException('请输入正确的邮箱地址');
-     }
-     if (!/^\d{6}$/.test(dto.code)) {
-       throw new BadRequestException('验证码格式不正确');
-     }
+   async verifyForgotPasswordCode(
+      dto: ForgotPasswordVerifyRequest,
+    ): Promise<ForgotPasswordVerifyResponse> {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dto.email)) {
+        throw new BadRequestException('请输入正确的邮箱地址');
+      }
+      if (!/^\d{6}$/.test(dto.code)) {
+        throw new BadRequestException('验证码格式不正确');
+      }
 
-     const entry = verificationCodes.get(dto.email);
-     if (!entry) {
-       throw new BadRequestException('请先获取验证码');
-     }
-     if (entry.lockedUntil > Date.now()) {
-       const waitSec = Math.ceil((entry.lockedUntil - Date.now()) / 1000);
-       throw new BadRequestException(`错误次数过多，请 ${waitSec} 秒后重新获取验证码`);
-     }
-     if (entry.expiresAt < Date.now()) {
-       verificationCodes.delete(dto.email);
-       throw new BadRequestException('验证码已过期');
-     }
-     if (entry.code !== dto.code) {
-       entry.failedAttempts += 1;
-       if (entry.failedAttempts >= VERIFY_CODE_MAX_ATTEMPTS) {
-         entry.lockedUntil = Date.now() + 5 * 60 * 1000;
-         throw new BadRequestException('错误次数过多，请 5 分钟后重新获取验证码');
-       }
-       const remaining = VERIFY_CODE_MAX_ATTEMPTS - entry.failedAttempts;
-       throw new BadRequestException(`验证码错误，还可尝试 ${remaining} 次`);
-     }
+      const now = new Date();
+      const [latest] = await this.db
+        .select()
+        .from(passwordResetCodes)
+        .where(
+          and(
+            eq(passwordResetCodes.email, dto.email),
+            eq(passwordResetCodes.isUsed, false),
+            gt(passwordResetCodes.expiresAt, now),
+          ),
+        )
+        .orderBy(desc(passwordResetCodes.createdAt))
+        .limit(1);
 
-     verificationCodes.delete(dto.email);
-     const token = randomBytes(32).toString('hex');
-     resetTokens.set(token, {
-       email: dto.email,
-       expiresAt: Date.now() + RESET_TOKEN_TTL_MS,
-     });
+      if (!latest) {
+        throw new BadRequestException('请先获取验证码');
+      }
+      if (latest.code !== dto.code) {
+        throw new BadRequestException('验证码错误，请重试');
+      }
 
-     this.logger.log(`重置密码验证码通过: ${dto.email}`);
-     return { token };
-   }
+      const token = randomBytes(32).toString('hex');
+      const tokenExpiresAt = new Date(now.getTime() + RESET_TOKEN_TTL_MS);
 
-  async resetPassword(
-     dto: ForgotPasswordResetRequest,
-   ): Promise<ForgotPasswordResetResponse> {
-     const entry = resetTokens.get(dto.token);
-     if (!entry || entry.expiresAt < Date.now()) {
-       throw new BadRequestException('重置链接无效或已过期');
-     }
+      await this.db
+        .update(passwordResetCodes)
+        .set({
+          isUsed: true,
+          resetToken: token,
+          resetTokenExpiresAt: tokenExpiresAt,
+          updatedAt: now,
+        })
+        .where(eq(passwordResetCodes.id, latest.id));
 
-     if (!dto.newPassword || dto.newPassword.length < 6 || dto.newPassword.length > 32) {
-       throw new BadRequestException('密码长度为 6-32 个字符');
-     }
+      this.logger.log(`重置密码验证码通过: ${dto.email}`);
+      return { token };
+    }
 
-     const passwordHash = hashPassword(dto.newPassword);
-     const updated = await this.db
-       .update(appUsers)
-       .set({ passwordHash })
-       .where(eq(appUsers.email, entry.email))
-       .returning({ id: appUsers.id });
+   async resetPassword(
+      dto: ForgotPasswordResetRequest,
+    ): Promise<ForgotPasswordResetResponse> {
+      const now = new Date();
+      const [entry] = await this.db
+        .select()
+        .from(passwordResetCodes)
+        .where(
+          and(
+            eq(passwordResetCodes.resetToken, dto.token),
+            eq(passwordResetCodes.isUsed, true),
+            gt(passwordResetCodes.resetTokenExpiresAt, now),
+          ),
+        )
+        .limit(1);
 
-     if (updated.length === 0) {
-       throw new NotFoundException('用户不存在');
-     }
+      if (!entry) {
+        throw new BadRequestException('重置链接无效或已过期');
+      }
 
-     resetTokens.delete(dto.token);
-     this.logger.log(`用户密码重置成功: ${entry.email}`);
-     return { message: '密码重置成功' };
-   }
+      if (!dto.newPassword || dto.newPassword.length < 6 || dto.newPassword.length > 32) {
+        throw new BadRequestException('密码长度为 6-32 个字符');
+      }
+
+      const passwordHash = hashPassword(dto.newPassword);
+      const updated = await this.db
+        .update(appUsers)
+        .set({ passwordHash })
+        .where(eq(appUsers.email, entry.email))
+        .returning({ id: appUsers.id });
+
+      if (updated.length === 0) {
+        throw new NotFoundException('用户不存在');
+      }
+
+      await this.db
+        .update(passwordResetCodes)
+        .set({ resetToken: null, resetTokenExpiresAt: null, updatedAt: now })
+        .where(eq(passwordResetCodes.id, entry.id));
+
+      this.logger.log(`用户密码重置成功: ${entry.email}`);
+      return { message: '密码重置成功' };
+    }
 
   async verifyToken(token: string): Promise<string | null> {
     const [row] = await this.db
