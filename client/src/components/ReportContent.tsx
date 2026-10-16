@@ -435,16 +435,26 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           }
         : undefined;
 
-    // 计算 x 轴最大值：每个因子的实际满分（factor.count * (optionType-1)），取最大值
+    // 计算 x 轴最大值
+    // - 均分制（如 SCL-90 因子分）：每个因子满分 = (选项数-1)，取最大值
+    // - 原始分制（如 BRMS 各因子总分）：每个因子满分 = count × (选项数-1)
+    // - EPQ T 分制：x 轴 0-100
     const optionCountNum = typeof scale.optionType === 'number' ? scale.optionType : 2;
+    const singleMax = Math.max(optionCountNum - 1, 1);
+    const hasAnyNorm = displayFactorEntries.some(([, f]) => f?.norm !== undefined);
     const factorMaxScores: number[] = displayFactorEntries.map(([, f]) => {
       const count = f?.count ?? 1;
-      return count * Math.max(optionCountNum - 1, 1);
+      if (f?.norm !== undefined) {
+        // 均分制：满分为单个选项最大值
+        return singleMax;
+      }
+      // 原始分制
+      return count * singleMax;
     });
     const maxFactorMax = Math.max(...factorMaxScores, 1);
     const xAxisDataMax = Math.max(maxFactorMax, ...data, 1);
 
-    // 计算整数刻度间隔
+    // 按范围计算合适的刻度间隔
     let xInterval: number;
     if (xAxisDataMax <= 5) {
       xInterval = 1;
@@ -459,6 +469,13 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     }
     const xMax = Math.ceil(xAxisDataMax / xInterval) * xInterval;
     const rawInterval = xInterval;
+
+    // 均分量表且范围 <= 5 时，x 轴标签保留一位小数更精确
+    const isAverageScale = hasAnyNorm && xMax <= 5;
+    const xAxisLabelFormatter = (val: number): string => {
+      if (isAverageScale) return val.toFixed(1);
+      return String(Math.round(val));
+    };
 
     return {
       backgroundColor: 'transparent',
@@ -478,7 +495,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         interval: rawInterval,
         axisLabel: {
           fontSize: 11,
-          formatter: (val: number) => String(Math.round(val)),
+          formatter: (val: number) => xAxisLabelFormatter(val),
         },
         axisLine: { lineStyle: { color: '#bbb' } },
         splitLine: { lineStyle: { color: '#eee' } },
