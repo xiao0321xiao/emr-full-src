@@ -97,7 +97,7 @@ const AdminSettingsPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: '#2b6cb0' }}
+              style={{ backgroundColor: '#3182ce' }}
             >
               <Settings className="w-5 h-5 text-white" />
             </div>
@@ -109,21 +109,21 @@ const AdminSettingsPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate('/admin/dashboard')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <BarChart3 className="w-4 h-4" />
               <span className="hidden md:inline">数据看板</span>
             </button>
             <button
               onClick={() => navigate('/admin/records')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <FileText className="w-4 h-4" />
               <span className="hidden md:inline">测评记录</span>
             </button>
             <button
               onClick={() => navigate('/admin/tasks')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <ListTodo className="w-4 h-4" />
               <span className="hidden md:inline">测评任务</span>
@@ -149,7 +149,7 @@ const AdminSettingsPage: React.FC = () => {
         >
           {loading ? (
             <div className="flex items-center justify-center py-16">
-              <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+              <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#3182ce' }} />
               <span className="ml-3 text-gray-500">加载中...</span>
             </div>
           ) : (
@@ -158,7 +158,7 @@ const AdminSettingsPage: React.FC = () => {
               <div className="flex items-start justify-between gap-4 py-4 border-b border-gray-100">
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <Globe className="w-4 h-4 text-[#2b6cb0]" />
+                    <Globe className="w-4 h-4 text-[#3182ce]" />
                     <h3 className="text-[15px] font-medium text-gray-800">
                       网站开放
                     </h3>
@@ -178,7 +178,7 @@ const AdminSettingsPage: React.FC = () => {
               <div className="flex items-start justify-between gap-4 py-4 border-b border-gray-100">
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-[#2b6cb0]" />
+                    <Shield className="w-4 h-4 text-[#3182ce]" />
                     <h3 className="text-[15px] font-medium text-gray-800">
                       允许匿名测评
                     </h3>
@@ -198,7 +198,7 @@ const AdminSettingsPage: React.FC = () => {
               <div className="flex items-start justify-between gap-4 py-4 border-b border-gray-100">
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#2b6cb0]" />
+                    <CheckCircle2 className="w-4 h-4 text-[#3182ce]" />
                     <h3 className="text-[15px] font-medium text-gray-800">
                       启用作答可靠性评估
                     </h3>
@@ -218,7 +218,7 @@ const AdminSettingsPage: React.FC = () => {
               <div className="flex items-start justify-between gap-4 py-4">
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <LogIn className="w-4 h-4 text-[#2b6cb0]" />
+                    <LogIn className="w-4 h-4 text-[#3182ce]" />
                     <h3 className="text-[15px] font-medium text-gray-800">
                       强制注册后测评
                     </h3>
@@ -243,7 +243,7 @@ const AdminSettingsPage: React.FC = () => {
             <Button
               onClick={handleSave}
               disabled={saving}
-              className="px-8 h-11 bg-[#2b6cb0] hover:bg-[#234e7c]"
+              className="px-8 h-11 bg-[#3182ce] hover:bg-[#2c5282]"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
               {saving ? '保存中...' : '保存设置'}

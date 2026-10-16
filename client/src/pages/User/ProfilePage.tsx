@@ -201,7 +201,7 @@ const ProfilePage: React.FC = () => {
             <div className="flex items-center gap-3">
               <div
                 className="w-10 h-10 rounded-lg flex items-center justify-center"
-                style={{ backgroundColor: '#2b6cb0' }}
+                style={{ backgroundColor: '#3182ce' }}
               >
                 <User className="w-5 h-5 text-white" />
               </div>
@@ -210,7 +210,7 @@ const ProfilePage: React.FC = () => {
           </div>
           <Link
             to="/"
-            className="text-[14px] text-[#2b6cb0] hover:underline"
+            className="text-[14px] text-[#3182ce] hover:underline"
           >
             首页
           </Link>
@@ -223,7 +223,7 @@ const ProfilePage: React.FC = () => {
         >
           {loading ? (
             <div className="flex items-center justify-center py-16">
-              <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+              <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#3182ce' }} />
               <span className="ml-3 text-gray-500">加载中...</span>
             </div>
           ) : (
@@ -240,7 +240,7 @@ const ProfilePage: React.FC = () => {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={avatarUploading}
-                    className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#2b6cb0] text-white flex items-center justify-center shadow-md hover:bg-[#2c5282] transition-colors disabled:opacity-60"
+                    className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#3182ce] text-white flex items-center justify-center shadow-md hover:bg-[#2c5282] transition-colors disabled:opacity-60"
                     aria-label="上传头像"
                   >
                     {avatarUploading ? (
@@ -339,7 +339,7 @@ const ProfilePage: React.FC = () => {
                   onClick={handleSave}
                   disabled={saving}
                   className="w-full h-11"
-                  style={{ backgroundColor: '#2b6cb0' }}
+                  style={{ backgroundColor: '#3182ce' }}
                 >
                   {saving ? (
                     <>

@@ -49,7 +49,7 @@ const AnnouncementBanner = () => {
       <div className="max-w-[960px] mx-auto px-4 md:px-6 py-3 flex items-start gap-3">
         <div
           className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5"
-          style={{ backgroundColor: '#2b6cb0' }}
+          style={{ backgroundColor: '#3182ce' }}
         >
           <Megaphone className="w-3.5 h-3.5 text-white" />
         </div>
@@ -66,7 +66,7 @@ const AnnouncementBanner = () => {
         </div>
         <button
           onClick={handleDismiss}
-          className="flex-shrink-0 p-1 rounded-md text-[#4a90c2] hover:text-[#2b6cb0] hover:bg-white/60 transition-colors"
+            className="flex-shrink-0 p-1 rounded-md text-[#4a90c2] hover:text-[#3182ce] hover:bg-white/60 transition-colors"
           aria-label="关闭公告"
         >
           <X className="w-4 h-4" />

@@ -111,13 +111,13 @@ const AdminDashboardPage: React.FC = () => {
               type: 'linear',
               x: 0, y: 0, x2: 0, y2: 1,
               colorStops: [
-                { offset: 0, color: 'rgba(43, 108, 176, 0.25)' },
-                { offset: 1, color: 'rgba(43, 108, 176, 0.02)' },
+                 { offset: 0, color: 'rgba(49, 130, 206, 0.25)' },
+                 { offset: 1, color: 'rgba(49, 130, 206, 0.02)' },
               ],
             },
           },
-          lineStyle: { color: '#2b6cb0', width: 2 },
-          itemStyle: { color: '#2b6cb0' },
+           lineStyle: { color: '#3182ce', width: 2 },
+           itemStyle: { color: '#3182ce' },
           symbol: 'circle',
           symbolSize: 6,
         },
@@ -156,7 +156,7 @@ const AdminDashboardPage: React.FC = () => {
           data: items.map((item: AdminDashboardScaleRankItem) => item.count),
           barWidth: '55%',
           itemStyle: {
-            color: '#2b6cb0',
+             color: '#3182ce',
             borderRadius: [0, 4, 4, 0],
           },
           label: {
@@ -174,8 +174,8 @@ const AdminDashboardPage: React.FC = () => {
     if (!data) return [];
     const stats: AdminDashboardStats = data.stats;
     return [
-      { label: '总注册用户', value: stats.totalUsers, icon: Users, color: '#2b6cb0', bg: '#ebf8ff' },
-      { label: '今日新增用户', value: stats.todayNewUsers, icon: TrendingUp, color: '#38a169', bg: '#f0fff4' },
+       { label: '总注册用户', value: stats.totalUsers, icon: Users, color: '#3182ce', bg: '#ebf8ff' },
+       { label: '今日新增用户', value: stats.todayNewUsers, icon: TrendingUp, color: '#38b2ac', bg: '#e6fffa' },
       { label: '累计测评份数', value: stats.totalAssessments, icon: FileText, color: '#805ad5', bg: '#faf5ff' },
       { label: '今日测评份数', value: stats.todayAssessments, icon: BarChart3, color: '#dd6b20', bg: '#fffaf0' },
       { label: '匿名测评份数', value: stats.anonymousAssessments, icon: UserX, color: '#718096', bg: '#f7fafc' },
@@ -190,9 +190,8 @@ const AdminDashboardPage: React.FC = () => {
         {/* 顶部标题栏 */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: '#2b6cb0' }}
+             <div className="w-10 h-10 rounded-xl flex items-center justify-center"
+               style={{ backgroundColor: '#3182ce' }}
             >
               <Shield className="w-5 h-5 text-white" />
             </div>
@@ -204,35 +203,35 @@ const AdminDashboardPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate('/admin/records')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <FileText className="w-4 h-4" />
               <span className="hidden md:inline">测评记录</span>
             </button>
             <button
               onClick={() => navigate('/admin/announcements')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Megaphone className="w-4 h-4" />
               <span className="hidden md:inline">公告管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/tasks')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <ListTodo className="w-4 h-4" />
               <span className="hidden md:inline">测评任务</span>
             </button>
             <button
               onClick={() => navigate('/admin/settings')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Settings className="w-4 h-4" />
               <span className="hidden md:inline">全局设置</span>
             </button>
             <button
               onClick={handleLogout}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-lg hover:border-[#c53030] transition-all"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-xl hover:border-[#c53030] transition-all"
             >
               <LogOut className="w-4 h-4" />
               <span className="hidden md:inline">退出登录</span>
@@ -242,11 +241,11 @@ const AdminDashboardPage: React.FC = () => {
 
         {/* 错误提示 */}
         {error && (
-          <div
-            className="flex items-center justify-between p-4 rounded-lg mb-4"
-            style={{ backgroundColor: '#fef2f2' }}
-          >
-            <div className="flex items-center gap-2" style={{ color: '#c53030' }}>
+           <div
+             className="flex items-center justify-between p-4 rounded-xl mb-4"
+             style={{ backgroundColor: '#fff5f5' }}
+           >
+             <div className="flex items-center gap-2" style={{ color: '#e53e3e' }}>
               <AlertTriangle className="w-5 h-5" />
               <span className="text-[14px]">{error}</span>
             </div>
@@ -265,7 +264,7 @@ const AdminDashboardPage: React.FC = () => {
           <button
             onClick={fetchDashboard}
             disabled={loading}
-            className="flex items-center gap-2 px-4 py-2 text-[14px] text-[#2b6cb0] border border-[#2b6cb0] rounded-lg hover:bg-blue-50 transition-all disabled:opacity-50"
+             className="flex items-center gap-2 px-4 py-2 text-[14px] text-[#3182ce] border border-[#3182ce] rounded-xl hover:bg-[#ebf8ff] transition-all disabled:opacity-50"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             刷新数据
@@ -274,21 +273,21 @@ const AdminDashboardPage: React.FC = () => {
 
         {loading && !data ? (
           <div className="flex items-center justify-center py-20">
-            <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+             <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#3182ce' }} />
             <span className="ml-3 text-gray-500">加载中...</span>
           </div>
         ) : (
           <>
             {/* 顶部数字卡片 */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
-              {statCards.map((card) => {
-                const IconComp = card.icon;
-                return (
-                  <div
-                    key={card.label}
-                    className="bg-white rounded-lg p-4"
-                    style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
-                  >
+             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4 mb-6">
+               {statCards.map((card) => {
+                 const IconComp = card.icon;
+                 return (
+                   <div
+                     key={card.label}
+                     className="bg-white rounded-xl p-4"
+                     style={{ boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}
+                   >
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[13px] text-gray-500">{card.label}</span>
                       <div
@@ -306,14 +305,14 @@ const AdminDashboardPage: React.FC = () => {
 
             {/* 趋势图 + 排行榜 */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-              <div
-                className="bg-white rounded-lg p-5"
-                style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
-              >
-                <div className="flex items-center gap-2 mb-3">
-                  <TrendingUp className="w-4 h-4" style={{ color: '#2b6cb0' }} />
-                  <h3 className="text-[15px] font-semibold text-gray-800">近7天测评数量趋势</h3>
-                </div>
+               <div
+                 className="bg-white rounded-xl p-5"
+                 style={{ boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}
+               >
+                 <div className="flex items-center gap-2 mb-4">
+                   <TrendingUp className="w-4 h-4" style={{ color: '#3182ce' }} />
+                   <h3 className="text-[15px] font-semibold text-gray-800">近7天测评数量趋势</h3>
+                 </div>
                 <ReactECharts
                   option={trendOption}
                   style={{ height: 280, width: '100%' }}
@@ -321,14 +320,14 @@ const AdminDashboardPage: React.FC = () => {
                 />
               </div>
 
-              <div
-                className="bg-white rounded-lg p-5"
-                style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
-              >
-                <div className="flex items-center gap-2 mb-3">
-                  <BarChart3 className="w-4 h-4" style={{ color: '#2b6cb0' }} />
-                  <h3 className="text-[15px] font-semibold text-gray-800">各量表使用排行</h3>
-                </div>
+               <div
+                 className="bg-white rounded-xl p-5"
+                 style={{ boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}
+               >
+                 <div className="flex items-center gap-2 mb-4">
+                   <BarChart3 className="w-4 h-4" style={{ color: '#3182ce' }} />
+                   <h3 className="text-[15px] font-semibold text-gray-800">各量表使用排行</h3>
+                 </div>
                 <ReactECharts
                   option={rankOption}
                   style={{ height: 280, width: '100%' }}
@@ -338,12 +337,12 @@ const AdminDashboardPage: React.FC = () => {
             </div>
 
             {/* 最近10条测评记录 */}
-            <div
-              className="bg-white rounded-lg overflow-hidden"
-              style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
-            >
-              <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-100">
-                <Clock className="w-4 h-4" style={{ color: '#2b6cb0' }} />
+             <div
+               className="bg-white rounded-xl overflow-hidden"
+               style={{ boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}
+             >
+               <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-100">
+                 <Clock className="w-4 h-4" style={{ color: '#3182ce' }} />
                 <h3 className="text-[15px] font-semibold text-gray-800">最近10条测评记录</h3>
               </div>
               <div className="overflow-x-auto">
@@ -380,20 +379,20 @@ const AdminDashboardPage: React.FC = () => {
                           </td>
                           <td className="px-4 py-3 text-gray-800">{item.scaleName}</td>
                           <td className="px-4 py-3">
-                            <span
-                              className="inline-block px-2 py-0.5 rounded-full text-[12px] font-medium"
-                              style={{
-                                backgroundColor: '#fef2f2',
-                                color: '#c53030',
-                              }}
-                            >
+                             <span
+                               className="inline-block px-2.5 py-1 rounded-full text-[12px] font-medium"
+                               style={{
+                                 backgroundColor: '#fff5f5',
+                                 color: '#e53e3e',
+                               }}
+                             >
                               {item.resultLevel || '-'}
                             </span>
                           </td>
                           <td className="px-4 py-3 text-center">
                             <button
                               onClick={() => navigate(`/admin/records/${item.id}`)}
-                              className="text-[#2b6cb0] hover:underline text-[13px]"
+                               className="text-[#3182ce] hover:underline text-[13px]"
                             >
                               查看
                             </button>

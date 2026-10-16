@@ -149,7 +149,7 @@ const AdminReportPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <Link
               to="/admin/records"
-              className="flex items-center gap-2 text-gray-600 hover:text-[#2b6cb0] text-[14px] transition-colors"
+              className="flex items-center gap-2 text-gray-600 hover:text-[#3182ce] text-[14px] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               返回列表
@@ -177,7 +177,7 @@ const AdminReportPage: React.FC = () => {
             className="bg-white rounded-lg flex items-center justify-center py-24"
             style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
           >
-            <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+            <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#3182ce' }} />
             <span className="ml-3 text-gray-500">加载中...</span>
           </div>
           ) : !record || !scale ? (
@@ -244,7 +244,7 @@ const AdminReportPage: React.FC = () => {
                  onClick={handleExportImage}
                  disabled={exporting !== null}
                  className="flex items-center gap-2 px-5 py-2.5 text-[14px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
-                 style={{ backgroundColor: '#2b6cb0' }}
+                 style={{ backgroundColor: '#3182ce' }}
                >
                  {exporting === 'image' ? (
                    <Loader2 className="w-4 h-4 animate-spin" />

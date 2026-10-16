@@ -37,7 +37,7 @@ const getLevelColor = (level: string): string => {
   if (level.includes('重度') || level.includes('严重') || level.includes('阳性') || level.includes('高') || level.includes('极重')) {
     return '#c53030';
   }
-  return '#2b6cb0';
+  return '#3182ce';
 };
 
 const UserMyRecordsPage: React.FC = () => {
@@ -90,7 +90,7 @@ const UserMyRecordsPage: React.FC = () => {
           style={{ maxWidth: '420px', boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
         >
           <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-blue-50 flex items-center justify-center">
-            <FileText className="w-8 h-8 text-[#2b6cb0]" />
+            <FileText className="w-8 h-8 text-[#3182ce]" />
           </div>
           <h2 className="text-xl font-bold text-gray-800 mb-2">我的测评记录</h2>
           <p className="text-[14px] text-gray-500 mb-6">
@@ -99,7 +99,7 @@ const UserMyRecordsPage: React.FC = () => {
           <Link
             to="/user/login?redirect=%2Fuser%2Fmy-records"
             state={{ from: '/user/my-records' }}
-            className="inline-flex items-center justify-center w-full h-11 bg-[#2b6cb0] hover:bg-[#234e7c] text-white rounded-lg font-medium transition-colors"
+            className="inline-flex items-center justify-center w-full h-11 bg-[#3182ce] hover:bg-[#2c5282] text-white rounded-lg font-medium transition-colors"
           >
             去登录
           </Link>
@@ -116,7 +116,7 @@ const UserMyRecordsPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: '#2b6cb0' }}
+              style={{ backgroundColor: '#3182ce' }}
             >
               <BarChart3 className="w-5 h-5 text-white" />
             </div>
@@ -130,14 +130,14 @@ const UserMyRecordsPage: React.FC = () => {
           <div className="flex items-center gap-4">
             <Link
               to="/user/profile"
-              className="inline-flex items-center gap-1 text-[14px] text-[#2b6cb0] hover:underline"
+              className="inline-flex items-center gap-1 text-[14px] text-[#3182ce] hover:underline"
             >
               <User className="w-4 h-4" />
               个人资料
             </Link>
             <Link
               to="/"
-              className="text-[14px] text-[#2b6cb0] hover:underline"
+              className="text-[14px] text-[#3182ce] hover:underline"
             >
               首页
             </Link>
@@ -161,7 +161,7 @@ const UserMyRecordsPage: React.FC = () => {
         >
           {loading ? (
             <div className="flex items-center justify-center py-16">
-              <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+              <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#3182ce' }} />
               <span className="ml-3 text-gray-500">加载中...</span>
             </div>
           ) : records.length === 0 ? (
@@ -170,7 +170,7 @@ const UserMyRecordsPage: React.FC = () => {
               <p className="text-[15px]">暂无测评记录</p>
               <Link
                 to="/"
-                className="mt-4 text-[14px] text-[#2b6cb0] hover:underline"
+                className="mt-4 text-[14px] text-[#3182ce] hover:underline"
               >
                 去测一个 →
               </Link>
@@ -206,7 +206,7 @@ const UserMyRecordsPage: React.FC = () => {
                       </div>
                       <button
                         onClick={() => navigate(`/report/${record.id}`)}
-                        className="flex items-center gap-1 text-[14px] text-[#2b6cb0] hover:text-[#1a4970] font-medium transition-colors flex-shrink-0"
+                        className="flex items-center gap-1 text-[14px] text-[#3182ce] hover:text-[#2c5282] font-medium transition-colors flex-shrink-0"
                       >
                         查看报告
                         <ArrowRight className="w-4 h-4" />

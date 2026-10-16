@@ -420,7 +420,7 @@ const TaskPage: React.FC = () => {
     if (level.includes('重度') || level.includes('严重') || level.includes('阳性') || level.includes('高') || level.includes('极重')) {
       return '#dc3545';
     }
-    return '#2b6cb0';
+    return '#3182ce';
   };
 
   // ===== 渲染 =====
@@ -430,7 +430,7 @@ const TaskPage: React.FC = () => {
     return (
       <div className="mx-auto max-w-[960px] px-4 py-8">
         <div className="flex flex-col items-center gap-3 rounded-lg bg-white p-12 text-center shadow-sm">
-          <Loader2 className="h-8 w-8 animate-spin" style={{ color: '#2b6cb0' }} />
+          <Loader2 className="h-8 w-8 animate-spin" style={{ color: '#3182ce' }} />
           <p className="text-gray-500">加载中...</p>
         </div>
       </div>
@@ -447,14 +447,14 @@ const TaskPage: React.FC = () => {
             className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full"
             style={{ backgroundColor: '#ebf4ff' }}
           >
-            <AlertTriangle className="h-7 w-7" style={{ color: '#2b6cb0' }} />
+            <AlertTriangle className="h-7 w-7" style={{ color: '#3182ce' }} />
           </div>
           <h1 className="mb-2 text-xl font-bold text-gray-800">请先登录后参与测评</h1>
           <p className="mb-8 text-[15px] text-gray-500 leading-relaxed">
             该任务需要登录后才能参与，请先登录账号。
           </p>
           <Button
-            className="h-11 bg-[#2b6cb0] px-6 font-medium hover:bg-[#234e7c]"
+            className="h-11 bg-[#3182ce] px-6 font-medium hover:bg-[#2c5282]"
             onClick={() => {
               navigate(`/user/login?redirect=${encodeURIComponent(redirectPath)}`, {
                 state: { redirect: redirectPath },
@@ -472,7 +472,7 @@ const TaskPage: React.FC = () => {
     return (
       <div className="mx-auto max-w-[960px] px-4 py-8">
         <div className="flex flex-col items-center gap-3 rounded-lg bg-white p-12 text-center shadow-sm">
-          <Loader2 className="h-8 w-8 animate-spin" style={{ color: '#2b6cb0' }} />
+          <Loader2 className="h-8 w-8 animate-spin" style={{ color: '#3182ce' }} />
           <p className="text-gray-500">加载中...</p>
         </div>
       </div>
@@ -519,9 +519,9 @@ const TaskPage: React.FC = () => {
                 validScales.map((s, i) => (
                   <div
                     key={s.key}
-                    className="flex items-start gap-4 rounded-lg border border-gray-100 p-4 transition-colors hover:border-[#2b6cb0]/30 hover:bg-blue-50/30"
+                    className="flex items-start gap-4 rounded-lg border border-gray-100 p-4 transition-colors hover:border-[#3182ce]/30 hover:bg-[#ebf8ff]/30"
                   >
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2b6cb0]/10 text-sm font-medium text-[#2b6cb0]">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#3182ce]/10 text-sm font-medium text-[#3182ce]">
                       {i + 1}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -539,7 +539,7 @@ const TaskPage: React.FC = () => {
           <div className="flex justify-center pt-4">
             <Button
               onClick={handleStartTask}
-              className="h-12 bg-[#2b6cb0] px-8 text-base font-medium hover:bg-[#234e7c]"
+              className="h-12 bg-[#3182ce] px-8 text-base font-medium hover:bg-[#2c5282]"
             >
               {task.requireInfo ? '填写信息并开始' : '开始测评'}
               <ArrowRight className="h-4 w-4" />
@@ -697,7 +697,7 @@ const TaskPage: React.FC = () => {
               </Button>
               <Button
                 type="submit"
-                className="flex-1 bg-[#2b6cb0] hover:bg-[#234e7c]"
+                className="flex-1 bg-[#3182ce] hover:bg-[#2c5282]"
               >
                 开始测评
                 <ArrowRight className="h-4 w-4" />
@@ -716,13 +716,13 @@ const TaskPage: React.FC = () => {
               <span className="text-sm font-medium text-gray-700">
                 第 {currentScaleIndex + 1} / {validScales.length} 个量表
               </span>
-              <span className="text-sm text-[#2b6cb0] font-medium">
+              <span className="text-sm text-[#3182ce] font-medium">
                 {currentScale.name}
               </span>
             </div>
             <div className="mb-3 h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
               <div
-                className="h-full rounded-full bg-[#2b6cb0]/60 transition-all duration-300"
+                className="h-full rounded-full bg-[#3182ce]/60 transition-all duration-300"
                 style={{
                   width: `${((currentScaleIndex + 1) / validScales.length) * 100}%`,
                 }}
@@ -736,7 +736,7 @@ const TaskPage: React.FC = () => {
             </div>
             <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-gray-100">
               <div
-                className="h-full rounded-full bg-[#2b6cb0] transition-all duration-300"
+                className="h-full rounded-full bg-[#3182ce] transition-all duration-300"
                 style={{ width: `${progress}%` }}
               />
             </div>
@@ -745,7 +745,7 @@ const TaskPage: React.FC = () => {
           {/* 题目卡片 */}
           <div className="rounded-lg bg-white p-5 shadow-sm sm:p-8">
             <h2 className="mb-6 text-base font-medium leading-relaxed text-gray-900 sm:text-lg">
-              <span className="mr-2 font-bold text-[#2b6cb0]">
+              <span className="mr-2 font-bold text-[#3182ce]">
                 {currentQuestionIndex + 1}.
               </span>
               {currentScale.questions[currentQuestionIndex]}
@@ -761,14 +761,14 @@ const TaskPage: React.FC = () => {
                     onClick={() => handleSelectOption(index)}
                     className={`flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-all sm:text-base ${
                       isSelected
-                        ? 'border-[#2b6cb0] bg-blue-50 text-[#2b6cb0]'
-                        : 'border-gray-200 bg-white text-gray-700 hover:border-[#2b6cb0]/50 hover:bg-gray-50'
+                        ? 'border-[#3182ce] bg-[#ebf8ff] text-[#3182ce]'
+                        : 'border-gray-200 bg-white text-gray-700 hover:border-[#3182ce]/50 hover:bg-gray-50'
                     }`}
                   >
                     <span
                       className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-medium ${
                         isSelected
-                          ? 'border-[#2b6cb0] bg-[#2b6cb0] text-white'
+                          ? 'border-[#3182ce] bg-[#3182ce] text-white'
                           : 'border-gray-300 bg-white text-gray-500'
                       }`}
                     >
@@ -814,7 +814,7 @@ const TaskPage: React.FC = () => {
                 <Button
                   onClick={handleSubmitCurrentScale}
                   disabled={!isAnswered || submitLoading}
-                  className="h-12 w-full gap-1 bg-[#2b6cb0] px-1 text-sm font-medium hover:bg-[#234e7c] sm:px-4 sm:text-base"
+                  className="h-12 w-full gap-1 bg-[#3182ce] px-1 text-sm font-medium hover:bg-[#2c5282] sm:px-4 sm:text-base"
                 >
                   {submitLoading ? (
                     <>
@@ -834,7 +834,7 @@ const TaskPage: React.FC = () => {
                 <Button
                   onClick={goToNext}
                   disabled={!isAnswered}
-                  className="h-12 w-full gap-1 bg-[#2b6cb0] px-1 text-sm font-medium hover:bg-[#234e7c] sm:px-4 sm:text-base"
+                  className="h-12 w-full gap-1 bg-[#3182ce] px-1 text-sm font-medium hover:bg-[#2c5282] sm:px-4 sm:text-base"
                 >
                   <span>下一题</span>
                   <ChevronRight className="h-4 w-4" />
@@ -887,7 +887,7 @@ const TaskPage: React.FC = () => {
               返回首页
             </Button>
             <Button
-              className="flex-1 bg-[#2b6cb0] hover:bg-[#234e7c]"
+              className="flex-1 bg-[#3182ce] hover:bg-[#2c5282]"
               onClick={handleNextScale}
             >
               {isLastScale ? '查看汇总报告' : '继续下一个'}

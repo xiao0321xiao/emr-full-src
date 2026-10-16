@@ -894,6 +894,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     fontWeight: 'bold',
     margin: '16px 0 8px',
     color: '#000',
+    textAlign: 'center',
   };
 
   const infoRowStyle: React.CSSProperties = {
@@ -1121,7 +1122,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
 
           {/* E-N 二维坐标散点图 */}
           <div className="report-section">
-            <div style={{ ...sectionTitleStyle, textAlign: 'center' }}>E-N 人格剖面图</div>
+            <div style={sectionTitleStyle}>E-N 人格剖面图</div>
             {epqData.hasData ? (
               <div style={{ textAlign: 'center', margin: '10px 0' }}>
                 <svg
@@ -1812,7 +1813,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {/* 6.5 得分梯度图（EPQ 为人格量表，不展示严重程度梯度） */}
       {scoreGaugeOption && !epqData && (
         <div className="report-section" style={{ marginBottom: '8px' }}>
-          <div style={{ ...sectionTitleStyle, textAlign: 'center' }}>得分梯度</div>
+          <div style={sectionTitleStyle}>得分梯度</div>
           <div style={{ margin: '6px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '360px', margin: '0 auto', aspectRatio: '2 / 1.3', width: '100%' }}>
               <ReactECharts
@@ -1886,7 +1887,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {/* 7. 维度分析：表格 + 柱状图（EPQ 专用报告已覆盖，跳过通用维度分析） */}
       {hasValidFactors && !epqData && (
         <>
-          <div style={{ ...sectionTitleStyle, textAlign: 'center' }}>维度分析</div>
+          <div style={sectionTitleStyle}>维度分析</div>
           <table
             style={{
               width: '100%',
@@ -2075,7 +2076,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {/* 各条目得分分布（小题量量表） */}
       {itemScoreOption && (
         <>
-          <div style={{ ...sectionTitleStyle, textAlign: 'center' }}>条目得分分布</div>
+          <div style={sectionTitleStyle}>条目得分分布</div>
           <div style={{ margin: '4px 0 12px', textAlign: 'center' }}>
             <ReactECharts
               option={itemScoreOption}

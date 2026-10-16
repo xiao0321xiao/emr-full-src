@@ -46,7 +46,7 @@ const getLevelColor = (level: string): string => {
   if (level.includes('重度') || level.includes('严重') || level.includes('阳性') || level.includes('高') || level.includes('极重')) {
     return '#c53030';
   }
-  return '#2b6cb0';
+  return '#3182ce';
 };
 
 const AdminRecordsPage: React.FC = () => {
@@ -182,7 +182,7 @@ const AdminRecordsPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: '#2b6cb0' }}
+              style={{ backgroundColor: '#3182ce' }}
             >
               <Shield className="w-5 h-5 text-white" />
             </div>
@@ -200,28 +200,28 @@ const AdminRecordsPage: React.FC = () => {
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate('/admin/dashboard')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <BarChart3 className="w-4 h-4" />
               <span className="hidden md:inline">数据看板</span>
             </button>
             <button
               onClick={() => navigate('/admin/announcements')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <Megaphone className="w-4 h-4" />
               <span className="hidden md:inline">公告管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/tasks')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <ListTodo className="w-4 h-4" />
               <span className="hidden md:inline">测评任务</span>
             </button>
             <button
               onClick={() => navigate('/admin/settings')}
-              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#2b6cb0] border border-gray-300 rounded-lg hover:border-[#2b6cb0] transition-all"
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <Settings className="w-4 h-4" />
               <span className="hidden md:inline">全局设置</span>
@@ -240,7 +240,7 @@ const AdminRecordsPage: React.FC = () => {
         {viewMode === 'records' && (
           <button
             onClick={handleBackToUsers}
-            className="flex items-center gap-2 mb-4 text-[14px] text-gray-600 hover:text-[#2b6cb0] transition-colors"
+            className="flex items-center gap-2 mb-4 text-[14px] text-gray-600 hover:text-[#3182ce] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             返回用户列表
@@ -275,7 +275,7 @@ const AdminRecordsPage: React.FC = () => {
           >
             {usersLoading ? (
               <div className="flex items-center justify-center py-16">
-                <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+                <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#3182ce' }} />
                 <span className="ml-3 text-gray-500">加载中...</span>
               </div>
             ) : users.length === 0 ? (
@@ -318,7 +318,7 @@ const AdminRecordsPage: React.FC = () => {
                             <div className="flex items-center justify-center">
                               <button
                                 onClick={() => handleViewUserRecords(user)}
-                                className="flex items-center gap-1 text-[#2b6cb0] hover:text-[#1a4970] text-[14px] font-medium transition-colors"
+                                className="flex items-center gap-1 text-[#3182ce] hover:text-[#2c5282] text-[14px] font-medium transition-colors"
                               >
                                 <Eye className="w-4 h-4" />
                                 查看记录
@@ -368,7 +368,7 @@ const AdminRecordsPage: React.FC = () => {
           >
             {recordsLoading ? (
               <div className="flex items-center justify-center py-16">
-                <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+                <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#3182ce' }} />
                 <span className="ml-3 text-gray-500">加载中...</span>
               </div>
             ) : records.length === 0 ? (
@@ -431,7 +431,7 @@ const AdminRecordsPage: React.FC = () => {
                             <div className="flex items-center justify-center gap-3">
                               <button
                                 onClick={() => navigate(`/admin/records/${record.id}`)}
-                                className="text-[#2b6cb0] hover:text-[#1a4970] text-[14px] font-medium transition-colors"
+                                className="text-[#3182ce] hover:text-[#2c5282] text-[14px] font-medium transition-colors"
                               >
                                 查看详情
                               </button>

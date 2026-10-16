@@ -70,7 +70,7 @@ const getLevelColor = (level: string): string => {
   if (level.includes('重度') || level.includes('严重') || level.includes('阳性') || level.includes('高') || level.includes('极重')) {
     return '#c53030';
   }
-  return '#2b6cb0';
+  return '#3182ce';
 };
 
 const AdminTasksPage: React.FC = () => {
@@ -366,7 +366,7 @@ const AdminTasksPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: '#2b6cb0' }}
+              style={{ backgroundColor: '#3182ce' }}
             >
               <ClipboardList className="w-5 h-5 text-white" />
             </div>
@@ -409,7 +409,7 @@ const AdminTasksPage: React.FC = () => {
             {viewMode === 'list' && (
               <Button
                 onClick={handleOpenCreate}
-                className="h-9 bg-[#2b6cb0] hover:bg-[#234e7c]"
+                className="h-9 bg-[#3182ce] hover:bg-[#2c5282]"
               >
                 <Plus className="w-4 h-4 mr-1" />
                 新建任务
@@ -422,7 +422,7 @@ const AdminTasksPage: React.FC = () => {
         {viewMode === 'detail' && (
           <button
             onClick={handleBackToList}
-            className="flex items-center gap-2 mb-4 text-[14px] text-gray-600 hover:text-[#2b6cb0] transition-colors"
+            className="flex items-center gap-2 mb-4 text-[14px] text-gray-600 hover:text-[#3182ce] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             返回任务列表
@@ -448,7 +448,7 @@ const AdminTasksPage: React.FC = () => {
           >
             {loading ? (
               <div className="flex items-center justify-center py-16">
-                <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#2b6cb0' }} />
+                <Loader2 className="w-8 h-8 animate-spin" style={{ color: '#3182ce' }} />
                 <span className="ml-3 text-gray-500">加载中...</span>
               </div>
             ) : tasks.length === 0 ? (
@@ -503,7 +503,7 @@ const AdminTasksPage: React.FC = () => {
                             <div className="flex items-center justify-center gap-3">
                               <button
                                 onClick={() => handleViewDetail(task.id)}
-                                className="flex items-center gap-1 text-[#2b6cb0] hover:text-[#1a4970] text-[14px] font-medium transition-colors"
+                                className="flex items-center gap-1 text-[#3182ce] hover:text-[#2c5282] text-[14px] font-medium transition-colors"
                               >
                                 <Eye className="w-4 h-4" />
                                 详情
@@ -571,7 +571,7 @@ const AdminTasksPage: React.FC = () => {
             >
               {detailLoading ? (
                 <div className="flex items-center justify-center py-8">
-                  <Loader2 className="w-6 h-6 animate-spin" style={{ color: '#2b6cb0' }} />
+                  <Loader2 className="w-6 h-6 animate-spin" style={{ color: '#3182ce' }} />
                 </div>
               ) : taskDetail ? (
                 <>
@@ -607,7 +607,7 @@ const AdminTasksPage: React.FC = () => {
                     <div className="text-[13px] text-gray-500 mb-2">包含量表（{taskDetail.scaleKeys.length} 个）</div>
                     <div className="flex flex-wrap gap-2">
                       {taskDetail.scaleKeys.map((key) => (
-                        <Badge key={key} variant="secondary" style={{ backgroundColor: '#ebf8ff', color: '#2b6cb0', border: 'none' }}>
+                        <Badge key={key} variant="secondary" style={{ backgroundColor: '#ebf8ff', color: '#3182ce', border: 'none' }}>
                           {scales[key]?.name || key}
                         </Badge>
                       ))}
@@ -629,7 +629,7 @@ const AdminTasksPage: React.FC = () => {
                 style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
               >
                 <div className="flex items-center gap-2 mb-4">
-                  <ListChecks className="w-5 h-5" style={{ color: '#2b6cb0' }} />
+                  <ListChecks className="w-5 h-5" style={{ color: '#3182ce' }} />
                   <h3 className="text-[15px] font-semibold text-gray-800">分享与二维码</h3>
                 </div>
                 <div className="flex flex-col md:flex-row gap-5 items-start">
@@ -709,7 +709,7 @@ const AdminTasksPage: React.FC = () => {
               </div>
               {recordsLoading ? (
                 <div className="flex items-center justify-center py-12">
-                  <Loader2 className="w-6 h-6 animate-spin" style={{ color: '#2b6cb0' }} />
+                  <Loader2 className="w-6 h-6 animate-spin" style={{ color: '#3182ce' }} />
                   <span className="ml-3 text-gray-500 text-[14px]">加载中...</span>
                 </div>
               ) : taskParticipants.length === 0 ? (
@@ -978,7 +978,7 @@ const AdminTasksPage: React.FC = () => {
               <Button
                 onClick={handleSave}
                 disabled={saving}
-                className="h-9 bg-[#2b6cb0] hover:bg-[#234e7c]"
+                className="h-9 bg-[#3182ce] hover:bg-[#2c5282]"
               >
                 {saving && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
                 {saving ? '保存中...' : '保存'}

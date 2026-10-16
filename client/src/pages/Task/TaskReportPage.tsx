@@ -51,7 +51,7 @@ const getLevelColor = (level: string): string => {
   if (level.includes('重度') || level.includes('严重') || level.includes('阳性') || level.includes('高') || level.includes('极重')) {
     return '#dc3545';
   }
-  return '#2b6cb0';
+  return '#3182ce';
 };
 
 const getLevelSeverityRank = (level: string): number => {
@@ -211,7 +211,7 @@ const TaskReportPage: React.FC = () => {
     return (
       <div className="mx-auto max-w-[960px] px-4 py-8">
         <div className="flex flex-col items-center gap-3 rounded-lg bg-white p-12 text-center shadow-sm">
-          <Loader2 className="h-8 w-8 animate-spin" style={{ color: '#2b6cb0' }} />
+          <Loader2 className="h-8 w-8 animate-spin" style={{ color: '#3182ce' }} />
           <p className="text-gray-500">加载中...</p>
         </div>
       </div>
@@ -228,14 +228,14 @@ const TaskReportPage: React.FC = () => {
             className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full"
             style={{ backgroundColor: '#ebf4ff' }}
           >
-            <AlertTriangle className="h-7 w-7" style={{ color: '#2b6cb0' }} />
+            <AlertTriangle className="h-7 w-7" style={{ color: '#3182ce' }} />
           </div>
           <h1 className="mb-2 text-xl font-bold text-gray-800">请先登录后查看报告</h1>
           <p className="mb-8 text-[15px] text-gray-500 leading-relaxed">
             该任务报告需要登录后才能查看，请先登录账号。
           </p>
           <Button
-            className="h-11 bg-[#2b6cb0] px-6 font-medium hover:bg-[#234e7c]"
+            className="h-11 bg-[#3182ce] px-6 font-medium hover:bg-[#2c5282]"
             onClick={() => {
               navigate(`/user/login?redirect=${encodeURIComponent(redirectPath)}`, {
                 state: { redirect: redirectPath },
@@ -253,7 +253,7 @@ const TaskReportPage: React.FC = () => {
     return (
       <div className="mx-auto max-w-[960px] px-4 py-8">
         <div className="flex flex-col items-center gap-3 rounded-lg bg-white p-12 text-center shadow-sm">
-          <Loader2 className="h-8 w-8 animate-spin" style={{ color: '#2b6cb0' }} />
+          <Loader2 className="h-8 w-8 animate-spin" style={{ color: '#3182ce' }} />
           <p className="text-gray-500">加载报告中...</p>
         </div>
       </div>
@@ -328,7 +328,7 @@ const TaskReportPage: React.FC = () => {
             fontWeight: 700,
             marginBottom: '8px',
             paddingLeft: '8px',
-            borderLeft: '4px solid #2b6cb0',
+            borderLeft: '4px solid #3182ce',
           }}>
             【个人信息】
           </h2>
@@ -367,7 +367,7 @@ const TaskReportPage: React.FC = () => {
             fontWeight: 700,
             marginBottom: '8px',
             paddingLeft: '8px',
-            borderLeft: '4px solid #2b6cb0',
+            borderLeft: '4px solid #3182ce',
           }}>
             【测评结果】
           </h2>
@@ -474,7 +474,7 @@ const TaskReportPage: React.FC = () => {
                         width: '22px',
                         height: '22px',
                         borderRadius: '50%',
-                        backgroundColor: '#2b6cb0',
+                        backgroundColor: '#3182ce',
                         color: '#fff',
                         fontSize: '13px',
                         fontWeight: 700,
@@ -500,7 +500,7 @@ const TaskReportPage: React.FC = () => {
                           <>
                             {/* EPQ 气质类型 */}
                             {epqData.temperament && (
-                              <div style={{ marginBottom: '8px', fontSize: '15px', fontWeight: 600, color: '#2b6cb0', textAlign: 'center' }}>
+                              <div style={{ marginBottom: '8px', fontSize: '15px', fontWeight: 600, color: '#3182ce', textAlign: 'center' }}>
                                 气质类型：{epqData.temperament}
                               </div>
                             )}
@@ -758,7 +758,7 @@ const TaskReportPage: React.FC = () => {
             fontWeight: 700,
             marginBottom: '8px',
             paddingLeft: '8px',
-            borderLeft: '4px solid #2b6cb0',
+            borderLeft: '4px solid #3182ce',
           }}>
             【综合建议】
           </h2>
