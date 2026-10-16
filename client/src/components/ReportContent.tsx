@@ -998,6 +998,15 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             margin-top: 4px !important;
             margin-bottom: 2px !important;
           }
+          /* 维度分析 section 含表格+图，内容长时允许拆页但内部块各自完整 */
+          #report-content .report-section.report-section-factors {
+            page-break-inside: auto !important;
+            break-inside: auto !important;
+          }
+          #report-content .report-section.report-section-factors table {
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
           /* 表格不拆行 */
           #report-content table {
             font-size: 12px !important;
@@ -1012,17 +1021,33 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             page-break-inside: avoid;
             break-inside: avoid;
           }
-          /* 图表不被切断，打印时限制高度 */
+          /* 图表整体（标题+图+图例/说明）不跨页拆分 */
+          #report-content .chart-block {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            display: block !important;
+          }
           #report-content canvas {
-            max-height: 200px !important;
-            width: auto !important;
-            page-break-inside: avoid;
-            break-inside: avoid;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            max-width: 100% !important;
           }
           #report-content img {
-            page-break-inside: avoid;
-            break-inside: avoid;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
             max-width: 100% !important;
+          }
+          /* SCL-90 等多因子条形图：打印时压缩高度保证在一页内 */
+          #report-content .chart-bar-factors canvas {
+            max-height: 180px !important;
+          }
+          /* 得分梯度仪表盘 */
+          #report-content .chart-gauge canvas {
+            max-height: 160px !important;
+          }
+          /* 条目分布图 */
+          #report-content .chart-item-scores canvas {
+            max-height: 180px !important;
           }
           /* 诊断提示框 */
           #report-content .report-diagnosis {
@@ -1831,7 +1856,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {scoreGaugeOption && !epqData && (
         <div className="report-section" style={{ marginBottom: '8px' }}>
           <div style={sectionTitleStyle}>得分梯度</div>
-          <div style={{ margin: '6px auto 4px', textAlign: 'center' }}>
+          <div className="chart-block chart-gauge" style={{ margin: '6px auto 4px', textAlign: 'center' }}>
             <div style={{ maxWidth: '360px', margin: '0 auto', aspectRatio: '2 / 1.3', width: '100%' }}>
               <ReactECharts
                 option={scoreGaugeOption}
@@ -1903,7 +1928,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
 
       {/* 7. 维度分析：表格 + 柱状图（EPQ 专用报告已覆盖，跳过通用维度分析） */}
       {hasValidFactors && !epqData && (
-        <>
+        <div className="report-section report-section-factors">
           <div style={sectionTitleStyle}>维度分析</div>
           <table
             style={{
@@ -2079,7 +2104,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
 
           {/* 维度分析柱状图 */}
           {chartOption && (
-            <div style={{ margin: '8px 0 12px', textAlign: 'center' }}>
+            <div className="chart-block chart-bar-factors" style={{ margin: '8px 0 12px', textAlign: 'center' }}>
               <ReactECharts
                 option={chartOption}
                 style={{ height: scl90ChartHeight, width: '100%' }}
@@ -2087,14 +2112,14 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               />
             </div>
           )}
-        </>
+        </div>
       )}
 
       {/* 各条目得分分布（小题量量表） */}
       {itemScoreOption && (
-        <>
+        <div className="report-section">
           <div style={sectionTitleStyle}>条目得分分布</div>
-          <div style={{ margin: '4px 0 12px', textAlign: 'center' }}>
+          <div className="chart-block chart-item-scores" style={{ margin: '4px 0 12px', textAlign: 'center' }}>
             <ReactECharts
               option={itemScoreOption}
               style={{ height: 240, width: '100%' }}
@@ -2111,7 +2136,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               虚线为中等程度参考线；柱色：绿-轻 / 黄-中 / 红-重
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* 8. 症状描述段落 */}

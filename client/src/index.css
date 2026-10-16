@@ -163,4 +163,31 @@
   #report-content [style*="border-left"] {
     page-break-inside: avoid;
   }
+
+  /* 图表整体（标题+图+图例）不跨页拆分 */
+  #report-content .chart-block {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    display: block !important;
+  }
+  #report-content canvas {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    max-width: 100% !important;
+  }
+  #report-content img {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    max-width: 100% !important;
+  }
+  /* 打印时图表高度压缩，保证整图在同一页内 */
+  #report-content .chart-bar-factors canvas {
+    max-height: 180px !important;
+  }
+  #report-content .chart-gauge canvas {
+    max-height: 160px !important;
+  }
+  #report-content .chart-item-scores canvas {
+    max-height: 180px !important;
+  }
 }
