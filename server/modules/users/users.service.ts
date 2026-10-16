@@ -20,12 +20,33 @@ import type {
   UpdateUserProfileRequest,
   UserAssessmentsResponse,
   ReliabilityResult,
+  ForgotPasswordSendCodeRequest,
+  ForgotPasswordSendCodeResponse,
+  ForgotPasswordVerifyRequest,
+  ForgotPasswordVerifyResponse,
+  ForgotPasswordResetRequest,
+  ForgotPasswordResetResponse,
 } from '@shared/api.interface';
 
 const ITERATIONS = 100000;
 const KEY_LEN = 64;
 const DIGEST = 'sha256';
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 小时
+const VERIFY_CODE_TTL_MS = 10 * 60 * 1000; // 验证码 10 分钟有效
+const RESET_TOKEN_TTL_MS = 30 * 60 * 1000; // 重置 token 30 分钟有效
+
+interface CodeEntry {
+  code: string;
+  expiresAt: number;
+}
+
+interface ResetTokenEntry {
+  phone: string;
+  expiresAt: number;
+}
+
+const verificationCodes = new Map<string, CodeEntry>();
+const resetTokens = new Map<string, ResetTokenEntry>();
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString('hex');
@@ -120,6 +141,91 @@ export class UsersService {
 
     this.logger.log(`用户登录成功: ${user.username}`);
     return { token, username: user.username };
+  }
+
+  async sendForgotPasswordCode(
+    dto: ForgotPasswordSendCodeRequest,
+  ): Promise<ForgotPasswordSendCodeResponse> {
+    if (!/^1\d{10}$/.test(dto.phone)) {
+      throw new BadRequestException('请输入正确的手机号码');
+    }
+
+    const [user] = await this.db
+      .select({ id: appUsers.id })
+      .from(appUsers)
+      .where(eq(appUsers.phone, dto.phone))
+      .limit(1);
+
+    if (!user) {
+      throw new BadRequestException('该手机号未注册');
+    }
+
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    verificationCodes.set(dto.phone, {
+      code,
+      expiresAt: Date.now() + VERIFY_CODE_TTL_MS,
+    });
+
+    this.logger.log(`发送重置密码验证码: ${dto.phone} -> ${code}`);
+    return { message: `验证码已发送（测试验证码：${code}）` };
+  }
+
+  async verifyForgotPasswordCode(
+    dto: ForgotPasswordVerifyRequest,
+  ): Promise<ForgotPasswordVerifyResponse> {
+    if (!/^1\d{10}$/.test(dto.phone)) {
+      throw new BadRequestException('请输入正确的手机号码');
+    }
+    if (!/^\d{6}$/.test(dto.code)) {
+      throw new BadRequestException('验证码格式不正确');
+    }
+
+    const entry = verificationCodes.get(dto.phone);
+    if (!entry || entry.code !== dto.code) {
+      throw new BadRequestException('验证码错误');
+    }
+    if (entry.expiresAt < Date.now()) {
+      verificationCodes.delete(dto.phone);
+      throw new BadRequestException('验证码已过期');
+    }
+
+    verificationCodes.delete(dto.phone);
+    const token = randomBytes(32).toString('hex');
+    resetTokens.set(token, {
+      phone: dto.phone,
+      expiresAt: Date.now() + RESET_TOKEN_TTL_MS,
+    });
+
+    this.logger.log(`重置密码验证码通过: ${dto.phone}`);
+    return { token };
+  }
+
+  async resetPassword(
+    dto: ForgotPasswordResetRequest,
+  ): Promise<ForgotPasswordResetResponse> {
+    const entry = resetTokens.get(dto.token);
+    if (!entry || entry.expiresAt < Date.now()) {
+      throw new BadRequestException('重置链接无效或已过期');
+    }
+
+    if (!dto.newPassword || dto.newPassword.length < 6 || dto.newPassword.length > 32) {
+      throw new BadRequestException('密码长度为 6-32 个字符');
+    }
+
+    const passwordHash = hashPassword(dto.newPassword);
+    const updated = await this.db
+      .update(appUsers)
+      .set({ passwordHash })
+      .where(eq(appUsers.phone, entry.phone))
+      .returning({ id: appUsers.id });
+
+    if (updated.length === 0) {
+      throw new NotFoundException('用户不存在');
+    }
+
+    resetTokens.delete(dto.token);
+    this.logger.log(`用户密码重置成功: ${entry.phone}`);
+    return { message: '密码重置成功' };
   }
 
   async verifyToken(token: string): Promise<string | null> {

@@ -33,7 +33,8 @@ const formatDateTime = (dateStr: string): string => {
   const day = String(d.getDate()).padStart(2, '0');
   const hour = String(d.getHours()).padStart(2, '0');
   const min = String(d.getMinutes()).padStart(2, '0');
-  return `${year}-${month}-${day} ${hour}:${min}`;
+  const sec = String(d.getSeconds()).padStart(2, '0');
+  return `${year}-${month}-${day} ${hour}:${min}:${sec}`;
 };
 
 const getLevelColor = (level: string): string => {
