@@ -291,7 +291,7 @@ export const assessments = pgTable("assessments", {
     columns: [table.appUserId],
     foreignColumns: [appUsers.id],
     name: "assessments_app_user_id_fkey",
-  }),
+  }).onDelete("cascade"),
 ]);
 
 // table aliases
