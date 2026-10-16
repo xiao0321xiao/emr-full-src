@@ -18,6 +18,8 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
 
   const isAdminPath = location.pathname.startsWith('/admin');
   const isUserLoginPath = location.pathname.startsWith('/user/login');
+  const isForgotPasswordPath = location.pathname.startsWith('/user/forgot-password');
+  const isAuthFreePath = isUserLoginPath || isForgotPasswordPath;
 
   useEffect(() => {
     if (isAdminPath) {
@@ -47,7 +49,7 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
   useEffect(() => {
     if (checking) return;
     if (siteClosed) return;
-    if (isAdminPath || isUserLoginPath) return;
+    if (isAdminPath || isAuthFreePath) return;
     if (requireLogin && !isLoggedIn) {
       const redirectPath = location.pathname + location.search;
       navigate(
@@ -55,7 +57,7 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
         { replace: true, state: { redirect: redirectPath } },
       );
     }
-  }, [checking, siteClosed, requireLogin, isLoggedIn, isAdminPath, isUserLoginPath, location.pathname, location.search, navigate]);
+   }, [checking, siteClosed, requireLogin, isLoggedIn, isAdminPath, isAuthFreePath, location.pathname, location.search, navigate]);
 
   if (checking) {
     return (
@@ -96,7 +98,7 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
     );
   }
 
-  if (requireLogin && !isAdminPath && !isUserLoginPath && !isLoggedIn && checking === false) {
+   if (requireLogin && !isAdminPath && !isAuthFreePath && !isLoggedIn && checking === false) {
     const redirectPath = location.pathname + location.search;
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f7fafc] px-4">
