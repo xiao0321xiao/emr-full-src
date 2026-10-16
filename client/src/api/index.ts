@@ -22,6 +22,12 @@ import type {
   AdminCreateAnnouncementRequest,
   AdminUpdateAnnouncementRequest,
   PublicLatestAnnouncementResponse,
+  ForgotPasswordSendCodeRequest,
+  ForgotPasswordSendCodeResponse,
+  ForgotPasswordVerifyRequest,
+  ForgotPasswordVerifyResponse,
+  ForgotPasswordResetRequest,
+  ForgotPasswordResetResponse,
 } from '@shared/api.interface';
 
 export async function createAssessment(
@@ -162,6 +168,54 @@ export async function userLogin(
     return response.data;
   } catch (error) {
     logger.error('用户登录失败', error);
+    throw error;
+  }
+}
+
+export async function sendForgotPasswordCode(
+  data: ForgotPasswordSendCodeRequest
+): Promise<ForgotPasswordSendCodeResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/users/forgot-password/send-code',
+      method: 'POST',
+      data,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('发送重置密码验证码失败', error);
+    throw error;
+  }
+}
+
+export async function verifyForgotPasswordCode(
+  data: ForgotPasswordVerifyRequest
+): Promise<ForgotPasswordVerifyResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/users/forgot-password/verify-code',
+      method: 'POST',
+      data,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('校验重置密码验证码失败', error);
+    throw error;
+  }
+}
+
+export async function resetPassword(
+  data: ForgotPasswordResetRequest
+): Promise<ForgotPasswordResetResponse> {
+  try {
+    const response = await axiosForBackend({
+      url: '/api/users/forgot-password/reset',
+      method: 'POST',
+      data,
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('重置密码失败', error);
     throw error;
   }
 }

@@ -18,6 +18,12 @@ import type {
   UserProfileResponse,
   UpdateUserProfileRequest,
   UserAssessmentsResponse,
+  ForgotPasswordSendCodeRequest,
+  ForgotPasswordSendCodeResponse,
+  ForgotPasswordVerifyRequest,
+  ForgotPasswordVerifyResponse,
+  ForgotPasswordResetRequest,
+  ForgotPasswordResetResponse,
 } from '@shared/api.interface';
 
 @Controller('api/users')
@@ -32,6 +38,27 @@ export class UsersController {
   @Post('login')
   async login(@Body() dto: UserLoginRequest): Promise<UserLoginResponse> {
     return this.usersService.login(dto);
+  }
+
+  @Post('forgot-password/send-code')
+  async sendForgotPasswordCode(
+    @Body() dto: ForgotPasswordSendCodeRequest,
+  ): Promise<ForgotPasswordSendCodeResponse> {
+    return this.usersService.sendForgotPasswordCode(dto);
+  }
+
+  @Post('forgot-password/verify-code')
+  async verifyForgotPasswordCode(
+    @Body() dto: ForgotPasswordVerifyRequest,
+  ): Promise<ForgotPasswordVerifyResponse> {
+    return this.usersService.verifyForgotPasswordCode(dto);
+  }
+
+  @Post('forgot-password/reset')
+  async resetPassword(
+    @Body() dto: ForgotPasswordResetRequest,
+  ): Promise<ForgotPasswordResetResponse> {
+    return this.usersService.resetPassword(dto);
   }
 
   @Get('me')

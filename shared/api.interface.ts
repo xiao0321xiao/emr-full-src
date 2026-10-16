@@ -194,6 +194,32 @@ export interface UserLoginResponse {
   username: string;
 }
 
+export interface ForgotPasswordSendCodeRequest {
+  phone: string;
+}
+
+export interface ForgotPasswordSendCodeResponse {
+  message: string;
+}
+
+export interface ForgotPasswordVerifyRequest {
+  phone: string;
+  code: string;
+}
+
+export interface ForgotPasswordVerifyResponse {
+  token: string;
+}
+
+export interface ForgotPasswordResetRequest {
+  token: string;
+  newPassword: string;
+}
+
+export interface ForgotPasswordResetResponse {
+  message: string;
+}
+
 export interface UpdateUserProfileRequest {
   realName?: string;
   gender?: string;

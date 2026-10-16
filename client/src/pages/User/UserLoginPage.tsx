@@ -232,6 +232,15 @@ const UserLoginPage: React.FC = () => {
                   </div>
                 </div>
 
+                <div className="flex justify-end">
+                  <Link
+                    to="/user/forgot-password"
+                    className="text-[13px] text-[#3182ce] hover:underline"
+                  >
+                    忘记密码？
+                  </Link>
+                </div>
+
                 <Button
                   type="submit"
                   disabled={loginLoading}

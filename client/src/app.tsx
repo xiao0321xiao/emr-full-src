@@ -17,6 +17,7 @@ import AdminTaskReportPage from './pages/Admin/AdminTaskReportPage';
 import TaskPage from './pages/Task/TaskPage';
 import TaskReportPage from './pages/Task/TaskReportPage';
 import UserLoginPage from './pages/User/UserLoginPage';
+import ForgotPasswordPage from './pages/User/ForgotPasswordPage';
 import UserMyRecordsPage from './pages/User/UserMyRecordsPage';
 import UserProfilePage from './pages/User/ProfilePage';
 import NotFound from './pages/NotFound/NotFound';
@@ -31,6 +32,7 @@ const RoutesComponent = () => {
         <Route path="report/:recordId" element={<ReportPage />} />
       </Route>
       <Route path="user/login" element={<UserLoginPage />} />
+      <Route path="user/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="user/my-records" element={<UserMyRecordsPage />} />
       <Route path="user/profile" element={<UserProfilePage />} />
       <Route path="admin/login" element={<AdminLoginPage />} />
