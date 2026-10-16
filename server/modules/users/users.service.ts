@@ -8,9 +8,10 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, count } from 'drizzle-orm';
+import { eq, desc, count, and, gt, lt } from 'drizzle-orm';
 import { pbkdf2Sync, randomBytes } from 'crypto';
-import { appUsers, userSessions, assessments } from '@server/database/schema';
+import { appUsers, userSessions, assessments, passwordResetCodes } from '@server/database/schema';
+ import { MailService } from '../mail/mail.service';
 import type {
   UserRegisterRequest,
   UserRegisterResponse,
@@ -32,21 +33,11 @@ const ITERATIONS = 100000;
 const KEY_LEN = 64;
 const DIGEST = 'sha256';
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 小时
-const VERIFY_CODE_TTL_MS = 10 * 60 * 1000; // 验证码 10 分钟有效
+const VERIFY_CODE_TTL_MS = 5 * 60 * 1000; // 验证码 5 分钟有效
+const VERIFY_CODE_RESEND_COOLDOWN_MS = 60 * 1000; // 发送冷却 60 秒
+const VERIFY_CODE_MAX_ATTEMPTS = 5; // 最多连续错误 5 次
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000; // 重置 token 30 分钟有效
 
-interface CodeEntry {
-  code: string;
-  expiresAt: number;
-}
-
-interface ResetTokenEntry {
-  phone: string;
-  expiresAt: number;
-}
-
-const verificationCodes = new Map<string, CodeEntry>();
-const resetTokens = new Map<string, ResetTokenEntry>();
 
 function hashPassword(password: string): string {
   const salt = randomBytes(16).toString('hex');
@@ -70,54 +61,69 @@ function verifyPassword(password: string, storedHash: string): boolean {
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
 
-  constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+  constructor(
+     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+     private readonly mailService: MailService,
+   ) {}
 
   async register(dto: UserRegisterRequest): Promise<UserRegisterResponse> {
-    // 校验手机号格式
-    if (!/^1\d{10}$/.test(dto.phone)) {
-      throw new BadRequestException('请输入正确的手机号码');
-    }
+     if (!/^1\d{10}$/.test(dto.phone)) {
+       throw new BadRequestException('请输入正确的手机号码');
+     }
 
-    // 检查用户名是否存在
-    const [existingUsername] = await this.db
-      .select()
-      .from(appUsers)
-      .where(eq(appUsers.username, dto.username))
-      .limit(1);
+     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dto.email)) {
+       throw new BadRequestException('请输入正确的邮箱地址');
+     }
 
-    if (existingUsername) {
-      throw new ConflictException('用户名已存在');
-    }
+     const [existingUsername] = await this.db
+       .select()
+       .from(appUsers)
+       .where(eq(appUsers.username, dto.username))
+       .limit(1);
 
-    // 检查手机号是否已注册
-    const [existingPhone] = await this.db
-      .select()
-      .from(appUsers)
-      .where(eq(appUsers.phone, dto.phone))
-      .limit(1);
+     if (existingUsername) {
+       throw new ConflictException('用户名已存在');
+     }
 
-    if (existingPhone) {
-      throw new ConflictException('该手机号已被注册');
-    }
+     const [existingPhone] = await this.db
+       .select()
+       .from(appUsers)
+       .where(eq(appUsers.phone, dto.phone))
+       .limit(1);
 
-    const passwordHash = hashPassword(dto.password);
+     if (existingPhone) {
+       throw new ConflictException('该手机号已被注册');
+     }
 
-    const [row] = await this.db
-      .insert(appUsers)
-      .values({
-        username: dto.username,
-        passwordHash,
-        phone: dto.phone,
-      })
-      .returning({ id: appUsers.id, username: appUsers.username, phone: appUsers.phone });
+     const [existingEmail] = await this.db
+       .select()
+       .from(appUsers)
+       .where(eq(appUsers.email, dto.email))
+       .limit(1);
 
-    if (!row) {
-      throw new Error('注册失败');
-    }
+     if (existingEmail) {
+       throw new ConflictException('该邮箱已被注册');
+     }
 
-    this.logger.log(`用户注册成功: ${row.username}`);
-    return { userId: row.id, username: row.username, phone: row.phone };
-  }
+     const passwordHash = hashPassword(dto.password);
+
+     const [row] = await this.db
+       .insert(appUsers)
+       .values({
+         username: dto.username,
+         passwordHash,
+         phone: dto.phone,
+         email: dto.email,
+       })
+       .returning({ id: appUsers.id, username: appUsers.username, phone: appUsers.phone, email: appUsers.email });
+
+     if (!row) {
+       throw new Error('注册失败');
+     }
+
+     this.logger.log(`用户注册成功: ${row.username}`);
+     return { userId: row.id, username: row.username, phone: row.phone ?? '', email: row.email ?? '' };
+   }
 
   async login(dto: UserLoginRequest): Promise<UserLoginResponse> {
     const [user] = await this.db
@@ -144,89 +150,158 @@ export class UsersService {
   }
 
   async sendForgotPasswordCode(
-    dto: ForgotPasswordSendCodeRequest,
-  ): Promise<ForgotPasswordSendCodeResponse> {
-    if (!/^1\d{10}$/.test(dto.phone)) {
-      throw new BadRequestException('请输入正确的手机号码');
+     dto: ForgotPasswordSendCodeRequest,
+   ): Promise<ForgotPasswordSendCodeResponse> {
+     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dto.email)) {
+       throw new BadRequestException('请输入正确的邮箱地址');
+     }
+
+     const [user] = await this.db
+       .select({ id: appUsers.id })
+       .from(appUsers)
+       .where(eq(appUsers.email, dto.email))
+       .limit(1);
+
+     if (!user) {
+       throw new BadRequestException('该邮箱未注册');
+     }
+
+      const now = new Date();
+      const [lastCode] = await this.db
+        .select()
+        .from(passwordResetCodes)
+        .where(eq(passwordResetCodes.email, dto.email))
+        .orderBy(desc(passwordResetCodes.createdAt))
+        .limit(1);
+
+      if (lastCode && now.getTime() - lastCode.createdAt.getTime() < VERIFY_CODE_RESEND_COOLDOWN_MS) {
+        const waitSec = Math.ceil(
+          (VERIFY_CODE_RESEND_COOLDOWN_MS - (now.getTime() - lastCode.createdAt.getTime())) / 1000,
+        );
+        throw new BadRequestException(`验证码发送过于频繁，请 ${waitSec} 秒后再试`);
+      }
+
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      const expiresAt = new Date(now.getTime() + VERIFY_CODE_TTL_MS);
+
+      const [inserted] = await this.db
+        .insert(passwordResetCodes)
+        .values({
+          email: dto.email,
+          code,
+          expiresAt,
+          isUsed: false,
+        })
+        .returning({ id: passwordResetCodes.id });
+
+      const sent = await this.mailService.sendVerificationCode(dto.email, code);
+      if (!sent) {
+        if (this.mailService.isConfigured()) {
+          this.logger.error(`邮件发送失败: ${dto.email}`);
+          if (inserted) {
+            await this.db.delete(passwordResetCodes).where(eq(passwordResetCodes.id, inserted.id));
+          }
+          throw new BadRequestException('邮件发送失败，请稍后再试或联系管理员');
+        }
+        this.logger.warn(`SMTP 未配置，验证码记录在服务端日志中: ${dto.email}`);
+        return { message: '邮件服务暂未配置，请联系管理员配置 SMTP 后使用' };
+      }
+
+     this.logger.log(`重置密码验证码已发送: ${dto.email}`);
+     return { message: '验证码已发送至您的邮箱，请注意查收' };
+   }
+
+   async verifyForgotPasswordCode(
+      dto: ForgotPasswordVerifyRequest,
+    ): Promise<ForgotPasswordVerifyResponse> {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dto.email)) {
+        throw new BadRequestException('请输入正确的邮箱地址');
+      }
+      if (!/^\d{6}$/.test(dto.code)) {
+        throw new BadRequestException('验证码格式不正确');
+      }
+
+      const now = new Date();
+      const [latest] = await this.db
+        .select()
+        .from(passwordResetCodes)
+        .where(
+          and(
+            eq(passwordResetCodes.email, dto.email),
+            eq(passwordResetCodes.isUsed, false),
+            gt(passwordResetCodes.expiresAt, now),
+          ),
+        )
+        .orderBy(desc(passwordResetCodes.createdAt))
+        .limit(1);
+
+      if (!latest) {
+        throw new BadRequestException('请先获取验证码');
+      }
+      if (latest.code !== dto.code) {
+        throw new BadRequestException('验证码错误，请重试');
+      }
+
+      const token = randomBytes(32).toString('hex');
+      const tokenExpiresAt = new Date(now.getTime() + RESET_TOKEN_TTL_MS);
+
+      await this.db
+        .update(passwordResetCodes)
+        .set({
+          isUsed: true,
+          resetToken: token,
+          resetTokenExpiresAt: tokenExpiresAt,
+          updatedAt: now,
+        })
+        .where(eq(passwordResetCodes.id, latest.id));
+
+      this.logger.log(`重置密码验证码通过: ${dto.email}`);
+      return { token };
     }
 
-    const [user] = await this.db
-      .select({ id: appUsers.id })
-      .from(appUsers)
-      .where(eq(appUsers.phone, dto.phone))
-      .limit(1);
+   async resetPassword(
+      dto: ForgotPasswordResetRequest,
+    ): Promise<ForgotPasswordResetResponse> {
+      const now = new Date();
+      const [entry] = await this.db
+        .select()
+        .from(passwordResetCodes)
+        .where(
+          and(
+            eq(passwordResetCodes.resetToken, dto.token),
+            eq(passwordResetCodes.isUsed, true),
+            gt(passwordResetCodes.resetTokenExpiresAt, now),
+          ),
+        )
+        .limit(1);
 
-    if (!user) {
-      throw new BadRequestException('该手机号未注册');
+      if (!entry) {
+        throw new BadRequestException('重置链接无效或已过期');
+      }
+
+      if (!dto.newPassword || dto.newPassword.length < 6 || dto.newPassword.length > 32) {
+        throw new BadRequestException('密码长度为 6-32 个字符');
+      }
+
+      const passwordHash = hashPassword(dto.newPassword);
+      const updated = await this.db
+        .update(appUsers)
+        .set({ passwordHash })
+        .where(eq(appUsers.email, entry.email))
+        .returning({ id: appUsers.id });
+
+      if (updated.length === 0) {
+        throw new NotFoundException('用户不存在');
+      }
+
+      await this.db
+        .update(passwordResetCodes)
+        .set({ resetToken: null, resetTokenExpiresAt: null, updatedAt: now })
+        .where(eq(passwordResetCodes.id, entry.id));
+
+      this.logger.log(`用户密码重置成功: ${entry.email}`);
+      return { message: '密码重置成功' };
     }
-
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    verificationCodes.set(dto.phone, {
-      code,
-      expiresAt: Date.now() + VERIFY_CODE_TTL_MS,
-    });
-
-    this.logger.log(`发送重置密码验证码: ${dto.phone} -> ${code}`);
-    return { message: `验证码已发送（测试验证码：${code}）` };
-  }
-
-  async verifyForgotPasswordCode(
-    dto: ForgotPasswordVerifyRequest,
-  ): Promise<ForgotPasswordVerifyResponse> {
-    if (!/^1\d{10}$/.test(dto.phone)) {
-      throw new BadRequestException('请输入正确的手机号码');
-    }
-    if (!/^\d{6}$/.test(dto.code)) {
-      throw new BadRequestException('验证码格式不正确');
-    }
-
-    const entry = verificationCodes.get(dto.phone);
-    if (!entry || entry.code !== dto.code) {
-      throw new BadRequestException('验证码错误');
-    }
-    if (entry.expiresAt < Date.now()) {
-      verificationCodes.delete(dto.phone);
-      throw new BadRequestException('验证码已过期');
-    }
-
-    verificationCodes.delete(dto.phone);
-    const token = randomBytes(32).toString('hex');
-    resetTokens.set(token, {
-      phone: dto.phone,
-      expiresAt: Date.now() + RESET_TOKEN_TTL_MS,
-    });
-
-    this.logger.log(`重置密码验证码通过: ${dto.phone}`);
-    return { token };
-  }
-
-  async resetPassword(
-    dto: ForgotPasswordResetRequest,
-  ): Promise<ForgotPasswordResetResponse> {
-    const entry = resetTokens.get(dto.token);
-    if (!entry || entry.expiresAt < Date.now()) {
-      throw new BadRequestException('重置链接无效或已过期');
-    }
-
-    if (!dto.newPassword || dto.newPassword.length < 6 || dto.newPassword.length > 32) {
-      throw new BadRequestException('密码长度为 6-32 个字符');
-    }
-
-    const passwordHash = hashPassword(dto.newPassword);
-    const updated = await this.db
-      .update(appUsers)
-      .set({ passwordHash })
-      .where(eq(appUsers.phone, entry.phone))
-      .returning({ id: appUsers.id });
-
-    if (updated.length === 0) {
-      throw new NotFoundException('用户不存在');
-    }
-
-    resetTokens.delete(dto.token);
-    this.logger.log(`用户密码重置成功: ${entry.phone}`);
-    return { message: '密码重置成功' };
-  }
 
   async verifyToken(token: string): Promise<string | null> {
     const [row] = await this.db
@@ -257,18 +332,19 @@ export class UsersService {
       throw new NotFoundException('用户不存在');
     }
 
-    return {
-      userId: user.id,
-      username: user.username,
-      phone: user.phone ?? null,
-      realName: user.realName ?? '',
-      gender: user.gender ?? '',
-      age: user.age ?? '',
-      avatarUrl: user.avatarUrl ?? '',
-    };
-  }
+     return {
+       userId: user.id,
+       username: user.username,
+       phone: user.phone ?? null,
+       email: user.email ?? null,
+       realName: user.realName ?? '',
+       gender: user.gender ?? '',
+       age: user.age ?? '',
+       avatarUrl: user.avatarUrl ?? '',
+     };
+   }
 
-  async updateProfile(
+   async updateProfile(
     userId: string,
     dto: UpdateUserProfileRequest,
   ): Promise<UserProfileResponse> {
@@ -287,24 +363,26 @@ export class UsersService {
       .set(patch)
       .where(eq(appUsers.id, userId))
       .returning({
-        id: appUsers.id,
-        username: appUsers.username,
-        phone: appUsers.phone,
-        realName: appUsers.realName,
-        gender: appUsers.gender,
-        age: appUsers.age,
-        avatarUrl: appUsers.avatarUrl,
-      });
+         id: appUsers.id,
+         username: appUsers.username,
+         phone: appUsers.phone,
+         email: appUsers.email,
+         realName: appUsers.realName,
+         gender: appUsers.gender,
+         age: appUsers.age,
+         avatarUrl: appUsers.avatarUrl,
+       });
 
     if (!updated) {
       throw new NotFoundException('用户不存在');
     }
 
-    return {
-      userId: updated.id,
-      username: updated.username,
-      phone: updated.phone ?? null,
-      realName: updated.realName ?? '',
+     return {
+       userId: updated.id,
+       username: updated.username,
+       phone: updated.phone ?? null,
+       email: updated.email ?? null,
+       realName: updated.realName ?? '',
       gender: updated.gender ?? '',
       age: updated.age ?? '',
       avatarUrl: updated.avatarUrl ?? '',
