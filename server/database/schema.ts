@@ -220,6 +220,7 @@ export const appUsers = pgTable("app_users", {
   gender: varchar("gender", { length: 10 }),
   age: varchar("age", { length: 10 }),
   avatarUrl: varchar("avatar_url", { length: 500 }),
+  email: varchar("email", { length: 255 }).unique(),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -233,6 +234,7 @@ export const appUsers = pgTable("app_users", {
 }, (table) => [
   uniqueIndex("app_users_username_key").on(table.username),
   uniqueIndex("app_users_phone_key").on(table.phone),
+  uniqueIndex("app_users_email_key").on(table.email),
 ]);
 
 export const adminSessions = pgTable("admin_sessions", {

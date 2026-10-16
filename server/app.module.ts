@@ -7,7 +7,8 @@ import { ViewModule } from './modules/view/view.module';
 import { AssessmentModule } from './modules/assessment/assessment.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { UsersModule } from './modules/users/users.module';
-import { AppSettingsModule } from './modules/app-settings/app-settings.module';
+ import { MailModule } from './modules/mail/mail.module';
+ import { AppSettingsModule } from './modules/app-settings/app-settings.module';
 
 @Module({
   imports: [
@@ -16,8 +17,9 @@ import { AppSettingsModule } from './modules/app-settings/app-settings.module';
     // ====== @route-section: business-modules START ======
     AssessmentModule,
     AdminModule,
-    UsersModule,
-    AppSettingsModule,
+     UsersModule,
+     MailModule,
+     AppSettingsModule,
     // ====== @route-section: business-modules END ======
 
     // ⚠️ @route-order: last

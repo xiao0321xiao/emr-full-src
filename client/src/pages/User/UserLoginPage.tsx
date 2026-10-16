@@ -11,7 +11,7 @@ import {
   TabsList,
   TabsTrigger,
 } from '@client/src/components/ui/tabs';
-import { User, Lock, Phone, AlertCircle, Heart } from 'lucide-react';
+import { User, Lock, Phone, Mail, AlertCircle, Heart } from 'lucide-react';
 
 const UserLoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -27,9 +27,10 @@ const UserLoginPage: React.FC = () => {
   const [loginError, setLoginError] = useState('');
 
   // 注册表单
-  const [regUsername, setRegUsername] = useState('');
-  const [regPhone, setRegPhone] = useState('');
-  const [regPassword, setRegPassword] = useState('');
+   const [regUsername, setRegUsername] = useState('');
+   const [regEmail, setRegEmail] = useState('');
+   const [regPhone, setRegPhone] = useState('');
+   const [regPassword, setRegPassword] = useState('');
   const [regConfirmPassword, setRegConfirmPassword] = useState('');
   const [regLoading, setRegLoading] = useState(false);
   const [regError, setRegError] = useState('');
@@ -59,11 +60,17 @@ const UserLoginPage: React.FC = () => {
     return '';
   };
 
-  const validatePhone = (val: string): string => {
-    if (!val) return '请输入手机号码';
-    if (!/^1\d{10}$/.test(val)) return '请输入正确的11位手机号码';
-    return '';
-  };
+   const validatePhone = (val: string): string => {
+     if (!val) return '请输入手机号码';
+     if (!/^1\d{10}$/.test(val)) return '请输入正确的11位手机号码';
+     return '';
+   };
+
+   const validateEmail = (val: string): string => {
+     if (!val) return '请输入邮箱地址';
+     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return '请输入正确的邮箱地址';
+     return '';
+   };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,12 +111,17 @@ const UserLoginPage: React.FC = () => {
     setRegError('');
     setRegSuccess(false);
 
-    const usernameErr = validateUsername(regUsername);
-    if (usernameErr) {
-      setRegError(usernameErr);
-      return;
-    }
-    const phoneErr = validatePhone(regPhone);
+     const usernameErr = validateUsername(regUsername);
+     if (usernameErr) {
+       setRegError(usernameErr);
+       return;
+     }
+     const emailErr = validateEmail(regEmail);
+     if (emailErr) {
+       setRegError(emailErr);
+       return;
+     }
+     const phoneErr = validatePhone(regPhone);
     if (phoneErr) {
       setRegError(phoneErr);
       return;
@@ -131,11 +143,12 @@ const UserLoginPage: React.FC = () => {
     setRegLoading(true);
     try {
       // 注册成功后自动登录
-      await userRegister({
-         username: regUsername,
-         password: regPassword,
-         phone: regPhone,
-       });
+       await userRegister({
+          username: regUsername,
+          password: regPassword,
+          phone: regPhone,
+          email: regEmail,
+        });
       const loginResult = await userLogin({
         username: regUsername,
         password: regPassword,
@@ -298,8 +311,22 @@ const UserLoginPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-[14px] font-medium text-gray-700">手机号码 <span className="text-red-500">*</span></label>
+                 <div className="space-y-2">
+                    <label className="text-[14px] font-medium text-gray-700">邮箱 <span className="text-red-500">*</span></label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                      <Input
+                        type="email"
+                        value={regEmail}
+                        onChange={(e) => setRegEmail(e.target.value.trim())}
+                        placeholder="用于找回密码的邮箱"
+                        className="pl-10"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[14px] font-medium text-gray-700">手机号码 <span className="text-red-500">*</span></label>
                   <div className="relative">
                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                     <Input

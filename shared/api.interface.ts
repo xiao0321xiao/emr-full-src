@@ -173,16 +173,18 @@ export interface PublicLatestAnnouncementResponse {
 // ==== Users Auth ====
 
 export interface UserRegisterRequest {
-  username: string;
-  password: string;
-  phone: string;
-}
-
-export interface UserRegisterResponse {
-  userId: string;
-  username: string;
-  phone: string;
-}
+   username: string;
+   password: string;
+   phone: string;
+   email: string;
+ }
+ 
+ export interface UserRegisterResponse {
+   userId: string;
+   username: string;
+   phone: string;
+   email: string;
+ }
 
 export interface UserLoginRequest {
   username: string;
@@ -195,17 +197,17 @@ export interface UserLoginResponse {
 }
 
 export interface ForgotPasswordSendCodeRequest {
-  phone: string;
-}
+   email: string;
+ }
 
 export interface ForgotPasswordSendCodeResponse {
   message: string;
 }
 
 export interface ForgotPasswordVerifyRequest {
-  phone: string;
-  code: string;
-}
+   email: string;
+   code: string;
+ }
 
 export interface ForgotPasswordVerifyResponse {
   token: string;
@@ -228,14 +230,15 @@ export interface UpdateUserProfileRequest {
 }
 
 export interface UserProfileResponse {
-  userId: string;
-  username: string;
-  phone: string | null;
-  realName: string;
-  gender: string;
-  age: string;
-  avatarUrl: string;
-}
+   userId: string;
+   username: string;
+   phone: string | null;
+   email: string | null;
+   realName: string;
+   gender: string;
+   age: string;
+   avatarUrl: string;
+ }
 
 export interface UserAssessmentsResponse {
   items: AssessmentRecord[];

@@ -8,7 +8,7 @@ import {
 } from '@client/src/api';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
-import { Phone, Lock, CheckCircle, AlertCircle, Heart, ArrowLeft } from 'lucide-react';
+import { Phone, Lock, CheckCircle, AlertCircle, Heart, ArrowLeft, Mail } from 'lucide-react';
 
 type Step = 'phone' | 'code' | 'reset' | 'success';
 
@@ -16,8 +16,8 @@ const ForgotPasswordPage: React.FC = () => {
   const navigate = useNavigate();
   const [step, setStep] = useState<Step>('phone');
 
-  const [phone, setPhone] = useState('');
-  const [code, setCode] = useState('');
+   const [email, setEmail] = useState('');
+   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [resetToken, setResetToken] = useState('');
@@ -27,13 +27,13 @@ const ForgotPasswordPage: React.FC = () => {
   const [info, setInfo] = useState('');
   const [countdown, setCountdown] = useState(0);
 
-  const validatePhone = (val: string): string => {
-    if (!val) return '请输入手机号码';
-    if (!/^1\d{10}$/.test(val)) return '请输入正确的11位手机号码';
-    return '';
-  };
+   const validateEmail = (val: string): string => {
+     if (!val) return '请输入邮箱地址';
+     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) return '请输入正确的邮箱地址';
+     return '';
+   };
 
-  const validatePassword = (val: string): string => {
+   const validatePassword = (val: string): string => {
     if (!val) return '请输入新密码';
     if (val.length < 6 || val.length > 32) return '密码长度为 6-32 个字符';
     return '';
@@ -70,18 +70,18 @@ const ForgotPasswordPage: React.FC = () => {
     setError('');
     setInfo('');
 
-    const phoneErr = validatePhone(phone);
-    if (phoneErr) {
-      setError(phoneErr);
-      return;
-    }
+     const emailErr = validateEmail(email);
+     if (emailErr) {
+       setError(emailErr);
+       return;
+     }
 
-    setLoading(true);
-    try {
-      const result = await sendForgotPasswordCode({ phone });
-      setInfo(result.message);
-      setStep('code');
-      startCountdown();
+     setLoading(true);
+     try {
+       await sendForgotPasswordCode({ email });
+       setInfo('验证码已发送至您的手机，请注意查收');
+       setStep('code');
+       startCountdown();
     } catch (err: unknown) {
       logger.error('发送验证码失败', err);
       const axiosErr = err as {
@@ -104,7 +104,7 @@ const ForgotPasswordPage: React.FC = () => {
 
     setLoading(true);
     try {
-      const result = await verifyForgotPasswordCode({ phone, code });
+       const result = await verifyForgotPasswordCode({ email, code });
       setResetToken(result.token);
       setStep('reset');
     } catch (err: unknown) {
@@ -152,9 +152,9 @@ const ForgotPasswordPage: React.FC = () => {
     setError('');
     setInfo('');
     try {
-      const result = await sendForgotPasswordCode({ phone });
-      setInfo(result.message);
-      startCountdown();
+       await sendForgotPasswordCode({ email });
+        setInfo('验证码已发送至您的邮箱，请注意查收');
+       startCountdown();
     } catch (err: unknown) {
       logger.error('重发验证码失败', err);
       const axiosErr = err as {
@@ -166,20 +166,20 @@ const ForgotPasswordPage: React.FC = () => {
 
   const passwordStrength = getPasswordStrength(newPassword);
 
-  return (
-    <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center px-4 py-8">
-      <div className="w-full" style={{ maxWidth: '420px' }}>
-        <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-2">
-            <div className="w-12 h-12 rounded-xl bg-[#3182ce] flex items-center justify-center">
-              <Heart className="w-6 h-6 text-white" />
-            </div>
-          </Link>
-          <h1 className="mt-4 text-2xl font-bold text-[#1a202c]">重置密码</h1>
-          <p className="mt-2 text-[14px] text-[#718096]">
-            通过注册手机号找回您的密码
-          </p>
-        </div>
+   return (
+     <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center px-4 py-8">
+       <div className="w-full" style={{ maxWidth: '420px' }}>
+         <div className="text-center mb-8">
+           <Link to="/" className="inline-flex items-center gap-2">
+             <div className="w-12 h-12 rounded-xl bg-[#3182ce] flex items-center justify-center">
+               <Heart className="w-6 h-6 text-white" />
+             </div>
+           </Link>
+           <h1 className="mt-4 text-2xl font-bold text-[#1a202c]">重置密码</h1>
+           <p className="mt-2 text-[14px] text-[#718096]">
+             通过注册邮箱找回您的密码
+           </p>
+         </div>
 
         <div
           className="bg-white rounded-xl p-6 md:p-8"
@@ -244,25 +244,24 @@ const ForgotPasswordPage: React.FC = () => {
             </div>
           )}
 
-          {/* Step 1: 输入手机号 */}
-          {step === 'phone' && (
-            <form onSubmit={handleSendCode} className="space-y-5">
-              <div className="space-y-2">
-                <label className="text-[14px] font-medium text-gray-700">
-                  注册手机号
-                </label>
-                <div className="relative">
-                  <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <Input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 11))}
-                    placeholder="请输入11位手机号码"
-                    className="pl-10"
-                    maxLength={11}
-                  />
-                </div>
-              </div>
+           {/* Step 1: 输入邮箱 */}
+           {step === 'phone' && (
+             <form onSubmit={handleSendCode} className="space-y-5">
+               <div className="space-y-2">
+                 <label className="text-[14px] font-medium text-gray-700">
+                   注册邮箱
+                 </label>
+                 <div className="relative">
+                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                   <Input
+                     type="email"
+                     value={email}
+                     onChange={(e) => setEmail(e.target.value.trim())}
+                     placeholder="请输入注册时的邮箱地址"
+                     className="pl-10"
+                   />
+                 </div>
+               </div>
               <Button
                 type="submit"
                 disabled={loading}
@@ -276,9 +275,9 @@ const ForgotPasswordPage: React.FC = () => {
           {/* Step 2: 验证身份 */}
           {step === 'code' && (
             <form onSubmit={handleVerifyCode} className="space-y-5">
-              <div className="text-[14px] text-gray-600 mb-2">
-                验证码已发送至：<span className="font-medium text-gray-900">{phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2')}</span>
-              </div>
+               <div className="text-[14px] text-gray-600 mb-2">
+                 验证码已发送至：<span className="font-medium text-gray-900">{email}</span>
+               </div>
               <div className="space-y-2">
                 <label className="text-[14px] font-medium text-gray-700">
                   6位验证码
