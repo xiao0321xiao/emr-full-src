@@ -242,11 +242,29 @@ const AdminTaskReportPage: React.FC = () => {
         }}
       >
         {/* 顶部标题区 */}
-        <div className="text-center mb-8" style={{ borderBottom: '2px solid #1a1a1a', paddingBottom: '16px' }}>
-          <h1 style={{ fontSize: '28px', fontWeight: 700, letterSpacing: '4px', marginBottom: '4px' }}>
+        <div
+          className="text-center mb-8"
+          style={{
+            borderBottom: '2px solid #1a1a1a',
+            paddingBottom: '16px',
+            textAlign: 'center',
+          }}
+        >
+          <h1 style={{
+            fontSize: '28px',
+            fontWeight: 700,
+            letterSpacing: '4px',
+            marginBottom: '4px',
+            textAlign: 'center',
+          }}>
             心理测评结果报告单
           </h1>
-          <p style={{ fontSize: '14px', color: '#555', letterSpacing: '2px' }}>
+          <p style={{
+            fontSize: '14px',
+            color: '#555',
+            letterSpacing: '2px',
+            textAlign: 'center',
+          }}>
             PSYCHOLOGICAL ASSESSMENT REPORT
           </p>
           <div className="flex justify-between mt-3" style={{ fontSize: '13px', color: '#333' }}>
@@ -417,17 +435,21 @@ const AdminTaskReportPage: React.FC = () => {
                          {index + 1}
                        </span>
                       <span>{scaleName}</span>
-                      <span style={{
-                        marginLeft: 'auto',
-                        padding: '2px 10px',
-                        borderRadius: '3px',
-                        fontSize: '13px',
-                        fontWeight: 600,
-                        color: '#fff',
-                        backgroundColor: levelColor,
-                      }}>
-                        {record.resultLevel}
-                      </span>
+                       <span style={{
+                         marginLeft: 'auto',
+                         padding: '2px 10px',
+                         borderRadius: '3px',
+                         fontSize: '13px',
+                         fontWeight: 600,
+                         color: '#fff',
+                         backgroundColor: levelColor,
+                         lineHeight: '20px',
+                         display: 'inline-block',
+                         textAlign: 'center',
+                         flexShrink: 0,
+                       }}>
+                         {record.resultLevel}
+                       </span>
                     </div>
 
                     <div style={{ padding: '10px 12px', fontSize: '14px' }}>
@@ -694,10 +716,13 @@ const AdminTaskReportPage: React.FC = () => {
           </h2>
           <div style={{
             border: '1px solid #888',
-            padding: '12px 14px',
+            padding: '12px 16px',
             fontSize: '14px',
             lineHeight: 1.8,
             color: '#333',
+            textAlign: 'left',
+            width: '100%',
+            boxSizing: 'border-box',
           }}>
             {mostSevere?.resultSuggestion || records[0]?.resultSuggestion || (
               <>本次测评结果整体良好，建议保持规律作息，维持良好的心态，定期关注自身心理状态。</>
