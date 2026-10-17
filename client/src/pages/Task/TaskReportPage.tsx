@@ -469,19 +469,20 @@ const TaskReportPage: React.FC = () => {
                       gap: '8px',
                     }}>
                       <span style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: '22px',
-                        height: '22px',
-                        borderRadius: '50%',
-                        backgroundColor: '#3182ce',
-                        color: '#fff',
-                        fontSize: '13px',
-                        fontWeight: 700,
-                      }}>
-                        {index + 1}
-                      </span>
+                         display: 'block',
+                         width: '24px',
+                         height: '24px',
+                         lineHeight: '24px',
+                         textAlign: 'center',
+                         borderRadius: '50%',
+                         backgroundColor: '#3182ce',
+                         color: '#fff',
+                         fontSize: '13px',
+                         fontWeight: 700,
+                         flexShrink: 0,
+                       }}>
+                         {index + 1}
+                       </span>
                       <span>{scaleName}</span>
                       <span style={{
                         marginLeft: 'auto',
