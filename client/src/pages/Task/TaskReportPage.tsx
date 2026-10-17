@@ -309,13 +309,31 @@ const TaskReportPage: React.FC = () => {
         }}
       >
         {/* 顶部标题区 */}
-        <div className="text-center mb-8" style={{ borderBottom: '2px solid #1a1a1a', paddingBottom: '16px' }}>
-          <h1 style={{ fontSize: '28px', fontWeight: 700, letterSpacing: '4px', marginBottom: '4px' }}>
-            心理测评结果报告单
-          </h1>
-          <p style={{ fontSize: '14px', color: '#555', letterSpacing: '2px' }}>
-            PSYCHOLOGICAL ASSESSMENT REPORT
-          </p>
+         <div
+           className="text-center mb-8"
+           style={{
+             borderBottom: '2px solid #1a1a1a',
+             paddingBottom: '16px',
+             textAlign: 'center',
+           }}
+         >
+           <h1 style={{
+             fontSize: '28px',
+             fontWeight: 700,
+             letterSpacing: '4px',
+             marginBottom: '4px',
+             textAlign: 'center',
+           }}>
+             心理测评结果报告单
+           </h1>
+           <p style={{
+             fontSize: '14px',
+             color: '#555',
+             letterSpacing: '2px',
+             textAlign: 'center',
+           }}>
+             PSYCHOLOGICAL ASSESSMENT REPORT
+           </p>
           <div className="flex justify-between mt-3" style={{ fontSize: '13px', color: '#333' }}>
             <span>报告编号：{reportNo}</span>
             <span>第 1 页 / 共 1 页</span>
@@ -485,16 +503,20 @@ const TaskReportPage: React.FC = () => {
                        </span>
                       <span>{scaleName}</span>
                       <span style={{
-                        marginLeft: 'auto',
-                        padding: '2px 10px',
-                        borderRadius: '3px',
-                        fontSize: '13px',
-                        fontWeight: 600,
-                        color: '#fff',
-                        backgroundColor: levelColor,
-                      }}>
-                        {record.resultLevel}
-                      </span>
+                         marginLeft: 'auto',
+                         padding: '2px 10px',
+                         borderRadius: '3px',
+                         fontSize: '13px',
+                         fontWeight: 600,
+                         color: '#fff',
+                         backgroundColor: levelColor,
+                         lineHeight: '20px',
+                         display: 'inline-block',
+                         textAlign: 'center',
+                         flexShrink: 0,
+                       }}>
+                         {record.resultLevel}
+                       </span>
                     </div>
 
                     <div style={{ padding: '10px 12px', fontSize: '14px' }}>
@@ -767,15 +789,18 @@ const TaskReportPage: React.FC = () => {
             【综合建议】
           </h2>
           <div style={{
-            border: '1px solid #888',
-            padding: '12px 14px',
-            fontSize: '14px',
-            lineHeight: 1.8,
-            color: '#333',
-          }}>
-            {mostSevere?.resultSuggestion || records[0]?.resultSuggestion || (
-              <>本次测评结果整体良好，建议保持规律作息，维持良好的心态，定期关注自身心理状态。</>
-            )}
+              border: '1px solid #888',
+              padding: '12px 16px',
+              fontSize: '14px',
+              lineHeight: 1.8,
+              color: '#333',
+              textAlign: 'left',
+              width: '100%',
+              boxSizing: 'border-box',
+            }}>
+              {mostSevere?.resultSuggestion || records[0]?.resultSuggestion || (
+                <>本次测评结果整体良好，建议保持规律作息，维持良好的心态，定期关注自身心理状态。</>
+              )}
             <br />
             <span style={{ color: '#c53030', fontWeight: 600 }}>
               注：本测评结果仅供心理评估参考，不能替代专业精神科诊断。
