@@ -333,32 +333,32 @@ const TaskReportPage: React.FC = () => {
           }}>
             【个人信息】
           </h2>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
-            <tbody>
-              <tr>
-                <td style={{ border: '1px solid #999', padding: '8px 12px', width: '12%', backgroundColor: '#f5f5f5', fontWeight: 600 }}>姓名</td>
-                <td style={{ border: '1px solid #999', padding: '8px 12px', width: '21%' }}>{userName || '-'}</td>
-                <td style={{ border: '1px solid #999', padding: '8px 12px', width: '12%', backgroundColor: '#f5f5f5', fontWeight: 600 }}>性别</td>
-                <td style={{ border: '1px solid #999', padding: '8px 12px', width: '21%' }}>{gender || '-'}</td>
-                <td style={{ border: '1px solid #999', padding: '8px 12px', width: '12%', backgroundColor: '#f5f5f5', fontWeight: 600 }}>年龄</td>
-                <td style={{ border: '1px solid #999', padding: '8px 12px', width: '22%' }}>{age ? `${age}岁` : '-'}</td>
-              </tr>
-              <tr>
-                <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600 }}>测查项目</td>
-                <td style={{ border: '1px solid #999', padding: '8px 12px' }} colSpan={3}>
-                  {task?.name || '心理测评综合'}（共 {records.length} 项）
-                </td>
-                <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600 }}>测评日期</td>
-                <td style={{ border: '1px solid #999', padding: '8px 12px' }}>{testDate || '-'}</td>
-              </tr>
-              <tr>
-                <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600 }}>测试地点</td>
-                <td style={{ border: '1px solid #999', padding: '8px 12px' }} colSpan={2}>在线自评</td>
-                <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600 }}>报告日期</td>
-                <td style={{ border: '1px solid #999', padding: '8px 12px' }} colSpan={2}>{testDate || '-'}</td>
-              </tr>
-            </tbody>
-          </table>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px', tableLayout: 'fixed' }}>
+             <tbody>
+               <tr>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '14%', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>姓名</td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '19%', textAlign: 'center', verticalAlign: 'middle' }}>{userName || '-'}</td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '14%', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>性别</td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '19%', textAlign: 'center', verticalAlign: 'middle' }}>{gender || '-'}</td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '14%', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>年龄</td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', width: '20%', textAlign: 'center', verticalAlign: 'middle' }}>{age ? `${age}岁` : '-'}</td>
+               </tr>
+               <tr>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测查项目</td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={3}>
+                   {task?.name || '心理测评综合'}（共 {records.length} 项）
+                 </td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测评日期</td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }}>{testDate || '-'}</td>
+               </tr>
+               <tr>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测试地点</td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={2}>在线自评</td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>报告日期</td>
+                 <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={2}>{testDate || '-'}</td>
+               </tr>
+             </tbody>
+           </table>
         </div>
 
         {/* 测评结果区块 */}
@@ -592,78 +592,78 @@ const TaskReportPage: React.FC = () => {
                               </div>
                             )}
                             {/* EPQ 四维度结果表 */}
-                            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px' }}>
-                             <thead>
-                               <tr style={{ backgroundColor: '#f0f0f0' }}>
-                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '30%', fontSize: '13px', fontWeight: 600 }}>维度</th>
-                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '18%', fontSize: '13px', fontWeight: 600 }}>原始分</th>
-                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '22%', fontSize: '13px', fontWeight: 600 }}>标准分(T)</th>
-                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600 }}>水平</th>
-                               </tr>
-                             </thead>
-                             <tbody>
-                               {[
-                                 { key: 'P', name: 'P 精神质' },
-                                 { key: 'E', name: 'E 内外向' },
-                                 { key: 'N', name: 'N 神经质' },
-                                 { key: 'L', name: 'L 掩饰性' },
-                               ].map(({ key, name }) => {
-                                 const raw = epqData.raw[key] ?? 0;
-                                 const tScore = epqData.t[key];
-                                 let level = '-';
-                                 let color = '#333';
-                                 if (typeof tScore === 'number') {
-                                   if (tScore >= 61.5) { level = key === 'E' ? '偏外向' : key === 'N' ? '情绪不稳定' : key === 'P' ? '偏高' : '掩饰性高'; color = '#dc3545'; }
-                                   else if (tScore <= 38.5) { level = key === 'E' ? '偏内向' : key === 'N' ? '情绪稳定' : key === 'P' ? '偏低' : '掩饰性低'; color = '#28a745'; }
-                                   else { level = '中间型'; color = '#555'; }
-                                 }
-                                 return (
-                                   <tr key={key}>
-                                     <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px' }}>{name}</td>
-                                     <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', fontSize: '13px' }}>{raw}</td>
-                                     <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', fontSize: '13px', fontWeight: 600 }}>
-                                       {typeof tScore === 'number' ? tScore.toFixed(1) : '-'}
-                                     </td>
-                                     <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', fontSize: '13px', fontWeight: 600, color }}>{level}</td>
-                                   </tr>
-                                 );
-                               })}
-                             </tbody>
-                           </table>
+                             <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px', tableLayout: 'fixed' }}>
+                              <thead>
+                                <tr style={{ backgroundColor: '#f0f0f0' }}>
+                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '30%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>维度</th>
+                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '18%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>原始分</th>
+                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '22%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>标准分(T)</th>
+                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>水平</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {[
+                                  { key: 'P', name: 'P 精神质' },
+                                  { key: 'E', name: 'E 内外向' },
+                                  { key: 'N', name: 'N 神经质' },
+                                  { key: 'L', name: 'L 掩饰性' },
+                                ].map(({ key, name }) => {
+                                  const raw = epqData.raw[key] ?? 0;
+                                  const tScore = epqData.t[key];
+                                  let level = '-';
+                                  let color = '#333';
+                                  if (typeof tScore === 'number') {
+                                    if (tScore >= 61.5) { level = key === 'E' ? '偏外向' : key === 'N' ? '情绪不稳定' : key === 'P' ? '偏高' : '掩饰性高'; color = '#dc3545'; }
+                                    else if (tScore <= 38.5) { level = key === 'E' ? '偏内向' : key === 'N' ? '情绪稳定' : key === 'P' ? '偏低' : '掩饰性低'; color = '#28a745'; }
+                                    else { level = '中间型'; color = '#555'; }
+                                  }
+                                  return (
+                                    <tr key={key}>
+                                      <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', textAlign: 'center', verticalAlign: 'middle' }}>{name}</td>
+                                      <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px' }}>{raw}</td>
+                                      <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px', fontWeight: 600 }}>
+                                        {typeof tScore === 'number' ? tScore.toFixed(1) : '-'}
+                                      </td>
+                                      <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px', fontWeight: 600, color }}>{level}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
                          </>
                        ) : scl90Special && scl90Summary ? (
                          <>
                            {/* SCL-90 汇总指标 */}
-                          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px' }}>
-                            <tbody>
-                              <tr>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', width: '16%', fontSize: '13px', fontWeight: 600 }}>总分</th>
-                                <td style={{ border: '1px solid #aaa', padding: '5px 8px', width: '17%', textAlign: 'center' }}>{totalScore}</td>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', width: '17%', fontSize: '13px', fontWeight: 600 }}>总均分</th>
-                                <td style={{ border: '1px solid #aaa', padding: '5px 8px', width: '17%', textAlign: 'center' }}>{scl90Summary.totalAvg.toFixed(2)}</td>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', width: '17%', fontSize: '13px', fontWeight: 600 }}>阳性项目数</th>
-                                <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center' }}>{scl90Summary.positiveItems}</td>
-                              </tr>
-                              <tr>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', fontSize: '13px', fontWeight: 600 }}>阴性项目数</th>
-                                <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center' }}>{90 - scl90Summary.positiveItems}</td>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', fontSize: '13px', fontWeight: 600 }}>阳性症状均分</th>
-                                <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center' }} colSpan={3}>{scl90Summary.positiveSymptomAvg.toFixed(2)}</td>
-                              </tr>
-                            </tbody>
-                          </table>
+                           <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px', tableLayout: 'fixed' }}>
+                             <tbody>
+                               <tr>
+                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', width: '16.66%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>总分</th>
+                                 <td style={{ border: '1px solid #aaa', padding: '5px 8px', width: '16.67%', textAlign: 'center', verticalAlign: 'middle' }}>{totalScore}</td>
+                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', width: '16.67%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>总均分</th>
+                                 <td style={{ border: '1px solid #aaa', padding: '5px 8px', width: '16.67%', textAlign: 'center', verticalAlign: 'middle' }}>{scl90Summary.totalAvg.toFixed(2)}</td>
+                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', width: '16.67%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>阳性项目数</th>
+                                 <td style={{ border: '1px solid #aaa', padding: '5px 8px', width: '16.66%', textAlign: 'center', verticalAlign: 'middle' }}>{scl90Summary.positiveItems}</td>
+                               </tr>
+                               <tr>
+                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>阴性项目数</th>
+                                 <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle' }}>{90 - scl90Summary.positiveItems}</td>
+                                 <th style={{ border: '1px solid #aaa', padding: '5px 8px', backgroundColor: '#f0f0f0', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>阳性症状均分</th>
+                                 <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={3}>{scl90Summary.positiveSymptomAvg.toFixed(2)}</td>
+                               </tr>
+                             </tbody>
+                           </table>
 
                           {/* 因子分对照表 */}
-                          {hasFactors && (
-                            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px' }}>
-                              <thead>
-                                <tr style={{ backgroundColor: '#f0f0f0' }}>
-                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '18%', fontSize: '13px', fontWeight: 600 }}>因子名称</th>
-                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '15%', fontSize: '13px', fontWeight: 600 }}>因子分</th>
-                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '17%', fontSize: '13px', fontWeight: 600 }}>程度</th>
-                                  <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600 }}>简要说明</th>
-                                </tr>
-                              </thead>
+                           {hasFactors && (
+                             <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px', tableLayout: 'fixed' }}>
+                               <thead>
+                                 <tr style={{ backgroundColor: '#f0f0f0' }}>
+                                   <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '22%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>因子名称</th>
+                                   <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '20%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>因子分</th>
+                                   <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '15%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>程度</th>
+                                   <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>简要说明</th>
+                                 </tr>
+                               </thead>
                               <tbody>
                                 {factorEntries.slice(0, 9).map(([name, f]) => {
                                   const score = factorScores[name] ?? 0;
@@ -671,26 +671,27 @@ const TaskReportPage: React.FC = () => {
                                   const avg = itemCount > 0 ? score / itemCount : score;
                                   const isHigh = avg >= 2;
                                   return (
-                                    <tr key={name}>
-                                      <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px' }}>{name}</td>
-                                      <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', fontSize: '13px' }}>
-                                        {typeof score === 'number' ? score.toFixed(0) : '-'}
-                                        <span style={{ color: '#888', fontSize: '12px' }}> / {avg.toFixed(2)}</span>
-                                      </td>
-                                      <td style={{
-                                        border: '1px solid #aaa',
-                                        padding: '5px 8px',
-                                        textAlign: 'center',
-                                        fontSize: '13px',
-                                        fontWeight: 600,
-                                        color: isHigh ? '#dc3545' : '#28a745',
-                                      }}>
-                                        {isHigh ? '阳性' : '阴性'}
-                                      </td>
-                                      <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '12px', color: '#555' }}>
-                                        {(f as { desc?: string }).desc?.slice(0, 30) || '-'}
-                                      </td>
-                                    </tr>
+                                     <tr key={name}>
+                                        <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', textAlign: 'center', verticalAlign: 'middle' }}>{name}</td>
+                                        <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px' }}>
+                                          {typeof score === 'number' ? score.toFixed(0) : '-'}
+                                          <span style={{ color: '#888', fontSize: '12px' }}> / {avg.toFixed(2)}</span>
+                                        </td>
+                                        <td style={{
+                                          border: '1px solid #aaa',
+                                          padding: '5px 8px',
+                                          textAlign: 'center',
+                                          verticalAlign: 'middle',
+                                          fontSize: '13px',
+                                          fontWeight: 600,
+                                          color: isHigh ? '#dc3545' : '#28a745',
+                                        }}>
+                                          {isHigh ? '阳性' : '阴性'}
+                                        </td>
+                                        <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '12px', color: '#555', textAlign: 'left', verticalAlign: 'middle' }}>
+                                          {(f as { desc?: string }).desc?.slice(0, 30) || '-'}
+                                        </td>
+                                      </tr>
                                   );
                                 })}
                               </tbody>
@@ -700,51 +701,52 @@ const TaskReportPage: React.FC = () => {
                       ) : (
                         <>
                           {/* 通用量表结果表 */}
-                          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '6px' }}>
-                            <thead>
-                              <tr style={{ backgroundColor: '#f0f0f0' }}>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '20%', fontSize: '13px', fontWeight: 600 }}>总分</th>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '25%', fontSize: '13px', fontWeight: 600 }}>得分范围</th>
-                                <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600 }}>临床判断</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              <tr>
-                                <td style={{ border: '1px solid #aaa', padding: '6px 8px', textAlign: 'center', fontSize: '18px', fontWeight: 700, color: levelColor }}>
-                                  {totalScore}
-                                </td>
-                                <td style={{ border: '1px solid #aaa', padding: '6px 8px', textAlign: 'center', fontSize: '13px', color: '#555' }}>
-                                  0 - {scale?.scoreRule.maxScore ?? (scale?.questions?.length ?? 0) * Math.max((typeof scale?.optionType === 'number' ? scale.optionType : 2) - 1, 1)}
-                                </td>
-                                <td style={{ border: '1px solid #aaa', padding: '6px 8px', textAlign: 'center', fontSize: '14px', fontWeight: 600, color: levelColor }}>
-                                  {record.resultLevel}
-                                </td>
-                              </tr>
-                            </tbody>
-                          </table>
+                           <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '6px', tableLayout: 'fixed' }}>
+                             <thead>
+                               <tr style={{ backgroundColor: '#f0f0f0' }}>
+                                 <th style={{ border: '1px solid #aaa', padding: '6px 8px', width: '33.33%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>总分</th>
+                                 <th style={{ border: '1px solid #aaa', padding: '6px 8px', width: '33.33%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>得分范围</th>
+                                 <th style={{ border: '1px solid #aaa', padding: '6px 8px', width: '33.34%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>临床判断</th>
+                               </tr>
+                             </thead>
+                             <tbody>
+                               <tr>
+                                 <td style={{ border: '1px solid #aaa', padding: '8px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '20px', fontWeight: 700, color: levelColor, lineHeight: 1.2 }}>
+                                   {totalScore}
+                                 </td>
+                                 <td style={{ border: '1px solid #aaa', padding: '6px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px', color: '#555' }}>
+                                   0 - {scale?.scoreRule.maxScore ?? (scale?.questions?.length ?? 0) * Math.max((typeof scale?.optionType === 'number' ? scale.optionType : 2) - 1, 1)}
+                                 </td>
+                                 <td style={{ border: '1px solid #aaa', padding: '6px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '14px', fontWeight: 600, color: levelColor }}>
+                                   {record.resultLevel}
+                                 </td>
+                               </tr>
+                             </tbody>
+                           </table>
                         </>
                       )}
 
-                      {/* 诊断描述 */}
-                      {record.resultDiagnosis && (
-                        <p style={{ fontSize: '13px', color: '#333', margin: '6px 0', lineHeight: 1.7 }}>
-                          <span style={{ fontWeight: 600 }}>结论：</span>
-                          {record.resultDiagnosis}
-                        </p>
-                      )}
+                       {/* 诊断描述 */}
+                        {record.resultDiagnosis && (
+                          <div style={{ fontSize: '13px', color: '#333', margin: '6px 0', lineHeight: 1.7, paddingLeft: '2px' }}>
+                            <span style={{ fontWeight: 600, display: 'inline-block', minWidth: '52px' }}>结论：</span>
+                            {record.resultDiagnosis}
+                          </div>
+                        )}
 
-                      {/* 判断标准 */}
-                      {judgmentStandard && (
-                        <p style={{ fontSize: '12px', color: '#777', margin: '4px 0', lineHeight: 1.6 }}>
-                          判断标准：{judgmentStandard}
-                        </p>
-                      )}
+                        {/* 判断标准 */}
+                        {judgmentStandard && (
+                          <div style={{ fontSize: '12px', color: '#777', margin: '4px 0', lineHeight: 1.6, paddingLeft: '2px' }}>
+                            <span style={{ fontWeight: 600, display: 'inline-block', minWidth: '64px' }}>判断标准：</span>
+                            {judgmentStandard}
+                          </div>
+                        )}
 
-                      {/* 完成时间 */}
-                      <p style={{ fontSize: '12px', color: '#888', margin: '4px 0', textAlign: 'right' }}>
-                        完成时间：{formatDateTime(record.createdAt)}
-                        {record.durationMs ? `  用时：${formatDuration(record.durationMs)}` : ''}
-                      </p>
+                        {/* 完成时间 */}
+                        <div style={{ fontSize: '12px', color: '#888', margin: '4px 0 2px', textAlign: 'right' }}>
+                          完成时间：{formatDateTime(record.createdAt)}
+                          {record.durationMs ? `   用时：${formatDuration(record.durationMs)}` : ''}
+                        </div>
                     </div>
                   </div>
                 );
