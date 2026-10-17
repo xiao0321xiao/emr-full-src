@@ -43,6 +43,7 @@ export function printReport(): void {
 
 /**
  * 导出综合任务报告图片（5量表综合报告）
+ * 使用离屏克隆容器，完全不影响页面布局，无闪烁
  * @param el 报告DOM元素引用
  * @param fileName 下载文件名
  */
@@ -50,16 +51,8 @@ export async function exportTaskReportImage(
   el: HTMLElement,
   fileName: string,
 ): Promise<void> {
-  const origWidth = el.style.width;
-  const origMaxWidth = el.style.maxWidth;
-  const origMinWidth = el.style.minWidth;
-  const origMargin = el.style.margin;
+  let offscreenContainer: HTMLDivElement | null = null;
   try {
-    el.style.width = '794px';
-    el.style.maxWidth = '794px';
-    el.style.minWidth = '794px';
-    el.style.margin = '0 auto';
-
     // 等待字体加载
     if ('fonts' in document && typeof (document as any).fonts?.ready === 'object') {
       try {
@@ -69,16 +62,86 @@ export async function exportTaskReportImage(
       }
     }
 
+    // 创建离屏容器：放在视口外，用户完全看不到
+    offscreenContainer = document.createElement('div');
+    offscreenContainer.style.position = 'absolute';
+    offscreenContainer.style.left = '-9999px';
+    offscreenContainer.style.top = '0';
+    offscreenContainer.style.width = '794px';
+    offscreenContainer.style.opacity = '0';
+    offscreenContainer.style.pointerEvents = 'none';
+    offscreenContainer.style.zIndex = '-1';
+    offscreenContainer.style.overflow = 'visible';
+    document.body.appendChild(offscreenContainer);
+
+    // 深克隆报告内容到离屏容器
+    const cloned = el.cloneNode(true) as HTMLElement;
+    // 强制克隆元素为 A4 宽度，确保表格按 794px 宽度排版
+    cloned.style.width = '794px';
+    cloned.style.maxWidth = '794px';
+    cloned.style.minWidth = '794px';
+    cloned.style.margin = '0';
+    cloned.style.padding = cloned.style.padding || '48px 56px';
+    cloned.style.boxSizing = 'border-box';
+    cloned.style.position = 'relative';
+    cloned.style.left = 'auto';
+    cloned.style.right = 'auto';
+    cloned.style.transform = 'none';
+    cloned.style.boxShadow = 'none';
+    offscreenContainer.appendChild(cloned);
+
+    // 预生成所有 canvas 的 dataURL，并在克隆 DOM 中替换为 img
+    // 解决 html2canvas 无法可靠捕获 ECharts canvas 内容的问题
+    const origCanvases = el.querySelectorAll('canvas');
+    const cloneCanvases = cloned.querySelectorAll('canvas');
+    for (let i = 0; i < origCanvases.length && i < cloneCanvases.length; i++) {
+      const origCvs = origCanvases[i] as HTMLCanvasElement;
+      const cloneCvs = cloneCanvases[i] as HTMLCanvasElement;
+      try {
+        const cssWidth = origCvs.clientWidth || origCvs.offsetWidth;
+        const cssHeight = origCvs.clientHeight || origCvs.offsetHeight;
+        if (cssWidth <= 0 || cssHeight <= 0) continue;
+
+        let dataUrl: string | null = null;
+        try {
+          dataUrl = origCvs.toDataURL('image/png');
+        } catch {
+          dataUrl = null;
+        }
+        if (!dataUrl || dataUrl === 'data:,') continue;
+
+        const img = document.createElement('img');
+        img.src = dataUrl;
+        img.style.width = `${cssWidth}px`;
+        img.style.height = `${cssHeight}px`;
+        img.style.display = 'block';
+        img.style.position = 'relative';
+        cloneCvs.parentNode?.replaceChild(img, cloneCvs);
+      } catch {
+        // 单张 canvas 转换失败不阻塞整个导出
+      }
+    }
+
+    // 所有表格单元格强制水平+垂直居中，内联样式确保 html2canvas 能读到
+    const allCells = cloned.querySelectorAll('th, td');
+    for (let i = 0; i < allCells.length; i++) {
+      const cell = allCells[i] as HTMLElement;
+      cell.style.textAlign = 'center';
+      cell.style.verticalAlign = 'middle';
+    }
+
+    // 等待一帧确保克隆 DOM 布局稳定
     await new Promise<void>((resolve: () => void) => {
       requestAnimationFrame(() => {
         requestAnimationFrame(resolve);
       });
     });
 
-    const fullWidth = Math.ceil(el.offsetWidth || el.scrollWidth);
-    const fullHeight = Math.ceil(el.offsetHeight || el.scrollHeight);
+    const fullWidth = Math.ceil(cloned.offsetWidth || cloned.scrollWidth || 794);
+    const fullHeight = Math.ceil(cloned.offsetHeight || cloned.scrollHeight || 1000);
+
     const html2canvas = (await import('html2canvas')).default;
-    const canvas = await html2canvas(el, {
+    const canvas = await html2canvas(cloned, {
       scale: 2,
       useCORS: true,
       allowTaint: false,
@@ -90,16 +153,8 @@ export async function exportTaskReportImage(
       height: fullHeight,
       scrollX: 0,
       scrollY: 0,
-      onclone: (clonedDoc: Document) => {
-        // 所有表格单元格强制水平垂直居中，确保 html2canvas 导出时不丢失居中样式
-        const allCells = clonedDoc.querySelectorAll('th, td');
-        for (let i = 0; i < allCells.length; i++) {
-          const cell = allCells[i] as HTMLElement;
-          cell.style.textAlign = 'center';
-          cell.style.verticalAlign = 'middle';
-        }
-      },
     });
+
     const link = document.createElement('a');
     link.download = fileName;
     link.href = canvas.toDataURL('image/png');
@@ -108,38 +163,29 @@ export async function exportTaskReportImage(
     logger.error('综合报告导出图片失败', err);
     throw err;
   } finally {
-    el.style.width = origWidth;
-    el.style.maxWidth = origMaxWidth;
-    el.style.minWidth = origMinWidth;
-    el.style.margin = origMargin;
+    // 清理离屏容器
+    if (offscreenContainer && offscreenContainer.parentNode) {
+      offscreenContainer.parentNode.removeChild(offscreenContainer);
+    }
   }
 }
 
 /**
  * 导出图片（使用 html2canvas）
- * 确保长报告完整截图，无截断、无空白、无黑块
+ * 使用离屏克隆容器，完全不影响页面布局，无闪烁
  */
 export async function exportImage(
   scale: ScaleConfig,
   record: GetAssessmentResponse
 ): Promise<void> {
-  const factorScores = recalcFactorScores(scale, record);
   const element = document.getElementById('report-content');
   if (!element) {
     throw new Error('未找到报告内容元素，请刷新页面后重试');
   }
 
-  // 保存原始样式与滚动位置，导出完成后恢复
-  const originalStyle = element.getAttribute('style') || '';
-  const savedScrollX = window.scrollX;
-  const savedScrollY = window.scrollY;
-  const canvasReplacements: Array<{ canvas: HTMLCanvasElement; img: HTMLImageElement }> = [];
+  let offscreenContainer: HTMLDivElement | null = null;
 
   try {
-    // 先将页面滚动到顶部，避免视口偏移导致截图截断
-    window.scrollTo(0, 0);
-    element.scrollTop = 0;
-
     // 等待字体加载完成，避免字体未就绪导致文字渲染异常
     if ('fonts' in document && typeof (document as any).fonts?.ready === 'object') {
       try {
@@ -158,21 +204,113 @@ export async function exportImage(
       throw new Error(`导出组件加载失败：${msg}`);
     }
 
-    // 临时调整元素样式，强制展开完整尺寸，避免被 overflow 父容器截断
-    // 固定宽度与报告一致（A4 210mm ≈ 794px @ 96dpi），确保导出内容完整不裁切
-    element.style.position = 'relative';
-    element.style.width = '794px';
-    element.style.height = 'auto';
-    element.style.maxWidth = 'none';
-    element.style.maxHeight = 'none';
-    element.style.overflow = 'visible';
-    element.style.transform = 'none';
-    element.style.boxShadow = 'none';
-    element.style.margin = '0 auto';
-    element.style.left = 'auto';
-    element.style.right = 'auto';
+    // 创建离屏容器：放在视口外，用户完全看不到
+    offscreenContainer = document.createElement('div');
+    offscreenContainer.style.position = 'absolute';
+    offscreenContainer.style.left = '-9999px';
+    offscreenContainer.style.top = '0';
+    offscreenContainer.style.width = '794px';
+    offscreenContainer.style.opacity = '0';
+    offscreenContainer.style.pointerEvents = 'none';
+    offscreenContainer.style.zIndex = '-1';
+    offscreenContainer.style.overflow = 'visible';
+    document.body.appendChild(offscreenContainer);
 
-    // 等待多帧 + 延迟，确保 ECharts 图表渲染完成 + 样式重排
+    // 深克隆报告内容到离屏容器
+    const cloned = element.cloneNode(true) as HTMLElement;
+    // 强制 A4 宽度，确保表格按 794px 宽度排版
+    cloned.style.position = 'relative';
+    cloned.style.width = '794px';
+    cloned.style.height = 'auto';
+    cloned.style.maxWidth = 'none';
+    cloned.style.maxHeight = 'none';
+    cloned.style.overflow = 'visible';
+    cloned.style.transform = 'none';
+    cloned.style.boxShadow = 'none';
+    cloned.style.margin = '0';
+    cloned.style.left = 'auto';
+    cloned.style.right = 'auto';
+    cloned.style.boxSizing = 'border-box';
+    offscreenContainer.appendChild(cloned);
+
+    // 隐藏克隆元素里的 print:hidden 元素（导出不需要按钮等）
+    const printHidden = cloned.getElementsByClassName('print:hidden');
+    for (let i = 0; i < printHidden.length; i++) {
+      (printHidden[i] as HTMLElement).style.display = 'none';
+    }
+
+    // 预生成所有 canvas 的 dataURL，并在克隆 DOM 中替换为 img
+    // 解决 html2canvas 无法可靠捕获 ECharts canvas 内容的问题
+    const origCanvases = element.querySelectorAll('canvas');
+    const cloneCanvases = cloned.querySelectorAll('canvas');
+    const imgLoadPromises: Array<Promise<void>> = [];
+
+    for (let i = 0; i < origCanvases.length && i < cloneCanvases.length; i++) {
+      const origCvs = origCanvases[i] as HTMLCanvasElement;
+      const cloneCvs = cloneCanvases[i] as HTMLCanvasElement;
+      try {
+        const cssWidth = origCvs.clientWidth || origCvs.offsetWidth;
+        const cssHeight = origCvs.clientHeight || origCvs.offsetHeight;
+        if (cssWidth <= 0 || cssHeight <= 0) continue;
+
+        let dataUrl: string | null = null;
+        try {
+          dataUrl = origCvs.toDataURL('image/png');
+        } catch {
+          dataUrl = null;
+        }
+
+        if (!dataUrl || dataUrl === 'data:,') continue;
+
+        const img = document.createElement('img');
+        img.src = dataUrl;
+        img.style.width = `${cssWidth}px`;
+        img.style.height = `${cssHeight}px`;
+        img.style.display = 'block';
+        img.style.position = 'relative';
+        img.style.objectFit = 'contain';
+        img.style.verticalAlign = 'top';
+        img.alt = '';
+        img.crossOrigin = 'anonymous';
+
+        imgLoadPromises.push(
+          new Promise<void>((resolve: () => void) => {
+            if (img.complete) {
+              resolve();
+            } else {
+              img.onload = () => resolve();
+              img.onerror = () => resolve();
+            }
+          })
+        );
+
+        const parent = cloneCvs.parentNode;
+        if (parent) {
+          parent.replaceChild(img, cloneCvs);
+        }
+      } catch {
+        // 单张 canvas 转换失败不阻塞整个导出
+      }
+    }
+
+    // 等待所有替换的 img 加载完成
+    if (imgLoadPromises.length > 0) {
+      try {
+        await Promise.all(imgLoadPromises);
+      } catch {
+        // 忽略图片加载失败
+      }
+    }
+
+    // 所有表格单元格强制水平+垂直居中，内联样式确保 html2canvas 能读到
+    const allCells = cloned.querySelectorAll('th, td');
+    for (let i = 0; i < allCells.length; i++) {
+      const cell = allCells[i] as HTMLElement;
+      cell.style.textAlign = 'center';
+      cell.style.verticalAlign = 'middle';
+    }
+
+    // 等待多帧确保布局稳定 + ECharts 替换的图片渲染完成
     await new Promise<void>((resolve: () => void) => {
       let frameCount = 0;
       const tick = () => {
@@ -186,165 +324,44 @@ export async function exportImage(
       requestAnimationFrame(tick);
     });
 
-    // 预生成所有 canvas 的 dataURL，并在原 DOM 中临时替换为 img
-    // 解决 html2canvas 无法可靠捕获 ECharts canvas 内容的问题
-    const canvases = element.querySelectorAll('canvas');
-    const imgLoadPromises: Array<Promise<void>> = [];
-
-    canvases.forEach((cvs: HTMLCanvasElement) => {
-      try {
-        const cssWidth = cvs.clientWidth || cvs.offsetWidth;
-        const cssHeight = cvs.clientHeight || cvs.offsetHeight;
-        if (cssWidth <= 0 || cssHeight <= 0) return;
-
-        // 优先尝试 canvas 原生 toDataURL 获取图像数据
-        let dataUrl: string | null = null;
-        try {
-          dataUrl = cvs.toDataURL('image/png');
-        } catch {
-          // 可能因跨域污染失败，尝试 fallback
-          dataUrl = null;
-        }
-
-        // 如果原生 toDataURL 失败，尝试从 ECharts 实例获取（通过 echarts-for-react 的实例）
-        if (!dataUrl || dataUrl === 'data:,') {
-          // fallback：让 html2canvas 自己尝试渲染这个 canvas
-          return;
-        }
-
-        const img = document.createElement('img');
-        img.src = dataUrl;
-        img.style.width = `${cssWidth}px`;
-        img.style.height = `${cssHeight}px`;
-        img.style.display = cvs.style.display || 'block';
-        img.style.position = cvs.style.position || 'relative';
-        img.style.objectFit = 'contain';
-        img.style.verticalAlign = 'top';
-        img.alt = '';
-        img.crossOrigin = 'anonymous';
-
-        // 记录加载 Promise
-        imgLoadPromises.push(
-          new Promise<void>((resolve: () => void) => {
-            if (img.complete) {
-              resolve();
-            } else {
-              img.onload = () => resolve();
-              img.onerror = () => resolve();
-            }
-          })
-        );
-
-        const parent = cvs.parentNode;
-        if (!parent) return;
-        parent.replaceChild(img, cvs);
-        canvasReplacements.push({ canvas: cvs, img });
-      } catch {
-        // canvas 可能因跨域污染而无法 toDataURL，跳过并保留原样
-      }
-    });
-
-    // 等待所有替换的 img 加载/解码完成 + 重排
-    if (canvasReplacements.length > 0) {
-      try {
-        await Promise.all(imgLoadPromises);
-      } catch {
-        // 忽略图片加载失败
-      }
-
-      // 等待浏览器完成绘制：300ms + 2 帧 requestAnimationFrame
-      await new Promise<void>((resolve: () => void) => {
-        setTimeout(() => {
-          requestAnimationFrame(() => {
-            requestAnimationFrame(resolve);
-          });
-        }, 300);
-      });
-    }
-
-    // 使用 offsetHeight/offsetWidth 测量展开后的完整尺寸
-    const fullWidth = Math.ceil(element.offsetWidth || element.scrollWidth);
-    const fullHeight = Math.ceil(element.offsetHeight || element.scrollHeight);
+    // 测量完整尺寸
+    const fullWidth = Math.ceil(cloned.offsetWidth || cloned.scrollWidth || 794);
+    const fullHeight = Math.ceil(cloned.offsetHeight || cloned.scrollHeight || 1000);
 
     if (fullHeight <= 0 || fullWidth <= 0) {
       throw new Error('报告内容尺寸异常，无法导出图片');
     }
 
-    // 检测浏览器 canvas 最大高度限制（一般为 16384px，移动端可能更低）
+    // 检测浏览器 canvas 最大高度限制
     const maxCanvasHeight = getMaxCanvasHeight();
-    // 按 scale=2 预估实际画布高度
     const estimatedCanvasHeight = fullHeight * 2;
     if (estimatedCanvasHeight > maxCanvasHeight) {
-      // 再尝试 1.5 倍看是否能放下
-      if (fullHeight * 1.5 <= maxCanvasHeight) {
-        // 1.5 倍能放下，继续
-      } else {
+      if (fullHeight * 1.5 > maxCanvasHeight) {
         throw new Error(
           `报告过长（约 ${fullHeight}px），超出浏览器图片导出限制。建议使用「打印」功能保存为 PDF。`
         );
       }
     }
 
-    // 根据高度自适应 scale：超长报告降低 scale 避免画布超限
     const exportScale = fullHeight > 8000 ? 1.5 : 2;
-
-    // windowWidth/windowHeight 设为元素尺寸 + 缓冲区，防止视口裁剪
     const windowWidth = fullWidth + 200;
     const windowHeight = fullHeight + 200;
 
     let canvas: HTMLCanvasElement;
     try {
-      canvas = await html2canvas(element, {
+      canvas = await html2canvas(cloned, {
         scale: exportScale,
-        // 允许跨域图片
         useCORS: true,
         allowTaint: false,
-        // 强制白色背景，避免透明区域变成黑块
         backgroundColor: '#ffffff',
-        // 关闭日志
         logging: false,
-        // 用足够大的窗口尺寸确保长报告不被视口截断
         windowWidth,
         windowHeight,
-        // 画布尺寸与元素实际尺寸一致
         width: fullWidth,
         height: fullHeight,
-        // 从元素左上角开始渲染，不考虑滚动偏移
         scrollX: 0,
         scrollY: 0,
-        // 保证文字渲染清晰
         letterRendering: false,
-        // onclone：在克隆文档上做导出前的最后调整
-        onclone: (clonedDoc: Document) => {
-          const clonedEl = clonedDoc.getElementById('report-content');
-          if (clonedEl) {
-            // 确保克隆元素完整展开
-            clonedEl.style.position = 'relative';
-            clonedEl.style.top = '0';
-            clonedEl.style.left = '0';
-            clonedEl.style.width = `${fullWidth}px`;
-            clonedEl.style.maxWidth = `${fullWidth}px`;
-            clonedEl.style.height = 'auto';
-            clonedEl.style.minHeight = `${fullHeight}px`;
-            clonedEl.style.maxHeight = 'none';
-            clonedEl.style.overflow = 'visible';
-            clonedEl.style.transform = 'none';
-            clonedEl.style.boxShadow = 'none';
-            clonedEl.style.margin = '0';
-          }
-          // 所有表格单元格强制水平垂直居中，确保 html2canvas 导出时不丢失居中样式
-          const allCells = clonedDoc.querySelectorAll('th, td');
-          for (let i = 0; i < allCells.length; i++) {
-            const cell = allCells[i] as HTMLElement;
-            cell.style.textAlign = 'center';
-            cell.style.verticalAlign = 'middle';
-          }
-          // 隐藏导出时应该隐藏的元素（print:hidden 类）
-          const printHidden = clonedDoc.getElementsByClassName('print:hidden');
-          for (let i = 0; i < printHidden.length; i++) {
-            (printHidden[i] as HTMLElement).style.display = 'none';
-          }
-        },
       });
     } catch (renderErr: unknown) {
       const msg = renderErr instanceof Error ? renderErr.message : String(renderErr);
@@ -367,21 +384,10 @@ export async function exportImage(
     const msg = err instanceof Error ? err.message : '导出图片失败，请稍后重试';
     throw new Error(msg);
   } finally {
-    // 恢复 canvas 元素（先恢复，再恢复样式，避免顺序问题）
-    for (const { canvas, img } of canvasReplacements) {
-      try {
-        const parent = img.parentNode;
-        if (parent) {
-          parent.replaceChild(canvas, img);
-        }
-      } catch {
-        // 忽略恢复失败
-      }
+    // 清理离屏容器
+    if (offscreenContainer && offscreenContainer.parentNode) {
+      offscreenContainer.parentNode.removeChild(offscreenContainer);
     }
-    // 恢复元素原始样式
-    element.setAttribute('style', originalStyle);
-    // 恢复滚动位置
-    window.scrollTo(savedScrollX, savedScrollY);
   }
 }
 

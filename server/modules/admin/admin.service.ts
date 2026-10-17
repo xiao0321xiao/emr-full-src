@@ -598,6 +598,22 @@ export class AdminService {
       this.db.select({ count: count() }).from(assessmentTasks),
     ]);
 
+    const taskIds = rows.map((r) => r.id);
+    let participantCountsMap: Map<string, number> = new Map();
+    if (taskIds.length > 0) {
+      const pCountRows = await this.db
+        .select({
+          taskId: assessmentTaskRecords.taskId,
+          participantCount: sql<number>`COUNT(DISTINCT ${assessmentTaskRecords.participantKey})`,
+        })
+        .from(assessmentTaskRecords)
+        .where(inArray(assessmentTaskRecords.taskId, taskIds))
+        .groupBy(assessmentTaskRecords.taskId);
+      for (const r of pCountRows) {
+        participantCountsMap.set(r.taskId, Number(r.participantCount ?? 0));
+      }
+    }
+
     const total = Number(countResult[0]?.count ?? 0);
     const items: AssessmentTask[] = rows.map((row) => ({
       id: row.id,
@@ -608,6 +624,7 @@ export class AdminService {
       isActive: row.isActive,
       createdAt: row.createdAt.toISOString(),
       recordCount: Number(row.recordCount),
+      participantCount: participantCountsMap.get(row.id) ?? 0,
     }));
 
     return {

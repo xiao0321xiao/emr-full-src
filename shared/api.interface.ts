@@ -292,6 +292,7 @@ export interface AssessmentTask {
   isActive: boolean;
   createdAt: string;
   recordCount?: number;
+  participantCount?: number;
 }
 
 export interface CreateAssessmentTaskRequest {
