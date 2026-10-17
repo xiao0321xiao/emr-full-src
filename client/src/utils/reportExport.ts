@@ -1,6 +1,7 @@
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 const formatDate = (dateStr: string): string => {
   const d = new Date(dateStr);
@@ -38,6 +39,80 @@ const recalcFactorScores = (scale: ScaleConfig, record: GetAssessmentResponse): 
  */
 export function printReport(): void {
   window.print();
+}
+
+/**
+ * 导出综合任务报告图片（5量表综合报告）
+ * @param el 报告DOM元素引用
+ * @param fileName 下载文件名
+ */
+export async function exportTaskReportImage(
+  el: HTMLElement,
+  fileName: string,
+): Promise<void> {
+  const origWidth = el.style.width;
+  const origMaxWidth = el.style.maxWidth;
+  const origMinWidth = el.style.minWidth;
+  const origMargin = el.style.margin;
+  try {
+    el.style.width = '794px';
+    el.style.maxWidth = '794px';
+    el.style.minWidth = '794px';
+    el.style.margin = '0 auto';
+
+    // 等待字体加载
+    if ('fonts' in document && typeof (document as any).fonts?.ready === 'object') {
+      try {
+        await (document as any).fonts.ready;
+      } catch {
+        // 忽略字体加载失败
+      }
+    }
+
+    await new Promise<void>((resolve: () => void) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(resolve);
+      });
+    });
+
+    const fullWidth = Math.ceil(el.offsetWidth || el.scrollWidth);
+    const fullHeight = Math.ceil(el.offsetHeight || el.scrollHeight);
+    const html2canvas = (await import('html2canvas')).default;
+    const canvas = await html2canvas(el, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: false,
+      backgroundColor: '#ffffff',
+      logging: false,
+      windowWidth: fullWidth + 200,
+      windowHeight: fullHeight + 200,
+      width: fullWidth,
+      height: fullHeight,
+      scrollX: 0,
+      scrollY: 0,
+      onclone: (clonedDoc: Document) => {
+        // 所有表格单元格强制水平垂直居中，确保 html2canvas 导出时不丢失居中样式
+        const allCells = clonedDoc.querySelectorAll('th, td');
+        for (let i = 0; i < allCells.length; i++) {
+          const cell = allCells[i] as HTMLElement;
+          cell.style.textAlign = 'center';
+          cell.style.verticalAlign = 'middle';
+        }
+      },
+    });
+    const link = document.createElement('a');
+    link.download = fileName;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  } catch (err: unknown) {
+    logger.error('综合报告导出图片失败', err);
+    throw err;
+  } finally {
+    el.style.width = origWidth;
+    el.style.maxWidth = origMaxWidth;
+    el.style.minWidth = origMinWidth;
+    el.style.margin = origMargin;
+  }
 }
 
 /**
@@ -256,6 +331,13 @@ export async function exportImage(
             clonedEl.style.transform = 'none';
             clonedEl.style.boxShadow = 'none';
             clonedEl.style.margin = '0';
+          }
+          // 所有表格单元格强制水平垂直居中，确保 html2canvas 导出时不丢失居中样式
+          const allCells = clonedDoc.querySelectorAll('th, td');
+          for (let i = 0; i < allCells.length; i++) {
+            const cell = allCells[i] as HTMLElement;
+            cell.style.textAlign = 'center';
+            cell.style.verticalAlign = 'middle';
           }
           // 隐藏导出时应该隐藏的元素（print:hidden 类）
           const printHidden = clonedDoc.getElementsByClassName('print:hidden');

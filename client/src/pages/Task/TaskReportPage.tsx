@@ -16,6 +16,7 @@ import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig } from '@client/src/data/scales';
 import { getAssessment, getPublicTask, getPublicSettings } from '@client/src/api/index';
 import { calculateScore } from '@client/src/utils/scoring';
+import { exportTaskReportImage } from '@client/src/utils/reportExport';
 import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import type {
   AssessmentTask,
@@ -175,34 +176,14 @@ const TaskReportPage: React.FC = () => {
   const handleExportImage = useCallback(async () => {
     if (!reportRef.current) return;
     setExporting(true);
-    const el = reportRef.current;
-    const origWidth = el.style.width;
-    const origMaxWidth = el.style.maxWidth;
-    const origMinWidth = el.style.minWidth;
-    const origMargin = el.style.margin;
     try {
-      el.style.width = '794px';
-      el.style.maxWidth = '794px';
-      el.style.minWidth = '794px';
-      el.style.margin = '0 auto';
-      const html2canvas = (await import('html2canvas')).default;
-      const canvas = await html2canvas(el, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        windowWidth: 900,
-      });
-      const link = document.createElement('a');
-      link.download = `心理测评综合报告_${userName || '匿名'}_${testDate}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-    } catch (err: unknown) {
-      logger.error('导出图片失败', err);
+      await exportTaskReportImage(
+        reportRef.current,
+        `心理测评综合报告_${userName || '匿名'}_${testDate}.png`,
+      );
+    } catch {
+      // 错误已在工具函数内打日志
     } finally {
-      el.style.width = origWidth;
-      el.style.maxWidth = origMaxWidth;
-      el.style.minWidth = origMinWidth;
-      el.style.margin = origMargin;
       setExporting(false);
     }
   }, [userName, testDate]);
