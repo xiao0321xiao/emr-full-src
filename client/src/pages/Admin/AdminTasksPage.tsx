@@ -484,7 +484,7 @@ const AdminTasksPage: React.FC = () => {
                             {task.scaleKeys.length}
                           </td>
                           <td className="px-4 py-3 text-center text-gray-700 font-medium">
-                            {task.recordCount ?? 0}
+                            {task.participantCount ?? 0}
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex items-center justify-center">
