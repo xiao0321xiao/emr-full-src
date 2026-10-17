@@ -124,6 +124,8 @@ export class TaskController {
     if (id !== dto.taskId) {
       throw new NotFoundException('任务ID不匹配');
     }
-    return this.assessmentService.submitTaskAssessment(dto);
+    const appUserToken = req.headers['x-app-user-token'];
+    const token = typeof appUserToken === 'string' ? appUserToken : undefined;
+    return this.assessmentService.submitTaskAssessment(dto, token);
   }
 }
