@@ -116,7 +116,7 @@ export class AssessmentService {
     };
   }
 
-  async submitTaskAssessment(dto: TaskSubmitAssessmentRequest): Promise<{ assessmentId: string }> {
+  async submitTaskAssessment(dto: TaskSubmitAssessmentRequest, appUserToken?: string): Promise<{ assessmentId: string }> {
     const task = await this.getActiveTask(dto.taskId);
 
     const assessmentId = await this.create({
@@ -137,7 +137,7 @@ export class AssessmentService {
       symptomDescription: dto.symptomDescription,
       reliability: dto.reliability,
       durationMs: dto.durationMs,
-    });
+    }, appUserToken);
 
     await this.db.insert(assessmentTaskRecords).values({
       taskId: task.id,
