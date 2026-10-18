@@ -669,28 +669,33 @@ const TaskReportPage: React.FC = () => {
                                </thead>
                               <tbody>
                                 {factorEntries.slice(0, 9).map(([name, f]) => {
-                                  const score = factorScores[name] ?? 0;
-                                  const itemCount = (f as { index?: number[] }).index?.length ?? 0;
-                                  const avg = itemCount > 0 ? score / itemCount : score;
-                                  const isHigh = avg >= 2;
-                                  return (
-                                     <tr key={name}>
-                                        <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', textAlign: 'center', verticalAlign: 'middle' }}>{name}</td>
-                                        <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px' }}>
-                                          {typeof score === 'number' ? score.toFixed(0) : '-'}
-                                          <span style={{ color: '#888', fontSize: '12px' }}> / {avg.toFixed(2)}</span>
-                                        </td>
-                                        <td style={{
-                                          border: '1px solid #aaa',
-                                          padding: '5px 8px',
-                                          textAlign: 'center',
-                                          verticalAlign: 'middle',
-                                          fontSize: '13px',
-                                          fontWeight: 600,
-                                          color: isHigh ? '#dc3545' : '#28a745',
-                                        }}>
-                                          {isHigh ? '阳性' : '阴性'}
-                                        </td>
+                                   const avg = factorScores[name] ?? 0;
+                                   const itemCount = (f as { index?: number[] }).index?.length ?? 0;
+                                   const raw = Math.round(avg * itemCount);
+                                   const isHigh = avg >= 2;
+                                   let sevLevel = '阴性';
+                                   let sevColor = '#28a745';
+                                   if (avg >= 4) { sevLevel = '重度'; sevColor = '#dc3545'; }
+                                   else if (avg >= 3) { sevLevel = '中度'; sevColor = '#fd7e14'; }
+                                   else if (avg >= 2) { sevLevel = '轻度'; sevColor = '#ffc107'; }
+                                   return (
+                                      <tr key={name}>
+                                         <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', textAlign: 'center', verticalAlign: 'middle' }}>{name}</td>
+                                         <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px' }}>
+                                           {raw}
+                                           <span style={{ color: '#888', fontSize: '12px' }}> / {avg.toFixed(2)}</span>
+                                         </td>
+                                         <td style={{
+                                           border: '1px solid #aaa',
+                                           padding: '5px 8px',
+                                           textAlign: 'center',
+                                           verticalAlign: 'middle',
+                                           fontSize: '13px',
+                                           fontWeight: 600,
+                                           color: sevColor,
+                                         }}>
+                                           {isHigh ? sevLevel : '阴性'}
+                                         </td>
                                         <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '12px', color: '#555', textAlign: 'left', verticalAlign: 'middle' }}>
                                           {(f as { desc?: string }).desc?.slice(0, 30) || '-'}
                                         </td>
