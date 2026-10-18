@@ -42,8 +42,96 @@ export function printReport(): void {
 }
 
 /**
+ * 将克隆节点中的所有 canvas 替换为 dataURL 图片
+ * 保证 html-to-image 能正确捕获 ECharts 等 canvas 渲染的图表
+ */
+function replaceCanvasWithImages(
+  cloned: HTMLElement,
+  sourceEl: HTMLElement,
+): Array<Promise<void>> {
+  const promises: Array<Promise<void>> = [];
+  const cloneCanvases = cloned.querySelectorAll('canvas');
+  const origCanvases = sourceEl.querySelectorAll('canvas');
+
+  for (let i = 0; i < cloneCanvases.length; i++) {
+    const cloneCvs = cloneCanvases[i] as HTMLCanvasElement;
+    const origCvs = origCanvases[i] as HTMLCanvasElement | undefined;
+    const parent = cloneCvs.parentNode;
+    if (!parent) continue;
+
+    try {
+      const cloneWidth = cloneCvs.clientWidth || cloneCvs.offsetWidth || 0;
+      const cloneHeight = cloneCvs.clientHeight || cloneCvs.offsetHeight || 0;
+
+      let dataUrl: string | null = null;
+      let naturalW = 0;
+      let naturalH = 0;
+
+      try {
+        dataUrl = cloneCvs.toDataURL('image/png');
+        naturalW = cloneCvs.width;
+        naturalH = cloneCvs.height;
+      } catch {
+        dataUrl = null;
+      }
+
+      if (!dataUrl || dataUrl === 'data:,' || naturalW === 0 || naturalH === 0) {
+        if (origCvs) {
+          try {
+            dataUrl = origCvs.toDataURL('image/png');
+            naturalW = origCvs.width;
+            naturalH = origCvs.height;
+          } catch {
+            dataUrl = null;
+          }
+        }
+      }
+
+      if (!dataUrl || dataUrl === 'data:,' || naturalW === 0 || naturalH === 0) continue;
+
+      const origCssW = origCvs?.clientWidth || origCvs?.offsetWidth || cloneWidth;
+      const origCssH = origCvs?.clientHeight || origCvs?.offsetHeight || cloneHeight;
+
+      const targetW = cloneWidth > 0 ? cloneWidth : origCssW;
+      const targetH = cloneHeight > 0 ? cloneHeight : origCssH;
+
+      if (targetW <= 0 || targetH <= 0) continue;
+
+      const img = document.createElement('img');
+      img.src = dataUrl;
+      img.alt = '';
+      img.style.width = `${targetW}px`;
+      img.style.height = `${targetH}px`;
+      img.style.display = 'block';
+      img.style.maxWidth = 'none';
+      img.style.maxHeight = 'none';
+      img.style.verticalAlign = 'top';
+      img.style.objectFit = 'fill';
+
+      promises.push(
+        new Promise<void>((resolve: () => void) => {
+          if (img.complete) {
+            resolve();
+          } else {
+            img.onload = () => resolve();
+            img.onerror = () => resolve();
+          }
+        })
+      );
+
+      parent.replaceChild(img, cloneCvs);
+    } catch {
+      // 单张 canvas 转换失败不阻塞导出
+    }
+  }
+
+  return promises;
+}
+
+/**
  * 导出综合任务报告图片（5量表综合报告）
  * 使用离屏克隆容器，完全不影响页面布局，无闪烁
+ * 导出宽度固定 794px（A4 标准宽度），高度自适应
  * @param el 报告DOM元素引用
  * @param fileName 下载文件名
  */
@@ -62,14 +150,16 @@ export async function exportTaskReportImage(
     }
 
     offscreenContainer = document.createElement('div');
-    offscreenContainer.style.position = 'absolute';
+    offscreenContainer.style.position = 'fixed';
     offscreenContainer.style.left = '-9999px';
     offscreenContainer.style.top = '0';
     offscreenContainer.style.width = '794px';
+    offscreenContainer.style.height = 'auto';
     offscreenContainer.style.opacity = '0';
     offscreenContainer.style.pointerEvents = 'none';
-    offscreenContainer.style.zIndex = '-1';
+    offscreenContainer.style.zIndex = '-9999';
     offscreenContainer.style.overflow = 'visible';
+    offscreenContainer.style.background = 'transparent';
     document.body.appendChild(offscreenContainer);
 
     const cloned = el.cloneNode(true) as HTMLElement;
@@ -77,7 +167,7 @@ export async function exportTaskReportImage(
     cloned.style.maxWidth = '794px';
     cloned.style.minWidth = '794px';
     cloned.style.margin = '0';
-    cloned.style.padding = cloned.style.padding || '48px 56px';
+    cloned.style.padding = '48px 56px';
     cloned.style.boxSizing = 'border-box';
     cloned.style.position = 'relative';
     cloned.style.left = 'auto';
@@ -85,35 +175,17 @@ export async function exportTaskReportImage(
     cloned.style.transform = 'none';
     cloned.style.boxShadow = 'none';
     cloned.style.background = '#ffffff';
+    cloned.style.display = 'block';
+    cloned.style.float = 'none';
+    cloned.style.clear = 'both';
     offscreenContainer.appendChild(cloned);
 
-    const origCanvases = el.querySelectorAll('canvas');
-    const cloneCanvases = cloned.querySelectorAll('canvas');
-    for (let i = 0; i < origCanvases.length && i < cloneCanvases.length; i++) {
-      const origCvs = origCanvases[i] as HTMLCanvasElement;
-      const cloneCvs = cloneCanvases[i] as HTMLElement;
+    const imgPromises = replaceCanvasWithImages(cloned, el);
+    if (imgPromises.length > 0) {
       try {
-        const cssWidth = origCvs.clientWidth || origCvs.offsetWidth;
-        const cssHeight = origCvs.clientHeight || origCvs.offsetHeight;
-        if (cssWidth <= 0 || cssHeight <= 0) continue;
-
-        let dataUrl: string | null = null;
-        try {
-          dataUrl = origCvs.toDataURL('image/png');
-        } catch {
-          dataUrl = null;
-        }
-        if (!dataUrl || dataUrl === 'data:,') continue;
-
-        const img = document.createElement('img');
-        img.src = dataUrl;
-        img.style.width = `${cssWidth}px`;
-        img.style.height = `${cssHeight}px`;
-        img.style.display = 'block';
-        img.style.position = 'relative';
-        cloneCvs.parentNode?.replaceChild(img, cloneCvs);
+        await Promise.all(imgPromises);
       } catch {
-        // 单张 canvas 转换失败不阻塞整个导出
+        // 忽略图片加载失败
       }
     }
 
@@ -125,10 +197,15 @@ export async function exportTaskReportImage(
 
     const { toPng } = await import('html-to-image');
     const dataUrl = await toPng(cloned, {
-      pixelRatio: 2,
+      pixelRatio: 1,
       cacheBust: true,
       backgroundColor: '#ffffff',
+      quality: 0.95,
     });
+
+    if (!dataUrl || dataUrl === 'data:,') {
+      throw new Error('图片生成失败，画布为空，请稍后重试');
+    }
 
     const link = document.createElement('a');
     link.download = fileName;
@@ -147,6 +224,7 @@ export async function exportTaskReportImage(
 /**
  * 导出图片（使用 html-to-image，基于浏览器原生渲染，对齐更准确）
  * 使用离屏克隆容器，完全不影响页面布局，无闪烁
+ * 导出宽度固定 794px（A4 标准宽度），高度自适应
  */
 export async function exportImage(
   scale: ScaleConfig,
@@ -169,21 +247,24 @@ export async function exportImage(
     }
 
     offscreenContainer = document.createElement('div');
-    offscreenContainer.style.position = 'absolute';
+    offscreenContainer.style.position = 'fixed';
     offscreenContainer.style.left = '-9999px';
     offscreenContainer.style.top = '0';
     offscreenContainer.style.width = '794px';
+    offscreenContainer.style.height = 'auto';
     offscreenContainer.style.opacity = '0';
     offscreenContainer.style.pointerEvents = 'none';
-    offscreenContainer.style.zIndex = '-1';
+    offscreenContainer.style.zIndex = '-9999';
     offscreenContainer.style.overflow = 'visible';
+    offscreenContainer.style.background = 'transparent';
     document.body.appendChild(offscreenContainer);
 
     const cloned = element.cloneNode(true) as HTMLElement;
     cloned.style.position = 'relative';
     cloned.style.width = '794px';
     cloned.style.height = 'auto';
-    cloned.style.maxWidth = 'none';
+    cloned.style.maxWidth = '794px';
+    cloned.style.minWidth = '794px';
     cloned.style.maxHeight = 'none';
     cloned.style.overflow = 'visible';
     cloned.style.transform = 'none';
@@ -193,6 +274,9 @@ export async function exportImage(
     cloned.style.right = 'auto';
     cloned.style.boxSizing = 'border-box';
     cloned.style.background = '#ffffff';
+    cloned.style.display = 'block';
+    cloned.style.float = 'none';
+    cloned.style.clear = 'both';
     offscreenContainer.appendChild(cloned);
 
     const printHidden = cloned.getElementsByClassName('print:hidden');
@@ -200,61 +284,10 @@ export async function exportImage(
       (printHidden[i] as HTMLElement).style.display = 'none';
     }
 
-    const origCanvases = element.querySelectorAll('canvas');
-    const cloneCanvases = cloned.querySelectorAll('canvas');
-    const imgLoadPromises: Array<Promise<void>> = [];
-
-    for (let i = 0; i < origCanvases.length && i < cloneCanvases.length; i++) {
-      const origCvs = origCanvases[i] as HTMLCanvasElement;
-      const cloneCvs = cloneCanvases[i] as HTMLCanvasElement;
+    const imgPromises = replaceCanvasWithImages(cloned, element);
+    if (imgPromises.length > 0) {
       try {
-        const cssWidth = origCvs.clientWidth || origCvs.offsetWidth;
-        const cssHeight = origCvs.clientHeight || origCvs.offsetHeight;
-        if (cssWidth <= 0 || cssHeight <= 0) continue;
-
-        let dataUrl: string | null = null;
-        try {
-          dataUrl = origCvs.toDataURL('image/png');
-        } catch {
-          dataUrl = null;
-        }
-
-        if (!dataUrl || dataUrl === 'data:,') continue;
-
-        const img = document.createElement('img');
-        img.src = dataUrl;
-        img.style.width = `${cssWidth}px`;
-        img.style.height = `${cssHeight}px`;
-        img.style.display = 'block';
-        img.style.position = 'relative';
-        img.style.objectFit = 'contain';
-        img.style.verticalAlign = 'top';
-        img.alt = '';
-        img.crossOrigin = 'anonymous';
-
-        imgLoadPromises.push(
-          new Promise<void>((resolve: () => void) => {
-            if (img.complete) {
-              resolve();
-            } else {
-              img.onload = () => resolve();
-              img.onerror = () => resolve();
-            }
-          })
-        );
-
-        const parent = cloneCvs.parentNode;
-        if (parent) {
-          parent.replaceChild(img, cloneCvs);
-        }
-      } catch {
-        // 单张 canvas 转换失败不阻塞整个导出
-      }
-    }
-
-    if (imgLoadPromises.length > 0) {
-      try {
-        await Promise.all(imgLoadPromises);
+        await Promise.all(imgPromises);
       } catch {
         // 忽略图片加载失败
       }
@@ -272,21 +305,18 @@ export async function exportImage(
     }
 
     const maxCanvasHeight = getMaxCanvasHeight();
-    if (fullHeight * 2 > maxCanvasHeight) {
-      if (fullHeight * 1.5 > maxCanvasHeight) {
-        throw new Error(
-          `报告过长（约 ${fullHeight}px），超出浏览器图片导出限制。建议使用「打印」功能保存为 PDF。`
-        );
-      }
+    if (fullHeight > maxCanvasHeight) {
+      throw new Error(
+        `报告过长（约 ${fullHeight}px），超出浏览器图片导出限制。建议使用「打印」功能保存为 PDF。`
+      );
     }
-
-    const exportPixelRatio = fullHeight > 8000 ? 1.5 : 2;
 
     const { toPng } = await import('html-to-image');
     const dataUrl = await toPng(cloned, {
-      pixelRatio: exportPixelRatio,
+      pixelRatio: 1,
       cacheBust: true,
       backgroundColor: '#ffffff',
+      quality: 0.95,
     });
 
     if (!dataUrl || dataUrl === 'data:,') {
