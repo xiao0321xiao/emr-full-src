@@ -53,7 +53,6 @@ export async function exportTaskReportImage(
 ): Promise<void> {
   let offscreenContainer: HTMLDivElement | null = null;
   try {
-    // 等待字体加载
     if ('fonts' in document && typeof (document as any).fonts?.ready === 'object') {
       try {
         await (document as any).fonts.ready;
@@ -62,7 +61,6 @@ export async function exportTaskReportImage(
       }
     }
 
-    // 创建离屏容器：放在视口外，用户完全看不到
     offscreenContainer = document.createElement('div');
     offscreenContainer.style.position = 'absolute';
     offscreenContainer.style.left = '-9999px';
@@ -74,9 +72,7 @@ export async function exportTaskReportImage(
     offscreenContainer.style.overflow = 'visible';
     document.body.appendChild(offscreenContainer);
 
-    // 深克隆报告内容到离屏容器
     const cloned = el.cloneNode(true) as HTMLElement;
-    // 强制克隆元素为 A4 宽度，确保表格按 794px 宽度排版
     cloned.style.width = '794px';
     cloned.style.maxWidth = '794px';
     cloned.style.minWidth = '794px';
@@ -88,15 +84,14 @@ export async function exportTaskReportImage(
     cloned.style.right = 'auto';
     cloned.style.transform = 'none';
     cloned.style.boxShadow = 'none';
+    cloned.style.background = '#ffffff';
     offscreenContainer.appendChild(cloned);
 
-    // 预生成所有 canvas 的 dataURL，并在克隆 DOM 中替换为 img
-    // 解决 html2canvas 无法可靠捕获 ECharts canvas 内容的问题
     const origCanvases = el.querySelectorAll('canvas');
     const cloneCanvases = cloned.querySelectorAll('canvas');
     for (let i = 0; i < origCanvases.length && i < cloneCanvases.length; i++) {
       const origCvs = origCanvases[i] as HTMLCanvasElement;
-      const cloneCvs = cloneCanvases[i] as HTMLCanvasElement;
+      const cloneCvs = cloneCanvases[i] as HTMLElement;
       try {
         const cssWidth = origCvs.clientWidth || origCvs.offsetWidth;
         const cssHeight = origCvs.clientHeight || origCvs.offsetHeight;
@@ -122,48 +117,27 @@ export async function exportTaskReportImage(
       }
     }
 
-    // 所有表格单元格强制水平+垂直居中，内联样式确保 html2canvas 能读到
-    const allCells = cloned.querySelectorAll('th, td');
-    for (let i = 0; i < allCells.length; i++) {
-      const cell = allCells[i] as HTMLElement;
-      cell.style.textAlign = 'center';
-      cell.style.verticalAlign = 'middle';
-    }
-
-    // 等待一帧确保克隆 DOM 布局稳定
     await new Promise<void>((resolve: () => void) => {
       requestAnimationFrame(() => {
         requestAnimationFrame(resolve);
       });
     });
 
-    const fullWidth = Math.ceil(cloned.offsetWidth || cloned.scrollWidth || 794);
-    const fullHeight = Math.ceil(cloned.offsetHeight || cloned.scrollHeight || 1000);
-
-    const html2canvas = (await import('html2canvas')).default;
-    const canvas = await html2canvas(cloned, {
-      scale: 2,
-      useCORS: true,
-      allowTaint: false,
+    const { toPng } = await import('html-to-image');
+    const dataUrl = await toPng(cloned, {
+      pixelRatio: 2,
+      cacheBust: true,
       backgroundColor: '#ffffff',
-      logging: false,
-      windowWidth: fullWidth + 200,
-      windowHeight: fullHeight + 200,
-      width: fullWidth,
-      height: fullHeight,
-      scrollX: 0,
-      scrollY: 0,
     });
 
     const link = document.createElement('a');
     link.download = fileName;
-    link.href = canvas.toDataURL('image/png');
+    link.href = dataUrl;
     link.click();
   } catch (err: unknown) {
     logger.error('综合报告导出图片失败', err);
     throw err;
   } finally {
-    // 清理离屏容器
     if (offscreenContainer && offscreenContainer.parentNode) {
       offscreenContainer.parentNode.removeChild(offscreenContainer);
     }
@@ -171,7 +145,7 @@ export async function exportTaskReportImage(
 }
 
 /**
- * 导出图片（使用 html2canvas）
+ * 导出图片（使用 html-to-image，基于浏览器原生渲染，对齐更准确）
  * 使用离屏克隆容器，完全不影响页面布局，无闪烁
  */
 export async function exportImage(
@@ -186,7 +160,6 @@ export async function exportImage(
   let offscreenContainer: HTMLDivElement | null = null;
 
   try {
-    // 等待字体加载完成，避免字体未就绪导致文字渲染异常
     if ('fonts' in document && typeof (document as any).fonts?.ready === 'object') {
       try {
         await (document as any).fonts.ready;
@@ -195,16 +168,6 @@ export async function exportImage(
       }
     }
 
-    // 加载 html2canvas（仅 npm 包，不依赖 CDN）
-    let html2canvas: any;
-    try {
-      html2canvas = await loadHtml2Canvas();
-    } catch (loadErr: unknown) {
-      const msg = loadErr instanceof Error ? loadErr.message : String(loadErr);
-      throw new Error(`导出组件加载失败：${msg}`);
-    }
-
-    // 创建离屏容器：放在视口外，用户完全看不到
     offscreenContainer = document.createElement('div');
     offscreenContainer.style.position = 'absolute';
     offscreenContainer.style.left = '-9999px';
@@ -216,9 +179,7 @@ export async function exportImage(
     offscreenContainer.style.overflow = 'visible';
     document.body.appendChild(offscreenContainer);
 
-    // 深克隆报告内容到离屏容器
     const cloned = element.cloneNode(true) as HTMLElement;
-    // 强制 A4 宽度，确保表格按 794px 宽度排版
     cloned.style.position = 'relative';
     cloned.style.width = '794px';
     cloned.style.height = 'auto';
@@ -231,16 +192,14 @@ export async function exportImage(
     cloned.style.left = 'auto';
     cloned.style.right = 'auto';
     cloned.style.boxSizing = 'border-box';
+    cloned.style.background = '#ffffff';
     offscreenContainer.appendChild(cloned);
 
-    // 隐藏克隆元素里的 print:hidden 元素（导出不需要按钮等）
     const printHidden = cloned.getElementsByClassName('print:hidden');
     for (let i = 0; i < printHidden.length; i++) {
       (printHidden[i] as HTMLElement).style.display = 'none';
     }
 
-    // 预生成所有 canvas 的 dataURL，并在克隆 DOM 中替换为 img
-    // 解决 html2canvas 无法可靠捕获 ECharts canvas 内容的问题
     const origCanvases = element.querySelectorAll('canvas');
     const cloneCanvases = cloned.querySelectorAll('canvas');
     const imgLoadPromises: Array<Promise<void>> = [];
@@ -293,7 +252,6 @@ export async function exportImage(
       }
     }
 
-    // 等待所有替换的 img 加载完成
     if (imgLoadPromises.length > 0) {
       try {
         await Promise.all(imgLoadPromises);
@@ -302,40 +260,19 @@ export async function exportImage(
       }
     }
 
-    // 所有表格单元格强制水平+垂直居中，内联样式确保 html2canvas 能读到
-    const allCells = cloned.querySelectorAll('th, td');
-    for (let i = 0; i < allCells.length; i++) {
-      const cell = allCells[i] as HTMLElement;
-      cell.style.textAlign = 'center';
-      cell.style.verticalAlign = 'middle';
-    }
-
-    // 等待多帧确保布局稳定 + ECharts 替换的图片渲染完成
     await new Promise<void>((resolve: () => void) => {
-      let frameCount = 0;
-      const tick = () => {
-        frameCount += 1;
-        if (frameCount >= 4) {
-          setTimeout(resolve, 200);
-        } else {
-          requestAnimationFrame(tick);
-        }
-      };
-      requestAnimationFrame(tick);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(resolve);
+      });
     });
 
-    // 测量完整尺寸
-    const fullWidth = Math.ceil(cloned.offsetWidth || cloned.scrollWidth || 794);
     const fullHeight = Math.ceil(cloned.offsetHeight || cloned.scrollHeight || 1000);
-
-    if (fullHeight <= 0 || fullWidth <= 0) {
+    if (fullHeight <= 0) {
       throw new Error('报告内容尺寸异常，无法导出图片');
     }
 
-    // 检测浏览器 canvas 最大高度限制
     const maxCanvasHeight = getMaxCanvasHeight();
-    const estimatedCanvasHeight = fullHeight * 2;
-    if (estimatedCanvasHeight > maxCanvasHeight) {
+    if (fullHeight * 2 > maxCanvasHeight) {
       if (fullHeight * 1.5 > maxCanvasHeight) {
         throw new Error(
           `报告过长（约 ${fullHeight}px），超出浏览器图片导出限制。建议使用「打印」功能保存为 PDF。`
@@ -343,48 +280,29 @@ export async function exportImage(
       }
     }
 
-    const exportScale = fullHeight > 8000 ? 1.5 : 2;
-    const windowWidth = fullWidth + 200;
-    const windowHeight = fullHeight + 200;
+    const exportPixelRatio = fullHeight > 8000 ? 1.5 : 2;
 
-    let canvas: HTMLCanvasElement;
-    try {
-      canvas = await html2canvas(cloned, {
-        scale: exportScale,
-        useCORS: true,
-        allowTaint: false,
-        backgroundColor: '#ffffff',
-        logging: false,
-        windowWidth,
-        windowHeight,
-        width: fullWidth,
-        height: fullHeight,
-        scrollX: 0,
-        scrollY: 0,
-        letterRendering: false,
-      });
-    } catch (renderErr: unknown) {
-      const msg = renderErr instanceof Error ? renderErr.message : String(renderErr);
-      throw new Error(`图片生成失败：${msg}。请稍后重试或使用打印功能。`);
-    }
+    const { toPng } = await import('html-to-image');
+    const dataUrl = await toPng(cloned, {
+      pixelRatio: exportPixelRatio,
+      cacheBust: true,
+      backgroundColor: '#ffffff',
+    });
 
-    if (!canvas || canvas.width === 0 || canvas.height === 0) {
+    if (!dataUrl || dataUrl === 'data:,') {
       throw new Error('图片生成失败，画布为空，请稍后重试');
     }
 
-    // 下载 PNG
     const link = document.createElement('a');
     link.download = getFileName(scale, record, 'png');
-    link.href = canvas.toDataURL('image/png');
+    link.href = dataUrl;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   } catch (err: unknown) {
-    // 重新抛出带中文提示的 Error，调用方用 toast 展示
     const msg = err instanceof Error ? err.message : '导出图片失败，请稍后重试';
     throw new Error(msg);
   } finally {
-    // 清理离屏容器
     if (offscreenContainer && offscreenContainer.parentNode) {
       offscreenContainer.parentNode.removeChild(offscreenContainer);
     }
@@ -408,25 +326,6 @@ function getMaxCanvasHeight(): number {
     navigator.userAgent
   );
   return isMobile ? 8192 : 16384;
-}
-
-let html2canvasCache: any = null;
-
-/**
- * 加载 html2canvas：通过动态 import 从已安装的 npm 包加载
- * 不依赖 CDN，确保内网/离线环境可用
- */
-async function loadHtml2Canvas(): Promise<any> {
-  if (html2canvasCache) return html2canvasCache;
-
-  try {
-    const mod = await import('html2canvas');
-    html2canvasCache = mod.default || mod;
-    return html2canvasCache;
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    throw new Error(`html2canvas 加载失败：${msg}`);
-  }
 }
 
 /**
