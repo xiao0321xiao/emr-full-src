@@ -1,225 +1,434 @@
 import React from 'react';
 
+/* 婚恋情感类插画 - 精美蓝色扁平风格
+ * 背景渐变: #e6f0ff → #cfe0ff
+ * 主色: #3b82f6, 深色: #1e40af, 浅色: #93c5fd, 极浅: #dbeafe
+ * 肤色: #fcd9c4
+ * viewBox: 0 0 400 150
+ */
+
 export const Illust_relationship = () => (
-  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <rect width="400" height="150" fill="#e9d5ff" />
-    {/* Two silhouettes holding hands */}
-    {/* Person 1 - left */}
-    <circle cx="130" cy="50" r="18" fill="#7c3aed" />
-    <path d="M 115 68 L 108 130 L 152 130 L 145 68 Z" fill="#7c3aed" />
-    {/* Person 2 - right */}
-    <circle cx="270" cy="50" r="18" fill="#a78bfa" />
-    <path d="M 255 68 L 248 130 L 292 130 L 285 68 Z" fill="#a78bfa" />
-    {/* Arms meeting / holding hands in the middle */}
-    <path d="M 148 72 L 185 90 L 188 80 L 152 64 Z" fill="#7c3aed" />
-    <path d="M 252 72 L 215 90 L 212 80 L 248 64 Z" fill="#a78bfa" />
-    {/* Heart above them */}
-    <path d="M 200 30 C 200 22 192 16 185 16 C 177 16 170 22 170 30 C 170 40 182 48 200 58 C 218 48 230 40 230 30 C 230 22 223 16 215 16 C 208 16 200 22 200 30"
-      fill="#ddd6fe" />
-    {/* Ground line */}
-    <rect x="80" y="138" width="240" height="4" fill="#ddd6fe" rx="2" />
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="relationship-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#e6f0ff" />
+        <stop offset="100%" stopColor="#cfe0ff" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#relationship-bg)" />
+    {/* 左边人物 */}
+    <g transform="translate(95, 30)">
+      <circle cx="20" cy="18" r="16" fill="#fcd9c4" stroke="#1e40af" strokeWidth="1.5" />
+      {/* 头发 */}
+      <path d="M5 15 Q5 3 20 3 Q35 3 35 15 Q30 10 20 10 Q10 10 5 15 Z" fill="#1e40af" />
+      {/* 身体 */}
+      <path d="M6 34 L0 85 L40 85 L34 34 Z" fill="#1e40af" />
+      {/* 笑眼 */}
+      <path d="M12 18 Q15 15 18 18" fill="none" stroke="#1e40af" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M22 18 Q25 15 28 18" fill="none" stroke="#1e40af" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M14 26 Q20 30 26 26" fill="none" stroke="#1e40af" strokeWidth="1.5" strokeLinecap="round" />
+      {/* 伸出的手 */}
+      <path d="M40 42 Q60 50 65 60" stroke="#fcd9c4" strokeWidth="7" fill="none" strokeLinecap="round" />
+      <circle cx="65" cy="60" r="5" fill="#fcd9c4" stroke="#1e40af" strokeWidth="1" />
+    </g>
+    {/* 右边人物 */}
+    <g transform="translate(245, 30)">
+      <circle cx="20" cy="18" r="16" fill="#fcd9c4" stroke="#1e40af" strokeWidth="1.5" />
+      {/* 头发 - 长发 */}
+      <path d="M4 15 Q4 2 20 2 Q36 2 36 15 Q36 25 36 35 L32 35 Q32 20 20 15 Q8 20 8 35 L4 35 Z" fill="#3b82f6" />
+      {/* 身体 */}
+      <path d="M6 34 L0 85 L40 85 L34 34 Z" fill="#3b82f6" />
+      {/* 笑眼 */}
+      <path d="M12 18 Q15 15 18 18" fill="none" stroke="#1e40af" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M22 18 Q25 15 28 18" fill="none" stroke="#1e40af" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M14 26 Q20 30 26 26" fill="none" stroke="#1e40af" strokeWidth="1.5" strokeLinecap="round" />
+      {/* 伸出的手 */}
+      <path d="M0 42 Q-20 50 -25 60" stroke="#fcd9c4" strokeWidth="7" fill="none" strokeLinecap="round" />
+      <circle cx="-25" cy="60" r="5" fill="#fcd9c4" stroke="#1e40af" strokeWidth="1" />
+    </g>
+    {/* 中间相握的手 + 爱心 */}
+    <g transform="translate(170, 55)">
+      <path
+        d="M30 10 C24 5 14 7 14 18 C14 28 22 34 30 40 C38 34 46 28 46 18 C46 7 36 5 30 10 Z"
+        fill="#3b82f6"
+      />
+      <path d="M22 13 Q19 15 20 20 Q16 17 17 13" fill="#fff" opacity="0.4" />
+    </g>
+    {/* 上方漂浮小心心 */}
+    <g fill="#93c5fd">
+      <path d="M70 25 C67 22 62 23 62 28 C62 32 65 35 70 38 C75 35 78 32 78 28 C78 23 73 22 70 25 Z" />
+      <path d="M330 20 C327 17 322 18 322 23 C322 27 325 30 330 33 C335 30 338 27 338 23 C338 18 333 17 330 20 Z" />
+      <circle cx="60" cy="60" r="4" />
+      <circle cx="340" cy="55" r="5" />
+    </g>
+    {/* 地平线 */}
+    <rect x="60" y="120" width="280" height="5" fill="#93c5fd" rx="2" opacity="0.6" />
+    {/* 装饰 */}
+    <circle cx="40" cy="130" r="3" fill="#3b82f6" opacity="0.5" />
+    <circle cx="200" cy="135" r="4" fill="#1e40af" opacity="0.5" />
+    <circle cx="370" cy="130" r="3" fill="#3b82f6" opacity="0.5" />
   </svg>
 );
 
 export const Illust_marriagequality = () => (
-  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <rect width="400" height="150" fill="#e9d5ff" />
-    {/* Balance scale */}
-    {/* Stand */}
-    <rect x="195" y="50" width="10" height="70" fill="#7c3aed" />
-    {/* Base */}
-    <rect x="170" y="120" width="60" height="8" fill="#7c3aed" rx="2" />
-    {/* Beam */}
-    <rect x="120" y="45" width="160" height="6" fill="#7c3aed" rx="3" />
-    {/* Left pan - wedding ring */}
-    <circle cx="150" cy="70" r="16" fill="none" stroke="#a78bfa" strokeWidth="5" />
-    <circle cx="150" cy="70" r="7" fill="#e9d5ff" />
-    {/* Right pan - wedding ring */}
-    <circle cx="250" cy="70" r="16" fill="none" stroke="#ddd6fe" strokeWidth="5" />
-    <circle cx="250" cy="70" r="7" fill="#e9d5ff" />
-    {/* Pan strings */}
-    <line x1="135" y1="50" x2="138" y2="65" stroke="#7c3aed" strokeWidth="2" />
-    <line x1="165" y1="50" x2="162" y2="65" stroke="#7c3aed" strokeWidth="2" />
-    <line x1="235" y1="50" x2="238" y2="65" stroke="#7c3aed" strokeWidth="2" />
-    <line x1="265" y1="50" x2="262" y2="65" stroke="#7c3aed" strokeWidth="2" />
-    {/* Heart shape accent */}
-    <path d="M 70 90 C 70 82 62 76 55 76 C 47 76 40 82 40 90 C 40 100 52 108 70 115 C 88 108 100 100 100 90 C 100 82 93 76 85 76 C 78 76 70 82 70 90"
-      fill="#ddd6fe" />
-    {/* Small decorative dots */}
-    <circle cx="330" cy="40" r="5" fill="#a78bfa" />
-    <circle cx="350" cy="80" r="4" fill="#ddd6fe" />
-    <circle cx="340" cy="115" r="6" fill="#a78bfa" />
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="marriagequality-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#e6f0ff" />
+        <stop offset="100%" stopColor="#cfe0ff" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#marriagequality-bg)" />
+    {/* 戒指 */}
+    <g transform="translate(60, 30)">
+      <circle cx="30" cy="35" r="25" fill="none" stroke="#1e40af" strokeWidth="7" />
+      <circle cx="30" cy="35" r="12" fill="#dbeafe" />
+      {/* 钻石 */}
+      <polygon points="30,5 38,15 22,15" fill="#3b82f6" />
+      <polygon points="30,5 38,15 30,20 22,15" fill="#fff" opacity="0.5" />
+    </g>
+    {/* 房子 - 家庭 */}
+    <g transform="translate(280, 35)">
+      <rect x="10" y="40" width="70" height="50" fill="#3b82f6" rx="3" />
+      <polygon points="45,5 0,45 90,45" fill="#1e40af" />
+      <rect x="35" y="60" width="20" height="30" fill="#dbeafe" rx="2" />
+      <rect x="18" y="50" width="15" height="14" fill="#dbeafe" rx="1" />
+      <rect x="57" y="50" width="15" height="14" fill="#dbeafe" rx="1" />
+      {/* 烟囱 + 烟 */}
+      <rect x="58" y="15" width="10" height="20" fill="#1e40af" />
+      <g fill="#93c5fd" opacity="0.7">
+        <circle cx="63" cy="10" r="3.5" />
+        <circle cx="67" cy="4" r="4" />
+      </g>
+    </g>
+    {/* 两个人 - 夫妻 */}
+    <g transform="translate(160, 60)">
+      {/* 左边人 */}
+      <circle cx="15" cy="12" r="11" fill="#fcd9c4" stroke="#1e40af" strokeWidth="1.5" />
+      <path d="M5 9 Q5 0 15 0 Q25 0 25 9 Q22 5 15 5 Q8 5 5 9 Z" fill="#1e40af" />
+      <path d="M5 23 L0 60 L30 60 L25 23 Z" fill="#1e40af" />
+      {/* 右边人 */}
+      <circle cx="55" cy="12" r="11" fill="#fcd9c4" stroke="#1e40af" strokeWidth="1.5" />
+      <path d="M45 2 Q70 2 65 15 Q60 8 55 9 Q48 8 45 15 Z" fill="#3b82f6" />
+      <path d="M45 23 L40 60 L70 60 L65 23 Z" fill="#3b82f6" />
+      {/* 相靠 */}
+      <path d="M30 30 L40 30" stroke="#93c5fd" strokeWidth="3" strokeLinecap="round" />
+    </g>
+    {/* 连接爱心 */}
+    <g transform="translate(195, 30)">
+      <path
+        d="M15 8 C11 5 5 6 5 14 C5 20 10 25 15 28 C20 25 25 20 25 14 C25 6 19 5 15 8 Z"
+        fill="#3b82f6"
+      />
+    </g>
+    {/* 装饰 */}
+    <circle cx="40" cy="130" r="3" fill="#1e40af" opacity="0.5" />
+    <circle cx="200" cy="135" r="4" fill="#3b82f6" opacity="0.5" />
+    <circle cx="370" cy="130" r="3" fill="#1e40af" opacity="0.5" />
   </svg>
 );
 
 export const Illust_attachment = () => (
-  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <rect width="400" height="150" fill="#e9d5ff" />
-    {/* Secure base - home/base shape on left */}
-    <g transform="translate(50, 40)">
-      {/* Base circle */}
-      <circle cx="30" cy="55" r="30" fill="#7c3aed" />
-      {/* Heart inside base */}
-      <path d="M 30 45 C 30 40 25 36 21 37 C 17 38 14 42 14 47 C 14 54 22 60 30 65 C 38 60 46 54 46 47 C 46 42 43 38 39 37 C 35 36 30 40 30 45"
-        fill="#ddd6fe" />
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="attachment-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#e6f0ff" />
+        <stop offset="100%" stopColor="#cfe0ff" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#attachment-bg)" />
+    {/* 大人拥抱小孩 */}
+    <g transform="translate(130, 25)">
+      {/* 大人身体 */}
+      <path d="M25 40 L10 110 L65 110 L55 40 Z" fill="#3b82f6" />
+      {/* 大人头 */}
+      <circle cx="37" cy="25" r="18" fill="#fcd9c4" stroke="#1e40af" strokeWidth="1.5" />
+      {/* 大人头发 */}
+      <path d="M20 20 Q20 5 37 5 Q54 5 54 20 Q50 14 37 13 Q24 14 20 20 Z" fill="#1e40af" />
+      {/* 大人脸 - 温柔微笑 */}
+      <path d="M28 26 Q32 23 36 26" fill="none" stroke="#1e40af" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M38 26 Q42 23 46 26" fill="none" stroke="#1e40af" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M30 35 Q37 40 44 35" fill="none" stroke="#1e40af" strokeWidth="1.5" strokeLinecap="round" />
+      {/* 小孩 */}
+      <g transform="translate(40, 50)">
+        <circle cx="12" cy="12" r="12" fill="#fcd9c4" stroke="#1e40af" strokeWidth="1.5" />
+        {/* 小孩头发 */}
+        <path d="M2 10 Q2 0 12 0 Q22 0 22 10 Q18 5 12 5 Q6 5 2 10 Z" fill="#3b82f6" />
+        {/* 小孩笑脸 */}
+        <path d="M7 12 Q9 10 11 12" fill="none" stroke="#1e40af" strokeWidth="1.2" strokeLinecap="round" />
+        <path d="M13 12 Q15 10 17 12" fill="none" stroke="#1e40af" strokeWidth="1.2" strokeLinecap="round" />
+        <path d="M8 17 Q12 20 16 17" fill="none" stroke="#1e40af" strokeWidth="1.2" strokeLinecap="round" />
+        {/* 小孩身体 */}
+        <path d="M3 24 L-2 55 L26 55 L21 24 Z" fill="#93c5fd" />
+      </g>
+      {/* 拥抱的手臂 */}
+      <path d="M20 50 Q0 55 10 80" stroke="#3b82f6" strokeWidth="9" fill="none" strokeLinecap="round" />
+      <path d="M60 50 Q85 55 78 82" stroke="#3b82f6" strokeWidth="9" fill="none" strokeLinecap="round" />
     </g>
-    {/* Exploration path - curved line */}
-    <path d="M 110 75 Q 160 40 220 60 Q 280 80 340 50"
-      stroke="#a78bfa" strokeWidth="3" fill="none" strokeLinecap="round" strokeDasharray="8 5" />
-    {/* Exploring person */}
-    <circle cx="340" cy="50" r="14" fill="#7c3aed" />
-    <path d="M 328 64 L 322 100 L 358 100 L 352 64 Z" fill="#7c3aed" />
-    {/* Return path - dashed line going back */}
-    <path d="M 130 95 Q 180 115 240 100 Q 300 85 330 70"
-      stroke="#ddd6fe" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-    {/* Small marker on path */}
-    <circle cx="220" cy="60" r="5" fill="#ddd6fe" />
-    <circle cx="240" cy="100" r="4" fill="#a78bfa" />
+    {/* 安全基地 - 心形保护罩 */}
+    <g transform="translate(50, 45)">
+      <path
+        d="M40 12 C30 3 12 6 12 25 C12 48 40 68 40 68 C40 68 68 48 68 25 C68 6 50 3 40 12 Z"
+        fill="none"
+        stroke="#93c5fd"
+        strokeWidth="2.5"
+        strokeDasharray="5 4"
+        opacity="0.7"
+      />
+    </g>
+    {/* 右侧探索 - 向外的虚线 */}
+    <path d="M260 75 Q290 50 320 60 Q350 70 370 50"
+      stroke="#3b82f6" strokeWidth="3" fill="none" strokeLinecap="round" strokeDasharray="6 5" />
+    <circle cx="370" cy="50" r="6" fill="#1e40af" />
+    {/* 返回路径 */}
+    <path d="M270 95 Q300 110 340 100 Q360 95 375 80"
+      stroke="#93c5fd" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+    <circle cx="375" cy="80" r="5" fill="#3b82f6" />
+    {/* 装饰 */}
+    <circle cx="30" cy="130" r="3" fill="#3b82f6" opacity="0.5" />
+    <circle cx="200" cy="135" r="4" fill="#1e40af" opacity="0.5" />
+    <circle cx="370" cy="130" r="3" fill="#3b82f6" opacity="0.5" />
   </svg>
 );
 
 export const Illust_lovetriangle = () => (
-  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <rect width="400" height="150" fill="#e9d5ff" />
-    {/* Love triangle - three vertices */}
-    {/* Intimacy - top vertex */}
-    <circle cx="200" cy="30" r="20" fill="#7c3aed" />
-    {/* Heart icon inside top */}
-    <path d="M 200 22 C 200 18 195 15 192 16 C 189 17 187 20 187 24 C 187 29 193 34 200 37 C 207 34 213 29 213 24 C 213 20 211 17 208 16 C 205 15 200 18 200 22"
-      fill="#e9d5ff" />
-    {/* Passion - bottom-left vertex */}
-    <circle cx="100" cy="115" r="20" fill="#a78bfa" />
-    {/* Flame icon inside bottom-left */}
-    <path d="M 100 100 L 95 110 Q 93 120 100 125 Q 107 120 105 110 Z" fill="#e9d5ff" />
-    <path d="M 100 105 L 97 112 Q 96 118 100 122" stroke="#7c3aed" strokeWidth="1.5" fill="none" />
-    {/* Commitment - bottom-right vertex */}
-    <circle cx="300" cy="115" r="20" fill="#ddd6fe" />
-    {/* Ring icon inside bottom-right */}
-    <circle cx="300" cy="115" r="8" fill="none" stroke="#7c3aed" strokeWidth="3" />
-    {/* Triangle connecting lines */}
-    <line x1="190" y1="45" x2="115" y2="100" stroke="#7c3aed" strokeWidth="3" />
-    <line x1="210" y1="45" x2="285" y2="100" stroke="#7c3aed" strokeWidth="3" />
-    <line x1="120" y1="115" x2="280" y2="115" stroke="#7c3aed" strokeWidth="3" />
-    {/* Center heart - complete love */}
-    <path d="M 200 75 C 200 68 193 62 186 62 C 179 62 172 68 172 75 C 172 85 184 93 200 100 C 216 93 228 85 228 75 C 228 68 221 62 214 62 C 207 62 200 68 200 75"
-      fill="#7c3aed" />
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="lovetriangle-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#e6f0ff" />
+        <stop offset="100%" stopColor="#cfe0ff" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#lovetriangle-bg)" />
+    {/* 三角形框架 */}
+    <polygon points="200,20 80,120 320,120" fill="none" stroke="#93c5fd" strokeWidth="3" strokeDasharray="6 5" />
+    {/* 顶部顶点 - 亲密/心 */}
+    <g transform="translate(178, 18)">
+      <circle cx="22" cy="20" r="20" fill="#1e40af" />
+      <path
+        d="M22 14 C18 11 13 12 13 18 C13 24 18 28 22 31 C26 28 31 24 31 18 C31 12 26 11 22 14 Z"
+        fill="#fff"
+      />
+    </g>
+    {/* 左下顶点 - 激情/火焰 */}
+    <g transform="translate(65, 90)">
+      <circle cx="22" cy="22" r="22" fill="#3b82f6" />
+      {/* 火焰图形 */}
+      <path d="M22 8 L16 22 Q12 32 22 38 Q32 32 28 22 Z" fill="#fff" />
+      <path d="M22 14 L19 22 Q17 28 22 32" stroke="#93c5fd" strokeWidth="2" fill="none" />
+    </g>
+    {/* 右下顶点 - 承诺/戒指 */}
+    <g transform="translate(295, 90)">
+      <circle cx="22" cy="22" r="22" fill="#93c5fd" />
+      <circle cx="22" cy="22" r="10" fill="none" stroke="#1e40af" strokeWidth="4" />
+      <circle cx="22" cy="22" r="4" fill="#dbeafe" />
+    </g>
+    {/* 中心 - 完整爱情 */}
+    <g transform="translate(178, 70)">
+      <path
+        d="M22 10 C16 5 7 8 7 20 C7 34 22 45 22 45 C22 45 37 34 37 20 C37 8 28 5 22 10 Z"
+        fill="#3b82f6"
+      />
+      <path d="M15 14 Q12 17 13 23 Q9 19 11 14" fill="#fff" opacity="0.4" />
+    </g>
+    {/* 装饰光点 */}
+    <g fill="#93c5fd">
+      <circle cx="40" cy="40" r="4" />
+      <circle cx="60" cy="25" r="3" />
+      <circle cx="360" cy="40" r="5" />
+      <circle cx="340" cy="20" r="3" />
+      <circle cx="200" cy="135" r="4" />
+    </g>
+    {/* 装饰 */}
+    <circle cx="40" cy="130" r="3" fill="#3b82f6" opacity="0.5" />
+    <circle cx="370" cy="130" r="3" fill="#1e40af" opacity="0.5" />
   </svg>
 );
 
 export const Illust_mat = () => (
-  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <rect width="400" height="150" fill="#e9d5ff" />
-    {/* Two puzzle piece people fitting together */}
-    {/* Left puzzle piece - person 1 */}
-    <g transform="translate(80, 25)">
-      {/* Puzzle base */}
-      <rect x="0" y="30" width="100" height="80" fill="#7c3aed" rx="6" />
-      {/* Puzzle tab on right side */}
-      <circle cx="100" cy="70" r="18" fill="#7c3aed" />
-      {/* Person silhouette on left piece */}
-      <circle cx="50" cy="50" r="15" fill="#e9d5ff" />
-      <path d="M 38 65 L 32 105 L 68 105 L 62 65 Z" fill="#e9d5ff" />
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="mat-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#e6f0ff" />
+        <stop offset="100%" stopColor="#cfe0ff" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#mat-bg)" />
+    {/* 天平支架 */}
+    <rect x="196" y="55" width="8" height="55" fill="#1e40af" />
+    {/* 天平底座 */}
+    <rect x="170" y="110" width="60" height="8" fill="#1e40af" rx="3" />
+    {/* 天平横梁 - 平衡状态 */}
+    <rect x="110" y="50" width="180" height="7" fill="#3b82f6" rx="3" />
+    {/* 支点 */}
+    <polygon points="200,40 190,55 210,55" fill="#1e40af" />
+    {/* 左盘 - 一个人 */}
+    <g transform="translate(85, 60)">
+      {/* 吊绳 */}
+      <line x1="20" y1="0" x2="15" y2="18" stroke="#1e40af" strokeWidth="2" />
+      <line x1="60" y1="0" x2="65" y2="18" stroke="#1e40af" strokeWidth="2" />
+      {/* 托盘 */}
+      <ellipse cx="40" cy="25" rx="30" ry="7" fill="#3b82f6" />
+      <ellipse cx="40" cy="23" rx="25" ry="5" fill="#93c5fd" />
+      {/* 小人 */}
+      <g transform="translate(22, -8)">
+        <circle cx="18" cy="14" r="10" fill="#fcd9c4" stroke="#1e40af" strokeWidth="1.2" />
+        <path d="M8 12 Q8 3 18 3 Q28 3 28 12 Q24 7 18 7 Q12 7 8 12 Z" fill="#1e40af" />
+        <path d="M10 24 L6 40 L30 40 L26 24 Z" fill="#1e40af" />
+      </g>
     </g>
-    {/* Right puzzle piece - person 2 */}
-    <g transform="translate(220, 25)">
-      {/* Puzzle base with notch on left */}
-      <rect x="18" y="30" width="100" height="80" fill="#a78bfa" rx="6" />
-      {/* Notch on left side */}
-      <circle cx="18" cy="70" r="18" fill="#e9d5ff" />
-      {/* Person silhouette on right piece */}
-      <circle cx="68" cy="50" r="15" fill="#7c3aed" />
-      <path d="M 56 65 L 50 105 L 86 105 L 80 65 Z" fill="#7c3aed" />
+    {/* 右盘 - 另一个人 */}
+    <g transform="translate(255, 60)">
+      <line x1="20" y1="0" x2="15" y2="18" stroke="#1e40af" strokeWidth="2" />
+      <line x1="60" y1="0" x2="65" y2="18" stroke="#1e40af" strokeWidth="2" />
+      <ellipse cx="40" cy="25" rx="30" ry="7" fill="#3b82f6" />
+      <ellipse cx="40" cy="23" rx="25" ry="5" fill="#93c5fd" />
+      {/* 小人 */}
+      <g transform="translate(22, -8)">
+        <circle cx="18" cy="14" r="10" fill="#fcd9c4" stroke="#1e40af" strokeWidth="1.2" />
+        <path d="M7 4 Q30 4 28 14 Q24 7 18 8 Q10 8 7 14 Z" fill="#3b82f6" />
+        <path d="M10 24 L6 40 L30 40 L26 24 Z" fill="#3b82f6" />
+      </g>
     </g>
-    {/* Small hearts showing fit/compatibility */}
-    <circle cx="195" cy="70" r="6" fill="#ddd6fe" />
-    <circle cx="195" cy="95" r="4" fill="#ddd6fe" />
-    {/* Connection arrow */}
-    <path d="M 175 50 L 200 45" stroke="#ddd6fe" strokeWidth="3" strokeLinecap="round" />
+    {/* 爱心 - 婚姻的核心 */}
+    <g transform="translate(180, 10)">
+      <path
+        d="M20 8 C15 4 8 6 8 15 C8 24 15 30 20 34 C25 30 32 24 32 15 C32 6 25 4 20 8 Z"
+        fill="#3b82f6"
+      />
+    </g>
+    {/* 装饰 */}
+    <circle cx="40" cy="130" r="3" fill="#1e40af" opacity="0.5" />
+    <circle cx="200" cy="135" r="4" fill="#3b82f6" opacity="0.5" />
+    <circle cx="370" cy="130" r="3" fill="#1e40af" opacity="0.5" />
   </svg>
 );
 
 export const Illust_ecr = () => (
-  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <rect width="400" height="150" fill="#e9d5ff" />
-    {/* Four-quadrant graph - anxiety vs avoidance */}
-    {/* X axis (avoidance) */}
-    <line x1="80" y1="100" x2="320" y2="100" stroke="#7c3aed" strokeWidth="3" />
-    {/* Y axis (anxiety) */}
-    <line x1="200" y1="20" x2="200" y2="130" stroke="#7c3aed" strokeWidth="3" />
-    {/* Arrow on X */}
-    <path d="M 320 100 L 310 95 L 310 105 Z" fill="#7c3aed" />
-    {/* Arrow on Y */}
-    <path d="M 200 20 L 195 30 L 205 30 Z" fill="#7c3aed" />
-    {/* Quadrant labels - using shapes instead of text */}
-    {/* Top-left: high anxiety, low avoidance (preoccupied) - many small hearts cluster */}
-    <g fill="#a78bfa">
-      <circle cx="150" cy="50" r="6" />
-      <circle cx="165" cy="42" r="4" />
-      <circle cx="140" cy="65" r="5" />
-      <circle cx="170" cy="60" r="3" />
-      <circle cx="155" cy="72" r="4" />
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="ecr-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#e6f0ff" />
+        <stop offset="100%" stopColor="#cfe0ff" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#ecr-bg)" />
+    {/* 坐标轴 - 焦虑 vs 回避 四象限图 */}
+    {/* X轴 (回避) */}
+    <line x1="70" y1="90" x2="330" y2="90" stroke="#1e40af" strokeWidth="3" strokeLinecap="round" />
+    {/* Y轴 (焦虑) */}
+    <line x1="200" y1="15" x2="200" y2="130" stroke="#1e40af" strokeWidth="3" strokeLinecap="round" />
+    {/* X轴箭头 */}
+    <path d="M330 90 L320 84 L320 96 Z" fill="#1e40af" />
+    {/* Y轴箭头 */}
+    <path d="M200 15 L194 25 L206 25 Z" fill="#1e40af" />
+    {/* 左上 - 高焦虑低回避 (专注型) - 聚集的心 */}
+    <g transform="translate(100, 35)">
+      <path d="M25 12 C20 8 13 10 13 17 C13 24 20 29 25 33 C30 29 37 24 37 17 C37 10 30 8 25 12 Z" fill="#3b82f6" />
+      <circle cx="10" cy="20" r="4" fill="#93c5fd" />
+      <circle cx="40" cy="22" r="3" fill="#93c5fd" />
+      <circle cx="25" cy="5" r="3" fill="#93c5fd" />
     </g>
-    {/* Top-right: high anxiety, high avoidance (fearful) - broken/distant shapes */}
-    <g fill="#ddd6fe">
-      <rect x="240" y="35" width="8" height="8" rx="1" />
-      <rect x="260" y="50" width="6" height="6" rx="1" />
-      <rect x="275" y="38" width="7" height="7" rx="1" />
-      <rect x="250" y="65" width="5" height="5" rx="1" />
+    {/* 右上 - 高焦虑高回避 (恐惧型) - 分散的形状 */}
+    <g fill="#93c5fd">
+      <rect x="260" y="30" width="9" height="9" rx="2" />
+      <rect x="280" y="45" width="7" height="7" rx="1" />
+      <rect x="295" y="32" width="8" height="8" rx="2" />
+      <rect x="270" y="55" width="6" height="6" rx="1" />
     </g>
-    {/* Bottom-left: low anxiety, low avoidance (secure) - single strong heart */}
-    <path d="M 150 110 C 150 103 143 98 138 98 C 132 98 125 103 125 110 C 125 117 134 123 145 127 C 156 123 165 117 165 110 C 165 103 158 98 152 98 C 147 98 150 103 150 110"
-      fill="#7c3aed" />
-    {/* Bottom-right: low anxiety, high avoidance (dismissing) - independent shapes */}
-    <g fill="#a78bfa">
-      <circle cx="250" cy="115" r="7" />
-      <circle cx="275" cy="110" r="5" />
-      <circle cx="295" cy="118" r="6" />
+    {/* 左下 - 低焦虑低回避 (安全型) - 稳固大心 */}
+    <g transform="translate(110, 100)">
+      <path
+        d="M30 10 C24 5 15 7 15 18 C15 32 30 44 30 44 C30 44 45 32 45 18 C45 7 36 5 30 10 Z"
+        fill="#1e40af"
+      />
+      <path d="M22 14 Q18 17 19 24 Q14 20 16 14" fill="#fff" opacity="0.3" />
     </g>
-    {/* Center point */}
-    <circle cx="200" cy="100" r="4" fill="#7c3aed" />
+    {/* 右下 - 低焦虑高回避 (冷漠型) - 独立圆形 */}
+    <g fill="#3b82f6">
+      <circle cx="260" cy="112" r="8" />
+      <circle cx="285" cy="108" r="6" />
+      <circle cx="305" cy="115" r="7" />
+    </g>
+    {/* 中心点 */}
+    <circle cx="200" cy="90" r="4" fill="#1e40af" />
+    {/* 装饰漂浮心 */}
+    <g fill="#93c5fd">
+      <path d="M50 25 C48 22 44 23 44 26 C44 29 46 32 50 34 C54 32 56 29 56 26 C56 23 52 22 50 25 Z" />
+      <path d="M350 25 C348 22 344 23 344 26 C344 29 346 32 350 34 C354 32 356 29 356 26 C356 23 352 22 350 25 Z" />
+    </g>
   </svg>
 );
 
 export const Illust_las = () => (
-  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <rect width="400" height="150" fill="#e9d5ff" />
-    {/* Six different love styles - six varied heart shapes */}
-    {/* 1. Eros - passionate love (classic heart, deep color) */}
-    <g transform="translate(40, 35)">
-      <path d="M 25 20 C 25 12 17 6 10 6 C 3 6 -5 12 -5 20 C -5 30 7 40 25 50 C 43 40 55 30 55 20 C 55 12 47 6 40 6 C 33 6 25 12 25 20"
-        fill="#7c3aed" />
+  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="las-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#e6f0ff" />
+        <stop offset="100%" stopColor="#cfe0ff" />
+      </linearGradient>
+    </defs>
+    <rect width="400" height="150" fill="url(#las-bg)" />
+    {/* 1. Eros 激情之爱 - 经典实心心 */}
+    <g transform="translate(30, 28)">
+      <path
+        d="M28 12 C22 6 12 8 12 22 C12 36 28 48 28 48 C28 48 44 36 44 22 C44 8 34 6 28 12 Z"
+        fill="#1e40af"
+      />
+      <path d="M20 16 Q17 19 18 26 Q13 21 15 16" fill="#fff" opacity="0.3" />
     </g>
-    {/* 2. Ludus - playful love (light, playful - thinner outline) */}
-    <g transform="translate(110, 40)">
-      <path d="M 20 15 C 20 9 14 4 8 4 C 2 4 -4 9 -4 15 C -4 23 6 32 20 40 C 34 32 44 23 44 15 C 44 9 38 4 32 4 C 26 4 20 9 20 15"
-        fill="none" stroke="#a78bfa" strokeWidth="3" />
+    {/* 2. Ludus 游戏之爱 - 空心线条心 */}
+    <g transform="translate(105, 32)">
+      <path
+        d="M22 10 C17 5 9 7 9 18 C9 30 18 40 22 44 C26 40 35 30 35 18 C35 7 27 5 22 10 Z"
+        fill="none"
+        stroke="#3b82f6"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
     </g>
-    {/* 3. Storge - friendship love (rounded, soft shape) */}
-    <g transform="translate(185, 30)">
-      <circle cx="18" cy="18" r="18" fill="#ddd6fe" />
-      <circle cx="25" cy="22" r="15" fill="#ddd6fe" />
+    {/* 3. Storge 友谊之爱 - 圆润融合形 */}
+    <g transform="translate(180, 25)">
+      <circle cx="20" cy="22" r="20" fill="#93c5fd" />
+      <circle cx="28" cy="26" r="17" fill="#93c5fd" />
+      <path d="M18 20 Q22 16 26 20" fill="none" stroke="#1e40af" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M22 28 Q26 24 30 28" fill="none" stroke="#1e40af" strokeWidth="1.5" strokeLinecap="round" />
     </g>
-    {/* 4. Pragma - practical love (structured, angular) */}
-    <g transform="translate(255, 35)">
-      <path d="M 0 15 L 25 0 L 50 15 L 50 35 L 25 50 L 0 35 Z" fill="#7c3aed" />
-      <path d="M 10 25 L 25 15 L 40 25 L 40 35 L 25 42 L 10 35 Z" fill="#e9d5ff" />
+    {/* 4. Pragma 现实之爱 - 几何棱形 */}
+    <g transform="translate(255, 28)">
+      <path d="M0 20 L25 0 L50 20 L50 42 L25 58 L0 42 Z" fill="#1e40af" />
+      <path d="M8 22 L25 10 L42 22 L42 36 L25 46 L8 36 Z" fill="#3b82f6" />
+      <path d="M16 26 L25 20 L34 26 L34 32 L25 38 L16 32 Z" fill="#dbeafe" />
     </g>
-    {/* 5. Mania - obsessive love (spiky, intense) */}
-    <g transform="translate(50, 85)">
-      <path d="M 25 5 L 28 18 L 42 15 L 32 25 L 40 40 L 25 30 L 10 40 L 18 25 L 8 15 L 22 18 Z"
-        fill="#a78bfa" />
+    {/* 5. Mania 占有之爱 - 星形尖刺 */}
+    <g transform="translate(35, 85)">
+      <path d="M22 2 L25 15 L40 10 L30 22 L38 38 L22 28 L6 38 L14 22 L4 10 L19 15 Z"
+        fill="#3b82f6" />
     </g>
-    {/* 6. Agape - selfless love (large, encompassing) */}
-    <g transform="translate(140, 85)">
-      <path d="M 30 15 C 30 7 22 0 14 0 C 6 0 -2 7 -2 15 C -2 26 10 38 30 50 C 50 38 62 26 62 15 C 62 7 54 0 46 0 C 38 0 30 7 30 15"
-        fill="#7c3aed" />
-      {/* Inner lighter heart */}
-      <path d="M 30 20 C 30 14 24 10 18 10 C 12 10 6 14 6 20 C 6 28 15 36 30 45 C 45 36 54 28 54 20 C 54 14 48 10 42 10 C 36 10 30 14 30 20"
-        fill="#ddd6fe" />
+    {/* 6. Agape 奉献之爱 - 大心套小心 */}
+    <g transform="translate(120, 82)">
+      <path
+        d="M30 10 C24 4 14 6 14 20 C14 36 30 50 30 50 C30 50 46 36 46 20 C46 6 36 4 30 10 Z"
+        fill="#1e40af"
+      />
+      <path
+        d="M30 18 C26 14 20 16 20 23 C20 32 27 39 30 42 C33 39 40 32 40 23 C40 16 34 14 30 18 Z"
+        fill="#93c5fd"
+      />
     </g>
-    {/* Small decorative element */}
-    <circle cx="320" cy="100" r="10" fill="#a78bfa" />
-    <circle cx="345" cy="80" r="7" fill="#ddd6fe" />
-    <circle cx="355" cy="115" r="5" fill="#7c3aed" />
+    {/* 右侧装饰 - 漂浮小心心 */}
+    <g fill="#3b82f6">
+      <path d="M300 90 C297 87 292 88 292 93 C292 97 295 100 300 102 C305 100 308 97 308 93 C308 88 303 87 300 90 Z" />
+    </g>
+    <g fill="#93c5fd">
+      <path d="M340 75 C337 72 332 73 332 78 C332 82 335 85 340 87 C345 85 348 82 348 78 C348 73 343 72 340 75 Z" />
+      <circle cx="350" cy="110" r="7" />
+      <circle cx="320" cy="115" r="5" />
+      <circle cx="360" cy="100" r="4" />
+    </g>
+    {/* 装饰 */}
+    <circle cx="30" cy="135" r="3" fill="#1e40af" opacity="0.5" />
+    <circle cx="200" cy="138" r="4" fill="#3b82f6" opacity="0.5" />
+    <circle cx="380" cy="135" r="3" fill="#1e40af" opacity="0.5" />
   </svg>
 );
