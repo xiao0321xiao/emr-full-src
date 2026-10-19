@@ -7564,7 +7564,7 @@ export const scales: Record<string, ScaleConfig> = {
   audit: {
     key: 'audit',
     name: '酒精使用障碍识别测试（AUDIT）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2yvxzs6po_ve_miaoda',
     briefIntro: 'WHO开发的酒精使用障碍筛查工具，评估饮酒风险水平',
     category: 'symptom',
     total: 10,
@@ -7744,7 +7744,7 @@ export const scales: Record<string, ScaleConfig> = {
   dast: {
     key: 'dast',
     name: '药物滥用筛查测验（DAST-20）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y4fbsafq_ve_miaoda',
     briefIntro: '药物滥用与依赖问题筛查，评估药物使用相关问题严重程度',
     category: 'symptom',
     total: 20,
@@ -7825,7 +7825,7 @@ export const scales: Record<string, ScaleConfig> = {
   gaf: {
     key: 'gaf',
     name: '大体功能评定量表（GAF）（他评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2zbrkaico_ve_miaoda',
     briefIntro: '单维度他评量表，评估整体社会功能与心理症状水平',
     category: 'social',
     total: 1,
@@ -7952,7 +7952,7 @@ export const scales: Record<string, ScaleConfig> = {
   sdss: {
     key: 'sdss',
     name: '社会功能缺陷筛选量表（SDSS）（他评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y2zbdopg_ve_miaoda',
     briefIntro: '他评量表，评估精神疾病患者的社会功能缺陷程度',
     category: 'social',
     total: 10,
@@ -8027,7 +8027,7 @@ export const scales: Record<string, ScaleConfig> = {
   sf36: {
     key: 'sf36',
     name: '健康调查简表（SF-36精简版）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y4y3xgca_ve_miaoda',
     briefIntro: '通用生命质量评估工具，八个维度综合评价健康状况',
     category: 'social',
     total: 18,
@@ -8308,7 +8308,7 @@ export const scales: Record<string, ScaleConfig> = {
   whoqol_bref: {
     key: 'whoqol_bref',
     name: '世界卫生组织生活质量量表简版（WHOQOL-BREF）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2yxbqlkgg_ve_miaoda',
     briefIntro: '世界卫生组织制定的生活质量评估工具，四大领域综合评价',
     category: 'social',
     total: 26,
@@ -8395,7 +8395,7 @@ export const scales: Record<string, ScaleConfig> = {
   ysr: {
     key: 'ysr',
     name: '青少年自我报告量表（YSR）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y6uhuugi_ve_miaoda',
     briefIntro: '青少年行为与情绪问题自评，8个综合征因子全面评估',
     category: 'children',
     total: 70,
@@ -8529,7 +8529,7 @@ export const scales: Record<string, ScaleConfig> = {
   mmse: {
     key: 'mmse',
     name: '简易精神状态检查表（MMSE）（他评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y6ydzysq_ve_miaoda',
     briefIntro: '快速筛查认知功能障碍的经典他评量表，30题满分',
     category: 'cognitive',
     total: 30,
@@ -8618,7 +8618,7 @@ export const scales: Record<string, ScaleConfig> = {
   moca: {
     key: 'moca',
     name: '蒙特利尔认知评估量表（MoCA）（他评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y32mh4hg_ve_miaoda',
     briefIntro: '对轻度认知障碍更敏感的筛查工具，8个认知领域评估',
     category: 'cognitive',
     total: 30,
@@ -8709,7 +8709,7 @@ export const scales: Record<string, ScaleConfig> = {
   stroop: {
     key: 'stroop',
     name: 'Stroop颜色词测验（他评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y555deiq_ve_miaoda',
     briefIntro: '经典认知抑制功能测验，评估注意力控制和认知灵活性',
     category: 'cognitive',
     total: 20,
@@ -8781,7 +8781,7 @@ export const scales: Record<string, ScaleConfig> = {
   wcst: {
     key: 'wcst',
     name: '威斯康星卡片分类测验（WCST）（他评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y7r55ceq_ve_miaoda',
     briefIntro: '评估抽象思维、认知灵活性和执行功能的经典神经心理测验（简版）',
     category: 'cognitive',
     total: 12,
@@ -8845,7 +8845,7 @@ export const scales: Record<string, ScaleConfig> = {
   isi: {
     key: 'isi',
     name: '失眠严重程度指数（ISI）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y7rabsli_ve_miaoda',
     briefIntro: '7题快速评估失眠严重程度的自评工具',
     category: 'symptom',
     total: 7,
@@ -8904,7 +8904,7 @@ export const scales: Record<string, ScaleConfig> = {
   bss: {
     key: 'bss',
     name: '贝克自杀意念量表（BSS）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2yvkefmoo_ve_miaoda',
     briefIntro: '评估自杀意念强度和范围的经典自评量表',
     category: 'symptom',
     total: 21,
@@ -8977,7 +8977,7 @@ export const scales: Record<string, ScaleConfig> = {
   sf36_full: {
     key: 'sf36_full',
     name: '健康调查简表（SF-36）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y4y3xgca_ve_miaoda',
     briefIntro: '国际通用的36题健康相关生活质量量表，8个维度',
     category: 'social',
     total: 36,
@@ -9075,7 +9075,7 @@ export const scales: Record<string, ScaleConfig> = {
   bfi: {
     key: 'bfi',
     name: '大五人格量表简版（BFI）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2yyy33cji_ve_miaoda',
     briefIntro: '经典大五人格模型44题简版评估，5个维度全面描绘人格特征',
     category: 'personality',
     total: 44,
@@ -9155,7 +9155,7 @@ export const scales: Record<string, ScaleConfig> = {
   dast_full: {
     key: 'dast_full',
     name: '药物滥用筛查测试（DAST-20）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y4fbsafq_ve_miaoda',
     briefIntro: '20题快速筛查药物滥用问题及其严重程度',
     category: 'symptom',
     total: 20,
@@ -9231,7 +9231,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 10,
     optionType: 7,
     options: ['0分', '1分', '2分', '3分', '4分', '5分', '6分'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2yyy33kgi_ve_miaoda',
     briefIntro: '用于评定抑郁症状严重程度的他评量表，对抑郁变化敏感',
     intro: '【他评量表】由专业人员根据观察、访谈和临床检查填写。请根据受评者最近一周的表现选择最符合的等级。',
     questions: [
@@ -9293,7 +9293,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 11,
     optionType: 5,
     options: ['0分', '1分', '2分', '3分', '4分'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y5cvnica_ve_miaoda',
     briefIntro: '评定躁狂症状严重程度的经典他评量表',
     intro: '【他评量表】由专业人员根据观察、访谈和临床检查填写。请根据受评者最近24-48小时的临床表现选择。',
     questions: [
@@ -9364,7 +9364,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 30,
     optionType: 7,
     options: ['1分（无）', '2分（很轻）', '3分（轻度）', '4分（中度）', '5分（偏重）', '6分（重度）', '7分（极重）'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2yvkefofo_ve_miaoda',
     briefIntro: '精神分裂症症状评定金标准，评估阳性、阴性和一般精神病理症状',
     intro: '【他评量表】由经过培训的专业人员通过半定式访谈和观察评定。请根据受评者最近一周的表现，在每个症状项目上选择最贴切的评分等级。',
     questions: [
@@ -9459,7 +9459,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 30,
     optionType: 7,
     options: ['0分（没有）', '1分（很轻微）', '2分（轻度）', '3分（中度）', '4分（偏重）', '5分（重度）', '6分（极重）'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y4y3xiha_ve_miaoda',
     briefIntro: 'PANSS的自评版本，用于精神症状自我筛查和症状严重程度评估',
     intro: '以下题目描述了一些想法、感受和行为，请根据您最近一周的实际情况，选择最符合您的程度。请如实作答。',
     questions: [
@@ -9554,7 +9554,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 18,
     optionType: 8,
     options: ['0分（未测/不适用）', '1分（无）', '2分（很轻）', '3分（轻度）', '4分（中度）', '5分（偏重）', '6分（重度）', '7分（极重）'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y6s3nmaq_ve_miaoda',
     briefIntro: '快速评定精神病性症状严重程度的他评工具',
     intro: '【他评量表】由专业人员通过访谈和观察评定。请根据受评者最近一周的表现评分。',
     questions: [
@@ -9631,7 +9631,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 24,
     optionType: 6,
     options: ['0分（无）', '1分（可疑）', '2分（轻度）', '3分（中度）', '4分（显著）', '5分（严重）'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y5xqcseo_ve_miaoda',
     briefIntro: '评定精神分裂症等精神疾病阴性症状的他评量表，分5个维度',
     intro: '【他评量表】由专业人员通过访谈和观察评定。请根据受评者最近一个月的表现评分。',
     questions: [
@@ -9714,7 +9714,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 22,
     optionType: 5,
     options: ['完全没有', '很少', '有时', '经常', '总是'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2capbqiba_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y555c4lq_ve_miaoda',
     briefIntro: '创伤后应激反应评估，侵入/回避/高唤醒三因子',
     intro: '指导语：以下描述的是人们在经历压力性生活事件后可能出现的一些反应。请根据您在过去七天内，该事件对您的影响程度选择相应选项。',
     scoreRule: {
@@ -9794,7 +9794,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 48,
     optionType: 6,
     options: ['未发生', '轻度影响', '中度影响', '偏重影响', '重度影响', '极重影响'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2capbqiba_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y6uhumdi_ve_miaoda',
     briefIntro: '生活事件压力评估，家庭/工作/社交三维度',
     intro: '指导语：以下是一些常见的生活事件，请检查您在过去一年内是否经历过这些事件，并评估其对您的影响程度。',
     scoreRule: {
@@ -9899,7 +9899,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 20,
     optionType: 5,
     options: ['肯定是', '基本是', '不确定', '基本不是', '肯定不是'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2capbqiba_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2zaavtmio_ve_miaoda',
     briefIntro: '压力应对风格评估，积极应对vs消极应对',
     intro: '指导语：以下是一些关于您平时遇到困难或挫折时的做法和想法，请根据您通常的情况选择。',
     scoreRule: {
@@ -9952,7 +9952,7 @@ export const scales: Record<string, ScaleConfig> = {
     optionType: 'item',
     options: [],
     questions: [],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2ca47bmhg_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y6aez4ay_ve_miaoda',
     briefIntro: '韦氏成人智力测验结果录入与报告生成',
     intro: '指导语：由主试将WAIS-RC各分测验量表分及智商结果录入以下表格。各分测验原始分转换为量表分（平均数10，标准差3），再转换为智商（平均数100，标准差15）。',
     scoreRule: {
@@ -10043,7 +10043,7 @@ export const scales: Record<string, ScaleConfig> = {
     optionType: 'item',
     options: [],
     questions: [],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2ca47bmhg_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2zbrkaoio_ve_miaoda',
     briefIntro: '韦氏儿童智力测验结果录入与报告生成',
     intro: '指导语：由主试将WISC-CR各分测验量表分及智商结果录入以下表格。适用于6岁至16岁11个月儿童。各分测验原始分转换为量表分（平均数10，标准差3），再转换为智商（平均数100，标准差15）。',
     scoreRule: {
@@ -10134,7 +10134,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 48,
     optionType: 4,
     options: ['无', '偶尔', '经常', '总是如此'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2caysbako_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y62l2ulg_ve_miaoda',
     briefIntro: '儿童行为问题筛查，6个维度全面评估',
     intro: '指导语：以下是儿童可能出现的一些行为表现，请根据您孩子最近一个月的情况选择最符合的选项。',
     questions: [
@@ -10243,7 +10243,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 27,
     optionType: 3,
     options: ['没有/偶尔有', '有时有', '经常有'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2caysbako_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y2mhdyca_ve_miaoda',
     briefIntro: '儿童青少年抑郁症状自评筛查工具',
     intro: '指导语：下面有一些句子，请选择最符合你最近两周感受的那一句。',
     questions: [
@@ -10330,7 +10330,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 41,
     optionType: 3,
     options: ['没有/几乎没有', '有时有', '经常有'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2caysbako_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y6kpb2bq_ve_miaoda',
     briefIntro: '儿童青少年焦虑症状筛查，5类焦虑因子评估',
     intro: '指导语：下面是一些描述你感受和行为的句子，请根据你的真实情况选择。答案没有对错。',
     questions: [
@@ -10431,7 +10431,7 @@ export const scales: Record<string, ScaleConfig> = {
     total: 31,
     optionType: 3,
     options: ['从不', '有时', '经常'],
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2caysbako_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y4fbsekq_ve_miaoda',
     briefIntro: '儿童行为问题筛查，区分反社会型与神经症型',
     intro: '指导语：以下是关于您孩子的一些行为描述，请根据孩子最近一年的情况选择最符合的选项。',
     questions: [
@@ -10512,7 +10512,7 @@ export const scales: Record<string, ScaleConfig> = {
      total: 70,
      optionType: 'yesno',
      options: ['是', '否'],
-     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2yxbqlehg_ve_miaoda',
      briefIntro: '国际权威人格测验，10个临床维度评估心理病理特征',
      intro: '指导语：以下是一些陈述，请根据您的实际情况判断是否符合。答案没有对错之分，请根据您的真实想法作答。',
      questions: [
@@ -10669,7 +10669,7 @@ export const scales: Record<string, ScaleConfig> = {
      total: 99,
      optionType: 'yesno',
      options: ['是', '否'],
-     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2yya7oado_ve_miaoda',
      briefIntro: '人格障碍筛查问卷，12型人格特质快速评估',
      intro: '指导语：以下是一些关于您想法、感受和行为的描述，请根据您的实际情况判断是否符合。答案没有对错，请如实作答。',
      questions: [
@@ -10862,7 +10862,7 @@ export const scales: Record<string, ScaleConfig> = {
      total: 24,
      optionType: 5,
      options: ['无', '轻度', '中度', '偏重', '重度'],
-     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y32miccg_ve_miaoda',
      briefIntro: '边缘型人格障碍症状严重程度他评工具',
      intro: '【他评量表】由经过培训的专业人员根据临床访谈评定。请根据受评者最近一周的表现，对以下每个项目进行0-4分的严重程度评定。',
      questions: [
@@ -10951,7 +10951,7 @@ export const scales: Record<string, ScaleConfig> = {
      total: 30,
      optionType: 4,
      options: ['几乎从不', '偶尔', '经常', '几乎总是'],
-     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cbeetcbi_ve_miaoda',
+     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2zashy4bq_ve_miaoda',
      briefIntro: '冲动特质评估，三个维度解析冲动行为模式',
      intro: '指导语：以下是一些关于您日常想法和行为的描述，请根据您的实际情况选择最符合的选项。',
      questions: [
