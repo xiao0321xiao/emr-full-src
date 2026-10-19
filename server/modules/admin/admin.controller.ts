@@ -338,6 +338,16 @@ export class AdminController {
     return this.adminService.getTaskParticipantAssessments(taskId, participantKey);
   }
 
+  @Delete('tasks/:taskId/participants/:participantKey')
+  async deleteTaskParticipant(
+    @Req() req: Request,
+    @Param('taskId') taskId: string,
+    @Param('participantKey') participantKey: string,
+  ): Promise<{ success: boolean; deletedCount: number }> {
+    await this.validateToken(req);
+    return this.adminService.deleteTaskParticipant(taskId, participantKey);
+  }
+
   private async validateToken(req: Request): Promise<void> {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
