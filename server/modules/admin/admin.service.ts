@@ -741,6 +741,46 @@ export class AdminService {
     this.logger.log(`测评任务已删除: ${id}`);
   }
 
+  async deleteTaskParticipant(
+    taskId: string,
+    participantKey: string,
+  ): Promise<{ success: boolean; deletedCount: number }> {
+    if (!this.isValidTaskUuid(taskId)) throw new NotFoundException('任务不存在');
+
+    const encodedKey = encodeURIComponent(participantKey);
+    const targetKeys = [participantKey];
+    if (encodedKey !== participantKey) targetKeys.push(encodedKey);
+
+    const recordRows = await this.db
+      .select({ assessmentId: assessmentTaskRecords.assessmentId })
+      .from(assessmentTaskRecords)
+      .where(and(
+        eq(assessmentTaskRecords.taskId, taskId),
+        inArray(assessmentTaskRecords.participantKey, targetKeys),
+      ));
+
+    const assessmentIds = recordRows.map((r) => r.assessmentId);
+    if (assessmentIds.length === 0) {
+      return { success: true, deletedCount: 0 };
+    }
+
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(assessmentTaskRecords)
+        .where(and(
+          eq(assessmentTaskRecords.taskId, taskId),
+          inArray(assessmentTaskRecords.participantKey, targetKeys),
+        ));
+
+      await tx
+        .delete(assessments)
+        .where(inArray(assessments.id, assessmentIds));
+    });
+
+    this.logger.log(`已删除任务参与者: taskId=${taskId}, participantKey=${participantKey}, count=${assessmentIds.length}`);
+    return { success: true, deletedCount: assessmentIds.length };
+  }
+
   async listTaskRecords(
     taskId: string,
     page: number,

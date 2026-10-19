@@ -59,23 +59,14 @@ function replaceCanvasWithImages(
     const parent = cloneCvs.parentNode;
     if (!parent) continue;
 
-    try {
-      const cloneWidth = cloneCvs.clientWidth || cloneCvs.offsetWidth || 0;
-      const cloneHeight = cloneCvs.clientHeight || cloneCvs.offsetHeight || 0;
-
-      let dataUrl: string | null = null;
-      let naturalW = 0;
-      let naturalH = 0;
-
       try {
-        dataUrl = cloneCvs.toDataURL('image/png');
-        naturalW = cloneCvs.width;
-        naturalH = cloneCvs.height;
-      } catch {
-        dataUrl = null;
-      }
+        const cloneWidth = cloneCvs.clientWidth || cloneCvs.offsetWidth || 0;
+        const cloneHeight = cloneCvs.clientHeight || cloneCvs.offsetHeight || 0;
 
-      if (!dataUrl || dataUrl === 'data:,' || naturalW === 0 || naturalH === 0) {
+        let dataUrl: string | null = null;
+        let naturalW = 0;
+        let naturalH = 0;
+
         if (origCvs) {
           try {
             dataUrl = origCvs.toDataURL('image/png');
@@ -85,9 +76,8 @@ function replaceCanvasWithImages(
             dataUrl = null;
           }
         }
-      }
 
-      if (!dataUrl || dataUrl === 'data:,' || naturalW === 0 || naturalH === 0) continue;
+        if (!dataUrl || dataUrl === 'data:,' || naturalW === 0 || naturalH === 0) continue;
 
       const origCssW = origCvs?.clientWidth || origCvs?.offsetWidth || cloneWidth;
       const origCssH = origCvs?.clientHeight || origCvs?.offsetHeight || cloneHeight;

@@ -580,6 +580,24 @@ export async function getTaskParticipantAssessments(
   }
 }
 
+export async function deleteTaskParticipant(
+  taskId: string,
+  participantKey: string,
+  adminToken: string
+): Promise<{ success: boolean; deletedCount: number }> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/admin/tasks/${taskId}/participants/${encodeURIComponent(participantKey)}`,
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('删除任务参与者失败', error);
+    throw error;
+  }
+}
+
 export async function getPublicTask(
   taskId: string,
   userToken?: string,

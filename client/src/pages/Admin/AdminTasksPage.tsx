@@ -41,7 +41,7 @@ import {
 } from 'lucide-react';
 import { scales, SCALE_CATEGORIES } from '@client/src/data/scales';
 import { QRCodeCanvas } from 'qrcode.react';
-import { listTaskParticipants } from '@client/src/api/index';
+import { listTaskParticipants, deleteTaskParticipant } from '@client/src/api/index';
 import type {
   AssessmentTask,
   TaskParticipantItem,
@@ -110,6 +110,10 @@ const AdminTasksPage: React.FC = () => {
   // 删除确认
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // 参与者删除确认
+  const [deleteParticipantKey, setDeleteParticipantKey] = useState<string | null>(null);
+  const [deletingParticipant, setDeletingParticipant] = useState(false);
 
   const adminToken = typeof window !== 'undefined' ? localStorage.getItem('admin_token') || '' : '';
 
@@ -325,6 +329,29 @@ const AdminTasksPage: React.FC = () => {
       toast.error(axiosErr.response?.data?.error?.message || '删除失败');
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleDeleteParticipant = async (participantKey: string) => {
+    if (!adminToken || !selectedTaskId) return;
+    setDeletingParticipant(true);
+    try {
+      await deleteTaskParticipant(selectedTaskId, participantKey, adminToken);
+      toast.success('该参与者记录已删除');
+      setDeleteParticipantKey(null);
+      if (taskParticipants.length === 1 && recordsPage > 1) {
+        setRecordsPage(recordsPage - 1);
+      } else {
+        void fetchTaskRecords();
+      }
+    } catch (err: unknown) {
+      logger.error('删除参与者记录失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      toast.error(axiosErr.response?.data?.error?.message || '删除失败');
+    } finally {
+      setDeletingParticipant(false);
     }
   };
 
@@ -769,15 +796,26 @@ const AdminTasksPage: React.FC = () => {
                                {formatDateTime(item.latestSubmitAt)}
                              </td>
                              <td className="px-4 py-3 text-center">
-                               <Button
-                                 variant="outline"
-                                 size="sm"
-                                 onClick={() => handleViewReport(item)}
-                                 className="h-7 text-xs"
-                               >
-                                 <FileText className="w-3.5 h-3.5 mr-1" />
-                                 查看综合报告
-                               </Button>
+                               <div className="flex items-center justify-center gap-2">
+                                 <Button
+                                   variant="outline"
+                                   size="sm"
+                                   onClick={() => handleViewReport(item)}
+                                   className="h-7 text-xs"
+                                 >
+                                   <FileText className="w-3.5 h-3.5 mr-1" />
+                                   查看综合报告
+                                 </Button>
+                                 <Button
+                                   variant="outline"
+                                   size="sm"
+                                   onClick={() => setDeleteParticipantKey(item.participantKey)}
+                                   className="h-7 text-xs border-red-200 text-red-500 hover:bg-red-50 hover:text-red-600"
+                                 >
+                                   <Trash2 className="w-3.5 h-3.5 mr-1" />
+                                   删除
+                                 </Button>
+                               </div>
                              </td>
                            </tr>
                          ))}
@@ -1027,6 +1065,50 @@ const AdminTasksPage: React.FC = () => {
                 className="px-4 py-2 text-[14px] text-white bg-red-500 rounded-md hover:bg-red-600 disabled:opacity-50"
               >
                 {deleting ? '删除中...' : '删除'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 参与者删除确认 */}
+      {deleteParticipantKey && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+          onClick={() => !deletingParticipant && setDeleteParticipantKey(null)}
+        >
+          <div
+            className="bg-white rounded-lg w-full max-w-sm overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-5">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
+                  <AlertTriangle className="w-5 h-5 text-red-500" />
+                </div>
+                <div>
+                  <h3 className="text-[16px] font-semibold text-gray-800">确认删除</h3>
+                  <p className="text-[13px] text-gray-500 mt-0.5">
+                    确定删除该参与者的所有测评记录吗？删除后不可恢复。
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-gray-100 bg-gray-50">
+              <button
+                onClick={() => setDeleteParticipantKey(null)}
+                disabled={deletingParticipant}
+                className="px-4 py-2 text-[14px] text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50"
+              >
+                取消
+              </button>
+              <button
+                onClick={() => handleDeleteParticipant(deleteParticipantKey)}
+                disabled={deletingParticipant}
+                className="px-4 py-2 text-[14px] text-white bg-red-500 rounded-md hover:bg-red-600 disabled:opacity-50"
+              >
+                {deletingParticipant ? '删除中...' : '删除'}
               </button>
             </div>
           </div>
