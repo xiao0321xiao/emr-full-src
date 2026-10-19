@@ -194,9 +194,10 @@ function computeItemScores(scale: ScaleConfig, answers: number[]): number[] {
  * HCL-32 是 2 选项（是/否），0/1 计分
  */
 function isOneBasedScoring(scale: ScaleConfig): boolean {
-  // SDS/SAS 特征：optionType=4 + 有 reverse + 有 toStandard
+  // 有 reverse + 有 toStandard 的数值选项量表：1-based 计分
+  // 适用于 SDS/SAS（4选项）、16PF（3选项）、NEO-FFI（5选项）、TCSQ（5选项）等
   if (
-    scale.optionType === 4 &&
+    typeof scale.optionType === 'number' &&
     scale.reverse &&
     scale.reverse.length > 0 &&
     scale.scoreRule.toStandard

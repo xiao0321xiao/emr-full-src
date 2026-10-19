@@ -6,7 +6,7 @@ import ScaleCard from '@client/src/components/ScaleCard';
 import AnnouncementBanner from '@client/src/components/AnnouncementBanner';
 
 const HomePage = () => {
-  const [activeCategory, setActiveCategory] = useState<string>('health');
+  const [activeCategory, setActiveCategory] = useState<string>('mood');
 
   const categoryScales = Object.values(scales).filter(
     (s) => s.category === activeCategory,
