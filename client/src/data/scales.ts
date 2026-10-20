@@ -65,6 +65,7 @@ export interface ScaleConfig {
   questions: string[];
   reverse?: number[];
   scoreRule: ScoreRule;
+  oneBased?: boolean;
   factors?: Record<string, ScaleFactor>;
   remark?: string;
   specialReport?: 'scl90' | 'epq' | 'iq' | 'kinsey' | 'via' | 'default';
@@ -300,6 +301,7 @@ export const scales: Record<string, ScaleConfig> = {
     intro: '指导语：以下描述了您最近一周内的感受，请仔细阅读每一条，根据您符合的情况选择对应选项。',
     options: ['没有/很少', '少部分时间', '相当多时间', '绝大部分时间'],
     reverse: [1, 4, 5, 10, 11, 13, 15, 16, 17, 19],
+    oneBased: true,
     scoreRule: {
       cutOff: 53,
       maxScore: 100,
@@ -337,7 +339,7 @@ export const scales: Record<string, ScaleConfig> = {
           suggestion: '请立即联系家属或前往急诊，务必24小时有人陪护，严禁独处，立即前往正规精神科就诊，进行紧急干预与系统治疗。',
         },
       ],
-      toStandard: 'function(raw) { return Math.floor(raw * 1.25); }',
+      toStandard: 'function(raw) { return Math.round(raw * 1.25); }',
     },
     questions: [
       '我感到情绪沮丧，郁闷',
@@ -374,6 +376,7 @@ export const scales: Record<string, ScaleConfig> = {
     intro: '指导语：以下描述了您最近一周内的感受，请仔细阅读每一条，根据您符合的情况选择对应选项。',
     options: ['没有/很少', '少部分时间', '相当多时间', '绝大部分时间'],
     reverse: [4, 8, 12, 16, 18],
+    oneBased: true,
     scoreRule: {
       cutOff: 50,
       maxScore: 100,
@@ -411,7 +414,7 @@ export const scales: Record<string, ScaleConfig> = {
           suggestion: '请立即前往正规精神科就诊，进行紧急干预，避免焦虑症状进一步加重，同时24小时有人陪护，避免独处时出现意外。',
         },
       ],
-      toStandard: 'function(raw) { return Math.floor(raw * 1.25); }',
+      toStandard: 'function(raw) { return Math.round(raw * 1.25); }',
     },
     questions: [
       '我觉得比平常容易紧张和着急',
@@ -467,13 +470,13 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 11,
-          max: 18,
+          max: 19,
           level: '中度躁狂症状',
           diagnosis: '本次测评提示存在中度躁狂症状，高度疑似中度躁狂发作，社会功能已受影响。',
           suggestion: '建议尽快前往正规精神科就诊，进行系统治疗，家属需做好陪护，避免冲动伤人、毁物等行为。',
         },
         {
-          min: 19,
+          min: 20,
           max: 44,
           level: '重度躁狂症状',
           diagnosis: '本次测评提示存在重度躁狂症状，高度疑似重度躁狂发作，存在极高的冲动、伤人、自伤风险',
@@ -1885,6 +1888,7 @@ export const scales: Record<string, ScaleConfig> = {
     scoreRule: {
       cutOff: 100,
       maxScore: 300,
+      toStandard: 'function(raw) { return raw + 60; }',
       levels: [
         {
           min: 60,
@@ -2814,35 +2818,35 @@ export const scales: Record<string, ScaleConfig> = {
       '睡眠不安或难以入睡',
     ],
     scoreRule: {
-      cutOff: 16,
+      cutOff: 8,
       maxScore: 63,
       levels: [
         {
           min: 0,
-          max: 15,
+          max: 7,
           level: '无明显焦虑',
           color: '#28a745',
           diagnosis: '本次测评未发现明显焦虑症状，心理状态整体良好。',
           suggestion: '建议保持规律作息，维持良好的心态，定期关注自身心理状态。',
         },
         {
-          min: 16,
-          max: 25,
+          min: 8,
+          max: 15,
           level: '轻度焦虑',
           color: '#ffc107',
           diagnosis: '存在轻度焦虑症状，可能处于压力较大的状态，需引起关注。',
           suggestion: '建议学习放松技巧，如深呼吸、渐进性肌肉松弛等，适当运动，保持规律作息。',
         },
         {
-          min: 26,
-          max: 35,
+          min: 16,
+          max: 25,
           level: '中度焦虑',
           color: '#fd7e14',
           diagnosis: '存在中度焦虑症状，对日常生活已造成一定影响。',
           suggestion: '建议寻求专业心理咨询帮助，学习焦虑管理策略，必要时前往医院心理科就诊。',
         },
         {
-          min: 36,
+          min: 26,
           max: 63,
           level: '重度焦虑',
           color: '#dc3545',
@@ -8298,6 +8302,7 @@ export const scales: Record<string, ScaleConfig> = {
     intro: '指导语：以下问题是关于您过去两周对生活质量的感受，请根据您的实际情况选择最符合的答案。答案没有对错之分。',
     options: ['1分-很差/完全没有', '2分-差/很少', '3分-一般/中等', '4分-好/较多', '5分-很好/极多'],
     reverse: [3, 4, 6, 10, 14, 15, 24],
+    oneBased: true,
     scoreRule: {
       toStandard: '(x) => x',
       cutOff: 65,
@@ -14496,6 +14501,7 @@ export const scales: Record<string, ScaleConfig> = {
       '当事情出错时，我会放大自己的失败感',
     ],
     reverse: [3, 4, 7, 8, 10, 11],
+    oneBased: false,
     scoreRule: {
       cutOff: 3,
       maxScore: 5,
