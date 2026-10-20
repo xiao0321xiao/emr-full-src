@@ -23,6 +23,10 @@ import MedicationDetailPage from './pages/Medication/MedicationDetailPage';
 import SmartSelectPage from './pages/SmartSelect/SmartSelectPage';
 import SmartAssessPage from './pages/SmartSelect/SmartAssessPage';
 import SmartReportPage from './pages/SmartSelect/SmartReportPage';
+import ClinicHomePage from './pages/Clinic/ClinicHomePage';
+import ClinicConsultPage from './pages/Clinic/ClinicConsultPage';
+import ClinicRecordPage from './pages/Clinic/ClinicRecordPage';
+import ClinicListPage from './pages/Clinic/ClinicListPage';
 import UserLoginPage from './pages/User/UserLoginPage';
 import ForgotPasswordPage from './pages/User/ForgotPasswordPage';
 import UserMyRecordsPage from './pages/User/UserMyRecordsPage';
@@ -59,6 +63,10 @@ const RoutesComponent = () => {
         <Route path="smart-select" element={<SmartSelectPage />} />
         <Route path="smart-assess" element={<SmartAssessPage />} />
         <Route path="smart-report" element={<SmartReportPage />} />
+        <Route path="clinic" element={<ClinicHomePage />} />
+        <Route path="clinic/consult" element={<ClinicConsultPage />} />
+        <Route path="clinic/record/:id" element={<ClinicRecordPage />} />
+        <Route path="clinic/my-records" element={<ClinicListPage />} />
         <Route path="*" element={<NotFound />} />
     </Routes>
     </SiteGuard>

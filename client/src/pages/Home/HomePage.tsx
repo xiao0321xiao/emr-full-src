@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, BookOpen } from 'lucide-react';
+import { Sparkles, BookOpen, Stethoscope, Pill } from 'lucide-react';
 import { SCALE_CATEGORIES, scales } from '@client/src/data/scales';
 import AppHeader from '@client/src/components/AppHeader';
 import CategoryTabs from '@client/src/components/CategoryTabs';
@@ -24,8 +24,8 @@ const HomePage = () => {
       <CategoryTabs activeKey={activeCategory} onChange={setActiveCategory} />
 
       <main className="max-w-[960px] mx-auto px-4 md:px-6 py-6">
-        {/* 功能入口区 */}
-        <div className="grid grid-cols-2 gap-3 mb-6">
+          {/* 功能入口区 */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
           <Link
             to="/smart-select"
             className="block rounded-xl p-4 bg-gradient-to-br from-[#2b6cb0] to-[#3182ce] text-white shadow-md hover:shadow-lg transition-shadow"
@@ -51,6 +51,34 @@ const HomePage = () => {
               <div>
                 <div className="font-bold text-base">精神疾病百科</div>
                 <div className="text-xs text-white/80">40+疾病科普知识</div>
+              </div>
+            </div>
+          </Link>
+          <Link
+            to="/medication"
+            className="block rounded-xl p-4 bg-gradient-to-br from-[#dd6b20] to-[#ed8936] text-white shadow-md hover:shadow-lg transition-shadow"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
+                <Pill size={20} />
+              </div>
+              <div>
+                <div className="font-bold text-base">药物手册</div>
+                <div className="text-xs text-white/80">精神科用药参考</div>
+              </div>
+            </div>
+          </Link>
+          <Link
+            to="/clinic"
+            className="block rounded-xl p-4 bg-gradient-to-br from-[#1a365d] to-[#2c5282] text-white shadow-md hover:shadow-lg transition-shadow"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
+                <Stethoscope size={20} />
+              </div>
+              <div>
+                <div className="font-bold text-base">模拟门诊</div>
+                <div className="text-xs text-white/80">体验问诊开病历</div>
               </div>
             </div>
           </Link>
