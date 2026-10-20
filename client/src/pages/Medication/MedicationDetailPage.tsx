@@ -169,6 +169,11 @@ const MedicationDetailPage = () => {
                   {medication.subCategory}
                 </span>
               )}
+              {medication.atcCode && (
+                <span className="inline-flex items-center px-2.5 py-1 text-xs border border-[#e2e8f0] bg-[#f7fafc] text-[#4a5568] rounded-sm">
+                  ATC: {medication.atcCode}
+                </span>
+              )}
             </div>
           </header>
 

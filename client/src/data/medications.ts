@@ -20,6 +20,7 @@ export interface MedicationInfo {
     children: string;
   };
   mechanism: string;
+  atcCode?: string;
 }
 
 export interface MedicationCategory {
@@ -129,6 +130,7 @@ export const medications: Record<string, MedicationInfo> = {
   // ---- 第一代 ----
   'chlorpromazine': {
     key: 'chlorpromazine',
+    atcCode: 'N05AA01',
     genericName: '氯丙嗪',
     brandNames: ['冬眠灵'],
     englishName: 'Chlorpromazine',
@@ -180,6 +182,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'haloperidol': {
     key: 'haloperidol',
+    atcCode: 'N05AD01',
     genericName: '氟哌啶醇',
     brandNames: ['氟哌丁苯'],
     englishName: 'Haloperidol',
@@ -230,6 +233,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'perphenazine': {
     key: 'perphenazine',
+    atcCode: 'N05AB03',
     genericName: '奋乃静',
     brandNames: ['羟哌氯丙嗪'],
     englishName: 'Perphenazine',
@@ -279,6 +283,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'sulpiride': {
     key: 'sulpiride',
+    atcCode: 'N05AL01',
     genericName: '舒必利',
     brandNames: ['止呕灵'],
     englishName: 'Sulpiride',
@@ -330,6 +335,7 @@ export const medications: Record<string, MedicationInfo> = {
   // ---- 第二代抗精神病药 ----
   'risperidone': {
     key: 'risperidone',
+    atcCode: 'N05AX08',
     genericName: '利培酮',
     brandNames: ['维思通', '思利舒'],
     englishName: 'Risperidone',
@@ -379,6 +385,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'olanzapine': {
     key: 'olanzapine',
+    atcCode: 'N05AH03',
     genericName: '奥氮平',
     brandNames: ['再普乐', '欧兰宁'],
     englishName: 'Olanzapine',
@@ -429,6 +436,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'quetiapine': {
     key: 'quetiapine',
+    atcCode: 'N05AH04',
     genericName: '喹硫平',
     brandNames: ['思瑞康', '启维'],
     englishName: 'Quetiapine',
@@ -477,6 +485,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'ziprasidone': {
     key: 'ziprasidone',
+    atcCode: 'N05AE04',
     genericName: '齐拉西酮',
     brandNames: ['卓乐定'],
     englishName: 'Ziprasidone',
@@ -525,6 +534,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'aripiprazole': {
     key: 'aripiprazole',
+    atcCode: 'N05AX12',
     genericName: '阿立哌唑',
     brandNames: ['安律凡', '博思清'],
     englishName: 'Aripiprazole',
@@ -574,6 +584,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'paliperidone': {
     key: 'paliperidone',
+    atcCode: 'N05AX13',
     genericName: '帕利哌酮',
     brandNames: ['芮达'],
     englishName: 'Paliperidone',
@@ -621,6 +632,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'clozapine': {
     key: 'clozapine',
+    atcCode: 'N05AH02',
     genericName: '氯氮平',
     brandNames: ['氯扎平'],
     englishName: 'Clozapine',
@@ -674,6 +686,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'lurasidone': {
     key: 'lurasidone',
+    atcCode: 'N05AX17',
     genericName: '鲁拉西酮',
     brandNames: ['罗舒达'],
     englishName: 'Lurasidone',
@@ -720,6 +733,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'blonanserin': {
     key: 'blonanserin',
+    atcCode: 'N05AX15',
     genericName: '布南色林',
     brandNames: ['洛珊'],
     englishName: 'Blonanserin',
@@ -765,6 +779,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'brexpiprazole': {
     key: 'brexpiprazole',
+    atcCode: 'N05AX16',
     genericName: '依匹哌唑',
     brandNames: ['芮欣绪'],
     englishName: 'Brexpiprazole',
@@ -809,6 +824,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'cariprazine': {
     key: 'cariprazine',
+    atcCode: 'N05AX18',
     genericName: '卡利拉嗪',
     brandNames: [],
     englishName: 'Cariprazine',
@@ -857,6 +873,7 @@ export const medications: Record<string, MedicationInfo> = {
   // -- SSRI --
   'fluoxetine': {
     key: 'fluoxetine',
+    atcCode: 'N06AB03',
     genericName: '氟西汀',
     brandNames: ['百忧解', '奥麦伦'],
     englishName: 'Fluoxetine',
@@ -911,6 +928,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'paroxetine': {
     key: 'paroxetine',
+    atcCode: 'N06AB05',
     genericName: '帕罗西汀',
     brandNames: ['赛乐特', '乐友'],
     englishName: 'Paroxetine',
@@ -963,6 +981,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'sertraline': {
     key: 'sertraline',
+    atcCode: 'N06AB06',
     genericName: '舍曲林',
     brandNames: ['左洛复', '唯他停'],
     englishName: 'Sertraline',
@@ -1017,6 +1036,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'fluvoxamine': {
     key: 'fluvoxamine',
+    atcCode: 'N06AB08',
     genericName: '氟伏沙明',
     brandNames: ['兰释'],
     englishName: 'Fluvoxamine',
@@ -1070,6 +1090,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'citalopram': {
     key: 'citalopram',
+    atcCode: 'N06AB04',
     genericName: '西酞普兰',
     brandNames: ['喜普妙'],
     englishName: 'Citalopram',
@@ -1123,6 +1144,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'escitalopram': {
     key: 'escitalopram',
+    atcCode: 'N06AB10',
     genericName: '艾司西酞普兰',
     brandNames: ['来士普', '百适可'],
     englishName: 'Escitalopram',
@@ -1178,6 +1200,7 @@ export const medications: Record<string, MedicationInfo> = {
   // -- SNRI --
   'venlafaxine': {
     key: 'venlafaxine',
+    atcCode: 'N06AX16',
     genericName: '文拉法辛',
     brandNames: ['怡诺思', '博乐欣'],
     englishName: 'Venlafaxine',
@@ -1230,6 +1253,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'duloxetine': {
     key: 'duloxetine',
+    atcCode: 'N06AX21',
     genericName: '度洛西汀',
     brandNames: ['欣百达', '奥思平'],
     englishName: 'Duloxetine',
@@ -1284,6 +1308,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'milnacipran': {
     key: 'milnacipran',
+    atcCode: 'N06AX18',
     genericName: '米那普仑',
     brandNames: ['欣德思'],
     englishName: 'Milnacipran',
@@ -1332,6 +1357,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'mirtazapine': {
     key: 'mirtazapine',
+    atcCode: 'N06AX11',
     genericName: '米氮平',
     brandNames: ['瑞美隆'],
     englishName: 'Mirtazapine',
@@ -1382,6 +1408,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'trazodone': {
     key: 'trazodone',
+    atcCode: 'N06AX05',
     genericName: '曲唑酮',
     brandNames: ['美抒玉'],
     englishName: 'Trazodone',
@@ -1433,6 +1460,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'bupropion': {
     key: 'bupropion',
+    atcCode: 'N06AX12',
     genericName: '安非他酮',
     brandNames: ['载班', '乐孚亭'],
     englishName: 'Bupropion',
@@ -1487,6 +1515,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'phenelzine': {
     key: 'phenelzine',
+    atcCode: 'N06AF03',
     genericName: '苯乙肼',
     brandNames: ['拿地尔'],
     englishName: 'Phenelzine',
@@ -1541,6 +1570,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'tranylcypromine': {
     key: 'tranylcypromine',
+    atcCode: 'N06AF04',
     genericName: '反苯环丙胺',
     brandNames: ['超环苯丙胺'],
     englishName: 'Tranylcypromine',
@@ -1592,6 +1622,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'amitriptyline': {
     key: 'amitriptyline',
+    atcCode: 'N06AA09',
     genericName: '阿米替林',
     brandNames: ['阿密替林'],
     englishName: 'Amitriptyline',
@@ -1646,6 +1677,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'imipramine': {
     key: 'imipramine',
+    atcCode: 'N06AA02',
     genericName: '丙咪嗪',
     brandNames: ['米帕明'],
     englishName: 'Imipramine',
@@ -1697,6 +1729,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'clomipramine': {
     key: 'clomipramine',
+    atcCode: 'N06AA04',
     genericName: '氯米帕明',
     brandNames: ['安拿芬尼'],
     englishName: 'Clomipramine',
@@ -1747,6 +1780,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'doxepin': {
     key: 'doxepin',
+    atcCode: 'N06AA12',
     genericName: '多塞平',
     brandNames: ['多虑平'],
     englishName: 'Doxepin',
@@ -1796,6 +1830,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'vortioxetine': {
     key: 'vortioxetine',
+    atcCode: 'N06AX24',
     genericName: '伏硫西汀',
     brandNames: ['心达悦'],
     englishName: 'Vortioxetine',
@@ -1843,6 +1878,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'mianserin': {
     key: 'mianserin',
+    atcCode: 'N06AX03',
     genericName: '米安色林',
     brandNames: ['脱尔烦'],
     englishName: 'Mianserin',
@@ -1889,6 +1925,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'agomelatine': {
     key: 'agomelatine',
+    atcCode: 'N06AX22',
     genericName: '阿戈美拉汀',
     brandNames: ['维度新'],
     englishName: 'Agomelatine',
@@ -1937,6 +1974,7 @@ export const medications: Record<string, MedicationInfo> = {
   // ============ 第三章 心境稳定剂 ============
   'lithium-carbonate': {
     key: 'lithium-carbonate',
+    atcCode: 'N05AN01',
     genericName: '碳酸锂',
     brandNames: [],
     englishName: 'Lithium Carbonate',
@@ -1992,6 +2030,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'sodium-valproate': {
     key: 'sodium-valproate',
+    atcCode: 'N03AG01',
     genericName: '丙戊酸钠/丙戊酸镁',
     brandNames: ['德巴金', '典泰'],
     englishName: 'Sodium Valproate / Magnesium Valproate',
@@ -2045,6 +2084,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'carbamazepine': {
     key: 'carbamazepine',
+    atcCode: 'N03AF01',
     genericName: '卡马西平',
     brandNames: ['得理多', '卡马西平'],
     englishName: 'Carbamazepine',
@@ -2098,6 +2138,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'oxcarbazepine': {
     key: 'oxcarbazepine',
+    atcCode: 'N03AF02',
     genericName: '奥卡西平',
     brandNames: ['曲莱'],
     englishName: 'Oxcarbazepine',
@@ -2145,6 +2186,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'lamotrigine': {
     key: 'lamotrigine',
+    atcCode: 'N03AX09',
     genericName: '拉莫三嗪',
     brandNames: ['利必通', '安闲'],
     englishName: 'Lamotrigine',
@@ -2192,6 +2234,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'topiramate': {
     key: 'topiramate',
+    atcCode: 'N03AX11',
     genericName: '托吡酯',
     brandNames: ['妥泰'],
     englishName: 'Topiramate',
@@ -2241,6 +2284,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'gabapentin': {
     key: 'gabapentin',
+    atcCode: 'N03AX12',
     genericName: '加巴喷丁',
     brandNames: ['迭力'],
     englishName: 'Gabapentin',
@@ -2291,6 +2335,7 @@ export const medications: Record<string, MedicationInfo> = {
   // ============ 第四章 抗焦虑药与催眠药 ============
   'diazepam': {
     key: 'diazepam',
+    atcCode: 'N05BA01',
     genericName: '地西泮',
     brandNames: ['安定'],
     englishName: 'Diazepam',
@@ -2345,6 +2390,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'alprazolam': {
     key: 'alprazolam',
+    atcCode: 'N05BA12',
     genericName: '阿普唑仑',
     brandNames: ['佳静安定'],
     englishName: 'Alprazolam',
@@ -2396,6 +2442,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'clonazepam': {
     key: 'clonazepam',
+    atcCode: 'N03AE01',
     genericName: '氯硝西泮',
     brandNames: ['氯硝安定'],
     englishName: 'Clonazepam',
@@ -2448,6 +2495,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'lorazepam': {
     key: 'lorazepam',
+    atcCode: 'N05BA06',
     genericName: '劳拉西泮',
     brandNames: ['罗拉'],
     englishName: 'Lorazepam',
@@ -2498,6 +2546,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'estazolam': {
     key: 'estazolam',
+    atcCode: 'N05CD04',
     genericName: '艾司唑仑',
     brandNames: ['舒乐安定'],
     englishName: 'Estazolam',
@@ -2549,6 +2598,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'oxazepam': {
     key: 'oxazepam',
+    atcCode: 'N05BA04',
     genericName: '奥沙西泮',
     brandNames: ['去甲羟基安定'],
     englishName: 'Oxazepam',
@@ -2596,6 +2646,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'midazolam': {
     key: 'midazolam',
+    atcCode: 'N05CD08',
     genericName: '咪达唑仑',
     brandNames: ['速眠安', '力月西'],
     englishName: 'Midazolam',
@@ -2647,6 +2698,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'zolpidem': {
     key: 'zolpidem',
+    atcCode: 'N05CF02',
     genericName: '唑吡坦',
     brandNames: ['思诺思', '诺宾'],
     englishName: 'Zolpidem',
@@ -2697,6 +2749,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'zopiclone': {
     key: 'zopiclone',
+    atcCode: 'N05CF01',
     genericName: '佐匹克隆',
     brandNames: ['忆梦返'],
     englishName: 'Zopiclone',
@@ -2746,6 +2799,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'eszopiclone': {
     key: 'eszopiclone',
+    atcCode: 'N05CF05',
     genericName: '右佐匹克隆',
     brandNames: ['文飞'],
     englishName: 'Eszopiclone',
@@ -2795,6 +2849,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'zaleplon': {
     key: 'zaleplon',
+    atcCode: 'N05CF03',
     genericName: '扎来普隆',
     brandNames: ['安云'],
     englishName: 'Zaleplon',
@@ -2842,6 +2897,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'buspirone': {
     key: 'buspirone',
+    atcCode: 'N05BE01',
     genericName: '丁螺环酮',
     brandNames: ['一舒', '苏新'],
     englishName: 'Buspirone',
@@ -2891,6 +2947,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'tandospirone': {
     key: 'tandospirone',
+    atcCode: 'N05BE02',
     genericName: '坦度螺酮',
     brandNames: ['希德', '律康'],
     englishName: 'Tandospirone',
@@ -2939,6 +2996,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'doxepin-low-dose': {
     key: 'doxepin-low-dose',
+    atcCode: 'N06AA12',
     genericName: '多塞平（低剂量）',
     brandNames: [],
     englishName: 'Doxepin (low-dose)',
@@ -2987,6 +3045,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'promethazine': {
     key: 'promethazine',
+    atcCode: 'R06AD02',
     genericName: '异丙嗪',
     brandNames: ['非那根'],
     englishName: 'Promethazine',
@@ -3040,6 +3099,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'ramelteon': {
     key: 'ramelteon',
+    atcCode: 'N05CH01',
     genericName: '雷美替胺',
     brandNames: ['雷美尔通'],
     englishName: 'Ramelteon',
@@ -3090,6 +3150,7 @@ export const medications: Record<string, MedicationInfo> = {
   // ============ 第五章 认知改善药 ============
   'donepezil': {
     key: 'donepezil',
+    atcCode: 'N06DA02',
     genericName: '多奈哌齐',
     brandNames: ['安理申', '思博海'],
     englishName: 'Donepezil',
@@ -3141,6 +3202,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'rivastigmine': {
     key: 'rivastigmine',
+    atcCode: 'N06DA03',
     genericName: '卡巴拉汀',
     brandNames: ['艾斯能'],
     englishName: 'Rivastigmine',
@@ -3189,6 +3251,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'galantamine': {
     key: 'galantamine',
+    atcCode: 'N06DA04',
     genericName: '加兰他敏',
     brandNames: ['强肌片', '忆知'],
     englishName: 'Galantamine',
@@ -3238,6 +3301,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'memantine': {
     key: 'memantine',
+    atcCode: 'N06DX01',
     genericName: '美金刚',
     brandNames: ['易倍申', '福丽康欣'],
     englishName: 'Memantine',
@@ -3287,6 +3351,7 @@ export const medications: Record<string, MedicationInfo> = {
   // ============ 第六章 精神兴奋剂与注意缺陷治疗药 ============
   'methylphenidate-ir': {
     key: 'methylphenidate-ir',
+    atcCode: 'N06BA04',
     genericName: '哌甲酯（速释）',
     brandNames: ['利他林'],
     englishName: 'Methylphenidate IR',
@@ -3343,6 +3408,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'methylphenidate-er': {
     key: 'methylphenidate-er',
+    atcCode: 'N06BA04',
     genericName: '哌甲酯（缓释/控释）',
     brandNames: ['专注达'],
     englishName: 'Methylphenidate ER / OROS',
@@ -3397,6 +3463,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'amphetamine-salts': {
     key: 'amphetamine-salts',
+    atcCode: 'N06BA01',
     genericName: '安非他明盐混合制剂',
     brandNames: ['Adderall', '阿德拉'],
     englishName: 'Mixed Amphetamine Salts',
@@ -3453,6 +3520,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'atomoxetine': {
     key: 'atomoxetine',
+    atcCode: 'N06BA09',
     genericName: '托莫西汀',
     brandNames: ['择思达'],
     englishName: 'Atomoxetine',
@@ -3503,6 +3571,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'guanfacine': {
     key: 'guanfacine',
+    atcCode: 'C02AC02',
     genericName: '胍法辛',
     brandNames: ['胍法辛', '胍法辛缓释片'],
     englishName: 'Guanfacine',
@@ -3549,6 +3618,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'clonidine': {
     key: 'clonidine',
+    atcCode: 'C02AC01',
     genericName: '可乐定',
     brandNames: ['可乐定', '可乐宁'],
     englishName: 'Clonidine',
@@ -3602,6 +3672,7 @@ export const medications: Record<string, MedicationInfo> = {
   // ============ 第七章 抗帕金森与锥体外系副反应药 ============
   'trihexyphenidyl': {
     key: 'trihexyphenidyl',
+    atcCode: 'N04AA01',
     genericName: '苯海索',
     brandNames: ['安坦'],
     englishName: 'Trihexyphenidyl',
@@ -3654,6 +3725,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'benztropine': {
     key: 'benztropine',
+    atcCode: 'N04AA02',
     genericName: '苯扎托品',
     brandNames: ['苯甲托品'],
     englishName: 'Benztropine',
@@ -3702,6 +3774,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'pramipexole': {
     key: 'pramipexole',
+    atcCode: 'N04BC05',
     genericName: '普拉克索',
     brandNames: ['森福罗'],
     englishName: 'Pramipexole',
@@ -3750,6 +3823,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'amantadine': {
     key: 'amantadine',
+    atcCode: 'N04BB01',
     genericName: '金刚烷胺',
     brandNames: ['三环癸胺'],
     englishName: 'Amantadine',
@@ -3801,6 +3875,7 @@ export const medications: Record<string, MedicationInfo> = {
   // ============ 第八章 其他精神科药物 ============
   'varenicline': {
     key: 'varenicline',
+    atcCode: 'N07BA03',
     genericName: '伐尼克兰',
     brandNames: ['畅沛', '威立戒烟'],
     englishName: 'Varenicline',
@@ -3847,6 +3922,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'disulfiram': {
     key: 'disulfiram',
+    atcCode: 'N07BB01',
     genericName: '双硫仑',
     brandNames: ['戒酒硫', '双硫仑'],
     englishName: 'Disulfiram',
@@ -3898,6 +3974,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'naltrexone': {
     key: 'naltrexone',
+    atcCode: 'N07BB04',
     genericName: '纳曲酮',
     brandNames: ['纳曲酮', '瑞维佳'],
     englishName: 'Naltrexone',
@@ -3950,6 +4027,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'acamprosate': {
     key: 'acamprosate',
+    atcCode: 'N07BB03',
     genericName: '阿坎酸',
     brandNames: ['坎普劳'],
     englishName: 'Acamprosate',
@@ -3996,6 +4074,7 @@ export const medications: Record<string, MedicationInfo> = {
   },
   'lorcaserin': {
     key: 'lorcaserin',
+    atcCode: 'A08AA08',
     genericName: '氯卡色林',
     brandNames: ['氯卡色林'],
     englishName: 'Lorcaserin',

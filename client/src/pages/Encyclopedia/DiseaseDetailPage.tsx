@@ -129,12 +129,12 @@ const DiseaseDetailPage = () => {
             <div className="flex flex-wrap gap-2">
               {disease.icd11 && (
                 <span className="inline-flex items-center px-2.5 py-1 text-xs border border-[#e2e8f0] bg-[#f7fafc] text-[#4a5568] rounded-sm">
-                  ICD-11：{disease.icd11}
+                  ICD-11: {disease.icd11}
                 </span>
               )}
               {disease.dsm5 && (
                 <span className="inline-flex items-center px-2.5 py-1 text-xs border border-[#e2e8f0] bg-[#f7fafc] text-[#4a5568] rounded-sm">
-                  DSM-5：{disease.dsm5}
+                  DSM-5: {disease.dsm5}
                 </span>
               )}
             </div>
