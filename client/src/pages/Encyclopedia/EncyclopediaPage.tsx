@@ -150,12 +150,15 @@ const EncyclopediaPage = () => {
     return allDiseases.filter((d: DiseaseInfo) => {
       const nameMatch = d.name.toLowerCase().includes(query);
       const englishMatch = d.englishName.toLowerCase().includes(query);
+      const aliasMatch = d.aliases?.some((a: string) =>
+        a.toLowerCase().includes(query),
+      ) ?? false;
       const symptomMatch = d.coreSymptoms.some((s: string) =>
         s.toLowerCase().includes(query),
       );
       const categoryMatch = d.categoryName.toLowerCase().includes(query);
       const icdMatch = d.icd11?.toLowerCase().includes(query) ?? false;
-      return nameMatch || englishMatch || symptomMatch || categoryMatch || icdMatch;
+      return nameMatch || englishMatch || aliasMatch || symptomMatch || categoryMatch || icdMatch;
     });
   }, [searchQuery]);
 
@@ -166,15 +169,26 @@ const EncyclopediaPage = () => {
       {/* 顶部搜索区 */}
       <div className="bg-white border-b border-[#e2e8f0]">
         <div className="max-w-[1080px] mx-auto px-4 md:px-6 py-6 md:py-8">
-          <h1
-            className="text-2xl md:text-3xl font-bold text-[#1a365d] mb-1 tracking-wide"
-            style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-          >
-            精神医学疾病百科
-          </h1>
-          <p className="text-sm text-[#718096] mb-5">
-            Handbook of Psychiatric Disorders — 依据 DSM-5-TR 与 ICD-11 整理
-          </p>
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h1
+                className="text-2xl md:text-3xl font-bold text-[#1a365d] mb-1 tracking-wide"
+                style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+              >
+                精神医学疾病百科
+              </h1>
+              <p className="text-sm text-[#718096] mb-5">
+                Handbook of Psychiatric Disorders — 依据 DSM-5-TR 与 ICD-11 整理
+              </p>
+            </div>
+            <Link
+              to="/medication"
+              className="flex items-center gap-1.5 px-3 py-2 text-sm text-[#2b6cb0] border border-[#2b6cb0]/30 rounded-md hover:bg-[#ebf8ff] transition-colors flex-shrink-0"
+            >
+              <Pill className="w-4 h-4" />
+              <span>药物手册→</span>
+            </Link>
+          </div>
           <div className="relative max-w-2xl">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#718096]" />
             <Input

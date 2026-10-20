@@ -43,10 +43,10 @@ const DiseaseDetailPage = () => {
         <div className="max-w-[1080px] mx-auto px-4 md:px-6 py-16 text-center">
           <p className="text-[#4a5568] text-base">未找到该疾病信息</p>
           <button
-            onClick={() => navigate(-1)}
+            onClick={() => navigate('/encyclopedia')}
             className="mt-4 text-[#2b6cb0] text-sm hover:underline"
           >
-            返回上一页
+            返回百科首页
           </button>
         </div>
       </div>
@@ -63,14 +63,14 @@ const DiseaseDetailPage = () => {
       <div className="bg-white border-b border-[#e2e8f0] sticky top-0 z-10">
         <div className="max-w-[1080px] mx-auto px-4 md:px-6 py-3 md:py-4">
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate(-1)}
-              className="flex items-center gap-1 text-[#4a5568] hover:text-[#1a365d] transition-colors text-sm"
-              aria-label="返回"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">返回</span>
-            </button>
+          <button
+            onClick={() => navigate('/encyclopedia')}
+            className="flex items-center gap-1 text-[#4a5568] hover:text-[#1a365d] transition-colors text-sm"
+            aria-label="返回"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span className="hidden sm:inline">返回</span>
+          </button>
             <Breadcrumb>
               <BreadcrumbList>
                 <BreadcrumbItem>
@@ -113,11 +113,19 @@ const DiseaseDetailPage = () => {
               {disease.name}
             </h1>
             <p
-              className="text-base md:text-lg text-[#718096] italic mb-4"
+              className="text-base md:text-lg text-[#718096] italic mb-2"
               style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
             >
               {disease.englishName}
             </p>
+            {disease.aliases && disease.aliases.length > 0 && (
+              <p
+                className="text-sm text-[#718096] mb-4"
+                style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+              >
+                俗称：{disease.aliases.join('、')}
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               {disease.icd11 && (
                 <span className="inline-flex items-center px-2.5 py-1 text-xs border border-[#e2e8f0] bg-[#f7fafc] text-[#4a5568] rounded-sm">
@@ -180,17 +188,44 @@ const DiseaseDetailPage = () => {
             {/* 常见亚型（如有） */}
             {disease.subtypes && disease.subtypes.length > 0 && (
               <SectionBlock number="三、" title="常见亚型">
-                <div className="flex flex-wrap gap-2">
-                  {disease.subtypes.map((subtype, index) => (
-                    <span
-                      key={index}
-                      className="inline-flex items-center px-3 py-1.5 text-sm border border-[#e2e8f0] bg-[#fafbfc] text-[#4a5568] rounded-sm"
-                      style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-                    >
-                      {subtype}
-                    </span>
-                  ))}
-                </div>
+                {disease.subtypeDetails && disease.subtypeDetails.length > 0 ? (
+                  <div className="space-y-4">
+                    {disease.subtypeDetails.map((subtype, index) => (
+                      <div
+                        key={index}
+                        className="pl-4 border-l-2 border-[#2b6cb0]/30"
+                      >
+                        <h4
+                          className="text-[15px] font-bold text-[#1a365d] mb-1"
+                          style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+                        >
+                          {subtype.name}
+                        </h4>
+                        <p
+                          className="text-[14px] md:text-[15px] text-[#4a5568] leading-[1.75]"
+                          style={{
+                            fontFamily: '"SimSun", "宋体", Georgia, serif',
+                            textIndent: '2em',
+                          }}
+                        >
+                          {subtype.description}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {disease.subtypes.map((subtype, index) => (
+                      <span
+                        key={index}
+                        className="inline-flex items-center px-3 py-1.5 text-sm border border-[#e2e8f0] bg-[#fafbfc] text-[#4a5568] rounded-sm"
+                        style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+                      >
+                        {subtype}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </SectionBlock>
             )}
 
