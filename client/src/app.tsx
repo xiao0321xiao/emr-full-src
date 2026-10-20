@@ -18,6 +18,8 @@ import TaskPage from './pages/Task/TaskPage';
 import TaskReportPage from './pages/Task/TaskReportPage';
 import EncyclopediaPage from './pages/Encyclopedia/EncyclopediaPage';
 import DiseaseDetailPage from './pages/Encyclopedia/DiseaseDetailPage';
+import MedicationPage from './pages/Medication/MedicationPage';
+import MedicationDetailPage from './pages/Medication/MedicationDetailPage';
 import SmartSelectPage from './pages/SmartSelect/SmartSelectPage';
 import SmartAssessPage from './pages/SmartSelect/SmartAssessPage';
 import SmartReportPage from './pages/SmartSelect/SmartReportPage';
@@ -52,6 +54,8 @@ const RoutesComponent = () => {
         <Route path="task/:taskId/report" element={<TaskReportPage />} />
         <Route path="encyclopedia" element={<EncyclopediaPage />} />
         <Route path="encyclopedia/:diseaseKey" element={<DiseaseDetailPage />} />
+        <Route path="medication" element={<MedicationPage />} />
+        <Route path="medication/:drugKey" element={<MedicationDetailPage />} />
         <Route path="smart-select" element={<SmartSelectPage />} />
         <Route path="smart-assess" element={<SmartAssessPage />} />
         <Route path="smart-report" element={<SmartReportPage />} />
