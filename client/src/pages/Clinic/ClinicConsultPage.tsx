@@ -961,7 +961,10 @@ const ClinicConsultPage = () => {
     // 映射诊断：本地 DiagnosisItem → API ClinicDiagnosisItem
     const apiDiagnoses: ClinicDiagnosisItem[] = record.diagnoses.map(
       (di) => {
-        const displayName = getDiagnosisDisplay(di);
+        const isCustom = di.diseaseKey.startsWith('custom-user-');
+        const displayName = isCustom && di.customName
+          ? di.customName
+          : getDiagnosisDisplay(di);
         const icd10 =
           di.customIcd10 ?? (getDiagnosisIcd10(di.diseaseKey) ?? undefined);
         const icd11 =
@@ -984,7 +987,7 @@ const ClinicConsultPage = () => {
       record.prescriptions.map((p) => {
         const psychMed = medications[p.drugKey];
         const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
-        const drugName = psychMed?.genericName || genMed?.name || p.drugKey;
+        const drugName = p.customName || psychMed?.genericName || genMed?.name || p.drugKey;
         let durationDaysNum: number | undefined;
         if (p.durationDays) {
           const n = Number(p.durationDays);

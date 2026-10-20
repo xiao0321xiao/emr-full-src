@@ -160,10 +160,13 @@ const formatPrintTime = (): string => {
   return `${y}-${m}-${d} ${h}:${min}`;
 };
 
-const getDiseaseName = (item: DiagnosisItem): string => {
+const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string }): string => {
   if (item.customName) return item.customName;
+  if ((item as { displayName?: string }).displayName) {
+    return (item as { displayName: string }).displayName;
+  }
   const d = diseases[item.diseaseKey];
-  return getDiagnosisDisplay(item, d?.icdDiagnosisName || d?.name);
+  return getDiagnosisDisplay(item as DiagnosisItem, d?.icdDiagnosisName || d?.name);
 };
 
 const ClinicRecordPage = () => {
@@ -367,19 +370,19 @@ const ClinicRecordPage = () => {
     };
 
     // 主诉
-    pushTextSection('chiefComplaint', '主\u3000\u3000诉：', record.chiefComplaint || '', false);
+    pushTextSection('chiefComplaint', '主　　诉：', record.chiefComplaint || '', false);
 
     // 现病史
-    pushTextSection('presentIllness', '现\u3000病\u3000史：', record.presentIllness || '', true);
+    pushTextSection('presentIllness', '现　病　史：', record.presentIllness || '', true);
 
     // 既往史
-    pushTextSection('pastHistory', '既\u3000往\u3000史：', record.pastHistory || '', false);
+    pushTextSection('pastHistory', '既　往　史：', record.pastHistory || '', false);
 
     // 个人史
-    pushTextSection('personalHistory', '个\u3000人\u3000史：', record.personalHistory || '', false);
+    pushTextSection('personalHistory', '个　人　史：', record.personalHistory || '', false);
 
     // 家族史
-    pushTextSection('familyHistory', '家\u3000族\u3000史：', record.familyHistory || '', false);
+    pushTextSection('familyHistory', '家　族　史：', record.familyHistory || '', false);
 
     // 体格检查
     list.push({
@@ -414,7 +417,8 @@ const ClinicRecordPage = () => {
         node: (
           <div>
             <p>
-              <span className="inline-block">诊\u3000\u3000断：</span>
+              {/* eslint-disable-next-line no-irregular-whitespace */}
+              <span className="inline-block">诊　　断：</span>
             </p>
             <div className="pl-10 space-y-0.5">
               {record.diagnoses.map((item, index) => (
@@ -516,7 +520,8 @@ const ClinicRecordPage = () => {
       node: (
         <div>
           <p>
-            <span className="inline-block">检\u3000\u3000查：</span>
+            {/* eslint-disable-next-line no-irregular-whitespace */}
+            <span className="inline-block">检　　查：</span>
           </p>
         </div>
       ),
@@ -874,15 +879,8 @@ const ClinicRecordPage = () => {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    <span style={{ lineHeight: 1 }}>医师签名：</span>
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        width: '160px',
-                        borderBottom: '1px solid #2d3748',
-                        height: '1em',
-                      }}
-                    ></span>
+                    {/* eslint-disable-next-line no-irregular-whitespace */}
+                    <span style={{ lineHeight: 1 }}>医师签名：　　　　　　</span>
                   </div>
                 )}
 
