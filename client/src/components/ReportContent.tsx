@@ -412,6 +412,13 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
 
     const kinseyLabels = ['0 完全异性恋', '1', '2', '3 双性恋', '4', '5', '6 完全同性恋'];
 
+    const levelInfo = scale.scoreRule.levels?.[kinseyScore] ?? {
+      level: kinseyLabels[kinseyScore],
+      color: '#333',
+      diagnosis: '',
+      suggestion: '',
+    };
+
     const spectrumOption: EChartsOption = {
       grid: { left: 40, right: 40, top: 40, bottom: 60 },
       xAxis: {
@@ -497,6 +504,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       homoRatio,
       kinseyScore,
       kinseyLabel: kinseyLabels[kinseyScore],
+      levelInfo,
       spectrumOption,
       dualBarOption,
     };
@@ -614,12 +622,61 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       ],
     };
 
+    const virtueSummary = virtueGroups.map(g => {
+      const total = g.items.reduce((s: number, i) => s + i.score, 0);
+      const max = g.items.reduce((s: number, i) => s + i.maxScore, 0);
+      return { name: g.virtue, color: g.color, ratio: max > 0 ? total / max : 0, total, max };
+    });
+
+    const radarOption: EChartsOption = {
+      tooltip: { trigger: 'item' },
+      radar: {
+        indicator: virtueSummary.map(v => ({ name: v.name, max: 100 })),
+        shape: 'polygon',
+        splitNumber: 4,
+        axisName: {
+          color: '#333',
+          fontSize: 12,
+          fontWeight: 'bold',
+        },
+        splitArea: {
+          areaStyle: {
+            color: ['#f8fafc', '#f1f5f9', '#e2e8f0', '#cbd5e1'],
+          },
+        },
+        axisLine: { lineStyle: { color: '#cbd5e1' } },
+        splitLine: { lineStyle: { color: '#cbd5e1' } },
+      },
+      series: [
+        {
+          type: 'radar',
+          data: [
+            {
+              value: virtueSummary.map(v => Math.round(v.ratio * 100)),
+              name: '美德得分率',
+              areaStyle: { color: 'rgba(43, 108, 176, 0.25)' },
+              lineStyle: { color: '#2b6cb0', width: 2 },
+              itemStyle: { color: '#2b6cb0' },
+            },
+          ],
+          label: {
+            show: true,
+            formatter: '{c}%',
+            fontSize: 11,
+            color: '#333',
+          },
+        },
+      ],
+    };
+
     return {
       allScores,
       top5,
       virtueGroups,
+      virtueSummary,
       barChartOption,
       top5Option,
+      radarOption,
       totalScore: allScores.reduce((s, i) => s + i.score, 0),
       maxScore: allScores.reduce((s, i) => s + i.maxScore, 0),
     };
@@ -2078,23 +2135,25 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         </>
       )}
 
-      {/* 6. 临床诊断提示 */}
-      <div>
-        <div style={sectionTitleStyle}>临床诊断提示</div>
-        <div
-          style={{
-            borderLeft: `5px solid ${PRIMARY_COLOR}`,
-            backgroundColor: DIAGNOSIS_BG,
-            padding: '10px 15px',
-            margin: '4px 0 8px',
-            fontSize: '14px',
-            lineHeight: '1.7',
-            color: '#333',
-          }}
-        >
-          <p style={{ margin: 0, textIndent: '2em' }}>{safeResultDiagnosis}</p>
+      {/* 6. 临床诊断提示（金赛有专用解读，跳过通用） */}
+      {!kinseyData && (
+        <div>
+          <div style={sectionTitleStyle}>临床诊断提示</div>
+          <div
+            style={{
+              borderLeft: `5px solid ${PRIMARY_COLOR}`,
+              backgroundColor: DIAGNOSIS_BG,
+              padding: '10px 15px',
+              margin: '4px 0 8px',
+              fontSize: '14px',
+              lineHeight: '1.7',
+              color: '#333',
+            }}
+          >
+            <p style={{ margin: 0, textIndent: '2em' }}>{safeResultDiagnosis}</p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 性取向（Kinsey）专用：连续谱可视化 + 双维度对比 */}
       {kinseyData && (
@@ -2112,12 +2171,12 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               style={{
                 fontSize: '16px',
                 fontWeight: 'bold',
-                color: levelColor,
+                color: kinseyData.levelInfo.color,
                 marginTop: '8px',
                 marginBottom: '4px',
               }}
             >
-              金赛评分：{kinseyData.kinseyScore} 分 — {safeResultLevel}
+              金赛评分：{kinseyData.kinseyScore} 分 — {kinseyData.levelInfo.level}
             </div>
             <div
               style={{
@@ -2163,6 +2222,34 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
                 分（{Math.round(kinseyData.homoRatio * 100)}%）— 对同性的浪漫吸引、情感偏好与性吸引力程度
               </div>
             </div>
+          </div>
+
+          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>结果解读</div>
+          <div
+            style={{
+              borderLeft: `5px solid ${kinseyData.levelInfo.color}`,
+              backgroundColor: DIAGNOSIS_BG,
+              padding: '10px 15px',
+              margin: '4px 0 8px',
+              fontSize: '14px',
+              lineHeight: '1.7',
+              color: '#333',
+            }}
+          >
+            <p style={{ margin: 0, textIndent: '2em' }}>{kinseyData.levelInfo.diagnosis}</p>
+          </div>
+
+          <div style={{ ...sectionTitleStyle, marginTop: '16px' }}>建议</div>
+          <div
+            style={{
+              fontSize: '14px',
+              lineHeight: '1.7',
+              color: '#333',
+              padding: '0 4px',
+              marginBottom: '4px',
+            }}
+          >
+            <p style={{ margin: 0, textIndent: '2em' }}>{kinseyData.levelInfo.suggestion}</p>
           </div>
         </div>
       )}
@@ -2228,6 +2315,34 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
                 style={{ height: '100%', width: '100%' }}
                 opts={{ renderer: 'canvas' }}
               />
+            </div>
+          </div>
+
+          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>六大美德汇总</div>
+          <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
+            <div style={{ maxWidth: '420px', margin: '0 auto', width: '100%', height: '320px' }}>
+              <ReactECharts
+                option={viaData.radarOption}
+                style={{ height: '100%', width: '100%' }}
+                opts={{ renderer: 'canvas' }}
+              />
+            </div>
+            <div
+              style={{
+                fontSize: '11px',
+                color: '#666',
+                marginTop: '4px',
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '4px 12px',
+                justifyContent: 'center',
+              }}
+            >
+              {viaData.virtueSummary.map(v => (
+                <span key={v.name}>
+                  {v.name}：{Math.round(v.ratio * 100)}%
+                </span>
+              ))}
             </div>
           </div>
 
@@ -2606,22 +2721,24 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         </div>
       )}
 
-      {/* 9. 专业建议（纯文本，无背景色） */}
-      <div className="report-section">
-        <div style={sectionTitleStyle}>专业建议</div>
-        <div
-          style={{
-            fontSize: '14px',
-            lineHeight: '1.8',
-            textIndent: '2em',
-            marginBottom: '20px',
-            textAlign: 'justify',
-            color: '#333',
-          }}
-        >
-          <p style={{ margin: 0 }}>{safeResultSuggestion}</p>
+      {/* 9. 专业建议（纯文本，无背景色；金赛有专用建议，跳过通用） */}
+      {!kinseyData && (
+        <div className="report-section">
+          <div style={sectionTitleStyle}>专业建议</div>
+          <div
+            style={{
+              fontSize: '14px',
+              lineHeight: '1.8',
+              textIndent: '2em',
+              marginBottom: '20px',
+              textAlign: 'justify',
+              color: '#333',
+            }}
+          >
+            <p style={{ margin: 0 }}>{safeResultSuggestion}</p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 10. 页脚 */}
       <div className="report-section report-footer">
