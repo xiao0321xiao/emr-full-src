@@ -186,40 +186,41 @@ const TaskReportPage: React.FC = () => {
   }, null);
 
   const handlePrint = useCallback(() => {
-    const reportBody = document.querySelector('.task-report-body');
+    const reportBody = document.querySelector<HTMLElement>('.task-report-body');
     const cards = reportBody?.querySelectorAll<HTMLElement>('.report-scale-card');
 
-    if (cards && cards.length > 0) {
+    if (cards && cards.length > 0 && reportBody) {
       // 先清理上一次的类名
       cards.forEach((card) => card.classList.remove('print-page-break'));
 
-      // A4可用内容高度：297mm - 上边距20mm - 下边距18mm - 页眉4mm ≈ 255mm
-      // 打印时分辨率约 96dpi，255mm ≈ 963px；留余量按 920px 算
-      const PAGE_HEIGHT = 900;
-      const CARD_GAP = 12; // 卡片间距约3mm ≈ 11px
+      // 打印前先滚到顶部，保证 getBoundingClientRect 的坐标就是打印坐标
+      window.scrollTo(0, 0);
 
-      // 找到【测评结果】标题底部作为"可放置卡片区域"的起点Y坐标
-      const resultTitle = reportBody?.querySelector<HTMLElement>('.report-result-title');
-      // 用相对于reportBody的offsetTop来计算（不受页面滚动影响）
-      const getOffsetTop = (el: HTMLElement): number => {
-        let top = 0;
-        let cur: HTMLElement | null = el;
-        while (cur && cur !== reportBody) {
-          top += cur.offsetTop;
-          cur = cur.offsetParent as HTMLElement | null;
-        }
-        return top;
-      };
+      // ===== 关键：A4纸每页可用高度 =====
+      // 非首页：上边距20mm + 页眉约5mm + 下边距18mm + 页脚约5mm = 28mm边距
+      // 可用高度 = 297mm - 28mm = 269mm ≈ 1018px @96dpi；保守按 960px 算
+      const PAGE_HEIGHT = 940;
+      // 首页：上边距只有12mm（:first页 margin-top: 12mm），无页眉
+      // 首页可用高度 ≈ 297 - 12 - 18 - 5 = 262mm ≈ 990px；保守按 920 算 不对
+      // 首页 @page :first { margin-top: 12mm; margin-bottom: 18mm; @top-center content: "" }
+      // 所以首页可用 = 297 - 12 - 18 = 267mm ≈ 1010px；保守 960
+      const FIRST_PAGE_HEIGHT = 960;
+      const CARD_GAP = 11; // 约3mm
 
-      const startY = resultTitle
-        ? getOffsetTop(resultTitle) + resultTitle.offsetHeight + 8
-        : 0;
+      // 获取【测评结果】标题的底部位置作为卡片区域起点
+      const resultTitle = reportBody.querySelector<HTMLElement>('.report-result-title');
+      const firstCardTop = cards[0].getBoundingClientRect().top;
+      const startY = firstCardTop;
 
-      // 逐卡模拟排版，决定是否强制分页
-      let pageRemaining = PAGE_HEIGHT - (startY % PAGE_HEIGHT);
-      // 如果startY已经靠近页底（剩余 < 80px），第一页剩余空间太少，从下一页开始算
-      if (pageRemaining < 80) {
-        pageRemaining = PAGE_HEIGHT;
+      // 计算第一页还剩多少可用空间
+      const firstPageUsed = startY; // 从页面顶部到第一个卡片顶部的距离
+      let remaining = FIRST_PAGE_HEIGHT - firstPageUsed;
+      let isFirstPage = true;
+
+      // 极端情况：第一页已经不够放一张卡了，让浏览器自己处理
+      if (remaining < 40) {
+        remaining = PAGE_HEIGHT;
+        isFirstPage = false;
       }
 
       cards.forEach((card, i) => {
@@ -228,21 +229,23 @@ const TaskReportPage: React.FC = () => {
         const totalNeed = gap + h;
 
         // 情况1：能放进当前页剩余空间
-        if (totalNeed <= pageRemaining) {
-          pageRemaining -= totalNeed;
+        if (totalNeed <= remaining) {
+          remaining -= totalNeed;
         }
-        // 情况2：卡片比整页还高（SCL-90大表），直接从当前位置开始跨页
+        // 情况2：卡片比整页还高（SCL-90大表），不强制换页，让它自然跨页
         else if (h > PAGE_HEIGHT) {
-          // 计算跨了几页后还剩多少
-          const overflow = totalNeed - pageRemaining;
+          // 计算跨页后，下一张卡片前的剩余空间
+          const overflow = totalNeed - remaining;
           const pagesSpanned = Math.ceil(overflow / PAGE_HEIGHT);
-          pageRemaining = PAGE_HEIGHT - (overflow - (pagesSpanned - 1) * PAGE_HEIGHT);
-          pageRemaining = Math.max(0, pageRemaining);
+          remaining = PAGE_HEIGHT - (overflow - (pagesSpanned - 1) * PAGE_HEIGHT);
+          remaining = Math.max(0, remaining);
+          isFirstPage = false;
         }
         // 情况3：卡片放不进剩余空间，但本身不超高 → 强制换页
         else {
           card.classList.add('print-page-break');
-          pageRemaining = PAGE_HEIGHT - h;
+          remaining = (isFirstPage ? PAGE_HEIGHT : PAGE_HEIGHT) - h;
+          isFirstPage = false;
         }
       });
     }
