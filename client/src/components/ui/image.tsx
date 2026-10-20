@@ -116,8 +116,21 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
       [],
     );
 
+    if (typeof src !== 'string' || src === '') {
+      return (
+        <div
+          ref={ref as React.Ref<HTMLDivElement>}
+          className={cn(
+            'bg-gradient-to-b from-[#ebf4ff] to-[#d6e8ff] flex items-center justify-center',
+            className,
+          )}
+          style={typeof width === 'number' && typeof height === 'number' ? { width, height } : undefined}
+        />
+      );
+    }
+
     // 当 src 不在白名单时，直接渲染原生 img，保留所有原生属性
-    if (typeof src !== 'string' || !isTargetSrc(src)) {
+    if (!isTargetSrc(src)) {
       return (
         <img
           {...rest}
