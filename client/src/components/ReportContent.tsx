@@ -384,6 +384,124 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     return { rawScores, tScores, temperament, levels, interpretations, hasData: true };
   }, [scale, safeAnswers, factorScores]);
 
+  // 性取向（Kinsey）专用：计算两维度得分 + 金赛0-6连续谱位置
+  const kinseyData = useMemo(() => {
+    if (scale.specialReport !== 'kinsey') return null;
+    if (safeAnswers.length === 0) return null;
+
+    const heteroIdx = scale.factors?.['异性恋倾向']?.index ?? [];
+    const homoIdx = scale.factors?.['同性恋倾向']?.index ?? [];
+
+    const heteroScore = heteroIdx.reduce((s: number, i: number) => s + (safeAnswers[i] ?? 0), 0);
+    const homoScore = homoIdx.reduce((s: number, i: number) => s + (safeAnswers[i] ?? 0), 0);
+    const heteroMax = heteroIdx.length * 4 || 1;
+    const homoMax = homoIdx.length * 4 || 1;
+
+    const heteroRatio = heteroScore / heteroMax;
+    const homoRatio = homoScore / homoMax;
+
+    let kinseyScore = 3;
+    const diff = homoRatio - heteroRatio;
+    if (diff <= -0.75) kinseyScore = 0;
+    else if (diff <= -0.45) kinseyScore = 1;
+    else if (diff <= -0.15) kinseyScore = 2;
+    else if (diff < 0.15) kinseyScore = 3;
+    else if (diff < 0.45) kinseyScore = 4;
+    else if (diff < 0.75) kinseyScore = 5;
+    else kinseyScore = 6;
+
+    const kinseyLabels = ['0 完全异性恋', '1', '2', '3 双性恋', '4', '5', '6 完全同性恋'];
+
+    const spectrumOption: EChartsOption = {
+      grid: { left: 40, right: 40, top: 40, bottom: 60 },
+      xAxis: {
+        type: 'category',
+        data: kinseyLabels,
+        axisLine: { lineStyle: { color: '#ccc' } },
+        axisLabel: { fontSize: 11, color: '#666', interval: 0 },
+        axisTick: { show: false },
+      },
+      yAxis: {
+        type: 'value',
+        max: 100,
+        show: false,
+      },
+      series: [
+        {
+          type: 'bar',
+          barWidth: '60%',
+          data: [
+            { value: kinseyScore === 0 ? 100 : 30, itemStyle: { color: '#2b4b80' } },
+            { value: kinseyScore === 1 ? 100 : 30, itemStyle: { color: '#3a6ea5' } },
+            { value: kinseyScore === 2 ? 100 : 30, itemStyle: { color: '#5a8fc5' } },
+            { value: kinseyScore === 3 ? 100 : 30, itemStyle: { color: '#e6a23c' } },
+            { value: kinseyScore === 4 ? 100 : 30, itemStyle: { color: '#c45c5c' } },
+            { value: kinseyScore === 5 ? 100 : 30, itemStyle: { color: '#a03030' } },
+            { value: kinseyScore === 6 ? 100 : 30, itemStyle: { color: '#8b0000' } },
+          ],
+          itemStyle: { borderRadius: [4, 4, 0, 0] },
+          label: {
+            show: true,
+            position: 'top',
+            formatter: (p: CallbackDataParams) => {
+              const idx = p.dataIndex as number;
+              return idx === kinseyScore ? '你的位置' : '';
+            },
+            fontSize: 11,
+            fontWeight: 'bold',
+            color: '#333',
+          },
+        },
+      ],
+    };
+
+    const dualBarOption: EChartsOption = {
+      grid: { left: 100, right: 40, top: 20, bottom: 30 },
+      xAxis: {
+        type: 'value',
+        max: 100,
+        axisLabel: { formatter: '{value}%', fontSize: 11, color: '#666' },
+        splitLine: { lineStyle: { color: '#eee' } },
+      },
+      yAxis: {
+        type: 'category',
+        data: ['同性恋倾向', '异性恋倾向'],
+        axisLabel: { fontSize: 12, color: '#333' },
+        axisLine: { show: false },
+        axisTick: { show: false },
+      },
+      series: [
+        {
+          type: 'bar',
+          barWidth: 24,
+          data: [
+            { value: Math.round(homoRatio * 100), itemStyle: { color: '#c45c5c', borderRadius: [0, 4, 4, 0] } },
+            { value: Math.round(heteroRatio * 100), itemStyle: { color: '#2b4b80', borderRadius: [0, 4, 4, 0] } },
+          ],
+          label: {
+            show: true,
+            position: 'right',
+            formatter: '{c}%',
+            fontSize: 12,
+            fontWeight: 'bold',
+            color: '#333',
+          },
+        },
+      ],
+    };
+
+    return {
+      heteroScore,
+      homoScore,
+      heteroRatio,
+      homoRatio,
+      kinseyScore,
+      kinseyLabel: kinseyLabels[kinseyScore],
+      spectrumOption,
+      dualBarOption,
+    };
+  }, [scale, safeAnswers, factorScores]);
+
   // 维度得分柱状图配置（仅通用报告）
   const chartOption = useMemo<EChartsOption | null>(() => {
     if (!hasValidFactors) return null;
@@ -1855,8 +1973,79 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         </div>
       </div>
 
-      {/* 6.5 得分梯度图（EPQ 为人格量表，不展示严重程度梯度） */}
-      {scoreGaugeOption && !epqData && (
+      {/* 性取向（Kinsey）专用：连续谱可视化 + 双维度对比 */}
+      {kinseyData && (
+        <div className="report-section">
+          <div style={sectionTitleStyle}>性取向连续谱定位</div>
+          <div className="chart-block" style={{ margin: '12px auto 8px', textAlign: 'center' }}>
+            <div style={{ maxWidth: '520px', margin: '0 auto', width: '100%', height: '200px' }}>
+              <ReactECharts
+                option={kinseyData.spectrumOption}
+                style={{ height: '100%', width: '100%' }}
+                opts={{ renderer: 'canvas' }}
+              />
+            </div>
+            <div
+              style={{
+                fontSize: '16px',
+                fontWeight: 'bold',
+                color: levelColor,
+                marginTop: '8px',
+                marginBottom: '4px',
+              }}
+            >
+              金赛评分：{kinseyData.kinseyScore} 分 — {safeResultLevel}
+            </div>
+            <div
+              style={{
+                fontSize: '12px',
+                color: '#666',
+                lineHeight: '1.6',
+                textAlign: 'center',
+                padding: '0 12px',
+                marginTop: '6px',
+              }}
+            >
+              性取向是一个从完全异性恋（0分）到完全同性恋（6分）的连续谱，大多数人位于两端之间的某个位置。
+            </div>
+          </div>
+
+          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>倾向维度对比</div>
+          <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
+            <div style={{ maxWidth: '420px', margin: '0 auto', width: '100%', height: '140px' }}>
+              <ReactECharts
+                option={kinseyData.dualBarOption}
+                style={{ height: '100%', width: '100%' }}
+                opts={{ renderer: 'canvas' }}
+              />
+            </div>
+            <div
+              style={{
+                fontSize: '12px',
+                color: '#666',
+                lineHeight: '1.6',
+                textAlign: 'left',
+                padding: '0 12px',
+                marginTop: '6px',
+              }}
+            >
+              <div style={{ marginBottom: '4px' }}>
+                <span style={{ fontWeight: 'bold' }}>异性恋倾向：</span>
+                {kinseyData.heteroScore} / {scale.factors?.['异性恋倾向']?.count && (scale.factors['异性恋倾向'].count * 4)}
+                分（{Math.round(kinseyData.heteroRatio * 100)}%）— 对异性的浪漫吸引、情感偏好与性吸引力程度
+              </div>
+              <div>
+                <span style={{ fontWeight: 'bold' }}>同性恋倾向：</span>
+                {kinseyData.homoScore} / {scale.factors?.['同性恋倾向']?.count && (scale.factors['同性恋倾向'].count * 4)}
+                分（{Math.round(kinseyData.homoRatio * 100)}%）— 对同性的浪漫吸引、情感偏好与性吸引力程度
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 6.5 得分梯度图（EPQ 为人格量表，不展示严重程度梯度；Kinsey 有专用可视化） */}
+      {scoreGaugeOption && !epqData && !kinseyData && (
         <div className="report-section" style={{ marginBottom: '8px' }}>
           <div style={sectionTitleStyle}>得分梯度</div>
           <div className="chart-block chart-gauge" style={{ margin: '6px auto 4px', textAlign: 'center' }}>
@@ -1929,8 +2118,8 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         </div>
       )}
 
-      {/* 7. 维度分析：表格 + 柱状图（EPQ 专用报告已覆盖，跳过通用维度分析） */}
-      {hasValidFactors && !epqData && (
+      {/* 7. 维度分析：表格 + 柱状图（EPQ/Kinsey 有专用报告，跳过通用维度分析） */}
+      {hasValidFactors && !epqData && !kinseyData && (
         <div className="report-section report-section-factors">
           <div style={sectionTitleStyle}>维度分析</div>
           <table
