@@ -171,6 +171,23 @@ export async function exportTaskReportImage(
     cloned.style.clear = 'both';
     offscreenContainer.appendChild(cloned);
 
+    // ===== 导出图片时的DOM双保险处理 =====
+    // 1. 签名区：隐藏名字，显示空白横线
+    const sigNames = cloned.querySelectorAll('.signature-name');
+    for (let i = 0; i < sigNames.length; i++) {
+      (sigNames[i] as HTMLElement).style.display = 'none';
+    }
+    const sigLines = cloned.querySelectorAll('.signature-line');
+    for (let i = 0; i < sigLines.length; i++) {
+      (sigLines[i] as HTMLElement).style.display = 'inline-block';
+    }
+    // 2. 水印/角标防御：隐藏所有可能的水印元素
+    const watermarkSelectors = '[class*="watermark"], [class*="badge"], [class*="ai-generated"], [data-watermark], [data-badge]';
+    const wmEls = cloned.querySelectorAll(watermarkSelectors);
+    for (let i = 0; i < wmEls.length; i++) {
+      (wmEls[i] as HTMLElement).style.display = 'none';
+    }
+
     const imgPromises = replaceCanvasWithImages(cloned, el);
     if (imgPromises.length > 0) {
       try {
@@ -274,6 +291,23 @@ export async function exportImage(
     const printHidden = cloned.getElementsByClassName('print:hidden');
     for (let i = 0; i < printHidden.length; i++) {
       (printHidden[i] as HTMLElement).style.display = 'none';
+    }
+
+    // ===== 导出图片时的DOM双保险处理 =====
+    // 1. 签名区：隐藏名字，显示空白横线
+    const sigNames = cloned.querySelectorAll('.signature-name');
+    for (let i = 0; i < sigNames.length; i++) {
+      (sigNames[i] as HTMLElement).style.display = 'none';
+    }
+    const sigLines = cloned.querySelectorAll('.signature-line');
+    for (let i = 0; i < sigLines.length; i++) {
+      (sigLines[i] as HTMLElement).style.display = 'inline-block';
+    }
+    // 2. 水印/角标防御：隐藏所有可能的水印元素
+    const watermarkSelectors = '[class*="watermark"], [class*="badge"], [class*="ai-generated"], [data-watermark], [data-badge]';
+    const wmEls = cloned.querySelectorAll(watermarkSelectors);
+    for (let i = 0; i < wmEls.length; i++) {
+      (wmEls[i] as HTMLElement).style.display = 'none';
     }
 
     const imgPromises = replaceCanvasWithImages(cloned, element);
