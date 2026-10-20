@@ -357,46 +357,74 @@ const TaskReportPage: React.FC = () => {
             break-inside: avoid;
             margin-top: 4mm;
           }
-          /* 测评结果标题：尽量不与下内容分开，且优先作为分页起点 */
+          /* 【测评结果】大标题：与下面第一个量表卡片同页 */
           .task-report-body .report-result-title {
-            page-break-after: avoid;
-            break-after: avoid;
+            page-break-after: avoid !important;
+            break-after: avoid !important;
           }
-          /* 每个量表结果卡片：尽量不分页，内容太长时允许 */
+          .task-report-body .report-result-section {
+            page-break-before: auto;
+          }
+          /* 量表卡片：允许跨页（内容自然流动，不留大块空白） */
           .task-report-body .report-scale-card {
-            page-break-inside: avoid;
-            break-inside: avoid;
+            page-break-inside: auto;
+            break-inside: auto;
             margin-top: 4mm;
           }
           .task-report-body .report-scale-card + .report-scale-card {
             margin-top: 5mm;
           }
-          /* 量表卡片内的表格不拆行 */
+          /* 量表标题栏：绝对不能被切断，且与下面的表格/内容尽量同页 */
+          .task-report-body .report-scale-header {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            page-break-after: avoid !important;
+            break-after: avoid !important;
+          }
+          /* 量表卡片内的小表（通用三列表）：不拆页 */
           .task-report-body .report-scale-card table {
-            page-break-inside: avoid;
-            break-inside: avoid;
+            page-break-inside: auto;
+            break-inside: auto;
+          }
+          .task-report-body .report-scale-card thead {
+            display: table-header-group;
           }
           .task-report-body .report-scale-card tr {
             page-break-inside: avoid;
             break-inside: avoid;
           }
+          /* 诊断/建议等文字块：标题不与内容分离 */
+          .task-report-body .report-scale-card h3,
+          .task-report-body .report-scale-card h4 {
+            page-break-after: avoid;
+            break-after: avoid;
+          }
           /* 图表块不拆页 */
           .task-report-body canvas,
-          .task-report-body img {
+          .task-report-body img,
+          .task-report-body svg {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
             max-width: 100% !important;
           }
-          /* 综合建议区：不跨页 */
-          .task-report-body .report-suggestion {
-            page-break-inside: avoid;
-            break-inside: avoid;
+          /* 综合建议区：允许跨页，但标题不单独飘到页尾 */
+          .task-report-body .report-suggestion h2 {
+            page-break-after: avoid;
+            break-after: avoid;
           }
-          /* 签名区：不跨页，且尽量不与上文分离 */
+          /* 签名区：不跨页 */
           .task-report-body .report-signature {
             page-break-inside: avoid;
             break-inside: avoid;
             page-break-before: auto;
+            margin-top: 6mm;
+          }
+          /* 打印时：隐藏屏幕上显示的签名名字，显示空白横线 */
+          .task-report-body .signature-name {
+            display: none !important;
+          }
+          .task-report-body .signature-line {
+            display: inline-block !important;
           }
           /* 备注区：不跨页 */
           .task-report-body .report-note {
@@ -425,6 +453,22 @@ const TaskReportPage: React.FC = () => {
           .shadow-lg, .shadow-sm {
             box-shadow: none !important;
           }
+        }
+        /* 屏幕预览：显示签名名字，隐藏空白横线 */
+        @media screen {
+          .task-report-body .signature-line {
+            display: none !important;
+          }
+          .task-report-body .signature-name {
+            display: inline;
+          }
+        }
+        /* 导出图片时（通过 for-export class 触发）：隐藏名字显示横线 */
+        .task-report-body.for-export .signature-name {
+          display: none !important;
+        }
+        .task-report-body.for-export .signature-line {
+          display: inline-block !important;
         }
       `}</style>
 
@@ -512,9 +556,9 @@ const TaskReportPage: React.FC = () => {
            </table>
         </div>
 
-        {/* 测评结果区块 */}
-        <div className="mb-6">
-          <h2 className="report-result-title" style={{
+          {/* 测评结果区块 */}
+         <div className="mb-6 report-result-section">
+           <h2 className="report-result-title" style={{
             fontSize: '16px',
             fontWeight: 700,
             marginBottom: '8px',
@@ -606,11 +650,10 @@ const TaskReportPage: React.FC = () => {
                     className="report-scale-card"
                     style={{
                       border: '1px solid #888',
-                      pageBreakInside: 'avoid',
                     }}
                   >
                     {/* 量表标题行 */}
-                    <div style={{
+                    <div className="report-scale-header" style={{
                       padding: '8px 12px',
                       backgroundColor: '#eef3f9',
                       borderBottom: '1px solid #888',
@@ -635,7 +678,7 @@ const TaskReportPage: React.FC = () => {
                        }}>
                          {index + 1}
                        </span>
-                      <span>{scaleName}</span>
+                       <span style={{ flex: 1, minWidth: 0, lineHeight: 1.4, wordBreak: 'keep-all' }}>{scaleName}</span>
                       <span style={{
                          marginLeft: 'auto',
                          padding: '2px 10px',
@@ -950,17 +993,21 @@ const TaskReportPage: React.FC = () => {
 
         {/* 底部签名区 */}
         <div className="report-signature" style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          paddingTop: '16px',
-          borderTop: '1px solid #999',
-          fontSize: '14px',
-        }}>
-          <div style={{ textAlign: 'right', lineHeight: 2 }}>
-            <div>主试人：<span style={{ fontFamily: '"cursive", "楷体", serif', fontSize: '18px', marginLeft: '8px' }}>乐可</span></div>
-            <div>报告日期：{testDate || '-'}</div>
-          </div>
-        </div>
+           display: 'flex',
+           justifyContent: 'flex-end',
+           paddingTop: '16px',
+           borderTop: '1px solid #999',
+           fontSize: '14px',
+         }}>
+           <div style={{ textAlign: 'right', lineHeight: 2.2 }}>
+             <div>
+               <span>主试人：</span>
+               <span className="signature-name" style={{ fontFamily: '"cursive", "楷体", serif', fontSize: '18px', marginLeft: '8px' }}>乐可</span>
+               <span className="signature-line" style={{ display: 'inline-block', width: '120px', borderBottom: '1px solid #333', marginLeft: '8px', verticalAlign: 'middle' }}>&nbsp;</span>
+             </div>
+             <div>报告日期：{testDate || '-'}</div>
+           </div>
+         </div>
 
         {/* 底部备注 */}
         <div className="report-note" style={{

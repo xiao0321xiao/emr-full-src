@@ -1308,10 +1308,10 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             page-break-after: avoid;
             break-after: avoid;
           }
-          /* 每个 section 尽量不拆页，但内容过长时允许 */
+          /* 每个 section 默认允许跨页（内容自然流动，不留大块空白） */
           #report-content .report-section {
-            page-break-inside: avoid;
-            break-inside: avoid;
+            page-break-inside: auto;
+            break-inside: auto;
             margin-top: 6px !important;
             margin-bottom: 4px !important;
           }
@@ -1375,10 +1375,17 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             page-break-inside: avoid;
             break-inside: avoid;
           }
-          /* 页脚签名区 */
+          /* 页脚签名区：不跨页 */
           #report-content .report-footer {
             page-break-inside: avoid;
             break-inside: avoid;
+          }
+          /* 打印时：隐藏签名名字，显示空白横线 */
+          #report-content .signature-name {
+            display: none !important;
+          }
+          #report-content .signature-line {
+            display: inline-block !important;
           }
           /* 段落：防止单行孤立 */
           #report-content p {
@@ -1391,6 +1398,22 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             page-break-before: avoid;
             break-before: avoid;
           }
+        }
+        /* 屏幕预览：显示签名名字，隐藏空白横线 */
+        @media screen {
+          #report-content .signature-line {
+            display: none !important;
+          }
+          #report-content .signature-name {
+            display: inline;
+          }
+        }
+        /* 导出图片时（通过 for-export class 触发）：隐藏名字显示横线 */
+        #report-content.for-export .signature-name {
+          display: none !important;
+        }
+        #report-content.for-export .signature-line {
+          display: inline-block !important;
         }
       `}</style>
 
@@ -2774,8 +2797,12 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             color: '#333',
           }}
         >
-          <div style={{ width: '33%', textAlign: 'left' }}>心理咨询师：乐可</div>
-          <div style={{ width: '34%', textAlign: 'center' }}>评定者：乐可</div>
+          <div style={{ width: '33%', textAlign: 'left' }}>
+            心理咨询师：<span className="signature-name" style={{ fontFamily: '"cursive", "楷体", serif', fontSize: '16px' }}>乐可</span><span className="signature-line" style={{ display: 'inline-block', width: '90px', borderBottom: '1px solid #333', marginLeft: '4px', verticalAlign: 'middle' }}>&nbsp;</span>
+          </div>
+          <div style={{ width: '34%', textAlign: 'center' }}>
+            评定者：<span className="signature-name" style={{ fontFamily: '"cursive", "楷体", serif', fontSize: '16px' }}>乐可</span><span className="signature-line" style={{ display: 'inline-block', width: '90px', borderBottom: '1px solid #333', marginLeft: '4px', verticalAlign: 'middle' }}>&nbsp;</span>
+          </div>
           <div style={{ width: '33%', textAlign: 'right' }}>
             报告日期：{formatDate(safeCreatedAt)}
           </div>

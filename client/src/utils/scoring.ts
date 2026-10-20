@@ -84,9 +84,9 @@ export function calculateScore(
   // 4. SCL-90 额外指标
   let scl90Extra: ScoringResult['scl90Extra'];
   if (scale.specialReport === 'scl90') {
-    const positiveItems = itemScores.filter((s) => s >= 2).length;
+    const positiveItems = itemScores.filter((s) => s >= 1).length;
     const positiveSum = itemScores
-      .filter((s) => s >= 2)
+      .filter((s) => s >= 1)
       .reduce((sum, s) => sum + s, 0);
     scl90Extra = {
       totalAvg: totalScore / 90,
@@ -163,11 +163,13 @@ function computeItemScores(scale: ScaleConfig, answers: number[]): number[] {
       score = isOneBased ? answerIndex + 1 : answerIndex;
 
       // 反向计分
+      // 0-based：max = optionType - 1，min = 0，反向 = max - score
+      // 1-based：max = optionType，min = 1，反向 = max + min - score = optionType + 1 - score
       if (reverseSet.has(i)) {
-        const maxOptionScore = isOneBased
-          ? (scale.optionType as number)
+        const reverseMax = isOneBased
+          ? (scale.optionType as number) + 1
           : (scale.optionType as number) - 1;
-        score = maxOptionScore - score;
+        score = reverseMax - score;
       }
     } else {
       score = answerIndex;
@@ -194,8 +196,8 @@ function computeItemScores(scale: ScaleConfig, answers: number[]): number[] {
  * HCL-32 是 2 选项（是/否），0/1 计分
  */
 function isOneBasedScoring(scale: ScaleConfig): boolean {
-  // 有 reverse + 有 toStandard 的数值选项量表：1-based 计分
-  // 适用于 SDS/SAS（4选项）、16PF（3选项）、NEO-FFI（5选项）、TCSQ（5选项）等
+  if (scale.oneBased === true) return true;
+  if (scale.oneBased === false) return false;
   if (
     typeof scale.optionType === 'number' &&
     scale.reverse &&
@@ -204,7 +206,6 @@ function isOneBasedScoring(scale: ScaleConfig): boolean {
   ) {
     return true;
   }
-  // 默认 0-based
   return false;
 }
 
@@ -226,13 +227,13 @@ function computeFactorScores(
   if (scale.scoring && scale.specialReport === 'epq') {
     for (const [factorKey, factorScoring] of Object.entries(scale.scoring)) {
       let score = 0;
-      // 正向题：答"是"(1) 得分
+      // 正向题：答"是"(1) 得分（索引按 1-based 题号存储，需 -1）
       for (const idx of factorScoring.positive) {
-        if (itemScores[idx] === 1) score += 1;
+        if (itemScores[idx - 1] === 1) score += 1;
       }
       // 反向题：答"否"(0) 得分
       for (const idx of factorScoring.reverse) {
-        if (itemScores[idx] === 0) score += 1;
+        if (itemScores[idx - 1] === 0) score += 1;
       }
 
       // 如果有常模，计算 T 分

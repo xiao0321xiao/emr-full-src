@@ -153,6 +153,7 @@ export async function exportTaskReportImage(
     document.body.appendChild(offscreenContainer);
 
     const cloned = el.cloneNode(true) as HTMLElement;
+    cloned.classList.add('for-export');
     cloned.style.width = '794px';
     cloned.style.maxWidth = '794px';
     cloned.style.minWidth = '794px';
@@ -250,6 +251,7 @@ export async function exportImage(
     document.body.appendChild(offscreenContainer);
 
     const cloned = element.cloneNode(true) as HTMLElement;
+    cloned.classList.add('for-export');
     cloned.style.position = 'relative';
     cloned.style.width = '794px';
     cloned.style.height = 'auto';
