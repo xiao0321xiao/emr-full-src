@@ -3,6 +3,85 @@ import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
+/**
+ * 打印前清理水印/签名的DOM处理（@beforeprint触发，比CSS更彻底）
+ */
+function cleanupDomForPrint(): void {
+  try {
+    const allEls = document.querySelectorAll('body *');
+    for (let i = 0; i < allEls.length; i++) {
+      const el = allEls[i] as HTMLElement;
+      el.style.backgroundImage = 'none';
+    }
+    const wmSelectors = [
+      '[class*="watermark"]', '[class*="Watermark"]', '[class*="WATERMARK"]',
+      '[class*="badge"]', '[class*="Badge"]',
+      '[class*="ai-generated"]', '[class*="aiGenerated"]',
+      '[class*="AiGenerated"]', '[class*="AIGenerated"]',
+      '[class*="doubao"]', '[class*="Doubao"]',
+      '[data-watermark]', '[data-badge]', '[data-ai-badge]', '[data-doubao]',
+      '[style*="position: fixed"]',
+    ].join(',');
+    const wmNodes: HTMLElement[] = [];
+    const wmList = document.querySelectorAll(wmSelectors);
+    for (let i = 0; i < wmList.length; i++) {
+      wmNodes.push(wmList[i] as HTMLElement);
+    }
+    const allTextNodes = document.querySelectorAll('body *');
+    for (let i = 0; i < allTextNodes.length; i++) {
+      const tel = allTextNodes[i] as HTMLElement;
+      if (tel.children && tel.children.length > 0) continue;
+      const txt = (tel.textContent || '').trim();
+      if (!txt) continue;
+      if (/豆包|AI生成|豆AI|doubao/i.test(txt)) {
+        wmNodes.push(tel);
+      }
+    }
+    for (let i = 0; i < wmNodes.length; i++) {
+      const w = wmNodes[i];
+      (w as any)._printOrigDisplay = w.style.display;
+      (w as any)._printOrigVisibility = w.style.visibility;
+      (w as any)._printOrigOpacity = w.style.opacity;
+      w.style.display = 'none';
+      w.style.visibility = 'hidden';
+      w.style.opacity = '0';
+    }
+  } catch {
+    // 清理失败不阻塞打印
+  }
+}
+
+/**
+ * 打印后恢复DOM
+ */
+function restoreDomAfterPrint(): void {
+  try {
+    const allEls = document.querySelectorAll<HTMLElement>('body *');
+    for (let i = 0; i < allEls.length; i++) {
+      const el = allEls[i] as any;
+      if (el._printOrigDisplay !== undefined) {
+        el.style.display = el._printOrigDisplay;
+        delete el._printOrigDisplay;
+      }
+      if (el._printOrigVisibility !== undefined) {
+        el.style.visibility = el._printOrigVisibility;
+        delete el._printOrigVisibility;
+      }
+      if (el._printOrigOpacity !== undefined) {
+        el.style.opacity = el._printOrigOpacity;
+        delete el._printOrigOpacity;
+      }
+    }
+  } catch {
+    // 忽略恢复失败
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeprint', cleanupDomForPrint);
+  window.addEventListener('afterprint', restoreDomAfterPrint);
+}
+
 const formatDate = (dateStr: string): string => {
   const d = new Date(dateStr);
   const year = d.getFullYear();
@@ -171,21 +250,59 @@ export async function exportTaskReportImage(
     cloned.style.clear = 'both';
     offscreenContainer.appendChild(cloned);
 
-    // ===== 导出图片时的DOM双保险处理 =====
-    // 1. 签名区：隐藏名字，显示空白横线
+    // ===== 导出图片时的DOM多重保险处理 =====
+    // 1. 签名区：彻底隐藏名字（多重样式覆盖内联style），显示空白横线
     const sigNames = cloned.querySelectorAll('.signature-name');
     for (let i = 0; i < sigNames.length; i++) {
-      (sigNames[i] as HTMLElement).style.display = 'none';
+      const el2 = sigNames[i] as HTMLElement;
+      el2.style.display = 'none !important';
+      el2.style.fontSize = '0';
+      el2.style.color = 'transparent';
+      el2.style.width = '0';
+      el2.style.height = '0';
+      el2.style.overflow = 'hidden';
+      el2.style.visibility = 'hidden';
+      el2.style.opacity = '0';
+      el2.textContent = '';
     }
     const sigLines = cloned.querySelectorAll('.signature-line');
     for (let i = 0; i < sigLines.length; i++) {
-      (sigLines[i] as HTMLElement).style.display = 'inline-block';
+      const el2 = sigLines[i] as HTMLElement;
+      el2.style.display = 'inline-block';
+      el2.style.width = '150px';
+      el2.style.borderBottom = '1px solid #333';
+      el2.style.height = '1em';
+      el2.style.verticalAlign = 'middle';
     }
-    // 2. 水印/角标防御：隐藏所有可能的水印元素
-    const watermarkSelectors = '[class*="watermark"], [class*="badge"], [class*="ai-generated"], [data-watermark], [data-badge]';
+    // 2. 水印/角标防御1：按类名/属性查找并彻底移除
+    const watermarkSelectors = [
+      '[class*="watermark"]', '[class*="Watermark"]', '[class*="WATERMARK"]',
+      '[class*="badge"]', '[class*="Badge"]',
+      '[class*="ai-generated"]', '[class*="aiGenerated"]',
+      '[class*="AiGenerated"]', '[class*="AIGenerated"]',
+      '[class*="doubao"]', '[class*="Doubao"]',
+      '[data-watermark]', '[data-badge]', '[data-ai-badge]', '[data-doubao]',
+      '[style*="fixed"]', '[style*="position: fixed"]',
+    ].join(',');
     const wmEls = cloned.querySelectorAll(watermarkSelectors);
     for (let i = 0; i < wmEls.length; i++) {
-      (wmEls[i] as HTMLElement).style.display = 'none';
+      (wmEls[i] as HTMLElement).remove();
+    }
+    // 3. 水印防御2：文本内容扫描——含"豆包""AI生成"字样的节点直接移除
+    const allTextEls = cloned.querySelectorAll('*');
+    for (let i = 0; i < allTextEls.length; i++) {
+      const tel = allTextEls[i] as HTMLElement;
+      if (tel.children && tel.children.length > 0) continue;
+      const txt = (tel.textContent || '').trim();
+      if (!txt) continue;
+      if (/豆包|AI生成|豆AI|doubao/i.test(txt)) {
+        tel.remove();
+      }
+    }
+    // 4. 水印防御3：清空所有背景图
+    const allBgEls = cloned.querySelectorAll('*');
+    for (let i = 0; i < allBgEls.length; i++) {
+      (allBgEls[i] as HTMLElement).style.backgroundImage = 'none';
     }
 
     const imgPromises = replaceCanvasWithImages(cloned, el);
@@ -293,21 +410,58 @@ export async function exportImage(
       (printHidden[i] as HTMLElement).style.display = 'none';
     }
 
-    // ===== 导出图片时的DOM双保险处理 =====
-    // 1. 签名区：隐藏名字，显示空白横线
+    // ===== 导出图片时的DOM多重保险处理 =====
+    // 1. 签名区：彻底隐藏名字（多重样式覆盖内联style），显示空白横线
     const sigNames = cloned.querySelectorAll('.signature-name');
     for (let i = 0; i < sigNames.length; i++) {
-      (sigNames[i] as HTMLElement).style.display = 'none';
+      const el2 = sigNames[i] as HTMLElement;
+      el2.style.display = 'none';
+      el2.style.fontSize = '0';
+      el2.style.color = 'transparent';
+      el2.style.width = '0';
+      el2.style.height = '0';
+      el2.style.overflow = 'hidden';
+      el2.style.visibility = 'hidden';
+      el2.style.opacity = '0';
+      el2.textContent = '';
     }
     const sigLines = cloned.querySelectorAll('.signature-line');
     for (let i = 0; i < sigLines.length; i++) {
-      (sigLines[i] as HTMLElement).style.display = 'inline-block';
+      const el2 = sigLines[i] as HTMLElement;
+      el2.style.display = 'inline-block';
+      el2.style.width = '150px';
+      el2.style.borderBottom = '1px solid #333';
+      el2.style.height = '1em';
+      el2.style.verticalAlign = 'middle';
     }
-    // 2. 水印/角标防御：隐藏所有可能的水印元素
-    const watermarkSelectors = '[class*="watermark"], [class*="badge"], [class*="ai-generated"], [data-watermark], [data-badge]';
+    // 2. 水印防御1：按类名/属性查找并彻底移除
+    const watermarkSelectors = [
+      '[class*="watermark"]', '[class*="Watermark"]', '[class*="WATERMARK"]',
+      '[class*="badge"]', '[class*="Badge"]',
+      '[class*="ai-generated"]', '[class*="aiGenerated"]',
+      '[class*="AiGenerated"]', '[class*="AIGenerated"]',
+      '[class*="doubao"]', '[class*="Doubao"]',
+      '[data-watermark]', '[data-badge]', '[data-ai-badge]', '[data-doubao]',
+    ].join(',');
     const wmEls = cloned.querySelectorAll(watermarkSelectors);
     for (let i = 0; i < wmEls.length; i++) {
-      (wmEls[i] as HTMLElement).style.display = 'none';
+      (wmEls[i] as HTMLElement).remove();
+    }
+    // 3. 水印防御2：文本内容扫描——含"豆包""AI生成"字样的叶子节点直接移除
+    const allTextEls2 = cloned.querySelectorAll('*');
+    for (let i = 0; i < allTextEls2.length; i++) {
+      const tel = allTextEls2[i] as HTMLElement;
+      if (tel.children && tel.children.length > 0) continue;
+      const txt = (tel.textContent || '').trim();
+      if (!txt) continue;
+      if (/豆包|AI生成|豆AI|doubao/i.test(txt)) {
+        tel.remove();
+      }
+    }
+    // 4. 水印防御3：清空所有背景图
+    const allBgEls = cloned.querySelectorAll('*');
+    for (let i = 0; i < allBgEls.length; i++) {
+      (allBgEls[i] as HTMLElement).style.backgroundImage = 'none';
     }
 
     const imgPromises = replaceCanvasWithImages(cloned, element);
