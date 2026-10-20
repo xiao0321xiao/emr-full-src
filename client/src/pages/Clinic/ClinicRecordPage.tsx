@@ -14,6 +14,7 @@ import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
 import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, type ClinicRecord, type DiagnosisItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, PSYCHOLOGICAL_ASSESSMENT_SCALES } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
 import hospitalLogo from '@client/src/assets/hospital-logo.png';
 import signatureImg from '@client/src/assets/signature.png';
@@ -454,9 +455,7 @@ const ClinicRecordPage = () => {
                               (s) => name.includes(s.name) || name === s.key,
                             );
                             if (!scale) return null;
-                            const url = typeof window !== 'undefined'
-                              ? `${window.location.origin}/assessment/${scale.key.toLowerCase()}`
-                              : `/assessment/${scale.key.toLowerCase()}`;
+                            const url = resolveAppUrl(`/assessment/${scale.key.toLowerCase()}`);
                             return (
                               <div key={scale.key} className="text-center" style={{ width: '72px' }}>
                                 <QRCodeSVG
