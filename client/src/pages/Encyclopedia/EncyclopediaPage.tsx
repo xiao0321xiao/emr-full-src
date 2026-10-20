@@ -1,7 +1,9 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, MoreHorizontal, Stethoscope } from 'lucide-react';
 import { diseaseCategories, diseases, type DiseaseInfo } from '@client/src/data/encyclopedia';
+import { getIcd10 } from '@client/src/data/diagnosis-combo';
+import { useScrollRestoration } from '@client/src/hooks/use-scroll-restoration';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Input } from '@client/src/components/ui/input';
 import type { LucideIcon } from 'lucide-react';
@@ -85,24 +87,51 @@ const DiseaseCard = ({
           >
             {displayNum}
           </span>
-          <div className="flex-1 min-w-0">
-            <h3
-              className="text-[15px] font-bold text-[#1a202c] truncate"
-              style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-            >
-              {disease.name}
-            </h3>
-            <p className="text-xs text-[#718096] italic truncate mt-0.5">
-              {disease.englishName}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    </Link>
-  );
-};
-
-const SearchResultCard = ({
+           <div className="flex-1 min-w-0">
+             <h3
+               className="text-[15px] font-bold text-[#1a202c] truncate"
+               style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+             >
+               {disease.name}
+             </h3>
+             {disease.icdDiagnosisName && disease.icdDiagnosisName !== disease.name && (
+               <p
+                 className="text-xs text-[#718096] truncate mt-1"
+                 style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+               >
+                 {disease.icdDiagnosisName}
+               </p>
+             )}
+             <p className="text-xs text-[#718096] italic truncate mt-0.5">
+               {disease.englishName}
+             </p>
+             {(disease.icd10 || disease.icd11 || disease.dsm5) && (
+               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                 {(disease.icd10 || getIcd10(disease.key)) && (
+                   <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
+                     ICD-10: {disease.icd10 || getIcd10(disease.key)}
+                   </span>
+                 )}
+                 {disease.icd11 && (
+                   <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
+                     ICD-11: {disease.icd11}
+                   </span>
+                 )}
+                 {disease.dsm5 && (
+                   <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
+                     DSM-5: {disease.dsm5}
+                   </span>
+                 )}
+               </div>
+             )}
+           </div>
+         </CardContent>
+       </Card>
+     </Link>
+   );
+ };
+ 
+ const SearchResultCard = ({
   disease,
 }: {
   disease: DiseaseInfo;
@@ -123,16 +152,43 @@ const SearchResultCard = ({
             >
               {disease.name}
             </h3>
+            {disease.icdDiagnosisName && disease.icdDiagnosisName !== disease.name && (
+              <p
+                className="text-xs text-[#718096] truncate mt-1"
+                style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+              >
+                {disease.icdDiagnosisName}
+              </p>
+            )}
             <p className="text-xs text-[#718096] italic truncate mt-0.5">
               {disease.englishName}
             </p>
-            <p className="text-xs text-[#4a5568] mt-1 line-clamp-1">
-              {disease.coreSymptoms[0]}
-            </p>
-          </div>
-          <span className="flex-shrink-0 text-xs text-[#718096] px-2 py-0.5 border border-[#e2e8f0] bg-[#f7fafc]">
-            {disease.categoryName}
-          </span>
+             {(disease.icd10 || disease.icd11 || disease.dsm5) && (
+               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                 {(disease.icd10 || getIcd10(disease.key)) && (
+                   <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
+                     ICD-10: {disease.icd10 || getIcd10(disease.key)}
+                   </span>
+                 )}
+                 {disease.icd11 && (
+                   <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
+                     ICD-11: {disease.icd11}
+                   </span>
+                 )}
+                 {disease.dsm5 && (
+                   <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
+                     DSM-5: {disease.dsm5}
+                   </span>
+                 )}
+               </div>
+             )}
+             <p className="text-xs text-[#4a5568] mt-1 line-clamp-1">
+               {disease.coreSymptoms[0]}
+             </p>
+           </div>
+           <span className="flex-shrink-0 text-xs text-[#718096] px-2 py-0.5 border border-[#e2e8f0] bg-[#f7fafc]">
+             {disease.categoryName}
+           </span>
         </CardContent>
       </Card>
     </Link>
@@ -141,6 +197,12 @@ const SearchResultCard = ({
 
 const EncyclopediaPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
+  const prevIsSearchingRef = useRef(false);
+
+  const { resetScrollPosition } = useScrollRestoration(
+    'encyclopedia_scroll_top',
+    true,
+  );
 
   const filteredDiseases = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -163,6 +225,14 @@ const EncyclopediaPage = () => {
   }, [searchQuery]);
 
   const isSearching = filteredDiseases !== null;
+
+  // 切换搜索状态（进入或退出搜索）时重置滚动位置
+  useEffect(() => {
+    if (prevIsSearchingRef.current !== isSearching) {
+      resetScrollPosition();
+      prevIsSearchingRef.current = isSearching;
+    }
+  }, [isSearching, resetScrollPosition]);
 
   return (
     <div className="min-h-screen bg-[#fafbfc]">

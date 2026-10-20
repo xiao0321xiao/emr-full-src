@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import signatureImg from '@client/src/assets/signature.png';
 import {
   useParams,
   useNavigate,
@@ -18,6 +19,7 @@ import type {
   AssessmentTask,
   GetAssessmentResponse,
 } from '@shared/api.interface';
+import { Image } from '@client/src/components/ui/image';
 
 const formatDate = (dateStr: string): string => {
   const d = new Date(dateStr);
@@ -729,9 +731,12 @@ const AdminTaskReportPage: React.FC = () => {
           borderTop: '1px solid #999',
           fontSize: '14px',
         }}>
-          <div style={{ textAlign: 'right', lineHeight: 2 }}>
-            <div>主试人：<span style={{ fontFamily: '"cursive", "楷体", serif', fontSize: '18px', marginLeft: '8px' }}>乐可</span></div>
-            <div>报告日期：{testDate || '-'}</div>
+          <div style={{ textAlign: 'right', lineHeight: 1.5 }}>
+            <div style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '4px', borderBottom: '1px solid #333', paddingBottom: '2px' }}>
+              <span style={{ fontSize: '14px', lineHeight: 1, marginBottom: '2px' }}>主试人：</span>
+              <Image src={signatureImg} alt="签名" style={{ height: '40px', width: 'auto', display: 'block' }} />
+            </div>
+            <div style={{ marginTop: '6px' }}>报告日期：{testDate || '-'}</div>
           </div>
         </div>
 

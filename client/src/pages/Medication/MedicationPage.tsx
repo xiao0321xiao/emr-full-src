@@ -58,6 +58,13 @@ const MedicationCard = ({
             <p className="text-xs text-[#a0aec0] italic truncate mt-0.5">
               {medication.englishName}
             </p>
+            {medication.atcCode && (
+              <p className="text-[10px] text-[#4a5568] mt-1">
+                <span className="inline-block px-1.5 py-px bg-[#edf2f7] rounded" style={{ fontFamily: 'monospace' }}>
+                  ATC: {medication.atcCode}
+                </span>
+              </p>
+            )}
           </div>
           {medication.subCategory && (
             <span className="flex-shrink-0 text-xs text-[#4a5568] px-2 py-0.5 border border-[#e2e8f0] bg-[#f7fafc] max-w-[120px] truncate">
@@ -102,6 +109,13 @@ const SearchResultCard = ({
             <p className="text-xs text-[#4a5568] mt-1 line-clamp-1">
               {medication.indications[0]}
             </p>
+            {medication.atcCode && (
+              <p className="text-[10px] text-[#718096] mt-1">
+                <span className="inline-block px-1.5 py-px bg-[#edf2f7] rounded" style={{ fontFamily: 'monospace' }}>
+                  ATC: {medication.atcCode}
+                </span>
+              </p>
+            )}
           </div>
           <span className="flex-shrink-0 text-xs text-[#718096] px-2 py-0.5 border border-[#e2e8f0] bg-[#f7fafc]">
             {medication.categoryName}

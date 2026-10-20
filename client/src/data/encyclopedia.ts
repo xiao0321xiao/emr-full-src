@@ -5,6 +5,8 @@ export interface DiseaseInfo {
   aliases?: string[];
   category: string;
   categoryName: string;
+  icdDiagnosisName?: string;
+  icd10?: string;
   icd11?: string;
   dsm5?: string;
   subtypes?: string[];
@@ -196,6 +198,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Intellectual Disability',
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
+    icdDiagnosisName: '智力发育障碍',
     icd11: '6A00',
     dsm5: '神经发育障碍',
     subtypes: ['轻度', '中度', '重度', '极重度'],
@@ -226,6 +229,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Global Developmental Delay',
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
+    icdDiagnosisName: '全面发育迟缓',
     icd11: '6A01',
     dsm5: '神经发育障碍',
     coreSymptoms: [
@@ -256,6 +260,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['自闭症', 'Asperger', '阿斯伯格综合征', '孤独谱系障碍', 'ASD'],
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
+    icdDiagnosisName: '孤独症谱系障碍',
     icd11: '6A02',
     dsm5: '神经发育障碍',
     subtypes: [
@@ -293,6 +298,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['多动症', 'ADHD', '注意力缺陷多动障碍', '小儿多动症', '儿童多动症'],
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
+    icdDiagnosisName: '注意缺陷多动障碍',
     icd11: '6A05',
     dsm5: '神经发育障碍',
     subtypes: ['注意缺陷型', '多动-冲动型', '混合型'],
@@ -329,6 +335,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['注意力不集中', '走神型ADHD'],
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
+    icdDiagnosisName: '注意缺陷多动障碍，注意缺陷为主型',
     icd11: '6A05',
     dsm5: '神经发育障碍-ADHD',
     coreSymptoms: [
@@ -359,6 +366,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['多动型ADHD', '冲动型多动症'],
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
+    icdDiagnosisName: '注意缺陷多动障碍，多动冲动为主型',
     icd11: '6A05',
     dsm5: '神经发育障碍-ADHD',
     coreSymptoms: [
@@ -389,6 +397,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['多动症混合型', 'ADHD混合型'],
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
+    icdDiagnosisName: '注意缺陷多动障碍，混合型',
     icd11: '6A05',
     dsm5: '神经发育障碍-ADHD',
     coreSymptoms: [
@@ -418,7 +427,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Specific Learning Disorder',
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
-    subtypes: ['阅读障碍', '书写表达障碍', '数学障碍'],
+    icdDiagnosisName: '特定学习障碍',
+    icd11: '6A03',
     coreSymptoms: [
       '在特定学习技能方面存在持续的困难',
       '阅读困难：阅读速度慢、准确率低、理解困难',
@@ -446,6 +456,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Dyslexia / Reading Disorder',
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
+    icdDiagnosisName: '特定学习障碍，伴阅读损害',
     icd11: '6A03',
     dsm5: '神经发育障碍-特定学习障碍（阅读受损）',
     coreSymptoms: [
@@ -475,6 +486,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Disorder of Written Expression / Dysgraphia',
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
+    icdDiagnosisName: '特定学习障碍，伴书面表达损害',
     icd11: '6A03',
     dsm5: '神经发育障碍-特定学习障碍（书面表达受损）',
     coreSymptoms: [
@@ -504,6 +516,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Mathematics Disorder / Dyscalculia',
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
+    icdDiagnosisName: '特定学习障碍，伴数学损害',
     icd11: '6A03',
     dsm5: '神经发育障碍-特定学习障碍（数学受损）',
     coreSymptoms: [
@@ -534,6 +547,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['抽风', '抽动症', 'Tourette', '妥瑞氏症'],
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
+    icdDiagnosisName: '抽动障碍',
     icd11: '6A06',
     dsm5: '神经发育障碍',
     subtypes: [
@@ -568,6 +582,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Stereotypic Movement Disorder',
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
+    icdDiagnosisName: '刻板运动障碍',
     icd11: '6A07',
     dsm5: '神经发育障碍',
     subtypes: ['伴自我伤害行为', '不伴自我伤害行为'],
@@ -600,6 +615,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Schizotypal Personality Disorder',
     category: 'psychotic',
     categoryName: '精神分裂症谱系及其他精神病性障碍',
+    icdDiagnosisName: '分裂型人格障碍',
     icd11: '6A22',
     dsm5: '精神分裂症谱系及其他精神病性障碍',
     coreSymptoms: [
@@ -625,10 +641,11 @@ export const diseases: Record<string, DiseaseInfo> = {
   },
   'delusional-disorder': {
     key: 'delusional-disorder',
-    name: '妄想障碍',
+    name: '妄想性障碍',
     englishName: 'Delusional Disorder',
     category: 'psychotic',
     categoryName: '精神分裂症谱系及其他精神病性障碍',
+    icdDiagnosisName: '妄想性障碍',
     icd11: '6A24',
     dsm5: '精神分裂症谱系及其他精神病性障碍',
     subtypes: [
@@ -662,7 +679,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Brief Psychotic Disorder',
     category: 'psychotic',
     categoryName: '精神分裂症谱系及其他精神病性障碍',
-    subtypes: ['伴明显应激因素', '不伴明显应激因素', '产后起病'],
+    icdDiagnosisName: '急性短暂性精神病性障碍',
+    icd11: '6A25',
     coreSymptoms: [
       '突然出现的妄想、幻觉或言语紊乱',
       '行为紊乱或紧张症行为',
@@ -688,6 +706,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Schizophreniform Disorder',
     category: 'psychotic',
     categoryName: '精神分裂症谱系及其他精神病性障碍',
+    icdDiagnosisName: '急性精神分裂症样精神病性障碍',
     icd11: '6A23',
     dsm5: '精神分裂症谱系及其他精神病性障碍',
     subtypes: ['伴良好预后特征', '不伴良好预后特征'],
@@ -719,6 +738,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['分裂情感障碍', '分裂情感性精神病'],
     category: 'psychotic',
     categoryName: '精神分裂症谱系及其他精神病性障碍',
+    icdDiagnosisName: '分裂情感性障碍',
     icd11: '6A21',
     dsm5: '精神分裂症谱系及其他精神病性障碍',
     subtypes: ['抑郁型', '双相型'],
@@ -749,6 +769,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['精神分裂', '早发性痴呆', '分裂症', 'schizophrenia'],
     category: 'psychotic',
     categoryName: '精神分裂症谱系及其他精神病性障碍',
+    icdDiagnosisName: '精神分裂症，偏执型',
     icd11: '6A20',
     dsm5: '精神分裂症谱系及其他精神病性障碍',
     subtypes: [
@@ -804,7 +825,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Catatonia',
     category: 'psychotic',
     categoryName: '精神分裂症谱系及其他精神病性障碍',
-    icd11: '6A25',
+    icdDiagnosisName: '紧张症',
+    icd11: '8A40',
     dsm5: '精神分裂症谱系及其他精神病性障碍',
     subtypes: ['伴木僵', '伴兴奋', '伴违拗', '伴自动症'],
     coreSymptoms: [
@@ -837,6 +859,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['双相情感障碍I型', '躁郁症', '狂躁抑郁症', '双相障碍I型'],
     category: 'bipolar',
     categoryName: '双相及相关障碍',
+    icdDiagnosisName: '双相情感障碍，目前为伴有精神病性症状的躁狂发作',
     icd11: '6A60',
     dsm5: '双相及相关障碍',
     subtypes: [
@@ -898,6 +921,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['双相情感障碍II型', '躁郁症II型', '双相障碍II型', '轻躁狂抑郁'],
     category: 'bipolar',
     categoryName: '双相及相关障碍',
+    icdDiagnosisName: '双相情感障碍，目前为轻躁狂发作',
     icd11: '6A61',
     dsm5: '双相及相关障碍',
     subtypes: ['快速循环型', '伴季节模式'],
@@ -929,6 +953,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['环性人格', '轻度双相', '情感气质障碍'],
     category: 'bipolar',
     categoryName: '双相及相关障碍',
+    icdDiagnosisName: '环性心境障碍',
     icd11: '6A62',
     dsm5: '双相及相关障碍',
     coreSymptoms: [
@@ -958,6 +983,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Substance/Medication-Induced Bipolar Disorder',
     category: 'bipolar',
     categoryName: '双相及相关障碍',
+    icdDiagnosisName: '物质所致双相及相关障碍',
     icd11: '6A6z',
     dsm5: '双相及相关障碍',
     coreSymptoms: [
@@ -987,6 +1013,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Bipolar Disorder Due to Another Medical Condition',
     category: 'bipolar',
     categoryName: '双相及相关障碍',
+    icdDiagnosisName: '躯体疾病所致双相及相关障碍',
     icd11: '6A6z',
     dsm5: '双相及相关障碍',
     coreSymptoms: [
@@ -1019,6 +1046,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['抑郁症', '忧郁症', '重度抑郁', '临床抑郁', 'MDD'],
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '抑郁发作，不伴有精神病性症状',
     icd11: '6A70',
     dsm5: '抑郁障碍',
     subtypes: [
@@ -1070,6 +1098,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['恶劣心境', '慢性抑郁', '心境恶劣'],
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '持续性抑郁障碍（恶劣心境）',
     icd11: '6A72',
     dsm5: '抑郁障碍',
     subtypes: ['恶劣心境', '双重抑郁'],
@@ -1098,6 +1127,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Disruptive Mood Dysregulation Disorder',
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '破坏性心境失调障碍',
     icd11: '6A71',
     dsm5: '抑郁障碍',
     coreSymptoms: [
@@ -1127,7 +1157,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Premenstrual Dysphoric Disorder',
     category: 'depressive',
     categoryName: '抑郁障碍',
-    icd11: 'GA34.4',
+    icdDiagnosisName: '经前期烦躁障碍',
+    icd11: '6A73',
     dsm5: '抑郁障碍',
     coreSymptoms: [
       '月经来潮前一周左右出现明显的情绪和躯体症状',
@@ -1156,6 +1187,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Substance/Medication-Induced Depressive Disorder',
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '物质/药物所致抑郁障碍',
     icd11: '6A7z',
     dsm5: '抑郁障碍',
     coreSymptoms: [
@@ -1185,6 +1217,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Depressive Disorder Due to Another Medical Condition',
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '躯体疾病所致抑郁障碍',
     icd11: '6A7z',
     dsm5: '抑郁障碍',
     coreSymptoms: [
@@ -1214,7 +1247,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Seasonal Affective Disorder',
     category: 'depressive',
     categoryName: '抑郁障碍',
-    icd11: '6A73',
+    icdDiagnosisName: '季节性情感障碍',
+    icd11: '6A70',
     dsm5: '抑郁障碍-季节型',
     subtypes: ['冬季型', '夏季型（罕见）'],
     coreSymptoms: [
@@ -1242,6 +1276,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['产后抑郁', '产后忧郁症'],
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '产后抑郁发作',
     icd11: '6A74',
     dsm5: '抑郁障碍-围产期起病',
     subtypes: ['产后早期（产后4周内）', '产后晚期（产后4周后）'],
@@ -1274,6 +1309,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['广泛性焦虑', '焦虑症', '神经官能症', 'GAD'],
     category: 'anxiety',
     categoryName: '焦虑障碍',
+    icdDiagnosisName: '广泛性焦虑障碍',
     icd11: '6B00',
     dsm5: '焦虑障碍',
     coreSymptoms: [
@@ -1303,6 +1339,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['急性焦虑发作', '惊恐发作障碍', '恐慌症'],
     category: 'anxiety',
     categoryName: '焦虑障碍',
+    icdDiagnosisName: '惊恐障碍',
     icd11: '6B01',
     dsm5: '焦虑障碍',
     subtypes: ['伴广场恐怖', '不伴广场恐怖'],
@@ -1333,6 +1370,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Agoraphobia',
     category: 'anxiety',
     categoryName: '焦虑障碍',
+    icdDiagnosisName: '广场恐怖症',
     icd11: '6B02',
     dsm5: '焦虑障碍',
     coreSymptoms: [
@@ -1363,6 +1401,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['社交恐惧症', '社交恐怖症', '社恐'],
     category: 'anxiety',
     categoryName: '焦虑障碍',
+    icdDiagnosisName: '社交焦虑障碍',
     icd11: '6B04',
     dsm5: '焦虑障碍',
     subtypes: ['广泛型', '特定表现型（如公开演讲）'],
@@ -1393,6 +1432,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['恐怖症', '恐惧症', '单纯恐怖症'],
     category: 'anxiety',
     categoryName: '焦虑障碍',
+    icdDiagnosisName: '特定恐怖症',
     subtypes: ['动物型', '自然环境型', '血液-注射-损伤型', '情境型'],
     coreSymptoms: [
       '对特定物体或情境感到明显或持续的恐惧',
@@ -1415,10 +1455,11 @@ export const diseases: Record<string, DiseaseInfo> = {
   },
   'separation-anxiety-disorder': {
     key: 'separation-anxiety-disorder',
-    name: '分离焦虑障碍',
+    name: '分离性焦虑障碍',
     englishName: 'Separation Anxiety Disorder',
     category: 'anxiety',
     categoryName: '焦虑障碍',
+    icdDiagnosisName: '分离性焦虑障碍',
     icd11: '6B05',
     dsm5: '焦虑障碍',
     coreSymptoms: [
@@ -1448,6 +1489,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Selective Mutism',
     category: 'anxiety',
     categoryName: '焦虑障碍',
+    icdDiagnosisName: '选择性缄默症',
     icd11: '6B06',
     dsm5: '焦虑障碍',
     coreSymptoms: [
@@ -1480,6 +1522,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['OCD', '强迫障碍', '强迫性神经症'],
     category: 'ocd-related',
     categoryName: '强迫及相关障碍',
+    icdDiagnosisName: '强迫性神经症',
     icd11: '6B20',
     dsm5: '强迫及相关障碍',
     subtypes: [
@@ -1516,6 +1559,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Body Dysmorphic Disorder',
     category: 'ocd-related',
     categoryName: '强迫及相关障碍',
+    icdDiagnosisName: '躯体变形障碍',
     icd11: '6B21',
     dsm5: '强迫及相关障碍',
     subtypes: ['伴肌肉变形（担心体型太小或不够肌肉）'],
@@ -1546,7 +1590,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Hoarding Disorder',
     category: 'ocd-related',
     categoryName: '强迫及相关障碍',
-    icd11: '6B24',
+    icdDiagnosisName: '囤积障碍',
+    icd11: '6B22',
     dsm5: '强迫及相关障碍',
     subtypes: ['伴过度收集', '不伴过度收集'],
     coreSymptoms: [
@@ -1576,6 +1621,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Trichotillomania / Hair-Pulling Disorder',
     category: 'ocd-related',
     categoryName: '强迫及相关障碍',
+    icdDiagnosisName: '拔毛癖',
     icd11: '6B25',
     dsm5: '强迫及相关障碍',
     coreSymptoms: [
@@ -1605,6 +1651,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Excoriation Disorder / Skin-Picking Disorder',
     category: 'ocd-related',
     categoryName: '强迫及相关障碍',
+    icdDiagnosisName: '抓痕（抠皮）障碍',
     icd11: '6B26',
     dsm5: '强迫及相关障碍',
     coreSymptoms: [
@@ -1634,6 +1681,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Substance/Medication-Induced OCD-Related Disorder',
     category: 'ocd-related',
     categoryName: '强迫及相关障碍',
+    icdDiagnosisName: '物质所致强迫及相关障碍',
     dsm5: '强迫及相关障碍',
     coreSymptoms: [
       '在物质中毒、戒断或使用药物期间出现强迫或相关症状',
@@ -1665,6 +1713,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['PTSD', '创伤后应激', '创伤后遗症'],
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
+    icdDiagnosisName: '创伤后应激障碍',
     icd11: '6B40',
     dsm5: '创伤及应激相关障碍',
     subtypes: ['急性', '慢性', '伴解离症状', '延迟表达'],
@@ -1700,6 +1749,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Acute Stress Disorder',
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
+    icdDiagnosisName: '急性应激障碍',
     icd11: '6B41',
     dsm5: '创伤及应激相关障碍',
     coreSymptoms: [
@@ -1729,6 +1779,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Adjustment Disorder',
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
+    icdDiagnosisName: '适应障碍',
     icd11: '6B43',
     dsm5: '创伤及应激相关障碍',
     subtypes: [
@@ -1762,6 +1813,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Reactive Attachment Disorder',
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
+    icdDiagnosisName: '反应性依恋障碍',
     icd11: '6B44',
     dsm5: '创伤及应激相关障碍',
     coreSymptoms: [
@@ -1791,6 +1843,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Disinhibited Social Engagement Disorder',
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
+    icdDiagnosisName: '去抑制型社会参与障碍',
     icd11: '6B45',
     dsm5: '创伤及应激相关障碍',
     coreSymptoms: [
@@ -1820,7 +1873,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Prolonged Grief Disorder',
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
-    icd11: '6B46',
+    icdDiagnosisName: '持续性复杂丧亲障碍',
+    icd11: '6B42',
     dsm5: '创伤及应激相关障碍',
     coreSymptoms: [
       '在失去亲人后持续的、强烈的悲痛反应',
@@ -1852,6 +1906,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['多重人格', '人格分裂', '癔症性身份障碍'],
     category: 'dissociative',
     categoryName: '分离性障碍',
+    icdDiagnosisName: '分离性身份障碍',
     icd11: '6B64',
     dsm5: '分离性障碍',
     coreSymptoms: [
@@ -1882,6 +1937,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['癔症性遗忘', '歇斯底里性遗忘'],
     category: 'dissociative',
     categoryName: '分离性障碍',
+    icdDiagnosisName: '分离性遗忘',
     icd11: '6B63',
     dsm5: '分离性障碍',
     subtypes: ['局限性遗忘', '选择性遗忘', '广泛性遗忘', '连续性遗忘', '系统性遗忘', '伴分离性漫游'],
@@ -1913,6 +1969,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['人格解体障碍', '现实解体障碍', '自我感丧失'],
     category: 'dissociative',
     categoryName: '分离性障碍',
+    icdDiagnosisName: '人格解体-现实解体障碍',
     icd11: '6B66',
     dsm5: '分离性障碍',
     coreSymptoms: [
@@ -1945,6 +2002,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['躯体化障碍', '躯体形式障碍', '神经官能症', '医学无法解释症状'],
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
+    icdDiagnosisName: '躯体症状障碍',
     icd11: '6C20',
     dsm5: '躯体症状及相关障碍',
     subtypes: ['以疼痛为主', '以多种症状为主'],
@@ -1975,6 +2033,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['疑病症', '健康焦虑', '健康焦虑障碍'],
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
+    icdDiagnosisName: '疾病焦虑障碍',
     icd11: '6B23',
     dsm5: '躯体症状及相关障碍',
     subtypes: ['寻求照顾型', '回避照顾型'],
@@ -2006,6 +2065,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['癔症', '歇斯底里', '功能性神经症状障碍'],
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
+    icdDiagnosisName: '分离（转换）性障碍',
     icd11: '6B22',
     dsm5: '躯体症状及相关障碍',
     subtypes: [
@@ -2039,6 +2099,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Psychological Factors Affecting Other Medical Conditions',
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
+    icdDiagnosisName: '影响躯体状况的心理因素',
     icd11: '6C22',
     dsm5: '躯体症状及相关障碍',
     coreSymptoms: [
@@ -2068,7 +2129,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Factitious Disorder',
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
-    icd11: '6C21',
+    icdDiagnosisName: '做作性障碍',
+    icd11: '6C24',
     dsm5: '躯体症状及相关障碍',
     subtypes: ['作用于自身', '作用于他人（代理型）'],
     coreSymptoms: [
@@ -2100,7 +2162,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Pica',
     category: 'eating',
     categoryName: '喂食及进食障碍',
-    icd11: '6B89',
+    icdDiagnosisName: '异食癖',
+    icd11: '6B81',
     dsm5: '喂食及进食障碍',
     coreSymptoms: [
       '持续进食非营养性、非食用性物质至少一个月',
@@ -2129,7 +2192,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Rumination Disorder',
     category: 'eating',
     categoryName: '喂食及进食障碍',
-    icd11: '6B88',
+    icdDiagnosisName: '反刍障碍',
+    icd11: '6B82',
     dsm5: '喂食及进食障碍',
     coreSymptoms: [
       '反复将食物反刍到口腔，重新咀嚼或吐出',
@@ -2154,10 +2218,11 @@ export const diseases: Record<string, DiseaseInfo> = {
   },
   'avoidant-restrictive-food-intake-disorder': {
     key: 'avoidant-restrictive-food-intake-disorder',
-    name: '回避性/限制性摄食障碍',
+    name: '回避型/限制性摄食障碍',
     englishName: 'Avoidant/Restrictive Food Intake Disorder',
     category: 'eating',
     categoryName: '喂食及进食障碍',
+    icdDiagnosisName: '回避型/限制性摄食障碍',
     icd11: '6B83',
     dsm5: '喂食及进食障碍',
     coreSymptoms: [
@@ -2188,6 +2253,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['厌食症', '神经性食欲不振'],
     category: 'eating',
     categoryName: '喂食及进食障碍',
+    icdDiagnosisName: '神经性厌食',
     icd11: '6B80',
     dsm5: '喂食及进食障碍',
     subtypes: ['限制型', '暴食-清除型'],
@@ -2222,6 +2288,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['贪食症', '暴食症'],
     category: 'eating',
     categoryName: '喂食及进食障碍',
+    icdDiagnosisName: '神经性贪食',
     icd11: '6B81',
     dsm5: '喂食及进食障碍',
     subtypes: ['清除型', '非清除型'],
@@ -2252,6 +2319,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['暴食症', '暴饮暴食障碍'],
     category: 'eating',
     categoryName: '喂食及进食障碍',
+    icdDiagnosisName: '暴食障碍',
     icd11: '6B82',
     dsm5: '喂食及进食障碍',
     subtypes: ['轻', '中', '重', '极重（按发作频率分）'],
@@ -2282,7 +2350,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Other Specified Feeding or Eating Disorder',
     category: 'eating',
     categoryName: '喂食及进食障碍',
-    icd11: '6B8Y',
+    icdDiagnosisName: '其他特定的喂食或进食障碍',
+    icd11: '6B80',
     dsm5: '喂食及进食障碍',
     subtypes: ['非典型神经性厌食', '亚临床神经性贪食', '亚临床暴食障碍', '夜间进食综合征'],
     coreSymptoms: [
@@ -2314,6 +2383,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Enuresis',
     category: 'elimination',
     categoryName: '排泄障碍',
+    icdDiagnosisName: '遗尿症',
     icd11: '6C30',
     dsm5: '排泄障碍',
     subtypes: ['夜间型', '日间型', '日夜混合型'],
@@ -2344,6 +2414,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Encopresis',
     category: 'elimination',
     categoryName: '排泄障碍',
+    icdDiagnosisName: '遗粪症',
     icd11: '6C31',
     dsm5: '排泄障碍',
     subtypes: ['伴便秘和粪便失禁', '不伴便秘和粪便失禁'],
@@ -2377,6 +2448,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['失眠症', '入睡困难', '睡眠障碍'],
     category: 'sleep',
     categoryName: '睡眠-觉醒障碍',
+    icdDiagnosisName: '失眠障碍',
     icd11: '7A00',
     dsm5: '睡眠-觉醒障碍',
     subtypes: ['入睡困难型', '睡眠维持困难型', '早醒型', '混合型'],
@@ -2407,6 +2479,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Hypersomnolence Disorder',
     category: 'sleep',
     categoryName: '睡眠-觉醒障碍',
+    icdDiagnosisName: '过度嗜睡障碍',
     icd11: '7A10',
     dsm5: '睡眠-觉醒障碍',
     subtypes: ['长睡眠型', '日间过度嗜睡型'],
@@ -2437,7 +2510,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Narcolepsy',
     category: 'sleep',
     categoryName: '睡眠-觉醒障碍',
-    icd11: '7A12',
+    icdDiagnosisName: '发作性睡病',
+    icd11: '7A02',
     dsm5: '睡眠-觉醒障碍',
     subtypes: ['1型（伴猝倒）', '2型（不伴猝倒）'],
     coreSymptoms: [
@@ -2467,6 +2541,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Obstructive Sleep Apnea',
     category: 'sleep',
     categoryName: '睡眠-觉醒障碍',
+    icdDiagnosisName: '阻塞性睡眠呼吸暂停低通气综合征',
     icd11: '7A40',
     dsm5: '睡眠-觉醒障碍',
     subtypes: ['轻度', '中度', '重度'],
@@ -2497,7 +2572,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Central Sleep Apnea',
     category: 'sleep',
     categoryName: '睡眠-觉醒障碍',
-    icd11: '7A41',
+    icdDiagnosisName: '中枢性睡眠呼吸暂停综合征',
+    icd11: '7A11',
     dsm5: '睡眠-觉醒障碍',
     coreSymptoms: [
       '睡眠中反复出现呼吸暂停，是因为呼吸驱动力不足',
@@ -2526,6 +2602,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Sleep-Related Hypoventilation',
     category: 'sleep',
     categoryName: '睡眠-觉醒障碍',
+    icdDiagnosisName: '睡眠相关通气不足',
     icd11: '7A42',
     dsm5: '睡眠-觉醒障碍',
     subtypes: ['先天性中枢性肺泡通气不足综合征', '合并睡眠相关的低氧血症'],
@@ -2552,10 +2629,11 @@ export const diseases: Record<string, DiseaseInfo> = {
   },
   'circadian-rhythm-sleep-wake-disorder': {
     key: 'circadian-rhythm-sleep-wake-disorder',
-    name: '昼夜节律睡眠-觉醒障碍',
+    name: '昼夜节律睡眠觉醒障碍',
     englishName: 'Circadian Rhythm Sleep-Wake Disorder',
     category: 'sleep',
     categoryName: '睡眠-觉醒障碍',
+    icdDiagnosisName: '昼夜节律睡眠觉醒障碍',
     icd11: '7A20',
     dsm5: '睡眠-觉醒障碍',
     subtypes: [
@@ -2589,6 +2667,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Sleepwalking Disorder / Somnambulism',
     category: 'sleep',
     categoryName: '睡眠-觉醒障碍',
+    icdDiagnosisName: '睡行症（梦游障碍）',
     icd11: '7B00',
     dsm5: '睡眠-觉醒障碍（非快速眼动睡眠异态）',
     coreSymptoms: [
@@ -2618,6 +2697,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Sleep Terrors / Night Terrors',
     category: 'sleep',
     categoryName: '睡眠-觉醒障碍',
+    icdDiagnosisName: '睡惊症（夜惊障碍）',
     icd11: '7B00',
     dsm5: '睡眠-觉醒障碍（非快速眼动睡眠异态）',
     coreSymptoms: [
@@ -2647,7 +2727,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Nightmare Disorder',
     category: 'sleep',
     categoryName: '睡眠-觉醒障碍',
-    icd11: '7B02',
+    icdDiagnosisName: '梦魇障碍',
+    icd11: '7A32',
     dsm5: '睡眠-觉醒障碍（快速眼动睡眠异态）',
     coreSymptoms: [
       '反复出现的、令人极度不安的噩梦',
@@ -2676,7 +2757,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'REM Sleep Behavior Disorder',
     category: 'sleep',
     categoryName: '睡眠-觉醒障碍',
-    icd11: '7B01',
+    icdDiagnosisName: '快速眼动睡眠行为障碍',
+    icd11: '7A33',
     dsm5: '睡眠-觉醒障碍（快速眼动睡眠异态）',
     coreSymptoms: [
       '在快速眼动（REM）睡眠期出现与梦境内容相关的发声或动作',
@@ -2705,6 +2787,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Restless Legs Syndrome',
     category: 'sleep',
     categoryName: '睡眠-觉醒障碍',
+    icdDiagnosisName: '不宁腿综合征',
     icd11: '7A80',
     dsm5: '睡眠-觉醒障碍',
     coreSymptoms: [
@@ -2736,7 +2819,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Delayed Ejaculation',
     category: 'sexual-dysfunction',
     categoryName: '性功能失调',
-    icd11: 'GA02',
+    icdDiagnosisName: '延迟射精',
+    icd11: 'GA01',
     dsm5: '性功能失调',
     coreSymptoms: [
       '在性活动中需要很长时间才能射精',
@@ -2766,6 +2850,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['阳痿', 'ED', '勃起功能障碍'],
     category: 'sexual-dysfunction',
     categoryName: '性功能失调',
+    icdDiagnosisName: '勃起功能障碍',
     icd11: 'GA00',
     dsm5: '性功能失调',
     subtypes: ['终身型', '获得型', '广泛型', '情境型'],
@@ -2796,7 +2881,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Female Orgasmic Disorder',
     category: 'sexual-dysfunction',
     categoryName: '性功能失调',
-    icd11: 'GA01',
+    icdDiagnosisName: '女性性高潮障碍',
+    icd11: 'GA02',
     dsm5: '性功能失调',
     subtypes: ['终身型', '获得型', '广泛型', '情境型'],
     coreSymptoms: [
@@ -2826,7 +2912,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Female Sexual Interest/Arousal Disorder',
     category: 'sexual-dysfunction',
     categoryName: '性功能失调',
-    icd11: 'GA01',
+    icdDiagnosisName: '女性性兴趣/唤起障碍',
+    icd11: 'GA03',
     dsm5: '性功能失调',
     coreSymptoms: [
       '性兴趣/性欲明显降低或缺乏',
@@ -2855,7 +2942,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Genito-Pelvic Pain/Penetration Disorder',
     category: 'sexual-dysfunction',
     categoryName: '性功能失调',
-    icd11: 'GC40',
+    icdDiagnosisName: '生殖器-盆腔痛/插入障碍',
+    icd11: 'GA04',
     dsm5: '性功能失调',
     coreSymptoms: [
       '性交或尝试插入时明显的疼痛',
@@ -2884,6 +2972,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Male Hypoactive Sexual Desire Disorder',
     category: 'sexual-dysfunction',
     categoryName: '性功能失调',
+    icdDiagnosisName: '男性性欲减退障碍',
     icd11: 'GA02',
     dsm5: '性功能失调',
     subtypes: ['终身型', '获得型', '广泛型', '情境型'],
@@ -2915,6 +3004,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['射精过早', 'PE'],
     category: 'sexual-dysfunction',
     categoryName: '性功能失调',
+    icdDiagnosisName: '早泄',
     icd11: 'GA02',
     dsm5: '性功能失调',
     subtypes: ['终身型', '获得型', '广泛型', '情境型'],
@@ -2945,6 +3035,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Substance/Medication-Induced Sexual Dysfunction',
     category: 'sexual-dysfunction',
     categoryName: '性功能失调',
+    icdDiagnosisName: '物质所致性功能失调',
     icd11: 'GA03',
     dsm5: '性功能失调',
     coreSymptoms: [
@@ -2977,6 +3068,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['儿童性身份障碍', '儿童易性症'],
     category: 'gender-dysphoria',
     categoryName: '性别烦躁',
+    icdDiagnosisName: '儿童性别烦躁',
     icd11: '6A7Z',
     dsm5: '性别烦躁',
     coreSymptoms: [
@@ -3007,6 +3099,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['易性症', '性身份障碍', '易性癖', '性别认同障碍'],
     category: 'gender-dysphoria',
     categoryName: '性别烦躁',
+    icdDiagnosisName: '青少年和成人性别烦躁',
     icd11: '6A7Z',
     dsm5: '性别烦躁',
     subtypes: ['男跨女(MTF)', '女跨男(FTM)', '非二元'],
@@ -3040,6 +3133,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['品行问题', '逆反', '对抗违拗症', 'ODD'],
     category: 'disruptive-conduct',
     categoryName: '破坏性、冲动控制和品行障碍',
+    icdDiagnosisName: '对立违抗障碍',
     icd11: '6C90',
     dsm5: '破坏性、冲动控制和品行障碍',
     subtypes: ['轻度', '中度', '重度'],
@@ -3070,7 +3164,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Intermittent Explosive Disorder',
     category: 'disruptive-conduct',
     categoryName: '破坏性、冲动控制和品行障碍',
-    icd11: '6C72',
+    icdDiagnosisName: '间歇性暴怒障碍',
+    icd11: '6C91',
     dsm5: '破坏性、冲动控制和品行障碍',
     coreSymptoms: [
       '反复出现的、冲动的、攻击性的爆发',
@@ -3100,6 +3195,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['品行问题', '反社会行为', '少年品行问题'],
     category: 'disruptive-conduct',
     categoryName: '破坏性、冲动控制和品行障碍',
+    icdDiagnosisName: '品行障碍',
     icd11: '6C91',
     dsm5: '破坏性、冲动控制和品行障碍',
     subtypes: ['儿童期起病型', '青少年期起病型', '未特定起病型', '伴有限定的亲社会情绪的缺失'],
@@ -3130,6 +3226,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Antisocial Personality Disorder',
     category: 'disruptive-conduct',
     categoryName: '破坏性、冲动控制和品行障碍',
+    icdDiagnosisName: '反社会性人格障碍',
     icd11: '6D10.0',
     dsm5: '人格障碍（B簇）',
     coreSymptoms: [
@@ -3159,7 +3256,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Pyromania',
     category: 'disruptive-conduct',
     categoryName: '破坏性、冲动控制和品行障碍',
-    icd11: '6C70',
+    icdDiagnosisName: '纵火狂',
+    icd11: '6C93',
     dsm5: '破坏性、冲动控制和品行障碍',
     coreSymptoms: [
       '反复的、有目的的纵火行为',
@@ -3188,6 +3286,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Kleptomania',
     category: 'disruptive-conduct',
     categoryName: '破坏性、冲动控制和品行障碍',
+    icdDiagnosisName: '偷窃狂（病理性偷窃）',
     icd11: '6C71',
     dsm5: '破坏性、冲动控制和品行障碍',
     coreSymptoms: [
@@ -3220,6 +3319,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['酒精依赖', '酒精成瘾', '酒依赖', '酗酒'],
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '酒精使用障碍',
     icd11: '6C40',
     dsm5: '物质相关及成瘾障碍',
     subtypes: ['轻度', '中度', '重度'],
@@ -3250,7 +3350,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Caffeine Use Disorder',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
-    icd11: '6C44',
+    icdDiagnosisName: '咖啡因使用障碍',
+    icd11: '6C48',
     dsm5: '物质相关及成瘾障碍',
     coreSymptoms: [
       '持续使用咖啡因尽管有不良生理或心理影响',
@@ -3279,6 +3380,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Cannabis Use Disorder',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '大麻使用障碍',
     icd11: '6C41',
     dsm5: '物质相关及成瘾障碍',
     subtypes: ['轻度', '中度', '重度'],
@@ -3309,6 +3411,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Hallucinogen-Related Disorders',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '致幻剂相关障碍',
     subtypes: ['经典致幻剂（LSD、裸盖菇素、DMT等）', '分离性致幻剂（氯胺酮、PCP等）'],
     coreSymptoms: [
       '使用致幻剂后出现感知觉改变、幻觉、思维和情绪变化',
@@ -3337,6 +3440,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Inhalant Use Disorder',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '吸入剂使用障碍',
     icd11: '6C45',
     dsm5: '物质相关及成瘾障碍',
     subtypes: ['溶剂类', '气溶胶类', '气体类', '亚硝酸盐类（催情剂）'],
@@ -3367,6 +3471,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Opioid Use Disorder',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '阿片类物质使用障碍',
     icd11: '6C43',
     dsm5: '物质相关及成瘾障碍',
     subtypes: ['轻度', '中度', '重度'],
@@ -3397,6 +3502,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Sedative, Hypnotic, or Anxiolytic Use Disorder',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '镇静催眠药或抗焦虑药使用障碍',
     icd11: '6C42',
     dsm5: '物质相关及成瘾障碍',
     subtypes: ['苯二氮䓬类', '非苯二氮䓬类催眠药', '巴比妥类', '其他镇静催眠药'],
@@ -3427,6 +3533,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Stimulant Use Disorder',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '兴奋剂使用障碍',
     icd11: '6C46',
     dsm5: '物质相关及成瘾障碍',
     subtypes: ['苯丙胺类兴奋剂', '可卡因', '其他兴奋剂'],
@@ -3457,6 +3564,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Tobacco Use Disorder',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '烟草使用障碍',
     icd11: '6C47',
     dsm5: '物质相关及成瘾障碍',
     subtypes: ['吸烟', '嚼烟', '其他烟草使用', '轻度', '中度', '重度'],
@@ -3487,6 +3595,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Gambling Disorder',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '赌博障碍',
     icd11: '6C50',
     dsm5: '物质相关及成瘾障碍',
     subtypes: ['阵发性', '持续性', '轻度', '中度', '重度'],
@@ -3520,6 +3629,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['急性脑综合征', '意识模糊状态'],
     category: 'neurocognitive',
     categoryName: '神经认知障碍',
+    icdDiagnosisName: '谵妄',
     icd11: '6D70',
     dsm5: '神经认知障碍',
     subtypes: ['活动过度型', '活动不足型', '混合型'],
@@ -3554,6 +3664,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['痴呆', '老年痴呆', '老年期痴呆'],
     category: 'neurocognitive',
     categoryName: '神经认知障碍',
+    icdDiagnosisName: '重度神经认知障碍（痴呆）',
     icd11: '6D80',
     dsm5: '神经认知障碍',
     subtypes: [
@@ -3590,7 +3701,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Mild Neurocognitive Disorder',
     category: 'neurocognitive',
     categoryName: '神经认知障碍',
-    icd11: '6D72',
+    icdDiagnosisName: '轻度神经认知障碍',
+    icd11: '6D81',
     dsm5: '神经认知障碍',
     subtypes: [
       '阿尔茨海默病型', '血管性', '路易体病型', '额颞叶型',
@@ -3626,6 +3738,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Paranoid Personality Disorder',
     category: 'personality',
     categoryName: '人格障碍',
+    icdDiagnosisName: '偏执型人格障碍',
     icd11: '6D10.0',
     dsm5: '人格障碍（A簇）',
     coreSymptoms: [
@@ -3655,6 +3768,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Schizoid Personality Disorder',
     category: 'personality',
     categoryName: '人格障碍',
+    icdDiagnosisName: '分裂样人格障碍',
     icd11: '6D10.1',
     dsm5: '人格障碍（A簇）',
     coreSymptoms: [
@@ -3684,7 +3798,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Borderline Personality Disorder',
     category: 'personality',
     categoryName: '人格障碍',
-    icd11: '6D11.3',
+    icdDiagnosisName: '边缘型人格障碍',
+    icd11: '6D11',
     dsm5: '人格障碍（B簇）',
     subtypes: ['冲动型', '依赖型'],
     coreSymptoms: [
@@ -3716,7 +3831,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Histrionic Personality Disorder',
     category: 'personality',
     categoryName: '人格障碍',
-    icd11: '6D11.2',
+    icdDiagnosisName: '表演型人格障碍',
+    icd11: '6D10.3',
     dsm5: '人格障碍（B簇）',
     coreSymptoms: [
       '过度的情绪化和寻求关注的行为模式',
@@ -3745,7 +3861,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Narcissistic Personality Disorder',
     category: 'personality',
     categoryName: '人格障碍',
-    icd11: '6D11.4',
+    icdDiagnosisName: '自恋型人格障碍',
+    icd11: '6D10.4',
     dsm5: '人格障碍（B簇）',
     subtypes: ['浮夸型', '脆弱型'],
     coreSymptoms: [
@@ -3775,7 +3892,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Avoidant Personality Disorder',
     category: 'personality',
     categoryName: '人格障碍',
-    icd11: '6D12.0',
+    icdDiagnosisName: '回避型人格障碍',
+    icd11: '6D10.5',
     dsm5: '人格障碍（C簇）',
     coreSymptoms: [
       '因为害怕批评、否定或排斥而回避涉及人际接触的职业活动',
@@ -3804,7 +3922,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Dependent Personality Disorder',
     category: 'personality',
     categoryName: '人格障碍',
-    icd11: '6D12.1',
+    icdDiagnosisName: '依赖型人格障碍',
+    icd11: '6D10.6',
     dsm5: '人格障碍（C簇）',
     coreSymptoms: [
       '因为害怕失去支持或赞同而难以自己做日常决定',
@@ -3833,7 +3952,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Obsessive-Compulsive Personality Disorder',
     category: 'personality',
     categoryName: '人格障碍',
-    icd11: '6D12.2',
+    icdDiagnosisName: '强迫型人格障碍',
+    icd11: '6D10.7',
     dsm5: '人格障碍（C簇）',
     coreSymptoms: [
       '沉迷于秩序、完美主义和控制，缺乏灵活性',
@@ -3862,6 +3982,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Personality Change Due to Another Medical Condition',
     category: 'personality',
     categoryName: '人格障碍',
+    icdDiagnosisName: '躯体疾病所致人格改变',
     icd11: '6D13',
     dsm5: '人格障碍',
     subtypes: ['不稳定型', '脱抑制型', '攻击型', '淡漠型', '偏执型', '其他型', '混合型'],
@@ -3892,7 +4013,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Other Specified Personality Disorder',
     category: 'personality',
     categoryName: '人格障碍',
-    icd11: '6D1Z',
+    icdDiagnosisName: '其他特定的人格障碍',
+    icd11: '6D10.8',
     dsm5: '人格障碍',
     subtypes: ['混合人格特征', '自恋型+边缘型', '强迫型+回避型', '其他组合'],
     coreSymptoms: [
@@ -3924,6 +4046,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Voyeuristic Disorder',
     category: 'paraphilic',
     categoryName: '性欲倒错障碍',
+    icdDiagnosisName: '窥阴症',
     icd11: '6D50',
     dsm5: '性欲倒错障碍',
     coreSymptoms: [
@@ -3953,6 +4076,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Exhibitionistic Disorder',
     category: 'paraphilic',
     categoryName: '性欲倒错障碍',
+    icdDiagnosisName: '露阴症',
     icd11: '6D51',
     dsm5: '性欲倒错障碍',
     subtypes: ['对不知情的成人露阴', '对儿童露阴', '两者均有'],
@@ -3983,6 +4107,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Frotteuristic Disorder',
     category: 'paraphilic',
     categoryName: '性欲倒错障碍',
+    icdDiagnosisName: '摩擦症',
     icd11: '6D52',
     dsm5: '性欲倒错障碍',
     coreSymptoms: [
@@ -4012,7 +4137,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Sexual Masochism Disorder',
     category: 'paraphilic',
     categoryName: '性欲倒错障碍',
-    icd11: '6D53',
+    icdDiagnosisName: '性受虐障碍',
+    icd11: '6D33',
     dsm5: '性欲倒错障碍',
     subtypes: ['伴窒息性性欲倒错', '伴疼痛', '伴羞辱', '其他'],
     coreSymptoms: [
@@ -4042,7 +4168,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Sexual Sadism Disorder',
     category: 'paraphilic',
     categoryName: '性欲倒错障碍',
-    icd11: '6D54',
+    icdDiagnosisName: '性施虐障碍',
+    icd11: '6D34',
     dsm5: '性欲倒错障碍',
     coreSymptoms: [
       '通过给他人造成痛苦或羞辱来获得性兴奋',
@@ -4071,7 +4198,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Pedophilic Disorder',
     category: 'paraphilic',
     categoryName: '性欲倒错障碍',
-    icd11: '6D55',
+    icdDiagnosisName: '恋童障碍',
+    icd11: '6D35',
     dsm5: '性欲倒错障碍',
     subtypes: ['仅对男童感兴趣', '仅对女童感兴趣', '对男女童均感兴趣'],
     coreSymptoms: [
@@ -4101,6 +4229,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Fetishistic Disorder',
     category: 'paraphilic',
     categoryName: '性欲倒错障碍',
+    icdDiagnosisName: '恋物症',
     icd11: '6D57',
     dsm5: '性欲倒错障碍',
     subtypes: ['身体部位恋物', '无生命物体恋物', '其他'],
@@ -4131,6 +4260,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Transvestic Disorder',
     category: 'paraphilic',
     categoryName: '性欲倒错障碍',
+    icdDiagnosisName: '异装症',
     icd11: '6D58',
     dsm5: '性欲倒错障碍',
     subtypes: ['伴恋物', '不伴恋物'],
@@ -4163,7 +4293,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Other Specified Mental Disorder',
     category: 'other',
     categoryName: '其他精神障碍',
-    icd11: '6E8Z',
+    icdDiagnosisName: '其他特定的精神障碍',
+    icd11: '6E88',
     dsm5: '其他精神障碍',
     coreSymptoms: [
       '存在精神障碍的症状，造成显著的痛苦或功能损害',
@@ -4192,7 +4323,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Unspecified Mental Disorder',
     category: 'other',
     categoryName: '其他精神障碍',
-    icd11: '6E8Z',
+    icdDiagnosisName: '未特定的精神障碍',
+    icd11: '6E89',
     dsm5: '其他精神障碍',
     coreSymptoms: [
       '存在精神障碍的症状，造成显著的痛苦或功能损害',
@@ -4223,6 +4355,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Neuroleptic-Induced Parkinsonism',
     category: 'medication-induced',
     categoryName: '药物所致的运动障碍及其他不良反应',
+    icdDiagnosisName: '抗精神病药所致帕金森综合征',
     icd11: '8E44',
     dsm5: '药物所致的运动障碍及其他不良反应',
     coreSymptoms: [
@@ -4254,7 +4387,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Drug-Induced Acute Dystonia',
     category: 'medication-induced',
     categoryName: '药物所致的运动障碍及其他不良反应',
-    icd11: '8E42',
+    icdDiagnosisName: '药物所致急性肌张力障碍',
+    icd11: '8E41',
     dsm5: '药物所致的运动障碍及其他不良反应',
     coreSymptoms: [
       '用药后突然出现的肌肉持续收缩或痉挛',
@@ -4285,6 +4419,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Drug-Induced Akathisia',
     category: 'medication-induced',
     categoryName: '药物所致的运动障碍及其他不良反应',
+    icdDiagnosisName: '药物所致静坐不能',
     icd11: '8E43',
     dsm5: '药物所致的运动障碍及其他不良反应',
     coreSymptoms: [
@@ -4316,6 +4451,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Tardive Dyskinesia',
     category: 'medication-induced',
     categoryName: '药物所致的运动障碍及其他不良反应',
+    icdDiagnosisName: '迟发性运动障碍',
     icd11: '8E45',
     dsm5: '药物所致的运动障碍及其他不良反应',
     subtypes: ['轻度', '中度', '重度', '可逆', '不可逆'],
@@ -4348,6 +4484,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Drug-Induced Postural Tremor',
     category: 'medication-induced',
     categoryName: '药物所致的运动障碍及其他不良反应',
+    icdDiagnosisName: '药物所致体位性震颤',
     icd11: '8E47',
     dsm5: '药物所致的运动障碍及其他不良反应',
     coreSymptoms: [
@@ -4379,6 +4516,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Antidepressant Discontinuation Syndrome',
     category: 'medication-induced',
     categoryName: '药物所致的运动障碍及其他不良反应',
+    icdDiagnosisName: '抗抑郁药停药综合征',
     icd11: '8E49',
     dsm5: '药物所致的运动障碍及其他不良反应',
     coreSymptoms: [
@@ -4412,6 +4550,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Panic Attack Specifier',
     category: 'anxiety',
     categoryName: '焦虑障碍',
+    icdDiagnosisName: '惊恐发作',
     icd11: '',
     dsm5: '焦虑障碍-标注符',
     coreSymptoms: [
@@ -4443,7 +4582,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Mixed Anxiety and Depressive Disorder',
     category: 'anxiety',
     categoryName: '焦虑障碍',
-    icd11: '6A70',
+    icdDiagnosisName: '混合性焦虑抑郁障碍',
+    icd11: '6B07',
     dsm5: '其他特定的焦虑障碍',
     coreSymptoms: [
       '同时存在焦虑和抑郁症状，但单独均不足以达到相应障碍的诊断标准',
@@ -4472,6 +4612,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Test Anxiety',
     category: 'anxiety',
     categoryName: '焦虑障碍',
+    icdDiagnosisName: '考试焦虑',
     icd11: '',
     dsm5: '社交焦虑谱系-特定情境',
     coreSymptoms: [
@@ -4501,6 +4642,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Social Anxiety Disorder, Performance Only',
     category: 'anxiety',
     categoryName: '焦虑障碍',
+    icdDiagnosisName: '社交焦虑障碍，仅表演型',
     icd11: '6B04',
     dsm5: '焦虑障碍-社交焦虑障碍（仅表演型）',
     coreSymptoms: [
@@ -4533,6 +4675,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['产后抑郁', '妊娠期抑郁', '围产期抑郁', '产前抑郁'],
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '围产期抑郁发作',
     icd11: '6A70',
     dsm5: '抑郁障碍-围产期起病标注',
     coreSymptoms: [
@@ -4563,7 +4706,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Postpartum Psychosis',
     category: 'depressive',
     categoryName: '抑郁障碍',
-    icd11: '6A21',
+    icdDiagnosisName: '产后精神病',
+    icd11: '6A20',
     dsm5: '抑郁障碍/双相障碍-围产期伴精神病性特征',
     coreSymptoms: [
       '产后数天至数周内急性起病，症状发展迅速',
@@ -4594,6 +4738,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     aliases: ['更年期综合征', '更年期抑郁', '围绝经期情绪障碍', '绝经期情绪障碍'],
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '围绝经期情绪障碍',
     icd11: '',
     dsm5: '抑郁障碍-躯体状况所致',
     coreSymptoms: [
@@ -4624,6 +4769,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Major Depressive Disorder with Psychotic Features',
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '重性抑郁发作，伴精神病性症状',
     icd11: '6A21',
     dsm5: '抑郁障碍-伴精神病性特征标注',
     coreSymptoms: [
@@ -4654,6 +4800,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Depressive Disorder with Mixed Features',
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '抑郁发作，伴混合特征',
     icd11: '6A80',
     dsm5: '抑郁障碍-伴混合特征标注',
     coreSymptoms: [
@@ -4686,6 +4833,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Mixed Episode / Mood Disorder with Mixed Features',
     category: 'bipolar',
     categoryName: '双相及相关障碍',
+    icdDiagnosisName: '双相情感障碍，混合发作',
     icd11: '6A80',
     dsm5: '双相障碍-伴混合特征标注',
     coreSymptoms: [
@@ -4714,10 +4862,11 @@ export const diseases: Record<string, DiseaseInfo> = {
   // ============ 创伤及应激相关障碍（新增） ============
   'adjustment-disorder-with-depression': {
     key: 'adjustment-disorder-with-depression',
-    name: '适应障碍伴抑郁情绪',
+    name: '适应障碍（伴抑郁心境）',
     englishName: 'Adjustment Disorder with Depressed Mood',
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
+    icdDiagnosisName: '适应障碍，伴抑郁心境',
     icd11: '6B43',
     dsm5: '创伤及应激相关障碍-适应障碍',
     subtypes: ['急性（<6个月）', '持续性（≥6个月）'],
@@ -4745,10 +4894,11 @@ export const diseases: Record<string, DiseaseInfo> = {
   },
   'adjustment-disorder-with-anxiety': {
     key: 'adjustment-disorder-with-anxiety',
-    name: '适应障碍伴焦虑',
+    name: '适应障碍（伴焦虑）',
     englishName: 'Adjustment Disorder with Anxiety',
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
+    icdDiagnosisName: '适应障碍，伴焦虑',
     icd11: '6B43',
     dsm5: '创伤及应激相关障碍-适应障碍',
     subtypes: ['急性（<6个月）', '持续性（≥6个月）'],
@@ -4780,6 +4930,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Adjustment Disorder with Mixed Disturbance of Emotions and Conduct',
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
+    icdDiagnosisName: '适应障碍，伴混合情绪和行为紊乱',
     icd11: '6B43',
     dsm5: '创伤及应激相关障碍-适应障碍',
     subtypes: ['急性（<6个月）', '持续性（≥6个月）'],
@@ -4813,7 +4964,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Post-Concussion Syndrome',
     category: 'neurocognitive',
     categoryName: '神经认知障碍',
-    icd11: '8A40',
+    icdDiagnosisName: '脑震荡后综合征',
+    icd11: '6D80',
     dsm5: '神经认知障碍-轻度/主要神经认知障碍',
     coreSymptoms: [
       '头部外伤后持续存在的一组症状，超过正常恢复时间',
@@ -4843,6 +4995,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Chronic Fatigue Syndrome (ME/CFS)',
     category: 'neurocognitive',
     categoryName: '神经认知障碍',
+    icdDiagnosisName: '慢性疲劳综合征',
     icd11: '8E49',
     dsm5: '躯体症状障碍/其他神经认知障碍',
     coreSymptoms: [
@@ -4875,6 +5028,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Functional Neurological Disorder (Conversion Disorder)',
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
+    icdDiagnosisName: '转换障碍（功能性神经症状障碍）',
     icd11: '6B60',
     dsm5: '躯体症状及相关障碍-转换障碍（功能性神经症状障碍）',
     subtypes: ['以运动症状为主', '以感觉症状为主', '以癫痫样发作为主', '混合型'],
@@ -4906,6 +5060,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Body-Focused Repetitive Behavior Disorder',
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
+    icdDiagnosisName: '躯体专注（重复行为）障碍',
     icd11: '',
     dsm5: '强迫及相关障碍-其他特定的强迫及相关障碍',
     subtypes: ['拔毛癖', '抠皮症', '咬甲癖', '咬唇/咬颊', '其他'],
@@ -4939,6 +5094,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Severe Substance Withdrawal Syndrome',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '严重物质戒断综合征',
     icd11: '6C40',
     dsm5: '物质相关及成瘾障碍-物质戒断',
     subtypes: ['酒精戒断', '苯二氮䓬戒断', '阿片类戒断', '兴奋剂戒断', '镇静催眠药戒断'],
@@ -4972,6 +5128,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Suicidal Behavior Disorder',
     category: 'clinical-issues',
     categoryName: '临床可能关注的其他问题',
+    icdDiagnosisName: '自杀行为障碍',
     icd11: '6B05',
     dsm5: '临床可能关注的其他问题',
     coreSymptoms: [
@@ -5002,6 +5159,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Non-Suicidal Self-Injury (NSSI)',
     category: 'clinical-issues',
     categoryName: '临床可能关注的其他问题',
+    icdDiagnosisName: '非自杀性自伤行为',
     icd11: '6B06',
     dsm5: '临床可能关注的其他问题',
     subtypes: ['切割', '烧灼', '抓伤', '撞击', '干扰伤口愈合', '其他'],
@@ -5035,6 +5193,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Anxious Distress Specifier',
     category: 'bipolar',
     categoryName: '双相及相关障碍',
+    icdDiagnosisName: '伴焦虑痛苦标注',
     dsm5: '标注符',
     subtypes: ['轻度', '中度', '重度'],
     coreSymptoms: [
@@ -5064,6 +5223,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Mixed Features Specifier',
     category: 'bipolar',
     categoryName: '双相及相关障碍',
+    icdDiagnosisName: '伴混合特征标注',
     dsm5: '标注符',
     coreSymptoms: [
       '抑郁发作背景下出现躁狂/轻躁狂症状，或反之',
@@ -5093,6 +5253,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Seasonal Pattern Specifier',
     category: 'bipolar',
     categoryName: '双相及相关障碍',
+    icdDiagnosisName: '季节性模式标注',
     dsm5: '标注符',
     coreSymptoms: [
       '情绪发作与特定季节存在规律性关联',
@@ -5121,7 +5282,8 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Rapid Cycling Specifier',
     category: 'bipolar',
     categoryName: '双相及相关障碍',
-    dsm5: '标注符',
+    icdDiagnosisName: '双相情感障碍，快速循环发作',
+    icd11: '6A60',
     coreSymptoms: [
       '12个月内至少发生4次符合诊断的心境发作',
       '发作类型可以是躁狂、轻躁狂或重性抑郁发作',
@@ -5152,6 +5314,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Melancholic Features Specifier',
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '伴忧郁特征标注',
     dsm5: '标注符',
     coreSymptoms: [
       '对几乎所有活动丧失兴趣和乐趣',
@@ -5180,6 +5343,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Atypical Features Specifier',
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '伴非典型特征标注',
     dsm5: '标注符',
     coreSymptoms: [
       '情绪反应性：遇到正性事件时情绪能暂时好起来',
@@ -5208,6 +5372,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'With Psychotic Features Specifier',
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '伴精神病性症状标注',
     dsm5: '标注符',
     subtypes: ['心境协调性精神病性症状', '心境不协调性精神病性症状'],
     coreSymptoms: [
@@ -5237,6 +5402,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'With Peripartum Onset Specifier',
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '围产期起病标注',
     dsm5: '标注符',
     coreSymptoms: [
       '症状起病于妊娠期间或产后4周内',
@@ -5266,6 +5432,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Subsyndromal Depression / Minor Depressive Disorder',
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '亚综合征性抑郁',
     dsm5: '其他特定的抑郁障碍',
     coreSymptoms: [
       '存在抑郁症状但未达到重性抑郁发作的全部诊断标准',
@@ -5294,6 +5461,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Postpartum Blues / Baby Blues',
     category: 'depressive',
     categoryName: '抑郁障碍',
+    icdDiagnosisName: '产后情绪低落（产后Blues）',
     coreSymptoms: [
       '通常在产后第3-5天出现',
       '情绪波动明显，时而开心时而哭泣',
@@ -5323,6 +5491,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'With Catatonic Features Specifier',
     category: 'psychotic',
     categoryName: '精神分裂症谱系及其他精神病性障碍',
+    icdDiagnosisName: '紧张症标注',
     dsm5: '标注符',
     coreSymptoms: [
       '不动/僵住：保持固定姿势，对刺激无反应',
@@ -5353,6 +5522,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Subsyndromal Anxiety',
     category: 'anxiety',
     categoryName: '焦虑障碍',
+    icdDiagnosisName: '亚综合征性焦虑',
     coreSymptoms: [
       '存在焦虑症状但未达到焦虑障碍的全部诊断标准',
       '过度担忧和紧张不安，但程度较轻',
@@ -5382,6 +5552,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Acute Stress Reaction',
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
+    icdDiagnosisName: '急性应激反应',
     icd11: 'QE84',
     coreSymptoms: [
       '遭遇极度应激事件后数分钟至数小时内迅速出现',
@@ -5410,6 +5581,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Bereavement Reaction',
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
+    icdDiagnosisName: '居丧反应',
     coreSymptoms: [
       '对失去亲人的正常悲伤反应',
       '渴望与思念逝者，反复想与逝者有关的事',
@@ -5439,6 +5611,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Chronic Pain Disorder',
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
+    icdDiagnosisName: '慢性疼痛障碍',
     subtypes: ['伴心理因素', '伴心理因素和躯体因素'],
     coreSymptoms: [
       '持续或反复的疼痛超过3-6个月',
@@ -5468,6 +5641,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Psychogenic Pain',
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
+    icdDiagnosisName: '心因性疼痛',
     coreSymptoms: [
       '疼痛没有明确的器质性病变基础',
       '疼痛部位不固定，描述特殊或不符合神经分布',
@@ -5495,6 +5669,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Somatization Symptoms',
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
+    icdDiagnosisName: '躯体化症状',
     coreSymptoms: [
       '多种、反复、经常变化的躯体不适症状',
       '涉及多个器官系统：胃肠、疼痛、神经、心肺、皮肤等',
@@ -5522,6 +5697,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Medically Unexplained Symptoms',
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
+    icdDiagnosisName: '医学无法解释症状',
     coreSymptoms: [
       '存在持续的躯体症状，引起患者关注和痛苦',
       '医学检查未能发现明确的器质性病因',
@@ -5549,6 +5725,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Functional Somatic Syndromes',
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
+    icdDiagnosisName: '功能性躯体综合征',
     subtypes: ['肠易激综合征', '纤维肌痛', '慢性疲劳综合征', '间质性膀胱炎', '颞下颌关节紊乱', '功能性胸痛'],
     coreSymptoms: [
       '一组以功能异常为特征的躯体症状群',
@@ -5579,6 +5756,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Substance Intoxication',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '急性物质中毒',
     subtypes: ['酒精中毒', '大麻中毒', '兴奋剂中毒', '镇静催眠药中毒', '阿片类中毒', '致幻剂中毒'],
     coreSymptoms: [
       '由于摄入某种精神活性物质导致的可逆性特定综合征',
@@ -5608,6 +5786,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Substance Withdrawal State',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '物质戒断状态',
     subtypes: ['酒精戒断', '阿片类戒断', '苯二氮䓬戒断', '尼古丁戒断', '兴奋剂戒断', '大麻戒断'],
     coreSymptoms: [
       '停止或减少长期使用的物质后出现',
@@ -5637,6 +5816,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Tolerance and Sensitization',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '耐受与敏感化',
     coreSymptoms: [
       '耐受：需要越来越大的剂量才能达到相同效果',
       '耐受：相同剂量产生的效果比以前减弱',
@@ -5665,6 +5845,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Substance/Medication-Induced Anxiety Disorder',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '物质/药物所致焦虑障碍',
     icd11: '6B06',
     coreSymptoms: [
       '焦虑症状由物质使用或戒断直接引起',
@@ -5693,6 +5874,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Substance/Medication-Induced Depressive Disorder',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '物质/药物所致抑郁障碍',
     coreSymptoms: [
       '抑郁情绪或兴趣丧失由物质使用直接引起',
       '精力下降、疲劳感明显',
@@ -5721,6 +5903,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Substance/Medication-Induced Psychotic Disorder',
     category: 'substance',
     categoryName: '物质相关及成瘾障碍',
+    icdDiagnosisName: '物质/药物所致精神病性障碍',
     coreSymptoms: [
       '幻觉和/或妄想由物质使用直接引起',
       '自知力可能受损，对症状缺乏认识',
@@ -5750,6 +5933,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Suicidal Ideation',
     category: 'clinical-issues',
     categoryName: '临床可能关注的其他问题',
+    icdDiagnosisName: '自杀意念',
     subtypes: ['被动自杀意念', '主动自杀意念'],
     coreSymptoms: [
       '反复想到死亡，思考与死亡相关的问题',
@@ -5779,6 +5963,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Burnout Syndrome',
     category: 'clinical-issues',
     categoryName: '临床可能关注的其他问题',
+    icdDiagnosisName: '职业倦怠',
     icd11: 'QD85',
     coreSymptoms: [
       '情绪耗竭感：精力耗尽、疲惫不堪',
@@ -5808,6 +5993,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Holiday Anxiety',
     category: 'clinical-issues',
     categoryName: '临床可能关注的其他问题',
+    icdDiagnosisName: '假期焦虑',
     coreSymptoms: [
       '假期前后出现的焦虑情绪',
       '对假期安排的过度担忧和纠结',
@@ -5835,6 +6021,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Alexithymia',
     category: 'clinical-issues',
     categoryName: '临床可能关注的其他问题',
+    icdDiagnosisName: '述情障碍',
     coreSymptoms: [
       '难以识别和描述自己的情绪感受',
       '难以区分情绪和躯体感觉',
@@ -5862,6 +6049,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Psychological Resilience',
     category: 'clinical-issues',
     categoryName: '临床可能关注的其他问题',
+    icdDiagnosisName: '心理弹性',
     coreSymptoms: [
       '面对逆境和压力时的适应能力',
       '从挫折中恢复和反弹的能力',
@@ -5889,6 +6077,7 @@ export const diseases: Record<string, DiseaseInfo> = {
     englishName: 'Culture-Bound Syndromes',
     category: 'clinical-issues',
     categoryName: '临床可能关注的其他问题',
+    icdDiagnosisName: '文化相关综合征',
     subtypes: ['见人恐怖（日本）', '北极癔症（北极因纽特人）', '神经衰弱（中国）', '阿莫克/行凶狂（东南亚）', '撒蒂姆/惊恐发作（拉美）'],
     coreSymptoms: [
       '某些特定文化群体中出现的、具有文化特异性的症状群',

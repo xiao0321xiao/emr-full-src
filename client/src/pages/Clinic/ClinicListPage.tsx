@@ -4,6 +4,7 @@ import { FileText, Trash2, Plus, AlertCircle } from 'lucide-react';
 import {
   getAllRecords,
   deleteRecord,
+  getDiagnosisDisplay,
   type ClinicRecord,
 } from '@client/src/data/clinic';
 import { diseases } from '@client/src/data/encyclopedia';
@@ -31,8 +32,9 @@ const ClinicListPage = () => {
 
   const getMainDiagnosis = (record: ClinicRecord): string => {
     if (record.diagnoses.length === 0) return '未填写诊断';
-    const key = record.diagnoses[0];
-    return diseases[key]?.name || key;
+    const item = record.diagnoses[0];
+    const d = diseases[item.diseaseKey];
+    return getDiagnosisDisplay(item, d?.name);
   };
 
   return (

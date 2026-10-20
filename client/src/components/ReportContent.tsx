@@ -6,6 +6,8 @@ import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
 import { generateReportNo } from '@client/src/utils/reportExport';
+import signatureImg from '@client/src/assets/signature.png';
+import { Image } from '@client/src/components/ui/image';
 
 export interface ReportContentProps {
   scaleKey: string;
@@ -2791,10 +2793,16 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           }}
         >
           <div style={{ width: '33%', textAlign: 'left' }}>
-            心理咨询师：<span className="signature-name screen-only" style={{ fontFamily: '"cursive", "楷体", serif', fontSize: '16px' }}>乐可</span><span className="signature-line print-only" style={{ display: 'inline-block', width: '100px', borderBottom: '1px solid #333', marginLeft: '4px', verticalAlign: 'middle' }}>&nbsp;</span>
+            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '4px', borderBottom: '1px solid #333', paddingBottom: '2px', minWidth: '140px' }}>
+              <span style={{ fontSize: '13px', lineHeight: 1, marginBottom: '2px' }}>心理咨询师：</span>
+              <Image src={signatureImg} alt="签名" style={{ height: '45px', width: 'auto', display: 'block' }} />
+            </span>
           </div>
           <div style={{ width: '34%', textAlign: 'center' }}>
-            评定者：<span className="signature-name screen-only" style={{ fontFamily: '"cursive", "楷体", serif', fontSize: '16px' }}>乐可</span><span className="signature-line print-only" style={{ display: 'inline-block', width: '100px', borderBottom: '1px solid #333', marginLeft: '4px', verticalAlign: 'middle' }}>&nbsp;</span>
+            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '4px', borderBottom: '1px solid #333', paddingBottom: '2px', minWidth: '120px' }}>
+              <span style={{ fontSize: '13px', lineHeight: 1, marginBottom: '2px' }}>评定者：</span>
+              <Image src={signatureImg} alt="签名" style={{ height: '45px', width: 'auto', display: 'block' }} />
+            </span>
           </div>
           <div style={{ width: '33%', textAlign: 'right' }}>
             报告日期：{formatDate(safeCreatedAt)}
