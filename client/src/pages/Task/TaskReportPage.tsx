@@ -512,13 +512,9 @@ const TaskReportPage: React.FC = () => {
              font-size: 12pt;
              line-height: 1.6;
            }
-           /* 屏幕可见/打印可见工具类 */
-           .screen-only { display: inline !important; }
-           .print-only { display: none !important; }
-           @media print {
-             .screen-only { display: none !important; }
-             .print-only { display: inline-block !important; }
-           }
+           /* 打印态可见性工具类 */
+           .screen-only { display: none !important; }
+           .print-only { display: inline-block !important; }
            /* ===== JS物理分页：重置浏览器自动分页，让JS控制 ===== */
            .task-report-body, .task-report-body * {
              page-break-before: auto !important;
@@ -595,10 +591,11 @@ const TaskReportPage: React.FC = () => {
         .task-report-body.for-export .signature-line {
           display: inline-block !important;
         }
-        /* screen-only / print-only 屏幕态默认 */
-        .screen-only { display: inline; }
-        .print-only { display: none; }
-      `}</style>
+         /* for-export 导出图片时签名横线（打印态同样适用，已由上面 .print-only 处理） */
+       /* 屏幕态默认可见性 */
+       .screen-only { display: inline; }
+       .print-only { display: none; }
+     `}</style>
 
       {/* 报告单主体 — A4 风格 */}
       <div
@@ -762,7 +759,22 @@ const TaskReportPage: React.FC = () => {
                       Array.isArray(f.index) && f.index.length > 0
                     )
                   : [];
-                const hasFactors = factorEntries.length >= 2;
+                const computedFactorNames = Object.keys(factorScores || {}).filter(
+                  (k: string) => (factorScores[k] ?? 0) !== 0,
+                );
+                const hasFactors = factorEntries.length >= 2 || computedFactorNames.length >= 2;
+                const displayFactorEntries: Array<[string, { index?: number[]; desc?: string; norm?: number } | null]> = [];
+                const seen = new Set<string>();
+                for (const [name, f] of factorEntries) {
+                  displayFactorEntries.push([name, f as { index?: number[]; desc?: string; norm?: number }]);
+                  seen.add(name);
+                }
+                for (const name of computedFactorNames) {
+                  if (!seen.has(name)) {
+                    displayFactorEntries.push([name, scale?.factors?.[name] ?? null]);
+                    seen.add(name);
+                  }
+                }
 
                 // 计算判断标准文字
                 const levels = scale?.scoreRule.levels ?? [];
@@ -1054,9 +1066,71 @@ const TaskReportPage: React.FC = () => {
                                  </td>
                                </tr>
                              </tbody>
-                           </table>
-                        </>
-                      )}
+                            </table>
+
+                            {/* 因子/维度分表（通用量表） */}
+                            {hasFactors && (
+                              <div style={{ marginTop: '6px' }}>
+                                <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: '4px', color: '#333' }}>
+                                  各维度得分
+                                </div>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+                                  <thead>
+                                    <tr style={{ backgroundColor: '#f0f0f0' }}>
+                                      <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '28%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>维度/因子</th>
+                                      <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '18%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>得分</th>
+                                      <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '18%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>程度</th>
+                                      <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>简要说明</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {displayFactorEntries.slice(0, 12).map(([name, f]) => {
+                                      const score = factorScores[name] ?? 0;
+                                      const isScl90Avg = scale?.specialReport === 'scl90';
+                                      const norm = f?.norm;
+                                      let sevLevel = '';
+                                      let sevColor = '#28a745';
+                                      if (isScl90Avg) {
+                                        if (score >= 4) { sevLevel = '重度'; sevColor = '#dc3545'; }
+                                        else if (score >= 3) { sevLevel = '中度'; sevColor = '#fd7e14'; }
+                                        else if (score >= 2) { sevLevel = '轻度'; sevColor = '#ffc107'; }
+                                        else { sevLevel = '阴性'; }
+                                      } else if (norm && typeof norm === 'number') {
+                                        if (score >= norm * 1.5) { sevLevel = '偏高'; sevColor = '#dc3545'; }
+                                        else if (score >= norm * 1.2) { sevLevel = '略高'; sevColor = '#fd7e14'; }
+                                        else if (score <= norm * 0.7) { sevLevel = '偏低'; sevColor = '#3182ce'; }
+                                        else { sevLevel = '正常'; }
+                                      }
+                                      return (
+                                        <tr key={name}>
+                                          <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', textAlign: 'center', verticalAlign: 'middle' }}>{name}</td>
+                                          <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px', fontWeight: 600 }}>
+                                            {Number.isInteger(score) ? score : score.toFixed(2)}
+                                            {norm ? <span style={{ color: '#888', fontSize: '12px', fontWeight: 400 }}>（常模{norm}）</span> : null}
+                                          </td>
+                                          <td style={{
+                                            border: '1px solid #aaa',
+                                            padding: '5px 8px',
+                                            textAlign: 'center',
+                                            verticalAlign: 'middle',
+                                            fontSize: '13px',
+                                            fontWeight: 600,
+                                            color: sevColor,
+                                          }}>
+                                            {sevLevel || '-'}
+                                          </td>
+                                          <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '12px', color: '#555', textAlign: 'left', verticalAlign: 'middle' }}>
+                                            {f?.desc?.slice(0, 40) || '-'}
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                         </>
+                       )}
 
                        {/* 诊断描述 */}
                         {record.resultDiagnosis && (
