@@ -74,6 +74,9 @@ export class AssessmentService {
   }
 
   async findOne(id: string): Promise<GetAssessmentResponse> {
+    if (!this.isValidUuid(id)) {
+      throw new NotFoundException('测评记录不存在');
+    }
     const [row] = await this.db
       .select()
       .from(assessments)
