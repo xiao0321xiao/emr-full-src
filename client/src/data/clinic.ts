@@ -1,13 +1,13 @@
 import { logger } from '@lark-apaas/client-toolkit/logger';
 export interface PhysicalExam {
   general: string;
-  consciousness: string;
-  orientation: string;
-  perception: string;
-  thinking: string;
-  emotion: string;
-  cognition: string;
-  behavior: string;
+  consciousness: string[];
+  orientation: string[];
+  perception: string[];
+  thinking: string[];
+  emotion: string[];
+  cognition: string[];
+  behavior: string[];
   notes: string;
 }
 
@@ -55,13 +55,83 @@ export const DEPARTMENTS = [
   { key: 'child-psychiatry', name: '儿童精神科' },
 ];
 
-export const CONSCIOUSNESS_OPTIONS = ['清晰', '嗜睡', '昏睡', '昏迷', '谵妄'];
-export const ORIENTATION_OPTIONS = ['准', '不全', '丧失'];
-export const PERCEPTION_OPTIONS = ['正常', '幻听', '幻视', '其他幻觉', '感知综合障碍'];
-export const THINKING_OPTIONS = ['正常', '思维奔逸', '思维迟缓', '思维贫乏', '妄想', '强迫观念'];
-export const EMOTION_OPTIONS = ['正常', '情感高涨', '情感低落', '焦虑', '情感淡漠', '情感不稳'];
-export const COGNITION_OPTIONS = ['正常', '记忆力下降', '注意力不集中', '智能减退'];
-export const BEHAVIOR_OPTIONS = ['正常', '意志增强', '意志减退', '行为紊乱', '冲动', '木僵'];
+export const CONSCIOUSNESS_OPTIONS = ['清醒', '嗜睡', '昏睡', '昏迷', '谵妄'];
+export const ORIENTATION_OPTIONS = [
+  '完整',
+  '时间定向障碍',
+  '地点定向障碍',
+  '人物定向障碍',
+];
+export const PERCEPTION_OPTIONS = [
+  '正常',
+  '错觉',
+  '幻听',
+  '幻视',
+  '幻触',
+  '幻嗅',
+  '幻味',
+  '内脏性幻觉',
+  '感知综合障碍',
+];
+export const THINKING_OPTIONS = [
+  '正常',
+  '思维奔逸',
+  '思维迟缓',
+  '思维贫乏',
+  '思维散漫',
+  '思维破裂',
+  '关系妄想',
+  '被害妄想',
+  '夸大妄想',
+  '嫉妒妄想',
+  '钟情妄想',
+  '疑病妄想',
+  '强迫观念',
+  '思维被插入',
+  '思维被洞悉',
+  '思维中断',
+];
+export const EMOTION_OPTIONS = [
+  '正常',
+  '情感高涨',
+  '情感低落',
+  '焦虑',
+  '恐惧',
+  '易激惹',
+  '情感淡漠',
+  '情感倒错',
+  '矛盾情感',
+  '情感不稳',
+  '病理性激情',
+];
+export const COGNITION_OPTIONS = [
+  '正常',
+  '记忆增强',
+  '记忆减退',
+  '顺行性遗忘',
+  '逆行性遗忘',
+  '错构',
+  '虚构',
+  '注意增强',
+  '注意涣散',
+  '注意减退',
+  '智能损害',
+];
+export const BEHAVIOR_OPTIONS = [
+  '正常',
+  '意志增强',
+  '意志减退',
+  '意志缺乏',
+  '刻板动作',
+  '模仿动作',
+  '作态',
+  '强迫动作',
+  '冲动行为',
+  '木僵',
+  '蜡样屈曲',
+  '违拗',
+  '缄默',
+];
 
 const STORAGE_KEY = 'clinic_records';
 const PENDING_KEY = 'clinic_pending_registration';
@@ -164,13 +234,13 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
     familyHistory: '',
     physicalExam: {
       general: '',
-      consciousness: '清晰',
-      orientation: '准',
-      perception: '正常',
-      thinking: '正常',
-      emotion: '正常',
-      cognition: '正常',
-      behavior: '正常',
+      consciousness: ['清醒'],
+      orientation: ['完整'],
+      perception: ['正常'],
+      thinking: ['正常'],
+      emotion: ['正常'],
+      cognition: ['正常'],
+      behavior: ['正常'],
       notes: '',
     },
     auxiliaryExam: '',

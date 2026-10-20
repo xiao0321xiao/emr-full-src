@@ -112,6 +112,14 @@ const DiseaseDetailPage = () => {
             >
               {disease.name}
             </h1>
+            {disease.icdDiagnosisName && disease.icdDiagnosisName !== disease.name && (
+              <p
+                className="text-sm text-[#4a5568] mb-2"
+                style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+              >
+                标准诊断名：{disease.icdDiagnosisName}
+              </p>
+            )}
             <p
               className="text-base md:text-lg text-[#718096] italic mb-2"
               style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}

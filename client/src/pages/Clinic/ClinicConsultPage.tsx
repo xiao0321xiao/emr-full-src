@@ -108,7 +108,7 @@ const ClinicConsultPage = () => {
   };
 
   const updatePhysicalExam = (
-    field: keyof ClinicRecord['physicalExam'],
+    field: 'general' | 'notes',
     value: string,
   ) => {
     setRecord((prev) =>
@@ -116,6 +116,29 @@ const ClinicConsultPage = () => {
         ? { ...prev, physicalExam: { ...prev.physicalExam, [field]: value } }
         : prev,
     );
+  };
+
+  type NeuroPsychField =
+    | 'consciousness'
+    | 'orientation'
+    | 'perception'
+    | 'thinking'
+    | 'emotion'
+    | 'cognition'
+    | 'behavior';
+
+  const toggleNeuroPsychOption = (field: NeuroPsychField, opt: string) => {
+    setRecord((prev) => {
+      if (!prev) return prev;
+      const current = prev.physicalExam[field];
+      const next = current.includes(opt)
+        ? current.filter((v) => v !== opt)
+        : [...current, opt];
+      return {
+        ...prev,
+        physicalExam: { ...prev.physicalExam, [field]: next },
+      };
+    });
   };
 
   // 搜索疾病
@@ -393,10 +416,10 @@ const ClinicConsultPage = () => {
                             key={opt}
                             type="button"
                             onClick={() =>
-                              updatePhysicalExam(item.field, opt)
+                              toggleNeuroPsychOption(item.field, opt)
                             }
                             className={`px-2.5 py-1 text-xs border rounded transition-colors ${
-                              record.physicalExam[item.field] === opt
+                              record.physicalExam[item.field].includes(opt)
                                 ? 'bg-[#2b6cb0] text-white border-[#2b6cb0]'
                                 : 'bg-white text-[#4a5568] border-[#cbd5e0] hover:border-[#2b6cb0]'
                             }`}

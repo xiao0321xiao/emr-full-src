@@ -6,6 +6,8 @@ import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { getRecordById, type ClinicRecord } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import nailongLogo from '@client/src/assets/nailong-logo.png';
+import { Image } from '@client/src/components/ui/image';
 
 const ClinicRecordPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -106,8 +108,8 @@ const ClinicRecordPage = () => {
     ['认知功能', record.physicalExam.cognition],
     ['意志行为', record.physicalExam.behavior],
   ]
-    .filter(([, v]) => v)
-    .map(([k, v]) => `${k}：${v}`)
+    .filter(([, v]) => (v as string[]).length > 0)
+    .map(([k, v]) => `${k}：${(v as string[]).join('、')}`)
     .join('，');
 
   // 生命体征（体格检查第一行）
@@ -231,47 +233,13 @@ const ClinicRecordPage = () => {
                   </div>
                 </div>
 
-                {/* 右侧：二维码占位框 */}
+                {/* 右侧：奶龙logo */}
                 <div className="flex-shrink-0">
-                  <div
-                    className="border border-[#718096] p-1 bg-white"
-                    style={{ width: '72px', height: '72px' }}
-                  >
-                    {/* 简化二维码图案 - CSS grid 小方块 */}
-                    <div
-                      className="w-full h-full grid"
-                      style={{
-                        gridTemplateColumns: 'repeat(10, 1fr)',
-                        gridTemplateRows: 'repeat(10, 1fr)',
-                        gap: '1px',
-                      }}
-                    >
-                      {Array.from({ length: 100 }).map((_, i) => {
-                        const row = Math.floor(i / 10);
-                        const col = i % 10;
-                        // 三个定位角 + 随机图案
-                        const isCorner =
-                          (row < 3 && col < 3) ||
-                          (row < 3 && col > 6) ||
-                          (row > 6 && col < 3);
-                        const isCornerInner =
-                          (row === 1 && col === 1) ||
-                          (row === 1 && col === 8) ||
-                          (row === 8 && col === 1);
-                        const pseudoRandom = (row * 7 + col * 13 + row * col) % 3 === 0;
-                        const show = isCorner || pseudoRandom;
-                        const isWhite = isCornerInner;
-                        return (
-                          <div
-                            key={i}
-                            style={{
-                              backgroundColor: show && !isWhite ? '#4a5568' : 'transparent',
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
-                  </div>
+                  <Image
+                    src={nailongLogo}
+                    alt="奶龙"
+                    style={{ width: '80px', height: 'auto' }}
+                  />
                 </div>
               </div>
 
