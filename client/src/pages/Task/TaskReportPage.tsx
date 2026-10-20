@@ -351,8 +351,8 @@ const TaskReportPage: React.FC = () => {
           fragments.push({ type: 'table', el });
           return;
         }
-        const childTables = el.querySelectorAll(':scope > table');
-        if (childTables.length > 0) {
+        const hasAnyTable = el.querySelector('table') !== null;
+        if (hasAnyTable && el.children.length > 0) {
           for (let i = 0; i < el.children.length; i++) {
             walk(el.children[i] as HTMLElement);
           }
