@@ -16,6 +16,11 @@ import AdminTasksPage from './pages/Admin/AdminTasksPage';
 import AdminTaskReportPage from './pages/Admin/AdminTaskReportPage';
 import TaskPage from './pages/Task/TaskPage';
 import TaskReportPage from './pages/Task/TaskReportPage';
+import EncyclopediaPage from './pages/Encyclopedia/EncyclopediaPage';
+import DiseaseDetailPage from './pages/Encyclopedia/DiseaseDetailPage';
+import SmartSelectPage from './pages/SmartSelect/SmartSelectPage';
+import SmartAssessPage from './pages/SmartSelect/SmartAssessPage';
+import SmartReportPage from './pages/SmartSelect/SmartReportPage';
 import UserLoginPage from './pages/User/UserLoginPage';
 import ForgotPasswordPage from './pages/User/ForgotPasswordPage';
 import UserMyRecordsPage from './pages/User/UserMyRecordsPage';
@@ -45,6 +50,11 @@ const RoutesComponent = () => {
         <Route path="admin/tasks/:taskId/records/:participantKey" element={<AdminTaskReportPage />} />
         <Route path="task/:taskId" element={<TaskPage />} />
         <Route path="task/:taskId/report" element={<TaskReportPage />} />
+        <Route path="encyclopedia" element={<EncyclopediaPage />} />
+        <Route path="encyclopedia/:diseaseKey" element={<DiseaseDetailPage />} />
+        <Route path="smart-select" element={<SmartSelectPage />} />
+        <Route path="smart-assess" element={<SmartAssessPage />} />
+        <Route path="smart-report" element={<SmartReportPage />} />
         <Route path="*" element={<NotFound />} />
     </Routes>
     </SiteGuard>

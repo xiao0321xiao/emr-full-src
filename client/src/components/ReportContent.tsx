@@ -5,6 +5,7 @@ import type { CallbackDataParams } from 'echarts/types/dist/shared';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
+import { generateReportNo } from '@client/src/utils/reportExport';
 
 export interface ReportContentProps {
   scaleKey: string;
@@ -177,6 +178,8 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       : 0;
   const safeId: string = record.id || 'unknown';
   const safeCreatedAt: string = record.createdAt || new Date().toISOString();
+
+  const reportNo: string = React.useMemo(() => generateReportNo(), [safeId]);
 
   const levelColor = getLevelColor(safeResultLevel);
 
@@ -1312,6 +1315,13 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
              orphans: 1 !important;
              widows: 1 !important;
            }
+           /* 屏幕可见/打印可见工具类 */
+           .screen-only { display: inline !important; }
+           .print-only { display: none !important; }
+           @media print {
+             .screen-only { display: none !important; }
+             .print-only { display: inline-block !important; }
+           }
            /* 白名单：报告头部不跨页 */
            #report-content .report-header {
              page-break-inside: avoid !important;
@@ -1403,7 +1413,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {/* 报告头部 - 打印时不拆页 */}
       <div className="report-header">
         {/* 1. 右上角编号 */}
-        <div style={reportIdStyle}>编号：{safeId.slice(-12).toUpperCase()}</div>
+        <div style={reportIdStyle}>编号：{reportNo}</div>
 
         {/* 2. 主标题 */}
         <div style={mainTitleStyle}>心理测评报告单</div>
@@ -2781,10 +2791,10 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           }}
         >
           <div style={{ width: '33%', textAlign: 'left' }}>
-            心理咨询师：<span className="signature-name" style={{ fontFamily: '"cursive", "楷体", serif', fontSize: '16px' }}>乐可</span><span className="signature-line" style={{ display: 'inline-block', width: '90px', borderBottom: '1px solid #333', marginLeft: '4px', verticalAlign: 'middle' }}>&nbsp;</span>
+            心理咨询师：<span className="signature-name screen-only" style={{ fontFamily: '"cursive", "楷体", serif', fontSize: '16px' }}>乐可</span><span className="signature-line print-only" style={{ display: 'inline-block', width: '100px', borderBottom: '1px solid #333', marginLeft: '4px', verticalAlign: 'middle' }}>&nbsp;</span>
           </div>
           <div style={{ width: '34%', textAlign: 'center' }}>
-            评定者：<span className="signature-name" style={{ fontFamily: '"cursive", "楷体", serif', fontSize: '16px' }}>乐可</span><span className="signature-line" style={{ display: 'inline-block', width: '90px', borderBottom: '1px solid #333', marginLeft: '4px', verticalAlign: 'middle' }}>&nbsp;</span>
+            评定者：<span className="signature-name screen-only" style={{ fontFamily: '"cursive", "楷体", serif', fontSize: '16px' }}>乐可</span><span className="signature-line print-only" style={{ display: 'inline-block', width: '100px', borderBottom: '1px solid #333', marginLeft: '4px', verticalAlign: 'middle' }}>&nbsp;</span>
           </div>
           <div style={{ width: '33%', textAlign: 'right' }}>
             报告日期：{formatDate(safeCreatedAt)}

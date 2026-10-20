@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Sparkles, BookOpen } from 'lucide-react';
 import { SCALE_CATEGORIES, scales } from '@client/src/data/scales';
 import AppHeader from '@client/src/components/AppHeader';
 import CategoryTabs from '@client/src/components/CategoryTabs';
@@ -22,6 +24,38 @@ const HomePage = () => {
       <CategoryTabs activeKey={activeCategory} onChange={setActiveCategory} />
 
       <main className="max-w-[960px] mx-auto px-4 md:px-6 py-6">
+        {/* 功能入口区 */}
+        <div className="grid grid-cols-2 gap-3 mb-6">
+          <Link
+            to="/smart-select"
+            className="block rounded-xl p-4 bg-gradient-to-br from-[#2b6cb0] to-[#3182ce] text-white shadow-md hover:shadow-lg transition-shadow"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
+                <Sparkles size={20} />
+              </div>
+              <div>
+                <div className="font-bold text-base">症状自测</div>
+                <div className="text-xs text-white/80">智能推荐量表组合</div>
+              </div>
+            </div>
+          </Link>
+          <Link
+            to="/encyclopedia"
+            className="block rounded-xl p-4 bg-gradient-to-br from-[#38a169] to-[#48bb78] text-white shadow-md hover:shadow-lg transition-shadow"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
+                <BookOpen size={20} />
+              </div>
+              <div>
+                <div className="font-bold text-base">精神疾病百科</div>
+                <div className="text-xs text-white/80">40+疾病科普知识</div>
+              </div>
+            </div>
+          </Link>
+        </div>
+
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg md:text-xl font-bold text-[#1a202c] tracking-tight">
             {activeCategoryName}测评

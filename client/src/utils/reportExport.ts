@@ -4,6 +4,22 @@ import { calculateScore } from '@client/src/utils/scoring';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 /**
+ * 生成报告编号：6位随机字母数字串 + 年月日时分秒
+ * 格式示例：A3X9K2-20261020143025
+ */
+export function generateReportNo(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let randomPart = '';
+  for (let i = 0; i < 6; i++) {
+    randomPart += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  const now = new Date();
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  const timePart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `${randomPart}-${timePart}`;
+}
+
+/**
  * 打印前清理水印/签名的DOM处理（@beforeprint触发，比CSS更彻底）
  */
 function cleanupDomForPrint(): void {
@@ -117,10 +133,9 @@ const recalcFactorScores = (scale: ScaleConfig, record: GetAssessmentResponse): 
  * 打印前用JS物理切片：克隆DOM →,&nbsp;测量高度 → 插入分页符
  * 支持两种容器：#report-content（单量表）和 .task-report-body（综合报告）\n */
 function jsPaginationPrint(): void {
-  const PAGE_HEIGHT = 940; // A4可用高度 px @96dpi
-  const CONTAINER_WIDTH = '794px'; // A4内宽
+  const PAGE_HEIGHT = 940;
+  const CARD_GAP = 12;
 
-  // 找到要打印的主容器
   const sourceEl = document.querySelector<HTMLElement>('.task-report-body') ||
                    document.querySelector<HTMLElement>('#report-content');
   if (!sourceEl) {
@@ -128,191 +143,95 @@ function jsPaginationPrint(): void {
     return;
   }
 
-  // 1. 建立离屏测量容器
-  const measureBox = document.createElement('div');
-  measureBox.id = 'print-measure-viewport';
-  measureBox.style.position = 'absolute';
-  measureBox.style.left = '-10000px';
-  measureBox.style.top = '0';
-  measureBox.style.width = CONTAINER_WIDTH;
-  measureBox.style.background = '#fff';
-  measureBox.style.zIndex = '-9999';
-  measureBox.style.pointerEvents = 'none';
+  // 先清理之前的分页标记
+  sourceEl.querySelectorAll('.js-page-break').forEach((el) => el.remove());
+  const markedRows = sourceEl.querySelectorAll('tr[style*="page-break-before"]');
+  markedRows.forEach((row) => {
+    (row as HTMLElement).style.pageBreakBefore = 'auto';
+    (row as HTMLElement).style.breakBefore = 'auto';
+  });
 
-  const clone = sourceEl.cloneNode(true) as HTMLElement;
-  clone.id = 'print-ready-clone';
-  clone.classList.add('print-ready-clone');
-  clone.style.margin = '0';
-  clone.style.boxShadow = 'none';
-  clone.style.border = 'none';
-  clone.style.width = '100%';
-  clone.style.maxWidth = '100%';
-  clone.style.fontFamily = '"SimSun", "宋体", serif';
-  clone.style.fontSize = '12pt';
-  clone.style.lineHeight = '1.6';
-  clone.style.color = '#1a1a1a';
-  clone.style.background = '#fff';
-  measureBox.appendChild(clone);
-  document.body.appendChild(measureBox);
-
-  // 2. 按文本"乐可"搜节点，替换成横线（最彻底的方式）
-  const replaceLeKe = (root: HTMLElement): void => {
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    const targets: Text[] = [];
-    let node: Node | null = walker.nextNode();
-    while (node) {
-      if (node.nodeValue && node.nodeValue.includes('乐可')) {
-        targets.push(node as Text);
-      }
-      node = walker.nextNode();
-    }
-    targets.forEach((textNode) => {
-      const span = document.createElement('span');
-      span.style.display = 'inline-block';
-      span.style.width = '140px';
-      span.style.borderBottom = '1px solid #333';
-      span.style.verticalAlign = 'middle';
-      span.style.marginLeft = '8px';
-      span.innerHTML = '&nbsp;';
-      textNode.parentNode?.replaceChild(span, textNode);
-    });
-    // 双重保险：行级 .signature-name 元素也替换
-    root.querySelectorAll('.signature-name').forEach((el) => {
-      const span = document.createElement('span');
-      span.style.display = 'inline-block';
-      span.style.width = '140px';
-      span.style.borderBottom = '1px solid #333';
-      span.style.verticalAlign = 'middle';
-      span.style.marginLeft = '8px';
-      span.innerHTML = '&nbsp;';
-      el.parentNode?.replaceChild(span, el);
-    });
-    // 保留 .signature-line（屏幕版已经显示的横线不动）
-  };
-  replaceLeKe(clone);
-
-  // 3. 物理切片分页
-  const paginate = (root: HTMLElement): void => {
-    // 全量reset所有分页属性
-    const allEls = root.querySelectorAll('*');
-    for (let i = 0; i < allEls.length; i++) {
-      const el = allEls[i] as HTMLElement;
-      el.style.pageBreakBefore = 'auto';
-      el.style.pageBreakAfter = 'auto';
-      el.style.pageBreakInside = 'auto';
-      el.style.breakBefore = 'auto';
-      el.style.breakAfter = 'auto';
-      el.style.breakInside = 'auto';
-    }
-
-    // 获取所有顶级子元素
-    const children = Array.from(root.children) as HTMLElement[];
-       let accumulated = 0;
-    let pageIdx = 0;
-    let pageHeight = PAGE_HEIGHT;
-
-    for (let i = 0; i < children.length; i++) {
-      const child = children[i];
-      const h = child.offsetHeight || 0;
-      if (h === 0) continue;
-
-      // 检查：这个元素本身是否超一页
-      if (h > pageHeight) {
-        // 超高大元素：内部按表格行或子项切
-        if (accumulated > 0) {
-          physicallyInsertPageBreak(child, 'before');
-          accumulated = 0;
-          pageIdx++;
-        }
-        // 内部切片：找大表
-        const tables = child.querySelectorAll('table');
-        let sliced = false;
-        tables.forEach((table) => {
-          const tbody = table.querySelector('tbody');
-          if (!tbody) return;
-          const rows = Array.from(tbody.children) as HTMLTableRowElement[];
-          if (rows.length  < 5) return;
-
-          let rowAccum = accumulated;
-          for (let ri = 0; ri < rows.length; ri++) {
-            const row = rows[ri];
-            const rh = row.offsetHeight || 24;
-            if (rowAccum + rh > pageHeight && rowAccum > 50) {
-              row.style.pageBreakBefore = 'always';
-              row.style.breakBefore = 'page';
-              rowAccum = 0;
-              sliced = true;
-              pageIdx++;
-            }
-            rowAccum += rh;
-          }
-          accumulated = rowAccum;
-        });
-
-        if (!sliced) {
-          // 没切到表：按整高跨多页估算剩余位置
-          const overflow = h - (pageHeight - accumulated);
-          const pagesSpanned = Math.ceil(overflow / pageHeight);
-          accumulated = pageHeight - (overflow - pagesSpanned * pageHeight);
-          accumulated = Math.max(0, Math.min(pageHeight, accumulated));
-          pageIdx += pagesSpanned;
-        }
-      } else if (accumulated + h <= pageHeight) {
-        // 能放下
-        accumulated += h + 4; // 元素间距
-      } else {
-        // 放不下 → 当前元素前加分页
-        physicallyInsertPageBreak(child, 'before');
-        accumulated = h + 4;
-        pageIdx++;
-      }
-    }
-  };
-
-  // 分页插入辅助
-  const physicallyInsertPageBreak = (el: Element, pos: 'before' | 'after'): void => {
+  const insertBreakBefore = (el: Element): void => {
     const pb = document.createElement('div');
+    pb.className = 'js-page-break';
     pb.style.pageBreakBefore = 'always';
     pb.style.breakBefore = 'page';
     pb.style.height = '0';
     pb.style.lineHeight = '0';
     pb.style.fontSize = '0';
-    pb.style.pageBreakAfter = 'auto';
-    pb.style.breakAfter = 'auto';
-    if (pos === 'before') {
-      el.parentNode?.insertBefore(pb, el);
-    } else {
-      el.parentNode?.insertBefore(pb, el.nextSibling);
-    }
+    pb.style.display = 'block';
+    el.parentNode?.insertBefore(pb, el);
   };
 
-  // 4. 等回流后执行分页 → 打印 → 清理
-  const afterMeasure = (): void => {
+  requestAnimationFrame(() => {
     try {
-      paginate(clone);
+      const children = Array.from(sourceEl.children) as HTMLElement[];
+      let accumulated = 0;
+
+      for (let i = 0; i < children.length; i++) {
+        const child = children[i];
+        const h = child.offsetHeight || 0;
+        if (h === 0) continue;
+
+        // 检查是否是含大表的超高元素（SCL-90等）
+        if (h > PAGE_HEIGHT) {
+          if (accumulated > 50) {
+            insertBreakBefore(child);
+            accumulated = 0;
+          }
+
+          const tables = child.querySelectorAll('table');
+          let sliced = false;
+          tables.forEach((table) => {
+            const tbody = table.querySelector('tbody');
+            if (!tbody) return;
+            const rows = Array.from(tbody.children) as HTMLTableRowElement[];
+            if (rows.length < 5) return;
+
+            let rowAccum = accumulated;
+            for (let ri = 0; ri < rows.length; ri++) {
+              const row = rows[ri];
+              const rh = row.offsetHeight || 24;
+              if (rowAccum + rh > PAGE_HEIGHT && rowAccum > 80) {
+                row.style.pageBreakBefore = 'always';
+                row.style.breakBefore = 'page';
+                rowAccum = 0;
+                sliced = true;
+              }
+              rowAccum += rh;
+            }
+            accumulated = rowAccum;
+          });
+
+          if (!sliced) {
+            const overflow = h - (PAGE_HEIGHT - accumulated);
+            const pagesSpanned = Math.ceil(overflow / PAGE_HEIGHT);
+            accumulated = PAGE_HEIGHT - (overflow - pagesSpanned * PAGE_HEIGHT);
+            accumulated = Math.max(0, Math.min(PAGE_HEIGHT, accumulated));
+          }
+        } else if (accumulated + h + CARD_GAP <= PAGE_HEIGHT) {
+          accumulated += h + CARD_GAP;
+        } else {
+          insertBreakBefore(child);
+          accumulated = h;
+        }
+      }
     } catch (e) {
       logger.error('打印分页失败', e);
     }
 
-    document.body.classList.add('single-print-active');
-
-    const doPrint = (): void => {
+    setTimeout(() => {
       window.print();
-    };
-    setTimeout(doPrint, 60);
-  };
-
-  // 打印后清理
-  const cleanup = (): void => {
-    document.body.classList.remove('single-print-active');
-    const box = document.getElementById('print-measure-viewport');
-    if (box) box.remove();
-    window.removeEventListener('afterprint', cleanup);
-  };
-  window.addEventListener('afterprint', cleanup);
-
-  // 触发测量
-  requestAnimationFrame(afterMeasure);
+      setTimeout(() => {
+        sourceEl.querySelectorAll('.js-page-break').forEach((el) => el.remove());
+        const rows = sourceEl.querySelectorAll('tr[style*="page-break-before"]');
+        rows.forEach((row) => {
+          (row as HTMLElement).style.pageBreakBefore = 'auto';
+          (row as HTMLElement).style.breakBefore = 'auto';
+        });
+      }, 300);
+    }, 80);
+  });
 }
 
 /**
