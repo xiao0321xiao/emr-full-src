@@ -209,37 +209,94 @@
   }
 
   /* ========== 打印签名：隐藏名字，显示空白横线 ========== */
-  /* 单量表报告 */
+  /* 单量表报告：用最具体的选择器 + !important 覆盖内联样式 */
+  #report-content span.signature-name,
   #report-content .signature-name {
     display: none !important;
+    font-size: 0 !important;
+    color: transparent !important;
+    width: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    visibility: hidden !important;
   }
+  #report-content span.signature-line,
   #report-content .signature-line {
     display: inline-block !important;
+    width: 150px !important;
+    border-bottom: 1px solid #333 !important;
+    height: 1em !important;
+    vertical-align: middle !important;
+    margin-left: 4px !important;
   }
-  /* 综合任务报告 */
+  /* 综合任务报告：最具体选择器覆盖内联样式 */
+  .task-report-body span.signature-name,
   .task-report-body .signature-name {
     display: none !important;
+    font-size: 0 !important;
+    color: transparent !important;
+    width: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    visibility: hidden !important;
   }
+  .task-report-body span.signature-line,
   .task-report-body .signature-line {
     display: inline-block !important;
+    width: 150px !important;
+    border-bottom: 1px solid #333 !important;
+    height: 1em !important;
+    vertical-align: middle !important;
+    margin-left: 4px !important;
   }
 
-  /* ========== 打印水印防御：全局隐藏任何可能的水印/角标/徽章元素 ========== */
+  /* ========== 水印防御（最狠方案） ========== */
+  /* 1. 所有元素背景图全部清空 */
+  * {
+    background-image: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  /* 2. 所有伪元素背景/内容清空 */
+  *::before,
+  *::after {
+    background-image: none !important;
+    content: none !important;
+  }
+  /* 3. 常见水印类名/属性隐藏 */
   [class*="watermark"],
+  [class*="Watermark"],
+  [class*="WATERMARK"],
   [class*="badge"],
+  [class*="Badge"],
   [class*="ai-generated"],
   [class*="aiGenerated"],
+  [class*="AiGenerated"],
+  [class*="AIGenerated"],
+  [class*="doubao"],
+  [class*="Doubao"],
   [data-watermark],
   [data-badge],
-  [data-ai-badge] {
+  [data-ai-badge],
+  [data-doubao] {
     display: none !important;
     visibility: hidden !important;
     opacity: 0 !important;
     width: 0 !important;
     height: 0 !important;
     overflow: hidden !important;
+    position: absolute !important;
+    left: -9999px !important;
+    top: -9999px !important;
+    pointer-events: none !important;
   }
-  /* 图片元素的伪元素角标无法作用于img本身，保险起见用overflow裁掉标题栏上下溢出 */
+  /* 4. 固定/绝对定位的漂浮元素（水印常用fixed）：超出报告容器的隐藏 */
+  #report-content,
+  .task-report-body {
+    overflow: hidden !important;
+    position: relative !important;
+  }
+  /* 5. 标题栏裁掉可能溢出的角标 */
   .report-scale-header {
     overflow: hidden !important;
   }

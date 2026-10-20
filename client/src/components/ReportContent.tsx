@@ -1315,16 +1315,16 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             margin-top: 6px !important;
             margin-bottom: 4px !important;
           }
-          /* 维度分析 section 含表格+图，内容长时允许拆页但内部块各自完整 */
+          /* 维度分析 section 含表格+图：内容长时允许拆页，表格也允许跨页拆 */
           #report-content .report-section.report-section-factors {
             page-break-inside: auto !important;
             break-inside: auto !important;
           }
           #report-content .report-section.report-section-factors table {
-            page-break-inside: avoid;
-            break-inside: avoid;
+            page-break-inside: auto;
+            break-inside: auto;
           }
-          /* 表格不拆行，表头重复 */
+          /* 表格允许跨页（行不切断），表头重复 */
           #report-content table {
             font-size: 11pt !important;
             page-break-inside: auto;

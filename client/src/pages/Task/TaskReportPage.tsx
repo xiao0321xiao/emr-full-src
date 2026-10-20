@@ -394,11 +394,11 @@ const TaskReportPage: React.FC = () => {
             page-break-inside: avoid;
             break-inside: avoid;
           }
-          /* 诊断/建议等文字块：标题不与内容分离 */
+          /* 诊断/建议等文字块：允许跨页，内容自然流动填满页面 */
           .task-report-body .report-scale-card h3,
           .task-report-body .report-scale-card h4 {
-            page-break-after: avoid;
-            break-after: avoid;
+            page-break-after: auto;
+            break-after: auto;
           }
           /* 图表块不拆页 */
           .task-report-body canvas,
