@@ -3176,6 +3176,7 @@ export const scales: Record<string, ScaleConfig> = {
     options: ['非常不同意', '不同意', '中立', '同意', '非常同意'],
     intro: '指导语：以下是对您个人特点的描述，请根据您的真实情况选择同意程度。请如实作答，没有对错之分。',
     reverse: [5, 10, 15, 20, 25, 30, 35],
+    oneBased: true,
     questions: [
       '我喜欢社交，善于与陌生人打交道',
       '我工作认真负责，追求完美',
@@ -4139,6 +4140,7 @@ export const scales: Record<string, ScaleConfig> = {
     options: ['从不', '很少', '有时', '经常'],
     intro: '指导语：以下描述了您的一些感受，请根据您最近的情况选择发生的频率。',
     reverse: [0, 3, 5, 8, 10, 12, 14, 15, 17, 19],
+    oneBased: true,
     questions: [
       '我觉得和周围的人相处得很融洽',
       '我觉得自己缺少知音',
@@ -5457,6 +5459,7 @@ export const scales: Record<string, ScaleConfig> = {
     category: 'social',
     total: 5,
     optionType: 7,
+    oneBased: true,
     options: ['非常不同意', '不同意', '略微不同意', '中立', '略微同意', '同意', '非常同意'],
     intro: '指导语：以下是关于您对生活满意度的描述，请根据您的实际感受选择最符合的选项。',
     questions: [
@@ -5688,7 +5691,9 @@ export const scales: Record<string, ScaleConfig> = {
       '我对目前的生活整体感到满意',
     ],
     reverse: [0, 3, 5, 9, 12, 17, 19],
+    oneBased: false,
     scoreRule: {
+      toStandard: 'raw => Math.round(raw * 1.5)',
       cutOff: 85,
       maxScore: 150,
       levels: [
@@ -9070,6 +9075,7 @@ export const scales: Record<string, ScaleConfig> = {
     intro: '以下是一些关于您个人性格特点的描述，请根据您的真实情况选择最符合的选项。答案没有对错之分。',
     options: ['非常不同意', '不同意', '一般', '同意', '非常同意'],
     reverse: [1, 5, 8, 11, 14, 17, 21, 24, 27, 31, 34, 39, 42],
+    oneBased: true,
     scoreRule: {
       maxScore: 220,
       levels: [
@@ -9350,6 +9356,7 @@ export const scales: Record<string, ScaleConfig> = {
     category: 'psychotic',
     total: 30,
     optionType: 7,
+    oneBased: true,
     options: ['1分（无）', '2分（很轻）', '3分（轻度）', '4分（中度）', '5分（偏重）', '6分（重度）', '7分（极重）'],
     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2yvkefofo_ve_miaoda',
     briefIntro: '精神分裂症症状评定金标准，评估阳性、阴性和一般精神病理症状',
@@ -9885,6 +9892,7 @@ export const scales: Record<string, ScaleConfig> = {
     category: 'stress',
     total: 20,
     optionType: 5,
+    oneBased: true,
     options: ['肯定是', '基本是', '不确定', '基本不是', '肯定不是'],
     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2zaavtmio_ve_miaoda',
     briefIntro: '压力应对风格评估，积极应对vs消极应对',
@@ -14574,6 +14582,7 @@ export const scales: Record<string, ScaleConfig> = {
     category: 'parenting',
     total: 42,
     optionType: 4,
+    oneBased: true,
     options: ['从不', '偶尔', '经常', '总是'],
     intro:
       '指导语：以下是关于父母教养方式的一些描述，请根据您的实际经历和感受，选择最符合的选项。请回想您从小到大父母对待您的方式，按照真实感受作答。',
@@ -14699,6 +14708,7 @@ export const scales: Record<string, ScaleConfig> = {
     intro:
       '指导语：以下描述涉及您家庭的一些情况，请根据您家庭的实际情况，选择最符合的一项。答案没有对错之分，请根据真实感受作答。',
     reverse: [7, 10, 12, 14, 21, 25, 27],
+    oneBased: true,
     questions: [
       '家庭成员之间互相帮助',
       '家庭成员之间关系密切',
@@ -14789,6 +14799,7 @@ export const scales: Record<string, ScaleConfig> = {
     intro:
       '指导语：以下是关于孩子社交和情绪状态的一些描述，请根据孩子最近的实际表现选择最符合的选项。请按照孩子的真实情况作答，以便准确了解孩子的状态。',
     reverse: [10, 11, 12, 13, 14, 15],
+    oneBased: true,
     questions: [
       '孩子在学校里朋友不多',
       '孩子常常觉得没有人真正了解他/她',
@@ -14964,6 +14975,7 @@ export const scales: Record<string, ScaleConfig> = {
     category: 'parenting',
     total: 45,
     optionType: 5,
+    oneBased: true,
     options: ['从不', '偶尔', '有时', '经常', '总是'],
     intro:
       '指导语：以下是关于孩子日常行为和反应方式的描述，请根据孩子最近的实际表现，选择最符合的选项。气质是孩子与生俱来的天性特点，没有好坏之分，请按真实情况作答。',
@@ -15103,6 +15115,7 @@ export const scales: Record<string, ScaleConfig> = {
     category: 'social',
     total: 12,
     optionType: 7,
+    oneBased: true,
     options: ['极不同意', '很不同意', '稍不同意', '中立', '稍同意', '很同意', '极同意'],
     intro: '指导语：以下是一些关于您在生活中获得支持的描述，请根据您的实际感受，选择最符合的选项。答案没有对错，请按照真实感受作答。',
     questions: [
@@ -15335,6 +15348,7 @@ export const scales: Record<string, ScaleConfig> = {
     category: 'social',
     total: 10,
     optionType: 7,
+    oneBased: true,
     options: ['完全不同意', '不同意', '有点不同意', '中立', '有点同意', '同意', '完全同意'],
     intro: '指导语：以下是关于人生意义的一些描述，请根据您的真实想法选择最符合的选项。答案没有对错，请按照真实感受作答。',
     questions: [
@@ -15394,6 +15408,7 @@ export const scales: Record<string, ScaleConfig> = {
     category: 'personality',
     total: 16,
     optionType: 5,
+    oneBased: true,
     options: ['完全不符合', '不太符合', '一般', '比较符合', '完全符合'],
     intro: '指导语：以下是一些关于做事态度和自我要求的描述，请根据您的实际情况选择最符合的选项。答案没有对错之分，请按照真实感受作答。',
     questions: [
@@ -15486,6 +15501,7 @@ export const scales: Record<string, ScaleConfig> = {
       '我通常能按时完成自己设定的目标',
     ],
     reverse: [12, 13, 14, 15, 16, 17, 18, 19],
+    oneBased: true,
     scoreRule: {
       cutOff: 60,
       maxScore: 100,
