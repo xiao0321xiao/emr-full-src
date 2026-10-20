@@ -147,6 +147,11 @@ function jsPaginationPrint(): void {
   clone.style.border = 'none';
   clone.style.width = '100%';
   clone.style.maxWidth = '100%';
+  clone.style.fontFamily = '"SimSun", "宋体", serif';
+  clone.style.fontSize = '12pt';
+  clone.style.lineHeight = '1.6';
+  clone.style.color = '#1a1a1a';
+  clone.style.background = '#fff';
   measureBox.appendChild(clone);
   document.body.appendChild(measureBox);
 
@@ -233,13 +238,8 @@ function jsPaginationPrint(): void {
             const row = rows[ri];
             const rh = row.offsetHeight || 24;
             if (rowAccum + rh > pageHeight && rowAccum > 50) {
-              const pb = document.createElement('div');
-              pb.style.pageBreakBefore = 'always';
-              pb.style.breakBefore = 'page';
-              pb.style.height = '0';
-              pb.style.lineHeight = '0';
-              pb.className = 'print-row-break';
-              tbody.insertBefore(pb, row);
+              row.style.pageBreakBefore = 'always';
+              row.style.breakBefore = 'page';
               rowAccum = 0;
               sliced = true;
               pageIdx++;

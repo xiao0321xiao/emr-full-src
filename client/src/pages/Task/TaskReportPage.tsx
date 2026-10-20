@@ -187,7 +187,7 @@ const TaskReportPage: React.FC = () => {
 
   const handlePrint = useCallback(() => {
     const PAGE_HEIGHT = 940; // A4可用高度 px @96dpi（20mm上+18mm下+页眉页脚余量）
-    const CARD_GAP = 12;
+    const CARD_GAP = 16;
 
     const originalBody = document.querySelector<HTMLElement>('.task-report-body');
     if (!originalBody) {
@@ -212,6 +212,11 @@ const TaskReportPage: React.FC = () => {
     clone.style.border = 'none';
     clone.style.width = '100%';
     clone.style.maxWidth = '100%';
+    clone.style.fontFamily = '"SimSun", "宋体", serif';
+    clone.style.fontSize = '12pt';
+    clone.style.lineHeight = '1.6';
+    clone.style.color = '#1a1a1a';
+    clone.style.background = '#fff';
     measureBox.appendChild(clone);
     document.body.appendChild(measureBox);
 
@@ -296,7 +301,7 @@ const TaskReportPage: React.FC = () => {
           }
 
           // 再遍历卡片容器里的每个卡片
-          const cardsContainer = child.querySelector('div[style*="flex-direction: column"]') as HTMLElement | null;
+          const cardsContainer = child.querySelector('.scale-cards-container') as HTMLElement | null;
           if (!cardsContainer) {
             accumulated += h;
             continue;
@@ -335,22 +340,17 @@ const TaskReportPage: React.FC = () => {
                 if (rows.length < 5) return; // 小表不切
 
                 let rowAccum = accumulated;
-                let lastPbInTbody: HTMLDivElement | null = null;
 
                 for (let ri = 0; ri < rows.length; ri++) {
                   const row = rows[ri];
                   const rh = row.offsetHeight || 20;
-                  if (rowAccum + rh > pageHeight && rowAccum > 0) {
-                    // 这行放不下，在该行前插入分页
-                    const pb = document.createElement('div');
-                    pb.style.pageBreakBefore = 'always';
-                    pb.style.breakBefore = 'page';
-                    pb.style.height = '0';
-                    pb.className = 'print-row-break';
-                    tbody.insertBefore(pb, row);
+                  if (rowAccum + rh > pageHeight && rowAccum > 50) {
+                    // 这行放不下，在该行前加分页（直接给tr加page-break-before）
+                    row.style.pageBreakBefore = 'always';
+                    row.style.breakBefore = 'page';
                     rowAccum = 0;
-                    lastPbInTbody = pb;
                     sliced = true;
+                    isFirstPage = false;
                   }
                   rowAccum += rh;
                 }
@@ -811,7 +811,7 @@ const TaskReportPage: React.FC = () => {
              {sortedRecords.length === 0 ? (
              <p className="text-gray-500 text-center py-8">暂无测评记录</p>
            ) : (
-             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+             <div className="scale-cards-container" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                {sortedRecords.map((record, index) => {
                 const scale = scales[record.scaleKey] as ScaleConfig | undefined;
                 const levelColor = getLevelColor(record.resultLevel);
