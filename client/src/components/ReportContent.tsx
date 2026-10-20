@@ -502,6 +502,129 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     };
   }, [scale, safeAnswers, factorScores]);
 
+  // VIA性格优势专用：24项得分 + 6大美德分组 + TOP5标志性优势
+  const viaData = useMemo(() => {
+    if (scale.specialReport !== 'via') return null;
+    if (safeAnswers.length === 0) return null;
+
+    const factorEntries = Object.entries(scale.factors ?? {});
+    const allScores: { name: string; score: number; maxScore: number; ratio: number; desc: string }[] = [];
+
+    for (const [name, factor] of factorEntries) {
+      const idxArr = factor?.index ?? [];
+      const score = idxArr.reduce((s: number, i: number) => s + (safeAnswers[i] ?? 0), 0);
+      const maxScore = idxArr.length * 4 || 20;
+      allScores.push({
+        name,
+        score,
+        maxScore,
+        ratio: score / maxScore,
+        desc: factor?.desc ?? '',
+      });
+    }
+
+    const sorted = [...allScores].sort((a, b) => b.score - a.score);
+    const top5 = sorted.slice(0, 5);
+
+    const virtueGroups: { virtue: string; color: string; items: typeof allScores }[] = [
+      { virtue: '智慧与知识', color: '#2b6cb0', items: allScores.slice(0, 5) },
+      { virtue: '勇气', color: '#e07b39', items: allScores.slice(5, 9) },
+      { virtue: '人道', color: '#c53030', items: allScores.slice(9, 12) },
+      { virtue: '公正', color: '#38a169', items: allScores.slice(12, 15) },
+      { virtue: '节制', color: '#6b46c1', items: allScores.slice(15, 19) },
+      { virtue: '超越', color: '#d53f8c', items: allScores.slice(19, 24) },
+    ];
+
+    const barLabels = allScores.map(s => s.name);
+    const barData = allScores.map(s => ({
+      value: Math.round(s.ratio * 100),
+      itemStyle: {
+        color: virtueGroups.find(g => g.items.some(i => i.name === s.name))?.color ?? '#2b6cb0',
+        borderRadius: [0, 4, 4, 0],
+      },
+    }));
+
+    const barChartOption: EChartsOption = {
+      grid: { left: 90, right: 40, top: 20, bottom: 20 },
+      xAxis: {
+        type: 'value',
+        max: 100,
+        axisLabel: { formatter: '{value}%', fontSize: 10, color: '#666' },
+        splitLine: { lineStyle: { color: '#eee' } },
+      },
+      yAxis: {
+        type: 'category',
+        data: barLabels,
+        axisLabel: { fontSize: 10, color: '#333' },
+        axisLine: { show: false },
+        axisTick: { show: false },
+      },
+      series: [
+        {
+          type: 'bar',
+          barWidth: 14,
+          data: barData,
+          label: {
+            show: true,
+            position: 'right',
+            formatter: '{c}%',
+            fontSize: 10,
+            color: '#333',
+          },
+        },
+      ],
+    };
+
+    const top5Option: EChartsOption = {
+      grid: { left: 80, right: 40, top: 20, bottom: 20 },
+      xAxis: {
+        type: 'value',
+        max: 100,
+        axisLabel: { formatter: '{value}%', fontSize: 11, color: '#666' },
+        splitLine: { lineStyle: { color: '#eee' } },
+      },
+      yAxis: {
+        type: 'category',
+        data: top5.map(s => s.name),
+        inverse: false,
+        axisLabel: { fontSize: 12, color: '#333', fontWeight: 'bold' },
+        axisLine: { show: false },
+        axisTick: { show: false },
+      },
+      series: [
+        {
+          type: 'bar',
+          barWidth: 22,
+          data: top5.map((s, i) => ({
+            value: Math.round(s.ratio * 100),
+            itemStyle: {
+              color: i === 0 ? '#ffd700' : i === 1 ? '#c0c0c0' : i === 2 ? '#cd7f32' : '#2b6cb0',
+              borderRadius: [0, 6, 6, 0],
+            },
+          })),
+          label: {
+            show: true,
+            position: 'right',
+            formatter: '{c}%',
+            fontSize: 12,
+            fontWeight: 'bold',
+            color: '#333',
+          },
+        },
+      ],
+    };
+
+    return {
+      allScores,
+      top5,
+      virtueGroups,
+      barChartOption,
+      top5Option,
+      totalScore: allScores.reduce((s, i) => s + i.score, 0),
+      maxScore: allScores.reduce((s, i) => s + i.maxScore, 0),
+    };
+  }, [scale, safeAnswers, factorScores]);
+
   // 维度得分柱状图配置（仅通用报告）
   const chartOption = useMemo<EChartsOption | null>(() => {
     if (!hasValidFactors) return null;
@@ -2044,8 +2167,141 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         </div>
       )}
 
-      {/* 6.5 得分梯度图（EPQ 为人格量表，不展示严重程度梯度；Kinsey 有专用可视化） */}
-      {scoreGaugeOption && !epqData && !kinseyData && (
+      {/* VIA性格优势专用报告 */}
+      {viaData && (
+        <div className="report-section">
+          <div style={sectionTitleStyle}>24项性格优势概览</div>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '8px 16px',
+              justifyContent: 'center',
+              margin: '8px 0 12px',
+              fontSize: '11px',
+              color: '#555',
+            }}
+          >
+            {viaData.virtueGroups.map(g => (
+              <div key={g.virtue} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span
+                  style={{
+                    display: 'inline-block',
+                    width: '12px',
+                    height: '12px',
+                    backgroundColor: g.color,
+                    borderRadius: '2px',
+                  }}
+                />
+                <span>{g.virtue}（{g.items.length}项）</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
+            <div style={{ maxWidth: '640px', margin: '0 auto', width: '100%', height: '640px' }}>
+              <ReactECharts
+                option={viaData.barChartOption}
+                style={{ height: '100%', width: '100%' }}
+                opts={{ renderer: 'canvas' }}
+              />
+            </div>
+            <div
+              style={{
+                fontSize: '12px',
+                color: '#666',
+                marginTop: '4px',
+                textAlign: 'center',
+              }}
+            >
+              总得分：{viaData.totalScore} / {viaData.maxScore}分
+              （得分率 {Math.round((viaData.totalScore / viaData.maxScore) * 100)}%）
+            </div>
+          </div>
+
+          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>您的TOP 5标志性优势</div>
+          <div className="chart-block" style={{ margin: '8px auto 4px', textAlign: 'center' }}>
+            <div style={{ maxWidth: '500px', margin: '0 auto', width: '100%', height: '220px' }}>
+              <ReactECharts
+                option={viaData.top5Option}
+                style={{ height: '100%', width: '100%' }}
+                opts={{ renderer: 'canvas' }}
+              />
+            </div>
+          </div>
+
+          <div
+            style={{
+              fontSize: '12px',
+              color: '#555',
+              lineHeight: '1.7',
+              backgroundColor: '#f8fafc',
+              padding: '12px 16px',
+              borderRadius: '6px',
+              marginTop: '8px',
+            }}
+          >
+            <div style={{ fontWeight: 'bold', color: '#333', marginBottom: '4px' }}>
+              标志性优势说明：
+            </div>
+            <div>
+              标志性优势（Signature Strengths）是您最突出、最常使用、最能给您带来能量和满足感的性格优势。
+              在生活和工作中主动运用这些优势，能够显著提升幸福感、投入感和成就感。
+              建议将TOP 5优势作为您的核心资源，有意识地在日常场景中发挥它们。
+            </div>
+          </div>
+
+          <div style={{ ...sectionTitleStyle, marginTop: '20px' }}>24项优势详解</div>
+          <div style={{ fontSize: '12px', color: '#555', marginTop: '8px' }}>
+            {viaData.virtueGroups.map(group => (
+              <div key={group.virtue} style={{ marginBottom: '12px' }}>
+                <div
+                  style={{
+                    fontWeight: 'bold',
+                    color: group.color,
+                    fontSize: '13px',
+                    marginBottom: '6px',
+                    borderLeft: `4px solid ${group.color}`,
+                    paddingLeft: '8px',
+                  }}
+                >
+                  {group.virtue}
+                </div>
+                {group.items.map(item => {
+                  const level = item.ratio >= 0.8 ? '非常突出' : item.ratio >= 0.6 ? '较为突出' : item.ratio >= 0.4 ? '中等水平' : '有待发展';
+                  const levelColor = item.ratio >= 0.8 ? '#28a745' : item.ratio >= 0.6 ? '#52c41a' : item.ratio >= 0.4 ? '#faad14' : '#dc3545';
+                  return (
+                    <div
+                      key={item.name}
+                      style={{
+                        padding: '6px 10px',
+                        marginBottom: '4px',
+                        backgroundColor: '#fff',
+                        border: '1px solid #e8e8e8',
+                        borderRadius: '4px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontWeight: 'bold', color: '#333' }}>{item.name}</span>
+                        <span style={{ color: levelColor, fontWeight: 'bold', fontSize: '11px' }}>
+                          {item.score}/{item.maxScore}分 · {level}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#666', marginTop: '2px', lineHeight: '1.5' }}>
+                        {item.desc}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 6.5 得分梯度图（EPQ 为人格量表，不展示严重程度梯度；Kinsey/VIA 有专用可视化） */}
+      {scoreGaugeOption && !epqData && !kinseyData && !viaData && (
         <div className="report-section" style={{ marginBottom: '8px' }}>
           <div style={sectionTitleStyle}>得分梯度</div>
           <div className="chart-block chart-gauge" style={{ margin: '6px auto 4px', textAlign: 'center' }}>
@@ -2118,8 +2374,8 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         </div>
       )}
 
-      {/* 7. 维度分析：表格 + 柱状图（EPQ/Kinsey 有专用报告，跳过通用维度分析） */}
-      {hasValidFactors && !epqData && !kinseyData && (
+      {/* 7. 维度分析：表格 + 柱状图（EPQ/Kinsey/VIA 有专用报告，跳过通用维度分析） */}
+      {hasValidFactors && !epqData && !kinseyData && !viaData && (
         <div className="report-section report-section-factors">
           <div style={sectionTitleStyle}>维度分析</div>
           <table
