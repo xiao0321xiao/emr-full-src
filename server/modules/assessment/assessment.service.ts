@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq } from 'drizzle-orm';
-import { assessments, assessmentTasks, assessmentTaskRecords } from '@server/database/schema';
+import { assessments, assessmentTasks, assessmentTaskRecords, userSessions } from '@server/database/schema';
 import type {
   CreateAssessmentRequest,
   GetAssessmentResponse,
@@ -19,9 +19,7 @@ export class AssessmentService {
   async create(dto: CreateAssessmentRequest, appUserToken?: string): Promise<string> {
     let appUserId: string | undefined;
     if (appUserToken) {
-      // Direct DB check of user session to avoid circular module dependency
       try {
-        const { userSessions } = await import('@server/database/schema');
         const [session] = await this.db
           .select()
           .from(userSessions)

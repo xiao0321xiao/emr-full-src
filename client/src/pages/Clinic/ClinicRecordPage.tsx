@@ -4,9 +4,10 @@ import { ArrowLeft, Printer, Download } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
-import { getRecordById, type ClinicRecord } from '@client/src/data/clinic';
+import { getRecordById, getDiagnosisDisplay, type ClinicRecord, type DiagnosisItem } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import nailongLogo from '@client/src/assets/nailong-logo.png';
+import hospitalLogo from '@client/src/assets/hospital-logo.png';
+import signatureImg from '@client/src/assets/signature.png';
 import { Image } from '@client/src/components/ui/image';
 
 const ClinicRecordPage = () => {
@@ -66,12 +67,9 @@ const ClinicRecordPage = () => {
     );
   }
 
-  const getDiseaseName = (key: string): string => {
-    return (
-      diseases[key]?.icdDiagnosisName ||
-      diseases[key]?.name ||
-      key
-    );
+  const getDiseaseName = (item: DiagnosisItem): string => {
+    const d = diseases[item.diseaseKey];
+    return getDiagnosisDisplay(item, d?.icdDiagnosisName || d?.name);
   };
 
   // 格式化就诊日期为"YYYY年MM月DD日 HH时MM分"
@@ -187,28 +185,11 @@ const ClinicRecordPage = () => {
               <div className="flex items-start justify-between">
                 {/* 左侧：医院logo + 名称 */}
                 <div className="flex items-center gap-3">
-                  {/* 简笔医院图标（麦穗+十字） */}
-                  <div
-                    className="w-12 h-12 flex items-center justify-center flex-shrink-0"
-                    style={{ color: '#1a365d' }}
-                  >
-                    <svg
-                      viewBox="0 0 48 48"
-                      width="48"
-                      height="48"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                    >
-                      {/* 外圈麦穗弧 */}
-                      <path d="M24 6 Q8 10 8 28 Q8 40 24 44 Q40 40 40 28 Q40 10 24 6" />
-                      {/* 十字 */}
-                      <rect x="20" y="14" width="8" height="20" rx="1" fill="currentColor" />
-                      <rect x="14" y="20" width="20" height="8" rx="1" fill="currentColor" />
-                      {/* 底部柄 */}
-                      <path d="M24 44 L24 46" />
-                    </svg>
-                  </div>
+                  <Image
+                    src={hospitalLogo}
+                    alt="医院logo"
+                    style={{ height: '90px', width: 'auto' }}
+                  />
                   <div>
                     <h1
                       className="font-bold tracking-wide leading-tight"
@@ -233,14 +214,8 @@ const ClinicRecordPage = () => {
                   </div>
                 </div>
 
-                {/* 右侧：奶龙logo */}
-                <div className="flex-shrink-0">
-                  <Image
-                    src={nailongLogo}
-                    alt="奶龙"
-                    style={{ width: '80px', height: 'auto' }}
-                  />
-                </div>
+                {/* 右侧：留白 */}
+                <div className="flex-shrink-0 w-24"></div>
               </div>
 
               {/* 中间大标题 */}
@@ -356,9 +331,9 @@ const ClinicRecordPage = () => {
                     <span className="inline-block">诊&#12288;&#12288;断：</span>
                   </p>
                   <div className="pl-10 space-y-0.5">
-                    {record.diagnoses.map((key, index) => (
-                      <p key={key}>
-                        {index + 1}. {getDiseaseName(key)}
+                    {record.diagnoses.map((item, index) => (
+                      <p key={item.diseaseKey + index}>
+                        {index + 1}. {getDiseaseName(item)}
                       </p>
                     ))}
                   </div>
@@ -431,8 +406,9 @@ const ClinicRecordPage = () => {
 
               {/* 医师签名 */}
               <div className="mt-6">
-                <p>
-                  医师签名：____________
+                <p style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '4px', borderBottom: '1px solid #333', paddingBottom: '2px' }}>
+                  <span style={{ lineHeight: 1, marginBottom: '2px' }}>医师签名：</span>
+                  <Image src={signatureImg} alt="签名" style={{ height: '45px', width: 'auto', display: 'block' }} />
                 </p>
               </div>
             </div>

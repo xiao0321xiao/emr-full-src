@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import signatureImg from '@client/src/assets/signature.png';
 import { useNavigate } from 'react-router-dom';
 import {
   Home,
@@ -13,6 +14,7 @@ import { scales, type ScaleConfig } from '@client/src/data/scales';
 import ReportContent from '@client/src/components/ReportContent';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { SmartScaleResult } from './SmartAssessPage';
+import { Image } from '@client/src/components/ui/image';
 
 const RESULTS_KEY = 'smart_assessment_results';
 
@@ -660,12 +662,22 @@ const SmartReportPage: React.FC = () => {
             marginTop: '32px',
             textAlign: 'right',
             fontSize: '14px',
-            lineHeight: '2',
+            lineHeight: '1.6',
           }}
         >
-          <p>心理咨询师：乐可</p>
-          <p>评定者：乐可</p>
-          <p>报告日期：{reportDate}</p>
+          <p style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', margin: 0 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '4px', borderBottom: '1px solid #333', paddingBottom: '2px' }}>
+              <span style={{ lineHeight: 1, marginBottom: '2px' }}>心理咨询师：</span>
+              <Image src={signatureImg} alt="签名" style={{ height: '40px', width: 'auto', display: 'block' }} />
+            </span>
+          </p>
+          <p style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', margin: '8px 0 0 0' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '4px', borderBottom: '1px solid #333', paddingBottom: '2px' }}>
+              <span style={{ lineHeight: 1, marginBottom: '2px' }}>评定者：</span>
+              <Image src={signatureImg} alt="签名" style={{ height: '40px', width: 'auto', display: 'block' }} />
+            </span>
+          </p>
+          <p style={{ marginTop: '8px' }}>报告日期：{reportDate}</p>
         </div>
 
         {/* 免责声明 */}

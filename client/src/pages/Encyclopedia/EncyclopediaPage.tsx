@@ -86,32 +86,46 @@ const DiseaseCard = ({
           >
             {displayNum}
           </span>
-          <div className="flex-1 min-w-0">
-            <h3
-              className="text-[15px] font-bold text-[#1a202c] truncate"
-              style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-            >
-              {disease.name}
-            </h3>
-            {disease.icdDiagnosisName && disease.icdDiagnosisName !== disease.name && (
-              <p
-                className="text-xs text-[#718096] truncate mt-1"
-                style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-              >
-                {disease.icdDiagnosisName}
-              </p>
-            )}
-            <p className="text-xs text-[#718096] italic truncate mt-0.5">
-              {disease.englishName}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    </Link>
-  );
-};
-
-const SearchResultCard = ({
+           <div className="flex-1 min-w-0">
+             <h3
+               className="text-[15px] font-bold text-[#1a202c] truncate"
+               style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+             >
+               {disease.name}
+             </h3>
+             {disease.icdDiagnosisName && disease.icdDiagnosisName !== disease.name && (
+               <p
+                 className="text-xs text-[#718096] truncate mt-1"
+                 style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+               >
+                 {disease.icdDiagnosisName}
+               </p>
+             )}
+             <p className="text-xs text-[#718096] italic truncate mt-0.5">
+               {disease.englishName}
+             </p>
+             {(disease.icd11 || disease.dsm5) && (
+               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                 {disease.icd11 && (
+                   <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
+                     ICD-11: {disease.icd11}
+                   </span>
+                 )}
+                 {disease.dsm5 && (
+                   <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
+                     DSM-5: {disease.dsm5}
+                   </span>
+                 )}
+               </div>
+             )}
+           </div>
+         </CardContent>
+       </Card>
+     </Link>
+   );
+ };
+ 
+ const SearchResultCard = ({
   disease,
 }: {
   disease: DiseaseInfo;
@@ -143,13 +157,27 @@ const SearchResultCard = ({
             <p className="text-xs text-[#718096] italic truncate mt-0.5">
               {disease.englishName}
             </p>
-            <p className="text-xs text-[#4a5568] mt-1 line-clamp-1">
-              {disease.coreSymptoms[0]}
-            </p>
-          </div>
-          <span className="flex-shrink-0 text-xs text-[#718096] px-2 py-0.5 border border-[#e2e8f0] bg-[#f7fafc]">
-            {disease.categoryName}
-          </span>
+             {(disease.icd11 || disease.dsm5) && (
+               <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                 {disease.icd11 && (
+                   <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
+                     ICD-11: {disease.icd11}
+                   </span>
+                 )}
+                 {disease.dsm5 && (
+                   <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
+                     DSM-5: {disease.dsm5}
+                   </span>
+                 )}
+               </div>
+             )}
+             <p className="text-xs text-[#4a5568] mt-1 line-clamp-1">
+               {disease.coreSymptoms[0]}
+             </p>
+           </div>
+           <span className="flex-shrink-0 text-xs text-[#718096] px-2 py-0.5 border border-[#e2e8f0] bg-[#f7fafc]">
+             {disease.categoryName}
+           </span>
         </CardContent>
       </Card>
     </Link>

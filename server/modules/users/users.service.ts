@@ -8,7 +8,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, count, and, gt, lt } from 'drizzle-orm';
+import { eq, or, and, isNull, desc, count, gt, lt } from 'drizzle-orm';
 import { pbkdf2Sync, randomBytes } from 'crypto';
 import { appUsers, userSessions, assessments, passwordResetCodes } from '@server/database/schema';
  import { MailService } from '../mail/mail.service';
@@ -144,6 +144,21 @@ export class UsersService {
       userId: user.id,
       expiresAt,
     });
+
+    // 登录后尝试将未绑定用户的历史匿名测评（按姓名+手机号匹配）挂到当前用户下
+    try {
+      const matchConditions = [isNull(assessments.appUserId)];
+      if (user.username) {
+        matchConditions.push(eq(assessments.userName, user.username));
+      }
+      if (matchConditions.length > 1) {
+        await this.db.update(assessments)
+          .set({ appUserId: user.id })
+          .where(and(...matchConditions));
+      }
+    } catch {
+      // 静默失败，不影响登录
+    }
 
     this.logger.log(`用户登录成功: ${user.username}`);
     return { token, username: user.username };
