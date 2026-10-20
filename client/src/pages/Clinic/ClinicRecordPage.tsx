@@ -4,6 +4,7 @@ import { ArrowLeft, Printer, Download } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
+import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
 import { getRecordById, getDiagnosisDisplay, type ClinicRecord, type DiagnosisItem, formatPrescriptionDisplay } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import hospitalLogo from '@client/src/assets/hospital-logo.png';
@@ -35,8 +36,12 @@ const ClinicRecordPage = () => {
     if (!recordRef.current) return;
     setExporting(true);
     try {
+      // A4 300dpi = 2480×3508 像素；DOM 宽 210mm ≈ 793.7px
+      // scale = 2480 / 793.7 ≈ 3.125 (即 300/96)
+      const elementWidth = recordRef.current.offsetWidth;
+      const scale = elementWidth > 0 ? 2480 / elementWidth : 3.125;
       const canvas = await html2canvas(recordRef.current, {
-        scale: 2,
+        scale,
         useCORS: true,
         backgroundColor: '#ffffff',
       });
@@ -164,20 +169,24 @@ const ClinicRecordPage = () => {
       <main className="py-6 md:py-8 px-4 print:p-0 print:py-0">
         <div
           ref={recordRef}
-          className="max-w-[210mm] mx-auto bg-white shadow-md print:shadow-none relative"
+          className="mx-auto bg-white shadow-md print:shadow-none relative overflow-hidden"
           style={{
-            width: '100%',
-            maxWidth: '210mm',
-            minHeight: '297mm',
+            width: '210mm',
+            height: '297mm',
+            maxWidth: '100%',
           }}
         >
           <div
-            className="p-10 md:p-12 min-h-[297mm] flex flex-col"
             style={{
               fontFamily: '"SimSun", "宋体", "SimHei", Georgia, serif',
               color: '#1a202c',
               lineHeight: 1.8,
               fontSize: '14px',
+              padding: '18mm 18mm 15mm 18mm',
+              boxSizing: 'border-box',
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
             }}
           >
             {/* 抬头区域 */}
@@ -381,11 +390,18 @@ const ClinicRecordPage = () => {
                   </p>
                   <div className="pl-6 space-y-1.5 mt-1">
                     {record.prescriptions.map((p, index) => {
-                      const display = formatPrescriptionDisplay(p, medications[p.drugKey]);
+                      const med = medications[p.drugKey];
+                      const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
+                      const display = formatPrescriptionDisplay(p, med);
+                      const drugName = med?.genericName || genMed?.name || p.drugKey;
+                      const nameLine = drugName
+                        + (p.manufacturer ? `[${p.manufacturer}]` : '')
+                        + (p.specLabel ? `[${p.specLabel}]` : '')
+                        + ` X ${p.quantity || '1'}盒`;
                       return (
                         <div key={index}>
                           <p>
-                            {index + 1}. {display.nameLine}
+                            {index + 1}. {nameLine}
                           </p>
                           <p className="pl-6">
                             用法：{display.usageLine}
@@ -435,14 +451,24 @@ const ClinicRecordPage = () => {
 
       {/* 打印样式 */}
       <style>{`
+        @page {
+          size: A4 portrait;
+          margin: 0;
+        }
         @media print {
-          @page {
-            size: A4 portrait;
-            margin: 0;
-          }
-          body {
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 210mm;
+            height: 297mm;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
+          }
+          .min-h-screen {
+            min-height: auto !important;
+          }
+          main {
+            padding: 0 !important;
           }
         }
       `}</style>

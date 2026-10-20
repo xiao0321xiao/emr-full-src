@@ -1,5 +1,5 @@
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
 import { diseases, diseaseCategories } from '@client/src/data/encyclopedia';
 import { getIcd10 } from '@client/src/data/diagnosis-combo';
 import {
@@ -10,6 +10,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@client/src/components/ui/breadcrumb';
+import { useState } from 'react';
 
 interface SectionProps {
   number: string;
@@ -29,6 +30,54 @@ const SectionBlock = ({ number, title, children }: SectionProps) => {
       </h3>
       <div>{children}</div>
     </section>
+  );
+};
+
+const SubtypeAccordionItem = ({
+  name,
+  description,
+  defaultOpen = false,
+}: {
+  name: string;
+  description: string;
+  defaultOpen?: boolean;
+}) => {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+
+  return (
+    <div className="border border-[#e2e8f0] rounded-sm overflow-hidden">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full flex items-center gap-2 px-4 py-3 bg-[#f7fafc] hover:bg-[#edf2f7] transition-colors text-left"
+        aria-expanded={isOpen}
+        aria-label={`展开${name}亚型详情`}
+      >
+        {isOpen ? (
+          <ChevronDown className="w-4 h-4 text-[#2b6cb0] flex-shrink-0" />
+        ) : (
+          <ChevronRight className="w-4 h-4 text-[#2b6cb0] flex-shrink-0" />
+        )}
+        <h4
+          className="text-[15px] font-bold text-[#1a365d] flex-1"
+          style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+        >
+          {name}
+        </h4>
+      </button>
+      {isOpen && (
+        <div className="px-4 py-3 border-t border-[#e2e8f0]">
+          <p
+            className="text-[14px] md:text-[15px] text-[#4a5568] leading-[1.75]"
+            style={{
+              fontFamily: '"SimSun", "宋体", Georgia, serif',
+              textIndent: '2em',
+            }}
+          >
+            {description}
+          </p>
+        </div>
+      )}
+    </div>
   );
 };
 
@@ -111,7 +160,7 @@ const DiseaseDetailPage = () => {
               className="text-2xl md:text-3xl font-bold text-[#1a365d] mb-2"
               style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
             >
-              {disease.name}
+              {disease.shortName || disease.name}
             </h1>
             {disease.icdDiagnosisName && disease.icdDiagnosisName !== disease.name && (
               <p
@@ -203,28 +252,14 @@ const DiseaseDetailPage = () => {
             {disease.subtypes && disease.subtypes.length > 0 && (
               <SectionBlock number="三、" title="常见亚型">
                 {disease.subtypeDetails && disease.subtypeDetails.length > 0 ? (
-                  <div className="space-y-4">
+                  <div className="space-y-2">
                     {disease.subtypeDetails.map((subtype, index) => (
-                      <div
+                      <SubtypeAccordionItem
                         key={index}
-                        className="pl-4 border-l-2 border-[#2b6cb0]/30"
-                      >
-                        <h4
-                          className="text-[15px] font-bold text-[#1a365d] mb-1"
-                          style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-                        >
-                          {subtype.name}
-                        </h4>
-                        <p
-                          className="text-[14px] md:text-[15px] text-[#4a5568] leading-[1.75]"
-                          style={{
-                            fontFamily: '"SimSun", "宋体", Georgia, serif',
-                            textIndent: '2em',
-                          }}
-                        >
-                          {subtype.description}
-                        </p>
-                      </div>
+                        name={subtype.name}
+                        description={subtype.description}
+                        defaultOpen={index === 0}
+                      />
                     ))}
                   </div>
                 ) : (

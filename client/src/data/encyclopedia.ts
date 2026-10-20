@@ -1,6 +1,7 @@
 export interface DiseaseInfo {
   key: string;
   name: string;
+  shortName?: string;
   englishName: string;
   aliases?: string[];
   category: string;
@@ -331,6 +332,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'adhd-predominantly-inattentive': {
     key: 'adhd-predominantly-inattentive',
     name: '注意缺陷多动障碍（注意缺陷型）',
+    shortName: '注意缺陷多动障碍',
     englishName: 'ADHD, Predominantly Inattentive Presentation',
     aliases: ['注意力不集中', '走神型ADHD'],
     category: 'neurodevelopmental',
@@ -362,6 +364,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'adhd-predominantly-hyperactive-impulsive': {
     key: 'adhd-predominantly-hyperactive-impulsive',
     name: '注意缺陷多动障碍（多动-冲动型）',
+    shortName: '注意缺陷多动障碍',
     englishName: 'ADHD, Predominantly Hyperactive-Impulsive Presentation',
     aliases: ['多动型ADHD', '冲动型多动症'],
     category: 'neurodevelopmental',
@@ -393,6 +396,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'adhd-combined': {
     key: 'adhd-combined',
     name: '注意缺陷多动障碍（混合型）',
+    shortName: '注意缺陷多动障碍',
     englishName: 'ADHD, Combined Presentation',
     aliases: ['多动症混合型', 'ADHD混合型'],
     category: 'neurodevelopmental',
@@ -453,6 +457,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'dyslexia': {
     key: 'dyslexia',
     name: '阅读障碍（诵读困难）',
+    shortName: '阅读障碍',
     englishName: 'Dyslexia / Reading Disorder',
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
@@ -513,6 +518,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'dyscalculia': {
     key: 'dyscalculia',
     name: '数学障碍（计算困难）',
+    shortName: '数学障碍',
     englishName: 'Mathematics Disorder / Dyscalculia',
     category: 'neurodevelopmental',
     categoryName: '神经发育障碍',
@@ -1618,6 +1624,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'trichotillomania': {
     key: 'trichotillomania',
     name: '拔毛癖（拔毛障碍）',
+    shortName: '拔毛癖',
     englishName: 'Trichotillomania / Hair-Pulling Disorder',
     category: 'ocd-related',
     categoryName: '强迫及相关障碍',
@@ -1648,6 +1655,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'excoriation-disorder': {
     key: 'excoriation-disorder',
     name: '抓痕障碍（皮肤搔抓障碍）',
+    shortName: '抓痕障碍',
     englishName: 'Excoriation Disorder / Skin-Picking Disorder',
     category: 'ocd-related',
     categoryName: '强迫及相关障碍',
@@ -2061,6 +2069,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'conversion-disorder': {
     key: 'conversion-disorder',
     name: '转换障碍（功能性神经症状障碍）',
+    shortName: '转换障碍',
     englishName: 'Conversion Disorder / Functional Neurological Symptom Disorder',
     aliases: ['癔症', '歇斯底里', '功能性神经症状障碍'],
     category: 'somatic',
@@ -3660,6 +3669,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'major-neurocognitive-disorder': {
     key: 'major-neurocognitive-disorder',
     name: '重度神经认知障碍（痴呆）',
+    shortName: '重度神经认知障碍',
     englishName: 'Major Neurocognitive Disorder (Dementia)',
     aliases: ['痴呆', '老年痴呆', '老年期痴呆'],
     category: 'neurocognitive',
@@ -3979,6 +3989,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'personality-change-due-to-medical-condition': {
     key: 'personality-change-due-to-medical-condition',
     name: '人格改变（由于其他躯体疾病所致）',
+    shortName: '人格改变',
     englishName: 'Personality Change Due to Another Medical Condition',
     category: 'personality',
     categoryName: '人格障碍',
@@ -4547,6 +4558,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'panic-attack-specifier': {
     key: 'panic-attack-specifier',
     name: '惊恐发作（标注符）',
+    shortName: '惊恐发作',
     englishName: 'Panic Attack Specifier',
     category: 'anxiety',
     categoryName: '焦虑障碍',
@@ -4609,6 +4621,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'test-anxiety': {
     key: 'test-anxiety',
     name: '考试焦虑（考前焦虑）',
+    shortName: '考试焦虑',
     englishName: 'Test Anxiety',
     category: 'anxiety',
     categoryName: '焦虑障碍',
@@ -4639,6 +4652,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'social-anxiety-performance-only': {
     key: 'social-anxiety-performance-only',
     name: '社交焦虑障碍（仅表演型）',
+    shortName: '社交焦虑障碍',
     englishName: 'Social Anxiety Disorder, Performance Only',
     category: 'anxiety',
     categoryName: '焦虑障碍',
@@ -4766,6 +4780,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'depression-with-psychotic-features': {
     key: 'depression-with-psychotic-features',
     name: '精神病性抑郁症（重性抑郁伴精神病性特征）',
+    shortName: '精神病性抑郁症',
     englishName: 'Major Depressive Disorder with Psychotic Features',
     category: 'depressive',
     categoryName: '抑郁障碍',
@@ -4830,6 +4845,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'mixed-episode': {
     key: 'mixed-episode',
     name: '混合发作（混合特征发作）',
+    shortName: '混合发作',
     englishName: 'Mixed Episode / Mood Disorder with Mixed Features',
     category: 'bipolar',
     categoryName: '双相及相关障碍',
@@ -4863,6 +4879,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'adjustment-disorder-with-depression': {
     key: 'adjustment-disorder-with-depression',
     name: '适应障碍（伴抑郁心境）',
+    shortName: '适应障碍',
     englishName: 'Adjustment Disorder with Depressed Mood',
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
@@ -4895,6 +4912,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'adjustment-disorder-with-anxiety': {
     key: 'adjustment-disorder-with-anxiety',
     name: '适应障碍（伴焦虑）',
+    shortName: '适应障碍',
     englishName: 'Adjustment Disorder with Anxiety',
     category: 'trauma-stress',
     categoryName: '创伤及应激相关障碍',
@@ -5025,6 +5043,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'functional-neurological-disorder': {
     key: 'functional-neurological-disorder',
     name: '功能性神经障碍（转换障碍）',
+    shortName: '功能性神经障碍',
     englishName: 'Functional Neurological Disorder (Conversion Disorder)',
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
@@ -5057,6 +5076,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'body-focused-repetitive-behavior': {
     key: 'body-focused-repetitive-behavior',
     name: '躯体专注障碍（躯体想象障碍）',
+    shortName: '躯体专注障碍',
     englishName: 'Body-Focused Repetitive Behavior Disorder',
     category: 'somatic',
     categoryName: '躯体症状及相关障碍',
@@ -5156,6 +5176,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'non-suicidal-self-injury': {
     key: 'non-suicidal-self-injury',
     name: '非自杀性自伤（NSSI）',
+    shortName: '非自杀性自伤',
     englishName: 'Non-Suicidal Self-Injury (NSSI)',
     category: 'clinical-issues',
     categoryName: '临床可能关注的其他问题',
@@ -5458,6 +5479,7 @@ export const diseases: Record<string, DiseaseInfo> = {
   'postpartum-blues': {
     key: 'postpartum-blues',
     name: '产后情绪低落（产后Blues）',
+    shortName: '产后情绪低落',
     englishName: 'Postpartum Blues / Baby Blues',
     category: 'depressive',
     categoryName: '抑郁障碍',

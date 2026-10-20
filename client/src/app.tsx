@@ -14,6 +14,8 @@ import AdminAnnouncementsPage from './pages/Admin/AdminAnnouncementsPage';
 import AdminDashboardPage from './pages/Admin/AdminDashboardPage';
 import AdminTasksPage from './pages/Admin/AdminTasksPage';
 import AdminTaskReportPage from './pages/Admin/AdminTaskReportPage';
+import AdminClinicRecordsPage from './pages/Admin/AdminClinicRecordsPage';
+import AdminClinicDetailPage from './pages/Admin/AdminClinicDetailPage';
 import TaskPage from './pages/Task/TaskPage';
 import TaskReportPage from './pages/Task/TaskReportPage';
 import EncyclopediaPage from './pages/Encyclopedia/EncyclopediaPage';
@@ -54,6 +56,8 @@ const RoutesComponent = () => {
         <Route path="admin/dashboard" element={<AdminDashboardPage />} />
         <Route path="admin/tasks" element={<AdminTasksPage />} />
         <Route path="admin/tasks/:taskId/records/:participantKey" element={<AdminTaskReportPage />} />
+        <Route path="admin/clinic/records" element={<AdminClinicRecordsPage />} />
+        <Route path="admin/clinic/records/:id" element={<AdminClinicDetailPage />} />
         <Route path="task/:taskId" element={<TaskPage />} />
         <Route path="task/:taskId/report" element={<TaskReportPage />} />
         <Route path="encyclopedia" element={<EncyclopediaPage />} />

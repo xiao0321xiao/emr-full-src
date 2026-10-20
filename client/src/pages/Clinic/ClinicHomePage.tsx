@@ -25,7 +25,6 @@ const ClinicHomePage = () => {
     if (!form.gender) newErrors.gender = '请选择性别';
     if (!form.age.trim()) newErrors.age = '请填写年龄';
     if (!form.department) newErrors.department = '请选择就诊科室';
-    if (!form.chiefComplaint.trim()) newErrors.chiefComplaint = '请填写主诉';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -74,7 +73,7 @@ const ClinicHomePage = () => {
 
       <main className="max-w-[720px] mx-auto px-4 md:px-6 -mt-4 pb-12">
         {/* 挂号表单 */}
-        <div className="bg-white border border-[#e2e8f0] rounded-lg shadow-sm">
+        <div className="bg-white border border-[#e2e8f0] rounded-lg shadow-sm mt-16">
           <div
             className="px-5 md:px-8 py-4 border-b border-[#e2e8f0] bg-[#f7fafc]"
             style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
@@ -202,31 +201,6 @@ const ClinicHomePage = () => {
               {errors.department && (
                 <p className="text-xs text-[#c53030] mt-1">
                   {errors.department}
-                </p>
-              )}
-            </div>
-
-            {/* 主诉 */}
-            <div>
-              <label className="block text-sm font-medium text-[#2d3748] mb-1.5">
-                主诉 <span className="text-[#c53030]">*</span>
-              </label>
-              <textarea
-                value={form.chiefComplaint}
-                onChange={(e) => update('chiefComplaint', e.target.value)}
-                placeholder="请简要描述您的主要不适...
-如：情绪低落3个月，失眠2周"
-                rows={4}
-                className={`w-full px-3 py-2 border rounded-md text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#2b6cb0]/40 transition-colors ${
-                  errors.chiefComplaint
-                    ? 'border-[#fc8181]'
-                    : 'border-[#cbd5e0]'
-                }`}
-                style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-              />
-              {errors.chiefComplaint && (
-                <p className="text-xs text-[#c53030] mt-1">
-                  {errors.chiefComplaint}
                 </p>
               )}
             </div>

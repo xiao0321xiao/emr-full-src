@@ -375,3 +375,124 @@ export interface TaskParticipantAssessmentsResponse {
   items: GetAssessmentResponse[];
 }
 
+// ==== Clinic Records (门诊病历) ====
+
+export interface ClinicPhysicalExam {
+  consciousness: string[];
+  orientation: string[];
+  perception: string[];
+  thinking: string[];
+  emotion: string[];
+  cognition: string[];
+  behavior: string[];
+  general: string;
+  notes: string;
+}
+
+export interface ClinicDiagnosisItem {
+  diseaseKey: string;
+  displayName: string;
+  severity?: string;
+  subtype?: string;
+  course?: string;
+  icd10?: string;
+  icd11?: string;
+}
+
+export interface ClinicPrescriptionItem {
+  drugKey: string;
+  drugName: string;
+  form?: string;
+  specLabel?: string;
+  manufacturer?: string;
+  dosage?: string;
+  frequency?: string;
+  timeOfDay?: string;
+  route?: string;
+  durationDays?: number;
+  quantity?: number;
+}
+
+export interface ClinicRecord {
+  id: string;
+  recordNo: string;
+  patientName: string;
+  gender: string;
+  age: string;
+  phone: string;
+  department: string;
+  visitDate: string;
+  chiefComplaint: string;
+  presentIllness: string;
+  pastHistory: string;
+  personalHistory: string;
+  familyHistory: string;
+  physicalExam: ClinicPhysicalExam;
+  auxiliaryExam: string;
+  diagnoses: ClinicDiagnosisItem[];
+  nonDrugTreatment: string;
+  healthEducation: string;
+  prescriptions: ClinicPrescriptionItem[];
+  doctorName: string;
+  userId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateClinicRecordRequest {
+  recordNo: string;
+  patientName: string;
+  gender: string;
+  age: string;
+  phone: string;
+  department: string;
+  visitDate: string;
+  chiefComplaint: string;
+  presentIllness: string;
+  pastHistory: string;
+  personalHistory: string;
+  familyHistory: string;
+  physicalExam: ClinicPhysicalExam;
+  auxiliaryExam: string;
+  diagnoses: ClinicDiagnosisItem[];
+  nonDrugTreatment: string;
+  healthEducation: string;
+  prescriptions: ClinicPrescriptionItem[];
+  doctorName: string;
+}
+
+export interface UpdateClinicRecordRequest {
+  patientName?: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  department?: string;
+  visitDate?: string;
+  chiefComplaint?: string;
+  presentIllness?: string;
+  pastHistory?: string;
+  personalHistory?: string;
+  familyHistory?: string;
+  physicalExam?: ClinicPhysicalExam;
+  auxiliaryExam?: string;
+  diagnoses?: ClinicDiagnosisItem[];
+  nonDrugTreatment?: string;
+  healthEducation?: string;
+  prescriptions?: ClinicPrescriptionItem[];
+  doctorName?: string;
+}
+
+export interface ClinicRecordListResponse {
+  items: ClinicRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface ClinicRecordListParams {
+  page: number;
+  pageSize: number;
+  patientName?: string;
+  department?: string;
+}
+

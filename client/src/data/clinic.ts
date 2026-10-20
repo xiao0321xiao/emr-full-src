@@ -74,6 +74,11 @@ export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: s
       return diseaseNameFallback || combo.baseName || item.diseaseKey;
     }
   }
+  // 全科疾病（非精神科诊断组合）
+  const gen = getGeneralDiagnosis(item.diseaseKey);
+  if (gen) {
+    return gen.name;
+  }
   return diseaseNameFallback || item.diseaseKey;
 }
 
@@ -85,8 +90,68 @@ export function getDiagnosisIcd11(diseaseKey: string): string | undefined {
   return getIcd11(diseaseKey);
 }
 
+import {
+  GENERAL_DIAGNOSES,
+  GENERAL_DIAGNOSES_BY_DEPT,
+  GENERAL_DEPARTMENTS,
+  getGeneralDiagnosis,
+  type GeneralDiagnosis,
+} from './general-diagnoses';
 import { type MedicationInfo } from './medications';
 import { MEDICATION_FORM_LABELS } from './prescription-meta';
+
+export type {
+  GeneralDiagnosis,
+};
+
+// 合并精神科诊断组合 + 全科疾病，用于问诊页诊断选择器搜索
+export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?: string; icd11?: string; aliases?: string[]; source: 'combo' | 'general'; }[] {
+  const results: { key: string; name: string; icd10?: string; icd11?: string; aliases?: string[]; source: 'combo' | 'general'; }[] = [];
+  for (const [key, combo] of Object.entries(DIAGNOSIS_COMBO_OPTIONS)) {
+    results.push({
+      key,
+      name: combo.baseName,
+      icd10: combo.icd10,
+      icd11: combo.icd11,
+      aliases: combo.aliases,
+      source: 'combo',
+    });
+  }
+  for (const d of GENERAL_DIAGNOSES) {
+    results.push({
+      key: d.key,
+      name: d.name,
+      icd10: d.icd10,
+      icd11: d.icd11,
+      aliases: d.aliases,
+      source: 'general',
+    });
+  }
+  return results;
+}
+
+export function getDiagnosisWithIcdDisplay(item: DiagnosisItem, diseaseNameFallback?: string): string {
+  const baseDisplay = getDiagnosisDisplay(item, diseaseNameFallback);
+  const icd10 = getDiagnosisIcd10(item.diseaseKey)
+    ?? getGeneralDiagnosis(item.diseaseKey)?.icd10;
+  if (icd10) {
+    return `${baseDisplay}（ICD-10: ${icd10}）`;
+  }
+  return baseDisplay;
+}
+
+export function getDiagnosisDepartmentsForBrowse(): { key: string; name: string; diseaseKeys: string[] }[] {
+  const depts: { key: string; name: string; diseaseKeys: string[] }[] = [];
+  for (const dept of GENERAL_DEPARTMENTS) {
+    const items = GENERAL_DIAGNOSES_BY_DEPT[dept] ?? [];
+    depts.push({
+      key: `general-${dept}`,
+      name: dept,
+      diseaseKeys: items.map((d) => d.key),
+    });
+  }
+  return depts;
+}
 
 export interface PrescriptionDisplay {
   nameLine: string;

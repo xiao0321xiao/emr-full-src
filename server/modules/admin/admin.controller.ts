@@ -3,6 +3,7 @@ import {
   Post,
   Get,
   Put,
+  Patch,
   Delete,
   Body,
   Param,
@@ -16,6 +17,7 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AdminService } from './admin.service';
+import { ClinicService } from '../clinic/clinic.service';
 import {
   IsString,
   IsNotEmpty,
@@ -45,6 +47,9 @@ import type {
    TaskResultItem,
    TaskParticipantAssessmentsResponse,
    TaskParticipantListResponse,
+   ClinicRecordListResponse,
+   ClinicRecord,
+   UpdateClinicRecordRequest,
  } from '@shared/api.interface';
 
 class LoginDto {
@@ -106,7 +111,10 @@ class UpdateTaskDto implements UpdateAssessmentTaskRequest {
 
 @Controller('api/admin')
 export class AdminController {
-  constructor(private readonly adminService: AdminService) {}
+  constructor(
+    private readonly adminService: AdminService,
+    private readonly clinicService: ClinicService,
+  ) {}
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
@@ -346,6 +354,51 @@ export class AdminController {
   ): Promise<{ success: boolean; deletedCount: number }> {
     await this.validateToken(req);
     return this.adminService.deleteTaskParticipant(taskId, participantKey);
+  }
+
+  @Get('clinic/records')
+  async listClinicRecords(
+    @Req() req: Request,
+    @Query('page') page: string,
+    @Query('pageSize') pageSize: string,
+    @Query('patientName') patientName?: string,
+    @Query('department') department?: string,
+  ): Promise<ClinicRecordListResponse> {
+    await this.validateToken(req);
+    return this.clinicService.listAllForAdmin({
+      page: parseInt(page, 10),
+      pageSize: parseInt(pageSize, 10),
+      patientName,
+      department,
+    });
+  }
+
+  @Get('clinic/records/:id')
+  async getClinicRecord(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<ClinicRecord> {
+    await this.validateToken(req);
+    return this.clinicService.getById(id);
+  }
+
+  @Patch('clinic/records/:id')
+  async updateClinicRecord(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: UpdateClinicRecordRequest,
+  ): Promise<void> {
+    await this.validateToken(req);
+    await this.clinicService.updateByAdmin(id, dto);
+  }
+
+  @Delete('clinic/records/:id')
+  async deleteClinicRecord(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<void> {
+    await this.validateToken(req);
+    await this.clinicService.deleteByAdmin(id);
   }
 
   private async validateToken(req: Request): Promise<void> {

@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, MoreHorizontal, Stethoscope } from 'lucide-react';
+import { Search, MoreHorizontal, Stethoscope, ChevronDown, ChevronRight } from 'lucide-react';
 import { diseaseCategories, diseases, type DiseaseInfo } from '@client/src/data/encyclopedia';
 import { getIcd10 } from '@client/src/data/diagnosis-combo';
 import { useScrollRestoration } from '@client/src/hooks/use-scroll-restoration';
@@ -18,6 +18,7 @@ import {
   Pill,
   MemoryStick,
   User,
+  Eye,
 } from 'lucide-react';
 
 const iconMap: Record<string, LucideIcon> = {
@@ -33,6 +34,7 @@ const iconMap: Record<string, LucideIcon> = {
   User,
   MoreHorizontal,
   Stethoscope,
+  Eye,
 };
 
 const categoryBarColor: Record<string, string> = {
@@ -197,7 +199,22 @@ const DiseaseCard = ({
 
 const EncyclopediaPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(
+    () => new Set(diseaseCategories.map((c) => c.key)),
+  );
   const prevIsSearchingRef = useRef(false);
+
+  const toggleCategory = (key: string) => {
+    setExpandedCategories((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  };
 
   const { resetScrollPosition } = useScrollRestoration(
     'encyclopedia_scroll_top',
@@ -328,6 +345,22 @@ const EncyclopediaPage = () => {
                         </span>
                       </div>
                     </div>
+                    <button
+                      onClick={() => toggleCategory(category.key)}
+                      className="flex-shrink-0 w-8 h-8 flex items-center justify-center text-[#2b6cb0] hover:bg-[#ebf8ff] rounded-md transition-colors"
+                      aria-label={
+                        expandedCategories.has(category.key)
+                          ? `收起${category.name}`
+                          : `展开${category.name}`
+                      }
+                      aria-expanded={expandedCategories.has(category.key)}
+                    >
+                      {expandedCategories.has(category.key) ? (
+                        <ChevronDown className="w-5 h-5" strokeWidth={2} />
+                      ) : (
+                        <ChevronRight className="w-5 h-5" strokeWidth={2} />
+                      )}
+                    </button>
                     <div className="flex-shrink-0 w-8 h-8 flex items-center justify-center text-[#2b6cb0] opacity-60 hidden sm:flex">
                       <IconComponent className="w-5 h-5" strokeWidth={1.5} />
                     </div>
@@ -337,15 +370,17 @@ const EncyclopediaPage = () => {
                   <div className="border-b border-[#e2e8f0] mb-4" />
 
                   {/* 疾病卡片列表 */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 md:gap-3">
-                    {categoryDiseases.map((disease, idx) => (
-                      <DiseaseCard
-                        key={disease.key}
-                        disease={disease}
-                        index={idx}
-                      />
-                    ))}
-                  </div>
+                  {expandedCategories.has(category.key) && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 md:gap-3">
+                      {categoryDiseases.map((disease, idx) => (
+                        <DiseaseCard
+                          key={disease.key}
+                          disease={disease}
+                          index={idx}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </section>
               );
             })}

@@ -1,5 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { createClinicRecord } from '@client/src/api/clinic';
+import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import {
   Stethoscope,
   Plus,
@@ -11,7 +14,14 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { diseases, type DiseaseInfo } from '@client/src/data/encyclopedia';
-import { medications, type MedicationInfo } from '@client/src/data/medications';
+import { medications, medicationCategories, type MedicationInfo } from '@client/src/data/medications';
+import {
+  GENERAL_MEDICATIONS,
+  GENERAL_MED_CATEGORIES,
+  GENERAL_MEDS_BY_CATEGORY,
+  GENERAL_MEDS_BY_KEY,
+  type GeneralMedication,
+} from '@client/src/data/general-medications';
 import {
   CONSCIOUSNESS_OPTIONS,
   ORIENTATION_OPTIONS,
@@ -26,6 +36,11 @@ import {
   saveRecord,
   createEmptyRecord,
   getDiagnosisDisplay,
+  getDiagnosisWithIcdDisplay,
+  getDiagnosisIcd10,
+  getDiagnosisIcd11,
+  getAllDiagnosesForSearch,
+  getDiagnosisDepartmentsForBrowse,
   formatPrescriptionDisplay,
   type ClinicRecord,
   type DiagnosisItem,
@@ -40,6 +55,19 @@ import {
   AUXILIARY_EXAM_CATEGORIES,
   type AuxExamItem,
 } from '@client/src/data/auxiliary-exam';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from '@client/src/components/ui/tabs';
 import {
   MEDICATION_FORM_LABELS,
   FREQUENCY_OPTIONS,
@@ -101,11 +129,17 @@ const ClinicConsultPage = () => {
   // 辅助检查
   const [auxExamChecked, setAuxExamChecked] = useState<AuxExamChecked>({});
   const [auxExamOther, setAuxExamOther] = useState('');
+  const [auxExamDialogOpen, setAuxExamDialogOpen] = useState(false);
+  const [auxExamDraft, setAuxExamDraft] = useState<AuxExamChecked>({});
+  const [auxExamDraftOther, setAuxExamDraftOther] = useState('');
 
   // 药物搜索
   const [drugQuery, setDrugQuery] = useState('');
   const [showDrugDropdown, setShowDrugDropdown] = useState(false);
   const drugSearchRef = useRef<HTMLDivElement>(null);
+  const [showDrugCategoryBrowse, setShowDrugCategoryBrowse] = useState(false);
+  const [expandedDrugCategoryKey, setExpandedDrugCategoryKey] = useState<string | null>(null);
+  const [expandedPsychDrugCategoryKey, setExpandedPsychDrugCategoryKey] = useState<string | null>(null);
 
   useEffect(() => {
     const pending = getPendingRegistration();
@@ -175,53 +209,59 @@ const ClinicConsultPage = () => {
     });
   };
 
-  // 搜索疾病（基于 DIAGNOSIS_COMBO_OPTIONS）
+  // 所有可搜索的诊断（精神科组合 + 全科疾病）
+  const allSearchableDiagnoses = useMemo(
+    () => getAllDiagnosesForSearch(),
+    [],
+  );
+
+  // 全科按科室浏览分类
+  const generalDepartments = useMemo(
+    () => getDiagnosisDepartmentsForBrowse(),
+    [],
+  );
+
+  // 搜索疾病（精神科诊断组合 + 全科疾病）
   const diseaseResults = useMemo(() => {
     if (!diagnosisQuery.trim()) return [];
     const q = diagnosisQuery.toLowerCase();
     const selectedKeys = new Set(
       record?.diagnoses.map((di: DiagnosisItem) => di.diseaseKey) ?? [],
     );
-    const results: { key: string; baseName: string; icd10?: string; combo: DiagnosisCombo }[] = [];
-    for (const [key, combo] of Object.entries(DIAGNOSIS_COMBO_OPTIONS)) {
-      if (selectedKeys.has(key)) continue;
-      const nameMatch = combo.baseName.toLowerCase().includes(q);
-      const icd10Match = combo.icd10?.toLowerCase().includes(q) ?? false;
-      const icd11Match = combo.icd11?.toLowerCase().includes(q) ?? false;
+    const results: { key: string; baseName: string; icd10?: string; source: 'combo' | 'general'; combo?: DiagnosisCombo }[] = [];
+    for (const d of allSearchableDiagnoses) {
+      if (selectedKeys.has(d.key)) continue;
+      const nameMatch = d.name.toLowerCase().includes(q);
+      const icd10Match = d.icd10?.toLowerCase().includes(q) ?? false;
+      const icd11Match = d.icd11?.toLowerCase().includes(q) ?? false;
       const aliasMatch =
-        combo.aliases?.some((a: string) => a.toLowerCase().includes(q)) ??
+        d.aliases?.some((a: string) => a.toLowerCase().includes(q)) ??
         false;
-      const subtypeMatch =
-        combo.subtypes?.some((s: string) => s.toLowerCase().includes(q)) ??
-        false;
-      const episodeMatch =
-        combo.episodeTypes?.some((e: string) => e.toLowerCase().includes(q)) ??
-        false;
-      const severityMatch =
-        combo.severity?.some((s: string) => s.toLowerCase().includes(q)) ??
-        false;
-      const specifierMatch =
-        combo.specifiers?.some((s: string) => s.toLowerCase().includes(q)) ??
-        false;
-      const courseMatch =
-        combo.courses?.some((c: string) => c.toLowerCase().includes(q)) ??
-        false;
-      if (
-        nameMatch ||
-        icd10Match ||
-        icd11Match ||
-        aliasMatch ||
-        subtypeMatch ||
-        episodeMatch ||
-        severityMatch ||
-        specifierMatch ||
-        courseMatch
-      ) {
-        results.push({ key, baseName: combo.baseName, icd10: combo.icd10, combo });
+      // 精神科组合额外字段搜索
+      let extraMatch = false;
+      if (d.source === 'combo') {
+        const combo = DIAGNOSIS_COMBO_OPTIONS[d.key];
+        if (combo) {
+          extraMatch =
+            (combo.subtypes?.some((s: string) => s.toLowerCase().includes(q)) ?? false) ||
+            (combo.episodeTypes?.some((s: string) => s.toLowerCase().includes(q)) ?? false) ||
+            (combo.severity?.some((s: string) => s.toLowerCase().includes(q)) ?? false) ||
+            (combo.specifiers?.some((s: string) => s.toLowerCase().includes(q)) ?? false) ||
+            (combo.courses?.some((s: string) => s.toLowerCase().includes(q)) ?? false);
+        }
+      }
+      if (nameMatch || icd10Match || icd11Match || aliasMatch || extraMatch) {
+        results.push({
+          key: d.key,
+          baseName: d.name,
+          icd10: d.icd10,
+          source: d.source,
+          combo: d.source === 'combo' ? DIAGNOSIS_COMBO_OPTIONS[d.key] : undefined,
+        });
       }
     }
-    return results.slice(0, 10);
-  }, [diagnosisQuery, record?.diagnoses]);
+    return results.slice(0, 15);
+  }, [diagnosisQuery, record?.diagnoses, allSearchableDiagnoses]);
 
   const hasComboOptions = (combo: DiagnosisCombo | undefined): boolean => {
     if (!combo) return false;
@@ -263,7 +303,7 @@ const ClinicConsultPage = () => {
 
   const addDiagnosis = (diseaseKey: string) => {
     const combo = DIAGNOSIS_COMBO_OPTIONS[diseaseKey];
-    if (hasComboOptions(combo)) {
+    if (combo && hasComboOptions(combo)) {
       openComboModal(diseaseKey);
     } else {
       if (!record) return;
@@ -335,8 +375,14 @@ const ClinicConsultPage = () => {
   };
 
   // 辅助检查
-  const toggleAuxExamItem = (itemKey: string) => {
-    setAuxExamChecked((prev) => {
+  const openAuxExamDialog = () => {
+    setAuxExamDraft({ ...auxExamChecked });
+    setAuxExamDraftOther(auxExamOther);
+    setAuxExamDialogOpen(true);
+  };
+
+  const toggleDraftAuxExamItem = (itemKey: string) => {
+    setAuxExamDraft((prev) => {
       const existing = prev[itemKey];
       const next = { ...prev };
       if (existing?.checked) {
@@ -344,27 +390,39 @@ const ClinicConsultPage = () => {
       } else {
         next[itemKey] = { checked: true, result: existing?.result ?? '' };
       }
-      syncAuxExamToRecord(next, auxExamOther);
       return next;
     });
   };
 
-  const updateAuxExamResult = (itemKey: string, result: string) => {
-    setAuxExamChecked((prev) => {
+  const updateDraftAuxExamPreset = (itemKey: string, preset: string) => {
+    setAuxExamDraft((prev) => {
+      const next = { ...prev };
+      const existing = prev[itemKey];
+      next[itemKey] = {
+        checked: existing?.checked ?? false,
+        result: preset,
+      };
+      return next;
+    });
+  };
+
+  const updateDraftAuxExamResult = (itemKey: string, result: string) => {
+    setAuxExamDraft((prev) => {
       const next = { ...prev };
       const existing = prev[itemKey];
       next[itemKey] = {
         checked: existing?.checked ?? false,
         result,
       };
-      syncAuxExamToRecord(next, auxExamOther);
       return next;
     });
   };
 
-  const updateAuxExamOther = (value: string) => {
-    setAuxExamOther(value);
-    syncAuxExamToRecord(auxExamChecked, value);
+  const confirmAuxExamDialog = () => {
+    setAuxExamChecked(auxExamDraft);
+    setAuxExamOther(auxExamDraftOther);
+    syncAuxExamToRecord(auxExamDraft, auxExamDraftOther);
+    setAuxExamDialogOpen(false);
   };
 
   const syncAuxExamToRecord = (checked: AuxExamChecked, other: string) => {
@@ -381,24 +439,98 @@ const ClinicConsultPage = () => {
     if (other.trim()) {
       parts.push(`其他：${other.trim()}`);
     }
-    updateField('auxiliaryExam', parts.join('；'));
+    updateField('auxiliaryExam', parts.join('\n'));
   };
 
-  // 搜索药物
-  const drugResults = useMemo(() => {
+  // 已选检查项（用于 chip 展示）
+  const selectedAuxExamItems = useMemo(() => {
+    const items: { key: string; name: string; result: string }[] = [];
+    for (const cat of AUXILIARY_EXAM_CATEGORIES) {
+      for (const item of cat.items) {
+        const state = auxExamChecked[item.key];
+        if (state?.checked) {
+          const result = state.result.trim() || item.defaultResult || '未填写';
+          items.push({ key: item.key, name: item.name, result });
+        }
+      }
+    }
+    return items;
+  }, [auxExamChecked]);
+
+  // 统一药物搜索结果项类型
+  type DrugSearchResult = {
+    key: string;
+    name: string;
+    categoryName: string;
+    englishName?: string;
+    isPsychiatric: boolean;
+  };
+
+  // 搜索药物（精神科 + 全科）
+  const drugResults = useMemo<DrugSearchResult[]>(() => {
     if (!drugQuery.trim()) return [];
     const q = drugQuery.toLowerCase();
-    return Object.values(medications)
-      .filter((m: MedicationInfo) => {
-        if (record?.prescriptions.some((p) => p.drugKey === m.key))
-          return false;
-        if (m.genericName.toLowerCase().includes(q)) return true;
-        if (m.englishName.toLowerCase().includes(q)) return true;
-        if (m.brandNames.some((b) => b.toLowerCase().includes(q))) return true;
-        return false;
-      })
-      .slice(0, 10);
+    const selectedKeys = new Set(
+      record?.prescriptions.map((p: PrescriptionItem) => p.drugKey) ?? [],
+    );
+    const results: DrugSearchResult[] = [];
+
+    // 精神科药物
+    for (const m of Object.values(medications)) {
+      if (selectedKeys.has(m.key)) continue;
+      const nameMatch = m.genericName.toLowerCase().includes(q);
+      const engMatch = m.englishName.toLowerCase().includes(q);
+      const brandMatch = m.brandNames.some((b: string) =>
+        b.toLowerCase().includes(q),
+      );
+      if (nameMatch || engMatch || brandMatch) {
+        results.push({
+          key: m.key,
+          name: m.genericName,
+          categoryName: m.categoryName,
+          englishName: m.englishName,
+          isPsychiatric: true,
+        });
+      }
+    }
+
+    // 全科药物
+    for (const g of GENERAL_MEDICATIONS) {
+      if (selectedKeys.has(g.key)) continue;
+      const nameMatch = g.name.toLowerCase().includes(q);
+      const aliasMatch = g.aliases?.some((a: string) =>
+        a.toLowerCase().includes(q),
+      ) ?? false;
+      if (nameMatch || aliasMatch) {
+        results.push({
+          key: g.key,
+          name: g.name,
+          categoryName: g.category,
+          isPsychiatric: false,
+        });
+      }
+    }
+
+    return results.slice(0, 12);
   }, [drugQuery, record?.prescriptions]);
+
+  // 获取药物显示名（精神科 + 全科通用）
+  const getDrugDisplayName = (drugKey: string): string => {
+    const psych = medications[drugKey];
+    if (psych) return psych.genericName;
+    const gen = GENERAL_MEDS_BY_KEY[drugKey];
+    if (gen) return gen.name;
+    return drugKey;
+  };
+
+  // 获取药物类别名
+  const getDrugCategoryName = (drugKey: string): string => {
+    const psych = medications[drugKey];
+    if (psych) return psych.categoryName;
+    const gen = GENERAL_MEDS_BY_KEY[drugKey];
+    if (gen) return gen.category;
+    return '';
+  };
 
   const addPrescription = (drugKey: string) => {
     if (!record) return;
@@ -486,10 +618,106 @@ const ClinicConsultPage = () => {
     setRecord({ ...record, prescriptions: newPrescriptions });
   };
 
-  const handleGenerate = () => {
+  const buildApiPayload = (): CreateClinicRecordRequest => {
+    if (!record) throw new Error('record is null');
+
+    // 映射诊断：本地 DiagnosisItem → API ClinicDiagnosisItem
+    const apiDiagnoses: ClinicDiagnosisItem[] = record.diagnoses.map(
+      (di) => {
+        const displayName = getDiagnosisDisplay(di);
+        const icd10 =
+          getDiagnosisIcd10(di.diseaseKey) ?? undefined;
+        const icd11 =
+          getDiagnosisIcd11(di.diseaseKey) ?? undefined;
+        return {
+          diseaseKey: di.diseaseKey,
+          displayName,
+          severity: di.severity,
+          subtype: di.subtype,
+          course: di.course,
+          icd10,
+          icd11,
+        };
+      },
+    );
+
+      // 映射处方：本地 PrescriptionItem → API ClinicPrescriptionItem
+    const apiPrescriptions: ClinicPrescriptionItem[] =
+      record.prescriptions.map((p) => {
+        const psychMed = medications[p.drugKey];
+        const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
+        const drugName = psychMed?.genericName || genMed?.name || p.drugKey;
+        let durationDaysNum: number | undefined;
+        if (p.durationDays) {
+          const n = Number(p.durationDays);
+          if (!isNaN(n)) durationDaysNum = n;
+        }
+        let quantityNum: number | undefined;
+        if (p.quantity) {
+          const n = Number(p.quantity);
+          if (!isNaN(n)) quantityNum = n;
+        }
+        return {
+          drugKey: p.drugKey,
+          drugName,
+          form: p.form,
+          specLabel: p.specLabel,
+          manufacturer: p.manufacturer,
+          dosage: p.dosageAmount || p.dosage || undefined,
+          frequency: p.frequency,
+          timeOfDay: p.timing,
+          route: p.route,
+          durationDays: durationDaysNum,
+          quantity: quantityNum,
+        };
+      });
+
+    return {
+      recordNo: record.recordNo,
+      patientName: record.patientName,
+      gender: record.gender,
+      age: record.age,
+      phone: record.phone,
+      department: record.department,
+      visitDate: record.visitDate,
+      chiefComplaint: record.chiefComplaint,
+      presentIllness: record.presentIllness,
+      pastHistory: record.pastHistory,
+      personalHistory: record.personalHistory,
+      familyHistory: record.familyHistory,
+      physicalExam: record.physicalExam,
+      auxiliaryExam: record.auxiliaryExam,
+      diagnoses: apiDiagnoses,
+      nonDrugTreatment: record.nonDrugTreatment,
+      healthEducation: record.healthEducation,
+      prescriptions: apiPrescriptions,
+      doctorName: '乐可',
+    };
+  };
+
+  const handleGenerate = async () => {
     if (!record) return;
+
+    // 先本地保存（双写，快速预览）
     saveRecord(record);
-    navigate(`/clinic/record/${record.id}`);
+
+    let targetId = record.id;
+    let serverSaved = false;
+
+    try {
+      const payload = buildApiPayload();
+      const result = await createClinicRecord(payload);
+      targetId = result.id;
+      serverSaved = true;
+      logger.info('病历已保存到后端', result.id);
+    } catch (err: unknown) {
+      // 后端保存失败，fallback 到本地 ID，不影响使用
+      logger.warn('后端保存病历失败，使用本地保存', err);
+    }
+
+    navigate(`/clinic/record/${targetId}`, {
+      state: { serverSaved, localId: record.id },
+    });
   };
 
   if (!record) {
@@ -751,74 +979,172 @@ const ClinicConsultPage = () => {
               辅 助 检 查：
             </p>
             <div className="pl-10 space-y-2">
-              <p className="text-xs text-[#718096]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                勾选已做检查并填写结果
-              </p>
-              {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
-                <div key={cat.key} className="border border-[#e2e8f0] rounded-[2px] overflow-hidden">
-                  <div className="px-2 py-1 bg-[#f7fafc] border-b border-[#e2e8f0]">
-                    <span className="text-xs font-medium text-[#2b6cb0]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                      {cat.name}
-                    </span>
-                  </div>
-                  <div className="divide-y divide-[#edf2f7]">
-                    {cat.items.map((item: AuxExamItem) => {
-                      const state = auxExamChecked[item.key];
-                      const checked = state?.checked ?? false;
-                      const result = state?.result ?? '';
-                      return (
-                        <div
-                          key={item.key}
-                          className="flex items-center gap-2 px-2 py-1.5"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleAuxExamItem(item.key)}
-                            className="w-3.5 h-3.5 accent-[#2b6cb0] flex-shrink-0 cursor-pointer"
-                          />
-                          <span
-                            className={`text-xs flex-shrink-0 w-36 truncate ${checked ? 'text-[#1a202c]' : 'text-[#a0aec0]'}`}
-                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                          >
-                            {item.name}
-                          </span>
-                          <input
-                            type="text"
-                            value={result}
-                            onChange={(e) =>
-                              updateAuxExamResult(item.key, e.target.value)
-                            }
-                            disabled={!checked}
-                            placeholder={item.defaultResult || ''}
-                            className={`flex-1 px-2 py-1 text-xs border rounded-[2px] focus:outline-none bg-white ${
-                              checked
-                                ? 'border-[#cbd5e0] focus:border-[#2b6cb0] text-[#1a202c]'
-                                : 'border-[#e2e8f0] bg-[#f7fafc] text-[#cbd5e0] cursor-not-allowed'
-                            }`}
-                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
+              <button
+                type="button"
+                onClick={openAuxExamDialog}
+                className="px-3 py-1.5 text-sm border border-[#2b6cb0] text-[#2b6cb0] bg-white rounded-[2px] hover:bg-[#ebf4ff] transition-colors"
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              >
+                选择辅助检查项目
+              </button>
+              {(selectedAuxExamItems.length > 0 || auxExamOther.trim()) && (
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedAuxExamItems.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={openAuxExamDialog}
+                      className="px-2 py-0.5 text-xs bg-[#ebf4ff] text-[#2b6cb0] border border-[#bee3f8] rounded-[2px] hover:bg-[#bee3f8] transition-colors"
+                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                      title={`${item.name}：${item.result}`}
+                    >
+                      {item.name}：{item.result.length > 12 ? item.result.slice(0, 12) + '…' : item.result}
+                    </button>
+                  ))}
+                  {auxExamOther.trim() && (
+                    <button
+                      type="button"
+                      onClick={openAuxExamDialog}
+                      className="px-2 py-0.5 text-xs bg-[#f0fff4] text-[#38a169] border border-[#c6f6d5] rounded-[2px] hover:bg-[#c6f6d5] transition-colors"
+                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                      title={`其他：${auxExamOther.trim()}`}
+                    >
+                      其他：{auxExamOther.trim().length > 12 ? auxExamOther.trim().slice(0, 12) + '…' : auxExamOther.trim()}
+                    </button>
+                  )}
                 </div>
-              ))}
-              <div>
-                <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                  其他：
-                </label>
-                <textarea
-                  value={auxExamOther}
-                  onChange={(e) => updateAuxExamOther(e.target.value)}
-                  rows={2}
-                  className={textareaClass}
-                  placeholder="其他辅助检查结果..."
-                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                />
-              </div>
+              )}
             </div>
           </div>
+
+          {/* 辅助检查弹窗 */}
+          <Dialog open={auxExamDialogOpen} onOpenChange={setAuxExamDialogOpen}>
+            <DialogContent
+              className="max-w-3xl max-h-[80vh] flex flex-col p-0 overflow-hidden"
+              showCloseButton={false}
+            >
+              <DialogHeader className="px-5 py-3 border-b border-[#e2e8f0]">
+                <DialogTitle
+                  className="text-base text-[#2b6cb0]"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                >
+                  辅助检查项目选择
+                </DialogTitle>
+              </DialogHeader>
+              <div className="flex-1 overflow-y-auto px-5 py-3">
+                <Tabs defaultValue={AUXILIARY_EXAM_CATEGORIES[0]?.key ?? 'lab'}>
+                  <TabsList className="mb-3 bg-[#f7fafc] p-0 rounded-[2px] border border-[#e2e8f0]">
+                    {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
+                      <TabsTrigger
+                        key={cat.key}
+                        value={cat.key}
+                        className="data-[state=active]:bg-[#2b6cb0] data-[state=active]:text-white data-[state=active]:border-[#2b6cb0] px-3 py-1 text-xs rounded-none border-0"
+                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                      >
+                        {cat.name}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                  {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
+                    <TabsContent key={cat.key} value={cat.key} className="mt-0">
+                      <div className="space-y-1.5">
+                        {cat.items.map((item: AuxExamItem) => {
+                          const state = auxExamDraft[item.key];
+                          const checked = state?.checked ?? false;
+                          const result = state?.result ?? '';
+                          return (
+                            <div
+                              key={item.key}
+                              className="flex items-center gap-2 px-2 py-1.5 border border-[#edf2f7] rounded-[2px] hover:bg-[#f7fafc]"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleDraftAuxExamItem(item.key)}
+                                className="w-4 h-4 accent-[#2b6cb0] flex-shrink-0 cursor-pointer"
+                              />
+                              <span
+                                className={`text-xs flex-shrink-0 w-32 truncate ${checked ? 'text-[#1a202c]' : 'text-[#a0aec0]'}`}
+                                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                title={item.name}
+                              >
+                                {item.name}
+                              </span>
+                              <select
+                                value={result}
+                                onChange={(e) =>
+                                  updateDraftAuxExamPreset(item.key, e.target.value)
+                                }
+                                disabled={!checked}
+                                className={`w-44 px-2 py-1 text-xs border rounded-[2px] focus:outline-none bg-white appearance-none cursor-pointer ${
+                                  checked
+                                    ? 'border-[#cbd5e0] focus:border-[#2b6cb0] text-[#1a202c]'
+                                    : 'border-[#e2e8f0] bg-[#f7fafc] text-[#cbd5e0] cursor-not-allowed'
+                                }`}
+                                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                              >
+                                {item.presetResults.map((pr, idx) => (
+                                  <option key={idx} value={pr}>
+                                    {pr || '-- 请选择结果 --'}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="text"
+                                value={result}
+                                onChange={(e) =>
+                                  updateDraftAuxExamResult(item.key, e.target.value)
+                                }
+                                disabled={!checked}
+                                placeholder="手动输入结果（覆盖预设）"
+                                className={`flex-1 px-2 py-1 text-xs border rounded-[2px] focus:outline-none bg-white ${
+                                  checked
+                                    ? 'border-[#cbd5e0] focus:border-[#2b6cb0] text-[#1a202c]'
+                                    : 'border-[#e2e8f0] bg-[#f7fafc] text-[#cbd5e0] cursor-not-allowed'
+                                }`}
+                                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </TabsContent>
+                  ))}
+                </Tabs>
+                <div className="mt-4">
+                  <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                    其他：
+                  </label>
+                  <textarea
+                    value={auxExamDraftOther}
+                    onChange={(e) => setAuxExamDraftOther(e.target.value)}
+                    rows={2}
+                    className={textareaClass}
+                    placeholder="其他辅助检查结果..."
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  />
+                </div>
+              </div>
+              <DialogFooter className="px-5 py-3 border-t border-[#e2e8f0]">
+                <button
+                  type="button"
+                  onClick={() => setAuxExamDialogOpen(false)}
+                  className="px-4 py-1.5 text-sm border border-[#cbd5e0] text-[#4a5568] bg-white rounded-[2px] hover:bg-[#f7fafc] transition-colors"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmAuxExamDialog}
+                  className="px-4 py-1.5 text-sm bg-[#2b6cb0] text-white rounded-[2px] hover:bg-[#2c5282] transition-colors"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                >
+                  确定
+                </button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
           {/* 诊断 */}
           <div className="mb-3">
@@ -878,11 +1204,17 @@ const ClinicConsultPage = () => {
                     className={`w-3.5 h-3.5 text-[#2b6cb0] flex-shrink-0 transition-transform ${showCategoryBrowse ? 'rotate-90' : ''}`}
                   />
                   <span className="text-xs text-[#2b6cb0]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                    按分类浏览（共{DIAGNOSIS_CATEGORIES.length}大类）
+                    按分类浏览（精神科{DIAGNOSIS_CATEGORIES.length}类 + 全科{generalDepartments.length}科）
                   </span>
                 </button>
                 {showCategoryBrowse && (
                   <div className="max-h-80 overflow-y-auto">
+                    {/* 精神科分类 */}
+                    <div className="px-2 py-1 bg-[#f0f7ff] border-b border-[#e2e8f0]">
+                      <span className="text-xs font-medium text-[#2b6cb0]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                        精神科 / 心理科
+                      </span>
+                    </div>
                     {DIAGNOSIS_CATEGORIES.map((cat) => {
                       const isExpanded = expandedCategoryKey === cat.key;
                       return (
@@ -905,13 +1237,77 @@ const ClinicConsultPage = () => {
                             </span>
                           </button>
                           {isExpanded && (
+                             <div className="px-2 pb-1.5 flex flex-wrap gap-1">
+                               {cat.diseaseKeys.map((dk) => {
+                                 const combo = DIAGNOSIS_COMBO_OPTIONS[dk];
+                                 const selected = record.diagnoses.some(
+                                   (di) => di.diseaseKey === dk,
+                                 );
+                                 if (!combo) return null;
+                                 return (
+                                   <button
+                                     key={dk}
+                                     type="button"
+                                     onClick={() => {
+                                       if (!selected) addDiagnosis(dk);
+                                     }}
+                                     disabled={selected}
+                                     className={`px-1.5 py-0.5 text-xs border rounded-[2px] transition-colors flex items-center gap-1 ${
+                                       selected
+                                         ? 'bg-[#edf2f7] text-[#a0aec0] border-[#e2e8f0] cursor-not-allowed'
+                                         : 'bg-white text-[#1a202c] border-[#cbd5e0] hover:border-[#2b6cb0] hover:text-[#2b6cb0]'
+                                     }`}
+                                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                   >
+                                     <span>{combo.baseName}</span>
+                                     {combo.icd10 && (
+                                       <span className="text-[#a0aec0]">
+                                         {combo.icd10}
+                                       </span>
+                                     )}
+                                   </button>
+                                 );
+                               })}
+                             </div>
+                           )}
+                         </div>
+                       );
+                     })}
+                    {/* 全科室分类 */}
+                    <div className="px-2 py-1 bg-[#f0fff4] border-y border-[#e2e8f0]">
+                      <span className="text-xs font-medium text-[#38a169]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                        全科常见疾病
+                      </span>
+                    </div>
+                    {generalDepartments.map((dept) => {
+                      const isExpanded = expandedCategoryKey === dept.key;
+                      return (
+                        <div key={dept.key} className="border-t border-[#edf2f7] first:border-t-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedCategoryKey(isExpanded ? null : dept.key)
+                            }
+                            className="w-full px-2 py-1.5 flex items-center gap-2 hover:bg-[#f7fafc] text-left"
+                          >
+                            <ChevronRight
+                              className={`w-3 h-3 text-[#718096] flex-shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
+                            />
+                            <span className="text-xs text-[#4a5568] flex-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                              {dept.name}
+                              <span className="text-[#a0aec0] ml-1">
+                                ({dept.diseaseKeys.length})
+                              </span>
+                            </span>
+                          </button>
+                          {isExpanded && (
                             <div className="px-2 pb-1.5 flex flex-wrap gap-1">
-                              {cat.diseaseKeys.map((dk) => {
-                                const combo = DIAGNOSIS_COMBO_OPTIONS[dk];
+                              {dept.diseaseKeys.map((dk) => {
+                                const gen = allSearchableDiagnoses.find((dd) => dd.key === dk);
                                 const selected = record.diagnoses.some(
                                   (di) => di.diseaseKey === dk,
                                 );
-                                if (!combo) return null;
+                                if (!gen) return null;
                                 return (
                                   <button
                                     key={dk}
@@ -923,14 +1319,14 @@ const ClinicConsultPage = () => {
                                     className={`px-1.5 py-0.5 text-xs border rounded-[2px] transition-colors flex items-center gap-1 ${
                                       selected
                                         ? 'bg-[#edf2f7] text-[#a0aec0] border-[#e2e8f0] cursor-not-allowed'
-                                        : 'bg-white text-[#1a202c] border-[#cbd5e0] hover:border-[#2b6cb0] hover:text-[#2b6cb0]'
+                                        : 'bg-white text-[#1a202c] border-[#cbd5e0] hover:border-[#38a169] hover:text-[#38a169]'
                                     }`}
                                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
                                   >
-                                    <span>{combo.baseName}</span>
-                                    {combo.icd10 && (
+                                    <span>{gen.name}</span>
+                                    {gen.icd10 && (
                                       <span className="text-[#a0aec0]">
-                                        {combo.icd10}
+                                        {gen.icd10}
                                       </span>
                                     )}
                                   </button>
@@ -951,10 +1347,10 @@ const ClinicConsultPage = () => {
                   {record.diagnoses.map((item, index) => {
                     const d = diseases[item.diseaseKey];
                     const combo = DIAGNOSIS_COMBO_OPTIONS[item.diseaseKey];
-                    const displayName = getDiagnosisDisplay(
-                      item,
-                      d?.icdDiagnosisName || d?.name,
-                    );
+                     const displayName = getDiagnosisWithIcdDisplay(
+                       item,
+                       d?.icdDiagnosisName || d?.name,
+                     );
                     return (
                       <div
                         key={item.diseaseKey + index}
@@ -1055,11 +1451,20 @@ const ClinicConsultPage = () => {
                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
                         >
                           <Plus className="w-3.5 h-3.5 text-[#2b6cb0] flex-shrink-0 mt-0.5" />
-                          <div>
-                            <p className="text-[#1a202c]">
-                              {m.genericName}
+                          <div className="flex-1 min-w-0">
+                            <p className="text-[#1a202c] flex items-center gap-1.5">
+                              <span>{m.name}</span>
+                              {m.isPsychiatric ? (
+                                <span className="text-[10px] px-1 py-0.5 bg-[#ebf8ff] text-[#2b6cb0] rounded-[2px] flex-shrink-0">
+                                  精神科
+                                </span>
+                              ) : (
+                                <span className="text-[10px] px-1 py-0.5 bg-[#f0fff4] text-[#38a169] rounded-[2px] flex-shrink-0">
+                                  全科
+                                </span>
+                              )}
                             </p>
-                            <p className="text-xs text-[#718096]">
+                            <p className="text-xs text-[#718096] truncate">
                               {m.englishName}
                               {m.categoryName && ` · ${m.categoryName}`}
                             </p>
@@ -1070,11 +1475,153 @@ const ClinicConsultPage = () => {
                   )}
               </div>
 
+              {/* 按分类浏览药物 */}
+              <div className="border border-[#e2e8f0] rounded-[2px] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowDrugCategoryBrowse(!showDrugCategoryBrowse)}
+                  className="w-full px-2 py-1.5 flex items-center gap-2 bg-[#f7fafc] hover:bg-[#edf2f7] transition-colors text-left"
+                >
+                  <ChevronRight
+                    className={`w-3.5 h-3.5 text-[#2b6cb0] flex-shrink-0 transition-transform ${showDrugCategoryBrowse ? 'rotate-90' : ''}`}
+                  />
+                  <span className="text-xs text-[#2b6cb0]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                    按分类浏览（精神科 + 全科共{medicationCategories.length + GENERAL_MED_CATEGORIES.length}大类）
+                  </span>
+                </button>
+                {showDrugCategoryBrowse && (
+                  <div className="max-h-96 overflow-y-auto">
+                    {/* 精神科分类 */}
+                    <div className="px-2 py-1 bg-[#f0f7ff] border-b border-[#e2e8f0]">
+                      <span className="text-[11px] font-medium text-[#2b6cb0]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                        精神科药物
+                      </span>
+                    </div>
+                    {medicationCategories.map((cat) => {
+                      const isExpanded = expandedPsychDrugCategoryKey === cat.key;
+                      return (
+                        <div key={cat.key} className="border-t border-[#edf2f7] first:border-t-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedPsychDrugCategoryKey(
+                                isExpanded ? null : cat.key,
+                              )
+                            }
+                            className="w-full px-2 py-1.5 flex items-center gap-2 hover:bg-[#f7fafc] text-left"
+                          >
+                            <ChevronRight
+                              className={`w-3 h-3 text-[#718096] flex-shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
+                            />
+                            <span className="text-xs text-[#4a5568] flex-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                              {cat.chapterNum}、{cat.name}
+                              <span className="text-[#a0aec0] ml-1">
+                                ({cat.medications.length})
+                              </span>
+                            </span>
+                          </button>
+                          {isExpanded && (
+                            <div className="px-2 pb-1.5 flex flex-wrap gap-1">
+                              {cat.medications.map((mk: string) => {
+                                const m = medications[mk];
+                                const selected = record.prescriptions.some(
+                                  (p: PrescriptionItem) => p.drugKey === mk,
+                                );
+                                if (!m) return null;
+                                return (
+                                  <button
+                                    key={mk}
+                                    type="button"
+                                    onClick={() => {
+                                      if (!selected) addPrescription(mk);
+                                    }}
+                                    disabled={selected}
+                                    className={`px-1.5 py-0.5 text-xs border rounded-[2px] transition-colors ${
+                                      selected
+                                        ? 'bg-[#edf2f7] text-[#a0aec0] border-[#e2e8f0] cursor-not-allowed'
+                                        : 'bg-white text-[#1a202c] border-[#cbd5e0] hover:border-[#2b6cb0] hover:text-[#2b6cb0]'
+                                    }`}
+                                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                  >
+                                    {m.genericName}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {/* 全科分类 */}
+                    <div className="px-2 py-1 bg-[#f0fff4] border-t border-b border-[#e2e8f0]">
+                      <span className="text-[11px] font-medium text-[#38a169]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                        全科常用药
+                      </span>
+                    </div>
+                    {GENERAL_MED_CATEGORIES.map((catName) => {
+                      const catMeds = GENERAL_MEDS_BY_CATEGORY[catName] ?? [];
+                      const isExpanded = expandedDrugCategoryKey === catName;
+                      return (
+                        <div key={catName} className="border-t border-[#edf2f7]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedDrugCategoryKey(
+                                isExpanded ? null : catName,
+                              )
+                            }
+                            className="w-full px-2 py-1.5 flex items-center gap-2 hover:bg-[#f7fafc] text-left"
+                          >
+                            <ChevronRight
+                              className={`w-3 h-3 text-[#718096] flex-shrink-0 transition-transform ${isExpanded ? 'rotate-90' : ''}`}
+                            />
+                            <span className="text-xs text-[#4a5568] flex-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                              {catName}
+                              <span className="text-[#a0aec0] ml-1">
+                                ({catMeds.length})
+                              </span>
+                            </span>
+                          </button>
+                          {isExpanded && (
+                            <div className="px-2 pb-1.5 flex flex-wrap gap-1">
+                              {catMeds.map((gm: GeneralMedication) => {
+                                const selected = record.prescriptions.some(
+                                  (p: PrescriptionItem) => p.drugKey === gm.key,
+                                );
+                                return (
+                                  <button
+                                    key={gm.key}
+                                    type="button"
+                                    onClick={() => {
+                                      if (!selected) addPrescription(gm.key);
+                                    }}
+                                    disabled={selected}
+                                    className={`px-1.5 py-0.5 text-xs border rounded-[2px] transition-colors ${
+                                      selected
+                                        ? 'bg-[#edf2f7] text-[#a0aec0] border-[#e2e8f0] cursor-not-allowed'
+                                        : 'bg-white text-[#1a202c] border-[#cbd5e0] hover:border-[#38a169] hover:text-[#38a169]'
+                                    }`}
+                                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                  >
+                                    {gm.name}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* 处方列表 */}
               {record.prescriptions.length > 0 && (
                 <div className="space-y-2">
                   {record.prescriptions.map((p, index) => {
                     const med = medications[p.drugKey];
+                    const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
                     const forms = getMedicationForms(p.drugKey);
                     const specs = p.form
                       ? getMedicationSpecs(p.drugKey, p.form)
@@ -1085,6 +1632,7 @@ const ClinicConsultPage = () => {
                     const manufacturers = currentSpec?.manufacturers ?? [];
                     const hasNewFields = p.form !== undefined;
                     const display = formatPrescriptionDisplay(p, med);
+                    const drugDisplayName = med?.genericName || genMed?.name || p.drugKey;
 
                     return (
                       <div
@@ -1095,9 +1643,9 @@ const ClinicConsultPage = () => {
                           <span className="text-xs text-[#2b6cb0]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                             {index + 1}.
                           </span>
-                          <span className="text-sm text-[#1a202c] flex-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                            {med?.genericName || p.drugKey}
-                          </span>
+                           <span className="text-sm text-[#1a202c] flex-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                             {drugDisplayName}
+                           </span>
                           <button
                             type="button"
                             onClick={() => removePrescription(index)}
@@ -1323,9 +1871,11 @@ const ClinicConsultPage = () => {
                               <p className="text-xs text-[#718096] mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                 处方预览：
                               </p>
-                              <p className="text-xs text-[#1a202c]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                {display.nameLine}
-                              </p>
+                               <p className="text-xs text-[#1a202c]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                 {drugDisplayName}
+                                 {p.manufacturer ? `[${p.manufacturer}]` : ''}
+                                 {p.specLabel ? `[${p.specLabel}]` : ''} X {p.quantity || '1'}盒
+                               </p>
                               <p className="text-xs text-[#4a5568]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                 {display.usageLine}
                               </p>

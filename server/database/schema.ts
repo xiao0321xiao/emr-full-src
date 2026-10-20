@@ -117,6 +117,54 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const clinicRecords = pgTable("clinic_records", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  recordNo: varchar("record_no", { length: 50 }).notNull(),
+  patientName: varchar("patient_name", { length: 100 }).notNull(),
+  gender: varchar("gender", { length: 10 }),
+  age: varchar("age", { length: 20 }),
+  phone: varchar("phone", { length: 20 }),
+  department: varchar("department", { length: 50 }),
+  visitDate: varchar("visit_date", { length: 30 }),
+  chiefComplaint: text("chief_complaint"),
+  presentIllness: text("present_illness"),
+  pastHistory: text("past_history"),
+  personalHistory: text("personal_history"),
+  familyHistory: text("family_history"),
+  /**
+   * @type { consciousness: string[], orientation: string[], perception: string[], thinking: string[], emotion: string[], cognition: string[], behavior: string[], general: string, notes: string }
+   */
+  physicalExam: jsonb("physical_exam").default('{}'),
+  auxiliaryExam: text("auxiliary_exam"),
+  /**
+   * @type { diseaseKey: string, displayName: string, severity?: string, subtype?: string, course?: string, icd10?: string, icd11?: string }[]
+   */
+  diagnoses: jsonb("diagnoses").default('[]'),
+  nonDrugTreatment: text("non_drug_treatment"),
+  healthEducation: text("health_education"),
+  /**
+   * @type { drugKey: string, drugName: string, form?: string, specLabel?: string, manufacturer?: string, dosage?: string, frequency?: string, timeOfDay?: string, route?: string, durationDays?: number, quantity?: number }[]
+   */
+  prescriptions: jsonb("prescriptions").default('[]'),
+  doctorName: varchar("doctor_name", { length: 50 }),
+  userId: userProfile("user_id").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  // Complex index: CREATE INDEX idx_clinic_records_user_id ON clinic_records USING btree (((user_id).user_id)),
+  index("idx_clinic_records_record_no").on(table.recordNo),
+  index("idx_clinic_records_created_at").on(table.createdAt),
+]);
+
 export const passwordResetCodes = pgTable("password_reset_codes", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: varchar("email", { length: 255 }).notNull(),
@@ -328,5 +376,6 @@ export const appUsersTable = appUsers;
 export const assessmentTaskRecordsTable = assessmentTaskRecords;
 export const assessmentTasksTable = assessmentTasks;
 export const assessmentsTable = assessments;
+export const clinicRecordsTable = clinicRecords;
 export const passwordResetCodesTable = passwordResetCodes;
 export const userSessionsTable = userSessions;
