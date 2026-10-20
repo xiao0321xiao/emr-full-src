@@ -276,10 +276,162 @@ const TaskReportPage: React.FC = () => {
         </Button>
       </div>
 
+      {/* 打印样式注入 */}
+      <style>{`
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 20mm 15mm 18mm 15mm;
+            @top-center {
+              content: "心理测评助手 · 综合报告";
+              font-size: 10pt;
+              color: #666;
+              font-family: "SimSun", "宋体", serif;
+              border-bottom: 1px solid #ccc;
+              padding-bottom: 4mm;
+            }
+            @bottom-center {
+              content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
+              font-size: 9pt;
+              color: #666;
+              font-family: "SimSun", "宋体", serif;
+            }
+          }
+          @page :first {
+            @top-center { content: ""; }
+            margin-top: 12mm;
+          }
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            background: #fff !important;
+            height: auto !important;
+            min-height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+          }
+          /* 重置所有祖先容器 */
+          #root, #root > div, #root > div > div,
+          .min-h-screen, .flex.flex-col, main.flex-1 {
+            background: #fff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            min-height: auto !important;
+            height: auto !important;
+            display: block !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            flex: none !important;
+          }
+          /* 隐藏操作按钮、导航 */
+          .print\\:hidden,
+          header, nav, footer, aside,
+          [data-print="hide"] {
+            display: none !important;
+          }
+          /* 报告主体打印样式 */
+          .task-report-body {
+            box-shadow: none !important;
+            border: none !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            min-height: auto !important;
+            background: #fff !important;
+            font-family: "SimSun", "宋体", serif !important;
+            color: #1a1a1a !important;
+            font-size: 12pt;
+            line-height: 1.6;
+          }
+          /* 标题区：不跨页 */
+          .task-report-body .report-title-area {
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          /* 个人信息区块：不跨页 */
+          .task-report-body .report-person-info {
+            page-break-inside: avoid;
+            break-inside: avoid;
+            margin-top: 4mm;
+          }
+          /* 测评结果标题：尽量不与下内容分开，且优先作为分页起点 */
+          .task-report-body .report-result-title {
+            page-break-after: avoid;
+            break-after: avoid;
+          }
+          /* 每个量表结果卡片：尽量不分页，内容太长时允许 */
+          .task-report-body .report-scale-card {
+            page-break-inside: avoid;
+            break-inside: avoid;
+            margin-top: 4mm;
+          }
+          .task-report-body .report-scale-card + .report-scale-card {
+            margin-top: 5mm;
+          }
+          /* 量表卡片内的表格不拆行 */
+          .task-report-body .report-scale-card table {
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          .task-report-body .report-scale-card tr {
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          /* 图表块不拆页 */
+          .task-report-body canvas,
+          .task-report-body img {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            max-width: 100% !important;
+          }
+          /* 综合建议区：不跨页 */
+          .task-report-body .report-suggestion {
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          /* 签名区：不跨页，且尽量不与上文分离 */
+          .task-report-body .report-signature {
+            page-break-inside: avoid;
+            break-inside: avoid;
+            page-break-before: auto;
+          }
+          /* 备注区：不跨页 */
+          .task-report-body .report-note {
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          /* 段落孤行寡行控制 */
+          .task-report-body p {
+            orphans: 3;
+            widows: 3;
+            margin: 0 !important;
+          }
+          /* 表格文字稍微缩小以适配 */
+          .task-report-body table {
+            font-size: 11pt !important;
+          }
+          .task-report-body table th,
+          .task-report-body table td {
+            padding: 4px 8px !important;
+          }
+          /* 打印时隐藏屏幕版的页码显示（由@page页脚接管） */
+          .task-report-body .print-page-indicator {
+            display: none !important;
+          }
+          /* 强制重置阴影 */
+          .shadow-lg, .shadow-sm {
+            box-shadow: none !important;
+          }
+        }
+      `}</style>
+
       {/* 报告单主体 — A4 风格 */}
       <div
         ref={reportRef}
-        className="mx-auto bg-white shadow-lg print:shadow-none print:m-0 print:w-full"
+        className="task-report-body mx-auto bg-white shadow-lg print:shadow-none"
         style={{
           width: '100%',
           maxWidth: '800px',
@@ -291,38 +443,38 @@ const TaskReportPage: React.FC = () => {
       >
         {/* 顶部标题区 */}
          <div
-           className="text-center mb-8"
-           style={{
-             borderBottom: '2px solid #1a1a1a',
-             paddingBottom: '16px',
-             textAlign: 'center',
-           }}
-         >
-           <h1 style={{
-             fontSize: '28px',
-             fontWeight: 700,
-             letterSpacing: '4px',
-             marginBottom: '4px',
-             textAlign: 'center',
-           }}>
-             心理测评结果报告单
-           </h1>
-           <p style={{
-             fontSize: '14px',
-             color: '#555',
-             letterSpacing: '2px',
-             textAlign: 'center',
-           }}>
-             PSYCHOLOGICAL ASSESSMENT REPORT
-           </p>
-          <div className="flex justify-between mt-3" style={{ fontSize: '13px', color: '#333' }}>
-            <span>报告编号：{reportNo}</span>
-            <span>第 1 页 / 共 1 页</span>
-          </div>
-        </div>
+            className="report-title-area text-center mb-8"
+            style={{
+              borderBottom: '2px solid #1a1a1a',
+              paddingBottom: '16px',
+              textAlign: 'center',
+            }}
+          >
+            <h1 style={{
+              fontSize: '28px',
+              fontWeight: 700,
+              letterSpacing: '4px',
+              marginBottom: '4px',
+              textAlign: 'center',
+            }}>
+              心理测评结果报告单
+            </h1>
+            <p style={{
+              fontSize: '14px',
+              color: '#555',
+              letterSpacing: '2px',
+              textAlign: 'center',
+            }}>
+              PSYCHOLOGICAL ASSESSMENT REPORT
+            </p>
+           <div className="flex justify-between mt-3 print-page-indicator" style={{ fontSize: '13px', color: '#333' }}>
+             <span>报告编号：{reportNo}</span>
+             <span>第 1 页 / 共 1 页</span>
+           </div>
+         </div>
 
         {/* 个人信息区块 */}
-        <div className="mb-6">
+        <div className="report-person-info mb-6">
           <h2 style={{
             fontSize: '16px',
             fontWeight: 700,
@@ -362,7 +514,7 @@ const TaskReportPage: React.FC = () => {
 
         {/* 测评结果区块 */}
         <div className="mb-6">
-          <h2 style={{
+          <h2 className="report-result-title" style={{
             fontSize: '16px',
             fontWeight: 700,
             marginBottom: '8px',
@@ -451,6 +603,7 @@ const TaskReportPage: React.FC = () => {
                 return (
                   <div
                     key={record.id}
+                    className="report-scale-card"
                     style={{
                       border: '1px solid #888',
                       pageBreakInside: 'avoid',
@@ -755,16 +908,16 @@ const TaskReportPage: React.FC = () => {
                           完成时间：{formatDateTime(record.createdAt)}
                           {record.durationMs ? `   用时：${formatDuration(record.durationMs)}` : ''}
                         </div>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                  );
+               })}
+             </div>
+           )}
+         </div>
 
         {/* 综合建议 */}
-        <div className="mb-6">
+        <div className="report-suggestion mb-6">
           <h2 style={{
             fontSize: '16px',
             fontWeight: 700,
@@ -796,7 +949,7 @@ const TaskReportPage: React.FC = () => {
         </div>
 
         {/* 底部签名区 */}
-        <div style={{
+        <div className="report-signature" style={{
           display: 'flex',
           justifyContent: 'flex-end',
           paddingTop: '16px',
@@ -810,7 +963,7 @@ const TaskReportPage: React.FC = () => {
         </div>
 
         {/* 底部备注 */}
-        <div style={{
+        <div className="report-note" style={{
           marginTop: '16px',
           padding: '8px 12px',
           backgroundColor: '#fafafa',
