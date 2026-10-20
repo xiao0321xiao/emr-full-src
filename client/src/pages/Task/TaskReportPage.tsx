@@ -461,14 +461,20 @@ const TaskReportPage: React.FC = () => {
       printRoot.appendChild(styleEl);
 
       (window as any).__printPages = pages.length;
+      (window as any).__printReady = true;
 
-      setTimeout(() => {
-        window.print();
+      if ((window as any).__printDebugMode) {
+        (window as any).__printDebugRoot = printRoot;
+        (window as any).__printDebugMeasureHost = measureHost;
+      } else {
         setTimeout(() => {
-          if (printRoot.parentNode) printRoot.parentNode.removeChild(printRoot);
-          if (measureHost.parentNode) measureHost.parentNode.removeChild(measureHost);
-        }, 300);
-      }, 150);
+          window.print();
+          setTimeout(() => {
+            if (printRoot.parentNode) printRoot.parentNode.removeChild(printRoot);
+            if (measureHost.parentNode) measureHost.parentNode.removeChild(measureHost);
+          }, 300);
+        }, 150);
+      }
     } catch (e) {
       (window as any).__printError = e;
       (window as any).__printErrorMessage = (e as Error)?.message;
