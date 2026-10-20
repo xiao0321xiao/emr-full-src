@@ -20,8 +20,8 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       {
         key: 'cbc',
         name: '血常规',
-        defaultResult: '未见异常',
-        presetResults: ['', '未见异常', '白细胞升高', '白细胞减少', '贫血（轻度）', '贫血（中度）', '血小板减少', '血小板增多'],
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '白细胞升高，考虑感染', '白细胞减少', '贫血（Hb 105g/L，轻度）', '贫血（Hb 75g/L，中度）', '贫血（Hb 55g/L，重度）', '血小板减少', '血小板增多', '中性粒细胞比例升高'],
       },
       {
         key: 'cbc-crp',
@@ -65,7 +65,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         key: 'liver-function',
         name: '肝功能',
         defaultResult: '正常',
-        presetResults: ['', '正常', 'ALT升高', 'AST升高', '总胆红素升高', '直接胆红素升高', '白蛋白降低', '球蛋白升高', 'ALP升高', 'GGT升高'],
+        presetResults: ['', '正常', 'ALT轻度升高（58U/L）', 'ALT中度升高（120U/L）', 'AST升高', '总胆红素升高', '直接胆红素升高', '白蛋白降低', '球蛋白升高', 'ALP升高', 'GGT升高'],
       },
       {
         key: 'liver-function-full',
@@ -108,6 +108,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '血脂四项',
         defaultResult: '正常',
         presetResults: ['', '正常', '总胆固醇升高', '甘油三酯升高', 'LDL升高', 'HDL降低', '混合型高脂血症'],
+      },
+      {
+        key: 'bio-full-panel',
+        name: '生化全套（肝肾糖脂电解质）',
+        defaultResult: '肝肾功能、电解质、血糖、血脂均正常',
+        presetResults: ['', '肝肾功能、电解质、血糖、血脂均正常', 'ALT轻度升高（58U/L），余正常', '甘油三酯升高（2.8mmol/L），余正常', '空腹血糖偏高（6.8mmol/L）', '尿酸升高（480μmol/L）', '肌酐轻度升高，余正常'],
       },
       {
         key: 'homocysteine',
@@ -315,8 +321,8 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       {
         key: 'sex-hormones',
         name: '性激素六项',
-        defaultResult: '正常',
-        presetResults: ['', '正常', 'FSH升高', 'LH升高', 'E2降低', 'PRL升高', 'T升高'],
+        defaultResult: '激素水平在正常范围',
+        presetResults: ['', '激素水平在正常范围', 'FSH升高', 'LH升高', 'E2降低', 'PRL升高', 'T升高', '睾酮偏低', '雌激素异常'],
       },
       // 其他激素
       {
@@ -631,8 +637,8 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       {
         key: 'blood-lithium',
         name: '血锂浓度',
-        defaultResult: '0.6 mmol/L（治疗范围）',
-        presetResults: ['', '0.4 mmol/L（偏低）', '0.6 mmol/L（治疗范围）', '0.8 mmol/L（治疗高限）', '1.2 mmol/L（中毒范围）'],
+        defaultResult: '0.8mmol/L，在治疗窗内',
+        presetResults: ['', '0.6mmol/L，在治疗窗内', '0.8mmol/L，在治疗窗内', '1.0mmol/L，在治疗窗内', '1.2mmol/L，偏高', '1.5mmol/L，中毒范围'],
       },
       {
         key: 'vpa-level',
@@ -1035,8 +1041,8 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       {
         key: 'head-mri',
         name: '头颅MRI平扫',
-        defaultResult: '未见异常',
-        presetResults: ['', '未见异常', '脑白质病变', '脑萎缩', '腔隙性脑梗死', '颅内占位', '脱髓鞘改变'],
+        defaultResult: '颅内未见明显异常',
+        presetResults: ['', '颅内未见明显异常', '脑白质脱髓鞘改变', '脑白质病变', '脑萎缩', '腔隙性脑梗死', '颅内占位', '脱髓鞘改变', '脑积水', '蛛网膜囊肿'],
       },
       {
         key: 'head-mri-enhanced',
@@ -1287,8 +1293,8 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       {
         key: 'thyroid-us',
         name: '甲状腺B超',
-        defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '甲状腺结节（TI-RADS 3类）', '甲状腺结节（TI-RADS 4类）', '甲状腺弥漫性病变', '桥本甲状腺炎'],
+        defaultResult: '甲状腺未见明显异常',
+        presetResults: ['', '甲状腺未见明显异常', '甲状腺结节TI-RADS 3类', '甲状腺结节TI-RADS 4a类', '甲状腺结节TI-RADS 4b类', '甲状腺弥漫性病变', '桥本甲状腺炎', '甲状腺肿大', '甲状腺缩小'],
       },
       {
         key: 'breast-us',
@@ -1435,7 +1441,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         key: 'ecg-12-lead',
         name: '常规12导联心电图',
         defaultResult: '窦性心律，正常心电图',
-        presetResults: ['', '窦性心律，正常心电图', '窦性心动过速', '窦性心动过缓', '房性早搏', '室性早搏', '房颤', '心肌缺血', '房室传导阻滞'],
+        presetResults: ['', '窦性心律，正常心电图', '窦性心动过速', '窦性心动过缓', 'T波改变', 'ST段压低', '房性早搏', '室性早搏', '房颤', '心肌缺血', '房室传导阻滞', 'QT间期延长'],
       },
       {
         key: 'holter',
@@ -1479,7 +1485,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         key: 'eeg',
         name: '脑电图（EEG）',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '未见明显痫样放电', '弥漫性慢波', '痫样放电', '轻度异常脑电图'],
+        presetResults: ['', '未见明显异常', '未见明显痫样放电及异常波', '轻度异常脑电图', '中度异常脑电图', '重度异常脑电图', '弥漫性慢波', '痫样放电', '局灶性慢波'],
       },
       {
         key: 'video-eeg',

@@ -218,11 +218,35 @@ export const TREATMENT_PLAN_OPTIONS = [
   { key: 'psychological-assessment', name: '心理测评' },
 ];
 
-export const PSYCHOLOGICAL_ASSESSMENT_SCALES = [
-  'SCL-90', 'SDS', 'SAS', 'PHQ-9', 'GAD-7', 'BRMS', 'SAPS',
-  'HRSD', 'HAMA', 'MDQ', 'SSI', 'PCL-5', 'MSSMHS', 'EPDS',
-  'HCL-32', 'EPQ', 'IQ测验', 'TESS', 'ADL', '金赛性学调查',
+export const PSYCHOLOGICAL_ASSESSMENT_SCALES: { key: string; name: string; englishAbbr: string }[] = [
+  { key: 'SCL-90', name: '90项症状清单', englishAbbr: 'SCL-90' },
+  { key: 'SDS', name: '抑郁自评量表', englishAbbr: 'SDS' },
+  { key: 'SAS', name: '焦虑自评量表', englishAbbr: 'SAS' },
+  { key: 'PHQ-9', name: '患者健康问卷抑郁量表', englishAbbr: 'PHQ-9' },
+  { key: 'GAD-7', name: '广泛性焦虑量表', englishAbbr: 'GAD-7' },
+  { key: 'BRMS', name: '倍克-拉范森躁狂量表', englishAbbr: 'BRMS' },
+  { key: 'SAPS', name: '阳性症状量表', englishAbbr: 'SAPS' },
+  { key: 'HRSD', name: '汉密尔顿抑郁量表', englishAbbr: 'HRSD/HAMD' },
+  { key: 'HAMA', name: '汉密尔顿焦虑量表', englishAbbr: 'HAMA' },
+  { key: 'MDQ', name: '心境障碍问卷（双相筛查）', englishAbbr: 'MDQ' },
+  { key: 'SSI', name: '自杀意念量表', englishAbbr: 'SSI' },
+  { key: 'PCL-5', name: '创伤后应激障碍检查表', englishAbbr: 'PCL-5' },
+  { key: 'MSSMHS', name: '军人心理症状量表', englishAbbr: 'MSSMHS' },
+  { key: 'EPDS', name: '爱丁堡产后抑郁量表', englishAbbr: 'EPDS' },
+  { key: 'HCL-32', name: '轻躁狂自评量表', englishAbbr: 'HCL-32' },
+  { key: 'EPQ', name: '艾森克人格问卷', englishAbbr: 'EPQ' },
+  { key: 'IQ测验', name: '韦氏智力量表', englishAbbr: 'IQ' },
+  { key: 'TESS', name: '不良反应量表', englishAbbr: 'TESS' },
+  { key: 'ADL', name: '日常生活能力量表', englishAbbr: 'ADL' },
+  { key: '金赛性学调查', name: '金赛性学量表', englishAbbr: '' },
 ];
+
+export const getAssessmentScaleDisplayName = (key: string): string => {
+  const s = PSYCHOLOGICAL_ASSESSMENT_SCALES.find((x) => x.key === key);
+  if (!s) return key;
+  if (s.englishAbbr) return `${s.name}(${s.englishAbbr})`;
+  return s.name;
+};
 
 export function formatPrescriptionDisplay(
   p: PrescriptionItem,

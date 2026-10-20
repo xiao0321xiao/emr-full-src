@@ -12,12 +12,13 @@ import { toPng } from 'html-to-image';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, type ClinicRecord, type DiagnosisItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, type ClinicRecord, type DiagnosisItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, PSYCHOLOGICAL_ASSESSMENT_SCALES } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { getClinicRecord } from '@client/src/api/clinic';
 import hospitalLogo from '@client/src/assets/hospital-logo.png';
 import signatureImg from '@client/src/assets/signature.png';
 import { Image } from '@client/src/components/ui/image';
+import { QRCodeSVG } from 'qrcode.react';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -117,20 +118,6 @@ const paginateSections = (heights: number[], headerHeight: number): number[][] =
   }
   if (currentPage.length > 0) result.push(currentPage);
   if (result.length === 0) result.push([]);
-
-  // 为末页的医师签名预留空间：放不下时把末尾段落顺延到新页
-  let lastPage = result[result.length - 1];
-  while (lastPage.length > 1) {
-    const usedOnLast = lastPage.reduce(
-      (sum: number, idx: number) => sum + heights[idx] + SECTION_GAP_PX,
-      0,
-    );
-    if (usedOnLast + SIGNATURE_HEIGHT_PX <= CONTENT_HEIGHT_PX) break;
-    const movedIndex = lastPage[lastPage.length - 1];
-    lastPage = lastPage.slice(0, -1);
-    result[result.length - 1] = lastPage;
-    result.push([movedIndex]);
-  }
 
   return result;
 };
@@ -451,12 +438,45 @@ const ClinicRecordPage = () => {
                       .join('、')}
                   </p>
                   {record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details && (
-                    <p>
-                      心理测评：
-                      {
-                        record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details
-                      }
-                    </p>
+                    <>
+                      <p>
+                        心理测评：
+                        {
+                          record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details
+                        }
+                      </p>
+                      <div className="flex flex-wrap gap-4 mt-2 ml-10">
+                        {(() => {
+                          const details = record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details || '';
+                          const names = details.split(/[、，,]/).map((s) => s.trim()).filter(Boolean);
+                          return names.map((name) => {
+                            const scale = PSYCHOLOGICAL_ASSESSMENT_SCALES.find(
+                              (s) => name.includes(s.name) || name === s.key,
+                            );
+                            if (!scale) return null;
+                            const url = typeof window !== 'undefined'
+                              ? `${window.location.origin}/assessment/${scale.key.toLowerCase()}`
+                              : `/assessment/${scale.key.toLowerCase()}`;
+                            return (
+                              <div key={scale.key} className="text-center" style={{ width: '72px' }}>
+                                <QRCodeSVG
+                                  value={url}
+                                  size={72}
+                                  level="L"
+                                  includeMargin={false}
+                                />
+                                <p className="text-xs mt-1" style={{ fontSize: '10px', lineHeight: 1.2 }}>
+                                  {scale.name.slice(0, 6)}
+                                </p>
+                              </div>
+                            );
+                          });
+                        })()}
+                      </div>
+                      <p className="text-xs ml-10" style={{ fontSize: '11px', color: '#4a5568' }}>
+                        患者扫码作答
+                      </p>
+                    </>
                   )}
                 </>
               )}
@@ -780,13 +800,14 @@ const ClinicRecordPage = () => {
     ...RECORD_TEXT_STYLE,
     position: 'relative',
     width: `${PAGE_WIDTH_MM}mm`,
-    minHeight: `${PAGE_HEIGHT_MM}mm`,
+    height: `${PAGE_HEIGHT_MM}mm`,
     padding: `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
     boxSizing: 'border-box',
     backgroundColor: '#ffffff',
     display: 'flex',
     flexDirection: 'column',
     maxWidth: '100%',
+    overflow: 'hidden',
   };
 
   return (
@@ -865,24 +886,20 @@ const ClinicRecordPage = () => {
                       {sections[idx].node}
                     </div>
                   ))}
+                  {/* 医师签名：只在最后一页，紧跟在内容下面 */}
+                  {isLastPage && (
+                    <div
+                      style={{
+                        textAlign: 'right',
+                        marginTop: '24px',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {/* eslint-disable-next-line no-irregular-whitespace */}
+                      <span style={{ lineHeight: 1.8 }}>医师签名：</span>
+                    </div>
+                  )}
                 </div>
-
-                {/* 占位，把签名和页脚推到页面底部 */}
-                <div style={{ flex: '1 1 auto' }} />
-
-                {/* 医师签名：只在最后一页 */}
-                {isLastPage && (
-                  <div
-                    style={{
-                      textAlign: 'right',
-                      paddingTop: '6mm',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {/* eslint-disable-next-line no-irregular-whitespace */}
-                    <span style={{ lineHeight: 1 }}>医师签名：　　　　　　</span>
-                  </div>
-                )}
 
                 {/* 页脚：页码 + 打印时间 */}
                 <div
@@ -992,14 +1009,15 @@ const ClinicRecordPage = () => {
           .a4-page {
             box-shadow: none !important;
             margin: 0 !important;
-            break-inside: avoid;
-            page-break-inside: avoid;
-            break-after: page;
             page-break-after: always;
+            break-after: page;
+            page-break-inside: avoid;
+            break-inside: avoid;
+            overflow: hidden !important;
           }
           .a4-page:last-child {
-            break-after: auto;
             page-break-after: auto;
+            break-after: auto;
           }
         }
       `}</style>
