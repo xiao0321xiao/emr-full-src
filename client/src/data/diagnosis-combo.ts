@@ -85,7 +85,7 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     baseName: '分裂情感性障碍',
     icd10: 'F25.9',
     icd11: '6A21',
-    subtypes: ['躁狂型', '抑郁型', '混合型'],
+    subtypes: ['躁狂型', '抑郁型', '混合型', '双相型'],
     namePattern: ({ subtype }) => {
       if (!subtype) return '分裂情感性障碍';
       return `分裂情感性障碍，${subtype}`;
@@ -937,7 +937,7 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     icd10: 'F91.9',
     icd11: '6C91',
     subtypes: ['儿童期起病型', '青少年期起病型', '未特定起病型'],
-    specifiers: ['伴亲社会情绪（有限亲社会情感）', '不伴亲社会情绪'],
+    specifiers: ['伴有限亲社会情感', '不伴有限亲社会情感'],
     namePattern: ({ subtype, specifiers }) => {
       const st = subtype || '';
       const sp = specifiers && specifiers.length > 0 ? `，${specifiers[0]}` : '';
@@ -1014,6 +1014,3318 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     icd10: 'F65.2',
     icd11: '6D36',
     namePattern: () => '异装症（恋物性异装症）',
+  },
+
+  // ============ 泌尿男科 ============
+  'redundant-prepuce': {
+    baseName: '包皮过长',
+    icd10: 'N47.x',
+    aliases: ['包皮冗余'],
+    namePattern: () => '包皮过长',
+  },
+  phimosis: {
+    baseName: '包茎',
+    icd10: 'N47.x',
+    aliases: ['生理性包茎', '病理性包茎'],
+    namePattern: () => '包茎',
+  },
+  cryptorchidism: {
+    baseName: '隐睾',
+    icd10: 'Q53.x',
+    icd11: '6A01',
+    aliases: ['睾丸未降', '隐睾症'],
+    subtypes: ['单侧', '双侧'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '隐睾';
+      return `隐睾（${subtype}）`;
+    },
+  },
+  'testicular-hydrocele': {
+    baseName: '睾丸鞘膜积液',
+    icd10: 'N43.x',
+    subtypes: ['交通性', '非交通性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '睾丸鞘膜积液';
+      return `睾丸鞘膜积液（${subtype}）`;
+    },
+  },
+  varicocele: {
+    baseName: '精索静脉曲张',
+    icd10: 'I86.1',
+    subtypes: ['轻度', '中度', '重度'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '精索静脉曲张';
+      return `精索静脉曲张（${subtype}）`;
+    },
+  },
+  'bph': {
+    baseName: '良性前列腺增生',
+    icd10: 'N40',
+    aliases: ['前列腺增生', '前列腺肥大', 'BPH'],
+    namePattern: () => '良性前列腺增生',
+  },
+  'chronic-prostatitis': {
+    baseName: '慢性前列腺炎',
+    icd10: 'N41.1',
+    subtypes: ['细菌性', '非细菌性', '慢性盆腔疼痛综合征'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '慢性前列腺炎';
+      return `慢性前列腺炎（${subtype}）`;
+    },
+  },
+  'acute-prostatitis': {
+    baseName: '急性前列腺炎',
+    icd10: 'N41.0',
+    namePattern: () => '急性前列腺炎',
+  },
+  'prostate-cancer': {
+    baseName: '前列腺癌',
+    icd10: 'C61',
+    namePattern: () => '前列腺癌',
+  },
+  'bladder-cancer': {
+    baseName: '膀胱癌',
+    icd10: 'C67',
+    subtypes: ['表浅性', '浸润性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '膀胱癌';
+      return `膀胱癌（${subtype}）`;
+    },
+  },
+  'renal-cell-carcinoma': {
+    baseName: '肾癌',
+    icd10: 'C64',
+    aliases: ['肾细胞癌', '肾透明细胞癌'],
+    namePattern: () => '肾癌',
+  },
+  'renal-calculus': {
+    baseName: '肾结石',
+    icd10: 'N20.0',
+    aliases: ['肾石症', '肾盏结石', '肾盂结石'],
+    namePattern: () => '肾结石',
+  },
+  'ureteral-calculus': {
+    baseName: '输尿管结石',
+    icd10: 'N20.1',
+    namePattern: () => '输尿管结石',
+  },
+  cystitis: {
+    baseName: '膀胱炎',
+    icd10: 'N30.x',
+    subtypes: ['急性细菌性', '慢性', '间质性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '膀胱炎';
+      return `膀胱炎（${subtype}）`;
+    },
+  },
+  urethritis: {
+    baseName: '尿道炎',
+    icd10: 'N34.x',
+    subtypes: ['淋菌性', '非淋菌性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '尿道炎';
+      return `尿道炎（${subtype}）`;
+    },
+  },
+  'nephrotic-syndrome': {
+    baseName: '肾病综合征',
+    icd10: 'N04',
+    subtypes: ['原发性', '继发性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '肾病综合征';
+      return `肾病综合征（${subtype}）`;
+    },
+  },
+  'chronic-kidney-disease': {
+    baseName: '慢性肾衰竭',
+    icd10: 'N18',
+    aliases: ['慢性肾功能不全', '慢性肾脏病', 'CKD'],
+    severity: ['1 期', '2 期', '3 期', '4 期', '5 期（尿毒症期）'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '慢性肾衰竭';
+      return `慢性肾衰竭（${severity}）`;
+    },
+  },
+  'acute-kidney-injury': {
+    baseName: '急性肾衰竭',
+    icd10: 'N17',
+    aliases: ['急性肾损伤', 'AKI', '急性肾功能衰竭'],
+    subtypes: ['肾前性', '肾性', '肾后性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '急性肾衰竭';
+      return `急性肾衰竭（${subtype}）`;
+    },
+  },
+  hypospadias: {
+    baseName: '尿道下裂',
+    icd10: 'Q54.x',
+    subtypes: ['阴茎头型', '阴茎型', '阴囊型', '会阴型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '尿道下裂';
+      return `尿道下裂（${subtype}）`;
+    },
+  },
+  'undescended-testis': {
+    baseName: '睾丸下降不全',
+    icd10: 'Q53.x',
+    namePattern: () => '睾丸下降不全',
+  },
+  'peyronie-disease': {
+    baseName: '阴茎硬结症',
+    icd10: 'N48.6',
+    aliases: ['佩罗尼病', '阴茎纤维性海绵体炎'],
+    namePattern: () => '阴茎硬结症',
+  },
+  epididymitis: {
+    baseName: '附睾炎',
+    icd10: 'N45.x',
+    subtypes: ['急性', '慢性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '附睾炎';
+      return `${subtype}附睾炎`;
+    },
+  },
+  orchitis: {
+    baseName: '睾丸炎',
+    icd10: 'N45.x',
+    subtypes: ['急性', '慢性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '睾丸炎';
+      return `${subtype}睾丸炎`;
+    },
+  },
+
+  // ============ 妇科 ============
+  'menstrual-disorder': {
+    baseName: '月经失调',
+    icd10: 'N92.x',
+    aliases: ['月经不调', '月经紊乱'],
+    subtypes: ['月经频发', '月经稀发', '月经过多', '月经过少', '月经不规则'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '月经失调';
+      return `月经失调（${subtype}）`;
+    },
+  },
+  dysmenorrhea: {
+    baseName: '痛经',
+    icd10: 'N94.4',
+    subtypes: ['原发性', '继发性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '痛经';
+      return `痛经（${subtype}）`;
+    },
+  },
+  amenorrhea: {
+    baseName: '闭经',
+    icd10: 'N91.x',
+    subtypes: ['原发性', '继发性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '闭经';
+      return `闭经（${subtype}）`;
+    },
+  },
+  'polycystic-ovary-syndrome': {
+    baseName: '多囊卵巢综合征',
+    icd10: 'E28.2',
+    aliases: ['PCOS', '多囊卵巢'],
+    namePattern: () => '多囊卵巢综合征',
+  },
+  'uterine-fibroids': {
+    baseName: '子宫肌瘤',
+    icd10: 'D25.x',
+    aliases: ['子宫平滑肌瘤'],
+    subtypes: ['肌壁间', '浆膜下', '黏膜下'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '子宫肌瘤';
+      return `子宫肌瘤（${subtype}）`;
+    },
+  },
+  'ovarian-cyst': {
+    baseName: '卵巢囊肿',
+    icd10: 'N83.x',
+    subtypes: ['功能性', '子宫内膜异位囊肿', '浆液性囊腺瘤', '黏液性囊腺瘤'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '卵巢囊肿';
+      return `卵巢囊肿（${subtype}）`;
+    },
+  },
+  'pelvic-inflammatory-disease': {
+    baseName: '盆腔炎',
+    icd10: 'N70.x',
+    aliases: ['盆腔炎性疾病', 'PID', '盆腔炎症'],
+    subtypes: ['急性', '慢性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '盆腔炎';
+      return `${subtype}盆腔炎`;
+    },
+  },
+  cervicitis: {
+    baseName: '宫颈炎',
+    icd10: 'N72',
+    subtypes: ['急性', '慢性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '宫颈炎';
+      return `${subtype}宫颈炎`;
+    },
+  },
+  vaginitis: {
+    baseName: '阴道炎',
+    icd10: 'N76.x',
+    subtypes: ['细菌性', '滴虫性', '假丝酵母菌性', '老年性', '婴幼儿'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '阴道炎';
+      return `阴道炎（${subtype}）`;
+    },
+  },
+  'vulvovaginal-candidiasis': {
+    baseName: '外阴阴道假丝酵母菌病',
+    icd10: 'B37.3',
+    aliases: ['霉菌性阴道炎', '念珠菌性阴道炎', 'VVC'],
+    namePattern: () => '外阴阴道假丝酵母菌病',
+  },
+  'bacterial-vaginosis': {
+    baseName: '细菌性阴道病',
+    icd10: 'N76.x',
+    aliases: ['BV', '加德纳菌阴道炎'],
+    namePattern: () => '细菌性阴道病',
+  },
+  'trichomonal-vaginitis': {
+    baseName: '滴虫性阴道炎',
+    icd10: 'A59.x',
+    namePattern: () => '滴虫性阴道炎',
+  },
+  endometriosis: {
+    baseName: '子宫内膜异位症',
+    icd10: 'N80.x',
+    aliases: ['内异症', 'EM'],
+    subtypes: ['卵巢型', '腹膜型', '深部浸润型', '子宫腺肌病'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '子宫内膜异位症';
+      return `子宫内膜异位症（${subtype}）`;
+    },
+  },
+  adenomyosis: {
+    baseName: '子宫腺肌病',
+    icd10: 'N80.0',
+    aliases: ['子宫腺肌症'],
+    namePattern: () => '子宫腺肌病',
+  },
+  'dysfunctional-uterine-bleeding': {
+    baseName: '功能失调性子宫出血',
+    icd10: 'N93.8',
+    aliases: ['功血', '异常子宫出血', 'DUB'],
+    subtypes: ['无排卵型', '排卵型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '功能失调性子宫出血';
+      return `功能失调性子宫出血（${subtype}）`;
+    },
+  },
+  'climacteric-syndrome': {
+    baseName: '更年期综合征',
+    icd10: 'N95.1',
+    aliases: ['围绝经期综合征', '绝经综合征'],
+    namePattern: () => '更年期综合征',
+  },
+  'ovarian-cancer': {
+    baseName: '卵巢癌',
+    icd10: 'C56',
+    namePattern: () => '卵巢癌',
+  },
+  'endometrial-cancer': {
+    baseName: '子宫内膜癌',
+    icd10: 'C54.x',
+    namePattern: () => '子宫内膜癌',
+  },
+  'cervical-cancer': {
+    baseName: '宫颈癌',
+    icd10: 'C53.x',
+    namePattern: () => '宫颈癌',
+  },
+  'vulvar-cancer': {
+    baseName: '外阴癌',
+    icd10: 'C51.x',
+    namePattern: () => '外阴癌',
+  },
+  'vaginal-cancer': {
+    baseName: '阴道癌',
+    icd10: 'C52',
+    namePattern: () => '阴道癌',
+  },
+  'hydatidiform-mole': {
+    baseName: '葡萄胎',
+    icd10: 'O01.x',
+    subtypes: ['完全性', '部分性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '葡萄胎';
+      return `葡萄胎（${subtype}）`;
+    },
+  },
+  'invasive-mole': {
+    baseName: '侵蚀性葡萄胎',
+    icd10: 'O01.x',
+    aliases: ['恶性葡萄胎', '侵葡'],
+    namePattern: () => '侵蚀性葡萄胎',
+  },
+  choriocarcinoma: {
+    baseName: '绒毛膜癌',
+    icd10: 'C58',
+    aliases: ['绒癌'],
+    namePattern: () => '绒毛膜癌',
+  },
+
+  // ============ 产科 ============
+  'ectopic-pregnancy': {
+    baseName: '异位妊娠',
+    icd10: 'O00.x',
+    aliases: ['宫外孕'],
+    subtypes: ['输卵管妊娠', '卵巢妊娠', '腹腔妊娠', '宫颈妊娠'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '异位妊娠';
+      return `异位妊娠（${subtype}）`;
+    },
+  },
+  'threatened-abortion': {
+    baseName: '先兆流产',
+    icd10: 'O20.0',
+    namePattern: () => '先兆流产',
+  },
+  'inevitable-abortion': {
+    baseName: '难免流产',
+    icd10: 'O03.x',
+    namePattern: () => '难免流产',
+  },
+  'habitual-abortion': {
+    baseName: '习惯性流产',
+    icd10: 'N96',
+    aliases: ['复发性流产'],
+    namePattern: () => '习惯性流产',
+  },
+  'placenta-previa': {
+    baseName: '前置胎盘',
+    icd10: 'O44.x',
+    subtypes: ['完全性', '部分性', '边缘性', '低置胎盘'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '前置胎盘';
+      return `前置胎盘（${subtype}）`;
+    },
+  },
+  'placental-abruption': {
+    baseName: '胎盘早剥',
+    icd10: 'O45.x',
+    namePattern: () => '胎盘早剥',
+  },
+  'gestational-diabetes': {
+    baseName: '妊娠期糖尿病',
+    icd10: 'O24.x',
+    aliases: ['GDM', '妊娠糖尿病'],
+    namePattern: () => '妊娠期糖尿病',
+  },
+  'gestational-hypertension': {
+    baseName: '妊娠期高血压',
+    icd10: 'O13.x',
+    aliases: ['妊高症', '妊娠高血压'],
+    namePattern: () => '妊娠期高血压',
+  },
+  'preeclampsia': {
+    baseName: '子痫前期',
+    icd10: 'O14.x',
+    severity: ['轻度', '重度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '子痫前期';
+      return `子痫前期（${severity}）`;
+    },
+  },
+  eclampsia: {
+    baseName: '子痫',
+    icd10: 'O15.x',
+    namePattern: () => '子痫',
+  },
+  'postpartum-hemorrhage': {
+    baseName: '产后出血',
+    icd10: 'O72.x',
+    namePattern: () => '产后出血',
+  },
+  polyhydramnios: {
+    baseName: '羊水过多',
+    icd10: 'O40.x',
+    namePattern: () => '羊水过多',
+  },
+  oligohydramnios: {
+    baseName: '羊水过少',
+    icd10: 'O41.x',
+    namePattern: () => '羊水过少',
+  },
+  'fetal-distress': {
+    baseName: '胎儿宫内窘迫',
+    icd10: 'O68.x',
+    aliases: ['胎儿窘迫'],
+    namePattern: () => '胎儿宫内窘迫',
+  },
+  'premature-rupture-of-membranes': {
+    baseName: '胎膜早破',
+    icd10: 'O42.x',
+    aliases: ['PROM', '早破水'],
+    namePattern: () => '胎膜早破',
+  },
+  'preterm-birth': {
+    baseName: '早产',
+    icd10: 'O60.x',
+    namePattern: () => '早产',
+  },
+  'postterm-pregnancy': {
+    baseName: '过期妊娠',
+    icd10: 'O48.x',
+    namePattern: () => '过期妊娠',
+  },
+  'multiple-pregnancy': {
+    baseName: '多胎妊娠',
+    icd10: 'O30.x',
+    subtypes: ['双胎', '三胎', '四胎及以上'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '多胎妊娠';
+      return `多胎妊娠（${subtype}）`;
+    },
+  },
+
+  // ============ 心血管内科 ============
+  hypertension: {
+    baseName: '高血压',
+    icd10: 'I10',
+    aliases: ['原发性高血压', '高血压病', '血压高'],
+    severity: ['1 级（轻度）', '2 级（中度）', '3 级（重度）'],
+    specifiers: ['低危', '中危', '高危', '很高危'],
+    namePattern: ({ severity, specifiers }) => {
+      const parts: string[] = ['高血压'];
+      if (severity) parts.push(severity);
+      if (specifiers && specifiers.length > 0) parts.push(specifiers[0]);
+      return parts.join('，');
+    },
+  },
+  'hypertensive-heart-disease': {
+    baseName: '高血压性心脏病',
+    icd10: 'I11.x',
+    aliases: ['高心病'],
+    namePattern: () => '高血压性心脏病',
+  },
+  'coronary-artery-disease': {
+    baseName: '冠状动脉粥样硬化性心脏病',
+    icd10: 'I25.x',
+    aliases: ['冠心病', '冠状动脉性心脏病', '缺血性心脏病'],
+    namePattern: () => '冠状动脉粥样硬化性心脏病',
+  },
+  angina: {
+    baseName: '心绞痛',
+    icd10: 'I20.x',
+    subtypes: ['稳定型', '不稳定型', '变异型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '心绞痛';
+      return `心绞痛（${subtype}）`;
+    },
+  },
+  'acute-myocardial-infarction': {
+    baseName: '急性心肌梗死',
+    icd10: 'I21.x',
+    aliases: ['心梗', '急性心梗', 'AMI'],
+    subtypes: ['ST 段抬高型', '非 ST 段抬高型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '急性心肌梗死';
+      return `急性心肌梗死（${subtype}）`;
+    },
+  },
+  'old-myocardial-infarction': {
+    baseName: '陈旧性心肌梗死',
+    icd10: 'I25.2',
+    aliases: ['陈旧心梗'],
+    namePattern: () => '陈旧性心肌梗死',
+  },
+  'heart-failure': {
+    baseName: '心力衰竭',
+    icd10: 'I50.x',
+    aliases: ['心衰', '心功能不全'],
+    subtypes: ['左心衰竭', '右心衰竭', '全心衰竭'],
+    severity: ['NYHA I 级', 'NYHA II 级', 'NYHA III 级', 'NYHA IV 级'],
+    namePattern: ({ subtype, severity }) => {
+      const base = '心力衰竭';
+      const st = subtype ? `，${subtype}` : '';
+      const se = severity ? `，${severity}` : '';
+      return `${base}${st}${se}`;
+    },
+  },
+  arrhythmia: {
+    baseName: '心律失常',
+    icd10: 'I49.x',
+    namePattern: () => '心律失常',
+  },
+  'atrial-fibrillation': {
+    baseName: '心房颤动',
+    icd10: 'I48.x',
+    aliases: ['房颤', '房纤颤'],
+    subtypes: ['阵发性', '持续性', '永久性', '长程持续性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '心房颤动';
+      return `心房颤动（${subtype}）`;
+    },
+  },
+  'paroxysmal-svt': {
+    baseName: '阵发性室上性心动过速',
+    icd10: 'I47.1',
+    aliases: ['室上速', 'PSVT'],
+    namePattern: () => '阵发性室上性心动过速',
+  },
+  'premature-ventricular-contractions': {
+    baseName: '室性早搏',
+    icd10: 'I49.3',
+    aliases: ['室早', '室性期前收缩', 'PVC'],
+    namePattern: () => '室性早搏',
+  },
+  'premature-atrial-contractions': {
+    baseName: '房性早搏',
+    icd10: 'I49.1',
+    aliases: ['房早', '房性期前收缩', 'PAC'],
+    namePattern: () => '房性早搏',
+  },
+  'av-block': {
+    baseName: '房室传导阻滞',
+    icd10: 'I44.x',
+    aliases: ['AVB', '房室阻滞'],
+    subtypes: ['I 度', 'II 度 I 型', 'II 度 II 型', 'III 度（完全性）'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '房室传导阻滞';
+      return `房室传导阻滞（${subtype}）`;
+    },
+  },
+  'valvular-heart-disease': {
+    baseName: '心脏瓣膜病',
+    icd10: 'I34-I37',
+    namePattern: () => '心脏瓣膜病',
+  },
+  'mitral-stenosis': {
+    baseName: '二尖瓣狭窄',
+    icd10: 'I05.0',
+    namePattern: () => '二尖瓣狭窄',
+  },
+  'aortic-regurgitation': {
+    baseName: '主动脉瓣关闭不全',
+    icd10: 'I35.1',
+    aliases: ['主动脉瓣反流'],
+    namePattern: () => '主动脉瓣关闭不全',
+  },
+  cardiomyopathy: {
+    baseName: '心肌病',
+    icd10: 'I42.x',
+    namePattern: () => '心肌病',
+  },
+  'dilated-cardiomyopathy': {
+    baseName: '扩张型心肌病',
+    icd10: 'I42.0',
+    aliases: ['扩心病', 'DCM'],
+    namePattern: () => '扩张型心肌病',
+  },
+  'hypertrophic-cardiomyopathy': {
+    baseName: '肥厚型心肌病',
+    icd10: 'I42.1',
+    aliases: ['HCM'],
+    specifiers: ['梗阻性', '非梗阻性'],
+    namePattern: ({ specifiers }) => {
+      if (specifiers && specifiers.length > 0) return `肥厚型心肌病（${specifiers[0]}）`;
+      return '肥厚型心肌病';
+    },
+  },
+  myocarditis: {
+    baseName: '心肌炎',
+    icd10: 'I40.x',
+    subtypes: ['病毒性', '细菌性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '心肌炎';
+      return `心肌炎（${subtype}）`;
+    },
+  },
+  pericarditis: {
+    baseName: '心包炎',
+    icd10: 'I30.x',
+    subtypes: ['急性', '慢性', '缩窄性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '心包炎';
+      return `心包炎（${subtype}）`;
+    },
+  },
+  'infective-endocarditis': {
+    baseName: '感染性心内膜炎',
+    icd10: 'I33.x',
+    namePattern: () => '感染性心内膜炎',
+  },
+  'cor-pulmonale': {
+    baseName: '肺源性心脏病',
+    icd10: 'I27.x',
+    aliases: ['肺心病'],
+    subtypes: ['急性', '慢性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '肺源性心脏病';
+      return `${subtype}肺源性心脏病`;
+    },
+  },
+  'aortic-dissection': {
+    baseName: '主动脉夹层',
+    icd10: 'I71.0',
+    aliases: ['主动脉夹层动脉瘤'],
+    subtypes: ['Stanford A 型', 'Stanford B 型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '主动脉夹层';
+      return `主动脉夹层（${subtype}）`;
+    },
+  },
+  'deep-vein-thrombosis': {
+    baseName: '深静脉血栓形成',
+    icd10: 'I80.x',
+    aliases: ['DVT', '下肢深静脉血栓'],
+    namePattern: () => '深静脉血栓形成',
+  },
+  'pulmonary-embolism': {
+    baseName: '肺栓塞',
+    icd10: 'I26.x',
+    aliases: ['肺动脉栓塞', '肺血栓栓塞症', 'PE'],
+    severity: ['低危', '中危', '高危'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '肺栓塞';
+      return `肺栓塞（${severity}）`;
+    },
+  },
+  'peripheral-arterial-disease': {
+    baseName: '外周动脉疾病',
+    icd10: 'I70.x',
+    aliases: ['PAD', '下肢动脉硬化闭塞症'],
+    namePattern: () => '外周动脉疾病',
+  },
+  'varicose-veins-lower-limb': {
+    baseName: '下肢静脉曲张',
+    icd10: 'I83.x',
+    namePattern: () => '下肢静脉曲张',
+  },
+
+  // ============ 呼吸内科 ============
+  'acute-uri': {
+    baseName: '急性上呼吸道感染',
+    icd10: 'J06.9',
+    aliases: ['上感', '感冒', '上呼吸道感染'],
+    namePattern: () => '急性上呼吸道感染',
+  },
+  influenza: {
+    baseName: '流行性感冒',
+    icd10: 'J10.x',
+    aliases: ['流感'],
+    subtypes: ['甲型', '乙型', '丙型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '流行性感冒';
+      return `流行性感冒（${subtype}）`;
+    },
+  },
+  'acute-bronchitis': {
+    baseName: '急性支气管炎',
+    icd10: 'J20.x',
+    namePattern: () => '急性支气管炎',
+  },
+  'chronic-bronchitis': {
+    baseName: '慢性支气管炎',
+    icd10: 'J41.x',
+    namePattern: () => '慢性支气管炎',
+  },
+  pneumonia: {
+    baseName: '肺炎',
+    icd10: 'J18.x',
+    subtypes: ['大叶性', '小叶性', '间质性'],
+    severity: ['轻型', '普通型', '重型', '危重型'],
+    namePattern: ({ subtype, severity }) => {
+      const parts: string[] = ['肺炎'];
+      if (subtype) parts.push(subtype);
+      if (severity) parts.push(severity);
+      return parts.length > 1 ? parts.join('，') : '肺炎';
+    },
+  },
+  'community-acquired-pneumonia': {
+    baseName: '社区获得性肺炎',
+    icd10: 'J18.9',
+    aliases: ['CAP'],
+    namePattern: () => '社区获得性肺炎',
+  },
+  'hospital-acquired-pneumonia': {
+    baseName: '医院获得性肺炎',
+    icd10: 'J18.9',
+    aliases: ['HAP', '医院内肺炎'],
+    namePattern: () => '医院获得性肺炎',
+  },
+  'bronchial-asthma': {
+    baseName: '支气管哮喘',
+    icd10: 'J45.x',
+    aliases: ['哮喘'],
+    severity: ['轻度持续', '中度持续', '重度持续'],
+    specifiers: ['急性发作期', '慢性持续期', '临床缓解期'],
+    namePattern: ({ severity, specifiers }) => {
+      const parts: string[] = ['支气管哮喘'];
+      if (specifiers && specifiers.length > 0) parts.push(specifiers[0]);
+      if (severity) parts.push(severity);
+      return parts.length > 1 ? parts.join('，') : '支气管哮喘';
+    },
+  },
+  copd: {
+    baseName: '慢性阻塞性肺疾病',
+    icd10: 'J44.x',
+    aliases: ['COPD', '慢阻肺', '慢性阻塞性肺病'],
+    severity: ['GOLD 1 级（轻度）', 'GOLD 2 级（中度）', 'GOLD 3 级（重度）', 'GOLD 4 级（极重度）'],
+    specifiers: ['急性加重期', '稳定期'],
+    namePattern: ({ severity, specifiers }) => {
+      const parts: string[] = ['慢性阻塞性肺疾病'];
+      if (specifiers && specifiers.length > 0) parts.push(specifiers[0]);
+      if (severity) parts.push(severity);
+      return parts.length > 1 ? parts.join('，') : '慢性阻塞性肺疾病';
+    },
+  },
+  emphysema: {
+    baseName: '肺气肿',
+    icd10: 'J43.x',
+    namePattern: () => '肺气肿',
+  },
+  tuberculosis: {
+    baseName: '肺结核',
+    icd10: 'A15.x',
+    aliases: ['结核', '肺痨', 'TB'],
+    subtypes: ['原发性', '血行播散性', '继发性', '结核性胸膜炎'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '肺结核';
+      return `肺结核（${subtype}）`;
+    },
+  },
+  'lung-cancer': {
+    baseName: '肺癌',
+    icd10: 'C34.x',
+    subtypes: ['鳞状细胞癌', '腺癌', '小细胞癌', '大细胞癌'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '肺癌';
+      return `肺癌（${subtype}）`;
+    },
+  },
+  'lung-abscess': {
+    baseName: '肺脓肿',
+    icd10: 'J85.1',
+    namePattern: () => '肺脓肿',
+  },
+  bronchiectasis: {
+    baseName: '支气管扩张',
+    icd10: 'J47.x',
+    aliases: ['支扩'],
+    namePattern: () => '支气管扩张',
+  },
+  'interstitial-lung-disease': {
+    baseName: '间质性肺病',
+    icd10: 'J84.x',
+    aliases: ['ILD', '弥漫性间质性肺疾病'],
+    namePattern: () => '间质性肺病',
+  },
+  sarcoidosis: {
+    baseName: '肺结节病',
+    icd10: 'D86.x',
+    namePattern: () => '肺结节病',
+  },
+  pleurisy: {
+    baseName: '胸膜炎',
+    icd10: 'J90',
+    aliases: ['胸腔积液', '肋膜炎'],
+    subtypes: ['干性', '渗出性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '胸膜炎';
+      return `胸膜炎（${subtype}）`;
+    },
+  },
+  pneumothorax: {
+    baseName: '气胸',
+    icd10: 'J93.x',
+    subtypes: ['闭合性', '开放性', '张力性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '气胸';
+      return `气胸（${subtype}）`;
+    },
+  },
+  'spontaneous-pneumothorax': {
+    baseName: '自发性气胸',
+    icd10: 'J93.0',
+    namePattern: () => '自发性气胸',
+  },
+  'sleep-apnea-syndrome': {
+    baseName: '睡眠呼吸暂停综合征',
+    icd10: 'G47.3',
+    aliases: ['SAS', '睡眠呼吸暂停低通气综合征'],
+    namePattern: () => '睡眠呼吸暂停综合征',
+  },
+  'pulmonary-hypertension': {
+    baseName: '肺动脉高压',
+    icd10: 'I27.x',
+    aliases: ['PAH', '肺高压'],
+    namePattern: () => '肺动脉高压',
+  },
+  'respiratory-failure': {
+    baseName: '呼吸衰竭',
+    icd10: 'J96.x',
+    subtypes: ['I 型', 'II 型'],
+    severity: ['急性', '慢性'],
+    namePattern: ({ subtype, severity }) => {
+      const parts: string[] = ['呼吸衰竭'];
+      if (subtype) parts.push(subtype);
+      if (severity) parts.push(severity);
+      return parts.length > 1 ? parts.join('，') : '呼吸衰竭';
+    },
+  },
+  ards: {
+    baseName: '急性呼吸窘迫综合征',
+    icd10: 'J80',
+    aliases: ['ARDS', '成人呼吸窘迫综合征'],
+    namePattern: () => '急性呼吸窘迫综合征',
+  },
+  pneumoconiosis: {
+    baseName: '尘肺',
+    icd10: 'J60-J64',
+    subtypes: ['矽肺', '煤工尘肺', '石棉肺', '电焊工尘肺'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '尘肺';
+      return `尘肺（${subtype}）`;
+    },
+  },
+
+  // ============ 消化内科 ============
+  gerd: {
+    baseName: '胃食管反流病',
+    icd10: 'K21.x',
+    aliases: ['GERD', '胃食道反流'],
+    namePattern: () => '胃食管反流病',
+  },
+  'reflux-esophagitis': {
+    baseName: '反流性食管炎',
+    icd10: 'K21.0',
+    namePattern: () => '反流性食管炎',
+  },
+  'chronic-gastritis': {
+    baseName: '慢性胃炎',
+    icd10: 'K29.x',
+    subtypes: ['浅表性', '萎缩性', '糜烂性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '慢性胃炎';
+      return `慢性胃炎（${subtype}）`;
+    },
+  },
+  'acute-gastritis': {
+    baseName: '急性胃炎',
+    icd10: 'K29.0',
+    namePattern: () => '急性胃炎',
+  },
+  'peptic-ulcer': {
+    baseName: '消化性溃疡',
+    icd10: 'K25-K28',
+    subtypes: ['胃溃疡', '十二指肠溃疡', '复合性溃疡'],
+    specifiers: ['活动期', '愈合期', '瘢痕期'],
+    namePattern: ({ subtype, specifiers }) => {
+      const base = subtype || '消化性溃疡';
+      const sp = specifiers && specifiers.length > 0 ? `（${specifiers[0]}）` : '';
+      return `${base}${sp}`;
+    },
+  },
+  'gastric-ulcer': {
+    baseName: '胃溃疡',
+    icd10: 'K25.x',
+    namePattern: () => '胃溃疡',
+  },
+  'duodenal-ulcer': {
+    baseName: '十二指肠溃疡',
+    icd10: 'K26.x',
+    namePattern: () => '十二指肠溃疡',
+  },
+  'functional-dyspepsia': {
+    baseName: '功能性消化不良',
+    icd10: 'K30',
+    aliases: ['FD', '消化不良'],
+    namePattern: () => '功能性消化不良',
+  },
+  'irritable-bowel-syndrome': {
+    baseName: '肠易激综合征',
+    icd10: 'K58.x',
+    aliases: ['IBS', '肠易激惹综合征'],
+    subtypes: ['腹泻型', '便秘型', '混合型', '不定型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '肠易激综合征';
+      return `肠易激综合征（${subtype}）`;
+    },
+  },
+  'inflammatory-bowel-disease': {
+    baseName: '炎症性肠病',
+    icd10: 'K50-K51',
+    aliases: ['IBD'],
+    namePattern: () => '炎症性肠病',
+  },
+  'crohn-disease': {
+    baseName: '克罗恩病',
+    icd10: 'K50.x',
+    aliases: ['CD', '局限性肠炎'],
+    namePattern: () => '克罗恩病',
+  },
+  'ulcerative-colitis': {
+    baseName: '溃疡性结肠炎',
+    icd10: 'K51.x',
+    aliases: ['UC'],
+    severity: ['轻度', '中度', '重度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '溃疡性结肠炎';
+      return `溃疡性结肠炎（${severity}）`;
+    },
+  },
+  'acute-gastroenteritis': {
+    baseName: '急性胃肠炎',
+    icd10: 'A09',
+    namePattern: () => '急性胃肠炎',
+  },
+  'bacillary-dysentery': {
+    baseName: '细菌性痢疾',
+    icd10: 'A03.x',
+    aliases: ['菌痢', '志贺菌病'],
+    namePattern: () => '细菌性痢疾',
+  },
+  'viral-hepatitis': {
+    baseName: '病毒性肝炎',
+    icd10: 'B15-B19',
+    subtypes: ['甲型', '乙型', '丙型', '丁型', '戊型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '病毒性肝炎';
+      return `病毒性肝炎（${subtype}）`;
+    },
+  },
+  'hepatitis-a': {
+    baseName: '甲型肝炎',
+    icd10: 'B15',
+    aliases: ['甲肝'],
+    namePattern: () => '甲型肝炎',
+  },
+  'hepatitis-b': {
+    baseName: '乙型肝炎',
+    icd10: 'B18.1',
+    aliases: ['乙肝', 'HBV'],
+    namePattern: () => '乙型肝炎',
+  },
+  'hepatitis-c': {
+    baseName: '丙型肝炎',
+    icd10: 'B18.2',
+    aliases: ['丙肝', 'HCV'],
+    namePattern: () => '丙型肝炎',
+  },
+  cirrhosis: {
+    baseName: '肝硬化',
+    icd10: 'K74.x',
+    aliases: ['肝硬变'],
+    subtypes: ['乙肝后', '丙肝后', '酒精性', '胆汁性'],
+    severity: ['代偿期', '失代偿期'],
+    namePattern: ({ subtype, severity }) => {
+      const base = subtype ? `${subtype}肝硬化` : '肝硬化';
+      const se = severity ? `（${severity}）` : '';
+      return `${base}${se}`;
+    },
+  },
+  'hepatic-encephalopathy': {
+    baseName: '肝性脑病',
+    icd10: 'K72.x',
+    aliases: ['肝昏迷'],
+    namePattern: () => '肝性脑病',
+  },
+  'fatty-liver': {
+    baseName: '脂肪肝',
+    icd10: 'K76.0',
+    aliases: ['非酒精性脂肪肝', 'NAFLD'],
+    severity: ['轻度', '中度', '重度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '脂肪肝';
+      return `脂肪肝（${severity}）`;
+    },
+  },
+  'alcoholic-liver-disease': {
+    baseName: '酒精性肝病',
+    icd10: 'K70.x',
+    aliases: ['酒精肝', 'ALD'],
+    subtypes: ['酒精性脂肪肝', '酒精性肝炎', '酒精性肝硬化'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '酒精性肝病';
+      return `酒精性肝病（${subtype}）`;
+    },
+  },
+  'drug-induced-liver-injury': {
+    baseName: '药物性肝损伤',
+    icd10: 'K71.x',
+    aliases: ['DILI', '药物性肝炎'],
+    namePattern: () => '药物性肝损伤',
+  },
+  cholecystitis: {
+    baseName: '胆囊炎',
+    icd10: 'K81.x',
+    subtypes: ['急性', '慢性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '胆囊炎';
+      return `${subtype}胆囊炎`;
+    },
+  },
+  cholelithiasis: {
+    baseName: '胆石症',
+    icd10: 'K80.x',
+    aliases: ['胆结石', '胆囊结石'],
+    subtypes: ['胆囊结石', '胆总管结石', '肝内胆管结石'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '胆石症';
+      return `胆石症（${subtype}）`;
+    },
+  },
+  'acute-pancreatitis': {
+    baseName: '急性胰腺炎',
+    icd10: 'K85.x',
+    severity: ['轻症', '中度重症', '重症'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '急性胰腺炎';
+      return `急性胰腺炎（${severity}）`;
+    },
+  },
+  'chronic-pancreatitis': {
+    baseName: '慢性胰腺炎',
+    icd10: 'K86.x',
+    namePattern: () => '慢性胰腺炎',
+  },
+  'pancreatic-cancer': {
+    baseName: '胰腺癌',
+    icd10: 'C25.x',
+    namePattern: () => '胰腺癌',
+  },
+  'gastric-cancer': {
+    baseName: '胃癌',
+    icd10: 'C16.x',
+    namePattern: () => '胃癌',
+  },
+  'colorectal-cancer': {
+    baseName: '结直肠癌',
+    icd10: 'C18.x',
+    aliases: ['大肠癌', '结肠癌', '直肠癌'],
+    namePattern: () => '结直肠癌',
+  },
+  'esophageal-cancer': {
+    baseName: '食管癌',
+    icd10: 'C15.x',
+    namePattern: () => '食管癌',
+  },
+  'liver-cancer': {
+    baseName: '肝癌',
+    icd10: 'C22.x',
+    aliases: ['肝细胞癌', 'HCC', '原发性肝癌'],
+    namePattern: () => '肝癌',
+  },
+  appendicitis: {
+    baseName: '阑尾炎',
+    icd10: 'K35.x',
+    subtypes: ['急性', '慢性', '化脓性', '坏疽穿孔性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '阑尾炎';
+      return `${subtype}阑尾炎`;
+    },
+  },
+  'intestinal-obstruction': {
+    baseName: '肠梗阻',
+    icd10: 'K56.x',
+    subtypes: ['机械性', '动力性', '血运性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '肠梗阻';
+      return `肠梗阻（${subtype}）`;
+    },
+  },
+  'gi-bleeding': {
+    baseName: '消化道出血',
+    icd10: 'K92.2',
+    subtypes: ['上消化道出血', '下消化道出血'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '消化道出血';
+      return subtype;
+    },
+  },
+  'upper-gi-bleeding': {
+    baseName: '上消化道出血',
+    icd10: 'K92.2',
+    namePattern: () => '上消化道出血',
+  },
+  'lower-gi-bleeding': {
+    baseName: '下消化道出血',
+    icd10: 'K92.2',
+    namePattern: () => '下消化道出血',
+  },
+  constipation: {
+    baseName: '便秘',
+    icd10: 'K59.0',
+    subtypes: ['功能性', '器质性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '便秘';
+      return `便秘（${subtype}）`;
+    },
+  },
+  diarrhea: {
+    baseName: '腹泻',
+    icd10: 'K59.1',
+    aliases: ['拉肚子'],
+    subtypes: ['急性', '慢性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '腹泻';
+      return `${subtype}腹泻`;
+    },
+  },
+  hemorrhoids: {
+    baseName: '痔疮',
+    icd10: 'I84.x',
+    subtypes: ['内痔', '外痔', '混合痔'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '痔疮';
+      return `痔疮（${subtype}）`;
+    },
+  },
+  'anal-fissure': {
+    baseName: '肛裂',
+    icd10: 'K60.2',
+    namePattern: () => '肛裂',
+  },
+  'anal-fistula': {
+    baseName: '肛瘘',
+    icd10: 'K60.3',
+    aliases: ['肛门直肠瘘'],
+    namePattern: () => '肛瘘',
+  },
+  'rectal-prolapse': {
+    baseName: '直肠脱垂',
+    icd10: 'K62.3',
+    aliases: ['脱肛'],
+    namePattern: () => '直肠脱垂',
+  },
+  'inguinal-hernia': {
+    baseName: '腹股沟疝',
+    icd10: 'K40.x',
+    subtypes: ['斜疝', '直疝'],
+    specifiers: ['易复性', '难复性', '嵌顿性', '绞窄性'],
+    namePattern: ({ subtype, specifiers }) => {
+      const base = subtype ? `腹股沟${subtype}` : '腹股沟疝';
+      const sp = specifiers && specifiers.length > 0 ? `（${specifiers[0]}）` : '';
+      return `${base}${sp}`;
+    },
+  },
+  'umbilical-hernia': {
+    baseName: '脐疝',
+    icd10: 'K42.x',
+    namePattern: () => '脐疝',
+  },
+
+  // ============ 内分泌科 ============
+  'type-2-diabetes': {
+    baseName: '2 型糖尿病',
+    icd10: 'E11.x',
+    aliases: ['T2DM', '非胰岛素依赖型糖尿病', '二型糖尿病'],
+    specifiers: ['不伴有并发症', '伴有酮症酸中毒', '伴有肾病', '伴有视网膜病变', '伴有周围神经病变'],
+    namePattern: ({ specifiers }) => {
+      if (specifiers && specifiers.length > 0) return `2 型糖尿病，${specifiers[0]}`;
+      return '2 型糖尿病';
+    },
+  },
+  'type-1-diabetes': {
+    baseName: '1 型糖尿病',
+    icd10: 'E10.x',
+    aliases: ['T1DM', '胰岛素依赖型糖尿病', '一型糖尿病'],
+    namePattern: () => '1 型糖尿病',
+  },
+  'diabetic-ketoacidosis': {
+    baseName: '糖尿病酮症酸中毒',
+    icd10: 'E11.1',
+    aliases: ['DKA', '糖尿病酮症'],
+    namePattern: () => '糖尿病酮症酸中毒',
+  },
+  'diabetic-retinopathy': {
+    baseName: '糖尿病视网膜病变',
+    icd10: 'E11.3',
+    aliases: ['糖网病', 'DR'],
+    severity: ['非增殖期', '增殖期'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '糖尿病视网膜病变';
+      return `糖尿病视网膜病变（${severity}）`;
+    },
+  },
+  'diabetic-nephropathy': {
+    baseName: '糖尿病肾病',
+    icd10: 'E11.2',
+    aliases: ['DN', '糖尿病性肾病'],
+    namePattern: () => '糖尿病肾病',
+  },
+  'diabetic-peripheral-neuropathy': {
+    baseName: '糖尿病周围神经病变',
+    icd10: 'E11.4',
+    aliases: ['DPN'],
+    namePattern: () => '糖尿病周围神经病变',
+  },
+  'diabetic-foot': {
+    baseName: '糖尿病足',
+    icd10: 'E11.5',
+    namePattern: () => '糖尿病足',
+  },
+  hyperthyroidism: {
+    baseName: '甲状腺功能亢进症',
+    icd10: 'E05.x',
+    aliases: ['甲亢', '甲状腺毒症'],
+    namePattern: () => '甲状腺功能亢进症',
+  },
+  'graves-disease': {
+    baseName: 'Graves 病',
+    icd10: 'E05.0',
+    aliases: ['毒性弥漫性甲状腺肿', '格雷夫斯病'],
+    namePattern: () => 'Graves 病',
+  },
+  hypothyroidism: {
+    baseName: '甲状腺功能减退症',
+    icd10: 'E03.x',
+    aliases: ['甲减', '甲状腺功能低下'],
+    subtypes: ['原发性', '继发性', '三发性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '甲状腺功能减退症';
+      return `甲状腺功能减退症（${subtype}）`;
+    },
+  },
+  'hashimoto-thyroiditis': {
+    baseName: '桥本甲状腺炎',
+    icd10: 'E06.3',
+    aliases: ['慢性淋巴细胞性甲状腺炎', '桥本病'],
+    namePattern: () => '桥本甲状腺炎',
+  },
+  'subacute-thyroiditis': {
+    baseName: '亚急性甲状腺炎',
+    icd10: 'E06.1',
+    aliases: ['亚甲炎'],
+    namePattern: () => '亚急性甲状腺炎',
+  },
+  'simple-goiter': {
+    baseName: '单纯性甲状腺肿',
+    icd10: 'E04.x',
+    aliases: ['地方性甲状腺肿', '散发性甲状腺肿'],
+    namePattern: () => '单纯性甲状腺肿',
+  },
+  'thyroid-nodule': {
+    baseName: '甲状腺结节',
+    icd10: 'E04.1',
+    namePattern: () => '甲状腺结节',
+  },
+  'thyroid-cancer': {
+    baseName: '甲状腺癌',
+    icd10: 'C73',
+    subtypes: ['乳头状癌', '滤泡状癌', '髓样癌', '未分化癌'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '甲状腺癌';
+      return `甲状腺癌（${subtype}）`;
+    },
+  },
+  'cushing-syndrome': {
+    baseName: '库欣综合征',
+    icd10: 'E24.x',
+    aliases: ['皮质醇增多症'],
+    namePattern: () => '库欣综合征',
+  },
+  'addison-disease': {
+    baseName: '肾上腺皮质功能减退症',
+    icd10: 'E27.1',
+    aliases: ['Addison 病', '阿狄森病'],
+    namePattern: () => '肾上腺皮质功能减退症',
+  },
+  'primary-hyperaldosteronism': {
+    baseName: '原发性醛固酮增多症',
+    icd10: 'E26.x',
+    aliases: ['原醛症', 'Conn 综合征'],
+    namePattern: () => '原发性醛固酮增多症',
+  },
+  'pituitary-adenoma': {
+    baseName: '垂体瘤',
+    icd10: 'D35.2',
+    subtypes: ['无功能腺瘤', '泌乳素瘤', '生长激素瘤', 'ACTH 瘤', 'TSH 瘤'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '垂体瘤';
+      return `垂体瘤（${subtype}）`;
+    },
+  },
+  prolactinoma: {
+    baseName: '泌乳素瘤',
+    icd10: 'D35.2',
+    aliases: ['催乳素瘤'],
+    namePattern: () => '泌乳素瘤',
+  },
+  acromegaly: {
+    baseName: '肢端肥大症',
+    icd10: 'E22.0',
+    namePattern: () => '肢端肥大症',
+  },
+  'diabetes-insipidus': {
+    baseName: '尿崩症',
+    icd10: 'E23.2',
+    subtypes: ['中枢性', '肾性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '尿崩症';
+      return `尿崩症（${subtype}）`;
+    },
+  },
+  'hyperparathyroidism': {
+    baseName: '甲状旁腺功能亢进',
+    icd10: 'E21.x',
+    subtypes: ['原发性', '继发性', '三发性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '甲状旁腺功能亢进';
+      return `甲状旁腺功能亢进（${subtype}）`;
+    },
+  },
+  'hypoparathyroidism': {
+    baseName: '甲状旁腺功能减退',
+    icd10: 'E20.x',
+    namePattern: () => '甲状旁腺功能减退',
+  },
+  osteoporosis: {
+    baseName: '骨质疏松症',
+    icd10: 'M81.x',
+    aliases: ['骨质疏松', 'OP'],
+    severity: ['骨量减少', '骨质疏松', '严重骨质疏松'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '骨质疏松症';
+      return `骨质疏松症（${severity}）`;
+    },
+  },
+  gout: {
+    baseName: '痛风',
+    icd10: 'M10.x',
+    aliases: ['高尿酸血症', '痛风性关节炎'],
+    specifiers: ['急性发作期', '间歇期', '慢性期'],
+    namePattern: ({ specifiers }) => {
+      if (specifiers && specifiers.length > 0) return `痛风（${specifiers[0]}）`;
+      return '痛风';
+    },
+  },
+  obesity: {
+    baseName: '肥胖症',
+    icd10: 'E66.x',
+    severity: ['超重', '轻度肥胖', '中度肥胖', '重度肥胖'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '肥胖症';
+      return `肥胖症（${severity}）`;
+    },
+  },
+  hyperlipidemia: {
+    baseName: '高脂血症',
+    icd10: 'E78.x',
+    aliases: ['血脂异常', '高血脂'],
+    subtypes: ['高胆固醇血症', '高甘油三酯血症', '混合型高脂血症', '低高密度脂蛋白血症'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '高脂血症';
+      return `高脂血症（${subtype}）`;
+    },
+  },
+  'metabolic-syndrome': {
+    baseName: '代谢综合征',
+    icd10: 'E88.81',
+    aliases: ['代谢综合症', 'X 综合征'],
+    namePattern: () => '代谢综合征',
+  },
+
+  // ============ 血液科 ============
+  'iron-deficiency-anemia': {
+    baseName: '缺铁性贫血',
+    icd10: 'D50.x',
+    aliases: ['IDA'],
+    severity: ['轻度', '中度', '重度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '缺铁性贫血';
+      return `缺铁性贫血（${severity}）`;
+    },
+  },
+  'megaloblastic-anemia': {
+    baseName: '巨幼细胞性贫血',
+    icd10: 'D51.x',
+    aliases: ['巨幼贫', '恶性贫血'],
+    subtypes: ['维生素 B12 缺乏', '叶酸缺乏'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '巨幼细胞性贫血';
+      return `巨幼细胞性贫血（${subtype}）`;
+    },
+  },
+  'aplastic-anemia': {
+    baseName: '再生障碍性贫血',
+    icd10: 'D61.x',
+    aliases: ['再障', 'AA'],
+    severity: ['非重型', '重型', '极重型'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '再生障碍性贫血';
+      return `再生障碍性贫血（${severity}）`;
+    },
+  },
+  'hemolytic-anemia': {
+    baseName: '溶血性贫血',
+    icd10: 'D55-D59',
+    subtypes: ['遗传性球形红细胞增多症', 'G6PD 缺乏症', '自身免疫性溶血性贫血'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '溶血性贫血';
+      return `溶血性贫血（${subtype}）`;
+    },
+  },
+  thalassemia: {
+    baseName: '地中海贫血',
+    icd10: 'D56.x',
+    aliases: ['海洋性贫血', '地贫'],
+    subtypes: ['α 型', 'β 型'],
+    severity: ['轻型', '中间型', '重型'],
+    namePattern: ({ subtype, severity }) => {
+      const base = subtype ? `${subtype}地中海贫血` : '地中海贫血';
+      const se = severity ? `（${severity}）` : '';
+      return `${base}${se}`;
+    },
+  },
+  leukemia: {
+    baseName: '白血病',
+    icd10: 'C91-C95',
+    namePattern: () => '白血病',
+  },
+  'acute-lymphoblastic-leukemia': {
+    baseName: '急性淋巴细胞白血病',
+    icd10: 'C91.x',
+    aliases: ['急淋', 'ALL'],
+    namePattern: () => '急性淋巴细胞白血病',
+  },
+  'acute-myeloid-leukemia': {
+    baseName: '急性髓系白血病',
+    icd10: 'C92.x',
+    aliases: ['急髓', 'AML', '急性非淋巴细胞白血病'],
+    namePattern: () => '急性髓系白血病',
+  },
+  'chronic-myeloid-leukemia': {
+    baseName: '慢性粒细胞白血病',
+    icd10: 'C92.1',
+    aliases: ['慢粒', 'CML'],
+    namePattern: () => '慢性粒细胞白血病',
+  },
+  'chronic-lymphocytic-leukemia': {
+    baseName: '慢性淋巴细胞白血病',
+    icd10: 'C91.1',
+    aliases: ['慢淋', 'CLL'],
+    namePattern: () => '慢性淋巴细胞白血病',
+  },
+  lymphoma: {
+    baseName: '淋巴瘤',
+    icd10: 'C81-C85',
+    namePattern: () => '淋巴瘤',
+  },
+  'hodgkin-lymphoma': {
+    baseName: '霍奇金淋巴瘤',
+    icd10: 'C81',
+    aliases: ['霍奇金病', 'HD'],
+    subtypes: ['结节硬化型', '混合细胞型', '淋巴细胞为主型', '淋巴细胞消减型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '霍奇金淋巴瘤';
+      return `霍奇金淋巴瘤（${subtype}）`;
+    },
+  },
+  'non-hodgkin-lymphoma': {
+    baseName: '非霍奇金淋巴瘤',
+    icd10: 'C82-C85',
+    aliases: ['NHL'],
+    subtypes: ['弥漫大 B 细胞淋巴瘤', '滤泡性淋巴瘤', '套细胞淋巴瘤', '外周 T 细胞淋巴瘤'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '非霍奇金淋巴瘤';
+      return `非霍奇金淋巴瘤（${subtype}）`;
+    },
+  },
+  'multiple-myeloma': {
+    baseName: '多发性骨髓瘤',
+    icd10: 'C90.x',
+    aliases: ['MM', '浆细胞骨髓瘤'],
+    namePattern: () => '多发性骨髓瘤',
+  },
+  'myelodysplastic-syndrome': {
+    baseName: '骨髓增生异常综合征',
+    icd10: 'D46.x',
+    aliases: ['MDS', '骨髓异常增生综合征'],
+    namePattern: () => '骨髓增生异常综合征',
+  },
+  thrombocytopenia: {
+    baseName: '血小板减少症',
+    icd10: 'D69.x',
+    namePattern: () => '血小板减少症',
+  },
+  'idiopathic-thrombocytopenic-purpura': {
+    baseName: '特发性血小板减少性紫癜',
+    icd10: 'D69.3',
+    aliases: ['ITP', '免疫性血小板减少症'],
+    namePattern: () => '特发性血小板减少性紫癜',
+  },
+  'henoch-schonlein-purpura': {
+    baseName: '过敏性紫癜',
+    icd10: 'D69.0',
+    aliases: ['亨诺-舒恩莱因紫癜', 'HSP', 'IgA 血管炎'],
+    subtypes: ['单纯型', '腹型', '关节型', '肾型', '混合型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '过敏性紫癜';
+      return `过敏性紫癜（${subtype}）`;
+    },
+  },
+  hemophilia: {
+    baseName: '血友病',
+    icd10: 'D66',
+    subtypes: ['A 型（因子 VIII 缺乏）', 'B 型（因子 IX 缺乏）', 'C 型（因子 XI 缺乏）'],
+    severity: ['轻型', '中型', '重型'],
+    namePattern: ({ subtype, severity }) => {
+      const base = subtype || '血友病';
+      const se = severity ? `（${severity}）` : '';
+      return `${base}${se}`;
+    },
+  },
+  dic: {
+    baseName: '弥散性血管内凝血',
+    icd10: 'D65',
+    aliases: ['DIC', '播散性血管内凝血'],
+    namePattern: () => '弥散性血管内凝血',
+  },
+
+  // ============ 神经内科 ============
+  'cerebral-infarction': {
+    baseName: '脑梗死',
+    icd10: 'I63.x',
+    aliases: ['缺血性脑卒中', '脑梗塞', '中风（缺血性）'],
+    subtypes: ['脑血栓形成', '脑栓塞', '腔隙性梗死', '后循环缺血'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '脑梗死';
+      return `脑梗死（${subtype}）`;
+    },
+  },
+  'cerebral-hemorrhage': {
+    baseName: '脑出血',
+    icd10: 'I61.x',
+    aliases: ['出血性脑卒中', '脑溢血', '中风（出血性）'],
+    subtypes: ['基底节区出血', '丘脑出血', '脑干出血', '小脑出血', '脑叶出血'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '脑出血';
+      return `脑出血（${subtype}）`;
+    },
+  },
+  'subarachnoid-hemorrhage': {
+    baseName: '蛛网膜下腔出血',
+    icd10: 'I60.x',
+    aliases: ['蛛血', 'SAH'],
+    namePattern: () => '蛛网膜下腔出血',
+  },
+  tia: {
+    baseName: '短暂性脑缺血发作',
+    icd10: 'G45.x',
+    aliases: ['TIA', '小中风', '一过性脑缺血'],
+    namePattern: () => '短暂性脑缺血发作',
+  },
+  migraine: {
+    baseName: '偏头痛',
+    icd10: 'G43.x',
+    subtypes: ['无先兆', '有先兆', '慢性', '前庭性'],
+    severity: ['轻度', '中度', '重度'],
+    namePattern: ({ subtype, severity }) => {
+      const st = subtype ? `${subtype}偏头痛` : '偏头痛';
+      const se = severity ? `（${severity}）` : '';
+      return `${st}${se}`;
+    },
+  },
+  'tension-type-headache': {
+    baseName: '紧张性头痛',
+    icd10: 'G44.2',
+    aliases: ['肌收缩性头痛'],
+    namePattern: () => '紧张性头痛',
+  },
+  'cluster-headache': {
+    baseName: '丛集性头痛',
+    icd10: 'G44.0',
+    namePattern: () => '丛集性头痛',
+  },
+  epilepsy: {
+    baseName: '癫痫',
+    icd10: 'G40.x',
+    aliases: ['羊痫风', '羊角风', '癫癎'],
+    subtypes: ['全面性发作', '部分性发作', '未分类发作'],
+    specifiers: ['全面性强直-阵挛发作', '失神发作', '复杂部分性发作', '单纯部分性发作'],
+    namePattern: ({ subtype, specifiers }) => {
+      const sp = specifiers && specifiers.length > 0 ? specifiers[0] : '';
+      if (sp) return `癫痫（${sp}）`;
+      return '癫痫';
+    },
+  },
+  'gtcs-epilepsy': {
+    baseName: '全面性强直-阵挛发作',
+    icd10: 'G40.3',
+    aliases: ['大发作', 'GTCS'],
+    namePattern: () => '癫痫，全面性强直-阵挛发作',
+  },
+  'absence-seizure': {
+    baseName: '失神发作',
+    icd10: 'G40.3',
+    aliases: ['小发作'],
+    namePattern: () => '癫痫，失神发作',
+  },
+  'parkinson-disease': {
+    baseName: '帕金森病',
+    icd10: 'G20',
+    aliases: ['震颤麻痹', 'PD'],
+    severity: ['Hoehn-Yahr 1 级', 'Hoehn-Yahr 2 级', 'Hoehn-Yahr 3 级', 'Hoehn-Yahr 4-5 级'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '帕金森病';
+      return `帕金森病（${severity}）`;
+    },
+  },
+  'alzheimer-disease': {
+    baseName: '阿尔茨海默病',
+    icd10: 'G30.x',
+    aliases: ['老年痴呆', 'AD', '阿尔茨海默氏病'],
+    severity: ['轻度', '中度', '重度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '阿尔茨海默病';
+      return `阿尔茨海默病（${severity}）`;
+    },
+  },
+  'vascular-dementia': {
+    baseName: '血管性痴呆',
+    icd10: 'F01.x',
+    aliases: ['VD'],
+    namePattern: () => '血管性痴呆',
+  },
+  'multiple-sclerosis': {
+    baseName: '多发性硬化',
+    icd10: 'G35.x',
+    aliases: ['MS'],
+    namePattern: () => '多发性硬化',
+  },
+  'myasthenia-gravis': {
+    baseName: '重症肌无力',
+    icd10: 'G70.0',
+    aliases: ['MG'],
+    namePattern: () => '重症肌无力',
+  },
+  'periodic-paralysis': {
+    baseName: '周期性麻痹',
+    icd10: 'G72.3',
+    aliases: ['周期性瘫痪'],
+    subtypes: ['低钾型', '高钾型', '正常钾型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '周期性麻痹';
+      return `周期性麻痹（${subtype}）`;
+    },
+  },
+  'peripheral-neuropathy': {
+    baseName: '周围神经病',
+    icd10: 'G62.9',
+    namePattern: () => '周围神经病',
+  },
+  'bell-palsy': {
+    baseName: '特发性面神经麻痹',
+    icd10: 'G51.0',
+    aliases: ['面瘫', '贝尔麻痹', '面神经炎'],
+    namePattern: () => '特发性面神经麻痹',
+  },
+  'trigeminal-neuralgia': {
+    baseName: '三叉神经痛',
+    icd10: 'G50.0',
+    namePattern: () => '三叉神经痛',
+  },
+  sciatica: {
+    baseName: '坐骨神经痛',
+    icd10: 'M54.3',
+    namePattern: () => '坐骨神经痛',
+  },
+  'carpal-tunnel-syndrome': {
+    baseName: '腕管综合征',
+    icd10: 'G56.0',
+    namePattern: () => '腕管综合征',
+  },
+  'guillain-barre-syndrome': {
+    baseName: '吉兰-巴雷综合征',
+    icd10: 'G61.0',
+    aliases: ['格林-巴利综合征', 'GBS', '急性炎症性脱髓鞘性多发性神经病'],
+    namePattern: () => '吉兰-巴雷综合征',
+  },
+  'motor-neuron-disease': {
+    baseName: '运动神经元病',
+    icd10: 'G12.2',
+    aliases: ['ALS', '肌萎缩侧索硬化', '渐冻症'],
+    subtypes: ['肌萎缩侧索硬化', '进行性肌萎缩', '进行性延髓麻痹', '原发性侧索硬化'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '运动神经元病';
+      return `运动神经元病（${subtype}）`;
+    },
+  },
+  myelitis: {
+    baseName: '脊髓炎',
+    icd10: 'G04.x',
+    namePattern: () => '脊髓炎',
+  },
+  encephalitis: {
+    baseName: '脑炎',
+    icd10: 'G04.x',
+    subtypes: ['病毒性', '细菌性', '自身免疫性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '脑炎';
+      return `脑炎（${subtype}）`;
+    },
+  },
+  meningitis: {
+    baseName: '脑膜炎',
+    icd10: 'G00-G03',
+    subtypes: ['化脓性', '结核性', '病毒性', '真菌性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '脑膜炎';
+      return `脑膜炎（${subtype}）`;
+    },
+  },
+  hydrocephalus: {
+    baseName: '脑积水',
+    icd10: 'G91.x',
+    subtypes: ['交通性', '梗阻性', '正常压力性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '脑积水';
+      return `脑积水（${subtype}）`;
+    },
+  },
+  'post-tbi-sequelae': {
+    baseName: '脑外伤后遗症',
+    icd10: 'T90.5',
+    aliases: ['颅脑外伤后综合征'],
+    namePattern: () => '脑外伤后遗症',
+  },
+
+  // ============ 皮肤科 ============
+  eczema: {
+    baseName: '湿疹',
+    icd10: 'L30.x',
+    subtypes: ['急性', '亚急性', '慢性'],
+    specifiers: ['局限性', '泛发性'],
+    namePattern: ({ subtype, specifiers }) => {
+      const parts: string[] = [];
+      if (specifiers && specifiers.length > 0) parts.push(specifiers[0]);
+      if (subtype) parts.push(subtype);
+      parts.push('湿疹');
+      return parts.join('');
+    },
+  },
+  'atopic-dermatitis': {
+    baseName: '特应性皮炎',
+    icd10: 'L20.x',
+    aliases: ['异位性皮炎', '遗传性过敏性皮炎'],
+    severity: ['轻度', '中度', '重度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '特应性皮炎';
+      return `特应性皮炎（${severity}）`;
+    },
+  },
+  'contact-dermatitis': {
+    baseName: '接触性皮炎',
+    icd10: 'L23-L25',
+    subtypes: ['刺激性', '过敏性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '接触性皮炎';
+      return `接触性皮炎（${subtype}）`;
+    },
+  },
+  urticaria: {
+    baseName: '荨麻疹',
+    icd10: 'L50.x',
+    aliases: ['风疹块', '风团'],
+    subtypes: ['急性', '慢性', '物理性', '胆碱能性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '荨麻疹';
+      return `${subtype}荨麻疹`;
+    },
+  },
+  psoriasis: {
+    baseName: '银屑病',
+    icd10: 'L40.x',
+    aliases: ['牛皮癣'],
+    subtypes: ['寻常型', '脓疱型', '红皮病型', '关节病型'],
+    severity: ['轻度', '中度', '重度'],
+    namePattern: ({ subtype, severity }) => {
+      const st = subtype ? `${subtype}银屑病` : '银屑病';
+      const se = severity ? `（${severity}）` : '';
+      return `${st}${se}`;
+    },
+  },
+  vitiligo: {
+    baseName: '白癜风',
+    icd10: 'L80',
+    namePattern: () => '白癜风',
+  },
+  acne: {
+    baseName: '痤疮',
+    icd10: 'L70.x',
+    aliases: ['青春痘', '粉刺', '痘痘'],
+    severity: ['轻度', '中度', '重度'],
+    subtypes: ['寻常痤疮', '聚合性痤疮', '暴发性痤疮'],
+    namePattern: ({ subtype, severity }) => {
+      const st = subtype || '痤疮';
+      const se = severity ? `（${severity}）` : '';
+      return `${st}${se}`;
+    },
+  },
+  rosacea: {
+    baseName: '玫瑰痤疮',
+    icd10: 'L71.x',
+    aliases: ['酒渣鼻'],
+    subtypes: ['红斑毛细血管扩张型', '丘疹脓疱型', '鼻赘型', '眼型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '玫瑰痤疮';
+      return `玫瑰痤疮（${subtype}）`;
+    },
+  },
+  'seborrheic-dermatitis': {
+    baseName: '脂溢性皮炎',
+    icd10: 'L21.x',
+    namePattern: () => '脂溢性皮炎',
+  },
+  'herpes-zoster': {
+    baseName: '带状疱疹',
+    icd10: 'B02.x',
+    aliases: ['缠腰龙', '蛇串疮', '生蛇'],
+    namePattern: () => '带状疱疹',
+  },
+  'herpes-simplex': {
+    baseName: '单纯疱疹',
+    icd10: 'B00.x',
+    subtypes: ['口唇疱疹', '生殖器疱疹'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '单纯疱疹';
+      return `单纯疱疹（${subtype}）`;
+    },
+  },
+  warts: {
+    baseName: '疣',
+    icd10: 'B07.x',
+    aliases: ['人乳头瘤病毒感染', 'HPV 感染'],
+    subtypes: ['寻常疣', '扁平疣', '跖疣', '尖锐湿疣'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '疣';
+      return subtype;
+    },
+  },
+  'condyloma-acuminatum': {
+    baseName: '尖锐湿疣',
+    icd10: 'A63.0',
+    aliases: ['生殖器疣', '性病疣'],
+    namePattern: () => '尖锐湿疣',
+  },
+  syphilis: {
+    baseName: '梅毒',
+    icd10: 'A50-A53',
+    subtypes: ['一期', '二期', '三期', '隐性', '先天性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '梅毒';
+      return `梅毒（${subtype}）`;
+    },
+  },
+  gonorrhea: {
+    baseName: '淋病',
+    icd10: 'A54.x',
+    namePattern: () => '淋病',
+  },
+  'ngu-urethritis': {
+    baseName: '非淋菌性尿道炎',
+    icd10: 'A55-A56',
+    aliases: ['非淋', 'NGU'],
+    namePattern: () => '非淋菌性尿道炎',
+  },
+  'genital-herpes': {
+    baseName: '生殖器疱疹',
+    icd10: 'A60.x',
+    namePattern: () => '生殖器疱疹',
+  },
+  'hiv-infection': {
+    baseName: '艾滋病',
+    icd10: 'B20-B24',
+    aliases: ['HIV 感染', '获得性免疫缺陷综合征', 'AIDS'],
+    namePattern: () => '艾滋病',
+  },
+  tinea: {
+    baseName: '体癣',
+    icd10: 'B35.x',
+    subtypes: ['体癣', '股癣', '头癣', '手癣', '足癣', '甲癣'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '体癣';
+      return subtype;
+    },
+  },
+  'tinea-manuum-pedum': {
+    baseName: '手足癣',
+    icd10: 'B35.1',
+    namePattern: () => '手足癣',
+  },
+  'tinea-unguium': {
+    baseName: '甲癣',
+    icd10: 'B35.1',
+    aliases: ['灰指甲', '甲真菌病'],
+    namePattern: () => '甲癣',
+  },
+  'tinea-versicolor': {
+    baseName: '花斑癣',
+    icd10: 'B36.0',
+    aliases: ['汗斑', '花斑糠疹'],
+    namePattern: () => '花斑癣',
+  },
+  scabies: {
+    baseName: '疥疮',
+    icd10: 'B86',
+    namePattern: () => '疥疮',
+  },
+  'insect-bite-dermatitis': {
+    baseName: '虫咬皮炎',
+    icd10: 'L50.x',
+    namePattern: () => '虫咬皮炎',
+  },
+  'drug-eruption': {
+    baseName: '药疹',
+    icd10: 'L27.x',
+    aliases: ['药物性皮炎'],
+    subtypes: ['固定型', '荨麻疹型', '麻疹样/猩红热样', '剥脱性皮炎型', '重症多形红斑型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '药疹';
+      return `药疹（${subtype}）`;
+    },
+  },
+  'erythema-multiforme': {
+    baseName: '多形红斑',
+    icd10: 'L51.x',
+    namePattern: () => '多形红斑',
+  },
+  'bullous-pemphigoid': {
+    baseName: '大疱性类天疱疮',
+    icd10: 'L12.x',
+    namePattern: () => '大疱性类天疱疮',
+  },
+  pemphigus: {
+    baseName: '天疱疮',
+    icd10: 'L10.x',
+    subtypes: ['寻常型', '增殖型', '落叶型', '红斑型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '天疱疮';
+      return `天疱疮（${subtype}）`;
+    },
+  },
+  melasma: {
+    baseName: '黄褐斑',
+    icd10: 'L81.1',
+    aliases: ['妊娠斑', '肝斑'],
+    namePattern: () => '黄褐斑',
+  },
+  freckles: {
+    baseName: '雀斑',
+    icd10: 'L81.2',
+    namePattern: () => '雀斑',
+  },
+  alopecia: {
+    baseName: '脱发',
+    icd10: 'L63.x',
+    subtypes: ['斑秃', '雄激素性脱发', '休止期脱发', '脂溢性脱发'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '脱发';
+      return subtype;
+    },
+  },
+  'androgenetic-alopecia': {
+    baseName: '雄激素性脱发',
+    icd10: 'L65.0',
+    aliases: ['男性型脱发', '脂溢性脱发', 'AGA'],
+    namePattern: () => '雄激素性脱发',
+  },
+  keloid: {
+    baseName: '瘢痕疙瘩',
+    icd10: 'L91.0',
+    aliases: ['疤痕疙瘩'],
+    namePattern: () => '瘢痕疙瘩',
+  },
+  'dermatofibroma': {
+    baseName: '皮肤纤维瘤',
+    icd10: 'D23.x',
+    namePattern: () => '皮肤纤维瘤',
+  },
+  melanoma: {
+    baseName: '黑色素瘤',
+    icd10: 'C43.x',
+    aliases: ['恶性黑素瘤', '黑素瘤'],
+    namePattern: () => '黑色素瘤',
+  },
+  'basal-cell-carcinoma': {
+    baseName: '基底细胞癌',
+    icd10: 'C44.x',
+    aliases: ['基底细胞上皮瘤'],
+    namePattern: () => '基底细胞癌',
+  },
+  'squamous-cell-carcinoma': {
+    baseName: '鳞状细胞癌',
+    icd10: 'C44.x',
+    aliases: ['鳞癌'],
+    namePattern: () => '鳞状细胞癌',
+  },
+
+  // ============ 骨科 ============
+  'cervical-spondylosis': {
+    baseName: '颈椎病',
+    icd10: 'M47.x',
+    subtypes: ['颈型', '神经根型', '脊髓型', '椎动脉型', '交感型', '混合型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '颈椎病';
+      return `颈椎病（${subtype}）`;
+    },
+  },
+  'lumbar-disc-herniation': {
+    baseName: '腰椎间盘突出症',
+    icd10: 'M51.2',
+    aliases: ['腰突', '椎间盘突出', 'LIDP'],
+    namePattern: () => '腰椎间盘突出症',
+  },
+  'lumbar-spinal-stenosis': {
+    baseName: '腰椎管狭窄症',
+    icd10: 'M48.0',
+    aliases: ['腰椎管狭窄'],
+    namePattern: () => '腰椎管狭窄症',
+  },
+  'lumbar-spondylolisthesis': {
+    baseName: '腰椎滑脱症',
+    icd10: 'M43.x',
+    namePattern: () => '腰椎滑脱症',
+  },
+  'frozen-shoulder': {
+    baseName: '肩周炎',
+    icd10: 'M75.0',
+    aliases: ['冻结肩', '五十肩', '粘连性肩关节囊炎'],
+    namePattern: () => '肩周炎',
+  },
+  'tennis-elbow': {
+    baseName: '网球肘',
+    icd10: 'M77.1',
+    aliases: ['肱骨外上髁炎'],
+    namePattern: () => '网球肘',
+  },
+  tenosynovitis: {
+    baseName: '腱鞘炎',
+    icd10: 'M65.x',
+    subtypes: ['狭窄性腱鞘炎', '桡骨茎突狭窄性腱鞘炎', '扳机指'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '腱鞘炎';
+      return `腱鞘炎（${subtype}）`;
+    },
+  },
+  'ganglion-cyst': {
+    baseName: '腱鞘囊肿',
+    icd10: 'M67.4',
+    namePattern: () => '腱鞘囊肿',
+  },
+  osteoarthritis: {
+    baseName: '骨关节炎',
+    icd10: 'M15-M19',
+    aliases: ['退行性骨关节病', '骨性关节炎'],
+    namePattern: () => '骨关节炎',
+  },
+  'knee-osteoarthritis': {
+    baseName: '膝关节骨性关节炎',
+    icd10: 'M17.x',
+    aliases: ['膝骨关节炎', '膝关节退行性变'],
+    severity: ['轻度', '中度', '重度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '膝关节骨性关节炎';
+      return `膝关节骨性关节炎（${severity}）`;
+    },
+  },
+  'hip-osteoarthritis': {
+    baseName: '髋关节骨性关节炎',
+    icd10: 'M16.x',
+    namePattern: () => '髋关节骨性关节炎',
+  },
+  'rheumatoid-arthritis': {
+    baseName: '类风湿关节炎',
+    icd10: 'M05.x',
+    aliases: ['类风湿', 'RA', '类风湿性关节炎'],
+    severity: ['活动期', '缓解期'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '类风湿关节炎';
+      return `类风湿关节炎（${severity}）`;
+    },
+  },
+  sle: {
+    baseName: '系统性红斑狼疮',
+    icd10: 'M32.x',
+    aliases: ['SLE', '红斑狼疮'],
+    namePattern: () => '系统性红斑狼疮',
+  },
+  'ankylosing-spondylitis': {
+    baseName: '强直性脊柱炎',
+    icd10: 'M45.x',
+    aliases: ['强直', 'AS'],
+    namePattern: () => '强直性脊柱炎',
+  },
+  'gouty-arthritis': {
+    baseName: '痛风性关节炎',
+    icd10: 'M10.x',
+    specifiers: ['急性发作期', '间歇期', '慢性期'],
+    namePattern: ({ specifiers }) => {
+      if (specifiers && specifiers.length > 0) return `痛风性关节炎（${specifiers[0]}）`;
+      return '痛风性关节炎';
+    },
+  },
+  'osteoporotic-fracture': {
+    baseName: '骨质疏松性骨折',
+    icd10: 'M80.x',
+    namePattern: () => '骨质疏松性骨折',
+  },
+  'distal-radius-fracture': {
+    baseName: '桡骨远端骨折',
+    icd10: 'S52.5',
+    aliases: ['Colles 骨折', 'Smith 骨折'],
+    namePattern: () => '桡骨远端骨折',
+  },
+  'femoral-neck-fracture': {
+    baseName: '股骨颈骨折',
+    icd10: 'S72.0',
+    namePattern: () => '股骨颈骨折',
+  },
+  'intertrochanteric-fracture': {
+    baseName: '股骨粗隆间骨折',
+    icd10: 'S72.1',
+    aliases: ['股骨转子间骨折'],
+    namePattern: () => '股骨粗隆间骨折',
+  },
+  'spinal-fracture': {
+    baseName: '脊柱骨折',
+    icd10: 'S12.x',
+    subtypes: ['颈椎', '胸椎', '腰椎', '压缩性', '爆裂性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '脊柱骨折';
+      return `脊柱骨折（${subtype}）`;
+    },
+  },
+  'clavicle-fracture': {
+    baseName: '锁骨骨折',
+    icd10: 'S42.0',
+    namePattern: () => '锁骨骨折',
+  },
+  'humerus-fracture': {
+    baseName: '肱骨骨折',
+    icd10: 'S42.x',
+    subtypes: ['外科颈骨折', '肱骨干骨折', '髁上骨折'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '肱骨骨折';
+      return `肱骨骨折（${subtype}）`;
+    },
+  },
+  'radius-ulna-fracture': {
+    baseName: '尺桡骨骨折',
+    icd10: 'S52.x',
+    namePattern: () => '尺桡骨骨折',
+  },
+  'tibia-fibula-fracture': {
+    baseName: '胫腓骨骨折',
+    icd10: 'S82.x',
+    namePattern: () => '胫腓骨骨折',
+  },
+  'ankle-fracture': {
+    baseName: '踝部骨折',
+    icd10: 'S82.x',
+    namePattern: () => '踝部骨折',
+  },
+  'calcaneal-fracture': {
+    baseName: '跟骨骨折',
+    icd10: 'S92.0',
+    namePattern: () => '跟骨骨折',
+  },
+  'pelvic-fracture': {
+    baseName: '骨盆骨折',
+    icd10: 'S32.x',
+    namePattern: () => '骨盆骨折',
+  },
+  'rib-fracture': {
+    baseName: '肋骨骨折',
+    icd10: 'S22.3',
+    namePattern: () => '肋骨骨折',
+  },
+  'hand-injury': {
+    baseName: '手外伤',
+    icd10: 'S60-S69',
+    namePattern: () => '手外伤',
+  },
+  'heel-pain': {
+    baseName: '跟痛症',
+    icd10: 'M77.3',
+    namePattern: () => '跟痛症',
+  },
+  'flat-foot': {
+    baseName: '扁平足',
+    icd10: 'M21.4',
+    namePattern: () => '扁平足',
+  },
+  'hallux-valgus': {
+    baseName: '拇外翻',
+    icd10: 'M20.1',
+    namePattern: () => '拇外翻',
+  },
+  osteomyelitis: {
+    baseName: '骨髓炎',
+    icd10: 'M86.x',
+    subtypes: ['急性', '慢性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '骨髓炎';
+      return `${subtype}骨髓炎`;
+    },
+  },
+  'bone-tumor': {
+    baseName: '骨肿瘤',
+    icd10: 'C40-C41',
+    subtypes: ['骨巨细胞瘤', '骨肉瘤', '软骨肉瘤', '骨囊肿', '骨纤维异常增殖症'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '骨肿瘤';
+      return `骨肿瘤（${subtype}）`;
+    },
+  },
+
+  // ============ 眼科 ============
+  myopia: {
+    baseName: '近视',
+    icd10: 'H52.1',
+    aliases: ['近视眼', '屈光不正（近视）'],
+    severity: ['轻度', '中度', '高度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '近视';
+      return `${severity}近视`;
+    },
+  },
+  hyperopia: {
+    baseName: '远视',
+    icd10: 'H52.0',
+    aliases: ['远视眼'],
+    namePattern: () => '远视',
+  },
+  astigmatism: {
+    baseName: '散光',
+    icd10: 'H52.2',
+    namePattern: () => '散光',
+  },
+  presbyopia: {
+    baseName: '老视',
+    icd10: 'H52.4',
+    aliases: ['老花眼'],
+    namePattern: () => '老视',
+  },
+  cataract: {
+    baseName: '白内障',
+    icd10: 'H25-H28',
+    subtypes: ['年龄相关性', '先天性', '外伤性', '并发性', '代谢性'],
+    severity: ['初发期', '膨胀期', '成熟期', '过熟期'],
+    namePattern: ({ subtype, severity }) => {
+      const st = subtype ? `${subtype}白内障` : '白内障';
+      const se = severity ? `（${severity}）` : '';
+      return `${st}${se}`;
+    },
+  },
+  'senile-cataract': {
+    baseName: '老年性白内障',
+    icd10: 'H25.x',
+    aliases: ['年龄相关性白内障'],
+    namePattern: () => '老年性白内障',
+  },
+  glaucoma: {
+    baseName: '青光眼',
+    icd10: 'H40-H42',
+    subtypes: ['原发性开角型', '原发性闭角型', '继发性', '先天性'],
+    severity: ['早期', '进展期', '晚期'],
+    namePattern: ({ subtype, severity }) => {
+      const st = subtype ? `${subtype}青光眼` : '青光眼';
+      const se = severity ? `（${severity}）` : '';
+      return `${st}${se}`;
+    },
+  },
+  'primary-open-angle-glaucoma': {
+    baseName: '原发性开角型青光眼',
+    icd10: 'H40.1',
+    aliases: ['POAG'],
+    namePattern: () => '原发性开角型青光眼',
+  },
+  'primary-angle-closure-glaucoma': {
+    baseName: '原发性闭角型青光眼',
+    icd10: 'H40.2',
+    aliases: ['PACG'],
+    namePattern: () => '原发性闭角型青光眼',
+  },
+  'diabetic-retinopathy-eye': {
+    baseName: '糖尿病视网膜病变',
+    icd10: 'H36.0',
+    aliases: ['糖网病', 'DR'],
+    namePattern: () => '糖尿病视网膜病变',
+  },
+  'retinal-detachment': {
+    baseName: '视网膜脱离',
+    icd10: 'H33.x',
+    aliases: ['网脱'],
+    subtypes: ['孔源性', '牵拉性', '渗出性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '视网膜脱离';
+      return `视网膜脱离（${subtype}）`;
+    },
+  },
+  'retinal-vein-occlusion': {
+    baseName: '视网膜静脉阻塞',
+    icd10: 'H34.8',
+    aliases: ['RVO'],
+    namePattern: () => '视网膜静脉阻塞',
+  },
+  'retinal-artery-occlusion': {
+    baseName: '视网膜动脉阻塞',
+    icd10: 'H34.x',
+    aliases: ['RAO'],
+    namePattern: () => '视网膜动脉阻塞',
+  },
+  'macular-degeneration': {
+    baseName: '黄斑变性',
+    icd10: 'H35.3',
+    namePattern: () => '黄斑变性',
+  },
+  'amd': {
+    baseName: '年龄相关性黄斑变性',
+    icd10: 'H35.3',
+    aliases: ['AMD', '老年黄斑变性'],
+    subtypes: ['干性（非渗出性）', '湿性（渗出性）'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '年龄相关性黄斑变性';
+      return `年龄相关性黄斑变性（${subtype}）`;
+    },
+  },
+  conjunctivitis: {
+    baseName: '结膜炎',
+    icd10: 'H10.x',
+    subtypes: ['细菌性', '病毒性', '过敏性', '衣原体性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '结膜炎';
+      return `结膜炎（${subtype}）`;
+    },
+  },
+  'bacterial-conjunctivitis': {
+    baseName: '细菌性结膜炎',
+    icd10: 'H10.0',
+    namePattern: () => '细菌性结膜炎',
+  },
+  'viral-conjunctivitis': {
+    baseName: '病毒性结膜炎',
+    icd10: 'H10.x',
+    namePattern: () => '病毒性结膜炎',
+  },
+  'allergic-conjunctivitis': {
+    baseName: '过敏性结膜炎',
+    icd10: 'H10.1',
+    namePattern: () => '过敏性结膜炎',
+  },
+  keratitis: {
+    baseName: '角膜炎',
+    icd10: 'H16.x',
+    subtypes: ['细菌性', '病毒性', '真菌性', '棘阿米巴'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '角膜炎';
+      return `角膜炎（${subtype}）`;
+    },
+  },
+  uveitis: {
+    baseName: '葡萄膜炎',
+    icd10: 'H20.x',
+    subtypes: ['前葡萄膜炎', '中间葡萄膜炎', '后葡萄膜炎', '全葡萄膜炎'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '葡萄膜炎';
+      return `葡萄膜炎（${subtype}）`;
+    },
+  },
+  'dry-eye': {
+    baseName: '干眼症',
+    icd10: 'H04.1',
+    aliases: ['干眼', '干燥性角结膜炎'],
+    namePattern: () => '干眼症',
+  },
+  blepharitis: {
+    baseName: '睑缘炎',
+    icd10: 'H01.0',
+    namePattern: () => '睑缘炎',
+  },
+  hordeolum: {
+    baseName: '睑腺炎',
+    icd10: 'H01.2',
+    aliases: ['麦粒肿', '针眼'],
+    namePattern: () => '睑腺炎（麦粒肿）',
+  },
+  chalazion: {
+    baseName: '睑板腺囊肿',
+    icd10: 'H00.1',
+    aliases: ['霰粒肿'],
+    namePattern: () => '睑板腺囊肿（霰粒肿）',
+  },
+  trichiasis: {
+    baseName: '倒睫',
+    icd10: 'H02.0',
+    namePattern: () => '倒睫',
+  },
+  'ptosis-eye': {
+    baseName: '上睑下垂',
+    icd10: 'H02.4',
+    aliases: ['眼睑下垂'],
+    namePattern: () => '上睑下垂',
+  },
+  esotropia: {
+    baseName: '内斜视',
+    icd10: 'H50.0',
+    namePattern: () => '内斜视',
+  },
+  exotropia: {
+    baseName: '外斜视',
+    icd10: 'H50.1',
+    namePattern: () => '外斜视',
+  },
+  amblyopia: {
+    baseName: '弱视',
+    icd10: 'H53.0',
+    namePattern: () => '弱视',
+  },
+  'optic-neuritis': {
+    baseName: '视神经炎',
+    icd10: 'H46.x',
+    namePattern: () => '视神经炎',
+  },
+  'orbital-cellulitis': {
+    baseName: '眶蜂窝织炎',
+    icd10: 'H05.x',
+    namePattern: () => '眶蜂窝织炎',
+  },
+  'ocular-trauma': {
+    baseName: '眼外伤',
+    icd10: 'S05.x',
+    namePattern: () => '眼外伤',
+  },
+  pterygium: {
+    baseName: '翼状胬肉',
+    icd10: 'H11.0',
+    namePattern: () => '翼状胬肉',
+  },
+  'floaters-eye': {
+    baseName: '飞蚊症',
+    icd10: 'H43.9',
+    aliases: ['玻璃体混浊'],
+    namePattern: () => '飞蚊症',
+  },
+
+  // ============ 耳鼻喉科 ============
+  'otitis-externa': {
+    baseName: '外耳道炎',
+    icd10: 'H60.x',
+    namePattern: () => '外耳道炎',
+  },
+  otitis: {
+    baseName: '中耳炎',
+    icd10: 'H65-H67',
+    subtypes: ['分泌性', '急性化脓性', '慢性化脓性', '胆脂瘤型'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '中耳炎';
+      return `中耳炎（${subtype}）`;
+    },
+  },
+  'acute-suppurative-otitis': {
+    baseName: '急性化脓性中耳炎',
+    icd10: 'H66.x',
+    namePattern: () => '急性化脓性中耳炎',
+  },
+  'otitis-media-effusion': {
+    baseName: '分泌性中耳炎',
+    icd10: 'H65.x',
+    aliases: ['渗出性中耳炎', '卡他性中耳炎'],
+    namePattern: () => '分泌性中耳炎',
+  },
+  'meniere-disease': {
+    baseName: '梅尼埃病',
+    icd10: 'H81.0',
+    aliases: ['美尼尔病', '内耳眩晕症'],
+    namePattern: () => '梅尼埃病',
+  },
+  bppv: {
+    baseName: '良性阵发性位置性眩晕',
+    icd10: 'H81.1',
+    aliases: ['BPPV', '耳石症'],
+    namePattern: () => '良性阵发性位置性眩晕',
+  },
+  'sudden-deafness': {
+    baseName: '突发性耳聋',
+    icd10: 'H91.x',
+    aliases: ['突聋', '特发性突聋'],
+    namePattern: () => '突发性耳聋',
+  },
+  'sensorineural-hearing-loss': {
+    baseName: '感音神经性聋',
+    icd10: 'H90.x',
+    namePattern: () => '感音神经性聋',
+  },
+  'conductive-hearing-loss': {
+    baseName: '传导性聋',
+    icd10: 'H90.x',
+    namePattern: () => '传导性聋',
+  },
+  tinnitus: {
+    baseName: '耳鸣',
+    icd10: 'H93.x',
+    namePattern: () => '耳鸣',
+  },
+  rhinitis: {
+    baseName: '鼻炎',
+    icd10: 'J30.x',
+    subtypes: ['过敏性', '慢性肥厚性', '萎缩性', '干燥性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '鼻炎';
+      return `鼻炎（${subtype}）`;
+    },
+  },
+  'allergic-rhinitis': {
+    baseName: '过敏性鼻炎',
+    icd10: 'J30.x',
+    aliases: ['变应性鼻炎', 'AR'],
+    subtypes: ['季节性', '常年性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '过敏性鼻炎';
+      return `过敏性鼻炎（${subtype}）`;
+    },
+  },
+  sinusitis: {
+    baseName: '鼻窦炎',
+    icd10: 'J01.x',
+    subtypes: ['急性', '慢性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '鼻窦炎';
+      return `${subtype}鼻窦炎`;
+    },
+  },
+  'acute-sinusitis': {
+    baseName: '急性鼻窦炎',
+    icd10: 'J01.x',
+    namePattern: () => '急性鼻窦炎',
+  },
+  'chronic-sinusitis': {
+    baseName: '慢性鼻窦炎',
+    icd10: 'J32.x',
+    namePattern: () => '慢性鼻窦炎',
+  },
+  'nasal-polyps': {
+    baseName: '鼻息肉',
+    icd10: 'J33.x',
+    namePattern: () => '鼻息肉',
+  },
+  'chronic-hypertrophic-rhinitis': {
+    baseName: '慢性肥厚性鼻炎',
+    icd10: 'J31.0',
+    namePattern: () => '慢性肥厚性鼻炎',
+  },
+  'atrophic-rhinitis': {
+    baseName: '萎缩性鼻炎',
+    icd10: 'J31.0',
+    namePattern: () => '萎缩性鼻炎',
+  },
+  'epistaxis-nose': {
+    baseName: '鼻出血',
+    icd10: 'R04.0',
+    aliases: ['鼻衄'],
+    namePattern: () => '鼻出血',
+  },
+  'nasal-bone-fracture': {
+    baseName: '鼻骨骨折',
+    icd10: 'S02.2',
+    namePattern: () => '鼻骨骨折',
+  },
+  tonsillitis: {
+    baseName: '扁桃体炎',
+    icd10: 'J03.x',
+    subtypes: ['急性', '慢性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '扁桃体炎';
+      return `${subtype}扁桃体炎`;
+    },
+  },
+  'acute-tonsillitis': {
+    baseName: '急性扁桃体炎',
+    icd10: 'J03.x',
+    namePattern: () => '急性扁桃体炎',
+  },
+  'chronic-tonsillitis': {
+    baseName: '慢性扁桃体炎',
+    icd10: 'J35.0',
+    namePattern: () => '慢性扁桃体炎',
+  },
+  pharyngitis: {
+    baseName: '咽炎',
+    icd10: 'J02.x',
+    subtypes: ['急性', '慢性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '咽炎';
+      return `${subtype}咽炎`;
+    },
+  },
+  'acute-pharyngitis': {
+    baseName: '急性咽炎',
+    icd10: 'J02.9',
+    namePattern: () => '急性咽炎',
+  },
+  'chronic-pharyngitis': {
+    baseName: '慢性咽炎',
+    icd10: 'J31.2',
+    namePattern: () => '慢性咽炎',
+  },
+  laryngitis: {
+    baseName: '喉炎',
+    icd10: 'J04.x',
+    subtypes: ['急性', '慢性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '喉炎';
+      return `${subtype}喉炎`;
+    },
+  },
+  'acute-laryngitis-ent': {
+    baseName: '急性喉炎',
+    icd10: 'J04.0',
+    namePattern: () => '急性喉炎',
+  },
+  'vocal-cord-polyp': {
+    baseName: '声带息肉',
+    icd10: 'J38.1',
+    namePattern: () => '声带息肉',
+  },
+  'vocal-cord-nodules': {
+    baseName: '声带小结',
+    icd10: 'J38.2',
+    namePattern: () => '声带小结',
+  },
+  'laryngeal-cancer': {
+    baseName: '喉癌',
+    icd10: 'C32.x',
+    namePattern: () => '喉癌',
+  },
+  'nasopharyngeal-carcinoma': {
+    baseName: '鼻咽癌',
+    icd10: 'C11.x',
+    aliases: ['NPC'],
+    namePattern: () => '鼻咽癌',
+  },
+  'parotid-tumor': {
+    baseName: '腮腺肿瘤',
+    icd10: 'D11.0',
+    subtypes: ['多形性腺瘤', '腺淋巴瘤', '恶性肿瘤'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '腮腺肿瘤';
+      return `腮腺肿瘤（${subtype}）`;
+    },
+  },
+  'branchial-cleft-cyst': {
+    baseName: '鳃裂囊肿',
+    icd10: 'Q18.0',
+    namePattern: () => '鳃裂囊肿',
+  },
+
+  // ============ 儿科 ============
+  'neonatal-asphyxia': {
+    baseName: '新生儿窒息',
+    icd10: 'P21.x',
+    namePattern: () => '新生儿窒息',
+  },
+  'neonatal-jaundice': {
+    baseName: '新生儿黄疸',
+    icd10: 'P59.x',
+    aliases: ['新生儿高胆红素血症'],
+    subtypes: ['生理性', '病理性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '新生儿黄疸';
+      return `新生儿黄疸（${subtype}）`;
+    },
+  },
+  'nrds': {
+    baseName: '新生儿呼吸窘迫综合征',
+    icd10: 'P22.x',
+    aliases: ['NRDS', '新生儿肺透明膜病', '肺表面活性物质缺乏症'],
+    namePattern: () => '新生儿呼吸窘迫综合征',
+  },
+  hie: {
+    baseName: '新生儿缺氧缺血性脑病',
+    icd10: 'P91.6',
+    aliases: ['HIE', '新生儿缺氧缺血性脑损伤'],
+    severity: ['轻度', '中度', '重度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '新生儿缺氧缺血性脑病';
+      return `新生儿缺氧缺血性脑病（${severity}）`;
+    },
+  },
+  'neonatal-pneumonia': {
+    baseName: '新生儿肺炎',
+    icd10: 'P23.x',
+    namePattern: () => '新生儿肺炎',
+  },
+  'neonatal-sepsis': {
+    baseName: '新生儿败血症',
+    icd10: 'P36.x',
+    namePattern: () => '新生儿败血症',
+  },
+  'neonatal-intracranial-hemorrhage': {
+    baseName: '新生儿颅内出血',
+    icd10: 'P52.x',
+    namePattern: () => '新生儿颅内出血',
+  },
+  'infantile-diarrhea': {
+    baseName: '婴幼儿腹泻',
+    icd10: 'K52.x',
+    aliases: ['小儿腹泻病'],
+    namePattern: () => '婴幼儿腹泻',
+  },
+  'rotavirus-enteritis': {
+    baseName: '轮状病毒肠炎',
+    icd10: 'A08.0',
+    aliases: ['秋季腹泻'],
+    namePattern: () => '轮状病毒肠炎',
+  },
+  'hand-foot-mouth-disease': {
+    baseName: '手足口病',
+    icd10: 'B08.4',
+    aliases: ['HFMD'],
+    severity: ['普通型', '重型', '危重型'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '手足口病';
+      return `手足口病（${severity}）`;
+    },
+  },
+  varicella: {
+    baseName: '水痘',
+    icd10: 'B01.x',
+    aliases: ['水痘-带状疱疹病毒感染'],
+    namePattern: () => '水痘',
+  },
+  measles: {
+    baseName: '麻疹',
+    icd10: 'B05.x',
+    namePattern: () => '麻疹',
+  },
+  mumps: {
+    baseName: '流行性腮腺炎',
+    icd10: 'B26.x',
+    aliases: ['痄腮'],
+    namePattern: () => '流行性腮腺炎',
+  },
+  'scarlet-fever': {
+    baseName: '猩红热',
+    icd10: 'A38.x',
+    namePattern: () => '猩红热',
+  },
+  pertussis: {
+    baseName: '百日咳',
+    icd10: 'A37.x',
+    namePattern: () => '百日咳',
+  },
+  diphtheria: {
+    baseName: '白喉',
+    icd10: 'A36.x',
+    namePattern: () => '白喉',
+  },
+  'epidemic-meningitis': {
+    baseName: '流行性脑脊髓膜炎',
+    icd10: 'A39.x',
+    aliases: ['流脑', '脑膜炎球菌性脑膜炎'],
+    namePattern: () => '流行性脑脊髓膜炎',
+  },
+  'japanese-encephalitis': {
+    baseName: '流行性乙型脑炎',
+    icd10: 'A87.0',
+    aliases: ['乙脑', '日本脑炎'],
+    namePattern: () => '流行性乙型脑炎',
+  },
+  poliomyelitis: {
+    baseName: '脊髓灰质炎',
+    icd10: 'A80.x',
+    aliases: ['小儿麻痹症', 'polio'],
+    namePattern: () => '脊髓灰质炎',
+  },
+  'childhood-asthma': {
+    baseName: '儿童哮喘',
+    icd10: 'J45.x',
+    severity: ['轻度持续', '中度持续', '重度持续'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '儿童哮喘';
+      return `儿童哮喘（${severity}）`;
+    },
+  },
+  'pediatric-pneumonia': {
+    baseName: '小儿肺炎',
+    icd10: 'J18.x',
+    namePattern: () => '小儿肺炎',
+  },
+  'acute-bronchitis-pediatric': {
+    baseName: '急性支气管炎（儿科）',
+    icd10: 'J20.x',
+    namePattern: () => '急性支气管炎',
+  },
+  bronchiolitis: {
+    baseName: '毛细支气管炎',
+    icd10: 'J21.x',
+    aliases: ['细支气管炎'],
+    namePattern: () => '毛细支气管炎',
+  },
+  'acute-laryngitis-pediatric': {
+    baseName: '急性喉炎（儿科）',
+    icd10: 'J04.0',
+    namePattern: () => '急性喉炎',
+  },
+  'acute-glomerulonephritis': {
+    baseName: '急性肾小球肾炎',
+    icd10: 'N00.x',
+    aliases: ['急性肾炎'],
+    namePattern: () => '急性肾小球肾炎',
+  },
+  'nephrotic-syndrome-pediatric': {
+    baseName: '肾病综合征（儿科）',
+    icd10: 'N04.x',
+    subtypes: ['单纯性', '肾炎性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '肾病综合征';
+      return `肾病综合征（${subtype}）`;
+    },
+  },
+  'iron-deficiency-anemia-pediatric': {
+    baseName: '营养性缺铁性贫血',
+    icd10: 'D50.x',
+    namePattern: () => '营养性缺铁性贫血',
+  },
+  'rickets-vitamin-d': {
+    baseName: '维生素 D 缺乏性佝偻病',
+    icd10: 'E55.x',
+    aliases: ['佝偻病', '小儿佝偻病'],
+    severity: ['初期', '激期', '恢复期', '后遗症期'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '维生素 D 缺乏性佝偻病';
+      return `维生素 D 缺乏性佝偻病（${severity}）`;
+    },
+  },
+  'protein-energy-malnutrition': {
+    baseName: '蛋白质-能量营养不良',
+    icd10: 'E40-E46',
+    severity: ['轻度', '中度', '重度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '蛋白质-能量营养不良';
+      return `蛋白质-能量营养不良（${severity}）`;
+    },
+  },
+  'childhood-obesity': {
+    baseName: '儿童肥胖症',
+    icd10: 'E66.x',
+    namePattern: () => '儿童肥胖症',
+  },
+  'precocious-puberty': {
+    baseName: '性早熟',
+    icd10: 'E30.1',
+    subtypes: ['中枢性', '外周性', '部分性'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '性早熟';
+      return `性早熟（${subtype}）`;
+    },
+  },
+  enuresis: {
+    baseName: '遗尿症',
+    icd10: 'N39.4',
+    aliases: ['尿床'],
+    namePattern: () => '遗尿症',
+  },
+  'adhd-pediatric': {
+    baseName: '注意力缺陷多动障碍（儿科）',
+    icd10: 'F90.x',
+    namePattern: () => '注意力缺陷多动障碍',
+  },
+  'autism-pediatric': {
+    baseName: '孤独症谱系障碍（儿科）',
+    icd10: 'F84.0',
+    namePattern: () => '孤独症谱系障碍',
+  },
+  'developmental-delay': {
+    baseName: '发育迟缓',
+    icd10: 'R62.x',
+    subtypes: ['运动发育迟缓', '语言发育迟缓', '全面发育迟缓'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '发育迟缓';
+      return `发育迟缓（${subtype}）`;
+    },
+  },
+
+  // ============ 普通外科 ============
+  'appendicitis-surgery': {
+    baseName: '阑尾炎（外科）',
+    icd10: 'K35.x',
+    namePattern: () => '阑尾炎',
+  },
+  'inguinal-hernia-surgery': {
+    baseName: '腹股沟疝（外科）',
+    icd10: 'K40.x',
+    namePattern: () => '腹股沟疝',
+  },
+  'femoral-hernia': {
+    baseName: '股疝',
+    icd10: 'K41.x',
+    namePattern: () => '股疝',
+  },
+  'umbilical-hernia-surgery': {
+    baseName: '脐疝（外科）',
+    icd10: 'K42.x',
+    namePattern: () => '脐疝',
+  },
+  'incisional-hernia': {
+    baseName: '切口疝',
+    icd10: 'K43.x',
+    namePattern: () => '切口疝',
+  },
+  'cholecystitis-surgery': {
+    baseName: '胆囊炎（外科）',
+    icd10: 'K81.x',
+    namePattern: () => '胆囊炎',
+  },
+  'gallstone-surgery': {
+    baseName: '胆囊结石（外科）',
+    icd10: 'K80.x',
+    namePattern: () => '胆囊结石',
+  },
+  'bile-duct-stone': {
+    baseName: '胆管结石',
+    icd10: 'K80.x',
+    aliases: ['胆总管结石'],
+    namePattern: () => '胆管结石',
+  },
+  'acute-pancreatitis-surgery': {
+    baseName: '急性胰腺炎（外科）',
+    icd10: 'K85.x',
+    namePattern: () => '急性胰腺炎',
+  },
+  'intestinal-obstruction-surgery': {
+    baseName: '肠梗阻（外科）',
+    icd10: 'K56.x',
+    namePattern: () => '肠梗阻',
+  },
+  'gastric-cancer-surgery': {
+    baseName: '胃癌（外科）',
+    icd10: 'C16.x',
+    namePattern: () => '胃癌',
+  },
+  'colorectal-cancer-surgery': {
+    baseName: '结直肠癌（外科）',
+    icd10: 'C18-C20',
+    namePattern: () => '结直肠癌',
+  },
+  'breast-cancer': {
+    baseName: '乳腺癌',
+    icd10: 'C50.x',
+    namePattern: () => '乳腺癌',
+  },
+  'breast-hyperplasia': {
+    baseName: '乳腺增生',
+    icd10: 'N60.x',
+    aliases: ['乳腺囊性增生病', '乳腺小叶增生'],
+    namePattern: () => '乳腺增生',
+  },
+  'fibroadenoma-breast': {
+    baseName: '乳腺纤维瘤',
+    icd10: 'D24',
+    aliases: ['乳腺纤维腺瘤'],
+    namePattern: () => '乳腺纤维瘤',
+  },
+  'thyroid-cancer-surgery': {
+    baseName: '甲状腺癌（外科）',
+    icd10: 'C73',
+    namePattern: () => '甲状腺癌',
+  },
+  'thyroid-nodule-surgery': {
+    baseName: '甲状腺结节（外科）',
+    icd10: 'E04.x',
+    namePattern: () => '甲状腺结节',
+  },
+  'graves-disease-surgery': {
+    baseName: 'Graves 病（外科）',
+    icd10: 'E05.0',
+    namePattern: () => 'Graves 病',
+  },
+  'varicose-veins-surgery': {
+    baseName: '下肢静脉曲张（外科）',
+    icd10: 'I83.x',
+    namePattern: () => '下肢静脉曲张',
+  },
+  'dvt-surgery': {
+    baseName: '深静脉血栓形成（外科）',
+    icd10: 'I80.x',
+    namePattern: () => '深静脉血栓形成',
+  },
+  'thromboangiitis-obliterans': {
+    baseName: '血栓闭塞性脉管炎',
+    icd10: 'I73.x',
+    aliases: ['Buerger 病'],
+    namePattern: () => '血栓闭塞性脉管炎',
+  },
+  tetanus: {
+    baseName: '破伤风',
+    icd10: 'A35',
+    namePattern: () => '破伤风',
+  },
+  rabies: {
+    baseName: '狂犬病',
+    icd10: 'A82.x',
+    aliases: ['恐水症'],
+    namePattern: () => '狂犬病',
+  },
+  'snake-bite': {
+    baseName: '毒蛇咬伤',
+    icd10: 'X20.x',
+    namePattern: () => '毒蛇咬伤',
+  },
+  burns: {
+    baseName: '烧烫伤',
+    icd10: 'T20-T32',
+    severity: ['轻度', '中度', '重度', '特重度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '烧烫伤';
+      return `烧烫伤（${severity}）`;
+    },
+  },
+  frostbite: {
+    baseName: '冻伤',
+    icd10: 'T33-T35',
+    severity: ['I 度', 'II 度', 'III 度', 'IV 度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '冻伤';
+      return `冻伤（${severity}）`;
+    },
+  },
+  'soft-tissue-contusion': {
+    baseName: '软组织挫伤',
+    icd10: 'S00-S99',
+    namePattern: () => '软组织挫伤',
+  },
+  'scalp-hematoma': {
+    baseName: '头皮血肿',
+    icd10: 'S00.0',
+    namePattern: () => '头皮血肿',
+  },
+
+  // ============ 感染科 ============
+  'influenza-infectious': {
+    baseName: '流行性感冒（感染科）',
+    icd10: 'J10.x',
+    namePattern: () => '流行性感冒',
+  },
+  'covid-19': {
+    baseName: '新型冠状病毒感染',
+    icd10: 'U07.1',
+    aliases: ['COVID-19', '新冠', '新冠病毒感染', '新型冠状病毒肺炎'],
+    severity: ['轻型', '普通型', '重型', '危重型'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '新型冠状病毒感染';
+      return `新型冠状病毒感染（${severity}）`;
+    },
+  },
+  'h1n1-influenza': {
+    baseName: '甲型 H1N1 流感',
+    icd10: 'J09.x',
+    namePattern: () => '甲型 H1N1 流感',
+  },
+  'avian-influenza': {
+    baseName: '禽流感',
+    icd10: 'J09.x',
+    namePattern: () => '禽流感',
+  },
+  'hiv-aids': {
+    baseName: '艾滋病（感染科）',
+    icd10: 'B20-B24',
+    namePattern: () => '艾滋病',
+  },
+  'viral-hepatitis-infectious': {
+    baseName: '病毒性肝炎（感染科）',
+    icd10: 'B15-B19',
+    namePattern: () => '病毒性肝炎',
+  },
+  'tuberculosis-infectious': {
+    baseName: '肺结核（感染科）',
+    icd10: 'A15.x',
+    namePattern: () => '肺结核',
+  },
+  'measles-infectious': {
+    baseName: '麻疹（感染科）',
+    icd10: 'B05.x',
+    namePattern: () => '麻疹',
+  },
+  'varicella-infectious': {
+    baseName: '水痘（感染科）',
+    icd10: 'B01.x',
+    namePattern: () => '水痘',
+  },
+  'mumps-infectious': {
+    baseName: '流行性腮腺炎（感染科）',
+    icd10: 'B26.x',
+    namePattern: () => '流行性腮腺炎',
+  },
+  rubella: {
+    baseName: '风疹',
+    icd10: 'B06.x',
+    namePattern: () => '风疹',
+  },
+  'poliomyelitis-infectious': {
+    baseName: '脊髓灰质炎（感染科）',
+    icd10: 'A80.x',
+    namePattern: () => '脊髓灰质炎',
+  },
+  'rabies-infectious': {
+    baseName: '狂犬病（感染科）',
+    icd10: 'A82.x',
+    namePattern: () => '狂犬病',
+  },
+  'japanese-encephalitis-infectious': {
+    baseName: '流行性乙型脑炎（感染科）',
+    icd10: 'A87.0',
+    namePattern: () => '流行性乙型脑炎',
+  },
+  'hemorrhagic-fever': {
+    baseName: '流行性出血热',
+    icd10: 'A98.5',
+    aliases: ['肾综合征出血热', 'HFRS'],
+    namePattern: () => '流行性出血热',
+  },
+  dengue: {
+    baseName: '登革热',
+    icd10: 'A97.x',
+    namePattern: () => '登革热',
+  },
+  malaria: {
+    baseName: '疟疾',
+    icd10: 'B50-B54',
+    subtypes: ['间日疟', '恶性疟', '三日疟', '卵形疟'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '疟疾';
+      return `疟疾（${subtype}）`;
+    },
+  },
+  typhoid: {
+    baseName: '伤寒',
+    icd10: 'A01.0',
+    namePattern: () => '伤寒',
+  },
+  paratyphoid: {
+    baseName: '副伤寒',
+    icd10: 'A01.1-A01.4',
+    namePattern: () => '副伤寒',
+  },
+  'bacillary-dysentery-infectious': {
+    baseName: '细菌性痢疾（感染科）',
+    icd10: 'A03.x',
+    namePattern: () => '细菌性痢疾',
+  },
+  'amebic-dysentery': {
+    baseName: '阿米巴痢疾',
+    icd10: 'A06.x',
+    namePattern: () => '阿米巴痢疾',
+  },
+  cholera: {
+    baseName: '霍乱',
+    icd10: 'A00.x',
+    namePattern: () => '霍乱',
+  },
+  plague: {
+    baseName: '鼠疫',
+    icd10: 'A20.x',
+    namePattern: () => '鼠疫',
+  },
+  anthrax: {
+    baseName: '炭疽',
+    icd10: 'A22.x',
+    subtypes: ['皮肤炭疽', '肺炭疽', '肠炭疽', '脑膜炭疽'],
+    namePattern: ({ subtype }) => {
+      if (!subtype) return '炭疽';
+      return `炭疽（${subtype}）`;
+    },
+  },
+  'scarlet-fever-infectious': {
+    baseName: '猩红热（感染科）',
+    icd10: 'A38.x',
+    namePattern: () => '猩红热',
+  },
+  'pertussis-infectious': {
+    baseName: '百日咳（感染科）',
+    icd10: 'A37.x',
+    namePattern: () => '百日咳',
+  },
+  'diphtheria-infectious': {
+    baseName: '白喉（感染科）',
+    icd10: 'A36.x',
+    namePattern: () => '白喉',
+  },
+  'epidemic-meningitis-infectious': {
+    baseName: '流行性脑脊髓膜炎（感染科）',
+    icd10: 'A39.x',
+    namePattern: () => '流行性脑脊髓膜炎',
+  },
+  leptospirosis: {
+    baseName: '钩端螺旋体病',
+    icd10: 'A27.x',
+    aliases: ['钩体病'],
+    namePattern: () => '钩端螺旋体病',
+  },
+  'syphilis-infectious': {
+    baseName: '梅毒（感染科）',
+    icd10: 'A50-A53',
+    namePattern: () => '梅毒',
+  },
+  'gonorrhea-infectious': {
+    baseName: '淋病（感染科）',
+    icd10: 'A54.x',
+    namePattern: () => '淋病',
+  },
+  'chlamydia-trachomatis': {
+    baseName: '沙眼衣原体感染',
+    icd10: 'A55-A56',
+    namePattern: () => '沙眼衣原体感染',
+  },
+  schistosomiasis: {
+    baseName: '血吸虫病',
+    icd10: 'B65.x',
+    namePattern: () => '血吸虫病',
+  },
+  'clonorchiasis-sinensis': {
+    baseName: '华支睾吸虫病',
+    icd10: 'B66.1',
+    aliases: ['肝吸虫病'],
+    namePattern: () => '华支睾吸虫病',
+  },
+  cysticercosis: {
+    baseName: '囊虫病',
+    icd10: 'B69.x',
+    aliases: ['猪囊尾蚴病', '猪囊虫病'],
+    namePattern: () => '囊虫病',
+  },
+  hydatidosis: {
+    baseName: '包虫病',
+    icd10: 'B67.x',
+    aliases: ['棘球蚴病'],
+    namePattern: () => '包虫病',
+  },
+  filariasis: {
+    baseName: '丝虫病',
+    icd10: 'B74.x',
+    namePattern: () => '丝虫病',
+  },
+  'hookworm-disease': {
+    baseName: '钩虫病',
+    icd10: 'B76.x',
+    namePattern: () => '钩虫病',
+  },
+  ascariasis: {
+    baseName: '蛔虫病',
+    icd10: 'B77.x',
+    namePattern: () => '蛔虫病',
+  },
+  enterobiasis: {
+    baseName: '蛲虫病',
+    icd10: 'B80.x',
+    namePattern: () => '蛲虫病',
+  },
+  taeniasis: {
+    baseName: '绦虫病',
+    icd10: 'B71.x',
+    namePattern: () => '绦虫病',
   },
 };
 
@@ -1099,6 +4411,184 @@ export const DIAGNOSIS_CATEGORIES: DiagnosisCategoryGroup[] = [
     'voyeuristic', 'exhibitionistic', 'frotteuristic',
     'sexual-masochism', 'sexual-sadism', 'pedophilic',
     'fetishistic', 'transvestic',
+  ]},
+  { key: 'urology-andrology', name: '泌尿男科疾病', diseaseKeys: [
+    'redundant-prepuce', 'phimosis', 'cryptorchidism', 'testicular-hydrocele',
+    'varicocele', 'bph', 'chronic-prostatitis', 'acute-prostatitis',
+    'prostate-cancer', 'bladder-cancer', 'renal-cell-carcinoma', 'renal-calculus',
+    'ureteral-calculus', 'cystitis', 'urethritis', 'nephrotic-syndrome',
+    'chronic-kidney-disease', 'acute-kidney-injury', 'hypospadias',
+    'undescended-testis', 'erectile-disorder', 'premature-ejaculation',
+    'peyronie-disease', 'epididymitis', 'orchitis',
+  ]},
+  { key: 'gynecology', name: '妇科疾病', diseaseKeys: [
+    'menstrual-disorder', 'dysmenorrhea', 'amenorrhea',
+    'polycystic-ovary-syndrome', 'uterine-fibroids', 'ovarian-cyst',
+    'pelvic-inflammatory-disease', 'cervicitis', 'vaginitis',
+    'vulvovaginal-candidiasis', 'bacterial-vaginosis', 'trichomonal-vaginitis',
+    'endometriosis', 'adenomyosis', 'dysfunctional-uterine-bleeding',
+    'climacteric-syndrome', 'ovarian-cancer', 'endometrial-cancer',
+    'cervical-cancer', 'vulvar-cancer', 'vaginal-cancer',
+    'hydatidiform-mole', 'invasive-mole', 'choriocarcinoma',
+  ]},
+  { key: 'obstetrics', name: '产科疾病', diseaseKeys: [
+    'ectopic-pregnancy', 'threatened-abortion', 'inevitable-abortion',
+    'habitual-abortion', 'placenta-previa', 'placental-abruption',
+    'gestational-diabetes', 'gestational-hypertension', 'preeclampsia',
+    'eclampsia', 'postpartum-hemorrhage', 'polyhydramnios', 'oligohydramnios',
+    'fetal-distress', 'premature-rupture-of-membranes', 'preterm-birth',
+    'postterm-pregnancy', 'multiple-pregnancy',
+  ]},
+  { key: 'cardiology', name: '心血管内科疾病', diseaseKeys: [
+    'hypertension', 'hypertensive-heart-disease', 'coronary-artery-disease',
+    'angina', 'acute-myocardial-infarction', 'old-myocardial-infarction',
+    'heart-failure', 'arrhythmia', 'atrial-fibrillation', 'paroxysmal-svt',
+    'premature-ventricular-contractions', 'premature-atrial-contractions',
+    'av-block', 'valvular-heart-disease', 'mitral-stenosis',
+    'aortic-regurgitation', 'cardiomyopathy', 'dilated-cardiomyopathy',
+    'hypertrophic-cardiomyopathy', 'myocarditis', 'pericarditis',
+    'infective-endocarditis', 'cor-pulmonale', 'aortic-dissection',
+    'deep-vein-thrombosis', 'pulmonary-embolism', 'peripheral-arterial-disease',
+    'varicose-veins-lower-limb',
+  ]},
+  { key: 'respiratory', name: '呼吸内科疾病', diseaseKeys: [
+    'acute-uri', 'influenza', 'acute-bronchitis', 'chronic-bronchitis',
+    'pneumonia', 'community-acquired-pneumonia', 'hospital-acquired-pneumonia',
+    'bronchial-asthma', 'copd', 'emphysema', 'tuberculosis', 'lung-cancer',
+    'lung-abscess', 'bronchiectasis', 'interstitial-lung-disease',
+    'sarcoidosis', 'pleurisy', 'pneumothorax', 'spontaneous-pneumothorax',
+    'sleep-apnea-syndrome', 'pulmonary-hypertension', 'respiratory-failure',
+    'ards', 'pneumoconiosis',
+  ]},
+  { key: 'gastroenterology', name: '消化内科疾病', diseaseKeys: [
+    'gerd', 'reflux-esophagitis', 'chronic-gastritis', 'acute-gastritis',
+    'peptic-ulcer', 'gastric-ulcer', 'duodenal-ulcer', 'functional-dyspepsia',
+    'irritable-bowel-syndrome', 'inflammatory-bowel-disease', 'crohn-disease',
+    'ulcerative-colitis', 'acute-gastroenteritis', 'bacillary-dysentery',
+    'viral-hepatitis', 'hepatitis-a', 'hepatitis-b', 'hepatitis-c',
+    'cirrhosis', 'hepatic-encephalopathy', 'fatty-liver',
+    'alcoholic-liver-disease', 'drug-induced-liver-injury', 'cholecystitis',
+    'cholelithiasis', 'acute-pancreatitis', 'chronic-pancreatitis',
+    'pancreatic-cancer', 'gastric-cancer', 'colorectal-cancer',
+    'esophageal-cancer', 'liver-cancer', 'appendicitis', 'intestinal-obstruction',
+    'gi-bleeding', 'upper-gi-bleeding', 'lower-gi-bleeding',
+    'constipation', 'diarrhea', 'hemorrhoids', 'anal-fissure', 'anal-fistula',
+    'rectal-prolapse', 'inguinal-hernia', 'umbilical-hernia',
+  ]},
+  { key: 'endocrinology', name: '内分泌代谢疾病', diseaseKeys: [
+    'type-2-diabetes', 'type-1-diabetes', 'diabetic-ketoacidosis',
+    'diabetic-retinopathy', 'diabetic-nephropathy', 'diabetic-peripheral-neuropathy',
+    'diabetic-foot', 'hyperthyroidism', 'graves-disease', 'hypothyroidism',
+    'hashimoto-thyroiditis', 'subacute-thyroiditis', 'simple-goiter',
+    'thyroid-nodule', 'thyroid-cancer', 'cushing-syndrome',
+    'addison-disease', 'primary-hyperaldosteronism', 'pituitary-adenoma',
+    'prolactinoma', 'acromegaly', 'diabetes-insipidus',
+    'hyperparathyroidism', 'hypoparathyroidism', 'osteoporosis',
+    'gout', 'obesity', 'hyperlipidemia', 'metabolic-syndrome',
+  ]},
+  { key: 'hematology', name: '血液系统疾病', diseaseKeys: [
+    'iron-deficiency-anemia', 'megaloblastic-anemia', 'aplastic-anemia',
+    'hemolytic-anemia', 'thalassemia', 'leukemia',
+    'acute-lymphoblastic-leukemia', 'acute-myeloid-leukemia',
+    'chronic-myeloid-leukemia', 'chronic-lymphocytic-leukemia',
+    'lymphoma', 'hodgkin-lymphoma', 'non-hodgkin-lymphoma',
+    'multiple-myeloma', 'myelodysplastic-syndrome', 'thrombocytopenia',
+    'idiopathic-thrombocytopenic-purpura', 'henoch-schonlein-purpura',
+    'hemophilia', 'dic',
+  ]},
+  { key: 'neurology', name: '神经系统疾病', diseaseKeys: [
+    'cerebral-infarction', 'cerebral-hemorrhage', 'subarachnoid-hemorrhage',
+    'tia', 'migraine', 'tension-type-headache', 'cluster-headache',
+    'epilepsy', 'gtcs-epilepsy', 'absence-seizure', 'parkinson-disease',
+    'alzheimer-disease', 'vascular-dementia', 'multiple-sclerosis',
+    'myasthenia-gravis', 'periodic-paralysis', 'peripheral-neuropathy',
+    'bell-palsy', 'trigeminal-neuralgia', 'sciatica', 'carpal-tunnel-syndrome',
+    'guillain-barre-syndrome', 'motor-neuron-disease', 'myelitis',
+    'encephalitis', 'meningitis', 'hydrocephalus', 'post-tbi-sequelae',
+  ]},
+  { key: 'dermatology', name: '皮肤科疾病', diseaseKeys: [
+    'eczema', 'atopic-dermatitis', 'contact-dermatitis', 'urticaria',
+    'psoriasis', 'vitiligo', 'acne', 'rosacea', 'seborrheic-dermatitis',
+    'herpes-zoster', 'herpes-simplex', 'warts', 'condyloma-acuminatum',
+    'syphilis', 'gonorrhea', 'ngu-urethritis', 'genital-herpes',
+    'hiv-infection', 'tinea', 'tinea-manuum-pedum', 'tinea-unguium',
+    'tinea-versicolor', 'scabies', 'insect-bite-dermatitis', 'drug-eruption',
+    'erythema-multiforme', 'bullous-pemphigoid', 'pemphigus', 'melasma',
+    'freckles', 'alopecia', 'androgenetic-alopecia', 'keloid',
+    'dermatofibroma', 'melanoma', 'basal-cell-carcinoma', 'squamous-cell-carcinoma',
+  ]},
+  { key: 'orthopedics', name: '骨科疾病', diseaseKeys: [
+    'cervical-spondylosis', 'lumbar-disc-herniation', 'lumbar-spinal-stenosis',
+    'lumbar-spondylolisthesis', 'frozen-shoulder', 'tennis-elbow',
+    'tenosynovitis', 'ganglion-cyst', 'osteoarthritis', 'knee-osteoarthritis',
+    'hip-osteoarthritis', 'rheumatoid-arthritis', 'sle',
+    'ankylosing-spondylitis', 'gouty-arthritis', 'osteoporotic-fracture',
+    'distal-radius-fracture', 'femoral-neck-fracture', 'intertrochanteric-fracture',
+    'spinal-fracture', 'clavicle-fracture', 'humerus-fracture',
+    'radius-ulna-fracture', 'tibia-fibula-fracture', 'ankle-fracture',
+    'calcaneal-fracture', 'pelvic-fracture', 'rib-fracture', 'hand-injury',
+    'heel-pain', 'flat-foot', 'hallux-valgus', 'osteomyelitis', 'bone-tumor',
+  ]},
+  { key: 'ophthalmology', name: '眼科疾病', diseaseKeys: [
+    'myopia', 'hyperopia', 'astigmatism', 'presbyopia', 'cataract',
+    'senile-cataract', 'glaucoma', 'primary-open-angle-glaucoma',
+    'primary-angle-closure-glaucoma', 'diabetic-retinopathy-eye',
+    'retinal-detachment', 'retinal-vein-occlusion', 'retinal-artery-occlusion',
+    'macular-degeneration', 'amd', 'conjunctivitis', 'bacterial-conjunctivitis',
+    'viral-conjunctivitis', 'allergic-conjunctivitis', 'keratitis', 'uveitis',
+    'dry-eye', 'blepharitis', 'hordeolum', 'chalazion', 'trichiasis',
+    'ptosis-eye', 'esotropia', 'exotropia', 'amblyopia', 'optic-neuritis',
+    'orbital-cellulitis', 'ocular-trauma', 'pterygium', 'floaters-eye',
+  ]},
+  { key: 'otorhinolaryngology', name: '耳鼻喉科疾病', diseaseKeys: [
+    'otitis-externa', 'otitis', 'acute-suppurative-otitis', 'otitis-media-effusion',
+    'meniere-disease', 'bppv', 'sudden-deafness', 'sensorineural-hearing-loss',
+    'conductive-hearing-loss', 'tinnitus', 'rhinitis', 'allergic-rhinitis',
+    'sinusitis', 'acute-sinusitis', 'chronic-sinusitis', 'nasal-polyps',
+    'chronic-hypertrophic-rhinitis', 'atrophic-rhinitis', 'epistaxis-nose',
+    'nasal-bone-fracture', 'tonsillitis', 'acute-tonsillitis',
+    'chronic-tonsillitis', 'pharyngitis', 'acute-pharyngitis', 'chronic-pharyngitis',
+    'laryngitis', 'acute-laryngitis-ent', 'vocal-cord-polyp', 'vocal-cord-nodules',
+    'laryngeal-cancer', 'nasopharyngeal-carcinoma', 'thyroid-cancer',
+    'parotid-tumor', 'branchial-cleft-cyst',
+  ]},
+  { key: 'pediatrics', name: '儿科常见疾病', diseaseKeys: [
+    'neonatal-asphyxia', 'neonatal-jaundice', 'nrds', 'hie',
+    'neonatal-pneumonia', 'neonatal-sepsis', 'neonatal-intracranial-hemorrhage',
+    'infantile-diarrhea', 'rotavirus-enteritis', 'hand-foot-mouth-disease',
+    'varicella', 'measles', 'mumps', 'scarlet-fever', 'pertussis', 'diphtheria',
+    'epidemic-meningitis', 'japanese-encephalitis', 'poliomyelitis',
+    'childhood-asthma', 'pediatric-pneumonia', 'acute-bronchitis-pediatric',
+    'bronchiolitis', 'acute-laryngitis-pediatric', 'acute-glomerulonephritis',
+    'nephrotic-syndrome-pediatric', 'iron-deficiency-anemia-pediatric',
+    'rickets-vitamin-d', 'protein-energy-malnutrition', 'childhood-obesity',
+    'precocious-puberty', 'enuresis', 'adhd', 'autism-spectrum-disorder',
+    'developmental-delay',
+  ]},
+  { key: 'general-surgery', name: '普通外科疾病', diseaseKeys: [
+    'appendicitis-surgery', 'inguinal-hernia-surgery', 'femoral-hernia',
+    'umbilical-hernia-surgery', 'incisional-hernia', 'cholecystitis-surgery',
+    'gallstone-surgery', 'bile-duct-stone', 'acute-pancreatitis-surgery',
+    'intestinal-obstruction-surgery', 'gastric-cancer-surgery',
+    'colorectal-cancer-surgery', 'breast-cancer', 'breast-hyperplasia',
+    'fibroadenoma-breast', 'thyroid-cancer-surgery', 'thyroid-nodule-surgery',
+    'graves-disease-surgery', 'varicose-veins-surgery', 'dvt-surgery',
+    'thromboangiitis-obliterans', 'tetanus', 'rabies', 'snake-bite',
+    'burns', 'frostbite', 'soft-tissue-contusion', 'scalp-hematoma',
+  ]},
+  { key: 'infectious-diseases', name: '感染性疾病', diseaseKeys: [
+    'influenza-infectious', 'covid-19', 'h1n1-influenza', 'avian-influenza',
+    'hiv-aids', 'viral-hepatitis-infectious', 'tuberculosis-infectious',
+    'measles-infectious', 'varicella-infectious', 'mumps-infectious',
+    'rubella', 'poliomyelitis-infectious', 'rabies-infectious',
+    'japanese-encephalitis-infectious', 'hemorrhagic-fever', 'dengue',
+    'malaria', 'typhoid', 'paratyphoid', 'bacillary-dysentery-infectious',
+    'amebic-dysentery', 'cholera', 'plague', 'anthrax',
+    'scarlet-fever-infectious', 'pertussis-infectious', 'diphtheria-infectious',
+    'epidemic-meningitis-infectious', 'leptospirosis', 'syphilis-infectious',
+    'gonorrhea-infectious', 'chlamydia-trachomatis', 'schistosomiasis',
+    'clonorchiasis-sinensis', 'cysticercosis', 'hydatidosis', 'filariasis',
+    'hookworm-disease', 'ascariasis', 'enterobiasis', 'taeniasis',
   ]},
 ];
 

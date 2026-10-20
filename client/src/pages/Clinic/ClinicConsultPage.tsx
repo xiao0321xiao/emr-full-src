@@ -1123,7 +1123,7 @@ const ClinicConsultPage = () => {
         </div>
       </div>
 
-      <main className="max-w-[960px] mx-auto px-4 md:px-6 py-6 pb-24">
+      <main className="max-w-[960px] mx-auto px-5 md:px-6 py-6 pb-24">
         <div
           className="bg-white border border-[#cbd5e0] rounded-[2px] p-5 md:p-6"
           style={{
@@ -1398,7 +1398,7 @@ const ClinicConsultPage = () => {
           {/* 辅助检查弹窗 */}
           <Dialog open={auxExamDialogOpen} onOpenChange={setAuxExamDialogOpen}>
             <DialogContent
-              className="max-w-3xl max-h-[80vh] flex flex-col p-0 overflow-hidden"
+              className="max-w-3xl max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
               showCloseButton={false}
             >
               <DialogHeader className="px-5 py-3 border-b border-[#e2e8f0]">
@@ -1684,7 +1684,7 @@ const ClinicConsultPage = () => {
           {/* 诊断选择弹窗 */}
           <Dialog open={diagnosisDialogOpen} onOpenChange={setDiagnosisDialogOpen}>
             <DialogContent
-              className="max-w-2xl max-h-[80vh] flex flex-col p-0 overflow-hidden"
+              className="max-w-2xl max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
               showCloseButton={false}
             >
               <DialogHeader className="px-5 py-3 border-b border-[#e2e8f0]">
@@ -1930,7 +1930,7 @@ const ClinicConsultPage = () => {
           {/* 药物选择弹窗 */}
           <Dialog open={drugDialogOpen} onOpenChange={setDrugDialogOpen}>
             <DialogContent
-              className="max-w-2xl max-h-[80vh] flex flex-col p-0 overflow-hidden"
+              className="max-w-2xl max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
               showCloseButton={false}
             >
               <DialogHeader className="px-5 py-3 border-b border-[#e2e8f0]">
@@ -2828,7 +2828,7 @@ const ClinicConsultPage = () => {
       {/* 诊断组合弹层 */}
       <Dialog open={comboModalOpen && !!comboDraft && !!currentCombo} onOpenChange={(open) => { if (!open) cancelCombo(); }}>
         <DialogContent
-          className="max-w-md max-h-[80vh] flex flex-col p-0 overflow-hidden"
+          className="max-w-md max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
           showCloseButton={false}
         >
           {currentCombo && comboDraft && (
@@ -3045,7 +3045,7 @@ const ClinicConsultPage = () => {
       {/* 心理测评量表选择弹窗 */}
       <Dialog open={assessmentDialogOpen} onOpenChange={setAssessmentDialogOpen}>
         <DialogContent
-          className="max-w-lg max-h-[70vh] flex flex-col p-0 overflow-hidden"
+          className="max-w-lg max-h-[70vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
           showCloseButton={false}
         >
           <DialogHeader className="px-5 py-3 border-b border-[#e2e8f0]">

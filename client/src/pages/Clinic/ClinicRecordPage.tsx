@@ -1,7 +1,14 @@
-import { useState, useRef, useEffect } from 'react';
+import {
+  useState,
+  useRef,
+  useEffect,
+  useMemo,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Printer, Download, AlertCircle, LogIn } from 'lucide-react';
-import html2canvas from 'html2canvas';
+import { toPng } from 'html-to-image';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
@@ -16,12 +23,158 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 type ErrorType = 'notFound' | 'unauthorized' | 'serverError';
 
+/** 1mm = 96/25.4 px（CSS 参考像素） */
+const MM_TO_PX = 96 / 25.4;
+
+/** A4 纸张规格 */
+const PAGE_WIDTH_MM = 210;
+const PAGE_HEIGHT_MM = 297;
+const PAGE_PADDING_TOP_MM = 18;
+const PAGE_PADDING_BOTTOM_MM = 20;
+const PAGE_PADDING_SIDE_MM = 18;
+
+/** 正文内容区尺寸 */
+const CONTENT_WIDTH_PX = (PAGE_WIDTH_MM - PAGE_PADDING_SIDE_MM * 2) * MM_TO_PX;
+const CONTENT_HEIGHT_PX = (PAGE_HEIGHT_MM - PAGE_PADDING_TOP_MM - PAGE_PADDING_BOTTOM_MM) * MM_TO_PX;
+
+const BODY_FONT_SIZE_PX = 14;
+const BODY_LINE_HEIGHT = 1.8;
+
+/** 段落块之间的间距 */
+const SECTION_GAP_PX = 8;
+/** 抬头与正文之间的间距 */
+const HEADER_GAP_PX = 10;
+/** 末页医师签名区占位高度 */
+const SIGNATURE_HEIGHT_PX = 60;
+
+const RECORD_TEXT_STYLE: CSSProperties = {
+  fontFamily: '"SimSun", "宋体", "SimHei", Georgia, serif',
+  color: '#1a202c',
+  lineHeight: BODY_LINE_HEIGHT,
+  fontSize: `${BODY_FONT_SIZE_PX}px`,
+};
+
+/**
+ * 单个段落块可分页时的最大字符数估算（超长段落按行高估算拆分）
+ */
+const MAX_SECTION_CHARS = ((): number => {
+  const linesPerPage = Math.max(
+    1,
+    Math.floor(CONTENT_HEIGHT_PX / (BODY_FONT_SIZE_PX * BODY_LINE_HEIGHT)) - 2,
+  );
+  const charsPerLine = Math.max(
+    20,
+    Math.floor(CONTENT_WIDTH_PX / BODY_FONT_SIZE_PX) - 6,
+  );
+  return linesPerPage * charsPerLine;
+})();
+
+interface RecordSection {
+  key: string;
+  node: ReactNode;
+}
+
+/** 按长度拆分长文本，优先在换行处截断 */
+const splitTextByLength = (text: string, max: number): string[] => {
+  if (text.length <= max) return [text];
+  const chunks: string[] = [];
+  let rest = text;
+  while (rest.length > max) {
+    let cut = rest.lastIndexOf('\n', max);
+    if (cut < max * 0.5) cut = max;
+    chunks.push(rest.slice(0, cut));
+    rest = rest.slice(cut).replace(/^\n+/, '');
+  }
+  if (rest.length > 0) chunks.push(rest);
+  return chunks.length > 0 ? chunks : [''];
+};
+
+/**
+ * 贪心分页：按段落块高度分配到各页
+ * 第 1 页扣除抬头高度，最后一页为医师签名预留空间
+ */
+const paginateSections = (heights: number[], headerHeight: number): number[][] => {
+  const firstPageCapacity = Math.max(
+    CONTENT_HEIGHT_PX - headerHeight - HEADER_GAP_PX,
+    CONTENT_HEIGHT_PX * 0.5,
+  );
+
+  const result: number[][] = [];
+  let currentPage: number[] = [];
+  let usedHeight = 0;
+  let capacity = firstPageCapacity;
+
+  for (let i = 0; i < heights.length; i += 1) {
+    const height = heights[i];
+    if (currentPage.length > 0 && usedHeight + height + SECTION_GAP_PX > capacity) {
+      result.push(currentPage);
+      currentPage = [];
+      usedHeight = 0;
+      capacity = CONTENT_HEIGHT_PX;
+    }
+    currentPage.push(i);
+    usedHeight += height + SECTION_GAP_PX;
+  }
+  if (currentPage.length > 0) result.push(currentPage);
+  if (result.length === 0) result.push([]);
+
+  // 为末页的医师签名预留空间：放不下时把末尾段落顺延到新页
+  let lastPage = result[result.length - 1];
+  while (lastPage.length > 1) {
+    const usedOnLast = lastPage.reduce(
+      (sum: number, idx: number) => sum + heights[idx] + SECTION_GAP_PX,
+      0,
+    );
+    if (usedOnLast + SIGNATURE_HEIGHT_PX <= CONTENT_HEIGHT_PX) break;
+    const movedIndex = lastPage[lastPage.length - 1];
+    lastPage = lastPage.slice(0, -1);
+    result[result.length - 1] = lastPage;
+    result.push([movedIndex]);
+  }
+
+  return result;
+};
+
+// 格式化就诊日期为"YYYY年MM月DD日 HH时MM分"
+const formatVisitDate = (dateStr: string): string => {
+  const now = new Date();
+  const date = new Date(dateStr);
+  const baseDate = isNaN(date.getTime()) ? now : date;
+  const y = baseDate.getFullYear();
+  const m = String(baseDate.getMonth() + 1).padStart(2, '0');
+  const d = String(baseDate.getDate()).padStart(2, '0');
+  // 时分取当前时间（就诊时分）
+  const h = String(now.getHours()).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+  return `${y}年${m}月${d}日 ${h}时${min}分`;
+};
+
+// 格式化打印时间
+const formatPrintTime = (): string => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const h = String(now.getHours()).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+  return `${y}-${m}-${d} ${h}:${min}`;
+};
+
+const getDiseaseName = (item: DiagnosisItem): string => {
+  if (item.customName) return item.customName;
+  const d = diseases[item.diseaseKey];
+  return getDiagnosisDisplay(item, d?.icdDiagnosisName || d?.name);
+};
+
 const ClinicRecordPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const recordRef = useRef<HTMLDivElement>(null);
+  const measureRef = useRef<HTMLDivElement>(null);
   const [record, setRecord] = useState<ClinicRecord | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [pages, setPages] = useState<number[][]>([]);
 
   const [loading, setLoading] = useState(true);
   const [errorType, setErrorType] = useState<ErrorType | null>(null);
@@ -156,30 +309,307 @@ const ClinicRecordPage = () => {
     };
   };
 
+  // 病历内容段落块（不可拆分的最小单元，超长文本已预先分块）
+  const sections = useMemo<RecordSection[]>(() => {
+    if (!record) return [];
+    const list: RecordSection[] = [];
+
+    const neuroPsychSummary = [
+      ['意识', record.physicalExam.consciousness],
+      ['定向力', record.physicalExam.orientation],
+      ['感知觉', record.physicalExam.perception],
+      ['思维', record.physicalExam.thinking],
+      ['情感', record.physicalExam.emotion],
+      ['认知功能', record.physicalExam.cognition],
+      ['意志行为', record.physicalExam.behavior],
+    ]
+      .filter(([, v]) => (v as string[]).length > 0)
+      .map(([k, v]) => `${k}：${(v as string[]).join('、')}`)
+      .join('，');
+
+    // 生命体征（体格检查第一行）
+    const vitalSignsParts: string[] = [];
+    if (record.physicalExam.general) {
+      vitalSignsParts.push(`一般状况：${record.physicalExam.general}`);
+    }
+    const vitalSigns = vitalSignsParts.length > 0
+      ? vitalSignsParts.join('；')
+      : '心率：80次/分；血压：120/80mmHg；呼吸：18次/分；脉搏：80次/分';
+
+    const pushTextSection = (
+      key: string,
+      label: string,
+      text: string,
+      labelOnOwnLine: boolean,
+    ): void => {
+      const chunks = splitTextByLength(text, MAX_SECTION_CHARS);
+      chunks.forEach((chunk: string, idx: number) => {
+        const isFirst = idx === 0;
+        list.push({
+          key: isFirst ? key : `${key}-${idx}`,
+          node: labelOnOwnLine ? (
+            <div>
+              {isFirst && (
+                <p>
+                  <span className="inline-block">{label}</span>
+                </p>
+              )}
+              <p className="pl-10 whitespace-pre-wrap indent-8">{chunk}</p>
+            </div>
+          ) : (
+            <p className="whitespace-pre-wrap">
+              {isFirst && <span className="inline-block">{label}</span>}
+              {chunk}
+            </p>
+          ),
+        });
+      });
+    };
+
+    // 主诉
+    pushTextSection('chiefComplaint', '主\u3000\u3000诉：', record.chiefComplaint || '', false);
+
+    // 现病史
+    pushTextSection('presentIllness', '现\u3000病\u3000史：', record.presentIllness || '', true);
+
+    // 既往史
+    pushTextSection('pastHistory', '既\u3000往\u3000史：', record.pastHistory || '', false);
+
+    // 个人史
+    pushTextSection('personalHistory', '个\u3000人\u3000史：', record.personalHistory || '', false);
+
+    // 家族史
+    pushTextSection('familyHistory', '家\u3000族\u3000史：', record.familyHistory || '', false);
+
+    // 体格检查
+    list.push({
+      key: 'physicalExam',
+      node: (
+        <div>
+          <p>
+            <span className="inline-block">体 格 检 查：</span>
+          </p>
+          <p className="pl-10 whitespace-pre-wrap">
+            {vitalSigns}
+          </p>
+          <p className="pl-10 whitespace-pre-wrap">
+            神经精神检查：{neuroPsychSummary || '未见明显异常'}
+          </p>
+          {record.physicalExam.notes && (
+            <p className="pl-10 whitespace-pre-wrap">
+              补充：{record.physicalExam.notes}
+            </p>
+          )}
+        </div>
+      ),
+    });
+
+    // 辅助检查结果
+    pushTextSection('auxiliaryExam', '辅助检查结果：', record.auxiliaryExam || '无', false);
+
+    // 诊断
+    if (record.diagnoses.length > 0) {
+      list.push({
+        key: 'diagnoses',
+        node: (
+          <div>
+            <p>
+              <span className="inline-block">诊\u3000\u3000断：</span>
+            </p>
+            <div className="pl-10 space-y-0.5">
+              {record.diagnoses.map((item, index) => (
+                <p key={item.diseaseKey + index}>
+                  {index + 1}. {getDiseaseName(item)}
+                </p>
+              ))}
+            </div>
+          </div>
+        ),
+      });
+    }
+
+    // 诊疗意见
+    if (record.treatmentPlan.length > 0 || record.nonDrugTreatment || record.healthEducation) {
+      list.push({
+        key: 'treatment',
+        node: (
+          <div>
+            <p>
+              <span className="inline-block">诊 疗 意 见：</span>
+            </p>
+            <div className="pl-10 space-y-0.5">
+              {record.treatmentPlan.length > 0 && (
+                <>
+                  <p>
+                    治疗计划：{record.treatmentPlan
+                      .filter((t) => t.key !== 'psychological-assessment')
+                      .map((t) => t.name)
+                      .join('、')}
+                  </p>
+                  {record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details && (
+                    <p>
+                      心理测评：
+                      {
+                        record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details
+                      }
+                    </p>
+                  )}
+                </>
+              )}
+              {record.nonDrugTreatment && (
+                <p className="whitespace-pre-wrap">
+                  {record.nonDrugTreatment}
+                </p>
+              )}
+              {record.healthEducation && (
+                <p className="whitespace-pre-wrap">
+                  {record.healthEducation}
+                </p>
+              )}
+            </div>
+          </div>
+        ),
+      });
+    }
+
+    // Rx 处方
+    if (record.prescriptions.length > 0) {
+      list.push({
+        key: 'prescriptions',
+        node: (
+          <div>
+            <p>
+              <span className="inline-block font-bold" style={{ fontFamily: 'Georgia, serif' }}>
+                Rx：
+              </span>
+            </p>
+            <div className="pl-6 space-y-1.5 mt-1">
+              {record.prescriptions.map((p, index) => {
+                const med = medications[p.drugKey];
+                const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
+                const display = formatPrescriptionDisplay(p, med);
+                const drugName = p.customName || med?.genericName || genMed?.name || p.drugKey;
+                const nameLine = drugName
+                  + (p.manufacturer ? `[${p.manufacturer}]` : '')
+                  + (p.specLabel ? `[${p.specLabel}]` : '')
+                  + ` X ${p.quantity || '1'}盒`;
+                return (
+                  <div key={index}>
+                    <p>
+                      {index + 1}. {nameLine}
+                    </p>
+                    <p className="pl-6">
+                      用法：{display.usageLine}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ),
+      });
+    }
+
+    // 检查
+    list.push({
+      key: 'exam-footer',
+      node: (
+        <div>
+          <p>
+            <span className="inline-block">检\u3000\u3000查：</span>
+          </p>
+        </div>
+      ),
+    });
+
+    return list;
+  }, [record]);
+
+  // 离线测量段落块高度 → 计算分页
+  useEffect(() => {
+    if (!record || sections.length === 0) {
+      setPages([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    const measure = (): void => {
+      if (cancelled) return;
+      const container = measureRef.current;
+      if (!container) return;
+      const headerEl = container.querySelector<HTMLElement>('[data-measure-header]');
+      const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 0;
+      const sectionEls = Array.from(
+        container.querySelectorAll<HTMLElement>('[data-measure-section]'),
+      );
+      if (sectionEls.length !== sections.length) return;
+      const heights = sectionEls.map((el) => el.getBoundingClientRect().height);
+      setPages(paginateSections(heights, headerHeight));
+    };
+
+    measure();
+
+    const timer = window.setTimeout(measure, 300);
+
+    if (typeof document !== 'undefined' && document.fonts) {
+      document.fonts.ready
+        .then(() => {
+          measure();
+        })
+        .catch(() => undefined);
+    }
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [record, sections]);
+
   const handlePrint = () => {
     window.print();
   };
 
-  const handleExportImage = async () => {
-    if (!recordRef.current) return;
+  const handleExportImage = async (): Promise<void> => {
+    const node = recordRef.current;
+    if (!node) return;
     setExporting(true);
+    setExportError(null);
+    const prevGap = node.style.gap;
     try {
-      // A4 300dpi = 2480×3508 像素；DOM 宽 210mm ≈ 793.7px
-      // scale = 2480 / 793.7 ≈ 3.125 (即 300/96)
-      const elementWidth = recordRef.current.offsetWidth;
-      const scale = elementWidth > 0 ? 2480 / elementWidth : 3.125;
-      const canvas = await html2canvas(recordRef.current, {
-        scale,
-        useCORS: true,
+      // 等待字体加载完成，避免导出字形缺失
+      if (typeof document !== 'undefined' && document.fonts) {
+        try {
+          await document.fonts.ready;
+        } catch (fontErr: unknown) {
+          logger.warn('等待字体加载失败', fontErr);
+        }
+      }
+      // 导出时去掉页间间距，拼成一张连续长图
+      node.style.gap = '0px';
+      const width = node.offsetWidth;
+      const pixelRatio = width > 0 ? 2480 / width : 3.125;
+      const options = {
         backgroundColor: '#ffffff',
-      });
+        cacheBust: true,
+        pixelRatio,
+      };
+      let dataUrl = '';
+      try {
+        dataUrl = await toPng(node, options);
+      } catch (firstErr: unknown) {
+        logger.warn('导出图片首次失败，重试一次', firstErr);
+        dataUrl = await toPng(node, options);
+      }
       const link = document.createElement('a');
       link.download = `病历单_${record?.recordNo || ''}.png`;
-      link.href = canvas.toDataURL('image/png');
+      link.href = dataUrl;
       link.click();
-    } catch (e) {
+    } catch (e: unknown) {
       logger.error('导出图片失败', String(e));
+      setExportError('导出图片失败，请稍后重试或使用打印功能');
     } finally {
+      node.style.gap = prevGap;
       setExporting(false);
     }
   };
@@ -243,61 +673,116 @@ const ClinicRecordPage = () => {
     );
   }
 
-  const getDiseaseName = (item: DiagnosisItem): string => {
-    if (item.customName) return item.customName;
-    const d = diseases[item.diseaseKey];
-    return getDiagnosisDisplay(item, d?.icdDiagnosisName || d?.name);
-  };
-
-  // 格式化就诊日期为"YYYY年MM月DD日 HH时MM分"
-  const formatVisitDate = (dateStr: string): string => {
-    const now = new Date();
-    const date = new Date(dateStr);
-    const baseDate = isNaN(date.getTime()) ? now : date;
-    const y = baseDate.getFullYear();
-    const m = String(baseDate.getMonth() + 1).padStart(2, '0');
-    const d = String(baseDate.getDate()).padStart(2, '0');
-    // 时分取当前时间（就诊时分）
-    const h = String(now.getHours()).padStart(2, '0');
-    const min = String(now.getMinutes()).padStart(2, '0');
-    return `${y}年${m}月${d}日 ${h}时${min}分`;
-  };
-
-  // 格式化打印时间
-  const formatPrintTime = (): string => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    const h = String(now.getHours()).padStart(2, '0');
-    const min = String(now.getMinutes()).padStart(2, '0');
-    return `${y}-${m}-${d} ${h}:${min}`;
-  };
-
-  const neuroPsychSummary = [
-    ['意识', record.physicalExam.consciousness],
-    ['定向力', record.physicalExam.orientation],
-    ['感知觉', record.physicalExam.perception],
-    ['思维', record.physicalExam.thinking],
-    ['情感', record.physicalExam.emotion],
-    ['认知功能', record.physicalExam.cognition],
-    ['意志行为', record.physicalExam.behavior],
-  ]
-    .filter(([, v]) => (v as string[]).length > 0)
-    .map(([k, v]) => `${k}：${(v as string[]).join('、')}`)
-    .join('，');
-
-  // 生命体征（体格检查第一行）
-  const vitalSignsParts: string[] = [];
-  if (record.physicalExam.general) {
-    vitalSignsParts.push(`一般状况：${record.physicalExam.general}`);
-  }
-  const vitalSigns = vitalSignsParts.length > 0
-    ? vitalSignsParts.join('；')
-    : '心率：80次/分；血压：120/80mmHg；呼吸：18次/分；脉搏：80次/分';
-
   const visitDateFormatted = formatVisitDate(record.visitDate);
   const printTimeFormatted = formatPrintTime();
+
+  // 抬头 + 患者信息（只出现在第 1 页）
+  const headerNode = (
+    <div data-measure-header>
+      <div className="relative">
+        <div className="flex items-start justify-between">
+          {/* 左侧：医院logo + 名称 */}
+          <div className="flex items-center gap-3">
+            <Image
+              src={hospitalLogo}
+              alt="医院logo"
+              style={{ height: '90px', width: 'auto' }}
+            />
+            <div>
+              <h1
+                className="font-bold tracking-wide leading-tight"
+                style={{
+                  fontSize: '22px',
+                  color: '#1a365d',
+                }}
+              >
+                奶龙国第一人民医院
+              </h1>
+              <p
+                className="leading-tight mt-1"
+                style={{
+                  fontSize: '11px',
+                  color: '#4a5568',
+                  letterSpacing: '0.05em',
+                  fontFamily: 'Georgia, serif',
+                }}
+              >
+                Nailong First People&apos;s Hospital
+              </p>
+            </div>
+          </div>
+
+          {/* 右侧：留白 */}
+          <div className="flex-shrink-0 w-24"></div>
+        </div>
+
+        {/* 中间大标题 */}
+        <div className="text-center mt-3">
+          <h2
+            className="font-bold tracking-[0.3em]"
+            style={{
+              fontSize: '24px',
+              color: '#1a202c',
+            }}
+          >
+            门（急）诊病历
+          </h2>
+        </div>
+      </div>
+
+      {/* 患者信息第一行 */}
+      <div
+        className="mt-2 py-1.5 border-t border-b"
+        style={{ borderColor: '#2d3748' }}
+      >
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-1 text-sm">
+          <span>
+            姓名：{record.patientName || '____________'}
+          </span>
+          <span>
+            年龄：{record.age ? record.age + '岁' : '________'}
+          </span>
+          <span>
+            性别：{record.gender || '____'}
+          </span>
+          <span>
+            登记号：{record.recordNo}
+          </span>
+        </div>
+      </div>
+
+      {/* 患者信息第二行：科室 + 就诊日期 */}
+      <div
+        className="py-1.5 border-b"
+        style={{ borderColor: '#2d3748' }}
+      >
+        <div className="flex justify-between items-center text-sm">
+          <span>就诊科室：{getDepartmentDisplay(record.department, record.departments)}门诊</span>
+          <span>就诊日期：{visitDateFormatted}</span>
+        </div>
+      </div>
+    </div>
+  );
+
+  // 分页尚未完成时，先整体渲染一页，避免闪空
+  const pageSectionIndices: number[][] = pages.length > 0
+    ? pages
+    : [sections.map((_section: RecordSection, idx: number) => idx)];
+
+  const totalPages = pageSectionIndices.length;
+
+  const pageStyle: CSSProperties = {
+    ...RECORD_TEXT_STYLE,
+    position: 'relative',
+    width: `${PAGE_WIDTH_MM}mm`,
+    minHeight: `${PAGE_HEIGHT_MM}mm`,
+    padding: `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
+    boxSizing: 'border-box',
+    backgroundColor: '#ffffff',
+    display: 'flex',
+    flexDirection: 'column',
+    maxWidth: '100%',
+  };
 
   return (
     <div className="min-h-screen bg-[#e2e8f0] print:bg-white">
@@ -317,313 +802,114 @@ const ClinicRecordPage = () => {
               病历号：{record.recordNo}
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#2d3748] border border-[#cbd5e0] rounded-md hover:bg-[#f7fafc] transition-colors"
-            >
-              <Printer className="w-4 h-4" />
-              打印
-            </button>
-            <button
-              onClick={handleExportImage}
-              disabled={exporting}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#2b6cb0] rounded-md hover:bg-[#2c5282] transition-colors disabled:opacity-60"
-            >
-              <Download className="w-4 h-4" />
-              {exporting ? '导出中...' : '导出图片'}
-            </button>
+          <div className="flex flex-col items-end gap-1">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handlePrint}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#2d3748] border border-[#cbd5e0] rounded-md hover:bg-[#f7fafc] transition-colors"
+              >
+                <Printer className="w-4 h-4" />
+                打印
+              </button>
+              <button
+                onClick={handleExportImage}
+                disabled={exporting}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#2b6cb0] rounded-md hover:bg-[#2c5282] transition-colors disabled:opacity-60"
+              >
+                <Download className="w-4 h-4" />
+                {exporting ? '导出中...' : '导出图片'}
+              </button>
+            </div>
+            {exportError && (
+              <span className="text-xs text-[#c53030]">{exportError}</span>
+            )}
           </div>
         </div>
       </div>
 
-      {/* A4 病历单 */}
+      {/* A4 病历单（多页） */}
       <main className="py-6 md:py-8 px-4 print:p-0 print:py-0">
         <div
           ref={recordRef}
-          className="mx-auto bg-white shadow-md print:shadow-none relative overflow-hidden"
-          style={{
-            width: '210mm',
-            height: '297mm',
-            maxWidth: '100%',
-          }}
+          className="record-pages-container mx-auto flex flex-col items-center"
+          style={{ gap: '16px', width: `${PAGE_WIDTH_MM}mm`, maxWidth: '100%' }}
         >
-          <div
-            style={{
-              fontFamily: '"SimSun", "宋体", "SimHei", Georgia, serif',
-              color: '#1a202c',
-              lineHeight: 1.8,
-              fontSize: '14px',
-              padding: '18mm 18mm 15mm 18mm',
-              boxSizing: 'border-box',
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            {/* 抬头区域 */}
-            <div className="relative mb-2">
-              <div className="flex items-start justify-between">
-                {/* 左侧：医院logo + 名称 */}
-                <div className="flex items-center gap-3">
-                  <Image
-                    src={hospitalLogo}
-                    alt="医院logo"
-                    style={{ height: '90px', width: 'auto' }}
-                  />
-                  <div>
-                    <h1
-                      className="font-bold tracking-wide leading-tight"
-                      style={{
-                        fontSize: '22px',
-                        color: '#1a365d',
-                      }}
-                    >
-                      奶龙国第一人民医院
-                    </h1>
-                    <p
-                      className="leading-tight mt-1"
-                      style={{
-                        fontSize: '11px',
-                        color: '#4a5568',
-                        letterSpacing: '0.05em',
-                        fontFamily: 'Georgia, serif',
-                      }}
-                    >
-                      Nailong First People&apos;s Hospital
-                    </p>
-                  </div>
-                </div>
+          {pageSectionIndices.map((sectionIndices, pageIdx) => {
+            const isLastPage = pageIdx === totalPages - 1;
+            return (
+              <div
+                key={pageIdx}
+                className="a4-page bg-white shadow-md print:shadow-none"
+                style={pageStyle}
+              >
+                {pageIdx === 0 && headerNode}
 
-                {/* 右侧：留白 */}
-                <div className="flex-shrink-0 w-24"></div>
-              </div>
-
-              {/* 中间大标题 */}
-              <div className="text-center mt-3">
-                <h2
-                  className="font-bold tracking-[0.3em]"
+                <div
                   style={{
-                    fontSize: '24px',
-                    color: '#1a202c',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: `${SECTION_GAP_PX}px`,
+                    marginTop: pageIdx === 0 ? `${HEADER_GAP_PX}px` : 0,
                   }}
                 >
-                  门（急）诊病历
-                </h2>
-              </div>
-            </div>
+                  {sectionIndices.map((idx) => (
+                    <div
+                      key={sections[idx].key}
+                      className="record-section"
+                    >
+                      {sections[idx].node}
+                    </div>
+                  ))}
+                </div>
 
-            {/* 患者信息第一行 */}
-            <div
-              className="mt-2 py-1.5 border-t border-b"
-              style={{ borderColor: '#2d3748' }}
-            >
-              <div className="flex flex-wrap items-center gap-x-8 gap-y-1 text-sm">
-                <span>
-                  姓名：{record.patientName || '____________'}
-                </span>
-                <span>
-                  年龄：{record.age ? record.age + '岁' : '________'}
-                </span>
-                <span>
-                  性别：{record.gender || '____'}
-                </span>
-                <span>
-                  登记号：{record.recordNo}
-                </span>
-              </div>
-            </div>
+                {/* 占位，把签名和页脚推到页面底部 */}
+                <div style={{ flex: '1 1 auto' }} />
 
-            {/* 患者信息第二行：科室 + 就诊日期 */}
-            <div
-              className="py-1.5 border-b"
-              style={{ borderColor: '#2d3748' }}
-            >
-              <div className="flex justify-between items-center text-sm">
-                <span>就诊科室：{getDepartmentDisplay(record.department, record.departments)}门诊</span>
-                <span>就诊日期：{visitDateFormatted}</span>
-              </div>
-            </div>
-
-            {/* 病历正文区 */}
-            <div className="flex-1 mt-4 space-y-2 text-sm">
-              {/* 主诉 */}
-              <div>
-                <p className="whitespace-pre-wrap">
-                  <span className="inline-block">主&#12288;&#12288;诉：</span>
-                  {record.chiefComplaint || ''}
-                </p>
-              </div>
-
-              {/* 现病史 */}
-              <div>
-                <p>
-                  <span className="inline-block">现&#12288;病&#12288;史：</span>
-                </p>
-                <p className="pl-10 whitespace-pre-wrap indent-8">
-                  {record.presentIllness || ''}
-                </p>
-              </div>
-
-              {/* 既往史 */}
-              <div>
-                <p className="whitespace-pre-wrap">
-                  <span className="inline-block">既&#12288;往&#12288;史：</span>
-                  {record.pastHistory || ''}
-                </p>
-              </div>
-
-              {/* 个人史 */}
-              <div>
-                <p className="whitespace-pre-wrap">
-                  <span className="inline-block">个&#12288;人&#12288;史：</span>
-                  {record.personalHistory || ''}
-                </p>
-              </div>
-
-              {/* 家族史 */}
-              <div>
-                <p className="whitespace-pre-wrap">
-                  <span className="inline-block">家&#12288;族&#12288;史：</span>
-                  {record.familyHistory || ''}
-                </p>
-              </div>
-
-              {/* 体格检查 */}
-              <div>
-                <p>
-                  <span className="inline-block">体 格 检 查：</span>
-                </p>
-                <p className="pl-10 whitespace-pre-wrap">
-                  {vitalSigns}
-                </p>
-                <p className="pl-10 whitespace-pre-wrap">
-                  神经精神检查：{neuroPsychSummary || '未见明显异常'}
-                </p>
-                {record.physicalExam.notes && (
-                  <p className="pl-10 whitespace-pre-wrap">
-                    补充：{record.physicalExam.notes}
-                  </p>
+                {/* 医师签名：只在最后一页 */}
+                {isLastPage && (
+                  <div
+                    style={{
+                      textAlign: 'right',
+                      paddingTop: '6mm',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    <span style={{ lineHeight: 1 }}>医师签名：</span>
+                    <span
+                      style={{
+                        display: 'inline-block',
+                        width: '160px',
+                        borderBottom: '1px solid #2d3748',
+                        height: '1em',
+                      }}
+                    ></span>
+                  </div>
                 )}
-              </div>
 
-              {/* 辅助检查结果 */}
-              <div>
-                <p className="whitespace-pre-wrap">
-                  <span className="inline-block">辅助检查结果：</span>
-                  {record.auxiliaryExam || '无'}
-                </p>
-              </div>
-
-              {/* 诊断 */}
-              {record.diagnoses.length > 0 && (
-                <div>
-                  <p>
-                    <span className="inline-block">诊&#12288;&#12288;断：</span>
-                  </p>
-                  <div className="pl-10 space-y-0.5">
-                    {record.diagnoses.map((item, index) => (
-                      <p key={item.diseaseKey + index}>
-                        {index + 1}. {getDiseaseName(item)}
-                      </p>
-                    ))}
-                  </div>
+                {/* 页脚：页码 + 打印时间 */}
+                <div
+                  className="page-footer"
+                  style={{
+                    position: 'absolute',
+                    left: `${PAGE_PADDING_SIDE_MM}mm`,
+                    right: `${PAGE_PADDING_SIDE_MM}mm`,
+                    bottom: '6mm',
+                    display: 'grid',
+                    gridTemplateColumns: '1fr auto 1fr',
+                    alignItems: 'end',
+                    fontSize: '12px',
+                    color: '#4a5568',
+                  }}
+                >
+                  <span></span>
+                  <span>第 {pageIdx + 1} 页 / 共 {totalPages} 页</span>
+                  <span style={{ textAlign: 'right' }}>
+                    打印时间：{printTimeFormatted}
+                  </span>
                 </div>
-              )}
-
-              {/* 诊疗意见 */}
-              {(record.treatmentPlan.length > 0 || record.nonDrugTreatment || record.healthEducation) && (
-                <div>
-                  <p>
-                    <span className="inline-block">诊 疗 意 见：</span>
-                  </p>
-                  <div className="pl-10 space-y-0.5">
-                    {record.treatmentPlan.length > 0 && (
-                      <>
-                        <p>
-                          治疗计划：{record.treatmentPlan
-                            .filter((t) => t.key !== 'psychological-assessment')
-                            .map((t) => t.name)
-                            .join('、')}
-                        </p>
-                        {record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details && (
-                          <p>
-                            心理测评：
-                            {
-                              record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details
-                            }
-                          </p>
-                        )}
-                      </>
-                    )}
-                    {record.nonDrugTreatment && (
-                      <p className="whitespace-pre-wrap">
-                        {record.nonDrugTreatment}
-                      </p>
-                    )}
-                    {record.healthEducation && (
-                      <p className="whitespace-pre-wrap">
-                        {record.healthEducation}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Rx 处方 */}
-              {record.prescriptions.length > 0 && (
-                <div>
-                  <p>
-                    <span className="inline-block font-bold" style={{ fontFamily: 'Georgia, serif' }}>
-                      Rx：
-                    </span>
-                  </p>
-                  <div className="pl-6 space-y-1.5 mt-1">
-                    {record.prescriptions.map((p, index) => {
-                      const med = medications[p.drugKey];
-                      const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
-                      const display = formatPrescriptionDisplay(p, med);
-                      const drugName = p.customName || med?.genericName || genMed?.name || p.drugKey;
-                      const nameLine = drugName
-                        + (p.manufacturer ? `[${p.manufacturer}]` : '')
-                        + (p.specLabel ? `[${p.specLabel}]` : '')
-                        + ` X ${p.quantity || '1'}盒`;
-                      return (
-                        <div key={index}>
-                          <p>
-                            {index + 1}. {nameLine}
-                          </p>
-                          <p className="pl-6">
-                            用法：{display.usageLine}
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* 检查 */}
-              <div>
-                <p>
-                  <span className="inline-block">检&#12288;&#12288;查：</span>
-                </p>
               </div>
-
-              {/* 医师签名：留空白供手签 */}
-              <div className="mt-8 text-right">
-                <span style={{ lineHeight: 1 }}>医师签名：</span>
-                <span style={{ display: 'inline-block', width: '160px' }}></span>
-              </div>
-            </div>
-
-            {/* 底部：页码 + 打印时间 */}
-            <div className="mt-auto pt-4 flex justify-between items-end text-xs text-[#4a5568]">
-              <span className="w-16"></span>
-              <span>第1页</span>
-              <span>打印时间：{printTimeFormatted}</span>
-            </div>
-          </div>
+            );
+          })}
         </div>
 
         {/* 底部说明 */}
@@ -640,6 +926,45 @@ const ClinicRecordPage = () => {
         </div>
       </main>
 
+      {/* 离屏测量容器：宽度 = A4 内容区宽度（174mm） */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: 0,
+          height: 0,
+          overflow: 'hidden',
+        }}
+      >
+        <div
+          ref={measureRef}
+          style={{
+            ...RECORD_TEXT_STYLE,
+            width: `${CONTENT_WIDTH_PX}px`,
+            visibility: 'hidden',
+            pointerEvents: 'none',
+          }}
+        >
+          {headerNode}
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: `${SECTION_GAP_PX}px`,
+              marginTop: `${HEADER_GAP_PX}px`,
+            }}
+          >
+            {sections.map((section) => (
+              <div key={`measure-${section.key}`} data-measure-section>
+                {section.node}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* 打印样式 */}
       <style>{`
         @page {
@@ -651,7 +976,6 @@ const ClinicRecordPage = () => {
             margin: 0 !important;
             padding: 0 !important;
             width: 210mm;
-            height: 297mm;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
           }
@@ -660,6 +984,24 @@ const ClinicRecordPage = () => {
           }
           main {
             padding: 0 !important;
+            margin: 0 !important;
+          }
+          .record-pages-container {
+            gap: 0 !important;
+            width: 210mm !important;
+            max-width: none !important;
+          }
+          .a4-page {
+            box-shadow: none !important;
+            margin: 0 !important;
+            break-inside: avoid;
+            page-break-inside: avoid;
+            break-after: page;
+            page-break-after: always;
+          }
+          .a4-page:last-child {
+            break-after: auto;
+            page-break-after: auto;
           }
         }
       `}</style>
