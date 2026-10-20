@@ -357,38 +357,43 @@ const TaskReportPage: React.FC = () => {
             break-inside: avoid;
             margin-top: 4mm;
           }
-          /* 【测评结果】大标题：与下面第一个量表卡片同页 */
+          /* 【测评结果】大标题：允许后面分页，避免粘着第一个量表导致大片空白 */
           .task-report-body .report-result-title {
-            page-break-after: avoid !important;
-            break-after: avoid !important;
+            page-break-after: auto;
+            break-after: auto;
+            margin-top: 0 !important;
+            margin-bottom: 2mm !important;
           }
           .task-report-body .report-result-section {
             page-break-before: auto;
           }
           /* 量表卡片：允许跨页（内容自然流动，不留大块空白） */
           .task-report-body .report-scale-card {
-            page-break-inside: auto;
-            break-inside: auto;
-            margin-top: 4mm;
+            page-break-inside: auto !important;
+            break-inside: auto !important;
+            margin-top: 2mm !important;
+            box-decoration-break: slice;
+            -webkit-box-decoration-break: slice;
           }
           .task-report-body .report-scale-card + .report-scale-card {
-            margin-top: 5mm;
+            margin-top: 3mm !important;
           }
-          /* 量表标题栏：绝对不能被切断（但不强制与后续内容同页，避免大片空白） */
+          /* 量表标题栏：自身不被切断，但允许后面紧接分页（关键：不要break-after:avoid） */
           .task-report-body .report-scale-header {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
-            page-break-after: auto;
-            break-after: auto;
+            page-break-after: auto !important;
+            break-after: auto !important;
             overflow: hidden;
           }
-          /* 量表卡片内的小表（通用三列表）：不拆页 */
+          /* 量表卡片内所有表格：允许跨页拆分，行不切断 */
           .task-report-body .report-scale-card table {
-            page-break-inside: auto;
-            break-inside: auto;
+            page-break-inside: auto !important;
+            break-inside: auto !important;
+            display: table !important;
           }
           .task-report-body .report-scale-card thead {
-            display: table-header-group;
+            display: table-header-group !important;
           }
           .task-report-body .report-scale-card tr {
             page-break-inside: avoid;
@@ -408,17 +413,17 @@ const TaskReportPage: React.FC = () => {
             break-inside: avoid !important;
             max-width: 100% !important;
           }
-          /* 综合建议区：允许跨页，但标题不单独飘到页尾 */
+          /* 综合建议区：允许跨页 */
           .task-report-body .report-suggestion h2 {
-            page-break-after: avoid;
-            break-after: avoid;
+            page-break-after: auto;
+            break-after: auto;
           }
           /* 签名区：不跨页 */
           .task-report-body .report-signature {
             page-break-inside: avoid;
             break-inside: avoid;
             page-break-before: auto;
-            margin-top: 6mm;
+            margin-top: 4mm;
           }
           /* 打印时：隐藏屏幕上显示的签名名字，显示空白横线 */
           .task-report-body .signature-name {
@@ -427,15 +432,15 @@ const TaskReportPage: React.FC = () => {
           .task-report-body .signature-line {
             display: inline-block !important;
           }
-          /* 备注区：不跨页 */
+          /* 备注区：允许跨页，正常排版不留空白 */
           .task-report-body .report-note {
-            page-break-inside: avoid;
-            break-inside: avoid;
+            page-break-inside: auto;
+            break-inside: auto;
           }
-          /* 段落孤行寡行控制 */
+          /* 段落：降低孤行寡行限制，避免大片空白 */
           .task-report-body p {
-            orphans: 3;
-            widows: 3;
+            orphans: 1;
+            widows: 1;
             margin: 0 !important;
           }
           /* 表格文字稍微缩小以适配 */
