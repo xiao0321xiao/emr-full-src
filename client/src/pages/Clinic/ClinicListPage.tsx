@@ -19,6 +19,7 @@ import type { ClinicRecord } from '@shared/api.interface';
 import {
   getAllRecords as getLocalRecords,
   deleteRecord as deleteLocalRecord,
+  getDepartmentDisplay,
   type ClinicRecord as LocalClinicRecord,
 } from '@client/src/data/clinic';
 
@@ -56,6 +57,7 @@ const ClinicListPage = () => {
         age: r.age,
         phone: r.phone,
         department: r.department,
+        departments: r.departments || [],
         visitDate: r.visitDate,
         chiefComplaint: r.chiefComplaint,
         presentIllness: r.presentIllness,
@@ -85,6 +87,7 @@ const ClinicListPage = () => {
         nonDrugTreatment: r.nonDrugTreatment,
         healthEducation: r.healthEducation,
         prescriptions: [],
+        treatmentPlan: r.treatmentPlan || [],
         doctorName: '',
         userId: '',
         createdAt: new Date(r.createdAt).toISOString(),
@@ -271,7 +274,7 @@ const ClinicListPage = () => {
                           )}
                         </p>
                         <p className="text-xs text-[#718096] mt-0.5">
-                          {record.visitDate} · {record.department}
+                          {record.visitDate} · {getDepartmentDisplay(record.department, record.departments)}
                         </p>
                       </div>
                       <span className="text-xs text-[#4a5568] bg-[#f7fafc] border border-[#e2e8f0] px-2 py-1 rounded-sm">

@@ -28,8 +28,10 @@ export class ClinicService {
         gender: dto.gender,
         age: dto.age,
         phone: dto.phone,
-        department: dto.department,
-        visitDate: dto.visitDate,
+         department: dto.departments && dto.departments.length > 0
+           ? dto.departments.join(',')
+           : dto.department,
+         visitDate: dto.visitDate,
         chiefComplaint: dto.chiefComplaint,
         presentIllness: dto.presentIllness,
         pastHistory: dto.pastHistory,
@@ -38,6 +40,7 @@ export class ClinicService {
         physicalExam: JSON.stringify(dto.physicalExam),
         auxiliaryExam: dto.auxiliaryExam,
         diagnoses: JSON.stringify(dto.diagnoses),
+        treatmentPlan: JSON.stringify(dto.treatmentPlan ?? []),
         nonDrugTreatment: dto.nonDrugTreatment,
         healthEducation: dto.healthEducation,
         prescriptions: JSON.stringify(dto.prescriptions),
@@ -105,7 +108,12 @@ export class ClinicService {
     if (dto.gender !== undefined) patch.gender = dto.gender;
     if (dto.age !== undefined) patch.age = dto.age;
     if (dto.phone !== undefined) patch.phone = dto.phone;
-    if (dto.department !== undefined) patch.department = dto.department;
+     if (dto.department !== undefined || dto.departments !== undefined) {
+       const deptValue = dto.departments && dto.departments.length > 0
+         ? dto.departments.join(',')
+         : dto.department;
+       patch.department = deptValue;
+     }
     if (dto.visitDate !== undefined) patch.visitDate = dto.visitDate;
     if (dto.chiefComplaint !== undefined) patch.chiefComplaint = dto.chiefComplaint;
     if (dto.presentIllness !== undefined) patch.presentIllness = dto.presentIllness;
@@ -118,6 +126,9 @@ export class ClinicService {
     if (dto.auxiliaryExam !== undefined) patch.auxiliaryExam = dto.auxiliaryExam;
     if (dto.diagnoses !== undefined) {
       patch.diagnoses = JSON.stringify(dto.diagnoses);
+    }
+    if (dto.treatmentPlan !== undefined) {
+      patch.treatmentPlan = JSON.stringify(dto.treatmentPlan);
     }
     if (dto.nonDrugTreatment !== undefined) {
       patch.nonDrugTreatment = dto.nonDrugTreatment;
@@ -195,7 +206,12 @@ export class ClinicService {
     if (dto.gender !== undefined) patch.gender = dto.gender;
     if (dto.age !== undefined) patch.age = dto.age;
     if (dto.phone !== undefined) patch.phone = dto.phone;
-    if (dto.department !== undefined) patch.department = dto.department;
+     if (dto.department !== undefined || dto.departments !== undefined) {
+       const deptValue = dto.departments && dto.departments.length > 0
+         ? dto.departments.join(',')
+         : dto.department;
+       patch.department = deptValue;
+     }
     if (dto.visitDate !== undefined) patch.visitDate = dto.visitDate;
     if (dto.chiefComplaint !== undefined) patch.chiefComplaint = dto.chiefComplaint;
     if (dto.presentIllness !== undefined) patch.presentIllness = dto.presentIllness;
@@ -208,6 +224,9 @@ export class ClinicService {
     if (dto.auxiliaryExam !== undefined) patch.auxiliaryExam = dto.auxiliaryExam;
     if (dto.diagnoses !== undefined) {
       patch.diagnoses = JSON.stringify(dto.diagnoses);
+    }
+    if (dto.treatmentPlan !== undefined) {
+      patch.treatmentPlan = JSON.stringify(dto.treatmentPlan);
     }
     if (dto.nonDrugTreatment !== undefined) {
       patch.nonDrugTreatment = dto.nonDrugTreatment;
@@ -247,6 +266,7 @@ export class ClinicService {
       age: row.age || '',
       phone: row.phone || '',
       department: row.department || '',
+      departments: (row.department || '').split(',').filter(Boolean),
       visitDate: row.visitDate || '',
       chiefComplaint: row.chiefComplaint || '',
       presentIllness: row.presentIllness || '',
@@ -274,11 +294,15 @@ export class ClinicService {
           : (row.diagnoses as unknown) || [],
       nonDrugTreatment: row.nonDrugTreatment || '',
       healthEducation: row.healthEducation || '',
-      prescriptions:
-        typeof row.prescriptions === 'string'
-          ? JSON.parse(row.prescriptions)
-          : (row.prescriptions as unknown) || [],
-      doctorName: row.doctorName || '',
+       prescriptions:
+         typeof row.prescriptions === 'string'
+           ? JSON.parse(row.prescriptions)
+           : (row.prescriptions as unknown) || [],
+       treatmentPlan:
+         typeof row.treatmentPlan === 'string'
+           ? JSON.parse(row.treatmentPlan)
+           : (row.treatmentPlan as unknown) || [],
+       doctorName: row.doctorName || '',
       userId: row.userId || '',
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : '',
       updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : '',

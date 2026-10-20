@@ -5,7 +5,7 @@ import html2canvas from 'html2canvas';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, type ClinicRecord, type DiagnosisItem, formatPrescriptionDisplay } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, type ClinicRecord, type DiagnosisItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { getClinicRecord } from '@client/src/api/clinic';
 import hospitalLogo from '@client/src/assets/hospital-logo.png';
@@ -100,6 +100,7 @@ const ClinicRecordPage = () => {
       recordNo: apiRecord.recordNo,
       visitDate: apiRecord.visitDate,
       department: apiRecord.department,
+      departments: apiRecord.departments || [],
       patientName: apiRecord.patientName,
       gender: apiRecord.gender,
       age: apiRecord.age,
@@ -148,6 +149,7 @@ const ClinicRecordPage = () => {
         bedtimeDosage: p.bedtimeDosage,
         frequencyPreset: p.frequencyPreset,
       })),
+      treatmentPlan: (apiRecord as { treatmentPlan?: { key: string; name: string; details?: string }[] }).treatmentPlan ?? [],
       nonDrugTreatment: apiRecord.nonDrugTreatment,
       healthEducation: apiRecord.healthEducation,
       createdAt: new Date(apiRecord.createdAt).getTime(),
@@ -242,6 +244,7 @@ const ClinicRecordPage = () => {
   }
 
   const getDiseaseName = (item: DiagnosisItem): string => {
+    if (item.customName) return item.customName;
     const d = diseases[item.diseaseKey];
     return getDiagnosisDisplay(item, d?.icdDiagnosisName || d?.name);
   };
@@ -437,7 +440,7 @@ const ClinicRecordPage = () => {
               style={{ borderColor: '#2d3748' }}
             >
               <div className="flex justify-between items-center text-sm">
-                <span>就诊科室：{record.department}门诊</span>
+                <span>就诊科室：{getDepartmentDisplay(record.department, record.departments)}门诊</span>
                 <span>就诊日期：{visitDateFormatted}</span>
               </div>
             </div>
@@ -529,12 +532,30 @@ const ClinicRecordPage = () => {
               )}
 
               {/* 诊疗意见 */}
-              {(record.nonDrugTreatment || record.healthEducation) && (
+              {(record.treatmentPlan.length > 0 || record.nonDrugTreatment || record.healthEducation) && (
                 <div>
                   <p>
                     <span className="inline-block">诊 疗 意 见：</span>
                   </p>
                   <div className="pl-10 space-y-0.5">
+                    {record.treatmentPlan.length > 0 && (
+                      <>
+                        <p>
+                          治疗计划：{record.treatmentPlan
+                            .filter((t) => t.key !== 'psychological-assessment')
+                            .map((t) => t.name)
+                            .join('、')}
+                        </p>
+                        {record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details && (
+                          <p>
+                            心理测评：
+                            {
+                              record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details
+                            }
+                          </p>
+                        )}
+                      </>
+                    )}
                     {record.nonDrugTreatment && (
                       <p className="whitespace-pre-wrap">
                         {record.nonDrugTreatment}
@@ -562,7 +583,7 @@ const ClinicRecordPage = () => {
                       const med = medications[p.drugKey];
                       const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
                       const display = formatPrescriptionDisplay(p, med);
-                      const drugName = med?.genericName || genMed?.name || p.drugKey;
+                      const drugName = p.customName || med?.genericName || genMed?.name || p.drugKey;
                       const nameLine = drugName
                         + (p.manufacturer ? `[${p.manufacturer}]` : '')
                         + (p.specLabel ? `[${p.specLabel}]` : '')

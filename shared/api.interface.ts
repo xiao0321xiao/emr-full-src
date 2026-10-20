@@ -428,6 +428,7 @@ export interface ClinicRecord {
   age: string;
   phone: string;
   department: string;
+  departments: string[];
   visitDate: string;
   chiefComplaint: string;
   presentIllness: string;
@@ -437,6 +438,7 @@ export interface ClinicRecord {
   physicalExam: ClinicPhysicalExam;
   auxiliaryExam: string;
   diagnoses: ClinicDiagnosisItem[];
+  treatmentPlan: { key: string; name: string; details?: string }[];
   nonDrugTreatment: string;
   healthEducation: string;
   prescriptions: ClinicPrescriptionItem[];
@@ -453,6 +455,7 @@ export interface CreateClinicRecordRequest {
   age: string;
   phone: string;
   department: string;
+  departments: string[];
   visitDate: string;
   chiefComplaint: string;
   presentIllness: string;
@@ -462,6 +465,7 @@ export interface CreateClinicRecordRequest {
   physicalExam: ClinicPhysicalExam;
   auxiliaryExam: string;
   diagnoses: ClinicDiagnosisItem[];
+  treatmentPlan: { key: string; name: string; details?: string }[];
   nonDrugTreatment: string;
   healthEducation: string;
   prescriptions: ClinicPrescriptionItem[];
@@ -474,6 +478,7 @@ export interface UpdateClinicRecordRequest {
   age?: string;
   phone?: string;
   department?: string;
+  departments?: string[];
   visitDate?: string;
   chiefComplaint?: string;
   presentIllness?: string;
@@ -483,6 +488,7 @@ export interface UpdateClinicRecordRequest {
   physicalExam?: ClinicPhysicalExam;
   auxiliaryExam?: string;
   diagnoses?: ClinicDiagnosisItem[];
+  treatmentPlan?: { key: string; name: string; details?: string }[];
   nonDrugTreatment?: string;
   healthEducation?: string;
   prescriptions?: ClinicPrescriptionItem[];

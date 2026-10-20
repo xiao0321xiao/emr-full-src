@@ -13,6 +13,7 @@ export interface PhysicalExam {
 
 export interface PrescriptionItem {
   drugKey: string;
+  customName?: string;
   form?: string;
   specLabel?: string;
   manufacturer?: string;
@@ -41,11 +42,18 @@ export interface DiagnosisItem {
   course?: string;
   specifiers?: string[];
   customName?: string;
+  customIcd10?: string;
   isSuspected?: boolean;
 }
 
 export interface AuxExamChecked {
   [itemKey: string]: { checked: boolean; result: string };
+}
+
+export interface TreatmentPlanItem {
+  key: string;
+  name: string;
+  details?: string;
 }
 
 export interface AuxExamState {
@@ -101,6 +109,11 @@ export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: s
 
 export function getDiagnosisIcd10(diseaseKey: string): string | undefined {
   return getIcd10(diseaseKey);
+}
+
+export function getDiagnosisItemIcd10(item: DiagnosisItem): string | undefined {
+  if (item.customIcd10) return item.customIcd10;
+  return getIcd10(item.diseaseKey);
 }
 
 export function getDiagnosisIcd11(diseaseKey: string): string | undefined {
@@ -175,11 +188,47 @@ export interface PrescriptionDisplay {
   usageLine: string;
 }
 
+export function formatTreatmentPlanDisplay(items: TreatmentPlanItem[]): string {
+  if (!items || items.length === 0) return '';
+  const mainItems = items.filter((t) => t.key !== 'psychological-assessment');
+  const assessmentItem = items.find((t) => t.key === 'psychological-assessment');
+  const parts: string[] = [];
+  if (mainItems.length > 0) {
+    parts.push(`治疗计划：${mainItems.map((t) => t.name).join('、')}`);
+  }
+  if (assessmentItem && assessmentItem.details) {
+    parts.push(`心理测评：${assessmentItem.details}`);
+  }
+  return parts.join('；');
+}
+
+export const TREATMENT_PLAN_OPTIONS = [
+  { key: 'mect', name: 'MECT（无抽搐电休克治疗）' },
+  { key: 'rtms', name: 'rTMS（重复经颅磁刺激）' },
+  { key: 'biofeedback', name: '生物反馈治疗' },
+  { key: 'cbt', name: '认知行为治疗（CBT）' },
+  { key: 'ipt', name: '人际关系治疗（IPT）' },
+  { key: 'family-therapy', name: '家庭治疗' },
+  { key: 'group-therapy', name: '团体心理治疗' },
+  { key: 'recreational-therapy', name: '工娱治疗' },
+  { key: 'cbt-i', name: '失眠CBT-I' },
+  { key: 'relaxation-mindfulness', name: '放松训练/正念治疗' },
+  { key: 'psychodynamic', name: '精神分析/心理动力学治疗' },
+  { key: 'hypnotherapy', name: '催眠治疗' },
+  { key: 'psychological-assessment', name: '心理测评' },
+];
+
+export const PSYCHOLOGICAL_ASSESSMENT_SCALES = [
+  'SCL-90', 'SDS', 'SAS', 'PHQ-9', 'GAD-7', 'BRMS', 'SAPS',
+  'HRSD', 'HAMA', 'MDQ', 'SSI', 'PCL-5', 'MSSMHS', 'EPDS',
+  'HCL-32', 'EPQ', 'IQ测验', 'TESS', 'ADL', '金赛性学调查',
+];
+
 export function formatPrescriptionDisplay(
   p: PrescriptionItem,
   med?: MedicationInfo,
 ): PrescriptionDisplay {
-  const genericName = med?.genericName || p.drugKey;
+  const genericName = p.customName || med?.genericName || p.drugKey;
   const manufacturer = p.manufacturer || '';
   const specLabel = p.specLabel || '';
   const qty = p.quantity || '1';
@@ -366,6 +415,7 @@ export interface ClinicRecord {
   recordNo: string;
   visitDate: string;
   department: string;
+  departments: string[];
   patientName: string;
   gender: string;
   age: string;
@@ -379,6 +429,7 @@ export interface ClinicRecord {
   auxiliaryExam: string;
   diagnoses: DiagnosisItem[];
   prescriptions: PrescriptionItem[];
+  treatmentPlan: TreatmentPlanItem[];
   nonDrugTreatment: string;
   healthEducation: string;
   createdAt: number;
@@ -390,14 +441,86 @@ export interface RegistrationForm {
   age: string;
   phone: string;
   department: string;
+  departments: string[];
   chiefComplaint: string;
 }
 
 export const DEPARTMENTS = [
   { key: 'psychiatry', name: '精神科' },
   { key: 'psychology', name: '心理科' },
-  { key: 'child-psychiatry', name: '儿童精神科' },
+  { key: 'neurology', name: '神经内科' },
+  { key: 'internal-medicine', name: '内科' },
+  { key: 'cardiology', name: '心血管内科' },
+  { key: 'respiratory', name: '呼吸内科' },
+  { key: 'gastroenterology', name: '消化内科' },
+  { key: 'nephrology', name: '肾内科' },
+  { key: 'hematology', name: '血液内科' },
+  { key: 'endocrinology', name: '内分泌科' },
+  { key: 'rheumatology', name: '风湿免疫科' },
+  { key: 'infectious-disease', name: '感染科' },
+  { key: 'geriatrics', name: '老年病科' },
+  { key: 'general-surgery', name: '外科' },
+  { key: 'orthopedics', name: '骨科' },
+  { key: 'neurosurgery', name: '神经外科' },
+  { key: 'cardiothoracic-surgery', name: '心胸外科' },
+  { key: 'urology', name: '泌尿外科' },
+  { key: 'plastic-surgery', name: '整形外科' },
+  { key: 'gynecology', name: '妇科' },
+  { key: 'obstetrics', name: '产科' },
+  { key: 'reproductive-medicine', name: '生殖医学科' },
+  { key: 'pediatrics', name: '儿科' },
+  { key: 'dermatology', name: '皮肤科' },
+  { key: 'ophthalmology', name: '眼科' },
+  { key: 'ent', name: '耳鼻喉科' },
+  { key: 'stomatology', name: '口腔科' },
+  { key: 'tcm', name: '中医科' },
+  { key: 'rehabilitation', name: '康复医学科' },
+  { key: 'emergency', name: '急诊科' },
+  { key: 'icu', name: '重症医学科' },
+  { key: 'oncology', name: '肿瘤科' },
+  { key: 'clinical-nutrition', name: '临床营养科' },
+  { key: 'occupational-medicine', name: '职业病科' },
+  { key: 'pain', name: '疼痛科' },
+  { key: 'sleep-medicine', name: '睡眠医学科' },
 ];
+
+const DEPARTMENT_NAME_MAP: Record<string, string> = DEPARTMENTS.reduce(
+  (acc, d) => ({ ...acc, [d.key]: d.name }),
+  {} as Record<string, string>,
+);
+
+export function getDepartmentName(key: string): string {
+  return DEPARTMENT_NAME_MAP[key] || key;
+}
+
+export function getDepartmentDisplay(
+  department: string,
+  departments?: string[],
+): string {
+  // 优先使用 departments 数组（多科室）
+  if (departments && departments.length > 0) {
+    const names = departments.map((k) => getDepartmentName(k));
+    if (names.length === 1) return names[0];
+    return names.join('、');
+  }
+  // 兼容旧数据：department 可能是逗号分隔的多个 key
+  if (department && department.includes(',')) {
+    const keys = department.split(',').filter(Boolean);
+    const names = keys.map((k) => getDepartmentName(k.trim()));
+    if (names.length === 1) return names[0];
+    return names.join('、');
+  }
+  // 单个科室（可能是 key 也可能直接是中文名）
+  return department ? getDepartmentName(department) || department : '';
+}
+
+export function isMultiConsult(department: string, departments?: string[]): boolean {
+  if (departments && departments.length > 1) return true;
+  if (department && department.includes(',')) {
+    return department.split(',').filter(Boolean).length > 1;
+  }
+  return false;
+}
 
 export const CONSCIOUSNESS_OPTIONS = ['清醒', '嗜睡', '昏睡', '昏迷', '谵妄'];
 export const ORIENTATION_OPTIONS = [
@@ -516,6 +639,13 @@ export function getAllRecords(): ClinicRecord[] {
     if (!Array.isArray(data)) return [];
     return data.map((r) => ({
       ...r,
+      departments: r.departments && r.departments.length > 0
+        ? r.departments
+        : r.department
+          ? r.department.includes(',')
+            ? r.department.split(',').filter(Boolean)
+            : [r.department]
+          : [],
       diagnoses: migrateDiagnoses(r.diagnoses),
     }));
   } catch (e) {
@@ -566,11 +696,17 @@ export function clearPendingRegistration(): void {
 export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
   const now = new Date();
   const visitDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const deptKeys = form.departments && form.departments.length > 0
+    ? form.departments
+    : form.department ? [form.department] : [];
+  const primaryDept = deptKeys.length > 0 ? deptKeys[0] : form.department;
+
   return {
     id: generateId(),
     recordNo: generateRecordNo(),
     visitDate,
-    department: form.department,
+    department: primaryDept,
+    departments: deptKeys,
     patientName: form.patientName,
     gender: form.gender,
     age: form.age,
@@ -582,18 +718,19 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
     familyHistory: '',
     physicalExam: {
       general: '',
-      consciousness: ['清醒'],
-      orientation: ['完整'],
-      perception: ['正常'],
-      thinking: ['正常'],
-      emotion: ['正常'],
-      cognition: ['正常'],
-      behavior: ['正常'],
+      consciousness: [],
+      orientation: [],
+      perception: [],
+      thinking: [],
+      emotion: [],
+      cognition: [],
+      behavior: [],
       notes: '',
     },
     auxiliaryExam: '',
     diagnoses: [],
     prescriptions: [],
+    treatmentPlan: [],
     nonDrugTreatment: '',
     healthEducation: '',
     createdAt: Date.now(),

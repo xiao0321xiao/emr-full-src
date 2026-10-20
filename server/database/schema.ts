@@ -149,6 +149,10 @@ export const clinicRecords = pgTable("clinic_records", {
   doctorName: varchar("doctor_name", { length: 50 }),
   userId: userProfile("user_id").default(sql`CASE
     WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  /**
+   * @type { key: string, name: string, details?: string }[]
+   */
+  treatmentPlan: jsonb("treatment_plan").default('[]'),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
