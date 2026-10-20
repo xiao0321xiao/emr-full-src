@@ -301,26 +301,11 @@
     overflow: hidden !important;
   }
 
-  /* ========== JS物理切片打印核心样式 ========== */
-  /* 当 body 有 single-print-active 或 task-print-active 类时：
-     隐藏原始报告，显示JS切片后的克隆体 */
+  /* ========== JS物理分页打印样式 ========== */
+  /* 直接在真实DOM上加分页符，不使用克隆体 */
 
-  /* 综合报告 */
-  body.task-print-active .task-report-body {
-    display: none !important;
-  }
-  body.task-print-active #print-measure-box {
-    position: static !important;
-    left: auto !important;
-    top: auto !important;
-    width: 100% !important;
-    z-index: auto !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #fff !important;
-  }
-  body.task-print-active #print-measure-box .print-ready-body {
-    display: block !important;
+  /* 综合报告打印样式 */
+  .task-report-body {
     box-shadow: none !important;
     border: none !important;
     width: 100% !important;
@@ -335,23 +320,8 @@
     line-height: 1.6;
   }
 
-  /* 单量表报告 */
-  body.single-print-active #report-content,
-  body.single-print-active .task-report-body {
-    display: none !important;
-  }
-  body.single-print-active #print-measure-viewport {
-    position: static !important;
-    left: auto !important;
-    top: auto !important;
-    width: 100% !important;
-    z-index: auto !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #fff !important;
-  }
-  body.single-print-active #print-measure-viewport .print-ready-clone {
-    display: block !important;
+  /* 单量表报告打印样式 */
+  #report-content {
     box-shadow: none !important;
     border: none !important;
     width: 100% !important;
@@ -366,9 +336,9 @@
     line-height: 1.6;
   }
 
-  /* 重置克隆体内所有分页属性（全auto，由JS插入的物理分页符接管） */
-  #print-measure-box *,
-  #print-measure-viewport * {
+  /* 重置所有分页属性（全auto，由JS插入的物理分页符接管） */
+  .task-report-body, .task-report-body *,
+  #report-content, #report-content * {
     page-break-before: auto !important;
     page-break-after: auto !important;
     page-break-inside: auto !important;
@@ -381,8 +351,7 @@
     -webkit-box-decoration-break: slice !important;
   }
   /* JS插入的物理分页符：强制换页 */
-  #print-measure-box .print-row-break,
-  #print-measure-viewport .print-row-break {
+  .js-page-break {
     page-break-before: always !important;
     break-before: page !important;
     height: 0 !important;
@@ -391,45 +360,45 @@
     display: block !important;
     width: 100% !important;
   }
-  /* 图表不切（图表本身不能被切开） */
-  #print-measure-box canvas,
-  #print-measure-box img,
-  #print-measure-box svg,
-  #print-measure-viewport canvas,
-  #print-measure-viewport img,
-  #print-measure-viewport svg {
+  /* 图表不切 */
+  .task-report-body canvas,
+  .task-report-body img,
+  .task-report-body svg,
+  #report-content canvas,
+  #report-content img,
+  #report-content svg {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
     max-width: 100% !important;
   }
   /* 表头跨页重复 */
-  #print-measure-box thead,
-  #print-measure-viewport thead {
+  .task-report-body thead,
+  #report-content thead {
     display: table-header-group !important;
   }
   /* 表格字号 */
-  #print-measure-box table,
-  #print-measure-viewport table {
+  .task-report-body table,
+  #report-content table {
     font-size: 11pt !important;
     width: 100% !important;
   }
-  #print-measure-box table th,
-  #print-measure-box table td,
-  #print-measure-viewport table th,
-  #print-measure-viewport table td {
+  .task-report-body table th,
+  .task-report-body table td,
+  #report-content table th,
+  #report-content table td {
     padding: 4px 8px !important;
     word-break: break-all !important;
   }
-  /* 签名横线：确保存在 */
-  #print-measure-box .signature-line,
-  #print-measure-viewport .signature-line {
+  /* 签名横线：打印时确保显示 */
+  .task-report-body .signature-line,
+  #report-content .signature-line {
     display: inline-block !important;
     width: 150px !important;
     border-bottom: 1px solid #333 !important;
   }
   /* 隐藏页码指示器（由@page页脚接管） */
-  #print-measure-box .print-page-indicator,
-  #print-measure-viewport .print-page-indicator {
+  .task-report-body .print-page-indicator,
+  #report-content .print-page-indicator {
     display: none !important;
   }
 }
