@@ -186,8 +186,11 @@ const TaskReportPage: React.FC = () => {
   }, null);
 
   const handlePrint = useCallback(() => {
-    const PAGE_HEIGHT = 940;
+    const PAGE_WIDTH_MM = 210;
+    const PAGE_CONTENT_HEIGHT_MM = 257;
     const CARD_GAP = 16;
+    const HEADER_HEIGHT = 28;
+    const FOOTER_HEIGHT = 24;
 
     const body = document.querySelector<HTMLElement>('.task-report-body');
     if (!body) {
@@ -195,132 +198,381 @@ const TaskReportPage: React.FC = () => {
       return;
     }
 
-    // 先清理之前可能遗留的分页标记
-    body.querySelectorAll('.js-page-break').forEach((el) => el.remove());
-    const allRows = body.querySelectorAll('tr[style*="page-break-before"]');
-    allRows.forEach((row) => {
-      (row as HTMLElement).style.pageBreakBefore = 'auto';
-      (row as HTMLElement).style.breakBefore = 'auto';
-    });
+    const printRoot = document.createElement('div');
+    printRoot.className = 'physical-print-root';
+    printRoot.style.position = 'fixed';
+    printRoot.style.left = '-10000px';
+    printRoot.style.top = '0';
+    printRoot.style.width = `${PAGE_WIDTH_MM}mm`;
+    printRoot.style.fontFamily = '"SimSun", "宋体", serif';
+    printRoot.style.color = '#1a1a1a';
+    printRoot.style.fontSize = '12pt';
+    printRoot.style.lineHeight = '1.6';
 
-    // 强制回流后计算分页
-    requestAnimationFrame(() => {
-      try {
-        const topChildren = Array.from(body.children) as HTMLElement[];
-        let accumulated = 0;
+    const pageTemplate = (pageNo: number, totalPages: number): HTMLElement => {
+      const page = document.createElement('div');
+      page.className = 'print-page';
+      page.style.position = 'relative';
+      page.style.width = `${PAGE_WIDTH_MM}mm`;
+      page.style.minHeight = `${PAGE_CONTENT_HEIGHT_MM}mm`;
+      page.style.boxSizing = 'border-box';
+      page.style.padding = `${HEADER_HEIGHT + 16}px 16px ${FOOTER_HEIGHT + 16}px`;
+      page.style.pageBreakAfter = 'always';
+      page.style.breakAfter = 'page';
+      page.style.background = '#fff';
+      page.style.overflow = 'hidden';
 
-        for (let i = 0; i < topChildren.length; i++) {
-          const child = topChildren[i];
-          const h = child.offsetHeight || 0;
-          if (h === 0) continue;
+      const header = document.createElement('div');
+      header.style.position = 'absolute';
+      header.style.top = '6mm';
+      header.style.left = '15mm';
+      header.style.right = '15mm';
+      header.style.textAlign = 'center';
+      header.style.fontSize = '10pt';
+      header.style.color = '#666';
+      header.style.borderBottom = '1px solid #ccc';
+      header.style.paddingBottom = '3mm';
+      header.textContent = '心理测评助手 · 综合报告';
+      page.appendChild(header);
 
-          if (child.classList.contains('report-result-section')) {
-            const titleEl = child.querySelector('.report-result-title') as HTMLElement | null;
-            const titleH = titleEl?.offsetHeight || 0;
-            if (titleH > 0) {
-              if (accumulated + titleH > PAGE_HEIGHT && accumulated > 0) {
-                const pb = document.createElement('div');
-                pb.className = 'js-page-break';
-                pb.style.pageBreakBefore = 'always';
-                pb.style.breakBefore = 'page';
-                pb.style.height = '0';
-                pb.style.lineHeight = '0';
-                pb.style.fontSize = '0';
-                child.insertBefore(pb, titleEl);
-                accumulated = 0;
-              }
-              accumulated += titleH;
+      const footer = document.createElement('div');
+      footer.style.position = 'absolute';
+      footer.style.bottom = '4mm';
+      footer.style.left = '15mm';
+      footer.style.right = '15mm';
+      footer.style.textAlign = 'center';
+      footer.style.fontSize = '9pt';
+      footer.style.color = '#666';
+      footer.textContent = `第 ${pageNo} 页 / 共 ${totalPages} 页`;
+      page.appendChild(footer);
+
+      const content = document.createElement('div');
+      content.className = 'print-page-content';
+      content.style.width = '100%';
+      content.style.minHeight = '0';
+      page.appendChild(content);
+
+      return page;
+    };
+
+    const mmToPx = (mm: number): number => (mm * 96) / 25.4;
+    const usableHeightPx = mmToPx(PAGE_CONTENT_HEIGHT_MM) - HEADER_HEIGHT - FOOTER_HEIGHT - 32;
+
+    const appendAndMeasure = (pageContent: HTMLElement, el: HTMLElement): number => {
+      pageContent.appendChild(el);
+      return pageContent.scrollHeight;
+    };
+
+    const newPage = (pages: HTMLElement[], totalPages: number): HTMLElement => {
+      const page = pageTemplate(pages.length + 1, totalPages);
+      pages.push(page);
+      printRoot.appendChild(page);
+      return page.querySelector('.print-page-content') as HTMLElement;
+    };
+
+    const splitTableByRows = (
+      table: HTMLTableElement,
+      pages: HTMLElement[],
+      currentContent: HTMLElement,
+    ): HTMLElement => {
+      let content = currentContent;
+      const cloneTable = table.cloneNode(false) as HTMLTableElement;
+      cloneTable.style.width = '100%';
+      cloneTable.style.tableLayout = 'fixed';
+      cloneTable.style.borderCollapse = 'collapse';
+
+      const thead = table.querySelector('thead');
+      const tbody = table.querySelector('tbody');
+      if (!tbody) {
+        appendAndMeasure(content, table.cloneNode(true) as HTMLElement);
+        return content;
+      }
+
+      let firstPageTable: HTMLTableElement | null = null;
+      let currentTbody: HTMLTableSectionElement | null = null;
+
+      const startNewTable = (): void => {
+        const t = table.cloneNode(false) as HTMLTableElement;
+        t.style.width = '100%';
+        t.style.tableLayout = 'fixed';
+        t.style.borderCollapse = 'collapse';
+        t.style.marginTop = '0';
+        if (thead) {
+          const th = thead.cloneNode(true) as HTMLTableSectionElement;
+          th.style.display = 'table-header-group';
+          t.appendChild(th);
+        }
+        const tb = document.createElement('tbody');
+        t.appendChild(tb);
+        content.appendChild(t);
+        if (!firstPageTable) firstPageTable = t;
+        currentTbody = tb;
+      };
+
+      startNewTable();
+
+      const rows = Array.from(tbody.children) as HTMLTableRowElement[];
+      for (let ri = 0; ri < rows.length; ri++) {
+        const row = rows[ri].cloneNode(true) as HTMLTableRowElement;
+        currentTbody!.appendChild(row);
+        const afterH = content.scrollHeight;
+        if (afterH > usableHeightPx && currentTbody!.children.length > 1) {
+          currentTbody!.removeChild(row);
+          const pageArr = pages;
+          content = newPage(pageArr, 999);
+          startNewTable();
+          currentTbody!.appendChild(row);
+        }
+      }
+
+      return content;
+    };
+
+    const clone = body.cloneNode(true) as HTMLElement;
+    clone.style.width = `${PAGE_WIDTH_MM}mm`;
+    clone.style.maxWidth = 'none';
+    clone.style.padding = '0';
+    clone.style.boxShadow = 'none';
+    clone.style.border = 'none';
+    clone.style.minHeight = 'auto';
+    clone.style.margin = '0';
+    clone.style.fontFamily = 'inherit';
+
+    const measureHost = document.createElement('div');
+    measureHost.style.position = 'fixed';
+    measureHost.style.left = '-20000px';
+    measureHost.style.top = '0';
+    measureHost.style.width = `${PAGE_WIDTH_MM}mm`;
+    measureHost.style.visibility = 'hidden';
+    measureHost.appendChild(clone);
+    document.body.appendChild(measureHost);
+    document.body.appendChild(printRoot);
+
+    try {
+      const topChildren: HTMLElement[] = [];
+      for (let i = 0; i < clone.children.length; i++) {
+        const ch = clone.children[i] as HTMLElement;
+        if (ch.offsetHeight === 0) continue;
+        if (ch.classList.contains('print-page-indicator')) continue;
+        topChildren.push(ch);
+      }
+
+      const pages: HTMLElement[] = [];
+      let currentContent = newPage(pages, 999);
+
+      for (let i = 0; i < topChildren.length; i++) {
+        const child = topChildren[i];
+
+        if (child.classList.contains('report-result-section')) {
+          const titleEl = child.querySelector('.report-result-title');
+          const cardsContainer = child.querySelector('.scale-cards-container');
+
+          if (titleEl) {
+            const titleClone = titleEl.cloneNode(true) as HTMLElement;
+            titleClone.style.marginTop = '0';
+            const h = appendAndMeasure(currentContent, titleClone);
+            if (h > usableHeightPx && currentContent.children.length > 1) {
+              currentContent.removeChild(titleClone);
+              currentContent = newPage(pages, 999);
+              appendAndMeasure(currentContent, titleClone);
             }
+          }
 
-            const cardsContainer = child.querySelector('.scale-cards-container') as HTMLElement | null;
-            if (!cardsContainer) {
-              accumulated += h;
-              continue;
-            }
-
+          if (cardsContainer) {
             const cards = Array.from(cardsContainer.children).filter(
               (el) => (el as HTMLElement).classList.contains('report-scale-card')
             ) as HTMLElement[];
 
             for (let ci = 0; ci < cards.length; ci++) {
-              const card = cards[ci];
-              const cardH = card.offsetHeight || 0;
-              const gap = ci === 0 && accumulated === titleH ? 0 : CARD_GAP;
-              const totalNeed = gap + cardH;
+              const origCard = cards[ci] as HTMLElement;
+              const cardH = origCard.offsetHeight || 0;
+              const card = origCard.cloneNode(true) as HTMLElement;
+              card.style.pageBreakInside = 'auto';
+              card.style.breakInside = 'auto';
 
-              if (cardH > PAGE_HEIGHT) {
-                if (accumulated + gap > PAGE_HEIGHT) {
-                  const pb = document.createElement('div');
-                  pb.className = 'js-page-break';
-                  pb.style.pageBreakBefore = 'always';
-                  pb.style.breakBefore = 'page';
-                  pb.style.height = '0';
-                  cardsContainer.insertBefore(pb, card);
-                  accumulated = 0;
-                }
-                accumulated += gap;
+              const testHeight = currentContent.scrollHeight + (ci === 0 ? 0 : CARD_GAP) + cardH;
 
-                const tables = card.querySelectorAll('table');
-                tables.forEach((table) => {
-                  const tbody = table.querySelector('tbody');
-                  if (!tbody) return;
-                  const rows = Array.from(tbody.children) as HTMLTableRowElement[];
-                  if (rows.length < 5) return;
+              if (cardH <= usableHeightPx * 0.8 && testHeight <= usableHeightPx) {
+                if (ci > 0) card.style.marginTop = `${CARD_GAP}px`;
+                currentContent.appendChild(card);
+              } else if (cardH <= usableHeightPx * 0.8) {
+                currentContent = newPage(pages, 999);
+                card.style.marginTop = '0';
+                currentContent.appendChild(card);
+               } else {
+                 let currentShell: HTMLElement | null = null;
+                 const ensureShell = (): HTMLElement => {
+                   if (!currentShell || currentShell.parentElement !== currentContent) {
+                     const shell = document.createElement('div');
+                     shell.style.marginTop = currentContent.scrollHeight > 0 ? `${CARD_GAP}px` : '0';
+                     currentContent.appendChild(shell);
+                     currentShell = shell;
+                   }
+                   return currentShell;
+                 };
+                 ensureShell();
 
-                  let rowAccum = accumulated;
-                  for (let ri = 0; ri < rows.length; ri++) {
-                    const row = rows[ri];
-                    const rh = row.offsetHeight || 24;
-                    if (rowAccum + rh > PAGE_HEIGHT && rowAccum > 80) {
-                      row.style.pageBreakBefore = 'always';
-                      row.style.breakBefore = 'page';
-                      rowAccum = 0;
-                    }
-                    rowAccum += rh;
-                  }
-                  accumulated = rowAccum;
-                });
-              } else if (accumulated + totalNeed <= PAGE_HEIGHT) {
-                accumulated += totalNeed;
-              } else {
-                const pb = document.createElement('div');
-                pb.className = 'js-page-break';
-                pb.style.pageBreakBefore = 'always';
-                pb.style.breakBefore = 'page';
-                pb.style.height = '0';
-                cardsContainer.insertBefore(pb, card);
-                accumulated = cardH;
-              }
+                 const addBlock = (origEl: HTMLElement): void => {
+                   const h = origEl.offsetHeight || 0;
+                   if (currentContent.scrollHeight + h > usableHeightPx && currentContent.scrollHeight > 40) {
+                     currentContent = newPage(pages, 999);
+                     currentShell = null;
+                   }
+                   const shell = ensureShell();
+                   shell.appendChild(origEl.cloneNode(true));
+                 };
+
+                 const splitTable = (origTable: HTMLTableElement): void => {
+                   const tbody = origTable.querySelector('tbody');
+                   const thead = origTable.querySelector('thead');
+                   if (!tbody) {
+                     addBlock(origTable);
+                     return;
+                   }
+
+                   let curTable: HTMLTableElement | null = null;
+                   let curTbody: HTMLTableSectionElement | null = null;
+
+                   const startTable = (): void => {
+                     const t = origTable.cloneNode(false) as HTMLTableElement;
+                     t.style.width = '100%';
+                     t.style.tableLayout = 'fixed';
+                     t.style.borderCollapse = 'collapse';
+                     t.style.marginTop = '0';
+                     if (thead) {
+                       t.appendChild(thead.cloneNode(true));
+                     }
+                     const tb = document.createElement('tbody');
+                     t.appendChild(tb);
+                     curTable = t;
+                     curTbody = tb;
+                     const shell = ensureShell();
+                     shell.appendChild(t);
+                   };
+                   startTable();
+
+                   const rows = Array.from(tbody.children) as HTMLTableRowElement[];
+                   for (let ri = 0; ri < rows.length; ri++) {
+                     const row = rows[ri].cloneNode(true) as HTMLTableRowElement;
+                     curTbody!.appendChild(row);
+                     if (currentContent.scrollHeight > usableHeightPx && curTbody!.children.length > 1) {
+                       curTbody!.removeChild(row);
+                       currentContent = newPage(pages, 999);
+                       currentShell = null;
+                       startTable();
+                       curTbody!.appendChild(row);
+                     }
+                   }
+                 };
+
+                 const origCardChildren = Array.from(origCard.children) as HTMLElement[];
+                 const processElements = (els: HTMLElement[]): void => {
+                   for (const el of els) {
+                     if (el.tagName === 'TABLE') {
+                       const t = el as HTMLTableElement;
+                       if (t.offsetHeight > 120) {
+                         splitTable(t);
+                       } else {
+                         addBlock(t);
+                       }
+                       continue;
+                     }
+                     const directTables = el.querySelectorAll<HTMLTableElement>(':scope > table');
+                     if (directTables.length > 0) {
+                       const subEls = Array.from(el.children) as HTMLElement[];
+                       processElements(subEls);
+                       continue;
+                     }
+                     addBlock(el);
+                   }
+                 };
+                 processElements(origCardChildren);
+               }
             }
-          } else {
-            if (accumulated + h > PAGE_HEIGHT && accumulated > 0) {
-              const pb = document.createElement('div');
-              pb.className = 'js-page-break';
-              pb.style.pageBreakBefore = 'always';
-              pb.style.breakBefore = 'page';
-              pb.style.height = '0';
-              child.parentNode?.insertBefore(pb, child);
-              accumulated = 0;
-            }
-            accumulated += h + 4;
+          }
+        } else if (child.classList.contains('report-title-area')) {
+          appendAndMeasure(currentContent, child);
+        } else if (
+          child.classList.contains('report-person-info') ||
+          child.classList.contains('report-suggestion') ||
+          child.classList.contains('report-signature') ||
+          child.classList.contains('report-note')
+        ) {
+          const cloneChild = child;
+          const testDiv = document.createElement('div');
+          testDiv.style.visibility = 'hidden';
+          testDiv.style.position = 'absolute';
+          testDiv.style.left = '-99999px';
+          testDiv.style.width = `${PAGE_WIDTH_MM}mm`;
+          testDiv.appendChild(cloneChild.cloneNode(true));
+          document.body.appendChild(testDiv);
+          const h = testDiv.offsetHeight;
+          document.body.removeChild(testDiv);
+
+          if (currentContent.scrollHeight + h > usableHeightPx && currentContent.scrollHeight > 40) {
+            currentContent = newPage(pages, 999);
+          }
+          appendAndMeasure(currentContent, cloneChild);
+        } else {
+          const h = child.offsetHeight || 0;
+          if (h === 0) continue;
+          if (currentContent.scrollHeight + h > usableHeightPx && currentContent.scrollHeight > 40) {
+            currentContent = newPage(pages, 999);
+          }
+          appendAndMeasure(currentContent, child);
+        }
+      }
+
+      const totalPages = pages.length;
+      pages.forEach((page, idx) => {
+        const footer = page.querySelector('div[style*="bottom"]');
+        if (footer) {
+          footer.textContent = `第 ${idx + 1} 页 / 共 ${totalPages} 页`;
+        }
+      });
+
+      const styleEl = document.createElement('style');
+      styleEl.textContent = `
+        @media print {
+          body * { visibility: hidden !important; }
+          body > .physical-print-root, body > .physical-print-root * {
+            visibility: visible !important;
+          }
+          body > .physical-print-root {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 210mm !important;
+          }
+          @page {
+            size: A4 portrait;
+            margin: 0 !important;
+          }
+          .print-page {
+            page-break-after: always !important;
+            break-after: page !important;
+          }
+          .print-page:last-child {
+            page-break-after: auto !important;
+            break-after: auto !important;
           }
         }
-      } catch (e) {
-        logger.error('分页计算失败', e);
-      }
+      `;
+      printRoot.appendChild(styleEl);
 
       setTimeout(() => {
         window.print();
         setTimeout(() => {
-          body.querySelectorAll('.js-page-break').forEach((el) => el.remove());
-          const rows = body.querySelectorAll('tr[style*="page-break-before"]');
-          rows.forEach((row) => {
-            (row as HTMLElement).style.pageBreakBefore = 'auto';
-            (row as HTMLElement).style.breakBefore = 'auto';
-          });
+          if (printRoot.parentNode) printRoot.parentNode.removeChild(printRoot);
+          if (measureHost.parentNode) measureHost.parentNode.removeChild(measureHost);
         }, 300);
-      }, 80);
-    });
+      }, 120);
+    } catch (e) {
+      logger.error('物理切页失败，回退默认打印', e);
+      if (printRoot.parentNode) printRoot.parentNode.removeChild(printRoot);
+      if (measureHost.parentNode) measureHost.parentNode.removeChild(measureHost);
+      window.print();
+    }
   }, []);
 
   // 打印后清理JS分页标记
@@ -512,13 +764,9 @@ const TaskReportPage: React.FC = () => {
              font-size: 12pt;
              line-height: 1.6;
            }
-           /* 屏幕可见/打印可见工具类 */
-           .screen-only { display: inline !important; }
-           .print-only { display: none !important; }
-           @media print {
-             .screen-only { display: none !important; }
-             .print-only { display: inline-block !important; }
-           }
+           /* 打印态可见性工具类 */
+           .screen-only { display: none !important; }
+           .print-only { display: inline-block !important; }
            /* ===== JS物理分页：重置浏览器自动分页，让JS控制 ===== */
            .task-report-body, .task-report-body * {
              page-break-before: auto !important;
@@ -595,10 +843,11 @@ const TaskReportPage: React.FC = () => {
         .task-report-body.for-export .signature-line {
           display: inline-block !important;
         }
-        /* screen-only / print-only 屏幕态默认 */
-        .screen-only { display: inline; }
-        .print-only { display: none; }
-      `}</style>
+         /* for-export 导出图片时签名横线（打印态同样适用，已由上面 .print-only 处理） */
+       /* 屏幕态默认可见性 */
+       .screen-only { display: inline; }
+       .print-only { display: none; }
+     `}</style>
 
       {/* 报告单主体 — A4 风格 */}
       <div
@@ -762,7 +1011,22 @@ const TaskReportPage: React.FC = () => {
                       Array.isArray(f.index) && f.index.length > 0
                     )
                   : [];
-                const hasFactors = factorEntries.length >= 2;
+                const computedFactorNames = Object.keys(factorScores || {}).filter(
+                  (k: string) => (factorScores[k] ?? 0) !== 0,
+                );
+                const hasFactors = factorEntries.length >= 2 || computedFactorNames.length >= 2;
+                const displayFactorEntries: Array<[string, { index?: number[]; desc?: string; norm?: number } | null]> = [];
+                const seen = new Set<string>();
+                for (const [name, f] of factorEntries) {
+                  displayFactorEntries.push([name, f as { index?: number[]; desc?: string; norm?: number }]);
+                  seen.add(name);
+                }
+                for (const name of computedFactorNames) {
+                  if (!seen.has(name)) {
+                    displayFactorEntries.push([name, scale?.factors?.[name] ?? null]);
+                    seen.add(name);
+                  }
+                }
 
                 // 计算判断标准文字
                 const levels = scale?.scoreRule.levels ?? [];
@@ -1054,9 +1318,71 @@ const TaskReportPage: React.FC = () => {
                                  </td>
                                </tr>
                              </tbody>
-                           </table>
-                        </>
-                      )}
+                            </table>
+
+                            {/* 因子/维度分表（通用量表） */}
+                            {hasFactors && (
+                              <div style={{ marginTop: '6px' }}>
+                                <div style={{ fontSize: '13px', fontWeight: 600, marginBottom: '4px', color: '#333' }}>
+                                  各维度得分
+                                </div>
+                                <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+                                  <thead>
+                                    <tr style={{ backgroundColor: '#f0f0f0' }}>
+                                      <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '28%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>维度/因子</th>
+                                      <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '18%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>得分</th>
+                                      <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '18%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>程度</th>
+                                      <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>简要说明</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {displayFactorEntries.slice(0, 12).map(([name, f]) => {
+                                      const score = factorScores[name] ?? 0;
+                                      const isScl90Avg = scale?.specialReport === 'scl90';
+                                      const norm = f?.norm;
+                                      let sevLevel = '';
+                                      let sevColor = '#28a745';
+                                      if (isScl90Avg) {
+                                        if (score >= 4) { sevLevel = '重度'; sevColor = '#dc3545'; }
+                                        else if (score >= 3) { sevLevel = '中度'; sevColor = '#fd7e14'; }
+                                        else if (score >= 2) { sevLevel = '轻度'; sevColor = '#ffc107'; }
+                                        else { sevLevel = '阴性'; }
+                                      } else if (norm && typeof norm === 'number') {
+                                        if (score >= norm * 1.5) { sevLevel = '偏高'; sevColor = '#dc3545'; }
+                                        else if (score >= norm * 1.2) { sevLevel = '略高'; sevColor = '#fd7e14'; }
+                                        else if (score <= norm * 0.7) { sevLevel = '偏低'; sevColor = '#3182ce'; }
+                                        else { sevLevel = '正常'; }
+                                      }
+                                      return (
+                                        <tr key={name}>
+                                          <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', textAlign: 'center', verticalAlign: 'middle' }}>{name}</td>
+                                          <td style={{ border: '1px solid #aaa', padding: '5px 8px', textAlign: 'center', verticalAlign: 'middle', fontSize: '13px', fontWeight: 600 }}>
+                                            {Number.isInteger(score) ? score : score.toFixed(2)}
+                                            {norm ? <span style={{ color: '#888', fontSize: '12px', fontWeight: 400 }}>（常模{norm}）</span> : null}
+                                          </td>
+                                          <td style={{
+                                            border: '1px solid #aaa',
+                                            padding: '5px 8px',
+                                            textAlign: 'center',
+                                            verticalAlign: 'middle',
+                                            fontSize: '13px',
+                                            fontWeight: 600,
+                                            color: sevColor,
+                                          }}>
+                                            {sevLevel || '-'}
+                                          </td>
+                                          <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '12px', color: '#555', textAlign: 'left', verticalAlign: 'middle' }}>
+                                            {f?.desc?.slice(0, 40) || '-'}
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                         </>
+                       )}
 
                        {/* 诊断描述 */}
                         {record.resultDiagnosis && (
