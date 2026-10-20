@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Stethoscope, ArrowRight } from 'lucide-react';
+import { Stethoscope, ArrowRight, X, FileText } from 'lucide-react';
 import {
   DEPARTMENTS,
   savePendingRegistration,
+  getDepartmentName,
   type RegistrationForm,
 } from '@client/src/data/clinic';
 
@@ -15,6 +16,7 @@ const ClinicHomePage = () => {
     age: '',
     phone: '',
     department: '',
+    departments: [],
     chiefComplaint: '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -24,8 +26,7 @@ const ClinicHomePage = () => {
     if (!form.patientName.trim()) newErrors.patientName = '请填写姓名';
     if (!form.gender) newErrors.gender = '请选择性别';
     if (!form.age.trim()) newErrors.age = '请填写年龄';
-    if (!form.department) newErrors.department = '请选择就诊科室';
-    if (!form.chiefComplaint.trim()) newErrors.chiefComplaint = '请填写主诉';
+    if (form.departments.length === 0) newErrors.departments = '请选择就诊科室';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -37,8 +38,11 @@ const ClinicHomePage = () => {
     navigate('/clinic/consult');
   };
 
-  const update = (field: keyof RegistrationForm, value: string) => {
+  const update = (field: keyof RegistrationForm, value: string | string[]) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const clearError = (field: string) => {
     if (errors[field]) {
       setErrors((prev) => {
         const next = { ...prev };
@@ -48,6 +52,34 @@ const ClinicHomePage = () => {
     }
   };
 
+  const toggleDepartment = (key: string) => {
+    const current = form.departments;
+    const index = current.indexOf(key);
+    let next: string[];
+    if (index >= 0) {
+      next = current.filter((k) => k !== key);
+    } else {
+      next = [...current, key];
+    }
+    setForm((prev) => ({
+      ...prev,
+      departments: next,
+      department: next.length > 0 ? next[0] : '',
+    }));
+    clearError('departments');
+  };
+
+  const removeDepartment = (key: string) => {
+    const next = form.departments.filter((k) => k !== key);
+    setForm((prev) => ({
+      ...prev,
+      departments: next,
+      department: next.length > 0 ? next[0] : '',
+    }));
+  };
+
+  const isMaxSelected = false;
+
   return (
     <div className="min-h-screen bg-[#fafbfc]">
       {/* 顶部标题区 */}
@@ -56,25 +88,35 @@ const ClinicHomePage = () => {
         style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
       >
         <div className="max-w-[720px] mx-auto px-4 md:px-6 py-10 md:py-14">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center">
-              <Stethoscope className="w-6 h-6" />
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center">
+                <Stethoscope className="w-6 h-6" />
+              </div>
+              <div>
+                <h1 className="text-2xl md:text-3xl font-bold tracking-wide">
+                  模拟门诊 · 网上问诊
+                </h1>
+                <p className="text-sm text-white/70 mt-1">
+                  Simulated Outpatient Clinic
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-2xl md:text-3xl font-bold tracking-wide">
-                模拟门诊 · 网上问诊
-              </h1>
-              <p className="text-sm text-white/70 mt-1">
-                Simulated Outpatient Clinic
-              </p>
-            </div>
+            <button
+              onClick={() => navigate('/clinic/my-records')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/15 hover:bg-white/25 rounded-md text-sm transition-colors whitespace-nowrap"
+              data-testid="my-records-link"
+            >
+              <FileText className="w-4 h-4" />
+              我的病历
+            </button>
           </div>
         </div>
       </div>
 
       <main className="max-w-[720px] mx-auto px-4 md:px-6 -mt-4 pb-12">
         {/* 挂号表单 */}
-        <div className="bg-white border border-[#e2e8f0] rounded-lg shadow-sm">
+        <div className="bg-white border border-[#e2e8f0] rounded-lg shadow-sm mt-16">
           <div
             className="px-5 md:px-8 py-4 border-b border-[#e2e8f0] bg-[#f7fafc]"
             style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
@@ -177,58 +219,90 @@ const ClinicHomePage = () => {
               />
             </div>
 
-            {/* 就诊科室 */}
+            {/* 就诊科室 - 多选 */}
             <div>
-              <label className="block text-sm font-medium text-[#2d3748] mb-1.5">
-                就诊科室 <span className="text-[#c53030]">*</span>
-              </label>
-              <select
-                value={form.department}
-                onChange={(e) => update('department', e.target.value)}
-                className={`w-full px-3 py-2 border rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#2b6cb0]/40 transition-colors ${
-                  errors.department
-                    ? 'border-[#fc8181]'
-                    : 'border-[#cbd5e0]'
-                }`}
-                style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-              >
-                <option value="">请选择科室</option>
-                {DEPARTMENTS.map((dept) => (
-                  <option key={dept.key} value={dept.name}>
-                    {dept.name}
-                  </option>
-                ))}
-              </select>
-              {errors.department && (
-                <p className="text-xs text-[#c53030] mt-1">
-                  {errors.department}
-                </p>
-              )}
-            </div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm font-medium text-[#2d3748]">
+                  就诊科室 <span className="text-[#c53030]">*</span>
+                </label>
+                <span className="text-xs text-[#718096]">
+                  已选 <span className="text-[#2b6cb0] font-medium">{form.departments.length}</span> 个
+                  {form.departments.length > 1 && (
+                    <span className="ml-2 px-1.5 py-0.5 bg-[#ebf4ff] text-[#2b6cb0] rounded text-[10px] font-medium">
+                      多科会诊
+                    </span>
+                  )}
+                </span>
+              </div>
 
-            {/* 主诉 */}
-            <div>
-              <label className="block text-sm font-medium text-[#2d3748] mb-1.5">
-                主诉 <span className="text-[#c53030]">*</span>
-              </label>
-              <textarea
-                value={form.chiefComplaint}
-                onChange={(e) => update('chiefComplaint', e.target.value)}
-                placeholder="请简要描述您的主要不适...
-如：情绪低落3个月，失眠2周"
-                rows={4}
-                className={`w-full px-3 py-2 border rounded-md text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#2b6cb0]/40 transition-colors ${
-                  errors.chiefComplaint
-                    ? 'border-[#fc8181]'
-                    : 'border-[#cbd5e0]'
-                }`}
-                style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-              />
-              {errors.chiefComplaint && (
+              {/* 已选科室展示 */}
+              {form.departments.length > 0 && (
+                <div className="flex flex-wrap gap-2 mb-3 p-2 bg-[#f7fafc] border border-[#e2e8f0] rounded-md">
+                  {form.departments.map((key, idx) => (
+                    <span
+                      key={key}
+                      className={`inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full ${
+                        idx === 0
+                          ? 'bg-[#2b6cb0] text-white'
+                          : 'bg-[#ebf4ff] text-[#2b6cb0] border border-[#bee3f8]'
+                      }`}
+                    >
+                      {idx === 0 && (
+                        <span className="text-[10px] opacity-80">主</span>
+                      )}
+                      <span>{getDepartmentName(key)}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeDepartment(key)}
+                        className="ml-0.5 hover:opacity-70"
+                        aria-label={`删除${getDepartmentName(key)}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* 科室选择 grid */}
+              <div className="grid grid-cols-3 md:grid-cols-4 gap-2">
+                {DEPARTMENTS.map((dept) => {
+                  const isSelected = form.departments.includes(dept.key);
+                  const isPrimary = form.departments[0] === dept.key;
+                  const disabled = !isSelected && isMaxSelected;
+                  return (
+                    <button
+                      key={dept.key}
+                      type="button"
+                      onClick={() => toggleDepartment(dept.key)}
+                      disabled={disabled}
+                      className={`relative py-2 px-2 text-sm border rounded-md transition-all ${
+                        isSelected
+                          ? isPrimary
+                            ? 'bg-[#2b6cb0] text-white border-[#2b6cb0] font-medium'
+                            : 'bg-[#ebf4ff] text-[#2b6cb0] border-[#2b6cb0]'
+                          : disabled
+                            ? 'bg-[#f7fafc] text-[#cbd5e0] border-[#e2e8f0] cursor-not-allowed'
+                            : 'bg-white text-[#2d3748] border-[#cbd5e0] hover:border-[#2b6cb0] hover:text-[#2b6cb0]'
+                      }`}
+                      style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+                    >
+                      {isPrimary && (
+                        <span className="absolute top-0.5 right-1 text-[9px] opacity-80">主诊</span>
+                      )}
+                      {dept.name}
+                    </button>
+                  );
+                })}
+              </div>
+              {errors.departments && (
                 <p className="text-xs text-[#c53030] mt-1">
-                  {errors.chiefComplaint}
+                  {errors.departments}
                 </p>
               )}
+              <p className="text-xs text-[#a0aec0] mt-1">
+                点击科室选中，第一个选中的为主诊科室；如需取消点击已选科室上的 ×
+              </p>
             </div>
 
             {/* 提交按钮 */}

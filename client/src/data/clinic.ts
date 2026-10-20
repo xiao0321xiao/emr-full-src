@@ -13,6 +13,7 @@ export interface PhysicalExam {
 
 export interface PrescriptionItem {
   drugKey: string;
+  customName?: string;
   form?: string;
   specLabel?: string;
   manufacturer?: string;
@@ -24,6 +25,13 @@ export interface PrescriptionItem {
   quantity?: string;
   dosage: string;
   duration: string;
+  // 灵活模式字段
+  dosageMode?: 'simple' | 'flexible';
+  morningDosage?: string;
+  noonDosage?: string;
+  eveningDosage?: string;
+  bedtimeDosage?: string;
+  frequencyPreset?: string;
 }
 
 export interface DiagnosisItem {
@@ -34,10 +42,18 @@ export interface DiagnosisItem {
   course?: string;
   specifiers?: string[];
   customName?: string;
+  customIcd10?: string;
+  isSuspected?: boolean;
 }
 
 export interface AuxExamChecked {
   [itemKey: string]: { checked: boolean; result: string };
+}
+
+export interface TreatmentPlanItem {
+  key: string;
+  name: string;
+  details?: string;
 }
 
 export interface AuxExamState {
@@ -58,46 +74,161 @@ import {
 Object.assign(DIAGNOSIS_COMBO_OPTIONS, FULL_COMBO as Record<string, DiagnosisCombo>);
 
 export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: string): string {
-  if (item.customName) return item.customName;
-  const combo = DIAGNOSIS_COMBO_OPTIONS[item.diseaseKey];
-  if (combo && 'namePattern' in combo && typeof combo.namePattern === 'function') {
-    try {
-      const result = getDiagnosisFullDisplay(item.diseaseKey, {
-        episodeType: item.episodeType,
-        severity: item.severity,
-        subtype: item.subtype,
-        specifiers: item.specifiers,
-        course: item.course,
-      });
-      return result;
-    } catch {
-      return diseaseNameFallback || combo.baseName || item.diseaseKey;
+  let base = '';
+  if (item.customName) {
+    base = item.customName;
+  } else {
+    const combo = DIAGNOSIS_COMBO_OPTIONS[item.diseaseKey];
+    if (combo && 'namePattern' in combo && typeof combo.namePattern === 'function') {
+      try {
+        base = getDiagnosisFullDisplay(item.diseaseKey, {
+          episodeType: item.episodeType,
+          severity: item.severity,
+          subtype: item.subtype,
+          specifiers: item.specifiers,
+          course: item.course,
+        });
+      } catch {
+        base = diseaseNameFallback || combo.baseName || item.diseaseKey;
+      }
+    } else {
+      // 全科疾病（非精神科诊断组合）
+      const gen = getGeneralDiagnosis(item.diseaseKey);
+      if (gen) {
+        base = gen.name;
+      } else {
+        base = diseaseNameFallback || item.diseaseKey;
+      }
     }
   }
-  return diseaseNameFallback || item.diseaseKey;
+  if (item.isSuspected) {
+    return base + '？';
+  }
+  return base;
 }
 
 export function getDiagnosisIcd10(diseaseKey: string): string | undefined {
   return getIcd10(diseaseKey);
 }
 
+export function getDiagnosisItemIcd10(item: DiagnosisItem): string | undefined {
+  if (item.customIcd10) return item.customIcd10;
+  return getIcd10(item.diseaseKey);
+}
+
 export function getDiagnosisIcd11(diseaseKey: string): string | undefined {
   return getIcd11(diseaseKey);
 }
 
+import {
+  GENERAL_DIAGNOSES,
+  GENERAL_DIAGNOSES_BY_DEPT,
+  GENERAL_DEPARTMENTS,
+  getGeneralDiagnosis,
+  type GeneralDiagnosis,
+} from './general-diagnoses';
 import { type MedicationInfo } from './medications';
-import { MEDICATION_FORM_LABELS } from './prescription-meta';
+import { MEDICATION_FORM_LABELS, FREQUENCY_PRESETS } from './prescription-meta';
+
+export type {
+  GeneralDiagnosis,
+};
+
+// 合并精神科诊断组合 + 全科疾病，用于问诊页诊断选择器搜索
+export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?: string; icd11?: string; aliases?: string[]; source: 'combo' | 'general'; }[] {
+  const results: { key: string; name: string; icd10?: string; icd11?: string; aliases?: string[]; source: 'combo' | 'general'; }[] = [];
+  for (const [key, combo] of Object.entries(DIAGNOSIS_COMBO_OPTIONS)) {
+    results.push({
+      key,
+      name: combo.baseName,
+      icd10: combo.icd10,
+      icd11: combo.icd11,
+      aliases: combo.aliases,
+      source: 'combo',
+    });
+  }
+  for (const d of GENERAL_DIAGNOSES) {
+    results.push({
+      key: d.key,
+      name: d.name,
+      icd10: d.icd10,
+      icd11: d.icd11,
+      aliases: d.aliases,
+      source: 'general',
+    });
+  }
+  return results;
+}
+
+export function getDiagnosisWithIcdDisplay(item: DiagnosisItem, diseaseNameFallback?: string): string {
+  const baseDisplay = getDiagnosisDisplay(item, diseaseNameFallback);
+  const icd10 = getDiagnosisIcd10(item.diseaseKey)
+    ?? getGeneralDiagnosis(item.diseaseKey)?.icd10;
+  if (icd10) {
+    return `${baseDisplay}（ICD-10: ${icd10}）`;
+  }
+  return baseDisplay;
+}
+
+export function getDiagnosisDepartmentsForBrowse(): { key: string; name: string; diseaseKeys: string[] }[] {
+  const depts: { key: string; name: string; diseaseKeys: string[] }[] = [];
+  for (const dept of GENERAL_DEPARTMENTS) {
+    const items = GENERAL_DIAGNOSES_BY_DEPT[dept] ?? [];
+    depts.push({
+      key: `general-${dept}`,
+      name: dept,
+      diseaseKeys: items.map((d) => d.key),
+    });
+  }
+  return depts;
+}
 
 export interface PrescriptionDisplay {
   nameLine: string;
   usageLine: string;
 }
 
+export function formatTreatmentPlanDisplay(items: TreatmentPlanItem[]): string {
+  if (!items || items.length === 0) return '';
+  const mainItems = items.filter((t) => t.key !== 'psychological-assessment');
+  const assessmentItem = items.find((t) => t.key === 'psychological-assessment');
+  const parts: string[] = [];
+  if (mainItems.length > 0) {
+    parts.push(`治疗计划：${mainItems.map((t) => t.name).join('、')}`);
+  }
+  if (assessmentItem && assessmentItem.details) {
+    parts.push(`心理测评：${assessmentItem.details}`);
+  }
+  return parts.join('；');
+}
+
+export const TREATMENT_PLAN_OPTIONS = [
+  { key: 'mect', name: 'MECT（无抽搐电休克治疗）' },
+  { key: 'rtms', name: 'rTMS（重复经颅磁刺激）' },
+  { key: 'biofeedback', name: '生物反馈治疗' },
+  { key: 'cbt', name: '认知行为治疗（CBT）' },
+  { key: 'ipt', name: '人际关系治疗（IPT）' },
+  { key: 'family-therapy', name: '家庭治疗' },
+  { key: 'group-therapy', name: '团体心理治疗' },
+  { key: 'recreational-therapy', name: '工娱治疗' },
+  { key: 'cbt-i', name: '失眠CBT-I' },
+  { key: 'relaxation-mindfulness', name: '放松训练/正念治疗' },
+  { key: 'psychodynamic', name: '精神分析/心理动力学治疗' },
+  { key: 'hypnotherapy', name: '催眠治疗' },
+  { key: 'psychological-assessment', name: '心理测评' },
+];
+
+export const PSYCHOLOGICAL_ASSESSMENT_SCALES = [
+  'SCL-90', 'SDS', 'SAS', 'PHQ-9', 'GAD-7', 'BRMS', 'SAPS',
+  'HRSD', 'HAMA', 'MDQ', 'SSI', 'PCL-5', 'MSSMHS', 'EPDS',
+  'HCL-32', 'EPQ', 'IQ测验', 'TESS', 'ADL', '金赛性学调查',
+];
+
 export function formatPrescriptionDisplay(
   p: PrescriptionItem,
   med?: MedicationInfo,
 ): PrescriptionDisplay {
-  const genericName = med?.genericName || p.drugKey;
+  const genericName = p.customName || med?.genericName || p.drugKey;
   const manufacturer = p.manufacturer || '';
   const specLabel = p.specLabel || '';
   const qty = p.quantity || '1';
@@ -105,12 +236,42 @@ export function formatPrescriptionDisplay(
     `${genericName}${manufacturer ? `[${manufacturer}]` : ''}` +
     `${specLabel ? `[${specLabel}]` : ''} X ${qty}盒`;
 
-  const parts: string[] = [];
-  if (p.dosageAmount) parts.push(`每次${p.dosageAmount}`);
-  if (p.frequency) parts.push(p.frequency);
-  if (p.route) parts.push(p.route);
   const days = p.durationDays ? `${p.durationDays}天` : '';
-  const usageBase = parts.join('，');
+  const routePart = p.route || '';
+
+  let usageBase = '';
+
+  if (p.dosageMode === 'flexible') {
+    // 灵活模式：列出非空时段剂量 + 途径 + 疗程
+    const m = p.morningDosage || '';
+    const n = p.noonDosage || '';
+    const e = p.eveningDosage || '';
+    const b = p.bedtimeDosage || '';
+
+    const parts2: string[] = [];
+    if (m) parts2.push(`早上${m}mg`);
+    if (n) parts2.push(`中午${n}mg`);
+    if (e) parts2.push(`晚上${e}mg`);
+    if (b) parts2.push(`睡前${b}mg`);
+
+    if (parts2.length > 0) {
+      usageBase = parts2.join('，');
+    }
+    // 所有时段都为空 → 后面会 fallback 到"遵医嘱"
+  } else {
+    // 简单模式：保持原有逻辑
+    const parts: string[] = [];
+    if (p.dosageAmount) parts.push(`每次${p.dosageAmount}`);
+    if (p.frequency) parts.push(p.frequency);
+    if (p.route) parts.push(p.route);
+    usageBase = parts.join('，');
+  }
+
+  // 加上途径（灵活模式下上面没拼途径，这里补上）
+  if (p.dosageMode === 'flexible' && routePart && !usageBase.includes(routePart)) {
+    usageBase = usageBase ? `${usageBase}，${routePart}` : routePart;
+  }
+
   const usageLine = usageBase
     ? `${usageBase}${days ? '，' + days : ''}`
     : p.dosage
@@ -118,6 +279,122 @@ export function formatPrescriptionDisplay(
       : '遵医嘱';
 
   return { nameLine, usageLine };
+}
+
+// 根据频次预设获取对应时段字段列表
+export function getPresetTimeSlots(preset: string): ('morning' | 'noon' | 'evening' | 'bedtime')[] {
+  switch (preset) {
+    case '每日1次（早上）':
+      return ['morning'];
+    case '每日1次（中午）':
+      return ['noon'];
+    case '每日1次（晚上）':
+      return ['evening'];
+    case '每日1次（睡前）':
+      return ['bedtime'];
+    case '每日2次（早晚）':
+      return ['morning', 'evening'];
+    case '每日2次（中晚）':
+      return ['noon', 'evening'];
+    case '每日2次（早中）':
+      return ['morning', 'noon'];
+    case '每日3次（早中晚）':
+      return ['morning', 'noon', 'evening'];
+    case '每日4次（早中晚睡前）':
+      return ['morning', 'noon', 'evening', 'bedtime'];
+    default:
+      return [];
+  }
+}
+
+export const TIME_SLOT_LABELS: Record<string, string> = {
+  morning: '早上',
+  noon: '中午',
+  evening: '晚上',
+  bedtime: '睡前',
+};
+
+// 简单模式→灵活模式智能迁移
+export function migrateSimpleToFlexible(p: PrescriptionItem): Partial<PrescriptionItem> {
+  const dose = p.dosageAmount || '';
+  const freq = p.frequency || '';
+  const timing = p.timing || '';
+
+  let preset = FREQUENCY_PRESETS[0]; // 默认每日1次（早上）
+  let morningDosage = '';
+  let noonDosage = '';
+  let eveningDosage = '';
+  let bedtimeDosage = '';
+
+  if (freq === '每日1次') {
+    if (timing === '睡前') {
+      preset = '每日1次（睡前）';
+      bedtimeDosage = dose;
+    } else if (timing === '饭后' || timing === '饭前') {
+      preset = '每日1次（早上）';
+      morningDosage = dose;
+    } else {
+      preset = '每日1次（早上）';
+      morningDosage = dose;
+    }
+  } else if (freq === '每日2次') {
+    preset = '每日2次（早晚）';
+    morningDosage = dose;
+    eveningDosage = dose;
+  } else if (freq === '每日3次') {
+    preset = '每日3次（早中晚）';
+    morningDosage = dose;
+    noonDosage = dose;
+    eveningDosage = dose;
+  } else if (freq === '每日4次') {
+    preset = '每日4次（早中晚睡前）';
+    morningDosage = dose;
+    noonDosage = dose;
+    eveningDosage = dose;
+    bedtimeDosage = dose;
+  } else if (freq === '每晚1次') {
+    preset = '每日1次（睡前）';
+    bedtimeDosage = dose;
+  } else {
+    preset = '每日1次（早上）';
+    morningDosage = dose;
+  }
+
+  return {
+    dosageMode: 'flexible',
+    frequencyPreset: preset,
+    morningDosage,
+    noonDosage,
+    eveningDosage,
+    bedtimeDosage,
+  };
+}
+
+// 灵活模式→简单模式迁移（取最早时段剂量作为每次剂量）
+export function migrateFlexibleToSimple(p: PrescriptionItem): Partial<PrescriptionItem> {
+  const doses = [p.morningDosage, p.noonDosage, p.eveningDosage, p.bedtimeDosage].filter(Boolean);
+  const firstDose = p.morningDosage || p.noonDosage || p.eveningDosage || p.bedtimeDosage || '';
+
+  let frequency = '每日1次';
+  const preset = p.frequencyPreset || '';
+  if (preset.includes('每日2次')) frequency = '每日2次';
+  else if (preset.includes('每日3次')) frequency = '每日3次';
+  else if (preset.includes('每日4次')) frequency = '每日4次';
+  else if (preset.includes('睡前')) frequency = '每晚1次';
+
+  const allSame = doses.length > 0 && doses.every((d) => d === doses[0]);
+  const dosageAmount = allSame ? doses[0] : firstDose;
+
+  return {
+    dosageMode: 'simple',
+    dosageAmount,
+    frequency,
+    morningDosage: undefined,
+    noonDosage: undefined,
+    eveningDosage: undefined,
+    bedtimeDosage: undefined,
+    frequencyPreset: undefined,
+  };
 }
 
 function migrateDiagnoses(raw: unknown): DiagnosisItem[] {
@@ -138,6 +415,7 @@ export interface ClinicRecord {
   recordNo: string;
   visitDate: string;
   department: string;
+  departments: string[];
   patientName: string;
   gender: string;
   age: string;
@@ -151,6 +429,7 @@ export interface ClinicRecord {
   auxiliaryExam: string;
   diagnoses: DiagnosisItem[];
   prescriptions: PrescriptionItem[];
+  treatmentPlan: TreatmentPlanItem[];
   nonDrugTreatment: string;
   healthEducation: string;
   createdAt: number;
@@ -162,14 +441,232 @@ export interface RegistrationForm {
   age: string;
   phone: string;
   department: string;
+  departments: string[];
   chiefComplaint: string;
 }
 
 export const DEPARTMENTS = [
   { key: 'psychiatry', name: '精神科' },
   { key: 'psychology', name: '心理科' },
+  { key: 'sleep-medicine', name: '睡眠医学科' },
+  { key: 'psychosomatic-medicine', name: '心身医学科' },
+  { key: 'rehabilitation', name: '康复医学科' },
+  { key: 'pain', name: '疼痛科' },
+  { key: 'clinical-nutrition', name: '临床营养科' },
+  { key: 'general-practice', name: '全科医学科' },
+  { key: 'dermatology-std', name: '皮肤性病科' },
+  { key: 'infectious-disease', name: '感染科' },
+  { key: 'tuberculosis', name: '结核科' },
+  { key: 'mental-health-center', name: '精神卫生中心' },
+  { key: 'forensic-psychiatry', name: '司法鉴定科' },
+  { key: 'psychotherapy-clinic', name: '心理治疗门诊' },
+  { key: 'drug-dependence', name: '药物依赖科' },
+  { key: 'alcohol-treatment', name: '戒酒门诊' },
+  { key: 'smoking-cessation', name: '戒烟门诊' },
+  { key: 'methadone-clinic', name: '美沙酮门诊' },
+  { key: 'geriatric-psychiatry', name: '老年精神科' },
   { key: 'child-psychiatry', name: '儿童精神科' },
+  { key: 'adolescent-psychology', name: '青少年心理门诊' },
+  { key: 'psychosomatic-ward', name: '心身病房' },
+  { key: 'mood-disorders', name: '情感障碍门诊' },
+  { key: 'early-psychosis', name: '早期精神病门诊' },
+  { key: 'crisis-intervention', name: '心理危机干预' },
+  { key: 'neuropsychology', name: '神经心理门诊' },
+  { key: 'brain-function-lab', name: '脑功能检查室' },
+  { key: 'mect-treatment', name: 'MECT治疗室' },
+  { key: 'rtms-treatment', name: 'rTMS治疗室' },
+  { key: 'psychological-counseling', name: '心理咨询门诊' },
+  { key: 'marriage-family-therapy', name: '婚姻家庭咨询门诊' },
+  { key: 'student-psychology', name: '学生心理门诊' },
+  { key: 'occupational-psychology', name: '职业心理门诊' },
+  { key: 'hypnotherapy', name: '催眠治疗门诊' },
+  { key: 'biofeedback-therapy', name: '生物反馈治疗门诊' },
+  { key: 'recreational-therapy', name: '工娱治疗门诊' },
+  { key: 'cardiology', name: '心血管内科' },
+  { key: 'respiratory', name: '呼吸内科' },
+  { key: 'gastroenterology', name: '消化内科' },
+  { key: 'nephrology', name: '肾内科' },
+  { key: 'hematology', name: '血液内科' },
+  { key: 'endocrinology', name: '内分泌科' },
+  { key: 'rheumatology', name: '风湿免疫科' },
+  { key: 'geriatrics', name: '老年病科' },
+  { key: 'oncology', name: '肿瘤科' },
+  { key: 'emergency', name: '急诊科' },
+  { key: 'icu', name: '重症医学科' },
+  { key: 'internal-medicine', name: '普通内科' },
+  { key: 'neurology', name: '神经内科' },
+  { key: 'general-surgery', name: '普通外科' },
+  { key: 'neurosurgery', name: '神经外科' },
+  { key: 'thoracic-surgery', name: '胸外科' },
+  { key: 'cardiac-surgery', name: '心脏外科' },
+  { key: 'orthopedics', name: '骨科' },
+  { key: 'urology', name: '泌尿外科' },
+  { key: 'burns', name: '烧伤科' },
+  { key: 'plastic-surgery', name: '整形外科' },
+  { key: 'pediatric-surgery', name: '小儿外科' },
+  { key: 'cardiothoracic-surgery', name: '心胸外科' },
+  { key: 'gynecology', name: '妇科' },
+  { key: 'obstetrics', name: '产科' },
+  { key: 'reproductive-medicine', name: '生殖医学科' },
+  { key: 'family-planning', name: '计划生育科' },
+  { key: 'pediatrics', name: '儿科' },
+  { key: 'neonatology', name: '新生儿科' },
+  { key: 'pediatric-respiratory', name: '小儿呼吸科' },
+  { key: 'pediatric-gastroenterology', name: '小儿消化科' },
+  { key: 'pediatric-cardiology', name: '小儿心血管科' },
+  { key: 'pediatric-neurology', name: '小儿神经科' },
+  { key: 'pediatric-endocrinology', name: '小儿内分泌科' },
+  { key: 'child-healthcare', name: '儿童保健科' },
+  { key: 'tcm-internal', name: '中医内科' },
+  { key: 'tcm-orthopedics', name: '中医骨伤科' },
+  { key: 'tcm-gynecology', name: '中医妇科' },
+  { key: 'tcm-acupuncture', name: '针灸科' },
+  { key: 'tcm-tuina', name: '推拿科' },
+  { key: 'tcm-oncology', name: '中医肿瘤科' },
+  { key: 'tcm', name: '中医科' },
+  { key: 'ophthalmology', name: '眼科' },
+  { key: 'ent', name: '耳鼻喉科' },
+  { key: 'stomatology-endodontics', name: '口腔内科' },
+  { key: 'stomatology-surgery', name: '口腔颌面外科' },
+  { key: 'stomatology-prosthodontics', name: '口腔修复科' },
+  { key: 'stomatology-orthodontics', name: '口腔正畸科' },
+  { key: 'stomatology-implantology', name: '口腔种植科' },
+  { key: 'stomatology', name: '口腔科' },
+  { key: 'dermatology', name: '皮肤科' },
+  { key: 'occupational-medicine', name: '职业病科' },
+  { key: 'infectious-disease-pediatrics', name: '小儿感染科' },
+  { key: 'pediatric-nephrology', name: '小儿肾内科' },
+  { key: 'pediatric-hematology', name: '小儿血液科' },
+  { key: 'pediatric-rheumatology', name: '小儿风湿免疫科' },
+  { key: 'pediatric-oncology', name: '小儿肿瘤科' },
+  { key: 'neonatal-intensive-care', name: '新生儿重症监护室' },
+  { key: 'pediatric-critical-care', name: '儿童重症医学科' },
+  { key: 'pediatric-rehabilitation', name: '儿童康复科' },
+  { key: 'developmental-pediatrics', name: '儿童发育行为科' },
+  { key: 'perinatal-medicine', name: '围产医学科' },
+  { key: 'maternal-fetal-medicine', name: '母胎医学科' },
+  { key: 'gynecologic-oncology', name: '妇科肿瘤科' },
+  { key: 'urogynecology', name: '妇科泌尿盆底科' },
+  { key: 'reproductive-endocrinology', name: '生殖内分泌科' },
+  { key: 'menopause-clinic', name: '更年期门诊' },
+  { key: 'colorectal-surgery', name: '结直肠外科' },
+  { key: 'hepatobiliary-pancreatic-surgery', name: '肝胆胰外科' },
+  { key: 'vascular-surgery', name: '血管外科' },
+  { key: 'breast-surgery', name: '乳腺外科' },
+  { key: 'trauma-surgery', name: '创伤外科' },
+  { key: 'spine-surgery', name: '脊柱外科' },
+  { key: 'joint-surgery', name: '关节外科' },
+  { key: 'sports-medicine', name: '运动医学科' },
+  { key: 'hand-surgery', name: '手外科' },
+  { key: 'microsurgery', name: '显微外科' },
+  { key: 'cardiac-arrhythmia', name: '心律失常科' },
+  { key: 'heart-failure', name: '心力衰竭科' },
+  { key: 'coronary-heart-disease', name: '冠心病科' },
+  { key: 'hypertension', name: '高血压科' },
+  { key: 'structural-heart-disease', name: '结构性心脏病科' },
+  { key: 'interventional-cardiology', name: '心脏介入科' },
+  { key: 'diabetes-center', name: '糖尿病中心' },
+  { key: 'thyroid-clinic', name: '甲状腺专科' },
+  { key: 'osteoporosis-clinic', name: '骨质疏松专科' },
+  { key: 'pituitary-clinic', name: '垂体疾病专科' },
+  { key: 'asthma-clinic', name: '哮喘专科' },
+  { key: 'copd-clinic', name: '慢阻肺专科' },
+  { key: 'sleep-respiratory', name: '睡眠呼吸障碍科' },
+  { key: 'interventional-pulmonology', name: '呼吸介入科' },
+  { key: 'inflammatory-bowel-disease', name: '炎症性肠病专科' },
+  { key: 'hepatology', name: '肝病科' },
+  { key: 'pancreatology', name: '胰腺病专科' },
+  { key: 'clinical-immunology', name: '临床免疫科' },
+  { key: 'allergy', name: '变态反应科' },
+  { key: 'stroke-center', name: '卒中中心' },
+  { key: 'epilepsy-center', name: '癫痫中心' },
+  { key: 'headache-clinic', name: '头痛专科' },
+  { key: 'memory-clinic', name: '记忆障碍门诊' },
+  { key: 'movement-disorders', name: '运动障碍专科' },
+  { key: 'neurointensive-care', name: '神经重症监护室' },
+  { key: 'blood-purification', name: '血液净化中心' },
+  { key: 'peritoneal-dialysis', name: '腹膜透析中心' },
+  { key: 'stem-cell-transplant', name: '造血干细胞移植中心' },
+  { key: 'hemophilia-center', name: '血友病中心' },
+  { key: 'blood-transfusion', name: '输血科' },
+  { key: 'dermatology-cosmetic', name: '皮肤美容科' },
+  { key: 'dermatopathology', name: '皮肤病理科' },
+  { key: 'sexually-transmitted-disease', name: '性病科' },
+  { key: 'ophthalmology-cataract', name: '白内障专科' },
+  { key: 'ophthalmology-glaucoma', name: '青光眼专科' },
+  { key: 'ophthalmology-retina', name: '眼底病专科' },
+  { key: 'ophthalmology-ocular-plastic', name: '眼整形眼眶病科' },
+  { key: 'ophthalmology-pediatric', name: '小儿眼科' },
+  { key: 'optometry', name: '视光学科' },
+  { key: 'ent-rhinology', name: '鼻科' },
+  { key: 'ent-otology', name: '耳科' },
+  { key: 'ent-laryngology', name: '咽喉头颈外科' },
+  { key: 'ent-hearing', name: '听力眩晕中心' },
+  { key: 'stomatology-pediatric', name: '儿童口腔科' },
+  { key: 'stomatology-orthopedics', name: '口腔颌面外科' },
+  { key: 'stomatology-periodontics', name: '牙周科' },
+  { key: 'stomatology-endodontics2', name: '牙体牙髓科' },
+  { key: 'tcm-pediatrics', name: '中医儿科' },
+  { key: 'tcm-dermatology', name: '中医皮肤科' },
+  { key: 'tcm-ophthalmology', name: '中医眼科' },
+  { key: 'tcm-ent', name: '中医耳鼻喉科' },
+  { key: 'tcm-rehabilitation', name: '中医康复科' },
+  { key: 'integrative-medicine', name: '中西医结合科' },
+  { key: 'radiation-oncology', name: '放射治疗科' },
+  { key: 'medical-oncology', name: '肿瘤内科' },
+  { key: 'surgical-oncology', name: '肿瘤外科' },
+  { key: 'palliative-care', name: '姑息治疗科' },
+  { key: 'psychopharmacology', name: '精神药理专科' },
+  { key: 'eating-disorders', name: '进食障碍门诊' },
+  { key: 'obsessive-compulsive-disorder', name: '强迫症门诊' },
+  { key: 'autism-spectrum', name: '孤独症谱系障碍门诊' },
+  { key: 'adhd-clinic', name: '注意缺陷多动障碍门诊' },
+  { key: 'senile-dementia', name: '老年痴呆门诊' },
+  { key: 'sexual-psychology', name: '性心理门诊' },
+  { key: 'trauma-psychotherapy', name: '创伤心理治疗门诊' },
+  { key: 'sandplay-therapy', name: '沙盘治疗门诊' },
+  { key: 'art-therapy', name: '艺术治疗门诊' },
+  { key: 'dance-therapy', name: '舞动治疗门诊' },
+  { key: 'music-therapy', name: '音乐治疗门诊' },
 ];
+
+const DEPARTMENT_NAME_MAP: Record<string, string> = DEPARTMENTS.reduce(
+  (acc, d) => ({ ...acc, [d.key]: d.name }),
+  {} as Record<string, string>,
+);
+
+export function getDepartmentName(key: string): string {
+  return DEPARTMENT_NAME_MAP[key] || key;
+}
+
+export function getDepartmentDisplay(
+  department: string,
+  departments?: string[],
+): string {
+  // 优先使用 departments 数组（多科室）
+  if (departments && departments.length > 0) {
+    const names = departments.map((k) => getDepartmentName(k));
+    if (names.length === 1) return names[0];
+    return names.join('、');
+  }
+  // 兼容旧数据：department 可能是逗号分隔的多个 key
+  if (department && department.includes(',')) {
+    const keys = department.split(',').filter(Boolean);
+    const names = keys.map((k) => getDepartmentName(k.trim()));
+    if (names.length === 1) return names[0];
+    return names.join('、');
+  }
+  // 单个科室（可能是 key 也可能直接是中文名）
+  return department ? getDepartmentName(department) || department : '';
+}
+
+export function isMultiConsult(department: string, departments?: string[]): boolean {
+  if (departments && departments.length > 1) return true;
+  if (department && department.includes(',')) {
+    return department.split(',').filter(Boolean).length > 1;
+  }
+  return false;
+}
 
 export const CONSCIOUSNESS_OPTIONS = ['清醒', '嗜睡', '昏睡', '昏迷', '谵妄'];
 export const ORIENTATION_OPTIONS = [
@@ -288,6 +785,13 @@ export function getAllRecords(): ClinicRecord[] {
     if (!Array.isArray(data)) return [];
     return data.map((r) => ({
       ...r,
+      departments: r.departments && r.departments.length > 0
+        ? r.departments
+        : r.department
+          ? r.department.includes(',')
+            ? r.department.split(',').filter(Boolean)
+            : [r.department]
+          : [],
       diagnoses: migrateDiagnoses(r.diagnoses),
     }));
   } catch (e) {
@@ -338,11 +842,17 @@ export function clearPendingRegistration(): void {
 export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
   const now = new Date();
   const visitDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const deptKeys = form.departments && form.departments.length > 0
+    ? form.departments
+    : form.department ? [form.department] : [];
+  const primaryDept = deptKeys.length > 0 ? deptKeys[0] : form.department;
+
   return {
     id: generateId(),
     recordNo: generateRecordNo(),
     visitDate,
-    department: form.department,
+    department: primaryDept,
+    departments: deptKeys,
     patientName: form.patientName,
     gender: form.gender,
     age: form.age,
@@ -354,18 +864,19 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
     familyHistory: '',
     physicalExam: {
       general: '',
-      consciousness: ['清醒'],
-      orientation: ['完整'],
-      perception: ['正常'],
-      thinking: ['正常'],
-      emotion: ['正常'],
-      cognition: ['正常'],
-      behavior: ['正常'],
+      consciousness: [],
+      orientation: [],
+      perception: [],
+      thinking: [],
+      emotion: [],
+      cognition: [],
+      behavior: [],
       notes: '',
     },
     auxiliaryExam: '',
     diagnoses: [],
     prescriptions: [],
+    treatmentPlan: [],
     nonDrugTreatment: '',
     healthEducation: '',
     createdAt: Date.now(),

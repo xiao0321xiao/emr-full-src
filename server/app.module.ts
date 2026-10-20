@@ -9,6 +9,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { UsersModule } from './modules/users/users.module';
  import { MailModule } from './modules/mail/mail.module';
  import { AppSettingsModule } from './modules/app-settings/app-settings.module';
+import { ClinicModule } from './modules/clinic/clinic.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { UsersModule } from './modules/users/users.module';
      UsersModule,
      MailModule,
      AppSettingsModule,
+     ClinicModule,
     // ====== @route-section: business-modules END ======
 
     // ⚠️ @route-order: last

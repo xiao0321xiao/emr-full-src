@@ -167,6 +167,9 @@ const AdverseReactionsDisplay = ({
   return <InfoList items={fallback} />;
 };
 
+const FALLBACK_BOX_IMAGE =
+  '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk25xqwmyaa_ve_miaoda';
+
 const MedicationDetailPage = () => {
   const { drugKey } = useParams<{ drugKey: string }>();
   const navigate = useNavigate();
@@ -326,27 +329,42 @@ const MedicationDetailPage = () => {
           <header className="mb-8 md:mb-10 pb-6 border-b-2 border-[#1a365d]/10">
             <div className="flex flex-col md:flex-row-reverse gap-6 md:gap-8 items-start">
               {/* 右侧（移动端在上）：药盒图片 */}
-              {medication.boxImage && (
-                <div className="w-full md:w-1/3 flex-shrink-0">
-                  <div className="relative w-full aspect-square max-w-[260px] mx-auto md:mx-0 md:ml-auto border border-[#e2e8f0] rounded-md overflow-hidden shadow-sm bg-[#f7fafc]">
+              <div className="w-full md:w-1/3 flex-shrink-0">
+                <div className="relative w-full aspect-square max-w-[260px] mx-auto md:mx-0 md:ml-auto border border-[#e2e8f0] rounded-md overflow-hidden shadow-sm bg-[#f7fafc]">
+                  {medication.boxImage ? (
                     <Image
                       src={medication.boxImage}
                       alt={`${medication.genericName}药盒`}
                       className="w-full h-full object-contain p-3"
                       onError={handleImageError}
                     />
-                    <div
-                      className="absolute inset-0 hidden items-center justify-center flex-col gap-2 bg-[#f7fafc]"
-                      style={{ display: 'none' }}
-                    >
-                      <Pill className="w-10 h-10 text-[#cbd5e0]" />
-                      <span className="text-sm text-[#a0aec0]">
-                        {medication.genericName}
-                      </span>
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-white to-[#ebf8ff] p-4">
+                      <div className="w-full max-w-[140px] aspect-square rounded-lg overflow-hidden shadow-sm">
+                        <Image
+                          src={FALLBACK_BOX_IMAGE}
+                          alt="通用药盒图"
+                          className="w-full h-full object-contain"
+                          onError={handleImageError}
+                        />
+                      </div>
+                      <div className="text-center">
+                        <p className="text-sm font-medium text-[#1a365d] mb-0.5">
+                          {medication.genericName}
+                        </p>
+                        <p className="text-xs text-[#718096]">
+                          药盒图·示例样式
+                        </p>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
-              )}
+                {medication.brandNames[0] && (
+                  <p className="text-center text-xs text-[#718096] mt-2">
+                    示例：{medication.brandNames[0]}品牌
+                  </p>
+                )}
+              </div>
 
               {/* 左侧（移动端在下）：药物名称信息 */}
               <div className="flex-1 flex flex-col justify-center">
