@@ -1,15 +1,20 @@
 import { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Printer, Download } from 'lucide-react';
+import { ArrowLeft, Printer, Download, AlertCircle, LogIn } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, getDiagnosisDisplay, type ClinicRecord, type DiagnosisItem, formatPrescriptionDisplay } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, type ClinicRecord, type DiagnosisItem, formatPrescriptionDisplay } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { getClinicRecord } from '@client/src/api/clinic';
 import hospitalLogo from '@client/src/assets/hospital-logo.png';
 import signatureImg from '@client/src/assets/signature.png';
 import { Image } from '@client/src/components/ui/image';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type ErrorType = 'notFound' | 'unauthorized' | 'serverError';
 
 const ClinicRecordPage = () => {
   const { id } = useParams<{ id: string }>();
@@ -18,15 +23,136 @@ const ClinicRecordPage = () => {
   const [record, setRecord] = useState<ClinicRecord | null>(null);
   const [exporting, setExporting] = useState(false);
 
+  const [loading, setLoading] = useState(true);
+  const [errorType, setErrorType] = useState<ErrorType | null>(null);
+
   useEffect(() => {
     if (!id) return;
-    const r = getRecordById(id);
-    if (!r) {
-      setRecord(null);
+    setLoading(true);
+    setErrorType(null);
+
+    // 先查本地 localStorage
+    const local = getRecordById(id);
+    if (local) {
+      setRecord(local);
+      setLoading(false);
       return;
     }
-    setRecord(r);
+
+    // 本地没有，尝试从后端 API 获取
+    // 非 uuid 格式的 id 直接跳过 API 调用
+    if (!UUID_REGEX.test(id)) {
+      setErrorType('notFound');
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const serverRecord = await getClinicRecord(id);
+        if (cancelled) return;
+        if (serverRecord) {
+          // 同步到本地，方便下次打开
+          const localRecord = convertApiToLocal(serverRecord);
+          saveRecord(localRecord);
+          setRecord(localRecord);
+        } else {
+          setErrorType('notFound');
+        }
+      } catch (err: unknown) {
+        logger.warn('从后端获取病历失败', err);
+        if (cancelled) return;
+
+        const axiosErr = err as {
+          response?: { status?: number };
+        };
+        const status = axiosErr.response?.status;
+
+        // 再次检查本地（可能并发写入）
+        const localRetry = getRecordById(id);
+        if (localRetry) {
+          setRecord(localRetry);
+          return;
+        }
+
+        if (status === 401) {
+          setErrorType('unauthorized');
+        } else if (status === 404) {
+          setErrorType('notFound');
+        } else {
+          setErrorType('serverError');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
+
+  // 后端 ClinicRecord → 本地 ClinicRecord 格式转换
+  const convertApiToLocal = (apiRecord: import('@shared/api.interface').ClinicRecord): ClinicRecord => {
+    return {
+      id: apiRecord.id,
+      recordNo: apiRecord.recordNo,
+      visitDate: apiRecord.visitDate,
+      department: apiRecord.department,
+      patientName: apiRecord.patientName,
+      gender: apiRecord.gender,
+      age: apiRecord.age,
+      phone: apiRecord.phone,
+      chiefComplaint: apiRecord.chiefComplaint,
+      presentIllness: apiRecord.presentIllness,
+      pastHistory: apiRecord.pastHistory,
+      personalHistory: apiRecord.personalHistory,
+      familyHistory: apiRecord.familyHistory,
+      physicalExam: {
+        consciousness: apiRecord.physicalExam.consciousness,
+        orientation: apiRecord.physicalExam.orientation,
+        perception: apiRecord.physicalExam.perception,
+        thinking: apiRecord.physicalExam.thinking,
+        emotion: apiRecord.physicalExam.emotion,
+        cognition: apiRecord.physicalExam.cognition,
+        behavior: apiRecord.physicalExam.behavior,
+        general: apiRecord.physicalExam.general,
+        notes: apiRecord.physicalExam.notes,
+      },
+      auxiliaryExam: apiRecord.auxiliaryExam,
+      diagnoses: apiRecord.diagnoses.map((d) => ({
+        diseaseKey: d.diseaseKey,
+        severity: d.severity,
+        subtype: d.subtype,
+        course: d.course,
+        isSuspected: d.isSuspected,
+      })),
+      prescriptions: apiRecord.prescriptions.map((p) => ({
+        drugKey: p.drugKey,
+        form: p.form,
+        specLabel: p.specLabel,
+        manufacturer: p.manufacturer,
+        dosageAmount: p.dosage,
+        frequency: p.frequency,
+        timing: p.timeOfDay,
+        route: p.route,
+        durationDays: p.durationDays ? String(p.durationDays) : '',
+        quantity: p.quantity ? String(p.quantity) : '1',
+        dosage: '',
+        duration: p.durationDays ? `${p.durationDays}天` : '',
+        dosageMode: p.dosageMode,
+        morningDosage: p.morningDosage,
+        noonDosage: p.noonDosage,
+        eveningDosage: p.eveningDosage,
+        bedtimeDosage: p.bedtimeDosage,
+        frequencyPreset: p.frequencyPreset,
+      })),
+      nonDrugTreatment: apiRecord.nonDrugTreatment,
+      healthEducation: apiRecord.healthEducation,
+      createdAt: new Date(apiRecord.createdAt).getTime(),
+    };
+  };
 
   const handlePrint = () => {
     window.print();
@@ -56,17 +182,60 @@ const ClinicRecordPage = () => {
     }
   };
 
-  if (!record) {
+  if (loading) {
     return (
       <div className="min-h-screen bg-[#fafbfc]">
         <div className="max-w-[960px] mx-auto px-4 md:px-6 py-16 text-center">
-          <p className="text-[#4a5568] text-base">未找到该病历</p>
-          <button
-            onClick={() => navigate('/clinic/my-records')}
-            className="mt-4 text-[#2b6cb0] text-sm hover:underline"
-          >
-            返回我的病历
-          </button>
+          <p className="text-[#718096] text-base">加载中...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!record || errorType) {
+    let title = '未找到该病历';
+    let subtitle = '该病历可能已被删除或不存在';
+    let actionLabel = '返回我的病历';
+    let showLogin = false;
+
+    if (errorType === 'unauthorized') {
+      title = '请先登录后查看';
+      subtitle = '登录后可查看您保存的云端病历';
+      actionLabel = '去登录';
+      showLogin = true;
+    } else if (errorType === 'serverError') {
+      title = '加载失败';
+      subtitle = '服务器暂时不可用，请稍后重试';
+      actionLabel = '返回我的病历';
+    }
+
+    return (
+      <div className="min-h-screen bg-[#fafbfc]">
+        <div className="max-w-[960px] mx-auto px-4 md:px-6 py-16 text-center">
+          <AlertCircle className="w-12 h-12 text-[#cbd5e0] mx-auto mb-4" />
+          <p className="text-[#4a5568] text-base mb-2" style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}>
+            {title}
+          </p>
+          <p className="text-[#a0aec0] text-sm mb-6">
+            {subtitle}
+          </p>
+          {showLogin ? (
+            <button
+              onClick={() => navigate('/user/login')}
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#2b6cb0] text-white text-sm rounded-md hover:bg-[#2c5282] transition-colors"
+              style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+            >
+              <LogIn className="w-4 h-4" />
+              {actionLabel}
+            </button>
+          ) : (
+            <button
+              onClick={() => navigate('/clinic/my-records')}
+              className="mt-4 text-[#2b6cb0] text-sm hover:underline"
+            >
+              {actionLabel}
+            </button>
+          )}
         </div>
       </div>
     );

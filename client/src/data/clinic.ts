@@ -24,6 +24,13 @@ export interface PrescriptionItem {
   quantity?: string;
   dosage: string;
   duration: string;
+  // 灵活模式字段
+  dosageMode?: 'simple' | 'flexible';
+  morningDosage?: string;
+  noonDosage?: string;
+  eveningDosage?: string;
+  bedtimeDosage?: string;
+  frequencyPreset?: string;
 }
 
 export interface DiagnosisItem {
@@ -34,6 +41,7 @@ export interface DiagnosisItem {
   course?: string;
   specifiers?: string[];
   customName?: string;
+  isSuspected?: boolean;
 }
 
 export interface AuxExamChecked {
@@ -58,28 +66,37 @@ import {
 Object.assign(DIAGNOSIS_COMBO_OPTIONS, FULL_COMBO as Record<string, DiagnosisCombo>);
 
 export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: string): string {
-  if (item.customName) return item.customName;
-  const combo = DIAGNOSIS_COMBO_OPTIONS[item.diseaseKey];
-  if (combo && 'namePattern' in combo && typeof combo.namePattern === 'function') {
-    try {
-      const result = getDiagnosisFullDisplay(item.diseaseKey, {
-        episodeType: item.episodeType,
-        severity: item.severity,
-        subtype: item.subtype,
-        specifiers: item.specifiers,
-        course: item.course,
-      });
-      return result;
-    } catch {
-      return diseaseNameFallback || combo.baseName || item.diseaseKey;
+  let base = '';
+  if (item.customName) {
+    base = item.customName;
+  } else {
+    const combo = DIAGNOSIS_COMBO_OPTIONS[item.diseaseKey];
+    if (combo && 'namePattern' in combo && typeof combo.namePattern === 'function') {
+      try {
+        base = getDiagnosisFullDisplay(item.diseaseKey, {
+          episodeType: item.episodeType,
+          severity: item.severity,
+          subtype: item.subtype,
+          specifiers: item.specifiers,
+          course: item.course,
+        });
+      } catch {
+        base = diseaseNameFallback || combo.baseName || item.diseaseKey;
+      }
+    } else {
+      // 全科疾病（非精神科诊断组合）
+      const gen = getGeneralDiagnosis(item.diseaseKey);
+      if (gen) {
+        base = gen.name;
+      } else {
+        base = diseaseNameFallback || item.diseaseKey;
+      }
     }
   }
-  // 全科疾病（非精神科诊断组合）
-  const gen = getGeneralDiagnosis(item.diseaseKey);
-  if (gen) {
-    return gen.name;
+  if (item.isSuspected) {
+    return base + '？';
   }
-  return diseaseNameFallback || item.diseaseKey;
+  return base;
 }
 
 export function getDiagnosisIcd10(diseaseKey: string): string | undefined {
@@ -98,7 +115,7 @@ import {
   type GeneralDiagnosis,
 } from './general-diagnoses';
 import { type MedicationInfo } from './medications';
-import { MEDICATION_FORM_LABELS } from './prescription-meta';
+import { MEDICATION_FORM_LABELS, FREQUENCY_PRESETS } from './prescription-meta';
 
 export type {
   GeneralDiagnosis,
@@ -170,12 +187,42 @@ export function formatPrescriptionDisplay(
     `${genericName}${manufacturer ? `[${manufacturer}]` : ''}` +
     `${specLabel ? `[${specLabel}]` : ''} X ${qty}盒`;
 
-  const parts: string[] = [];
-  if (p.dosageAmount) parts.push(`每次${p.dosageAmount}`);
-  if (p.frequency) parts.push(p.frequency);
-  if (p.route) parts.push(p.route);
   const days = p.durationDays ? `${p.durationDays}天` : '';
-  const usageBase = parts.join('，');
+  const routePart = p.route || '';
+
+  let usageBase = '';
+
+  if (p.dosageMode === 'flexible') {
+    // 灵活模式：列出非空时段剂量 + 途径 + 疗程
+    const m = p.morningDosage || '';
+    const n = p.noonDosage || '';
+    const e = p.eveningDosage || '';
+    const b = p.bedtimeDosage || '';
+
+    const parts2: string[] = [];
+    if (m) parts2.push(`早上${m}mg`);
+    if (n) parts2.push(`中午${n}mg`);
+    if (e) parts2.push(`晚上${e}mg`);
+    if (b) parts2.push(`睡前${b}mg`);
+
+    if (parts2.length > 0) {
+      usageBase = parts2.join('，');
+    }
+    // 所有时段都为空 → 后面会 fallback 到"遵医嘱"
+  } else {
+    // 简单模式：保持原有逻辑
+    const parts: string[] = [];
+    if (p.dosageAmount) parts.push(`每次${p.dosageAmount}`);
+    if (p.frequency) parts.push(p.frequency);
+    if (p.route) parts.push(p.route);
+    usageBase = parts.join('，');
+  }
+
+  // 加上途径（灵活模式下上面没拼途径，这里补上）
+  if (p.dosageMode === 'flexible' && routePart && !usageBase.includes(routePart)) {
+    usageBase = usageBase ? `${usageBase}，${routePart}` : routePart;
+  }
+
   const usageLine = usageBase
     ? `${usageBase}${days ? '，' + days : ''}`
     : p.dosage
@@ -183,6 +230,122 @@ export function formatPrescriptionDisplay(
       : '遵医嘱';
 
   return { nameLine, usageLine };
+}
+
+// 根据频次预设获取对应时段字段列表
+export function getPresetTimeSlots(preset: string): ('morning' | 'noon' | 'evening' | 'bedtime')[] {
+  switch (preset) {
+    case '每日1次（早上）':
+      return ['morning'];
+    case '每日1次（中午）':
+      return ['noon'];
+    case '每日1次（晚上）':
+      return ['evening'];
+    case '每日1次（睡前）':
+      return ['bedtime'];
+    case '每日2次（早晚）':
+      return ['morning', 'evening'];
+    case '每日2次（中晚）':
+      return ['noon', 'evening'];
+    case '每日2次（早中）':
+      return ['morning', 'noon'];
+    case '每日3次（早中晚）':
+      return ['morning', 'noon', 'evening'];
+    case '每日4次（早中晚睡前）':
+      return ['morning', 'noon', 'evening', 'bedtime'];
+    default:
+      return [];
+  }
+}
+
+export const TIME_SLOT_LABELS: Record<string, string> = {
+  morning: '早上',
+  noon: '中午',
+  evening: '晚上',
+  bedtime: '睡前',
+};
+
+// 简单模式→灵活模式智能迁移
+export function migrateSimpleToFlexible(p: PrescriptionItem): Partial<PrescriptionItem> {
+  const dose = p.dosageAmount || '';
+  const freq = p.frequency || '';
+  const timing = p.timing || '';
+
+  let preset = FREQUENCY_PRESETS[0]; // 默认每日1次（早上）
+  let morningDosage = '';
+  let noonDosage = '';
+  let eveningDosage = '';
+  let bedtimeDosage = '';
+
+  if (freq === '每日1次') {
+    if (timing === '睡前') {
+      preset = '每日1次（睡前）';
+      bedtimeDosage = dose;
+    } else if (timing === '饭后' || timing === '饭前') {
+      preset = '每日1次（早上）';
+      morningDosage = dose;
+    } else {
+      preset = '每日1次（早上）';
+      morningDosage = dose;
+    }
+  } else if (freq === '每日2次') {
+    preset = '每日2次（早晚）';
+    morningDosage = dose;
+    eveningDosage = dose;
+  } else if (freq === '每日3次') {
+    preset = '每日3次（早中晚）';
+    morningDosage = dose;
+    noonDosage = dose;
+    eveningDosage = dose;
+  } else if (freq === '每日4次') {
+    preset = '每日4次（早中晚睡前）';
+    morningDosage = dose;
+    noonDosage = dose;
+    eveningDosage = dose;
+    bedtimeDosage = dose;
+  } else if (freq === '每晚1次') {
+    preset = '每日1次（睡前）';
+    bedtimeDosage = dose;
+  } else {
+    preset = '每日1次（早上）';
+    morningDosage = dose;
+  }
+
+  return {
+    dosageMode: 'flexible',
+    frequencyPreset: preset,
+    morningDosage,
+    noonDosage,
+    eveningDosage,
+    bedtimeDosage,
+  };
+}
+
+// 灵活模式→简单模式迁移（取最早时段剂量作为每次剂量）
+export function migrateFlexibleToSimple(p: PrescriptionItem): Partial<PrescriptionItem> {
+  const doses = [p.morningDosage, p.noonDosage, p.eveningDosage, p.bedtimeDosage].filter(Boolean);
+  const firstDose = p.morningDosage || p.noonDosage || p.eveningDosage || p.bedtimeDosage || '';
+
+  let frequency = '每日1次';
+  const preset = p.frequencyPreset || '';
+  if (preset.includes('每日2次')) frequency = '每日2次';
+  else if (preset.includes('每日3次')) frequency = '每日3次';
+  else if (preset.includes('每日4次')) frequency = '每日4次';
+  else if (preset.includes('睡前')) frequency = '每晚1次';
+
+  const allSame = doses.length > 0 && doses.every((d) => d === doses[0]);
+  const dosageAmount = allSame ? doses[0] : firstDose;
+
+  return {
+    dosageMode: 'simple',
+    dosageAmount,
+    frequency,
+    morningDosage: undefined,
+    noonDosage: undefined,
+    eveningDosage: undefined,
+    bedtimeDosage: undefined,
+    frequencyPreset: undefined,
+  };
 }
 
 function migrateDiagnoses(raw: unknown): DiagnosisItem[] {

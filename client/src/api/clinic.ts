@@ -13,7 +13,13 @@ export async function createClinicRecord(
   return res.data;
 }
 
-export async function getClinicRecord(id: string): Promise<ClinicRecord> {
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function getClinicRecord(id: string): Promise<ClinicRecord | null> {
+  // 非 uuid 格式的 id（如本地临时 id）不打后端，直接返回 null
+  if (!UUID_REGEX.test(id)) {
+    return null;
+  }
   const res = await axiosForBackend.get(`/api/clinic/records/${id}`);
   return res.data;
 }

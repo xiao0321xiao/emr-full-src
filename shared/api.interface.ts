@@ -397,6 +397,7 @@ export interface ClinicDiagnosisItem {
   course?: string;
   icd10?: string;
   icd11?: string;
+  isSuspected?: boolean;
 }
 
 export interface ClinicPrescriptionItem {
@@ -411,6 +412,12 @@ export interface ClinicPrescriptionItem {
   route?: string;
   durationDays?: number;
   quantity?: number;
+  dosageMode?: 'simple' | 'flexible';
+  morningDosage?: string;
+  noonDosage?: string;
+  eveningDosage?: string;
+  bedtimeDosage?: string;
+  frequencyPreset?: string;
 }
 
 export interface ClinicRecord {

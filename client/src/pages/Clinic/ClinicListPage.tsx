@@ -16,12 +16,21 @@ import {
   deleteClinicRecord,
 } from '@client/src/api/clinic';
 import type { ClinicRecord } from '@shared/api.interface';
+import {
+  getAllRecords as getLocalRecords,
+  deleteRecord as deleteLocalRecord,
+  type ClinicRecord as LocalClinicRecord,
+} from '@client/src/data/clinic';
 
 const PAGE_SIZE = 10;
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type MergedRecord = ClinicRecord & { _isLocal?: boolean };
+
 const ClinicListPage = () => {
   const navigate = useNavigate();
-  const [records, setRecords] = useState<ClinicRecord[]>([]);
+  const [records, setRecords] = useState<MergedRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -34,13 +43,69 @@ const ClinicListPage = () => {
     setLoading(true);
     setError(null);
     setIsUnauthorized(false);
+
+    // 先读本地病历
+    const localRecords: LocalClinicRecord[] = getLocalRecords();
+    const localMerged: MergedRecord[] = localRecords
+      .filter((r) => !UUID_REGEX.test(r.id))
+      .map((r) => ({
+        id: r.id,
+        recordNo: r.recordNo,
+        patientName: r.patientName,
+        gender: r.gender,
+        age: r.age,
+        phone: r.phone,
+        department: r.department,
+        visitDate: r.visitDate,
+        chiefComplaint: r.chiefComplaint,
+        presentIllness: r.presentIllness,
+        pastHistory: r.pastHistory,
+        personalHistory: r.personalHistory,
+        familyHistory: r.familyHistory,
+        physicalExam: {
+          consciousness: r.physicalExam.consciousness,
+          orientation: r.physicalExam.orientation,
+          perception: r.physicalExam.perception,
+          thinking: r.physicalExam.thinking,
+          emotion: r.physicalExam.emotion,
+          cognition: r.physicalExam.cognition,
+          behavior: r.physicalExam.behavior,
+          general: r.physicalExam.general,
+          notes: r.physicalExam.notes,
+        },
+        auxiliaryExam: r.auxiliaryExam,
+        diagnoses: r.diagnoses.map((d) => ({
+          diseaseKey: d.diseaseKey,
+          displayName: d.customName || d.diseaseKey,
+          severity: d.severity,
+          subtype: d.subtype,
+          course: d.course,
+          isSuspected: d.isSuspected,
+        })),
+        nonDrugTreatment: r.nonDrugTreatment,
+        healthEducation: r.healthEducation,
+        prescriptions: [],
+        doctorName: '',
+        userId: '',
+        createdAt: new Date(r.createdAt).toISOString(),
+        updatedAt: new Date(r.createdAt).toISOString(),
+        _isLocal: true,
+      }));
+
     try {
       const result = await listMyClinicRecords({
         page,
         pageSize: PAGE_SIZE,
       });
-      setRecords(result.items);
-      setTotal(result.total);
+      // 合并：API 数据优先（按 id 去重），本地记录排在前面
+      const serverIds = new Set(result.items.map((r) => r.id));
+      const localOnly = localMerged.filter((r) => !serverIds.has(r.id));
+      // 本地记录按创建时间倒序
+      localOnly.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+      const merged: MergedRecord[] = [...localOnly, ...result.items];
+      setRecords(merged);
+      setTotal(result.total + localOnly.length);
     } catch (err: unknown) {
       logger.error('加载我的病历失败', err);
       const axiosErr = err as {
@@ -48,10 +113,18 @@ const ClinicListPage = () => {
       };
       if (axiosErr.response?.status === 401) {
         setIsUnauthorized(true);
+        // 未登录也展示本地记录
+        localMerged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        setRecords(localMerged);
+        setTotal(localMerged.length);
       } else {
+        // 其他错误：仍展示本地记录
+        localMerged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        setRecords(localMerged);
+        setTotal(localMerged.length);
         setError(
           axiosErr.response?.data?.error?.message ||
-            '加载失败，请稍后重试',
+            '加载云端病历失败，已显示本地记录',
         );
       }
     } finally {
@@ -64,10 +137,14 @@ const ClinicListPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (id: string, isLocal: boolean) => {
     setDeleting(true);
     try {
-      await deleteClinicRecord(id);
+      if (isLocal) {
+        deleteLocalRecord(id);
+      } else {
+        await deleteClinicRecord(id);
+      }
       setDeleteConfirmId(null);
       // 如果当前页只剩一条且不是第一页，回到上一页
       if (records.length === 1 && page > 1) {
@@ -88,7 +165,7 @@ const ClinicListPage = () => {
     }
   };
 
-  const getMainDiagnosis = (record: ClinicRecord): string => {
+  const getMainDiagnosis = (record: MergedRecord): string => {
     if (!record.diagnoses || record.diagnoses.length === 0) {
       return '未填写诊断';
     }
@@ -131,15 +208,15 @@ const ClinicListPage = () => {
 
         {/* 未登录提示 */}
         {isUnauthorized ? (
-          <div className="bg-white border border-[#e2e8f0] rounded-lg p-10 text-center">
+          <div className="bg-white border border-[#e2e8f0] rounded-lg p-6 text-center mb-4">
             <AlertCircle className="w-12 h-12 text-[#cbd5e0] mx-auto mb-3" />
             <p
               className="text-[#4a5568] mb-2 text-base"
               style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
             >
-              请先登录以查看您的病历记录
+              请先登录以查看云端病历
             </p>
-            <p className="text-[#a0aec0] text-sm mb-6">
+            <p className="text-[#a0aec0] text-sm mb-4">
               登录后您的病历数据将安全保存在云端
             </p>
             <button
@@ -151,7 +228,9 @@ const ClinicListPage = () => {
               去登录
             </button>
           </div>
-        ) : loading ? (
+        ) : null}
+
+        {loading ? (
           <div className="bg-white border border-[#e2e8f0] rounded-lg p-10 text-center">
             <Loader2
               className="w-8 h-8 animate-spin mx-auto mb-3"
@@ -167,7 +246,7 @@ const ClinicListPage = () => {
         ) : records.length > 0 ? (
           <>
             <div className="space-y-3">
-              {records.map((record: ClinicRecord) => (
+              {records.map((record: MergedRecord) => (
                 <div
                   key={record.id}
                   className="bg-white border border-[#e2e8f0] rounded-lg shadow-sm overflow-hidden"
@@ -185,6 +264,11 @@ const ClinicListPage = () => {
                           }}
                         >
                           {record.recordNo}
+                          {record._isLocal && (
+                            <span className="ml-2 text-[10px] font-normal text-[#dd6b20] bg-[#fef3c7] border border-[#fbd38d] px-1.5 py-0.5 rounded-sm align-middle">
+                              本地
+                            </span>
+                          )}
                         </p>
                         <p className="text-xs text-[#718096] mt-0.5">
                           {record.visitDate} · {record.department}
@@ -224,7 +308,7 @@ const ClinicListPage = () => {
                           确认删除？
                         </span>
                         <button
-                          onClick={() => handleDelete(record.id)}
+                          onClick={() => handleDelete(record.id, !!record._isLocal)}
                           disabled={deleting}
                           className="text-xs text-white bg-[#c53030] px-2 py-0.5 rounded disabled:opacity-60"
                         >
@@ -301,31 +385,6 @@ const ClinicListPage = () => {
             </Link>
           </div>
         )}
-
-        {/* 去模拟门诊按钮 */}
-        {records.length > 0 && !isUnauthorized && !loading && (
-          <div className="mt-6 text-center">
-            <Link
-              to="/clinic"
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-white border border-[#2b6cb0] text-[#2b6cb0] text-sm rounded-md hover:bg-[#ebf8ff] transition-colors"
-              style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-            >
-              <Plus className="w-4 h-4" />
-              新建模拟门诊
-            </Link>
-          </div>
-        )}
-
-        {/* 免责声明 */}
-        <div className="mt-6 p-4 bg-[#fff5f5] border border-[#feb2b2] rounded-lg">
-          <p
-            className="text-xs text-[#742a2a] leading-relaxed text-center"
-            style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-          >
-            <strong>提示：</strong>
-            所有内容均为模拟生成，不构成真实诊疗建议。
-          </p>
-        </div>
       </main>
     </div>
   );

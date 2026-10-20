@@ -62,15 +62,30 @@ export const TIME_OPTIONS = ['饭前', '饭后', '睡前', '空腹'];
 
 export const ROUTE_OPTIONS = ['口服', '肌注', '静注'];
 
+export const FREQUENCY_PRESETS = [
+  '每日1次（早上）',
+  '每日1次（中午）',
+  '每日1次（晚上）',
+  '每日1次（睡前）',
+  '每日2次（早晚）',
+  '每日2次（早中）',
+  '每日2次（中晚）',
+  '每日3次（早中晚）',
+  '每日4次（早中晚睡前）',
+  '自定义',
+];
+
 export const MEDICATION_SPEC_MAP: Record<string, MedicationSpec[]> = {
   sertraline: [
-    { form: 'tablet', strength: '50mg', packageSize: '14片', label: '50mg*14片', manufacturers: ['辉瑞 左洛复', '京新药业 唯他停', '华海药业 曲优'] },
-    { form: 'tablet', strength: '50mg', packageSize: '28片', label: '50mg*28片', manufacturers: ['辉瑞 左洛复', '京新药业 唯他停'] },
-    { form: 'tablet', strength: '100mg', packageSize: '14片', label: '100mg*14片', manufacturers: ['辉瑞 左洛复', '华海药业 曲优'] },
+    { form: 'tablet', strength: '50mg', packageSize: '14片', label: '50mg*14片（左洛复）', manufacturers: ['美国辉瑞 左洛复'] },
+    { form: 'tablet', strength: '50mg', packageSize: '14片', label: '50mg*14片', manufacturers: ['浙江京新药业', '成都康弘 唯他停', '华海药业 曲优'] },
+    { form: 'tablet', strength: '50mg', packageSize: '28片', label: '50mg*28片', manufacturers: ['美国辉瑞 左洛复', '浙江京新药业'] },
+    { form: 'tablet', strength: '100mg', packageSize: '14片', label: '100mg*14片', manufacturers: ['美国辉瑞 左洛复', '华海药业 曲优'] },
   ],
   paroxetine: [
-    { form: 'tablet', strength: '20mg', packageSize: '10片', label: '20mg*10片', manufacturers: ['中美史克 赛乐特', '浙江华海'] },
-    { form: 'tablet', strength: '20mg', packageSize: '30片', label: '20mg*30片', manufacturers: ['中美史克 赛乐特', '浙江华海'] },
+    { form: 'tablet', strength: '20mg', packageSize: '10片', label: '20mg*10片（赛乐特）', manufacturers: ['中美史克 赛乐特'] },
+    { form: 'tablet', strength: '20mg', packageSize: '14片', label: '20mg*14片（乐友）', manufacturers: ['浙江华海 乐友'] },
+    { form: 'tablet', strength: '20mg', packageSize: '14片', label: '20mg*14片', manufacturers: ['江苏万高药业'] },
     { form: 'sustained-release', strength: '25mg', packageSize: '10片', label: '25mg*10片（缓释）', manufacturers: ['中美史克 赛乐特'] },
   ],
   escitalopram: [
@@ -80,8 +95,10 @@ export const MEDICATION_SPEC_MAP: Record<string, MedicationSpec[]> = {
     { form: 'oral-solution', strength: '10mg/5ml', packageSize: '150ml', label: '10mg/5ml*150ml', manufacturers: ['灵北 来士普'] },
   ],
   venlafaxine: [
-    { form: 'sustained-release', strength: '75mg', packageSize: '10粒', label: '75mg*10粒（缓释）', manufacturers: ['辉瑞 怡诺思', '成都康弘 博乐欣'] },
-    { form: 'sustained-release', strength: '150mg', packageSize: '10粒', label: '150mg*10粒（缓释）', manufacturers: ['辉瑞 怡诺思', '成都康弘 博乐欣'] },
+    { form: 'sustained-release', strength: '75mg', packageSize: '14粒', label: '75mg*14粒（缓释/怡诺思）', manufacturers: ['美国惠氏 怡诺思'] },
+    { form: 'sustained-release', strength: '75mg', packageSize: '14片', label: '75mg*14片（缓释/博乐欣）', manufacturers: ['成都康弘 博乐欣'] },
+    { form: 'sustained-release', strength: '75mg', packageSize: '14片', label: '75mg*14片（缓释/瑞必乐）', manufacturers: ['江苏豪森 瑞必乐'] },
+    { form: 'sustained-release', strength: '150mg', packageSize: '10粒', label: '150mg*10粒（缓释）', manufacturers: ['美国惠氏 怡诺思', '成都康弘 博乐欣'] },
     { form: 'tablet', strength: '25mg', packageSize: '16片', label: '25mg*16片', manufacturers: ['成都康弘 博乐欣'] },
   ],
   duloxetine: [
@@ -89,8 +106,9 @@ export const MEDICATION_SPEC_MAP: Record<string, MedicationSpec[]> = {
     { form: 'capsule', strength: '30mg', packageSize: '14粒', label: '30mg*14粒', manufacturers: ['礼来 欣百达'] },
   ],
   fluoxetine: [
-    { form: 'tablet', strength: '20mg', packageSize: '28片', label: '20mg*28片', manufacturers: ['礼来 百忧解', '常州华生 奥麦伦'] },
-    { form: 'capsule', strength: '20mg', packageSize: '14粒', label: '20mg*14粒', manufacturers: ['礼来 百忧解'] },
+    { form: 'capsule', strength: '20mg', packageSize: '28粒', label: '20mg*28粒（百忧解）', manufacturers: ['美国礼来 百忧解'] },
+    { form: 'tablet', strength: '20mg', packageSize: '14片', label: '20mg*14片（开克）', manufacturers: ['常州华生 开克'] },
+    { form: 'capsule', strength: '20mg', packageSize: '14粒', label: '20mg*14粒（奥麦伦）', manufacturers: ['山西仟源 奥麦伦'] },
   ],
   fluvoxamine: [
     { form: 'tablet', strength: '50mg', packageSize: '30片', label: '50mg*30片', manufacturers: ['雅培 兰释'] },
@@ -99,24 +117,29 @@ export const MEDICATION_SPEC_MAP: Record<string, MedicationSpec[]> = {
     { form: 'tablet', strength: '20mg', packageSize: '14片', label: '20mg*14片', manufacturers: ['灵北 喜普妙'] },
   ],
   mirtazapine: [
-    { form: 'tablet', strength: '30mg', packageSize: '10片', label: '30mg*10片', manufacturers: ['欧加农 瑞美隆', '哈尔滨三联 米尔宁'] },
-    { form: 'tablet', strength: '15mg', packageSize: '20片', label: '15mg*20片', manufacturers: ['欧加农 瑞美隆'] },
+    { form: 'tablet', strength: '30mg', packageSize: '10片', label: '30mg*10片（瑞美隆）', manufacturers: ['荷兰欧加农 瑞美隆'] },
+    { form: 'tablet', strength: '30mg', packageSize: '20片', label: '30mg*20片', manufacturers: ['哈尔滨三联 米尔宁', '山西康宝药业'] },
+    { form: 'tablet', strength: '15mg', packageSize: '20片', label: '15mg*20片', manufacturers: ['荷兰欧加农 瑞美隆', '哈尔滨三联 米尔宁'] },
   ],
   olanzapine: [
-    { form: 'tablet', strength: '5mg', packageSize: '14片', label: '5mg*14片', manufacturers: ['礼来 再普乐', '江苏豪森 欧兰宁'] },
-    { form: 'tablet', strength: '10mg', packageSize: '7片', label: '10mg*7片', manufacturers: ['礼来 再普乐', '江苏豪森 欧兰宁'] },
-    { form: 'tablet', strength: '2.5mg', packageSize: '28片', label: '2.5mg*28片', manufacturers: ['礼来 再普乐'] },
+    { form: 'tablet', strength: '5mg', packageSize: '28片', label: '5mg*28片（再普乐）', manufacturers: ['美国礼来 再普乐'] },
+    { form: 'tablet', strength: '5mg', packageSize: '28片', label: '5mg*28片（欧兰宁）', manufacturers: ['江苏豪森 欧兰宁'] },
+    { form: 'tablet', strength: '5mg', packageSize: '30片', label: '5mg*30片', manufacturers: ['印度太阳药业'] },
+    { form: 'tablet', strength: '10mg', packageSize: '7片', label: '10mg*7片', manufacturers: ['美国礼来 再普乐', '江苏豪森 欧兰宁'] },
+    { form: 'tablet', strength: '2.5mg', packageSize: '28片', label: '2.5mg*28片', manufacturers: ['美国礼来 再普乐', '江苏豪森 欧兰宁'] },
   ],
   quetiapine: [
-    { form: 'tablet', strength: '100mg', packageSize: '20片', label: '100mg*20片', manufacturers: ['阿斯利康 思瑞康', '苏州第壹 启维'] },
-    { form: 'tablet', strength: '200mg', packageSize: '20片', label: '200mg*20片', manufacturers: ['阿斯利康 思瑞康', '苏州第壹 启维'] },
-    { form: 'tablet', strength: '25mg', packageSize: '20片', label: '25mg*20片', manufacturers: ['阿斯利康 思瑞康'] },
-    { form: 'sustained-release', strength: '300mg', packageSize: '10片', label: '300mg*10片（缓释）', manufacturers: ['阿斯利康 思瑞康'] },
+    { form: 'tablet', strength: '25mg', packageSize: '20片', label: '25mg*20片', manufacturers: ['英国阿斯利康 思瑞康', '湖南洞庭 启维', '江苏恩华'] },
+    { form: 'tablet', strength: '100mg', packageSize: '30片', label: '100mg*30片（启维）', manufacturers: ['湖南洞庭 启维'] },
+    { form: 'tablet', strength: '100mg', packageSize: '48片', label: '100mg*48片', manufacturers: ['江苏恩华'] },
+    { form: 'tablet', strength: '200mg', packageSize: '20片', label: '200mg*20片（思瑞康）', manufacturers: ['英国阿斯利康 思瑞康'] },
+    { form: 'sustained-release', strength: '300mg', packageSize: '10片', label: '300mg*10片（缓释）', manufacturers: ['英国阿斯利康 思瑞康'] },
   ],
   risperidone: [
-    { form: 'tablet', strength: '1mg', packageSize: '20片', label: '1mg*20片', manufacturers: ['杨森 维思通', '常州四药 可同'] },
-    { form: 'tablet', strength: '2mg', packageSize: '20片', label: '2mg*20片', manufacturers: ['杨森 维思通', '常州四药 可同'] },
-    { form: 'oral-solution', strength: '1mg/ml', packageSize: '30ml', label: '1mg/ml*30ml', manufacturers: ['杨森 维思通'] },
+    { form: 'tablet', strength: '1mg', packageSize: '20片', label: '1mg*20片（维思通）', manufacturers: ['西安杨森 维思通'] },
+    { form: 'tablet', strength: '1mg', packageSize: '30片', label: '1mg*30片', manufacturers: ['江苏恩华', '齐鲁制药', '浙江华海', '常州四药 可同'] },
+    { form: 'tablet', strength: '2mg', packageSize: '20片', label: '2mg*20片', manufacturers: ['西安杨森 维思通', '江苏恩华', '齐鲁制药'] },
+    { form: 'oral-solution', strength: '1mg/ml', packageSize: '30ml', label: '1mg/ml*30ml', manufacturers: ['西安杨森 维思通'] },
   ],
   aripiprazole: [
     { form: 'tablet', strength: '5mg', packageSize: '10片', label: '5mg*10片', manufacturers: ['大冢 安律凡', '成都康弘 博思清'] },
@@ -127,15 +150,18 @@ export const MEDICATION_SPEC_MAP: Record<string, MedicationSpec[]> = {
     { form: 'controlled-release', strength: '6mg', packageSize: '7片', label: '6mg*7片（控释）', manufacturers: ['杨森 芮达'] },
   ],
   valproate: [
-    { form: 'sustained-release', strength: '500mg', packageSize: '30片', label: '500mg*30片（缓释）', manufacturers: ['赛诺菲 德巴金', '湖南湘中 神泰'] },
-    { form: 'tablet', strength: '200mg', packageSize: '100片', label: '200mg*100片', manufacturers: ['湖南湘中 神泰'] },
+    { form: 'sustained-release', strength: '500mg', packageSize: '30片', label: '0.5g*30片（缓释/德巴金）', manufacturers: ['法国赛诺菲 德巴金'] },
+    { form: 'tablet', strength: '200mg', packageSize: '100片', label: '0.2g*100片', manufacturers: ['湖南湘中 神泰'] },
+    { form: 'tablet', strength: '200mg', packageSize: '60片', label: '0.2g*60片', manufacturers: ['浙江京新药业'] },
   ],
   'lithium-carbonate': [
-    { form: 'tablet', strength: '300mg', packageSize: '100片', label: '300mg*100片', manufacturers: ['江苏联环', '江西景德镇'] },
-    { form: 'sustained-release', strength: '300mg', packageSize: '100片', label: '300mg*100片（缓释）', manufacturers: ['江苏联环'] },
+    { form: 'tablet', strength: '250mg', packageSize: '100片', label: '0.25g*100片', manufacturers: ['江苏恩华药业', '江苏联环药业', '江西景德镇制药', '上海上药中西制药'] },
+    { form: 'tablet', strength: '200mg', packageSize: '100片', label: '0.2g*100片', manufacturers: ['湖南千金湘江药业'] },
+    { form: 'sustained-release', strength: '300mg', packageSize: '100片', label: '300mg*100片（缓释）', manufacturers: ['江苏联环药业', '江苏恩华药业'] },
   ],
   carbamazepine: [
-    { form: 'tablet', strength: '100mg', packageSize: '100片', label: '100mg*100片', manufacturers: ['上海复旦复华'] },
+    { form: 'tablet', strength: '200mg', packageSize: '30片', label: '0.2g*30片（得理多）', manufacturers: ['北京诺华 得理多'] },
+    { form: 'tablet', strength: '100mg', packageSize: '100片', label: '0.1g*100片', manufacturers: ['上海复旦复华', '江苏鹏鹞药业'] },
     { form: 'sustained-release', strength: '200mg', packageSize: '30片', label: '200mg*30片（缓释）', manufacturers: ['北京诺华 得理多'] },
   ],
   lamotrigine: [
@@ -143,10 +169,11 @@ export const MEDICATION_SPEC_MAP: Record<string, MedicationSpec[]> = {
     { form: 'tablet', strength: '100mg', packageSize: '30片', label: '100mg*30片', manufacturers: ['葛兰素 利必通'] },
   ],
   estazolam: [
-    { form: 'tablet', strength: '1mg', packageSize: '20片', label: '1mg*20片', manufacturers: ['华中药业'] },
-    { form: 'tablet', strength: '2mg', packageSize: '20片', label: '2mg*20片', manufacturers: ['华中药业'] },
+    { form: 'tablet', strength: '1mg', packageSize: '100片', label: '1mg*100片', manufacturers: ['山东信谊', '北京益民', '江苏恩华'] },
+    { form: 'tablet', strength: '2mg', packageSize: '100片', label: '2mg*100片', manufacturers: ['山东信谊', '北京益民'] },
   ],
   alprazolam: [
+    { form: 'tablet', strength: '0.4mg', packageSize: '100片', label: '0.4mg*100片', manufacturers: ['北京益民', '山东信谊', '江苏恩华'] },
     { form: 'tablet', strength: '0.4mg', packageSize: '20片', label: '0.4mg*20片', manufacturers: ['湖南洞庭'] },
   ],
   clonazepam: [
@@ -170,6 +197,11 @@ export const MEDICATION_SPEC_MAP: Record<string, MedicationSpec[]> = {
   ],
   clomipramine: [
     { form: 'tablet', strength: '25mg', packageSize: '30片', label: '25mg*30片', manufacturers: ['诺华 安拿芬尼', '湖南洞庭'] },
+  ],
+  clozapine: [
+    { form: 'tablet', strength: '25mg', packageSize: '100片', label: '25mg*100片', manufacturers: ['江苏恩华', '广东彼迪药业', '湖南洞庭药业', '上海信谊'] },
+    { form: 'tablet', strength: '50mg', packageSize: '100片', label: '50mg*100片', manufacturers: ['江苏恩华', '广东彼迪药业'] },
+    { form: 'injection', strength: '25mg/1ml', packageSize: '10支', label: '25mg/1ml*10支', manufacturers: ['上海信谊'] },
   ],
   chlorpromazine: [
     { form: 'tablet', strength: '25mg', packageSize: '100片', label: '25mg*100片', manufacturers: ['上海信谊'] },
