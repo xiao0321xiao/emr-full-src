@@ -1,13 +1,18 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import type { ScaleConfig } from '@client/src/data/scales';
 import { Image } from '@client/src/components/ui/image';
+import { getScaleIllustration } from '@client/src/components/scale-illustrations';
 
 interface ScaleCardProps {
   scale: ScaleConfig;
 }
 
 const ScaleCard = ({ scale }: ScaleCardProps) => {
+  const [imgError, setImgError] = useState(false);
+  const IllustComponent = getScaleIllustration(scale.key);
+
   return (
     <div
       className="bg-white rounded-xl hover:-translate-y-0.5 transition-all duration-200 flex flex-col overflow-hidden"
@@ -15,11 +20,18 @@ const ScaleCard = ({ scale }: ScaleCardProps) => {
       onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.1)'; }}
       onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.06)'; }}
     >
-      <Image
-        src={scale.coverImage}
-        alt={scale.name}
-        className="w-full h-[120px] object-cover rounded-t-xl"
-      />
+      {imgError ? (
+        <div className="w-full h-[120px] bg-gradient-to-br from-[#ebf4ff] to-[#c9deff] flex items-center justify-center overflow-hidden">
+          <IllustComponent />
+        </div>
+      ) : (
+        <Image
+          src={scale.coverImage}
+          alt={scale.name}
+          className="w-full h-[120px] object-cover rounded-t-xl"
+          onError={() => setImgError(true)}
+        />
+      )}
       <div className="p-5 md:p-6 flex flex-col flex-1">
         <div className="flex items-start justify-between gap-3 mb-2">
           <h3 className="text-base md:text-lg font-bold text-[#1a202c] leading-snug">

@@ -300,4 +300,136 @@
   .report-scale-header {
     overflow: hidden !important;
   }
+
+  /* ========== JS物理切片打印核心样式 ========== */
+  /* 当 body 有 single-print-active 或 task-print-active 类时：
+     隐藏原始报告，显示JS切片后的克隆体 */
+
+  /* 综合报告 */
+  body.task-print-active .task-report-body {
+    display: none !important;
+  }
+  body.task-print-active #print-measure-box {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    z-index: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  body.task-print-active #print-measure-box .print-ready-body {
+    display: block !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: auto !important;
+    background: #fff !important;
+    font-family: "SimSun", "宋体", serif !important;
+    color: #1a1a1a !important;
+    font-size: 12pt;
+    line-height: 1.6;
+  }
+
+  /* 单量表报告 */
+  body.single-print-active #report-content,
+  body.single-print-active .task-report-body {
+    display: none !important;
+  }
+  body.single-print-active #print-measure-viewport {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    z-index: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  body.single-print-active #print-measure-viewport .print-ready-clone {
+    display: block !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: auto !important;
+    background: #fff !important;
+    font-family: "SimSun", "宋体", serif !important;
+    color: #1a1a1a !important;
+    font-size: 12pt;
+    line-height: 1.6;
+  }
+
+  /* 重置克隆体内所有分页属性（全auto，由JS插入的物理分页符接管） */
+  #print-measure-box *,
+  #print-measure-viewport * {
+    page-break-before: auto !important;
+    page-break-after: auto !important;
+    page-break-inside: auto !important;
+    break-before: auto !important;
+    break-after: auto !important;
+    break-inside: auto !important;
+    orphans: 1 !important;
+    widows: 1 !important;
+    box-decoration-break: slice !important;
+    -webkit-box-decoration-break: slice !important;
+  }
+  /* JS插入的物理分页符：强制换页 */
+  #print-measure-box .print-row-break,
+  #print-measure-viewport .print-row-break {
+    page-break-before: always !important;
+    break-before: page !important;
+    height: 0 !important;
+    line-height: 0 !important;
+    font-size: 0 !important;
+    display: block !important;
+    width: 100% !important;
+  }
+  /* 图表不切（图表本身不能被切开） */
+  #print-measure-box canvas,
+  #print-measure-box img,
+  #print-measure-box svg,
+  #print-measure-viewport canvas,
+  #print-measure-viewport img,
+  #print-measure-viewport svg {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    max-width: 100% !important;
+  }
+  /* 表头跨页重复 */
+  #print-measure-box thead,
+  #print-measure-viewport thead {
+    display: table-header-group !important;
+  }
+  /* 表格字号 */
+  #print-measure-box table,
+  #print-measure-viewport table {
+    font-size: 11pt !important;
+    width: 100% !important;
+  }
+  #print-measure-box table th,
+  #print-measure-box table td,
+  #print-measure-viewport table th,
+  #print-measure-viewport table td {
+    padding: 4px 8px !important;
+    word-break: break-all !important;
+  }
+  /* 签名横线：确保存在 */
+  #print-measure-box .signature-line,
+  #print-measure-viewport .signature-line {
+    display: inline-block !important;
+    width: 150px !important;
+    border-bottom: 1px solid #333 !important;
+  }
+  /* 隐藏页码指示器（由@page页脚接管） */
+  #print-measure-box .print-page-indicator,
+  #print-measure-viewport .print-page-indicator {
+    display: none !important;
+  }
 }
