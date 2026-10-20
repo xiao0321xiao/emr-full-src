@@ -666,38 +666,40 @@ const ClinicRecordPage = () => {
     }
 
     return (
-      <div className="min-h-screen bg-[#fafbfc]">
+      <div className="min-h-screen bg-[#f0f7ff]">
         <div className="max-w-[960px] mx-auto px-4 md:px-6 py-16 text-center">
-          <AlertCircle className="w-12 h-12 text-[#cbd5e0] mx-auto mb-4" />
-          <p className="text-[#4a5568] text-base mb-2" style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}>
-            {title}
-          </p>
-          <p className="text-[#a0aec0] text-sm mb-6">
-            {subtitle}
-          </p>
-          {showLogin ? (
-            <button
-              onClick={() => navigate('/user/login')}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#2b6cb0] text-white text-sm rounded-md hover:bg-[#2c5282] transition-colors"
-              style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-            >
-              <LogIn className="w-4 h-4" />
+          <div className="bg-white border border-[#bee3f8] rounded-[2px] p-10 inline-block">
+            <AlertCircle className="w-12 h-12 text-[#bee3f8] mx-auto mb-4" />
+            <p className="text-[#4a5568] text-base mb-2" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+              {title}
+            </p>
+            <p className="text-[#a0aec0] text-sm mb-6">
+              {subtitle}
+            </p>
+            {showLogin ? (
+              <button
+                onClick={() => navigate('/user/login')}
+                className="inline-flex items-center gap-1.5 px-5 py-2 bg-[#3182ce] text-white text-sm rounded-[2px] hover:bg-[#2c5282] transition-colors"
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              >
+                <LogIn className="w-4 h-4" />
+                {actionLabel}
+              </button>
+            ) : (
+              <button
+                onClick={() => navigate('/clinic/my-records')}
+                className="mt-4 text-[#3182ce] text-sm hover:underline"
+              >
               {actionLabel}
             </button>
-          ) : (
-            <button
-              onClick={() => navigate('/clinic/my-records')}
-              className="mt-4 text-[#2b6cb0] text-sm hover:underline"
-            >
-              {actionLabel}
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
+           )}
+          </div>
+         </div>
+       </div>
+     );
+   }
 
-  const visitDateFormatted = formatVisitDate(record.visitDate);
+   const visitDateFormatted = formatVisitDate(record.visitDate);
   const printTimeFormatted = formatPrintTime();
 
   // 抬头 + 患者信息（只出现在第 1 页）
@@ -810,37 +812,37 @@ const ClinicRecordPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#e2e8f0] print:bg-white">
-      {/* 顶部操作栏（打印时隐藏） */}
-      <div className="bg-white border-b border-[#e2e8f0] sticky top-0 z-10 print:hidden">
-        <div className="max-w-[960px] mx-auto px-4 md:px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate(-1)}
-              className="flex items-center gap-1 text-[#4a5568] hover:text-[#1a365d] transition-colors text-sm"
-              aria-label="返回"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">返回</span>
-            </button>
-            <span className="text-sm text-[#718096]">
-              病历号：{record.recordNo}
-            </span>
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handlePrint}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#2d3748] border border-[#cbd5e0] rounded-md hover:bg-[#f7fafc] transition-colors"
-              >
-                <Printer className="w-4 h-4" />
-                打印
-              </button>
-              <button
-                onClick={handleExportImage}
-                disabled={exporting}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#2b6cb0] rounded-md hover:bg-[#2c5282] transition-colors disabled:opacity-60"
-              >
+    <div className="min-h-screen bg-[#f0f7ff] print:bg-white">
+       {/* 顶部操作栏（打印时隐藏） */}
+       <div className="bg-[#2c5282] text-white sticky top-0 z-10 print:hidden shadow-sm">
+         <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between">
+           <div className="flex items-center gap-3">
+             <button
+               onClick={() => navigate(-1)}
+               className="flex items-center gap-1 text-white/90 hover:text-white transition-colors text-sm"
+               aria-label="返回"
+             >
+               <ArrowLeft className="w-4 h-4" />
+               <span className="hidden sm:inline">返回</span>
+             </button>
+             <span className="text-sm text-white/70">
+               病历号：{record.recordNo}
+             </span>
+           </div>
+           <div className="flex flex-col items-end gap-1">
+             <div className="flex items-center gap-2">
+               <button
+                 onClick={handlePrint}
+                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
+               >
+                 <Printer className="w-4 h-4" />
+                 打印
+               </button>
+               <button
+                 onClick={handleExportImage}
+                 disabled={exporting}
+                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#3182ce] border border-white/20 rounded-[2px] hover:bg-[#2a6bb0] transition-colors disabled:opacity-60"
+               >
                 <Download className="w-4 h-4" />
                 {exporting ? '导出中...' : '导出图片'}
               </button>
@@ -864,7 +866,7 @@ const ClinicRecordPage = () => {
             return (
               <div
                 key={pageIdx}
-                className="a4-page bg-white shadow-md print:shadow-none"
+                 className="a4-page bg-white shadow-md print:shadow-none border border-[#bee3f8] print:border-0"
                 style={pageStyle}
               >
                 {pageIdx === 0 && headerNode}
@@ -932,7 +934,7 @@ const ClinicRecordPage = () => {
             本病历由「模拟门诊」生成。
             <Link
               to="/clinic"
-              className="text-[#2b6cb0] hover:underline ml-1"
+               className="text-[#3182ce] hover:underline ml-1"
             >
               再体验一次 →
             </Link>
