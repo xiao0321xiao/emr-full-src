@@ -7,7 +7,6 @@ import {
   ChevronUp,
   ChevronDown,
   Save,
-  AlertTriangle,
 } from 'lucide-react';
 import { diseases, type DiseaseInfo } from '@client/src/data/encyclopedia';
 import { medications, type MedicationInfo } from '@client/src/data/medications';
@@ -24,7 +23,31 @@ import {
   saveRecord,
   createEmptyRecord,
   type ClinicRecord,
-} from '@client/src/data/clinic';
+ } from '@client/src/data/clinic';
+
+const SectionBlock = ({
+  number,
+  title,
+  children,
+}: {
+  number: string;
+  title: string;
+  children: React.ReactNode;
+}) => (
+  <section className="mb-6">
+    <h3
+      className="text-base font-bold text-[#1a365d] mb-3 pb-1.5 border-b border-[#e2e8f0] flex items-center gap-2"
+      style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+    >
+      <span className="text-[#2b6cb0]">{number}</span>
+      {title}
+    </h3>
+    <div>{children}</div>
+  </section>
+);
+
+const textareaClass =
+  'w-full px-3 py-2 border border-[#cbd5e0] rounded-md text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#2b6cb0]/40 transition-colors';
 
 type FieldKey =
   | 'chiefComplaint'
@@ -203,30 +226,6 @@ const ClinicConsultPage = () => {
     );
   }
 
-  const SectionBlock = ({
-    number,
-    title,
-    children,
-  }: {
-    number: string;
-    title: string;
-    children: React.ReactNode;
-  }) => (
-    <section className="mb-6">
-      <h3
-        className="text-base font-bold text-[#1a365d] mb-3 pb-1.5 border-b border-[#e2e8f0] flex items-center gap-2"
-        style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-      >
-        <span className="text-[#2b6cb0]">{number}</span>
-        {title}
-      </h3>
-      <div>{children}</div>
-    </section>
-  );
-
-  const textareaClass =
-    'w-full px-3 py-2 border border-[#cbd5e0] rounded-md text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#2b6cb0]/40 transition-colors';
-
   return (
     <div className="min-h-screen bg-[#fafbfc]">
       {/* 顶部患者信息栏 */}
@@ -249,14 +248,10 @@ const ClinicConsultPage = () => {
         </div>
       </div>
 
-      {/* 免责提示条 */}
-      <div className="bg-[#fff5f5] border-b border-[#feb2b2]">
-        <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 text-[#c53030] flex-shrink-0" />
-          <p
-            className="text-xs text-[#742a2a]"
-            style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-          >
+      {/* 免责提示条（小灰字） */}
+      <div className="bg-white border-b border-[#e2e8f0]">
+        <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2 text-center">
+          <p className="text-xs text-[#a0aec0]" style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}>
             本问诊为模拟体验，不构成真实诊疗建议
           </p>
         </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Stethoscope, AlertTriangle, ArrowRight } from 'lucide-react';
+import { Stethoscope, ArrowRight } from 'lucide-react';
 import {
   DEPARTMENTS,
   savePendingRegistration,
@@ -73,20 +73,6 @@ const ClinicHomePage = () => {
       </div>
 
       <main className="max-w-[720px] mx-auto px-4 md:px-6 -mt-4 pb-12">
-        {/* 免责提示 */}
-        <div className="bg-[#fff5f5] border border-[#feb2b2] rounded-lg p-4 mb-6 flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-[#c53030] flex-shrink-0 mt-0.5" />
-          <p
-            className="text-sm text-[#742a2a] leading-relaxed"
-            style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-          >
-            <strong>重要提示：</strong>
-            本功能为模拟体验，仅供娱乐和学习参考，
-            <strong>不构成任何真实诊疗建议</strong>。
-            如有身体不适，请及时前往正规医疗机构就诊。
-          </p>
-        </div>
-
         {/* 挂号表单 */}
         <div className="bg-white border border-[#e2e8f0] rounded-lg shadow-sm">
           <div
