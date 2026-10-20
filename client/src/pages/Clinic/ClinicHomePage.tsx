@@ -8,8 +8,6 @@ import {
   type RegistrationForm,
 } from '@client/src/data/clinic';
 
-const MAX_DEPARTMENTS = 3;
-
 const ClinicHomePage = () => {
   const navigate = useNavigate();
   const [form, setForm] = useState<RegistrationForm>({
@@ -59,11 +57,8 @@ const ClinicHomePage = () => {
     const index = current.indexOf(key);
     let next: string[];
     if (index >= 0) {
-      // 取消选中
       next = current.filter((k) => k !== key);
     } else {
-      // 选中（未选满才能加）
-      if (current.length >= MAX_DEPARTMENTS) return;
       next = [...current, key];
     }
     setForm((prev) => ({
@@ -83,7 +78,7 @@ const ClinicHomePage = () => {
     }));
   };
 
-  const isMaxSelected = form.departments.length >= MAX_DEPARTMENTS;
+  const isMaxSelected = false;
 
   return (
     <div className="min-h-screen bg-[#fafbfc]">
@@ -231,7 +226,7 @@ const ClinicHomePage = () => {
                   就诊科室 <span className="text-[#c53030]">*</span>
                 </label>
                 <span className="text-xs text-[#718096]">
-                  已选 <span className={isMaxSelected ? 'text-[#2b6cb0] font-medium' : ''}>{form.departments.length}</span>/{MAX_DEPARTMENTS} 个
+                  已选 <span className="text-[#2b6cb0] font-medium">{form.departments.length}</span> 个
                   {form.departments.length > 1 && (
                     <span className="ml-2 px-1.5 py-0.5 bg-[#ebf4ff] text-[#2b6cb0] rounded text-[10px] font-medium">
                       多科会诊
@@ -306,7 +301,7 @@ const ClinicHomePage = () => {
                 </p>
               )}
               <p className="text-xs text-[#a0aec0] mt-1">
-                点击科室选中，最多可选 {MAX_DEPARTMENTS} 个；第一个选中的为主诊科室
+                点击科室选中，第一个选中的为主诊科室；如需取消点击已选科室上的 ×
               </p>
             </div>
 
