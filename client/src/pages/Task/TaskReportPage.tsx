@@ -462,6 +462,18 @@ const TaskReportPage: React.FC = () => {
 
       (window as any).__printPages = pages.length;
       (window as any).__printReady = true;
+      (window as any).__printTopChildrenCount = topChildren.length;
+      (window as any).__printDebugInfo = {
+        topChildrenCount: topChildren.length,
+        usableHeightPx,
+        totalCloneHeight: clone.offsetHeight,
+        pageCount: pages.length,
+        childHeights: topChildren.map((c: HTMLElement) => ({
+          className: c.className,
+          tagName: c.tagName,
+          offsetHeight: c.offsetHeight,
+        })),
+      };
 
       if ((window as any).__printDebugMode) {
         (window as any).__printDebugRoot = printRoot;
@@ -826,23 +838,23 @@ const TaskReportPage: React.FC = () => {
                  <td style={{ border: '1px solid #999', padding: '8px 12px', width: '14%', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>年龄</td>
                  <td style={{ border: '1px solid #999', padding: '8px 12px', width: '20%', textAlign: 'center', verticalAlign: 'middle' }}>{age ? `${age}岁` : '-'}</td>
                </tr>
-               <tr>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测查项目</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={3}>
-                   {task?.name || '心理测评综合'}（共 {records.length} 项）
-                 </td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测评日期</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }}>{testDateTime || '-'}</td>
-               </tr>
-               <tr>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测试地点</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={2}>在线自评</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>报告日期</td>
-                 <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={2}>{testDateTime || '-'}</td>
-               </tr>
-             </tbody>
-           </table>
-        </div>
+                <tr>
+                  <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测查项目</td>
+                  <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={3}>
+                    {task?.name || '心理测评综合'}（共 {records.length} 项）
+                  </td>
+                  <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测评日期</td>
+                  <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }}>{testDateTime || '-'}</td>
+                </tr>
+                <tr>
+                  <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>测试地点</td>
+                  <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={2}>在线自评</td>
+                  <td style={{ border: '1px solid #999', padding: '8px 12px', backgroundColor: '#f5f5f5', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>报告编号</td>
+                  <td style={{ border: '1px solid #999', padding: '8px 12px', textAlign: 'center', verticalAlign: 'middle' }} colSpan={2}>{reportNo}</td>
+                </tr>
+              </tbody>
+            </table>
+         </div>
 
           {/* 测评结果区块 */}
          <div className="mb-6 report-result-section">
@@ -957,17 +969,17 @@ const TaskReportPage: React.FC = () => {
                   >
                     {/* 量表标题行 */}
                     <div className="report-scale-header" style={{
-                      padding: '8px 12px',
+                      padding: '10px 14px',
                       backgroundColor: '#eef3f9',
                       borderBottom: '1px solid #888',
                       fontSize: '15px',
                       fontWeight: 700,
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '8px',
+                      gap: '10px',
                     }}>
                       <span style={{
-                         display: 'block',
+                         display: 'inline-flex',
                          width: '24px',
                          height: '24px',
                          lineHeight: '24px',
@@ -978,25 +990,37 @@ const TaskReportPage: React.FC = () => {
                          fontSize: '13px',
                          fontWeight: 700,
                          flexShrink: 0,
-                       }}>
-                         {index + 1}
-                       </span>
-                       <span style={{ flex: 1, minWidth: 0, lineHeight: 1.4, wordBreak: 'keep-all' }}>{scaleName}</span>
+                         alignItems: 'center',
+                         justifyContent: 'center',
+                      }}>
+                        {index + 1}
+                      </span>
                       <span style={{
-                         marginLeft: 'auto',
-                         padding: '2px 10px',
-                         borderRadius: '3px',
+                        flex: '1 1 auto',
+                        minWidth: 0,
+                        lineHeight: 1.4,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        fontWeight: 700,
+                      }}>
+                        {scaleName}
+                      </span>
+                      <span style={{
+                         flexShrink: 0,
+                         padding: '4px 12px',
+                         borderRadius: '14px',
                          fontSize: '13px',
                          fontWeight: 600,
                          color: '#fff',
                          backgroundColor: levelColor,
                          lineHeight: '20px',
-                         display: 'inline-block',
+                         whiteSpace: 'nowrap',
                          textAlign: 'center',
-                         flexShrink: 0,
-                       }}>
-                         {record.resultLevel}
-                       </span>
+                         display: 'inline-block',
+                      }}>
+                        {record.resultLevel}
+                      </span>
                     </div>
 
                     <div style={{ padding: '10px 12px', fontSize: '14px' }}>
@@ -1155,22 +1179,22 @@ const TaskReportPage: React.FC = () => {
                              </tbody>
                            </table>
 
-                          {/* 因子分对照表 */}
-                           {hasFactors && (
-                             <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px', tableLayout: 'fixed' }}>
-                               <thead>
-                                 <tr style={{ backgroundColor: '#f0f0f0' }}>
-                                   <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '22%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>因子名称</th>
-                                   <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '20%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>因子分</th>
-                                   <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '15%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>程度</th>
-                                   <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>简要说明</th>
-                                 </tr>
-                               </thead>
-                              <tbody>
-                                {factorEntries.slice(0, 9).map(([name, f]) => {
-                                   const avg = factorScores[name] ?? 0;
-                                   const itemCount = (f as { index?: number[] }).index?.length ?? 0;
-                                   const raw = Math.round(avg * itemCount);
+                           {/* 因子分对照表 */}
+                            {hasFactors && (
+                              <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '8px', tableLayout: 'fixed' }}>
+                                <thead>
+                                  <tr style={{ backgroundColor: '#f0f0f0' }}>
+                                    <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '22%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>因子名称</th>
+                                    <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '22%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>因子分</th>
+                                    <th style={{ border: '1px solid #aaa', padding: '5px 8px', width: '14%', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>程度</th>
+                                    <th style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', fontWeight: 600, textAlign: 'center', verticalAlign: 'middle' }}>简要说明</th>
+                                  </tr>
+                                </thead>
+                               <tbody>
+                                 {displayFactorEntries.slice(0, 10).map(([name, f]) => {
+                                    const avg = factorScores[name] ?? 0;
+                                    const itemCount = (f as { index?: number[] }).index?.length ?? 0;
+                                    const raw = Math.round(avg * itemCount);
                                    const isHigh = avg >= 2;
                                    let sevLevel = '阴性';
                                    let sevColor = '#28a745';
