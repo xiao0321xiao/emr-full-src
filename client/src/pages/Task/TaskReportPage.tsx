@@ -16,7 +16,7 @@ import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig } from '@client/src/data/scales';
 import { getAssessment, getPublicTask, getPublicSettings } from '@client/src/api/index';
 import { calculateScore } from '@client/src/utils/scoring';
-import { exportTaskReportImage } from '@client/src/utils/reportExport';
+import { exportTaskReportImage, generateReportNo } from '@client/src/utils/reportExport';
 import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import type {
   AssessmentTask,
@@ -534,7 +534,7 @@ const TaskReportPage: React.FC = () => {
     );
   }
 
-  const reportNo = `BG${taskId ? taskId.slice(0, 8).toUpperCase() : '00000000'}`;
+  const reportNo = generateReportNo();
 
   return (
     <div className="min-h-screen py-6 px-4" style={{ backgroundColor: '#e8e8e8' }}>

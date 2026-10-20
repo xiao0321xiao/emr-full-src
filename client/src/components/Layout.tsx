@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
-import { Settings, LogOut, FileText, User } from 'lucide-react';
+import { Settings, LogOut, FileText, User, BookOpen } from 'lucide-react';
 import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import { getUserProfile } from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -75,6 +75,13 @@ const Layout = () => {
           </Link>
 
           <div className="flex items-center gap-2">
+            <Link
+              to="/encyclopedia"
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-colors"
+            >
+              <BookOpen size={16} strokeWidth={2} />
+              <span className="hidden sm:inline">百科</span>
+            </Link>
             {/* 用户入口 */}
             {isLoggedIn ? (
               <div className="flex items-center gap-1">

@@ -4,6 +4,22 @@ import { calculateScore } from '@client/src/utils/scoring';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 /**
+ * 生成报告编号：6位随机字母数字串 + 年月日时分秒
+ * 格式示例：A3X9K2-20261020143025
+ */
+export function generateReportNo(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let randomPart = '';
+  for (let i = 0; i < 6; i++) {
+    randomPart += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  const now = new Date();
+  const pad = (n: number): string => String(n).padStart(2, '0');
+  const timePart = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `${randomPart}-${timePart}`;
+}
+
+/**
  * 打印前清理水印/签名的DOM处理（@beforeprint触发，比CSS更彻底）
  */
 function cleanupDomForPrint(): void {

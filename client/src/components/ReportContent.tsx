@@ -5,6 +5,7 @@ import type { CallbackDataParams } from 'echarts/types/dist/shared';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
+import { generateReportNo } from '@client/src/utils/reportExport';
 
 export interface ReportContentProps {
   scaleKey: string;
@@ -177,6 +178,8 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       : 0;
   const safeId: string = record.id || 'unknown';
   const safeCreatedAt: string = record.createdAt || new Date().toISOString();
+
+  const reportNo: string = React.useMemo(() => generateReportNo(), [safeId]);
 
   const levelColor = getLevelColor(safeResultLevel);
 
@@ -1403,7 +1406,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {/* 报告头部 - 打印时不拆页 */}
       <div className="report-header">
         {/* 1. 右上角编号 */}
-        <div style={reportIdStyle}>编号：{safeId.slice(-12).toUpperCase()}</div>
+        <div style={reportIdStyle}>编号：{reportNo}</div>
 
         {/* 2. 主标题 */}
         <div style={mainTitleStyle}>心理测评报告单</div>
