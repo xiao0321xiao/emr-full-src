@@ -207,4 +207,40 @@
   #report-content .chart-item-scores canvas {
     max-height: 180px !important;
   }
+
+  /* ========== 打印签名：隐藏名字，显示空白横线 ========== */
+  /* 单量表报告 */
+  #report-content .signature-name {
+    display: none !important;
+  }
+  #report-content .signature-line {
+    display: inline-block !important;
+  }
+  /* 综合任务报告 */
+  .task-report-body .signature-name {
+    display: none !important;
+  }
+  .task-report-body .signature-line {
+    display: inline-block !important;
+  }
+
+  /* ========== 打印水印防御：全局隐藏任何可能的水印/角标/徽章元素 ========== */
+  [class*="watermark"],
+  [class*="badge"],
+  [class*="ai-generated"],
+  [class*="aiGenerated"],
+  [data-watermark],
+  [data-badge],
+  [data-ai-badge] {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    width: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
+  }
+  /* 图片元素的伪元素角标无法作用于img本身，保险起见用overflow裁掉标题栏上下溢出 */
+  .report-scale-header {
+    overflow: hidden !important;
+  }
 }

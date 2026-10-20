@@ -374,12 +374,13 @@ const TaskReportPage: React.FC = () => {
           .task-report-body .report-scale-card + .report-scale-card {
             margin-top: 5mm;
           }
-          /* 量表标题栏：绝对不能被切断，且与下面的表格/内容尽量同页 */
+          /* 量表标题栏：绝对不能被切断（但不强制与后续内容同页，避免大片空白） */
           .task-report-body .report-scale-header {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
-            page-break-after: avoid !important;
-            break-after: avoid !important;
+            page-break-after: auto;
+            break-after: auto;
+            overflow: hidden;
           }
           /* 量表卡片内的小表（通用三列表）：不拆页 */
           .task-report-body .report-scale-card table {
