@@ -187,11 +187,16 @@ const TaskReportPage: React.FC = () => {
 
   const handlePrint = useCallback(() => {
     (window as any).__printEntered = true;
-    const PAGE_WIDTH_MM = 210;
-    const PAGE_CONTENT_HEIGHT_MM = 257;
-    const CARD_GAP = 16;
-    const HEADER_HEIGHT = 28;
-    const FOOTER_HEIGHT = 24;
+    const PAGE_W_MM = 210;
+    const PAGE_H_MM = 297;
+    const HEADER_H_MM = 14;
+    const FOOTER_H_MM = 12;
+    const PADDING_TOP_MM = 16;
+    const PADDING_BOTTOM_MM = 14;
+    const PADDING_SIDE_MM = 16;
+    const CONTENT_W_MM = PAGE_W_MM - PADDING_SIDE_MM * 2;
+    // 可用内容高度：A4 257mm 内容区 - 页眉 - 页脚 - 上下 padding ≈ 200mm ≈ 756px
+    const USABLE_H_MM = 257 - HEADER_H_MM - FOOTER_H_MM - PADDING_TOP_MM - PADDING_BOTTOM_MM;
 
     const body = document.querySelector<HTMLElement>('.task-report-body');
     if (!body) {
@@ -200,49 +205,51 @@ const TaskReportPage: React.FC = () => {
     }
 
     const mmToPx = (mm: number): number => (mm * 96) / 25.4;
-    const usableHeightPx = mmToPx(PAGE_CONTENT_HEIGHT_MM) - HEADER_HEIGHT - FOOTER_HEIGHT - 32;
+    const usableH = mmToPx(USABLE_H_MM);
 
-    // 打印根容器（最终被打印的部分）
-    const printRoot = document.createElement('div');
-    printRoot.className = 'physical-print-root';
-    printRoot.style.cssText = `
-      position: fixed; left: -10000px; top: 0;
-      width: ${PAGE_WIDTH_MM}mm;
+    // 测量容器：视口外克隆源 DOM，用于读取真实高度
+    const measureHost = document.createElement('div');
+    measureHost.style.cssText = `
+      position: fixed; left: -30000px; top: 0;
+      width: ${PAGE_W_MM}mm; visibility: hidden; pointer-events: none;
       font-family: "SimSun", "宋体", serif;
       color: #1a1a1a; font-size: 12pt; line-height: 1.6;
     `;
 
-    // 测量宿主：深克隆body，所有块级高度测量基于这里的元素
-    const measureHost = document.createElement('div');
-    measureHost.style.cssText = `
-      position: fixed; left: -20000px; top: 0;
-      width: ${PAGE_WIDTH_MM}mm; visibility: hidden;
-    `;
-
-    const clone = body.cloneNode(true) as HTMLElement;
-    clone.style.cssText = `
-      width: ${PAGE_WIDTH_MM}mm; max-width: none; padding: 0;
-      box-shadow: none; border: none; min-height: auto; margin: 0;
+    const source = body.cloneNode(true) as HTMLElement;
+    source.style.cssText = `
+      width: ${CONTENT_W_MM}mm; max-width: none;
+      padding: 0; margin: 0;
+      box-shadow: none; border: none; min-height: auto;
       font-family: inherit;
     `;
-    measureHost.appendChild(clone);
-
+    measureHost.appendChild(source);
     document.body.appendChild(measureHost);
+
+    // 打印根容器
+    const printRoot = document.createElement('div');
+    printRoot.className = 'physical-print-root';
+    printRoot.style.cssText = `
+      position: fixed; left: -10000px; top: 0;
+      width: ${PAGE_W_MM}mm;
+      font-family: "SimSun", "宋体", serif;
+      color: #1a1a1a; font-size: 12pt; line-height: 1.6;
+    `;
     document.body.appendChild(printRoot);
 
-    // 单页模板
     const pages: HTMLElement[] = [];
-    const pageTemplate = (pageNo: number, totalPages: number): HTMLElement => {
+    let currentContent: HTMLElement;
+
+    const makePage = (pageNo: number, totalPages: number): HTMLElement => {
       const page = document.createElement('div');
       page.className = 'print-page';
       page.style.cssText = `
-        position: relative; width: ${PAGE_WIDTH_MM}mm;
-        min-height: ${PAGE_CONTENT_HEIGHT_MM}mm; box-sizing: border-box;
-        padding: ${HEADER_HEIGHT + 16}px 16px ${FOOTER_HEIGHT + 16}px;
+        position: relative; width: ${PAGE_W_MM}mm;
+        min-height: ${PAGE_H_MM}mm; box-sizing: border-box;
+        padding: ${HEADER_H_MM + PADDING_TOP_MM}mm ${PADDING_SIDE_MM}mm ${FOOTER_H_MM + PADDING_BOTTOM_MM}mm;
         page-break-after: always; break-after: page;
         background: #fff; overflow: hidden;
       `;
-
       const header = document.createElement('div');
       header.style.cssText = `
         position: absolute; top: 6mm; left: 15mm; right: 15mm;
@@ -251,7 +258,6 @@ const TaskReportPage: React.FC = () => {
       `;
       header.textContent = '心理测评助手 · 综合报告';
       page.appendChild(header);
-
       const footer = document.createElement('div');
       footer.style.cssText = `
         position: absolute; bottom: 4mm; left: 15mm; right: 15mm;
@@ -260,7 +266,6 @@ const TaskReportPage: React.FC = () => {
       footer.textContent = `第 ${pageNo} 页 / 共 ${totalPages} 页`;
       footer.setAttribute('data-print-footer', '1');
       page.appendChild(footer);
-
       const content = document.createElement('div');
       content.className = 'print-page-content';
       content.style.cssText = 'width: 100%; min-height: 0;';
@@ -269,120 +274,105 @@ const TaskReportPage: React.FC = () => {
     };
 
     const newPage = (): HTMLElement => {
-      const page = pageTemplate(pages.length + 1, 999);
+      const page = makePage(pages.length + 1, 999);
       pages.push(page);
       printRoot.appendChild(page);
       return page.querySelector('.print-page-content') as HTMLElement;
     };
 
-    const appendClone = (pageContent: HTMLElement, origEl: HTMLElement, marginTop = 0): void => {
-      const cloned = origEl.cloneNode(true) as HTMLElement;
-      if (marginTop > 0) cloned.style.marginTop = `${marginTop}px`;
-      pageContent.appendChild(cloned);
-    };
+    const overflowing = (): boolean => (currentContent.scrollHeight || 0) > usableH;
 
-    let currentContent: HTMLElement;
-
-    const fitsInPage = (addHeight: number): boolean => {
-      return currentContent.scrollHeight + addHeight <= usableHeightPx;
-    };
-
-    // 整块装入一个元素（小元素）
-    const placeWhole = (origEl: HTMLElement, marginTop = 0): void => {
-      const h = origEl.offsetHeight || 0;
-      if (h === 0) return;
-      if (!fitsInPage(marginTop + h) && currentContent.scrollHeight > 40) {
+    // 将一个克隆元素 append 到当前页，超出则回滚并新开页再放
+    const appendBlock = (el: HTMLElement, marginTop = 0): void => {
+      const clone = el.cloneNode(true) as HTMLElement;
+      if (marginTop > 0) clone.style.marginTop = `${marginTop}px`;
+      currentContent.appendChild(clone);
+      if (overflowing() && currentContent.children.length > 1) {
+        currentContent.removeChild(clone);
         currentContent = newPage();
-        marginTop = 0;
+        clone.style.marginTop = '0';
+        currentContent.appendChild(clone);
       }
-      appendClone(currentContent, origEl, marginTop);
     };
 
-    // 大表格逐行切分装入
-    const splitTableToPages = (origTable: HTMLTableElement, marginTop = 0): void => {
-      const origThead = origTable.querySelector('thead');
-      const origTbody = origTable.querySelector('tbody');
+    // 大表逐行拆：每加一行测高度，超了就换页（新页重印 thead）
+    const appendTableByRow = (table: HTMLTableElement, marginTop = 0): void => {
+      const origThead = table.querySelector('thead');
+      const origTbody = table.querySelector('tbody');
       if (!origTbody) {
-        placeWhole(origTable, marginTop);
+        appendBlock(table, marginTop);
+        return;
+      }
+      const rows = Array.from(origTbody.children) as HTMLTableRowElement[];
+      if (rows.length === 0) {
+        appendBlock(table, marginTop);
         return;
       }
 
-      let curTbody: HTMLTableSectionElement | null = null;
+      let curTbody: HTMLTableSectionElement;
 
-      const startNewTable = (mt = 0): void => {
-        const t = origTable.cloneNode(false) as HTMLTableElement;
-        t.style.width = '100%';
-        t.style.tableLayout = 'fixed';
-        t.style.borderCollapse = 'collapse';
-        t.style.marginTop = `${mt}px`;
+      const startTable = (mt: number): void => {
+        const t = table.cloneNode(false) as HTMLTableElement;
+        t.style.cssText = 'width:100%;table-layout:fixed;border-collapse:collapse;';
+        if (mt > 0) t.style.marginTop = `${mt}px`;
         if (origThead) t.appendChild(origThead.cloneNode(true));
         curTbody = document.createElement('tbody');
         t.appendChild(curTbody);
         currentContent.appendChild(t);
       };
 
-      // 如果当前页有内容且不够放表头+至少2行，换页
-      if (currentContent.scrollHeight > 40 && !fitsInPage(marginTop + 60)) {
-        currentContent = newPage();
-        marginTop = 0;
-      }
-      startNewTable(marginTop);
+      startTable(marginTop);
 
-      const rows = Array.from(origTbody.children) as HTMLTableRowElement[];
-      for (let ri = 0; ri < rows.length; ri++) {
-        const row = rows[ri].cloneNode(true) as HTMLTableRowElement;
-        curTbody!.appendChild(row);
-        // 超出且不是第一行（至少保留一行）
-        if (currentContent.scrollHeight > usableHeightPx && curTbody!.children.length > 1) {
-          curTbody!.removeChild(row);
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i].cloneNode(true) as HTMLTableRowElement;
+        curTbody.appendChild(row);
+        // 超出且不是该表首行，则回滚并换到新页（新页至少有一行）
+        if (overflowing() && curTbody.children.length > 1) {
+          curTbody.removeChild(row);
           currentContent = newPage();
-          startNewTable(0);
-          curTbody!.appendChild(row);
+          startTable(0);
+          curTbody.appendChild(row);
         }
       }
     };
 
-    // 对大卡片：拆成子元素逐个装箱，table特殊处理
-    const processBigCard = (origCard: HTMLElement, marginTop = 0): void => {
-      const fragments: { type: 'block' | 'table'; el: HTMLElement }[] = [];
+    // 拆分大卡片（SCL-90 等）：标题栏 + 小表/段落整块放，大表（>5行）逐行拆
+    const appendScaleCard = (card: HTMLElement, marginTop = 0): void => {
+      const headerEl = card.querySelector<HTMLElement>('.report-scale-header');
+      const bodyEl = card.querySelector<HTMLElement>(':scope > div:last-child');
 
-      const walk = (el: HTMLElement): void => {
-        if (el.tagName === 'TABLE') {
-          fragments.push({ type: 'table', el });
-          return;
-        }
-        const hasAnyTable = el.querySelector('table') !== null;
-        if (hasAnyTable && el.children.length > 0) {
-          for (let i = 0; i < el.children.length; i++) {
-            walk(el.children[i] as HTMLElement);
+      // 卡片标题栏整块放
+      if (headerEl) appendBlock(headerEl, marginTop);
+
+      if (!bodyEl) return;
+
+      // 遍历 body 里的直接子元素，table 单独处理
+      for (let i = 0; i < bodyEl.children.length; i++) {
+        const child = bodyEl.children[i] as HTMLElement;
+        if (child.tagName === 'TABLE') {
+          const tbl = child as HTMLTableElement;
+          const rowCount = tbl.querySelector('tbody')?.children.length ?? 0;
+          if (rowCount > 5) {
+            // 大表：逐行拆
+            appendTableByRow(tbl, 8);
+          } else {
+            // 小表：整块放
+            appendBlock(tbl, 8);
           }
-          return;
-        }
-        fragments.push({ type: 'block', el });
-      };
-
-      for (let i = 0; i < origCard.children.length; i++) {
-        walk(origCard.children[i] as HTMLElement);
-      }
-
-      for (let fi = 0; fi < fragments.length; fi++) {
-        const frag = fragments[fi];
-        const mt = fi === 0 ? marginTop : 0;
-        if (frag.type === 'table') {
-          splitTableToPages(frag.el as HTMLTableElement, mt);
         } else {
-          placeWhole(frag.el, mt);
+          // 普通段落/结论等：整块放
+          const h = child.offsetHeight || 0;
+          if (h > 0) appendBlock(child, 6);
         }
       }
     };
 
     try {
-      // 收集顶层子元素
+      // 收集源 DOM 的顶层子元素
       const topChildren: HTMLElement[] = [];
-      for (let i = 0; i < clone.children.length; i++) {
-        const ch = clone.children[i] as HTMLElement;
+      for (let i = 0; i < source.children.length; i++) {
+        const ch = source.children[i] as HTMLElement;
         if (ch.offsetHeight === 0) continue;
-        if (ch.classList.contains('print-page-indicator')) continue;
         topChildren.push(ch);
       }
 
@@ -392,11 +382,10 @@ const TaskReportPage: React.FC = () => {
         const child = topChildren[i];
 
         if (child.classList.contains('report-result-section')) {
-          // 章节标题
+          // 测评结果区块：先放标题，再逐个放卡片
           const titleEl = child.querySelector<HTMLElement>('.report-result-title');
-          if (titleEl) placeWhole(titleEl);
+          if (titleEl) appendBlock(titleEl);
 
-          // 量表卡片
           const cardsContainer = child.querySelector<HTMLElement>('.scale-cards-container');
           if (cardsContainer) {
             const cards = Array.from(cardsContainer.children).filter(
@@ -404,27 +393,22 @@ const TaskReportPage: React.FC = () => {
             ) as HTMLElement[];
 
             for (let ci = 0; ci < cards.length; ci++) {
-              const origCard = cards[ci];
-              const cardH = origCard.offsetHeight || 0;
-              const gap = ci === 0 ? 0 : CARD_GAP;
+              const card = cards[ci];
+              const cardH = card.offsetHeight || 0;
+              const gap = ci === 0 ? 8 : 16;
 
-              if (cardH <= usableHeightPx * 0.75) {
-                // 小卡片：整块装
-                if (fitsInPage(gap + cardH)) {
-                  appendClone(currentContent, origCard, gap);
-                } else {
-                  currentContent = newPage();
-                  appendClone(currentContent, origCard, 0);
-                }
+              if (cardH < usableH * 0.5) {
+                // 小卡片：整块放
+                appendBlock(card, gap);
               } else {
-                // 大卡片：拆分子元素装箱
-                processBigCard(origCard, gap);
+                // 大卡片（SCL-90等）：拆开逐个内容块放
+                appendScaleCard(card, gap);
               }
             }
           }
         } else {
-          // 其他顶层元素：标题、个人信息、建议、签名、备注等
-          placeWhole(child);
+          // 其他顶层块（标题区、个人信息、建议、签名、备注）：整块放
+          appendBlock(child);
         }
       }
 
@@ -432,15 +416,14 @@ const TaskReportPage: React.FC = () => {
       const totalPages = pages.length;
       pages.forEach((page, idx) => {
         const footer = page.querySelector('[data-print-footer]');
-        if (footer) {
-          footer.textContent = `第 ${idx + 1} 页 / 共 ${totalPages} 页`;
-        }
+        if (footer) footer.textContent = `第 ${idx + 1} 页 / 共 ${totalPages} 页`;
       });
 
-      // 注入打印样式
+      // 注入打印样式：只打印 physical-print-root，附带 screen-only / print-only 规则
       const styleEl = document.createElement('style');
       styleEl.textContent = `
         @media print {
+          html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
           body * { visibility: hidden !important; }
           body > .physical-print-root, body > .physical-print-root * {
             visibility: visible !important;
@@ -456,41 +439,23 @@ const TaskReportPage: React.FC = () => {
           .print-page:last-child {
             page-break-after: auto !important; break-after: auto !important;
           }
+          .screen-only { display: none !important; }
+          .print-only { display: inline !important; }
         }
       `;
       printRoot.appendChild(styleEl);
 
-      (window as any).__printPages = pages.length;
-      (window as any).__printReady = true;
-      (window as any).__printTopChildrenCount = topChildren.length;
-      (window as any).__printDebugInfo = {
-        topChildrenCount: topChildren.length,
-        usableHeightPx,
-        totalCloneHeight: clone.offsetHeight,
-        pageCount: pages.length,
-        childHeights: topChildren.map((c: HTMLElement) => ({
-          className: c.className,
-          tagName: c.tagName,
-          offsetHeight: c.offsetHeight,
-        })),
-      };
+      (window as any).__printPages = totalPages;
+      (window as any).__printDebugInfo = { usableH, totalPages };
 
-      if ((window as any).__printDebugMode) {
-        (window as any).__printDebugRoot = printRoot;
-        (window as any).__printDebugMeasureHost = measureHost;
-      } else {
+      setTimeout(() => {
+        window.print();
         setTimeout(() => {
-          window.print();
-          setTimeout(() => {
-            if (printRoot.parentNode) printRoot.parentNode.removeChild(printRoot);
-            if (measureHost.parentNode) measureHost.parentNode.removeChild(measureHost);
-          }, 300);
-        }, 150);
-      }
+          if (printRoot.parentNode) printRoot.parentNode.removeChild(printRoot);
+          if (measureHost.parentNode) measureHost.parentNode.removeChild(measureHost);
+        }, 300);
+      }, 100);
     } catch (e) {
-      (window as any).__printError = e;
-      (window as any).__printErrorMessage = (e as Error)?.message;
-      (window as any).__printErrorStack = (e as Error)?.stack;
       logger.error('物理切页失败，回退默认打印', e);
       if (printRoot.parentNode) printRoot.parentNode.removeChild(printRoot);
       if (measureHost.parentNode) measureHost.parentNode.removeChild(measureHost);
@@ -1390,9 +1355,8 @@ const TaskReportPage: React.FC = () => {
          }}>
            <div style={{ textAlign: 'right', lineHeight: 2.2 }}>
               <div>
-                <span>主试人：</span>
-                <span className="signature-name screen-only" style={{ fontFamily: '"cursive", "楷体", serif', fontSize: '18px', marginLeft: '8px' }}>乐可</span>
-                <span className="signature-line print-only" style={{ display: 'inline-block', width: '140px', borderBottom: '1px solid #333', marginLeft: '8px', verticalAlign: 'middle' }}>&nbsp;</span>
+                 <span className="screen-only">主试人：乐可</span>
+                 <span className="print-only">主试人：____________</span>
               </div>
               <div>报告日期：{formatDateTime(new Date().toISOString())}</div>
            </div>
