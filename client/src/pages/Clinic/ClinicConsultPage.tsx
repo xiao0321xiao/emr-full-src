@@ -2826,28 +2826,35 @@ const ClinicConsultPage = () => {
       </main>
 
       {/* 诊断组合弹层 */}
-      {comboModalOpen && comboDraft && currentCombo && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center px-4" style={{ zIndex: 9999 }}>
-          <div className="bg-white border border-[#cbd5e0] rounded-[2px] shadow-lg w-full max-w-md max-h-[80vh] overflow-y-auto">
-            <div className="px-3 py-2 border-b border-[#cbd5e0] flex items-center gap-2 bg-[#f7fafc]">
-              <span className="text-sm font-medium text-[#1a202c] flex-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                {currentCombo.baseName}
-              </span>
-              {currentCombo.icd10 && (
-                <span className="text-xs text-[#a0aec0]">
-                  ICD-10: {currentCombo.icd10}
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={cancelCombo}
-                className="p-0.5 text-[#718096] hover:text-[#c53030]"
-                aria-label="关闭"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="p-3 space-y-3">
+      <Dialog open={comboModalOpen && !!comboDraft && !!currentCombo} onOpenChange={(open) => { if (!open) cancelCombo(); }}>
+        <DialogContent
+          className="max-w-md max-h-[80vh] flex flex-col p-0 overflow-hidden"
+          showCloseButton={false}
+        >
+          {currentCombo && comboDraft && (
+            <>
+              <DialogHeader className="px-3 py-2 border-b border-[#cbd5e0] bg-[#f7fafc] flex-row items-center gap-2">
+                <DialogTitle
+                  className="text-sm font-medium text-[#1a202c] flex-1"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                >
+                  {currentCombo.baseName}
+                  {currentCombo.icd10 && (
+                    <span className="text-xs text-[#a0aec0] ml-2 font-normal">
+                      ICD-10: {currentCombo.icd10}
+                    </span>
+                  )}
+                </DialogTitle>
+                <button
+                  type="button"
+                  onClick={cancelCombo}
+                  className="p-0.5 text-[#718096] hover:text-[#c53030]"
+                  aria-label="关闭"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </DialogHeader>
+              <div className="flex-1 overflow-y-auto p-3 space-y-3">
               {currentCombo.episodeTypes && currentCombo.episodeTypes.length > 0 && (
                 <div>
                   <label className="block text-xs text-[#4a5568] mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -2969,70 +2976,71 @@ const ClinicConsultPage = () => {
                   </div>
                 </div>
               )}
-              {currentCombo.specifiers && currentCombo.specifiers.length > 0 && (
-                <div>
-                  <label className="block text-xs text-[#4a5568] mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                    附加标注（可多选）
-                  </label>
-                  <div className="flex flex-wrap gap-1">
-                    <button
-                      key="__none__"
-                      type="button"
-                      onClick={() => setComboDraft({ ...comboDraft, specifiers: [] })}
-                      className={`${chipClassBase} ${(comboDraft.specifiers ?? []).length === 0 ? chipActive : chipInactive}`}
-                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                    >
-                      无
-                    </button>
-                    {currentCombo.specifiers.map((sp) => {
-                      const active = (
-                        comboDraft.specifiers ?? []
-                      ).includes(sp);
-                      return (
-                        <button
-                          key={sp}
-                          type="button"
-                          onClick={() => toggleDraftSpecifier(sp)}
-                          className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
-                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                        >
-                          {sp}
-                        </button>
-                      );
-                    })}
+                {currentCombo.specifiers && currentCombo.specifiers.length > 0 && (
+                  <div>
+                    <label className="block text-xs text-[#4a5568] mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                      附加标注（可多选）
+                    </label>
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        key="__none__"
+                        type="button"
+                        onClick={() => setComboDraft({ ...comboDraft, specifiers: [] })}
+                        className={`${chipClassBase} ${(comboDraft.specifiers ?? []).length === 0 ? chipActive : chipInactive}`}
+                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                      >
+                        无
+                      </button>
+                      {currentCombo.specifiers.map((sp) => {
+                        const active = (
+                          comboDraft.specifiers ?? []
+                        ).includes(sp);
+                        return (
+                          <button
+                            key={sp}
+                            type="button"
+                            onClick={() => toggleDraftSpecifier(sp)}
+                            className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
+                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                          >
+                            {sp}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
+                )}
+                <div className="pt-2 border-t border-dashed border-[#cbd5e0]">
+                  <p className="text-xs text-[#718096] mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                    诊断名称预览：
+                  </p>
+                  <p className="text-sm text-[#1a202c]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                    {getDiagnosisDisplay(comboDraft, currentCombo.baseName)}
+                  </p>
                 </div>
-              )}
-              <div className="pt-2 border-t border-dashed border-[#cbd5e0]">
-                <p className="text-xs text-[#718096] mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                  诊断名称预览：
-                </p>
-                <p className="text-sm text-[#1a202c]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                  {getDiagnosisDisplay(comboDraft, currentCombo.baseName)}
-                </p>
               </div>
-            </div>
-            <div className="px-3 py-2 border-t border-[#cbd5e0] flex justify-end gap-2 bg-[#fafbfc]">
-              <button
-                type="button"
-                onClick={cancelCombo}
-                className="px-3 py-1 text-xs border border-[#cbd5e0] rounded-[2px] text-[#4a5568] hover:bg-white"
-                style={{ fontFamily: '"SimSun", "宋体", serif' }}
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                onClick={confirmCombo}
-                className="px-3 py-1 text-xs bg-[#2b6cb0] text-white rounded-[2px] hover:bg-[#2c5282]"
-                style={{ fontFamily: '"SimSun", "宋体", serif' }}
-              >
-                确认添加
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              <DialogFooter className="px-3 py-2 border-t border-[#cbd5e0] flex justify-end gap-2 bg-[#fafbfc] flex-row">
+                <button
+                  type="button"
+                  onClick={cancelCombo}
+                  className="px-3 py-1 text-xs border border-[#cbd5e0] rounded-[2px] text-[#4a5568] hover:bg-white"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmCombo}
+                  className="px-3 py-1 text-xs bg-[#2b6cb0] text-white rounded-[2px] hover:bg-[#2c5282]"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                >
+                  确认添加
+                </button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* 心理测评量表选择弹窗 */}
       <Dialog open={assessmentDialogOpen} onOpenChange={setAssessmentDialogOpen}>
