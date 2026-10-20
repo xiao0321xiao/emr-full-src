@@ -1233,7 +1233,23 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         @media print {
           @page {
             size: A4 portrait;
-            margin: 8mm;
+            margin: 20mm 15mm 18mm 15mm;
+            @top-center {
+              content: "心理测评助手 · 测评报告";
+              font-size: 10pt;
+              color: #666;
+              border-bottom: 1px solid #ccc;
+              padding-bottom: 4mm;
+            }
+            @bottom-center {
+              content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
+              font-size: 9pt;
+              color: #666;
+            }
+          }
+          @page :first {
+            @top-center { content: ""; }
+            margin-top: 12mm;
           }
           html, body {
             margin: 0 !important;
@@ -1265,14 +1281,14 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           #report-content {
             box-shadow: none !important;
             margin: 0 !important;
-            padding: 0 10px !important;
+            padding: 0 !important;
             width: 100% !important;
             max-width: 100% !important;
             min-height: auto !important;
             page-break-after: auto !important;
             page-break-inside: auto !important;
-            font-size: 12px !important;
-            line-height: 1.5 !important;
+            font-size: 12pt !important;
+            line-height: 1.6 !important;
             break-after: auto !important;
             break-inside: auto !important;
           }
@@ -1296,8 +1312,8 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           #report-content .report-section {
             page-break-inside: avoid;
             break-inside: avoid;
-            margin-top: 4px !important;
-            margin-bottom: 2px !important;
+            margin-top: 6px !important;
+            margin-bottom: 4px !important;
           }
           /* 维度分析 section 含表格+图，内容长时允许拆页但内部块各自完整 */
           #report-content .report-section.report-section-factors {
@@ -1308,15 +1324,18 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             page-break-inside: avoid;
             break-inside: avoid;
           }
-          /* 表格不拆行 */
+          /* 表格不拆行，表头重复 */
           #report-content table {
-            font-size: 12px !important;
-            page-break-inside: avoid;
-            break-inside: avoid;
+            font-size: 11pt !important;
+            page-break-inside: auto;
+            break-inside: auto;
           }
           #report-content table th,
           #report-content table td {
-            padding: 4px 6px !important;
+            padding: 4px 8px !important;
+          }
+          #report-content thead {
+            display: table-header-group;
           }
           #report-content tr {
             page-break-inside: avoid;
@@ -1327,6 +1346,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             page-break-inside: avoid !important;
             break-inside: avoid !important;
             display: block !important;
+            text-align: center !important;
           }
           #report-content canvas {
             page-break-inside: avoid !important;
@@ -1340,15 +1360,15 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           }
           /* SCL-90 等多因子条形图：打印时压缩高度保证在一页内 */
           #report-content .chart-bar-factors canvas {
-            max-height: 180px !important;
+            max-height: 200px !important;
           }
           /* 得分梯度仪表盘 */
           #report-content .chart-gauge canvas {
-            max-height: 160px !important;
+            max-height: 180px !important;
           }
           /* 条目分布图 */
           #report-content .chart-item-scores canvas {
-            max-height: 180px !important;
+            max-height: 200px !important;
           }
           /* 诊断提示框 */
           #report-content .report-diagnosis {
