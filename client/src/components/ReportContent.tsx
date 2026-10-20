@@ -1303,10 +1303,10 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             page-break-inside: avoid;
             break-inside: avoid;
           }
-          /* section 标题不与内容分离 */
+          /* section 标题：允许后面分页，避免标题粘着后面内容导致大片空白 */
           #report-content .report-section > div:first-child {
-            page-break-after: avoid;
-            break-after: avoid;
+            page-break-after: auto;
+            break-after: auto;
           }
           /* 每个 section 默认允许跨页（内容自然流动，不留大块空白） */
           #report-content .report-section {
@@ -1370,10 +1370,10 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           #report-content .chart-item-scores canvas {
             max-height: 200px !important;
           }
-          /* 诊断提示框 */
+          /* 诊断提示框：允许跨页，内容自然流动 */
           #report-content .report-diagnosis {
-            page-break-inside: avoid;
-            break-inside: avoid;
+            page-break-inside: auto;
+            break-inside: auto;
           }
           /* 页脚签名区：不跨页 */
           #report-content .report-footer {
@@ -1387,16 +1387,18 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           #report-content .signature-line {
             display: inline-block !important;
           }
-          /* 段落：防止单行孤立 */
+          /* 段落：放宽孤行寡行限制，避免大片空白 */
           #report-content p {
             margin: 0 !important;
-            orphans: 3;
-            widows: 3;
+            orphans: 1;
+            widows: 1;
           }
-          /* 底部注释不单独成页 */
+          /* 底部注释：允许跨页，正常排版不留空白 */
           #report-content .report-note {
-            page-break-before: avoid;
-            break-before: avoid;
+            page-break-before: auto;
+            break-before: auto;
+            page-break-inside: auto;
+            break-inside: auto;
           }
         }
         /* 屏幕预览：显示签名名字，隐藏空白横线 */
