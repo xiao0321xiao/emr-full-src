@@ -8969,7 +8969,7 @@ export const scales: Record<string, ScaleConfig> = {
   sf36_full: {
     key: 'sf36_full',
     name: '健康调查简表（SF-36）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y4y3xgca_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk23rvtsago_ve_miaoda',
     briefIntro: '国际通用的36题健康相关生活质量量表，8个维度',
     category: 'social',
     total: 36,
@@ -9148,7 +9148,7 @@ export const scales: Record<string, ScaleConfig> = {
   dast_full: {
     key: 'dast_full',
     name: '药物滥用筛查测试（DAST-20）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2y4fbsafq_ve_miaoda',
+    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk23wkktcgo_ve_miaoda',
     briefIntro: '20题快速筛查药物滥用问题及其严重程度',
     category: 'symptom',
     total: 20,
@@ -11136,7 +11136,7 @@ export const scales: Record<string, ScaleConfig> = {
     sexualSatisfaction: {
       key: 'sexualSatisfaction',
       name: '性满意度量表（ISS）（自评）',
-      coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2cafdtuco_ve_miaoda',
+      coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk23vkew6ci_ve_miaoda',
       briefIntro: 'Hudson性满意度量表25题版，评估性生活满意度',
       category: 'sexual',
       total: 25,
@@ -12133,7 +12133,7 @@ export const scales: Record<string, ScaleConfig> = {
     ses: {
       key: 'ses',
       name: '自尊量表（SES）（自评）',
-      coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2ca7p72su_ve_miaoda',
+      coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk23vevdufg_ve_miaoda',
       briefIntro: '罗森伯格自尊量表，评估整体自尊水平',
       category: 'personality',
       total: 10,
@@ -12666,7 +12666,7 @@ export const scales: Record<string, ScaleConfig> = {
      ciasr: {
        key: 'ciasr',
        name: '中文网络成瘾量表修订版（CIAS-R）（自评）',
-       coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk2ca2c6n9q_ve_miaoda',
+       coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk23w3armmi_ve_miaoda',
        briefIntro: '陈淑惠中文版网络成瘾量表40题修订版，五维度评估网络成瘾程度',
        category: 'symptom',
        total: 40,
@@ -15802,10 +15802,10 @@ export const scales: Record<string, ScaleConfig> = {
   cudit: {
     key: 'cudit',
     name: '大麻使用障碍筛查量表（CUDIT）（自评）',
-    coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk23gunneiw_ve_miaoda',
-    briefIntro: '筛查大麻使用相关问题和大麻使用障碍风险',
-    category: 'symptom',
-    total: 10,
+     coverImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk23tncxmai_ve_miaoda',
+     briefIntro: '筛查大麻使用相关问题和大麻使用障碍风险',
+     category: 'symptom',
+     total: 10,
     optionType: 5,
     options: ['从不', '偶尔', '有时', '经常', '几乎每天'],
     intro: '指导语：以下是关于大麻使用情况的一些问题，请根据您的实际情况选择最符合的选项。请按真实情况作答，本测评内容严格保密。',
@@ -16139,7 +16139,7 @@ export const scales: Record<string, ScaleConfig> = {
      key: 'mps_frost',
      name: 'Frost多维完美主义量表（MPS）（自评）',
      coverImage:
-       '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk23gj3nyms_ve_miaoda',
+       '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk23sxlpsbq_ve_miaoda',
      briefIntro: '评估完美主义倾向及多维度特征，Frost编制35题简版',
      category: 'personality',
      total: 35,
