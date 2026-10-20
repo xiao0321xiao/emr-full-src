@@ -422,7 +422,8 @@ const ClinicRecordPage = () => {
 
               {/* 医师签名：留空白供手签 */}
               <div className="mt-8 text-right">
-                <span style={{ lineHeight: 1 }}>医师签名：_______________</span>
+                <span style={{ lineHeight: 1 }}>医师签名：</span>
+                <span style={{ display: 'inline-block', width: '160px' }}></span>
               </div>
             </div>
 
