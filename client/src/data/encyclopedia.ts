@@ -6,6 +6,7 @@ export interface DiseaseInfo {
   category: string;
   categoryName: string;
   icdDiagnosisName?: string;
+  icd10?: string;
   icd11?: string;
   dsm5?: string;
   subtypes?: string[];

@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, MoreHorizontal, Stethoscope } from 'lucide-react';
 import { diseaseCategories, diseases, type DiseaseInfo } from '@client/src/data/encyclopedia';
+import { getIcd10 } from '@client/src/data/diagnosis-combo';
 import { useScrollRestoration } from '@client/src/hooks/use-scroll-restoration';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Input } from '@client/src/components/ui/input';
@@ -104,8 +105,13 @@ const DiseaseCard = ({
              <p className="text-xs text-[#718096] italic truncate mt-0.5">
                {disease.englishName}
              </p>
-             {(disease.icd11 || disease.dsm5) && (
+             {(disease.icd10 || disease.icd11 || disease.dsm5) && (
                <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                 {(disease.icd10 || getIcd10(disease.key)) && (
+                   <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
+                     ICD-10: {disease.icd10 || getIcd10(disease.key)}
+                   </span>
+                 )}
                  {disease.icd11 && (
                    <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
                      ICD-11: {disease.icd11}
@@ -157,8 +163,13 @@ const DiseaseCard = ({
             <p className="text-xs text-[#718096] italic truncate mt-0.5">
               {disease.englishName}
             </p>
-             {(disease.icd11 || disease.dsm5) && (
+             {(disease.icd10 || disease.icd11 || disease.dsm5) && (
                <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                 {(disease.icd10 || getIcd10(disease.key)) && (
+                   <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
+                     ICD-10: {disease.icd10 || getIcd10(disease.key)}
+                   </span>
+                 )}
                  {disease.icd11 && (
                    <span className="text-[10px] text-[#718096] bg-[#edf2f7] rounded px-1.5 py-px">
                      ICD-11: {disease.icd11}

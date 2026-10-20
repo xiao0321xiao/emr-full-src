@@ -13,6 +13,15 @@ export interface PhysicalExam {
 
 export interface PrescriptionItem {
   drugKey: string;
+  form?: string;
+  specLabel?: string;
+  manufacturer?: string;
+  dosageAmount?: string;
+  frequency?: string;
+  timing?: string;
+  route?: string;
+  durationDays?: string;
+  quantity?: string;
   dosage: string;
   duration: string;
 }
@@ -20,59 +29,95 @@ export interface PrescriptionItem {
 export interface DiagnosisItem {
   diseaseKey: string;
   episodeType?: string;
+  severity?: string;
+  subtype?: string;
+  course?: string;
   specifiers?: string[];
   customName?: string;
 }
 
-export const DIAGNOSIS_COMBO_OPTIONS: Record<string, {
-  episodeTypes: string[];
-  specifiers: string[];
-  namePattern: (episode?: string, specifiers?: string[]) => string;
-}> = {
-  'bipolar-i-disorder': {
-    episodeTypes: ['躁狂发作', '轻躁狂发作', '混合发作', '重度抑郁发作', '中度抑郁发作', '轻度抑郁发作'],
-    specifiers: ['不伴有精神病性症状', '伴有精神病性症状（幻觉妄想）', '伴忧郁特征', '伴非典型特征', '伴紧张症'],
-    namePattern: (episode, specs) => {
-      if (!episode) return '双相 I 型障碍';
-      const specStr = specs && specs.length > 0 ? specs[0].replace('（幻觉妄想）', '') : '';
-      return `双相情感障碍，目前为${specStr ? specStr + '的' : ''}${episode}`;
-    },
-  },
-  'bipolar-ii-disorder': {
-    episodeTypes: ['轻躁狂发作', '重度抑郁发作', '中度抑郁发作', '轻度抑郁发作'],
-    specifiers: ['不伴有精神病性症状', '伴有精神病性症状（幻觉妄想）', '伴忧郁特征', '伴非典型特征', '伴紧张症', '快速循环型'],
-    namePattern: (episode, specs) => {
-      if (!episode) return '双相 II 型障碍';
-      const specStr = specs && specs.length > 0 ? specs[0].replace('（幻觉妄想）', '') : '';
-      return `双相情感障碍 II 型，目前为${specStr ? specStr + '的' : ''}${episode}`;
-    },
-  },
-  'major-depressive-disorder': {
-    episodeTypes: ['重度抑郁发作', '中度抑郁发作', '轻度抑郁发作'],
-    specifiers: ['不伴有精神病性症状', '伴有精神病性症状（幻觉妄想）', '伴忧郁特征', '伴非典型特征', '伴紧张症', '单次发作', '反复发作'],
-    namePattern: (episode, specs) => {
-      if (!episode) return '重性抑郁障碍';
-      const specStr = specs && specs.length > 0 ? specs[0].replace('（幻觉妄想）', '') : '';
-      return `抑郁发作，${specStr || '不伴有精神病性症状'}`;
-    },
-  },
-  'persistent-depressive-disorder': {
-    episodeTypes: [],
-    specifiers: ['恶劣心境', '持续性抑郁障碍'],
-    namePattern: (_e, specs) => {
-      if (specs && specs.length > 0) return `持续性抑郁障碍（${specs[0]}）`;
-      return '持续性抑郁障碍';
-    },
-  },
-};
+export interface AuxExamChecked {
+  [itemKey: string]: { checked: boolean; result: string };
+}
+
+export interface AuxExamState {
+  items: AuxExamChecked;
+  other: string;
+}
+
+export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {};
+
+import {
+  DIAGNOSIS_COMBO_OPTIONS as FULL_COMBO,
+  getDiagnosisFullDisplay,
+  getIcd10,
+  getIcd11,
+  type DiagnosisCombo,
+} from './diagnosis-combo';
+
+Object.assign(DIAGNOSIS_COMBO_OPTIONS, FULL_COMBO as Record<string, DiagnosisCombo>);
 
 export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: string): string {
   if (item.customName) return item.customName;
   const combo = DIAGNOSIS_COMBO_OPTIONS[item.diseaseKey];
-  if (combo) {
-    return combo.namePattern(item.episodeType, item.specifiers);
+  if (combo && 'namePattern' in combo && typeof combo.namePattern === 'function') {
+    try {
+      const result = getDiagnosisFullDisplay(item.diseaseKey, {
+        episodeType: item.episodeType,
+        severity: item.severity,
+        subtype: item.subtype,
+        specifiers: item.specifiers,
+        course: item.course,
+      });
+      return result;
+    } catch {
+      return diseaseNameFallback || combo.baseName || item.diseaseKey;
+    }
   }
   return diseaseNameFallback || item.diseaseKey;
+}
+
+export function getDiagnosisIcd10(diseaseKey: string): string | undefined {
+  return getIcd10(diseaseKey);
+}
+
+export function getDiagnosisIcd11(diseaseKey: string): string | undefined {
+  return getIcd11(diseaseKey);
+}
+
+import { type MedicationInfo } from './medications';
+import { MEDICATION_FORM_LABELS } from './prescription-meta';
+
+export interface PrescriptionDisplay {
+  nameLine: string;
+  usageLine: string;
+}
+
+export function formatPrescriptionDisplay(
+  p: PrescriptionItem,
+  med?: MedicationInfo,
+): PrescriptionDisplay {
+  const genericName = med?.genericName || p.drugKey;
+  const manufacturer = p.manufacturer || '';
+  const specLabel = p.specLabel || '';
+  const qty = p.quantity || '1';
+  const nameLine =
+    `${genericName}${manufacturer ? `[${manufacturer}]` : ''}` +
+    `${specLabel ? `[${specLabel}]` : ''} X ${qty}盒`;
+
+  const parts: string[] = [];
+  if (p.dosageAmount) parts.push(`每次${p.dosageAmount}`);
+  if (p.frequency) parts.push(p.frequency);
+  if (p.route) parts.push(p.route);
+  const days = p.durationDays ? `${p.durationDays}天` : '';
+  const usageBase = parts.join('，');
+  const usageLine = usageBase
+    ? `${usageBase}${days ? '，' + days : ''}`
+    : p.dosage
+      ? `${p.dosage}${p.duration ? '，' + p.duration : ''}`
+      : '遵医嘱';
+
+  return { nameLine, usageLine };
 }
 
 function migrateDiagnoses(raw: unknown): DiagnosisItem[] {

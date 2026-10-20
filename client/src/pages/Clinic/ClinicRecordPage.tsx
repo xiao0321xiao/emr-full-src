@@ -4,7 +4,7 @@ import { ArrowLeft, Printer, Download } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
-import { getRecordById, getDiagnosisDisplay, type ClinicRecord, type DiagnosisItem } from '@client/src/data/clinic';
+import { getRecordById, getDiagnosisDisplay, type ClinicRecord, type DiagnosisItem, formatPrescriptionDisplay } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import hospitalLogo from '@client/src/assets/hospital-logo.png';
 import signatureImg from '@client/src/assets/signature.png';
@@ -267,36 +267,46 @@ const ClinicRecordPage = () => {
             {/* 病历正文区 */}
             <div className="flex-1 mt-4 space-y-2 text-sm">
               {/* 主诉 */}
-              {record.chiefComplaint && (
-                <div>
-                  <p className="whitespace-pre-wrap">
-                    <span className="inline-block">主&#12288;&#12288;诉：</span>
-                    {record.chiefComplaint}
-                  </p>
-                </div>
-              )}
+              <div>
+                <p className="whitespace-pre-wrap">
+                  <span className="inline-block">主&#12288;&#12288;诉：</span>
+                  {record.chiefComplaint || ''}
+                </p>
+              </div>
 
               {/* 现病史 */}
-              {record.presentIllness && (
-                <div>
-                  <p>
-                    <span className="inline-block">现&#12288;病&#12288;史：</span>
-                  </p>
-                  <p className="pl-10 whitespace-pre-wrap indent-8">
-                    {record.presentIllness}
-                  </p>
-                </div>
-              )}
+              <div>
+                <p>
+                  <span className="inline-block">现&#12288;病&#12288;史：</span>
+                </p>
+                <p className="pl-10 whitespace-pre-wrap indent-8">
+                  {record.presentIllness || ''}
+                </p>
+              </div>
 
               {/* 既往史 */}
-              {record.pastHistory && (
-                <div>
-                  <p className="whitespace-pre-wrap">
-                    <span className="inline-block">既&#12288;往&#12288;史：</span>
-                    {record.pastHistory}
-                  </p>
-                </div>
-              )}
+              <div>
+                <p className="whitespace-pre-wrap">
+                  <span className="inline-block">既&#12288;往&#12288;史：</span>
+                  {record.pastHistory || ''}
+                </p>
+              </div>
+
+              {/* 个人史 */}
+              <div>
+                <p className="whitespace-pre-wrap">
+                  <span className="inline-block">个&#12288;人&#12288;史：</span>
+                  {record.personalHistory || ''}
+                </p>
+              </div>
+
+              {/* 家族史 */}
+              <div>
+                <p className="whitespace-pre-wrap">
+                  <span className="inline-block">家&#12288;族&#12288;史：</span>
+                  {record.familyHistory || ''}
+                </p>
+              </div>
 
               {/* 体格检查 */}
               <div>
@@ -371,24 +381,14 @@ const ClinicRecordPage = () => {
                   </p>
                   <div className="pl-6 space-y-1.5 mt-1">
                     {record.prescriptions.map((p, index) => {
-                      const med = medications[p.drugKey];
-                      const genericName = med?.genericName || p.drugKey;
-                      const manufacturer = med?.manufacturers?.[0] || '';
-                      const spec = med?.specList?.[0] || '';
-                      // 简单估算盒数：默认1盒
-                      const boxCount = 1;
+                      const display = formatPrescriptionDisplay(p, medications[p.drugKey]);
                       return (
                         <div key={index}>
                           <p>
-                            {index + 1}. {genericName}
-                            {manufacturer && `[${manufacturer}]`}
-                            {spec && `[${spec}]`}
-                            {' '}X {boxCount}盒
+                            {index + 1}. {display.nameLine}
                           </p>
                           <p className="pl-6">
-                            用法：
-                            {p.dosage || '遵医嘱'}
-                            {p.duration && `  ${p.duration}`}
+                            用法：{display.usageLine}
                           </p>
                         </div>
                       );
@@ -404,12 +404,9 @@ const ClinicRecordPage = () => {
                 </p>
               </div>
 
-              {/* 医师签名 */}
-              <div className="mt-6">
-                <p style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '4px', borderBottom: '1px solid #333', paddingBottom: '2px' }}>
-                  <span style={{ lineHeight: 1, marginBottom: '2px' }}>医师签名：</span>
-                  <Image src={signatureImg} alt="签名" style={{ height: '45px', width: 'auto', display: 'block' }} />
-                </p>
+              {/* 医师签名：留空白供手签 */}
+              <div className="mt-8 text-right">
+                <span style={{ lineHeight: 1 }}>医师签名：_______________</span>
               </div>
             </div>
 
