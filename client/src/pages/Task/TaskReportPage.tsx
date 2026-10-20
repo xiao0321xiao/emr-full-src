@@ -384,43 +384,49 @@ const TaskReportPage: React.FC = () => {
             ) as HTMLElement[];
 
             for (let ci = 0; ci < cards.length; ci++) {
-              const card = cards[ci].cloneNode(true) as HTMLElement;
-              card.style.marginTop = ci === 0 ? '0' : `${CARD_GAP}px`;
+              const origCard = cards[ci] as HTMLElement;
+              const cardH = origCard.offsetHeight || 0;
+              const card = origCard.cloneNode(true) as HTMLElement;
               card.style.pageBreakInside = 'auto';
               card.style.breakInside = 'auto';
 
-              const cardH = card.offsetHeight || 0;
               const testHeight = currentContent.scrollHeight + (ci === 0 ? 0 : CARD_GAP) + cardH;
 
               if (cardH <= usableHeightPx * 0.8 && testHeight <= usableHeightPx) {
+                if (ci > 0) card.style.marginTop = `${CARD_GAP}px`;
                 currentContent.appendChild(card);
               } else if (cardH <= usableHeightPx * 0.8) {
                 currentContent = newPage(pages, 999);
                 card.style.marginTop = '0';
                 currentContent.appendChild(card);
                } else {
-                 const cardShell = document.createElement('div');
-                 cardShell.style.marginTop = currentContent.scrollHeight > 0 ? `${CARD_GAP}px` : '0';
-                 currentContent.appendChild(cardShell);
+                 let currentShell: HTMLElement | null = null;
+                 const ensureShell = (): HTMLElement => {
+                   if (!currentShell || currentShell.parentElement !== currentContent) {
+                     const shell = document.createElement('div');
+                     shell.style.marginTop = currentContent.scrollHeight > 0 ? `${CARD_GAP}px` : '0';
+                     currentContent.appendChild(shell);
+                     currentShell = shell;
+                   }
+                   return currentShell;
+                 };
+                 ensureShell();
 
-                 const addBlock = (el: HTMLElement): void => {
-                   const h = el.offsetHeight || 0;
+                 const addBlock = (origEl: HTMLElement): void => {
+                   const h = origEl.offsetHeight || 0;
                    if (currentContent.scrollHeight + h > usableHeightPx && currentContent.scrollHeight > 40) {
                      currentContent = newPage(pages, 999);
+                     currentShell = null;
                    }
-                   const shell = currentContent.lastElementChild as HTMLElement;
-                   if (shell && shell !== cardShell && shell.children.length === 0) {
-                     shell.appendChild(el);
-                   } else {
-                     cardShell.appendChild(el);
-                   }
+                   const shell = ensureShell();
+                   shell.appendChild(origEl.cloneNode(true));
                  };
 
-                 const splitTable = (table: HTMLTableElement): void => {
-                   const tbody = table.querySelector('tbody');
-                   const thead = table.querySelector('thead');
+                 const splitTable = (origTable: HTMLTableElement): void => {
+                   const tbody = origTable.querySelector('tbody');
+                   const thead = origTable.querySelector('thead');
                    if (!tbody) {
-                     addBlock(table.cloneNode(true) as HTMLElement);
+                     addBlock(origTable);
                      return;
                    }
 
@@ -428,7 +434,7 @@ const TaskReportPage: React.FC = () => {
                    let curTbody: HTMLTableSectionElement | null = null;
 
                    const startTable = (): void => {
-                     const t = table.cloneNode(false) as HTMLTableElement;
+                     const t = origTable.cloneNode(false) as HTMLTableElement;
                      t.style.width = '100%';
                      t.style.tableLayout = 'fixed';
                      t.style.borderCollapse = 'collapse';
@@ -440,13 +446,8 @@ const TaskReportPage: React.FC = () => {
                      t.appendChild(tb);
                      curTable = t;
                      curTbody = tb;
-                     if (currentContent.scrollHeight > 0) {
-                       const wrapper = document.createElement('div');
-                       wrapper.appendChild(t);
-                       currentContent.appendChild(wrapper);
-                     } else {
-                       cardShell.appendChild(t);
-                     }
+                     const shell = ensureShell();
+                     shell.appendChild(t);
                    };
                    startTable();
 
@@ -457,13 +458,14 @@ const TaskReportPage: React.FC = () => {
                      if (currentContent.scrollHeight > usableHeightPx && curTbody!.children.length > 1) {
                        curTbody!.removeChild(row);
                        currentContent = newPage(pages, 999);
+                       currentShell = null;
                        startTable();
                        curTbody!.appendChild(row);
                      }
                    }
                  };
 
-                 const cardChildren = Array.from(card.children) as HTMLElement[];
+                 const origCardChildren = Array.from(origCard.children) as HTMLElement[];
                  const processElements = (els: HTMLElement[]): void => {
                    for (const el of els) {
                      if (el.tagName === 'TABLE') {
@@ -471,7 +473,7 @@ const TaskReportPage: React.FC = () => {
                        if (t.offsetHeight > 120) {
                          splitTable(t);
                        } else {
-                         addBlock(el.cloneNode(true) as HTMLElement);
+                         addBlock(t);
                        }
                        continue;
                      }
@@ -481,15 +483,10 @@ const TaskReportPage: React.FC = () => {
                        processElements(subEls);
                        continue;
                      }
-                     const innerTables = el.querySelectorAll<HTMLTableElement>('table');
-                     if (innerTables.length > 0 && innerTables[0].offsetHeight > 120) {
-                       splitTable(innerTables[0]);
-                       continue;
-                     }
-                     addBlock(el.cloneNode(true) as HTMLElement);
+                     addBlock(el);
                    }
                  };
-                 processElements(cardChildren);
+                 processElements(origCardChildren);
                }
             }
           }
