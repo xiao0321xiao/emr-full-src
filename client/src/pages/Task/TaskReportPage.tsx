@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   useParams,
   useSearchParams,
@@ -158,6 +158,22 @@ const TaskReportPage: React.FC = () => {
     };
   }, [taskId, assessmentIds.join(',')]);
 
+  // 估算每个量表卡片的打印高度（相对单位，用于排序）
+  // SCL-90/EPQ有大表/大图表→高；通用量表+诊断+判断标准→中；短量表→低
+  const estimateCardHeight = (record: GetAssessmentResponse): number => {
+    const scale = scales[record.scaleKey] as ScaleConfig | undefined;
+    if (scale?.specialReport === 'scl90') return 800; // SCL-90大表最高
+    if (scale?.specialReport === 'epq') return 450;   // EPQ含E-N图
+    // 通用量表：标题栏+总分表+诊断+判断标准+完成时间 ≈ 160-220
+    const hasDiagnosis = record.resultDiagnosis ? 60 : 0;
+    return 160 + hasDiagnosis;
+  };
+
+  // 按卡片预估高度排序：短卡在前，长卡在后，更易填满页面减少空白
+  const sortedRecords = useMemo(() => {
+    return [...records].sort((a, b) => estimateCardHeight(a) - estimateCardHeight(b));
+  }, [records]);
+
   const userName = records[0]?.userName || '';
   const gender = records[0]?.gender || '';
   const age = records[0]?.age || '';
@@ -170,7 +186,80 @@ const TaskReportPage: React.FC = () => {
   }, null);
 
   const handlePrint = useCallback(() => {
+    const reportBody = document.querySelector('.task-report-body');
+    const cards = reportBody?.querySelectorAll<HTMLElement>('.report-scale-card');
+
+    if (cards && cards.length > 0) {
+      // 先清理上一次的类名
+      cards.forEach((card) => card.classList.remove('print-page-break'));
+
+      // A4可用内容高度：297mm - 上边距20mm - 下边距18mm - 页眉4mm ≈ 255mm
+      // 打印时分辨率约 96dpi，255mm ≈ 963px；留余量按 920px 算
+      const PAGE_HEIGHT = 900;
+      const CARD_GAP = 12; // 卡片间距约3mm ≈ 11px
+
+      // 找到【测评结果】标题底部作为"可放置卡片区域"的起点Y坐标
+      const resultTitle = reportBody?.querySelector<HTMLElement>('.report-result-title');
+      // 用相对于reportBody的offsetTop来计算（不受页面滚动影响）
+      const getOffsetTop = (el: HTMLElement): number => {
+        let top = 0;
+        let cur: HTMLElement | null = el;
+        while (cur && cur !== reportBody) {
+          top += cur.offsetTop;
+          cur = cur.offsetParent as HTMLElement | null;
+        }
+        return top;
+      };
+
+      const startY = resultTitle
+        ? getOffsetTop(resultTitle) + resultTitle.offsetHeight + 8
+        : 0;
+
+      // 逐卡模拟排版，决定是否强制分页
+      let pageRemaining = PAGE_HEIGHT - (startY % PAGE_HEIGHT);
+      // 如果startY已经靠近页底（剩余 < 80px），第一页剩余空间太少，从下一页开始算
+      if (pageRemaining < 80) {
+        pageRemaining = PAGE_HEIGHT;
+      }
+
+      cards.forEach((card, i) => {
+        const h = card.offsetHeight;
+        const gap = i === 0 ? 0 : CARD_GAP;
+        const totalNeed = gap + h;
+
+        // 情况1：能放进当前页剩余空间
+        if (totalNeed <= pageRemaining) {
+          pageRemaining -= totalNeed;
+        }
+        // 情况2：卡片比整页还高（SCL-90大表），直接从当前位置开始跨页
+        else if (h > PAGE_HEIGHT) {
+          // 计算跨了几页后还剩多少
+          const overflow = totalNeed - pageRemaining;
+          const pagesSpanned = Math.ceil(overflow / PAGE_HEIGHT);
+          pageRemaining = PAGE_HEIGHT - (overflow - (pagesSpanned - 1) * PAGE_HEIGHT);
+          pageRemaining = Math.max(0, pageRemaining);
+        }
+        // 情况3：卡片放不进剩余空间，但本身不超高 → 强制换页
+        else {
+          card.classList.add('print-page-break');
+          pageRemaining = PAGE_HEIGHT - h;
+        }
+      });
+    }
+
     window.print();
+  }, []);
+
+  // 打印后清理主动分页样式
+  useEffect(() => {
+    const handleAfterPrint = (): void => {
+      const cards = document.querySelectorAll<HTMLElement>('.task-report-body .report-scale-card');
+      cards.forEach((card) => {
+        card.classList.remove('print-page-break');
+      });
+    };
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => window.removeEventListener('afterprint', handleAfterPrint);
   }, []);
 
   const handleExportImage = useCallback(async () => {
@@ -346,66 +435,32 @@ const TaskReportPage: React.FC = () => {
             font-size: 12pt;
             line-height: 1.6;
           }
-          /* 标题区：不跨页 */
-          .task-report-body .report-title-area {
-            page-break-inside: avoid;
-            break-inside: avoid;
-          }
-          /* 个人信息区块：不跨页 */
-          .task-report-body .report-person-info {
-            page-break-inside: avoid;
-            break-inside: avoid;
-            margin-top: 4mm;
-          }
-          /* 【测评结果】大标题：允许后面分页，避免粘着第一个量表导致大片空白 */
-          .task-report-body .report-result-title {
-            page-break-after: auto;
-            break-after: auto;
-            margin-top: 0 !important;
-            margin-bottom: 2mm !important;
-          }
-          .task-report-body .report-result-section {
-            page-break-before: auto;
-          }
-          /* 量表卡片：允许跨页（内容自然流动，不留大块空白） */
-          .task-report-body .report-scale-card {
+          /* ============================================
+             打印分页核心策略：先全量reset，再白名单保护
+             ============================================ */
+          /* 1. 对report-body下所有元素统一reset所有分页属性 */
+          .task-report-body,
+          .task-report-body * {
+            page-break-before: auto !important;
+            page-break-after: auto !important;
             page-break-inside: auto !important;
+            break-before: auto !important;
+            break-after: auto !important;
             break-inside: auto !important;
-            margin-top: 2mm !important;
-            box-decoration-break: slice;
-            -webkit-box-decoration-break: slice;
+            orphans: 1 !important;
+            widows: 1 !important;
           }
-          .task-report-body .report-scale-card + .report-scale-card {
-            margin-top: 3mm !important;
-          }
-          /* 量表标题栏：自身不被切断，但允许后面紧接分页（关键：不要break-after:avoid） */
-          .task-report-body .report-scale-header {
+          /* 2. 白名单：真正不能被切断的元素 */
+          /* 表格行：单行不切 */
+          .task-report-body tr {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
-            page-break-after: auto !important;
-            break-after: auto !important;
-            overflow: hidden;
           }
-          /* 量表卡片内所有表格：允许跨页拆分，行不切断 */
-          .task-report-body .report-scale-card table {
-            page-break-inside: auto !important;
-            break-inside: auto !important;
-            display: table !important;
-          }
-          .task-report-body .report-scale-card thead {
+          /* 表头跨页重复 */
+          .task-report-body thead {
             display: table-header-group !important;
           }
-          .task-report-body .report-scale-card tr {
-            page-break-inside: avoid;
-            break-inside: avoid;
-          }
-          /* 诊断/建议等文字块：允许跨页，内容自然流动填满页面 */
-          .task-report-body .report-scale-card h3,
-          .task-report-body .report-scale-card h4 {
-            page-break-after: auto;
-            break-after: auto;
-          }
-          /* 图表块不拆页 */
+          /* 图表/图片：不切 */
           .task-report-body canvas,
           .task-report-body img,
           .task-report-body svg {
@@ -413,35 +468,36 @@ const TaskReportPage: React.FC = () => {
             break-inside: avoid !important;
             max-width: 100% !important;
           }
-          /* 综合建议区：允许跨页 */
-          .task-report-body .report-suggestion h2 {
-            page-break-after: auto;
-            break-after: auto;
+          /* 报告头部（标题+量表名+信息行）：不跨页 */
+          .task-report-body .report-title-area {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+          }
+          /* 个人信息表：不跨页 */
+          .task-report-body .report-person-info {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            margin-top: 4mm !important;
           }
           /* 签名区：不跨页 */
           .task-report-body .report-signature {
-            page-break-inside: avoid;
-            break-inside: avoid;
-            page-break-before: auto;
-            margin-top: 4mm;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            margin-top: 4mm !important;
           }
-          /* 打印时：隐藏屏幕上显示的签名名字，显示空白横线 */
-          .task-report-body .signature-name {
-            display: none !important;
+          /* 3. JS主动分页：给需要换页的卡片加 print-page-break 类 */
+          .task-report-body .report-scale-card.print-page-break {
+            page-break-before: always !important;
+            break-before: page !important;
           }
-          .task-report-body .signature-line {
-            display: inline-block !important;
+          /* 4. 量表卡片：允许跨页拆分，边框切开 */
+          .task-report-body .report-scale-card {
+            margin-top: 2mm !important;
+            box-decoration-break: slice !important;
+            -webkit-box-decoration-break: slice !important;
           }
-          /* 备注区：允许跨页，正常排版不留空白 */
-          .task-report-body .report-note {
-            page-break-inside: auto;
-            break-inside: auto;
-          }
-          /* 段落：降低孤行寡行限制，避免大片空白 */
-          .task-report-body p {
-            orphans: 1;
-            widows: 1;
-            margin: 0 !important;
+          .task-report-body .report-scale-card + .report-scale-card {
+            margin-top: 3mm !important;
           }
           /* 表格文字稍微缩小以适配 */
           .task-report-body table {
@@ -454,6 +510,13 @@ const TaskReportPage: React.FC = () => {
           /* 打印时隐藏屏幕版的页码显示（由@page页脚接管） */
           .task-report-body .print-page-indicator {
             display: none !important;
+          }
+          /* 打印时：隐藏签名名字，显示空白横线 */
+          .task-report-body .signature-name {
+            display: none !important;
+          }
+          .task-report-body .signature-line {
+            display: inline-block !important;
           }
           /* 强制重置阴影 */
           .shadow-lg, .shadow-sm {
@@ -574,11 +637,11 @@ const TaskReportPage: React.FC = () => {
             【测评结果】
           </h2>
 
-          {records.length === 0 ? (
-            <p className="text-gray-500 text-center py-8">暂无测评记录</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {records.map((record, index) => {
+             {sortedRecords.length === 0 ? (
+             <p className="text-gray-500 text-center py-8">暂无测评记录</p>
+           ) : (
+             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+               {sortedRecords.map((record, index) => {
                 const scale = scales[record.scaleKey] as ScaleConfig | undefined;
                 const levelColor = getLevelColor(record.resultLevel);
                 const scaleName = scale?.name || record.scaleName;

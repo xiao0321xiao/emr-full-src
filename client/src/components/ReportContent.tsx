@@ -1294,112 +1294,93 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           }
           /* 报告所有祖先容器重置 */
           body:has(#report-content),
-          #report-content,
-          #report-content * {
-            box-sizing: border-box;
-          }
-          /* 报告头部（编号+标题+量表名+信息行）尽量整组不拆页 */
-          #report-content .report-header {
-            page-break-inside: avoid;
-            break-inside: avoid;
-          }
-          /* section 标题：允许后面分页，避免标题粘着后面内容导致大片空白 */
-          #report-content .report-section > div:first-child {
-            page-break-after: auto;
-            break-after: auto;
-          }
-          /* 每个 section 默认允许跨页（内容自然流动，不留大块空白） */
-          #report-content .report-section {
-            page-break-inside: auto;
-            break-inside: auto;
-            margin-top: 6px !important;
-            margin-bottom: 4px !important;
-          }
-          /* 维度分析 section 含表格+图：内容长时允许拆页，表格也允许跨页拆 */
-          #report-content .report-section.report-section-factors {
-            page-break-inside: auto !important;
-            break-inside: auto !important;
-          }
-          #report-content .report-section.report-section-factors table {
-            page-break-inside: auto;
-            break-inside: auto;
-          }
-          /* 表格允许跨页（行不切断），表头重复 */
-          #report-content table {
-            font-size: 11pt !important;
-            page-break-inside: auto;
-            break-inside: auto;
-          }
-          #report-content table th,
-          #report-content table td {
-            padding: 4px 8px !important;
-          }
-          #report-content thead {
-            display: table-header-group;
-          }
-          #report-content tr {
-            page-break-inside: avoid;
-            break-inside: avoid;
-          }
-          /* 图表整体（标题+图+图例/说明）不跨页拆分 */
-          #report-content .chart-block {
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-            display: block !important;
-            text-align: center !important;
-          }
-          #report-content canvas {
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-            max-width: 100% !important;
-          }
-          #report-content img {
-            page-break-inside: avoid !important;
-            break-inside: avoid !important;
-            max-width: 100% !important;
-          }
-          /* SCL-90 等多因子条形图：打印时压缩高度保证在一页内 */
-          #report-content .chart-bar-factors canvas {
-            max-height: 200px !important;
-          }
-          /* 得分梯度仪表盘 */
-          #report-content .chart-gauge canvas {
-            max-height: 180px !important;
-          }
-          /* 条目分布图 */
-          #report-content .chart-item-scores canvas {
-            max-height: 200px !important;
-          }
-          /* 诊断提示框：允许跨页，内容自然流动 */
-          #report-content .report-diagnosis {
-            page-break-inside: auto;
-            break-inside: auto;
-          }
-          /* 页脚签名区：不跨页 */
-          #report-content .report-footer {
-            page-break-inside: avoid;
-            break-inside: avoid;
-          }
-          /* 打印时：隐藏签名名字，显示空白横线 */
-          #report-content .signature-name {
-            display: none !important;
-          }
-          #report-content .signature-line {
-            display: inline-block !important;
-          }
-          /* 段落：放宽孤行寡行限制，避免大片空白 */
-          #report-content p {
-            margin: 0 !important;
-            orphans: 1;
-            widows: 1;
-          }
-          /* 底部注释：允许跨页，正常排版不留空白 */
-          #report-content .report-note {
-            page-break-before: auto;
-            break-before: auto;
-            page-break-inside: auto;
-            break-inside: auto;
-          }
+           #report-content,
+           #report-content * {
+             box-sizing: border-box;
+           }
+           /* ============================================
+              打印分页核心策略：先全量reset，再白名单保护
+              ============================================ */
+           #report-content,
+           #report-content * {
+             page-break-before: auto !important;
+             page-break-after: auto !important;
+             page-break-inside: auto !important;
+             break-before: auto !important;
+             break-after: auto !important;
+             break-inside: auto !important;
+             orphans: 1 !important;
+             widows: 1 !important;
+           }
+           /* 白名单：报告头部不跨页 */
+           #report-content .report-header {
+             page-break-inside: avoid !important;
+             break-inside: avoid !important;
+           }
+           /* 白名单：表格行不切 */
+           #report-content tr {
+             page-break-inside: avoid !important;
+             break-inside: avoid !important;
+           }
+           /* 白名单：表头跨页重复 */
+           #report-content thead {
+             display: table-header-group !important;
+           }
+           /* 白名单：图表块不跨页 */
+           #report-content .chart-block {
+             page-break-inside: avoid !important;
+             break-inside: avoid !important;
+             display: block !important;
+             text-align: center !important;
+           }
+           #report-content canvas,
+           #report-content img,
+           #report-content svg {
+             page-break-inside: avoid !important;
+             break-inside: avoid !important;
+             max-width: 100% !important;
+           }
+           /* 白名单：页脚签名区不跨页 */
+           #report-content .report-footer {
+             page-break-inside: avoid !important;
+             break-inside: avoid !important;
+           }
+           /* section间距微调 */
+           #report-content .report-section {
+             margin-top: 6px !important;
+             margin-bottom: 4px !important;
+           }
+           /* 表格字号 */
+           #report-content table {
+             font-size: 11pt !important;
+           }
+           #report-content table th,
+           #report-content table td {
+             padding: 4px 8px !important;
+           }
+           /* SCL-90 等多因子条形图：打印时压缩高度 */
+           #report-content .chart-bar-factors canvas {
+             max-height: 200px !important;
+           }
+           /* 得分梯度仪表盘 */
+           #report-content .chart-gauge canvas {
+             max-height: 180px !important;
+           }
+           /* 条目分布图 */
+           #report-content .chart-item-scores canvas {
+             max-height: 200px !important;
+           }
+           /* 打印时：隐藏签名名字，显示空白横线 */
+           #report-content .signature-name {
+             display: none !important;
+           }
+           #report-content .signature-line {
+             display: inline-block !important;
+           }
+           /* 段落margin清零 */
+           #report-content p {
+             margin: 0 !important;
+           }
         }
         /* 屏幕预览：显示签名名字，隐藏空白横线 */
         @media screen {
