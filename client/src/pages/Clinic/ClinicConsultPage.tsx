@@ -43,6 +43,7 @@ import {
   formatTreatmentPlanDisplay,
   TREATMENT_PLAN_OPTIONS,
   PSYCHOLOGICAL_ASSESSMENT_SCALES,
+  getAssessmentScaleDisplayName,
   getPresetTimeSlots,
   TIME_SLOT_LABELS,
   migrateSimpleToFlexible,
@@ -323,7 +324,6 @@ const ClinicConsultPage = () => {
         diagnoses: [...record.diagnoses, item],
       });
     }
-    setDiagnosisQuery('');
   };
 
   const confirmCombo = () => {
@@ -921,19 +921,26 @@ const ClinicConsultPage = () => {
     const existing = record?.treatmentPlan.find(
       (t) => t.key === 'psychological-assessment',
     );
-    setAssessmentDraft(
-      existing?.details
-        ? existing.details.split(/[、,，]/).map((s) => s.trim()).filter(Boolean)
-        : [],
-    );
+    if (existing?.details) {
+      const parts = existing.details.split(/[、,，]/).map((s) => s.trim()).filter(Boolean);
+      const keys = parts.map((p) => {
+        const matched = PSYCHOLOGICAL_ASSESSMENT_SCALES.find(
+          (s) => p === s.key || p.includes(s.name) || p.startsWith(s.name),
+        );
+        return matched ? matched.key : p;
+      });
+      setAssessmentDraft(keys);
+    } else {
+      setAssessmentDraft([]);
+    }
     setAssessmentDialogOpen(true);
   };
 
-  const toggleAssessmentScale = (scale: string) => {
+  const toggleAssessmentScale = (scaleKey: string) => {
     setAssessmentDraft((prev) =>
-      prev.includes(scale)
-        ? prev.filter((s) => s !== scale)
-        : [...prev, scale],
+      prev.includes(scaleKey)
+        ? prev.filter((s) => s !== scaleKey)
+        : [...prev, scaleKey],
     );
   };
 
@@ -943,10 +950,13 @@ const ClinicConsultPage = () => {
       (t) => t.key !== 'psychological-assessment',
     );
     if (assessmentDraft.length > 0) {
+      const details = assessmentDraft
+        .map((k) => getAssessmentScaleDisplayName(k))
+        .join('、');
       const item: TreatmentPlanItem = {
         key: 'psychological-assessment',
         name: '心理测评',
-        details: assessmentDraft.join('、'),
+        details,
       };
       setRecord({ ...record, treatmentPlan: [...otherItems, item] });
     } else {
@@ -961,7 +971,10 @@ const ClinicConsultPage = () => {
     // 映射诊断：本地 DiagnosisItem → API ClinicDiagnosisItem
     const apiDiagnoses: ClinicDiagnosisItem[] = record.diagnoses.map(
       (di) => {
-        const displayName = getDiagnosisDisplay(di);
+        const isCustom = di.diseaseKey.startsWith('custom-user-');
+        const displayName = isCustom && di.customName
+          ? di.customName
+          : getDiagnosisDisplay(di);
         const icd10 =
           di.customIcd10 ?? (getDiagnosisIcd10(di.diseaseKey) ?? undefined);
         const icd11 =
@@ -984,7 +997,7 @@ const ClinicConsultPage = () => {
       record.prescriptions.map((p) => {
         const psychMed = medications[p.drugKey];
         const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
-        const drugName = psychMed?.genericName || genMed?.name || p.drugKey;
+        const drugName = p.customName || psychMed?.genericName || genMed?.name || p.drugKey;
         let durationDaysNum: number | undefined;
         if (p.durationDays) {
           const n = Number(p.durationDays);
@@ -1515,7 +1528,7 @@ const ClinicConsultPage = () => {
                       onChange={(e) => setAuxExamCustomName(e.target.value)}
                       placeholder="检查项目名"
                       className={`${inputClass} flex-1`}
-                      style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                      style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                     />
                     <input
                       type="text"
@@ -1523,7 +1536,7 @@ const ClinicConsultPage = () => {
                       onChange={(e) => setAuxExamCustomResult(e.target.value)}
                       placeholder="结果"
                       className={`${inputClass} w-28 flex-shrink-0`}
-                      style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                      style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                     />
                     <button
                       type="button"
@@ -1893,7 +1906,7 @@ const ClinicConsultPage = () => {
                     onChange={(e) => setCustomDiagnosisName(e.target.value)}
                     placeholder="疾病名称 *"
                     className={`${inputClass} flex-1`}
-                    style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                    style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                   />
                   <input
                     type="text"
@@ -1901,7 +1914,7 @@ const ClinicConsultPage = () => {
                     onChange={(e) => setCustomDiagnosisIcd10(e.target.value)}
                     placeholder="ICD-10编码（选填）"
                     className={`${inputClass} w-36 flex-shrink-0`}
-                    style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                    style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                   />
                   <button
                     type="button"
@@ -2252,7 +2265,7 @@ const ClinicConsultPage = () => {
                         onChange={(e) => setCustomDrugName(e.target.value)}
                         placeholder="药品名称"
                         className={inputClass}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                       />
                     </div>
                     <div>
@@ -2265,7 +2278,7 @@ const ClinicConsultPage = () => {
                         onChange={(e) => setCustomDrugManufacturer(e.target.value)}
                         placeholder="生产厂家"
                         className={inputClass}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                       />
                     </div>
                     <div>
@@ -2276,7 +2289,7 @@ const ClinicConsultPage = () => {
                         value={customDrugForm}
                         onChange={(e) => setCustomDrugFormState(e.target.value)}
                         className={selectClass}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                       >
                         {Object.entries(MEDICATION_FORM_LABELS).map(([k, v]) => (
                           <option key={k} value={k}>{v}</option>
@@ -2293,7 +2306,7 @@ const ClinicConsultPage = () => {
                         onChange={(e) => setCustomDrugSpec(e.target.value)}
                         placeholder="如 50mg*7片"
                         className={inputClass}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                       />
                     </div>
                     <div>
@@ -2306,7 +2319,7 @@ const ClinicConsultPage = () => {
                         onChange={(e) => setCustomDrugDosage(e.target.value)}
                         placeholder="如 50mg"
                         className={inputClass}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                       />
                     </div>
                     <div>
@@ -2317,7 +2330,7 @@ const ClinicConsultPage = () => {
                         value={customDrugFrequency}
                         onChange={(e) => setCustomDrugFrequency(e.target.value)}
                         className={selectClass}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                       >
                         {FREQUENCY_OPTIONS.map((opt) => (
                           <option key={opt} value={opt}>{opt}</option>
@@ -2332,7 +2345,7 @@ const ClinicConsultPage = () => {
                         value={customDrugRoute}
                         onChange={(e) => setCustomDrugRoute(e.target.value)}
                         className={selectClass}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                       >
                         {ROUTE_OPTIONS.map((opt) => (
                           <option key={opt} value={opt}>{opt}</option>
@@ -2349,7 +2362,7 @@ const ClinicConsultPage = () => {
                         onChange={(e) => setCustomDrugDuration(e.target.value)}
                         placeholder="如 28"
                         className={inputClass}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                       />
                     </div>
                     <div>
@@ -2362,7 +2375,7 @@ const ClinicConsultPage = () => {
                         onChange={(e) => setCustomDrugQuantity(e.target.value)}
                         placeholder="如 2"
                         className={inputClass}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                       />
                     </div>
                   </div>
@@ -2553,7 +2566,7 @@ const ClinicConsultPage = () => {
                                            }
                                            placeholder="剂量"
                                            className={`${inputClass} flex-1 text-center`}
-                                           style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                                           style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                                          />
                                          <span className="text-xs text-[#718096] flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                            mg
@@ -2577,7 +2590,7 @@ const ClinicConsultPage = () => {
                                        )
                                      }
                                      className={selectClass}
-                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                                    >
                                      {FREQUENCY_PRESETS.map((opt) => (
                                        <option key={opt} value={opt}>
@@ -2606,7 +2619,7 @@ const ClinicConsultPage = () => {
                                      }
                                      placeholder="如 50mg"
                                      className={inputClass}
-                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                                    />
                                  </div>
                                  <div>
@@ -2623,7 +2636,7 @@ const ClinicConsultPage = () => {
                                        )
                                      }
                                      className={selectClass}
-                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                                    >
                                      {FREQUENCY_OPTIONS.map((opt) => (
                                        <option key={opt} value={opt}>
@@ -2646,7 +2659,7 @@ const ClinicConsultPage = () => {
                                        )
                                      }
                                      className={selectClass}
-                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                                    >
                                      <option value="">不限</option>
                                      {TIME_OPTIONS.map((opt) => (
@@ -2675,7 +2688,7 @@ const ClinicConsultPage = () => {
                                      )
                                    }
                                    className={selectClass}
-                                   style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                                   style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                                  >
                                    {ROUTE_OPTIONS.map((opt) => (
                                      <option key={opt} value={opt}>
@@ -3059,16 +3072,16 @@ const ClinicConsultPage = () => {
           <div className="flex-1 overflow-y-auto px-5 py-3">
             <div className="flex flex-wrap gap-1.5">
               {PSYCHOLOGICAL_ASSESSMENT_SCALES.map((scale) => {
-                const active = assessmentDraft.includes(scale);
+                const active = assessmentDraft.includes(scale.key);
                 return (
                   <button
-                    key={scale}
+                    key={scale.key}
                     type="button"
-                    onClick={() => toggleAssessmentScale(scale)}
+                    onClick={() => toggleAssessmentScale(scale.key)}
                     className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
                   >
-                    {scale}
+                    {scale.name}({scale.englishAbbr})
                   </button>
                 );
               })}

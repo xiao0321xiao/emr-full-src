@@ -1588,6 +1588,41 @@ export const GENERAL_DIAGNOSES: GeneralDiagnosis[] = [
   { key: 'rehabilitation-after-knee-arthroplasty', name: '膝关节置换术后康复', icd10: 'Z96.6', department: '康复医学科', aliases: ['TKA术后康复', '膝关节置换术后功能障碍'] },
   { key: 'rehabilitation-after-hip-arthroplasty', name: '髋关节置换术后康复', icd10: 'Z96.6', department: '康复医学科', aliases: ['THA术后康复', '髋关节置换术后功能障碍'] },
   { key: 'chronic-pain-rehab', name: '慢性疼痛综合征', icd10: 'G89.2', department: '康复医学科', aliases: ['慢性疼痛', '纤维肌痛样疼痛'] },
+
+  // ============ 男科/泌尿外科 ============
+  { key: 'psychogenic-erectile-dysfunction', name: '心因性勃起功能障碍', icd10: 'F52.0', icd11: '', department: '男科/泌尿外科', aliases: ['阳痿', 'ED', '勃起功能障碍（心因性）'] },
+  { key: 'nocturnal-emission', name: '遗精', icd10: 'N48.8', icd11: '', department: '男科/泌尿外科', aliases: ['梦遗', '滑精'] },
+  { key: 'anejaculation', name: '不射精症', icd10: 'F52.8', icd11: '', department: '男科/泌尿外科', aliases: ['不射精'] },
+  { key: 'retrograde-ejaculation', name: '逆行射精', icd10: 'N59.8', icd11: '', department: '男科/泌尿外科', aliases: [] },
+  { key: 'male-climacteric-syndrome', name: '男性更年期综合征', icd10: 'E28.3', icd11: '', department: '男科/泌尿外科', aliases: ['迟发性性腺功能减退', 'PADAM'] },
+  { key: 'sexual-aversion', name: '性厌恶', icd10: 'F52.1', icd11: '', department: '男科/泌尿外科', aliases: [] },
+  { key: 'balanoposthitis', name: '包皮龟头炎', icd10: 'N48.1', icd11: '', department: '男科/泌尿外科', aliases: ['龟头炎'] },
+  { key: 'cryptorchidism', name: '隐睾', icd10: 'Q53.9', icd11: '', department: '男科/泌尿外科', aliases: ['隐睾症'] },
+
+  // ============ 妇科 ============
+  { key: 'dyspareunia-female', name: '性交疼痛（女性）', icd10: 'F52.6', icd11: '', department: '妇科', aliases: ['性交痛', '性生活疼痛'] },
+
+  // ============ 皮肤性病科 ============
+  { key: 'genital-candidiasis', name: '生殖器念珠菌病', icd10: 'B37.3', icd11: '', department: '皮肤性病科', aliases: ['霉菌性龟头炎', '外阴阴道念珠菌病'] },
+
+  // ============ 心身医学科 ============
+  { key: 'psychogenic-pain', name: '心因性疼痛', icd10: 'F45.4', icd11: '', department: '心身医学科', aliases: ['躯体形式疼痛障碍', '持续性躯体形式疼痛障碍'] },
+  { key: 'psychogenic-vertigo', name: '心因性眩晕', icd10: 'F45.8', icd11: '', department: '心身医学科', aliases: ['功能性头晕'] },
+  { key: 'psychogenic-vomiting', name: '心因性呕吐', icd10: 'F45.3', icd11: '', department: '心身医学科', aliases: ['功能性呕吐'] },
+  { key: 'psychogenic-frequent-urination', name: '心因性尿频', icd10: 'F45.8', icd11: '', department: '心身医学科', aliases: ['神经性尿频'] },
+  { key: 'psychogenic-fever', name: '心因性发热', icd10: 'F45.8', icd11: '', department: '心身医学科', aliases: ['功能性低热'] },
+  { key: 'non-cardiac-chest-pain', name: '非心源性胸痛', icd10: 'F45.3', icd11: '', department: '心身医学科', aliases: ['心脏神经官能症'] },
+  { key: 'hyperventilation-syndrome', name: '过度换气综合征', icd10: 'F45.3', icd11: '', department: '心身医学科', aliases: ['过度通气综合征', '换气过度综合征'] },
+
+  // ============ 神经内科 ============
+  { key: 'tension-type-headache', name: '偏头痛（紧张型）', icd10: 'G44.2', icd11: '', department: '神经内科', aliases: ['紧张性头痛'] },
+  { key: 'cluster-headache', name: '丛集型头痛', icd10: 'G44.0', icd11: '', department: '神经内科', aliases: ['丛集性头痛'] },
+
+  // ============ 消化内科 ============
+  { key: 'functional-constipation', name: '功能性便秘', icd10: 'K59.0', icd11: '', department: '消化内科', aliases: ['便秘（功能性）'] },
+
+  // ============ 精神科 ============
+  { key: 'irritability-state', name: '烦躁状态', icd10: 'R45.1', icd11: '', department: '精神科', aliases: ['易激惹', '情绪不稳', '易激惹状态'] },
 ];
 
 // 按科室分组索引
@@ -1606,15 +1641,20 @@ export const GENERAL_DEPARTMENTS: string[] = [
   '妇科',
   '儿科',
   '神经内科',
+  '消化内科',
   '内分泌科',
   '皮肤科',
+  '皮肤性病科',
   '骨科',
   '眼科',
   '耳鼻喉科',
   '口腔科',
   '泌尿科',
+  '男科/泌尿外科',
   '传染科',
   '肿瘤科',
+  '精神科',
+  '心身医学科',
   '急诊科',
   '康复医学科',
   '风湿免疫科',

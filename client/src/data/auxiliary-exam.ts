@@ -20,8 +20,8 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       {
         key: 'cbc',
         name: '血常规',
-        defaultResult: '未见异常',
-        presetResults: ['', '未见异常', '白细胞升高', '白细胞减少', '贫血（轻度）', '贫血（中度）', '血小板减少', '血小板增多'],
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '白细胞升高，考虑感染', '白细胞减少', '贫血（Hb 105g/L，轻度）', '贫血（Hb 75g/L，中度）', '贫血（Hb 55g/L，重度）', '血小板减少', '血小板增多', '中性粒细胞比例升高'],
       },
       {
         key: 'cbc-crp',
@@ -47,12 +47,31 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         defaultResult: '正常范围',
         presetResults: ['', '正常范围', '升高', '降低'],
       },
+      // 血常规细分
+      {
+        key: 'cbc-five-part',
+        name: '血常规（五分类）',
+        defaultResult: '未见异常',
+        presetResults: ['', '未见异常', '白细胞升高', '中性粒细胞升高', '淋巴细胞升高', '贫血（轻度）', '贫血（中度）', '血小板减少', '血小板增多', '嗜酸性粒细胞升高'],
+      },
+      {
+        key: 'cbc-three-part',
+        name: '血常规（三分类）',
+        defaultResult: '未见异常',
+        presetResults: ['', '未见异常', '白细胞升高', '白细胞减少', '贫血（轻度）', '血小板减少'],
+      },
       // 生化-肝肾功能
       {
         key: 'liver-function',
         name: '肝功能',
         defaultResult: '正常',
-        presetResults: ['', '正常', 'ALT升高', 'AST升高', '总胆红素升高', '直接胆红素升高', '白蛋白降低', '球蛋白升高', 'ALP升高', 'GGT升高'],
+        presetResults: ['', '正常', 'ALT轻度升高（58U/L）', 'ALT中度升高（120U/L）', 'AST升高', '总胆红素升高', '直接胆红素升高', '白蛋白降低', '球蛋白升高', 'ALP升高', 'GGT升高'],
+      },
+      {
+        key: 'liver-function-full',
+        name: '肝功能全套',
+        defaultResult: '正常',
+        presetResults: ['', '正常', 'ALT升高', 'AST升高', 'ALP升高', 'GGT升高', '总胆红素升高', '直接胆红素升高', '白蛋白降低', '球蛋白升高', '白球比倒置'],
       },
       {
         key: 'renal-function',
@@ -79,10 +98,22 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '正常（<6.5%）', '6.5%（达标）', '7.5%（偏高）', '9.0%（控制不佳）'],
       },
       {
+        key: 'ogtt',
+        name: '糖耐量试验（OGTT）',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '空腹血糖受损', '糖耐量减低', '糖尿病'],
+      },
+      {
         key: 'lipid-profile',
         name: '血脂四项',
         defaultResult: '正常',
         presetResults: ['', '正常', '总胆固醇升高', '甘油三酯升高', 'LDL升高', 'HDL降低', '混合型高脂血症'],
+      },
+      {
+        key: 'bio-full-panel',
+        name: '生化全套（肝肾糖脂电解质）',
+        defaultResult: '肝肾功能、电解质、血糖、血脂均正常',
+        presetResults: ['', '肝肾功能、电解质、血糖、血脂均正常', 'ALT轻度升高（58U/L），余正常', '甘油三酯升高（2.8mmol/L），余正常', '空腹血糖偏高（6.8mmol/L）', '尿酸升高（480μmol/L）', '肌酐轻度升高，余正常'],
       },
       {
         key: 'homocysteine',
@@ -108,6 +139,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         defaultResult: '正常',
         presetResults: ['', '正常', '轻度升高', '显著升高'],
       },
+      {
+        key: 'total-protein-albumin',
+        name: '总蛋白/白蛋白',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '总蛋白降低', '白蛋白降低', '球蛋白升高', '白球比倒置'],
+      },
       // 心肌酶谱
       {
         key: 'ck',
@@ -120,6 +157,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: 'CK-MB',
         defaultResult: '正常',
         presetResults: ['', '正常', '升高', '显著升高'],
+      },
+      {
+        key: 'cardiac-enzymes',
+        name: '心肌酶谱',
+        defaultResult: '正常',
+        presetResults: ['', '正常', 'CK升高', 'CK-MB升高', 'LDH升高', 'AST升高'],
       },
       {
         key: 'troponin-i',
@@ -140,6 +183,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '正常', '轻度升高', '明显升高'],
       },
       {
+        key: 'nt-probnp',
+        name: 'NT-proBNP',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '轻度升高', '明显升高', '显著升高'],
+      },
+      {
         key: 'amylase',
         name: '淀粉酶',
         defaultResult: '正常',
@@ -157,6 +206,18 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '凝血四项（PT/APTT/TT/FIB）',
         defaultResult: '正常',
         presetResults: ['', '正常', 'PT延长', 'APTT延长', 'TT延长', '纤维蛋白原降低', '纤维蛋白原升高'],
+      },
+      {
+        key: 'coagulation-six',
+        name: '凝血六项',
+        defaultResult: '正常',
+        presetResults: ['', '正常', 'PT延长', 'APTT延长', '纤维蛋白原降低', 'D-二聚体升高'],
+      },
+      {
+        key: 'factor-viii',
+        name: '凝血八因子',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '活性降低', '活性显著降低'],
       },
       {
         key: 'd-dimer',
@@ -231,6 +292,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         defaultResult: '正常',
         presetResults: ['', '正常', '轻度升高', '明显升高', '显著升高'],
       },
+      {
+        key: 'autoantibodies',
+        name: '自身抗体（ANA/ENA/ANCA）',
+        defaultResult: '阴性',
+        presetResults: ['', '均阴性', 'ANA阳性', 'ENA阳性', 'ANCA阳性', '多项阳性'],
+      },
       // 激素-甲状腺
       {
         key: 'thyroid-function',
@@ -250,6 +317,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '性激素六项（FSH/LH/E2/P/T/PRL）',
         defaultResult: '正常',
         presetResults: ['', '正常', '睾酮偏低', '雌激素异常', '泌乳素升高', 'FSH升高'],
+      },
+      {
+        key: 'sex-hormones',
+        name: '性激素六项',
+        defaultResult: '激素水平在正常范围',
+        presetResults: ['', '激素水平在正常范围', 'FSH升高', 'LH升高', 'E2降低', 'PRL升高', 'T升高', '睾酮偏低', '雌激素异常'],
       },
       // 其他激素
       {
@@ -306,12 +379,42 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         defaultResult: '正常',
         presetResults: ['', '正常', '不足', '缺乏'],
       },
+      {
+        key: 'vit-d25',
+        name: '25-羟维生素D',
+        defaultResult: '正常',
+        presetResults: ['', '严重缺乏', '缺乏', '不足', '充足', '过量'],
+      },
+      {
+        key: 'vit-b12',
+        name: '维生素B12',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '轻度降低', '明显降低', '升高'],
+      },
+      {
+        key: 'folate',
+        name: '叶酸',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '轻度降低', '明显降低'],
+      },
+      {
+        key: 'iron-metabolism',
+        name: '铁代谢（血清铁/铁蛋白/转铁蛋白饱和度）',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '缺铁（血清铁降低，铁蛋白降低）', '铁过载（血清铁升高，铁蛋白升高）', '转铁蛋白饱和度降低'],
+      },
       // 肿瘤标志物
       {
         key: 'tumor-markers-panel',
         name: '肿瘤标志物组合',
         defaultResult: '正常范围',
         presetResults: ['', '正常范围', 'AFP升高', 'CEA升高', 'CA125升高', 'CA19-9升高', 'PSA升高'],
+      },
+      {
+        key: 'tumor-markers',
+        name: '肿瘤标志物（全套）',
+        defaultResult: '正常',
+        presetResults: ['', '正常', 'AFP升高', 'CEA升高', 'CA199升高', 'CA125升高', 'CA153升高', 'PSA升高', '多项升高'],
       },
       {
         key: 'afp',
@@ -374,6 +477,18 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '正常', '升高'],
       },
       {
+        key: 'scca',
+        name: 'SCCA（鳞状细胞癌抗原）',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '升高'],
+      },
+      {
+        key: 'he4',
+        name: 'HE4',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '升高'],
+      },
+      {
         key: 'beta-hcg',
         name: 'β-HCG',
         defaultResult: '正常',
@@ -393,10 +508,34 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '正常（全阴性）', '小三阳', '大三阳', '表面抗体阳性（有免疫力）', '小二阳'],
       },
       {
+        key: 'hepatitis-b-five',
+        name: '乙肝五项',
+        defaultResult: '全阴性',
+        presetResults: ['', '全阴性', '表面抗体阳性（有免疫力）', '大三阳（HBsAg+ HBeAg+ HBcAb+）', '小三阳（HBsAg+ HBeAb+ HBcAb+）', '既往感染恢复期'],
+      },
+      {
+        key: 'hbv-dna',
+        name: '乙肝DNA',
+        defaultResult: '低于检测下限',
+        presetResults: ['', '低于检测下限', '低载量（10^3-10^4）', '中载量（10^5-10^6）', '高载量（>10^7）'],
+      },
+      {
         key: 'hcv-ab',
         name: '丙肝抗体（HCV-Ab）',
         defaultResult: '阴性',
         presetResults: ['', '阴性', '阳性'],
+      },
+      {
+        key: 'hcv-antibody',
+        name: '丙肝抗体',
+        defaultResult: '阴性',
+        presetResults: ['', '阴性', '阳性'],
+      },
+      {
+        key: 'hcv-rna',
+        name: '丙肝RNA',
+        defaultResult: '低于检测下限',
+        presetResults: ['', '低于检测下限', '阳性（低载量）', '阳性（高载量）'],
       },
       {
         key: 'hiv-ab',
@@ -405,16 +544,40 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '阴性', '阳性（待确认）'],
       },
       {
+        key: 'hiv-antibody',
+        name: '艾滋（HIV抗体）',
+        defaultResult: '阴性',
+        presetResults: ['', '阴性', '阳性'],
+      },
+      {
         key: 'tp-ab',
         name: '梅毒抗体（TP-Ab）',
         defaultResult: '阴性',
         presetResults: ['', '阴性', '阳性'],
       },
       {
+        key: 'syphilis',
+        name: '梅毒（RPR/TPPA）',
+        defaultResult: '阴性',
+        presetResults: ['', '均阴性', 'TPPA阳性RPR阴性（既往感染/治愈后）', '均阳性（活动性感染）'],
+      },
+      {
         key: 'tb-ab',
         name: '结核抗体',
         defaultResult: '阴性',
         presetResults: ['', '阴性', '阳性'],
+      },
+      {
+        key: 'tspot',
+        name: '结核T-SPOT',
+        defaultResult: '阴性',
+        presetResults: ['', '阴性', '弱阳性', '阳性'],
+      },
+      {
+        key: 'ppd',
+        name: '结核菌素试验（PPD）',
+        defaultResult: '阴性',
+        presetResults: ['', '阴性', '弱阳性', '阳性', '强阳性'],
       },
       {
         key: 'mycoplasma-ab',
@@ -434,6 +597,36 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         defaultResult: '阴性',
         presetResults: ['', '阴性', '阳性'],
       },
+      {
+        key: 'hav-hev-antibody',
+        name: '甲肝/戊肝抗体',
+        defaultResult: '阴性',
+        presetResults: ['', '均阴性', '甲肝IgM阳性', '戊肝IgM阳性', '甲肝IgG阳性（既往感染）'],
+      },
+      {
+        key: 'torch',
+        name: 'TORCH',
+        defaultResult: 'IgG阳性IgM阴性（既往感染）',
+        presetResults: ['', '全部阴性', 'IgG阳性IgM阴性（既往感染/有免疫力）', 'IgM阳性（近期/活动性感染）', '弓形虫IgM阳性', '风疹IgM阳性', '巨细胞IgM阳性', '单纯疱疹IgM阳性'],
+      },
+      {
+        key: 'widal',
+        name: '肥达氏反应',
+        defaultResult: '阴性',
+        presetResults: ['', '阴性', '阳性（O抗体升高）', '阳性（H抗体升高）', '阳性（伤寒）'],
+      },
+      {
+        key: 'weil-felix',
+        name: '外斐氏反应',
+        defaultResult: '阴性',
+        presetResults: ['', '阴性', '阳性'],
+      },
+      {
+        key: 'hfrs-antibody',
+        name: '流行性出血热抗体',
+        defaultResult: '阴性',
+        presetResults: ['', '阴性', 'IgM阳性（急性期）', 'IgG阳性（既往感染）'],
+      },
       // 血药浓度
       {
         key: 'lithium-level',
@@ -442,16 +635,115 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '0.6mmol/L（治疗范围内）', '0.8mmol/L（治疗范围内）', '1.2mmol/L（偏高）'],
       },
       {
+        key: 'blood-lithium',
+        name: '血锂浓度',
+        defaultResult: '0.8mmol/L，在治疗窗内',
+        presetResults: ['', '0.6mmol/L，在治疗窗内', '0.8mmol/L，在治疗窗内', '1.0mmol/L，在治疗窗内', '1.2mmol/L，偏高', '1.5mmol/L，中毒范围'],
+      },
+      {
         key: 'vpa-level',
         name: '丙戊酸浓度',
         defaultResult: '',
         presetResults: ['', '50μg/ml（治疗范围内）', '80μg/ml（治疗范围内）', '120μg/ml（偏高）'],
       },
       {
+        key: 'valproate-level',
+        name: '丙戊酸浓度',
+        defaultResult: '50 μg/ml（治疗范围）',
+        presetResults: ['', '低于治疗范围', '50 μg/ml（治疗范围）', '80 μg/ml（治疗范围高限）', '超过治疗范围'],
+      },
+      {
         key: 'cbz-level',
         name: '卡马西平浓度',
         defaultResult: '',
         presetResults: ['', '6μg/ml（治疗范围内）', '10μg/ml（治疗范围内）', '14μg/ml（偏高）'],
+      },
+      {
+        key: 'carbamazepine-level',
+        name: '卡马西平浓度',
+        defaultResult: '8 μg/ml（治疗范围）',
+        presetResults: ['', '低于治疗范围', '6 μg/ml（治疗范围）', '10 μg/ml（治疗范围高限）', '超过治疗范围'],
+      },
+      {
+        key: 'phenytoin-level',
+        name: '苯妥英钠浓度',
+        defaultResult: '15 μg/ml（治疗范围）',
+        presetResults: ['', '低于治疗范围', '10 μg/ml（治疗范围低限）', '15 μg/ml（治疗范围）', '20 μg/ml（治疗范围高限）', '中毒范围'],
+      },
+      {
+        key: 'clozapine-level',
+        name: '氯氮平浓度',
+        defaultResult: '350 ng/ml（治疗范围）',
+        presetResults: ['', '低于治疗范围', '200 ng/ml', '350 ng/ml（治疗范围）', '600 ng/ml（治疗范围高限）', '超过治疗范围'],
+      },
+      {
+        key: 'olanzapine-level',
+        name: '奥氮平浓度',
+        defaultResult: '20 ng/ml（治疗范围）',
+        presetResults: ['', '低于治疗范围', '10 ng/ml', '20 ng/ml（治疗范围）', '40 ng/ml（治疗范围高限）', '超过治疗范围'],
+      },
+      {
+        key: 'risperidone-level',
+        name: '利培酮浓度',
+        defaultResult: '30 ng/ml（治疗范围）',
+        presetResults: ['', '低于治疗范围', '20 ng/ml', '30 ng/ml（治疗范围）', '60 ng/ml（治疗范围高限）'],
+      },
+      {
+        key: 'quetiapine-level',
+        name: '喹硫平浓度',
+        defaultResult: '400 ng/ml（治疗范围）',
+        presetResults: ['', '低于治疗范围', '200 ng/ml', '400 ng/ml（治疗范围）', '800 ng/ml（治疗范围高限）'],
+      },
+      {
+        key: 'digoxin-level',
+        name: '地高辛浓度',
+        defaultResult: '1.0 ng/ml（治疗范围）',
+        presetResults: ['', '低于治疗范围', '0.8 ng/ml', '1.0 ng/ml（治疗范围）', '1.5 ng/ml（治疗范围高限）', '中毒范围'],
+      },
+      {
+        key: 'aminophylline-level',
+        name: '氨茶碱浓度',
+        defaultResult: '12 μg/ml（治疗范围）',
+        presetResults: ['', '低于治疗范围', '10 μg/ml（治疗范围低限）', '12 μg/ml（治疗范围）', '20 μg/ml（中毒范围）'],
+      },
+      {
+        key: 'therapeutic-drug-monitoring',
+        name: '血药浓度监测',
+        defaultResult: '治疗范围内',
+        presetResults: ['', '低于治疗范围', '治疗范围内', '高于治疗范围'],
+      },
+      // 血气/其他生化
+      {
+        key: 'blood-gas',
+        name: '血气分析',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '代谢性酸中毒', '代谢性碱中毒', '呼吸性酸中毒', '呼吸性碱中毒', '混合型酸碱失衡', '低氧血症'],
+      },
+      {
+        key: 'blood-ammonia',
+        name: '血氨',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '轻度升高', '明显升高'],
+      },
+      // 脑脊液
+      {
+        key: 'csf',
+        name: '脑脊液常规生化',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '白细胞升高（淋巴细胞为主）', '白细胞升高（中性粒细胞为主）', '蛋白升高', '糖降低', '氯化物降低'],
+      },
+      // 染色体/基因
+      {
+        key: 'karyotype',
+        name: '染色体核型分析',
+        defaultResult: '正常核型',
+        presetResults: ['', '正常核型（46,XY）', '正常核型（46,XX）', '染色体数目异常', '染色体结构异常'],
+      },
+      {
+        key: 'genetic-testing',
+        name: '基因检测',
+        defaultResult: '未见明确致病突变',
+        presetResults: ['', '未见明确致病突变', '发现意义未明变异', '发现致病突变'],
       },
       // 其他
       {
@@ -540,16 +832,28 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '未见明显异常', '肠管积气扩张', '多发气液平面', '膈下游离气体'],
       },
       {
+        key: 'skull-xray',
+        name: '头颅正侧位片',
+        defaultResult: '未见异常',
+        presetResults: ['', '未见异常', '颅骨骨折', '颅内钙化'],
+      },
+      {
         key: 'cervical-xray',
         name: '颈椎正侧位片',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '颈椎退行性变', '颈椎生理曲度变直', '椎间隙狭窄'],
       },
       {
-        key: 'lumbar-xray',
-        name: '腰椎正侧位片',
+        key: 'thoracic-xray',
+        name: '胸椎正侧位片',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '腰椎退行性变', '腰椎骨质增生', '椎间隙狭窄'],
+        presetResults: ['', '未见明显异常', '胸椎退行性变', '椎体压缩性改变'],
+      },
+      {
+        key: 'lumbar-xray',
+        name: '腰椎正侧位片+动力位',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '腰椎退行性变', '腰椎生理曲度变直', '椎间隙狭窄', '椎体滑脱'],
       },
       {
         key: 'pelvis-xray',
@@ -570,12 +874,6 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '未见明显异常', '肩周炎改变', '肩峰下间隙狭窄'],
       },
       {
-        key: 'skull-xray',
-        name: '头颅平片',
-        defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '颅骨骨质未见异常'],
-      },
-      {
         key: 'sinus-xray',
         name: '鼻窦片',
         defaultResult: '未见明显异常',
@@ -587,24 +885,54 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '肺纹理增粗', '肺部感染', '心影增大'],
       },
+      {
+        key: 'chest-xray-pa-lat',
+        name: '胸片正侧位',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '肺纹理增多', '肺部感染', '肺结节', '心影增大', '胸腔积液'],
+      },
       // CT
       {
         key: 'head-ct',
-        name: '头颅CT',
-        defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '脑萎缩', '腔隙性脑梗死', '脑出血', '蛛网膜下腔出血'],
+        name: '头颅CT平扫',
+        defaultResult: '未见异常',
+        presetResults: ['', '未见异常', '脑梗死', '脑出血', '脑萎缩', '颅内占位', '脑积水'],
+      },
+      {
+        key: 'head-ct-enhanced',
+        name: '头颅CT增强',
+        defaultResult: '未见异常强化',
+        presetResults: ['', '未见异常强化', '颅内占位性病变伴强化', '脑膜强化'],
       },
       {
         key: 'chest-ct',
-        name: '胸部CT',
+        name: '胸部CT平扫',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '肺部结节', '肺炎', '肺气肿', '肺大疱', '纵隔淋巴结肿大'],
+        presetResults: ['', '未见明显异常', '肺部感染', '肺结节', '肺气肿', '肺大疱', '纵隔淋巴结肿大', '胸腔积液'],
+      },
+      {
+        key: 'chest-ct-enhanced',
+        name: '胸部CT增强',
+        defaultResult: '未见异常强化',
+        presetResults: ['', '未见异常强化', '肺占位性病变', '纵隔占位', '肺动脉栓塞'],
       },
       {
         key: 'chest-hrct',
         name: '胸部高分辨CT（HRCT）',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '磨玻璃影', '网格影', '蜂窝肺', '支气管扩张'],
+      },
+      {
+        key: 'hrct-chest',
+        name: '高分辨胸部CT（HRCT）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '间质性肺病', '支气管扩张', '磨玻璃影', '肺纤维化'],
+      },
+      {
+        key: 'ldct-lung-cancer',
+        name: '低剂量肺癌筛查CT',
+        defaultResult: '未见可疑结节',
+        presetResults: ['', '未见可疑结节', '发现小结节（<5mm）', '发现可疑结节（5-10mm）', '发现高度可疑结节（>10mm）'],
       },
       {
         key: 'abdominal-ct',
@@ -622,13 +950,13 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         key: 'cervical-ct',
         name: '颈椎CT',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '颈椎间盘突出', '颈椎管狭窄', '骨质增生'],
+        presetResults: ['', '未见明显异常', '颈椎间盘突出', '颈椎管狭窄', '颈椎骨质增生'],
       },
       {
         key: 'lumbar-ct',
         name: '腰椎CT',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '腰椎间盘突出', '腰椎管狭窄', '骨质增生'],
+        presetResults: ['', '未见明显异常', '腰椎间盘突出', '腰椎管狭窄', '腰椎骨质增生'],
       },
       {
         key: 'sinus-ct',
@@ -678,24 +1006,79 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '输尿管结石', '肾盂积水', '尿路占位'],
       },
+      // 造影
+      {
+        key: 'barium-meal',
+        name: '上消化道钡餐',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '食管静脉曲张', '胃溃疡', '十二指肠球部溃疡', '胃炎', '占位性病变'],
+      },
+      {
+        key: 'barium-enema',
+        name: '钡剂灌肠',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '结肠息肉', '结肠憩室', '占位性病变', '溃疡性结肠炎'],
+      },
+      {
+        key: 'ivp',
+        name: '静脉肾盂造影（IVP）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '肾结石', '输尿管结石', '肾积水', '占位性病变'],
+      },
+      {
+        key: 'cholangiography',
+        name: '胆道造影',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '胆结石', '胆管扩张', '胆管狭窄', '占位性病变'],
+      },
+      {
+        key: 'hsg',
+        name: '子宫输卵管造影',
+        defaultResult: '双侧输卵管通畅',
+        presetResults: ['', '双侧输卵管通畅', '一侧输卵管不通', '双侧输卵管不通', '输卵管通而不畅', '子宫畸形'],
+      },
       // MRI
       {
         key: 'head-mri',
-        name: '头颅MRI',
-        defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '脑白质变性', '腔隙性梗死灶', '海马萎缩', '脑室扩大', '颅内占位'],
+        name: '头颅MRI平扫',
+        defaultResult: '颅内未见明显异常',
+        presetResults: ['', '颅内未见明显异常', '脑白质脱髓鞘改变', '脑白质病变', '脑萎缩', '腔隙性脑梗死', '颅内占位', '脱髓鞘改变', '脑积水', '蛛网膜囊肿'],
+      },
+      {
+        key: 'head-mri-enhanced',
+        name: '头颅MRI增强',
+        defaultResult: '未见异常强化',
+        presetResults: ['', '未见异常强化', '占位性病变伴强化', '脑膜强化', '多发强化灶'],
+      },
+      {
+        key: 'mra',
+        name: 'MRA（脑血管成像）',
+        defaultResult: '未见异常',
+        presetResults: ['', '未见异常', '脑动脉硬化', '脑血管狭窄', '动脉瘤', '血管畸形'],
+      },
+      {
+        key: 'mrv',
+        name: 'MRV（静脉窦成像）',
+        defaultResult: '未见异常',
+        presetResults: ['', '未见异常', '静脉窦血栓', '静脉窦狭窄'],
       },
       {
         key: 'cervical-mri',
         name: '颈椎MRI',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '颈椎间盘突出（C5/6）', '颈椎退行性变', '颈椎管狭窄'],
+        presetResults: ['', '未见明显异常', '颈椎间盘突出', '颈椎管狭窄', '脊髓受压', '脊髓信号异常'],
+      },
+      {
+        key: 'thoracic-mri',
+        name: '胸椎MRI',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '胸椎间盘突出', '胸椎管狭窄', '脊髓病变'],
       },
       {
         key: 'lumbar-mri',
         name: '腰椎MRI',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '腰椎间盘突出（L4/5）', '腰椎退行性变', '腰椎管狭窄'],
+        presetResults: ['', '未见明显异常', '腰椎间盘突出', '腰椎管狭窄', '马尾神经受压', '椎体终板炎'],
       },
       {
         key: 'knee-mri',
@@ -761,14 +1144,20 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       {
         key: 'pet-ct',
         name: '全身PET-CT',
-        defaultResult: '未见明显异常代谢',
-        presetResults: ['', '未见明显异常代谢', '全身多发高代谢灶', '局部代谢增高', '可疑恶性病灶'],
+        defaultResult: '未见明确高代谢病灶',
+        presetResults: ['', '未见明确高代谢病灶', '发现高代谢病灶（可疑恶性）', '多发高代谢病灶（转移可能）', '炎症性高代谢'],
+      },
+      {
+        key: 'pet-mr',
+        name: 'PET-MR',
+        defaultResult: '未见明确异常',
+        presetResults: ['', '未见明确异常', '发现异常高代谢灶', '多发异常灶'],
       },
       {
         key: 'bone-scan',
         name: '全身骨扫描（ECT）',
-        defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '多发骨转移灶', '局部浓聚灶', '退行性改变'],
+        defaultResult: '未见异常浓聚',
+        presetResults: ['', '未见异常浓聚', '多发骨转移可能', '局部浓聚（退变可能）', '全身骨代谢活跃'],
       },
       // DSA
       {
@@ -798,9 +1187,9 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       // 腹部
       {
         key: 'abdominal-us',
-        name: '腹部B超（肝/胆/胰/脾/双肾）',
-        defaultResult: '肝胆胰脾双肾未见异常',
-        presetResults: ['', '肝胆胰脾双肾未见异常', '脂肪肝（轻度）', '脂肪肝（中度）', '胆囊结石', '肝囊肿', '肾囊肿', '肾结石'],
+        name: '腹部B超（肝胆胰脾肾）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '脂肪肝', '胆囊结石', '胆囊息肉', '肝囊肿', '肾囊肿', '肾结石'],
       },
       {
         key: 'adrenal-us',
@@ -817,9 +1206,9 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       // 泌尿系
       {
         key: 'urinary-us',
-        name: '泌尿系B超（肾/输尿管/膀胱）',
+        name: '泌尿系B超',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '肾结石', '输尿管结石', '膀胱结石', '肾盂积水', '膀胱壁毛糙'],
+        presetResults: ['', '未见明显异常', '肾结石', '肾积水', '前列腺增生', '膀胱结石'],
       },
       {
         key: 'prostate-us',
@@ -830,9 +1219,9 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       // 妇科/产科
       {
         key: 'gynecology-us',
-        name: '妇科B超（子宫/附件）',
-        defaultResult: '子宫附件未见异常',
-        presetResults: ['', '子宫附件未见异常', '子宫肌瘤', '卵巢囊肿', '盆腔积液', '子宫内膜增厚'],
+        name: '妇科B超（经腹）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '子宫肌瘤', '卵巢囊肿', '子宫内膜增厚', '盆腔积液'],
       },
       {
         key: 'transvaginal-us',
@@ -841,10 +1230,22 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '未见明显异常', '子宫肌瘤', '卵巢囊肿', '子宫内膜息肉'],
       },
       {
+        key: 'tvus',
+        name: '妇科B超（经阴道）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '子宫肌瘤', '卵巢囊肿', '子宫内膜息肉', '子宫内膜增厚'],
+      },
+      {
         key: 'obstetrics-early',
         name: '早孕B超',
         defaultResult: '宫内早孕',
         presetResults: ['', '宫内早孕', '未见胎心搏动', '异位妊娠待排', '宫内早孕（活胎）'],
+      },
+      {
+        key: 'obstetric-early-us',
+        name: '产科B超（早孕）',
+        defaultResult: '宫内早孕',
+        presetResults: ['', '宫内早孕（活胎）', '宫内早孕（未见胎心）', '宫外孕待排', '未见孕囊'],
       },
       {
         key: 'obstetrics-mid',
@@ -853,10 +1254,22 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '胎儿发育符合孕周', '胎儿大小与孕周相符', '羊水正常', '胎盘位置正常'],
       },
       {
+        key: 'obstetric-mid-us',
+        name: '产科B超（中孕）',
+        defaultResult: '中孕，单活胎',
+        presetResults: ['', '中孕，单活胎', '胎儿生长受限', '羊水过多', '羊水过少', '胎盘位置异常'],
+      },
+      {
         key: 'obstetrics-late',
         name: '晚孕B超',
         defaultResult: '胎儿发育正常',
         presetResults: ['', '胎儿发育正常', '羊水偏少', '脐带绕颈一周', '胎位正常', '胎盘成熟度II级'],
+      },
+      {
+        key: 'obstetric-late-us',
+        name: '产科B超（晚孕）',
+        defaultResult: '晚孕，单活胎',
+        presetResults: ['', '晚孕，单活胎', '胎儿宫内发育迟缓', '羊水过多', '羊水过少', '胎盘老化', '脐血流异常'],
       },
       {
         key: 'nt-scan',
@@ -870,6 +1283,61 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         defaultResult: '未见明显结构异常',
         presetResults: ['', '未见明显结构异常', '胎儿发育未见明显畸形', '建议进一步检查'],
       },
+      {
+        key: '3d4d-us',
+        name: '三维/四维彩超',
+        defaultResult: '未见明显结构异常',
+        presetResults: ['', '未见明显结构异常', '发现结构异常（详见报告）', '部分切面显示不清'],
+      },
+      // 浅表器官
+      {
+        key: 'thyroid-us',
+        name: '甲状腺B超',
+        defaultResult: '甲状腺未见明显异常',
+        presetResults: ['', '甲状腺未见明显异常', '甲状腺结节TI-RADS 3类', '甲状腺结节TI-RADS 4a类', '甲状腺结节TI-RADS 4b类', '甲状腺弥漫性病变', '桥本甲状腺炎', '甲状腺肿大', '甲状腺缩小'],
+      },
+      {
+        key: 'breast-us',
+        name: '乳腺B超',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '乳腺增生', '乳腺结节（BI-RADS 3类）', '乳腺结节（BI-RADS 4类）', '乳腺囊肿'],
+      },
+      {
+        key: 'mammography',
+        name: '乳腺钼靶',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '乳腺增生', '钙化灶（良性）', '结节（BI-RADS 3类）', '可疑恶性病变（BI-RADS 4/5类）'],
+      },
+      {
+        key: 'scrotum-us',
+        name: '阴囊B超',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '睾丸微石症', '附睾囊肿', '精索静脉曲张', '睾丸扭转（紧急）'],
+      },
+      {
+        key: 'eye-us',
+        name: '眼球彩超',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '玻璃体混浊', '视网膜脱离待排'],
+      },
+      {
+        key: 'lymph-node-us',
+        name: '浅表淋巴结B超',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '反应性淋巴结肿大', '异常淋巴结（建议进一步检查）'],
+      },
+      {
+        key: 'joint-us',
+        name: '关节B超',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '关节腔积液', '滑膜炎', '肌腱病变', '软骨损伤'],
+      },
+      {
+        key: 'eus',
+        name: '超声内镜',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '黏膜下肿物', '胰腺占位', '胆总管结石'],
+      },
       // 心血管
       {
         key: 'cardiac-echo',
@@ -878,10 +1346,22 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '心内结构未见明显异常', '左室舒张功能减退', '二尖瓣轻度返流', '三尖瓣轻度返流', 'EF：65%', '室壁运动异常'],
       },
       {
-        key: 'carotid-us',
-        name: '颈动脉彩超',
+        key: 'echocardiography',
+        name: '心脏彩超',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '颈动脉内膜增厚', '颈动脉斑块（单发）', '颈动脉狭窄', '双侧颈动脉粥样硬化'],
+        presetResults: ['', '未见明显异常', '左室舒张功能减退', '瓣膜轻度反流', '左室肥厚', '心功能减低', '先天性心脏病'],
+      },
+      {
+        key: 'cardiac-ultrasound',
+        name: '超声心动图',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '左室射血分数降低', '瓣膜病', '心肌病', '先天性心脏病'],
+      },
+      {
+        key: 'carotid-us',
+        name: '颈部血管彩超',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '颈动脉内膜增厚', '颈动脉斑块（稳定型）', '颈动脉斑块（不稳定型）', '颈动脉狭窄'],
       },
       {
         key: 'vertebral-us',
@@ -896,10 +1376,22 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '未见明显异常', '动脉硬化斑块', '动脉狭窄', '动脉闭塞'],
       },
       {
+        key: 'lower-artery-us',
+        name: '下肢血管彩超（动脉）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '动脉硬化', '动脉斑块', '动脉狭窄', '动脉闭塞'],
+      },
+      {
         key: 'lower-limb-vein-us',
         name: '下肢静脉彩超',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '静脉瓣功能不全', '深静脉血栓形成', '静脉曲张'],
+      },
+      {
+        key: 'lower-vein-us',
+        name: '下肢血管彩超（静脉）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '下肢深静脉血栓', '静脉瓣膜功能不全', '静脉曲张'],
       },
       {
         key: 'abdominal-aorta-us',
@@ -907,36 +1399,11 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '腹主动脉硬化', '腹主动脉瘤'],
       },
-      // 浅表器官
       {
-        key: 'thyroid-us',
-        name: '甲状腺彩超',
+        key: 'tcd-us',
+        name: '经颅多普勒（TCD）',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '甲状腺结节（TI-RADS 3类）', '甲状腺结节（TI-RADS 4a类）', '甲状腺弥漫性病变', '甲状腺肿大'],
-      },
-      {
-        key: 'breast-us',
-        name: '乳腺彩超',
-        defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '乳腺增生', '乳腺结节（BI-RADS 3类）', '乳腺结节（BI-RADS 4a类）', '乳腺囊肿'],
-      },
-      {
-        key: 'scrotum-us',
-        name: '阴囊彩超',
-        defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '附睾囊肿', '精索静脉曲张', '睾丸鞘膜积液'],
-      },
-      {
-        key: 'eye-us',
-        name: '眼球彩超',
-        defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '玻璃体混浊', '视网膜脱离待排'],
-      },
-      {
-        key: 'lymph-node-us',
-        name: '淋巴结彩超',
-        defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '反应性增生', '淋巴结肿大（结构正常）', '异常淋巴结'],
+        presetResults: ['', '未见明显异常', '脑动脉硬化', '脑血管痉挛', '脑供血不足', '血流速度增快'],
       },
       // 其他
       {
@@ -971,6 +1438,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '窦性心律，正常范围', '窦性心动过速', '窦性心动过缓', '房性早搏', '室性早搏', 'ST-T改变', '房颤', '完全性右束支传导阻滞'],
       },
       {
+        key: 'ecg-12-lead',
+        name: '常规12导联心电图',
+        defaultResult: '窦性心律，正常心电图',
+        presetResults: ['', '窦性心律，正常心电图', '窦性心动过速', '窦性心动过缓', 'T波改变', 'ST段压低', '房性早搏', '室性早搏', '房颤', '心肌缺血', '房室传导阻滞', 'QT间期延长'],
+      },
+      {
         key: 'holter',
         name: '24小时动态心电图（Holter）',
         defaultResult: '未见明显异常',
@@ -985,8 +1458,8 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       {
         key: 'abpm',
         name: '24小时动态血压监测（ABPM）',
-        defaultResult: '正常范围',
-        presetResults: ['', '正常范围', '白天血压偏高', '夜间血压偏高', '杓型曲线消失', '全天血压升高'],
+        defaultResult: '血压正常节律',
+        presetResults: ['', '血压正常节律', '高血压（轻度）', '高血压（中度）', '高血压（重度）', '血压昼夜节律消失', '清晨高血压'],
       },
       // 肺功能
       {
@@ -1012,13 +1485,37 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         key: 'eeg',
         name: '脑电图（EEG）',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '未见明显痫样放电', '弥漫性慢波', '痫样放电', '轻度异常脑电图'],
+        presetResults: ['', '未见明显异常', '未见明显痫样放电及异常波', '轻度异常脑电图', '中度异常脑电图', '重度异常脑电图', '弥漫性慢波', '痫样放电', '局灶性慢波'],
+      },
+      {
+        key: 'video-eeg',
+        name: '视频脑电图',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '痫样放电', '局灶性慢波', '弥漫性异常', '监测到临床发作'],
       },
       {
         key: '24h-eeg',
         name: '24小时动态脑电图',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '可见痫样放电', '睡眠结构异常', '轻度异常'],
+      },
+      {
+        key: 'ambulatory-eeg',
+        name: '24小时动态脑电图',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '痫样放电', '局灶性异常', '弥漫性异常'],
+      },
+      {
+        key: 'beam',
+        name: '脑电地形图（BEAM）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '局灶性慢波功率增高', '弥漫性功率异常', 'α波分布异常'],
+      },
+      {
+        key: 'p300',
+        name: 'P300事件相关电位',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '潜伏期延长', '波幅降低', '异常'],
       },
       {
         key: 'vep',
@@ -1028,21 +1525,33 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       },
       {
         key: 'baep',
-        name: '脑干听觉诱发电位（BAEP）',
-        defaultResult: '正常',
-        presetResults: ['', '正常', '各波潜伏期延长', '波形分化不良'],
+        name: '听觉诱发电位（BAEP）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '各波潜伏期延长', '波形分化不良', '未引出'],
       },
       {
         key: 'sep',
         name: '体感诱发电位（SEP）',
-        defaultResult: '正常',
-        presetResults: ['', '正常', '潜伏期延长', '波幅降低'],
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '潜伏期延长', '波幅降低', '中枢传导时间延长'],
       },
       {
         key: 'emg',
         name: '肌电图+神经传导速度（EMG+NCV）',
         defaultResult: '正常',
         presetResults: ['', '正常', '神经源性损害', '肌源性损害', '周围神经病变'],
+      },
+      {
+        key: 'ncv',
+        name: '神经传导速度（NCV）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '运动神经传导速度减慢', '感觉神经传导速度减慢', '波幅降低', '脱髓鞘改变'],
+      },
+      {
+        key: 'eye-movement',
+        name: '眼动检查',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '眼动异常', '扫视异常', '平稳追踪异常'],
       },
       // TCD
       {
@@ -1079,16 +1588,16 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       // 睡眠
       {
         key: 'psg',
-        name: '多导睡眠监测（PSG）',
-        defaultResult: '正常',
-        presetResults: ['', '正常', '睡眠结构紊乱', 'REM睡眠减少', 'OSAHS（轻度）', 'OSAHS（中度）', 'OSAHS（重度）'],
+        name: '多导睡眠图（PSG）',
+        defaultResult: '睡眠结构大致正常',
+        presetResults: ['', '睡眠结构大致正常', '入睡困难', '睡眠维持困难', '睡眠呼吸暂停', '周期性肢体运动', 'REM睡眠行为异常'],
       },
       // 近红外脑功能成像
       {
         key: 'fnirs',
         name: '近红外脑功能成像（fNIRS）',
-        defaultResult: '正常',
-        presetResults: ['', '正常', '前额叶激活减低', '不对称性激活'],
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '前额叶激活不足', '脑功能连接异常'],
       },
       // 骨密度
       {
@@ -1097,18 +1606,19 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         defaultResult: '正常',
         presetResults: ['', '正常', '骨量减少', '骨质疏松', '严重骨质疏松'],
       },
-      // P300
+      // 经颅磁刺激定位
       {
-        key: 'p300',
-        name: 'P300事件相关电位',
-        defaultResult: '正常',
-        presetResults: ['', '正常', 'P300潜伏期延长', 'P300波幅降低'],
+        key: 'tms-localization',
+        name: '经颅磁刺激（TMS）定位',
+        defaultResult: '定位完成',
+        presetResults: ['', '定位完成', '运动阈值测定完成', '靶点定位完成'],
       },
+      // 生物反馈
       {
-        key: 'eye-movement',
-        name: '眼动检查',
-        defaultResult: '正常',
-        presetResults: ['', '正常', '眼球运动障碍', '凝视障碍'],
+        key: 'biofeedback',
+        name: '生物反馈检查',
+        defaultResult: '进行中',
+        presetResults: ['', '基线稳定', '自主神经调节功能良好', '自主神经调节功能异常'],
       },
     ],
   },
@@ -1123,6 +1633,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '未见明显异常', '慢性浅表性胃炎', '慢性萎缩性胃炎', '胃息肉', '胃溃疡', '反流性食管炎'],
       },
       {
+        key: 'gastroscopy',
+        name: '电子胃镜',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '慢性浅表性胃炎', '慢性萎缩性胃炎', '胃溃疡', '十二指肠球部溃疡', '胃息肉', '反流性食管炎', '占位性病变'],
+      },
+      {
         key: 'painless-gastroscopy',
         name: '无痛胃镜',
         defaultResult: '未见明显异常',
@@ -1135,22 +1651,34 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '未见明显异常', '慢性结肠炎', '结肠息肉', '溃疡性结肠炎', '结肠憩室'],
       },
       {
+        key: 'colonoscopy',
+        name: '电子结肠镜',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '结直肠息肉', '溃疡性结肠炎', '克罗恩病', '结肠憩室', '占位性病变'],
+      },
+      {
         key: 'painless-colonoscopy',
         name: '无痛肠镜',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '结肠息肉', '慢性结肠炎'],
       },
       {
+        key: 'enteroscopy',
+        name: '小肠镜',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '小肠溃疡', '小肠息肉', '小肠血管畸形', '占位性病变'],
+      },
+      {
         key: 'ercp',
         name: '十二指肠镜（ERCP）',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '胆总管结石', '胆管狭窄', '乳头旁憩室'],
+        presetResults: ['', '未见明显异常', '胆总管结石', '胆管狭窄', '胰管扩张', '壶腹周围病变'],
       },
       {
         key: 'bronchoscopy',
         name: '支气管镜',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '支气管黏膜炎症', '支气管内新生物', '支气管狭窄', '支气管扩张'],
+        presetResults: ['', '未见明显异常', '支气管炎症', '支气管扩张', '占位性病变', '异物'],
       },
       {
         key: 'nasopharyngoscopy',
@@ -1162,13 +1690,31 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         key: 'laryngoscopy',
         name: '喉镜',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '声带小结', '声带息肉', '慢性喉炎', '声带麻痹'],
+        presetResults: ['', '未见明显异常', '慢性咽炎', '声带息肉', '声带小结', '声带麻痹'],
+      },
+      {
+        key: 'nasal-endoscopy',
+        name: '鼻内镜',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '慢性鼻炎', '鼻息肉', '鼻窦炎', '鼻中隔偏曲'],
       },
       {
         key: 'cystoscopy',
         name: '膀胱镜',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '膀胱结石', '膀胱肿瘤', '膀胱小梁增生', '前列腺增生突入膀胱'],
+        presetResults: ['', '未见明显异常', '膀胱结石', '膀胱肿瘤', '膀胱炎', '膀胱憩室'],
+      },
+      {
+        key: 'colposcopy',
+        name: '阴道镜',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '宫颈柱状上皮异位', '宫颈上皮内瘤变', '宫颈息肉'],
+      },
+      {
+        key: 'hysteroscopy',
+        name: '宫腔镜',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '子宫内膜息肉', '子宫肌瘤', '宫腔粘连', '子宫畸形'],
       },
       {
         key: 'ureteroscopy',
@@ -1178,9 +1724,9 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       },
       {
         key: 'arthroscopy',
-        name: '关节镜检查',
+        name: '关节镜',
         defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '半月板损伤', '交叉韧带损伤', '滑膜增生'],
+        presetResults: ['', '未见明显异常', '半月板损伤', '交叉韧带损伤', '滑膜炎', '关节软骨损伤'],
       },
       {
         key: 'laparoscopy-diagnostic',
@@ -1202,15 +1748,21 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       },
       {
         key: 'thyroid-iodine-uptake',
-        name: '甲状腺摄碘率测定',
-        defaultResult: '正常',
-        presetResults: ['', '正常', '升高（甲亢）', '降低（甲减/甲状腺炎）'],
+        name: '甲状腺摄碘率',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '升高（甲亢可能）', '降低（甲减/甲状腺炎可能）'],
       },
       {
         key: 'thyroid-ect',
         name: '甲状腺ECT',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '热结节', '温结节', '凉结节', '冷结节'],
+      },
+      {
+        key: 'thyroid-scan',
+        name: '甲状腺核素扫描',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '热结节', '温结节', '凉结节', '冷结节', '弥漫性摄取增高'],
       },
       {
         key: 'parathyroid-scintigraphy',
@@ -1221,8 +1773,8 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       {
         key: 'myocardial-perfusion',
         name: '心肌灌注显像',
-        defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '心肌缺血', '心肌梗死灶', '可逆性缺血'],
+        defaultResult: '未见明显缺血',
+        presetResults: ['', '未见明显缺血', '轻度缺血', '中度缺血', '重度缺血', '心肌梗死灶'],
       },
       {
         key: 'myocardial-metabolism',
@@ -1232,9 +1784,9 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       },
       {
         key: 'renal-dynamic',
-        name: '肾动态显像+GFR',
-        defaultResult: '正常',
-        presetResults: ['', '正常', '单侧肾功能受损', '双侧肾功能受损', 'GFR降低'],
+        name: '肾动态显像',
+        defaultResult: '双肾功能正常',
+        presetResults: ['', '双肾功能正常', '单侧肾功能受损', '双侧肾功能受损', '上尿路梗阻'],
       },
       {
         key: 'hepatobiliary-scan',
@@ -1267,6 +1819,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '未见明显异常代谢', '局部代谢增高', '多发高代谢灶'],
       },
       {
+        key: 'bone-density-nm',
+        name: '骨密度测定',
+        defaultResult: '正常',
+        presetResults: ['', '正常（T值>-1.0）', '骨量减少（T值-1.0~-2.5）', '骨质疏松（T值<-2.5）', '严重骨质疏松'],
+      },
+      {
         key: 'iodine-131-therapy',
         name: '碘131治疗',
         defaultResult: '治疗后改变',
@@ -1280,15 +1838,45 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
     items: [
       {
         key: 'routine-pathology',
-        name: '常规病理检查',
-        defaultResult: '未见明显异常',
-        presetResults: ['', '未见明显异常', '良性病变', '交界性病变', '恶性肿瘤', '慢性炎症改变'],
+        name: '常规病理',
+        defaultResult: '待回报',
+        presetResults: ['', '良性病变', '恶性肿瘤', '交界性病变', '炎症性病变', '待免疫组化进一步诊断'],
       },
       {
         key: 'biopsy-pathology',
         name: '活检病理',
         defaultResult: '待回报',
         presetResults: ['', '待回报', '慢性炎症', '良性病变', '恶性肿瘤', '不典型增生'],
+      },
+      {
+        key: 'frozen-section',
+        name: '术中冰冻',
+        defaultResult: '待回报',
+        presetResults: ['', '良性', '恶性', '交界性', '延迟诊断（待常规）'],
+      },
+      {
+        key: 'intraoperative-frozen',
+        name: '术中冰冻病理',
+        defaultResult: '良性',
+        presetResults: ['', '良性', '恶性', '交界性', '待常规石蜡确诊'],
+      },
+      {
+        key: 'ihc',
+        name: '免疫组化',
+        defaultResult: '待回报',
+        presetResults: ['', '均阴性', '部分阳性', '阳性表达', '支持XX诊断'],
+      },
+      {
+        key: 'immunohistochemistry',
+        name: '免疫组化',
+        defaultResult: '待回报',
+        presetResults: ['', '待回报', '阳性', '阴性', '部分阳性', '弥漫强阳性'],
+      },
+      {
+        key: 'cytology',
+        name: '细胞学（TCT/LCT）',
+        defaultResult: '未见上皮内病变或恶性细胞',
+        presetResults: ['', '未见上皮内病变或恶性细胞', '炎症反应性改变', 'ASC-US', 'ASC-H', 'LSIL', 'HSIL', '癌细胞'],
       },
       {
         key: 'tct',
@@ -1305,8 +1893,8 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       {
         key: 'pleural-fluid-cytology',
         name: '胸水细胞学',
-        defaultResult: '未见癌细胞',
-        presetResults: ['', '未见癌细胞', '找到可疑癌细胞', '找到腺癌细胞', '间皮细胞增生'],
+        defaultResult: '未见肿瘤细胞',
+        presetResults: ['', '未见肿瘤细胞', '找到可疑肿瘤细胞', '找到肿瘤细胞（腺癌细胞）', '找到肿瘤细胞（鳞癌细胞）'],
       },
       {
         key: 'ascitic-fluid-cytology',
@@ -1315,16 +1903,16 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '未见癌细胞', '找到可疑癌细胞', '找到腺癌细胞'],
       },
       {
+        key: 'ascites-cytology',
+        name: '腹水细胞学',
+        defaultResult: '未见肿瘤细胞',
+        presetResults: ['', '未见肿瘤细胞', '找到可疑肿瘤细胞', '找到肿瘤细胞'],
+      },
+      {
         key: 'sputum-cytology',
         name: '痰涂片细胞学',
         defaultResult: '未见癌细胞',
         presetResults: ['', '未见癌细胞', '找到可疑癌细胞', '找到鳞癌细胞', '找到腺癌细胞'],
-      },
-      {
-        key: 'immunohistochemistry',
-        name: '免疫组化',
-        defaultResult: '待回报',
-        presetResults: ['', '待回报', '阳性', '阴性', '部分阳性', '弥漫强阳性'],
       },
       {
         key: 'special-stain',
@@ -1337,12 +1925,6 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '分子病理/基因检测',
         defaultResult: '野生型',
         presetResults: ['', '野生型', 'EGFR突变阳性', 'ALK融合阳性', 'PD-L1阳性（TPS>50%）', 'KRAS突变阳性'],
-      },
-      {
-        key: 'intraoperative-frozen',
-        name: '术中冰冻病理',
-        defaultResult: '良性',
-        presetResults: ['', '良性', '恶性', '交界性', '待常规石蜡确诊'],
       },
     ],
   },
@@ -1463,6 +2045,342 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: 'TAT主题统觉测验',
         defaultResult: '正常',
         presetResults: ['', '正常', '成就动机强', '亲密关系障碍', '攻击性倾向'],
+      },
+    ],
+  },
+  {
+    key: 'psych-assessment',
+    name: '精神心理测评',
+    items: [
+      // 症状自评
+      {
+        key: 'scl-90',
+        name: 'SCL-90',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '轻度异常（总分>160）', '中度异常（总分>200）', '重度异常（总分>250）', '阳性项目数增多'],
+      },
+      // 抑郁/焦虑自评
+      {
+        key: 'sds',
+        name: 'SDS（抑郁自评量表）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围（<53）', '轻度抑郁（53-62）', '中度抑郁（63-72）', '重度抑郁（>72）'],
+      },
+      {
+        key: 'sas',
+        name: 'SAS（焦虑自评量表）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围（<50）', '轻度焦虑（50-59）', '中度焦虑（60-69）', '重度焦虑（>70）'],
+      },
+      // 他评量表
+      {
+        key: 'hamd',
+        name: 'HAMD（汉密尔顿抑郁量表）',
+        defaultResult: '正常',
+        presetResults: ['', '正常（<8）', '轻度抑郁（8-17）', '中度抑郁（18-24）', '重度抑郁（>24）'],
+      },
+      {
+        key: 'hama',
+        name: 'HAMA（汉密尔顿焦虑量表）',
+        defaultResult: '正常',
+        presetResults: ['', '正常（<7）', '轻度焦虑（7-14）', '中度焦虑（15-21）', '重度焦虑（>21）'],
+      },
+      {
+        key: 'madrs',
+        name: 'MADRS（蒙哥马利抑郁评定量表）',
+        defaultResult: '正常',
+        presetResults: ['', '正常（<10）', '轻度抑郁（10-18）', '中度抑郁（19-34）', '重度抑郁（>34）'],
+      },
+      // 精神病性症状
+      {
+        key: 'bprs',
+        name: 'BPRS（简明精神病评定量表）',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '轻度精神症状', '中度精神症状', '重度精神症状'],
+      },
+      {
+        key: 'panss',
+        name: 'PANSS（阳性与阴性症状量表）',
+        defaultResult: '待评估',
+        presetResults: ['', '轻度阳性症状', '中度阳性症状', '重度阳性症状', '阴性症状为主', '混合性症状'],
+      },
+      // 认知评估
+      {
+        key: 'mmse',
+        name: 'MMSE（简易精神状态检查）',
+        defaultResult: '正常',
+        presetResults: ['', '正常（≥27分）', '轻度认知障碍（21-26）', '中度认知障碍（10-20）', '重度认知障碍（<10）'],
+      },
+      {
+        key: 'moca',
+        name: 'MoCA（蒙特利尔认知评估）',
+        defaultResult: '正常',
+        presetResults: ['', '正常（≥26分）', '轻度认知障碍（18-25）', '中度认知障碍（10-17）', '重度认知障碍（<10）'],
+      },
+      {
+        key: 'hds',
+        name: '长谷川痴呆量表（HDS）',
+        defaultResult: '正常',
+        presetResults: ['', '正常（≥31分）', '临界（22-30.5）', '轻度痴呆（10.5-21.5）', '中度痴呆（3.5-10）', '重度痴呆（<3）'],
+      },
+      // 智力/记忆
+      {
+        key: 'wais',
+        name: '韦氏智力（成人/儿童）',
+        defaultResult: '正常范围',
+        presetResults: ['', '超常（≥130）', '高于平常（110-119）', '平常（90-109）', '低于平常（80-89）', '边界（70-79）', '智力缺陷（<70）'],
+      },
+      {
+        key: 'wms',
+        name: '韦氏记忆（WMS）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常', '轻度记忆障碍', '中度记忆障碍', '重度记忆障碍'],
+      },
+      // 人格评估
+      {
+        key: 'mmpi',
+        name: 'MMPI（明尼苏达多相人格）',
+        defaultResult: '待分析',
+        presetResults: ['', '测图有效，无明显异常', '临床量表升高（待解读）', '效度量表异常（测图无效）'],
+      },
+      {
+        key: 'epq',
+        name: '艾森克人格问卷（EPQ）',
+        defaultResult: '中间型',
+        presetResults: ['', '典型外向', '外向倾向', '中间型', '内向倾向', '典型内向', '情绪不稳定型'],
+      },
+      {
+        key: 'rorschach',
+        name: '罗夏墨迹测验',
+        defaultResult: '待评估',
+        presetResults: ['', '未发现明显异常', '存在思维障碍', '存在情感障碍', '人格特征待解读'],
+      },
+      {
+        key: 'tat',
+        name: 'TAT（主题统觉测验）',
+        defaultResult: '待评估',
+        presetResults: ['', '未发现明显异常', '情绪相关主题突出', '人际冲突主题突出', '成就主题突出'],
+      },
+      {
+        key: 'aai',
+        name: '依恋关系评估（AAI）',
+        defaultResult: '待评估',
+        presetResults: ['', '安全型依恋', '回避型依恋', '矛盾型依恋', '混乱型依恋'],
+      },
+      // 儿童青少年
+      {
+        key: 'cbcl',
+        name: 'CBCL（儿童行为量表）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '轻度行为问题', '中度行为问题', '内化问题为主', '外化问题为主'],
+      },
+      {
+        key: 'conners',
+        name: 'Conners（儿童多动症量表）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '注意缺陷可疑', '多动冲动可疑', 'ADHD（混合型）可能'],
+      },
+      {
+        key: 'achenbach',
+        name: 'Achenbach儿童行为量表',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '轻度问题', '中度问题', '内化问题', '外化问题'],
+      },
+      // 强迫/睡眠/应激
+      {
+        key: 'y-bocs',
+        name: 'Y-BOCS（耶鲁布朗强迫量表）',
+        defaultResult: '正常',
+        presetResults: ['', '正常（<7）', '轻度（8-15）', '中度（16-23）', '重度（24-31）', '极重度（>31）'],
+      },
+      {
+        key: 'psqi',
+        name: 'PSQI（匹兹堡睡眠质量指数）',
+        defaultResult: '睡眠质量良好',
+        presetResults: ['', '睡眠质量良好（<5）', '睡眠质量差（≥5）', '中度睡眠障碍', '重度睡眠障碍'],
+      },
+      {
+        key: 'ess',
+        name: 'ESS（Epworth嗜睡量表）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围（<10）', '轻度嗜睡（10-12）', '中度嗜睡（13-15）', '重度嗜睡（>15）'],
+      },
+      {
+        key: 'isi',
+        name: 'ISI（失眠严重指数）',
+        defaultResult: '无临床意义失眠',
+        presetResults: ['', '无临床意义失眠（0-7）', '轻度失眠（8-14）', '中度失眠（15-21）', '重度失眠（22-28）'],
+      },
+      {
+        key: 'ies-r',
+        name: 'IES-R（事件影响量表-修订版）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围（<24）', '轻度应激反应（24-32）', '中度应激反应（33-36）', '重度应激反应（>36）'],
+      },
+      {
+        key: 'pcl-5',
+        name: 'PCL-5（创伤后应激障碍量表）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围（<33）', '阈值以下但有症状', 'PTSD可能（≥33）', '显著PTSD症状'],
+      },
+      {
+        key: 'child-ptsd',
+        name: '儿童PTSD量表',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '轻度创伤症状', '中度创伤症状', '重度创伤症状'],
+      },
+      // 进食障碍/物质使用
+      {
+        key: 'bsq',
+        name: 'BSQ（暴食量表问卷）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '轻度进食障碍', '中度进食障碍', '重度进食障碍'],
+      },
+      {
+        key: 'edi-3',
+        name: 'EDI-3（进食障碍量表）',
+        defaultResult: '待评估',
+        presetResults: ['', '无明显进食障碍', '存在进食障碍风险', '进食障碍（待分型）'],
+      },
+      {
+        key: 'audit',
+        name: 'AUDIT（酒精使用障碍筛查）',
+        defaultResult: '低风险',
+        presetResults: ['', '低风险（≤7）', '有害饮酒（8-15）', '酒精依赖可能（16-19）', '高度怀疑酒精依赖（≥20）'],
+      },
+      {
+        key: 'dast',
+        name: 'DAST（药物滥用筛查试验）',
+        defaultResult: '无问题',
+        presetResults: ['', '无问题（0）', '轻度问题（1-5）', '中度问题（6-10）', '重度问题（11-15）', '严重问题（16-20）'],
+      },
+      {
+        key: 'ftnd',
+        name: 'FTND（尼古丁依赖量表）',
+        defaultResult: '极低依赖',
+        presetResults: ['', '极低依赖（0-2）', '低度依赖（3-4）', '中度依赖（5）', '高度依赖（6-7）', '极高依赖（≥8）'],
+      },
+      // 自杀风险
+      {
+        key: 'suicide-risk',
+        name: '自杀风险评估量表',
+        defaultResult: '低风险',
+        presetResults: ['', '低风险', '中度风险', '高风险', '极高风险（需立即干预）'],
+      },
+      // 其他
+      {
+        key: 'pnrs',
+        name: 'PNRS',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '轻度升高', '中度升高', '显著升高'],
+      },
+      {
+        key: 'winnicott',
+        name: '温尼科特（过渡性客体/真自体假自体）',
+        defaultResult: '待评估',
+        presetResults: ['', '真自体功能良好', '假自体倾向', '过渡性客体功能良好'],
+      },
+      {
+        key: 'dsq',
+        name: 'DSQ（防御方式问卷）',
+        defaultResult: '待评估',
+        presetResults: ['', '成熟防御机制为主', '中间型防御机制为主', '不成熟防御机制为主'],
+      },
+      {
+        key: 'ses',
+        name: 'SES（自尊量表）',
+        defaultResult: '正常范围',
+        presetResults: ['', '高自尊', '中等自尊', '低自尊'],
+      },
+      {
+        key: 'stai',
+        name: 'STAI（特质-状态焦虑量表）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '状态焦虑升高', '特质焦虑升高', '两者均升高'],
+      },
+      {
+        key: 'gses',
+        name: 'GSES（一般自我效能感量表）',
+        defaultResult: '正常范围',
+        presetResults: ['', '高自我效能', '中等自我效能', '低自我效能'],
+      },
+      {
+        key: 'ssrs',
+        name: 'SSRS（社会支持评定量表）',
+        defaultResult: '正常范围',
+        presetResults: ['', '社会支持良好', '社会支持中等', '社会支持不足'],
+      },
+      {
+        key: 'csq',
+        name: 'CSQ（应对方式问卷）',
+        defaultResult: '待评估',
+        presetResults: ['', '成熟应对（解决问题-求助）', '混合型应对', '不成熟应对（退避-自责-幻想）'],
+      },
+      {
+        key: 'les',
+        name: 'LES（生活事件量表）',
+        defaultResult: '正常范围',
+        presetResults: ['', '轻度应激（<150）', '中度应激（150-300）', '重度应激（>300）'],
+      },
+      {
+        key: 'bfs',
+        name: 'BFS心境量表',
+        defaultResult: '正常范围',
+        presetResults: ['', '正性心境为主', '中性', '负性心境为主'],
+      },
+      {
+        key: 'panas',
+        name: 'PANAS（正负情绪量表）',
+        defaultResult: '正性情绪正常',
+        presetResults: ['', '正性情绪高/负性情绪低', '正性情绪/负性情绪均正常', '正性情绪低/负性情绪高', '均高/均低'],
+      },
+    ],
+  },
+  {
+    key: 'physio-eval',
+    name: '物理治疗评估',
+    items: [
+      {
+        key: 'mect-preop',
+        name: 'MECT术前评估',
+        defaultResult: '未见明确禁忌证',
+        presetResults: ['', '未见明确禁忌证', '存在相对禁忌证（高血压/心脏病）', '存在绝对禁忌证', '建议先处理合并症'],
+      },
+      {
+        key: 'rtms-preop',
+        name: 'rTMS术前评估',
+        defaultResult: '适合rTMS治疗',
+        presetResults: ['', '适合rTMS治疗', '需调整刺激参数', '存在相对禁忌', '不适合（有癫痫史/颅内金属）'],
+      },
+      {
+        key: 'cognitive-eval',
+        name: '认知评估',
+        defaultResult: '未见明显认知损害',
+        presetResults: ['', '未见明显认知损害', '轻度认知损害', '中度认知损害', '重度认知损害'],
+      },
+      {
+        key: 'fugl-meyer',
+        name: '运动功能评估（Fugl-Meyer）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常', '轻度运动障碍', '中度运动障碍', '重度运动障碍'],
+      },
+      {
+        key: 'berg-balance',
+        name: '平衡功能评估（Berg）',
+        defaultResult: '平衡功能良好',
+        presetResults: ['', '平衡功能良好（≥56分）', '有跌倒风险（45-55分）', '高跌倒风险（<45分）'],
+      },
+      {
+        key: 'barthel',
+        name: '日常生活能力（Barthel指数）',
+        defaultResult: '生活基本自理',
+        presetResults: ['', '完全自理（100分）', '轻度依赖（61-99）', '中度依赖（41-60）', '重度依赖（<40）'],
+      },
+      {
+        key: 'conners-parent',
+        name: 'Conners父母问卷',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '轻度异常', '中度异常', '注意障碍为主', '行为问题为主'],
       },
     ],
   },
