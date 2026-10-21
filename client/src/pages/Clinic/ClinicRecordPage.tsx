@@ -677,27 +677,38 @@ const ClinicRecordPage = () => {
        clipPath: node.style.clipPath,
      };
 
+     // 创建遮罩层：盖住整个视口，防止导出过程中用户看到闪烁
+     const overlay = document.createElement('div');
+     overlay.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:99999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;';
+     const loadingText = document.createElement('div');
+     loadingText.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;color:#4a5568;z-index:100000;';
+     loadingText.textContent = '正在生成图片...';
+     document.body.appendChild(overlay);
+     document.body.appendChild(loadingText);
+
      try {
-       // 将流式容器移到 body 下，脱离任何可能隐藏它的父容器（print:hidden、overflow:hidden 等）
-       // 使用 absolute + 视口外 + opacity:0 隐藏，确保 html-to-image 能正确渲染内容
-       // （visibility:hidden 或 fixed 定位远离视口可能导致渲染空白）
-       document.body.appendChild(node);
+       // 将流式容器移到遮罩层内，保持在视口内可见，确保 html-to-image 正确渲染
+       // （放在视口外或 visibility:hidden 可能导致部分浏览器渲染失败）
+       overlay.appendChild(node);
        node.style.display = 'block';
-       node.style.position = 'absolute';
-       node.style.left = '-99999px';
-       node.style.top = '0';
+       node.style.position = 'relative';
+       node.style.left = 'auto';
+       node.style.top = 'auto';
        node.style.visibility = 'visible';
-       node.style.opacity = '0';
-       node.style.zIndex = '-1';
+       node.style.opacity = '1';
+       node.style.zIndex = '1';
        node.style.pointerEvents = 'none';
        node.style.clipPath = 'none';
        // 保持 A4 宽度和内边距（与打印一致的内容尺寸）
        node.style.width = '210mm';
+       node.style.maxWidth = 'none';
        node.style.padding = '18mm 18mm';
        node.style.margin = '0';
        node.style.backgroundColor = '#ffffff';
        node.style.boxSizing = 'border-box';
        node.style.color = '#1a202c';
+       node.style.transform = 'none';
+       node.style.filter = 'none';
 
        // 等待字体加载完成，避免导出字形缺失
        if (typeof document !== 'undefined' && document.fonts) {
@@ -754,15 +765,18 @@ const ClinicRecordPage = () => {
        }
 
        const link = document.createElement('a');
-       link.download = `病历单_${record?.recordNo || ''}.png`;
-       link.href = dataUrl;
-       link.click();
-     } catch (e: unknown) {
-       logger.error('导出图片失败', e);
-       setExportError('导出图片失败，请稍后重试或使用打印功能保存');
-     } finally {
-       // 恢复原始 style
-       node.style.display = prevStyle.display;
+        link.download = `病历单_${record?.recordNo || ''}.png`;
+        link.href = dataUrl;
+        link.click();
+      } catch (e: unknown) {
+        logger.error('导出图片失败', e);
+        setExportError('导出图片失败，请稍后重试或使用打印功能保存');
+      } finally {
+        // 移除遮罩层
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
+        // 恢复原始 style
+        node.style.display = prevStyle.display;
        node.style.position = prevStyle.position;
        node.style.left = prevStyle.left;
        node.style.top = prevStyle.top;
@@ -775,10 +789,13 @@ const ClinicRecordPage = () => {
        node.style.backgroundColor = prevStyle.backgroundColor;
        node.style.boxSizing = prevStyle.boxSizing;
        node.style.color = prevStyle.color;
-       node.style.clipPath = prevStyle.clipPath;
-       node.style.pointerEvents = '';
-       // 移回原始 DOM 位置
-       if (parentNode) {
+        node.style.clipPath = prevStyle.clipPath;
+        node.style.pointerEvents = '';
+        node.style.maxWidth = '';
+        node.style.transform = '';
+        node.style.filter = '';
+        // 移回原始 DOM 位置
+        if (parentNode) {
          if (nextSibling) {
            parentNode.insertBefore(node, nextSibling);
          } else {
