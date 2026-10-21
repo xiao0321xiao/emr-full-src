@@ -39,19 +39,13 @@ function buildBipolarName(
 ): string {
   const { episodeType, specifiers } = opts;
   if (!episodeType) {
-    return type === 'I'
-      ? '双相情感障碍 I 型'
-      : type === 'II'
-        ? '双相情感障碍 II 型'
-        : '双相情感障碍';
+    return '双相情感障碍';
   }
   const specStr =
     specifiers && specifiers.length > 0
       ? specifiers.filter((s) => s !== '伴混合特征').join('、')
       : '';
-  const prefix =
-    type === 'I' ? '双相情感障碍，目前为' : type === 'II' ? '双相情感障碍 II 型，目前为' : '双相情感障碍，目前为';
-  return `${prefix}${specStr ? specStr + '的' : ''}${episodeType}`;
+  return `双相情感障碍，目前为${specStr ? specStr + '的' : ''}${episodeType}`;
 }
 
 export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
@@ -176,12 +170,12 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
       }
       const featureStr = featureParts.length > 0 ? featureParts.join('、') : '';
       if (!activeEpisode || activeEpisode === '缓解期') {
-        const base = '双相情感障碍 I 型';
+        const base = '双相情感障碍';
         const suffix = activeEpisode === '缓解期' ? '，目前为缓解期' : '';
         const feat = featureStr ? `，${featureStr}` : '';
         return `${base}${suffix}${feat}`;
       }
-      return `双相情感障碍 I 型，目前为${featureStr ? featureStr + '的' : ''}${activeEpisode}`;
+      return `双相情感障碍，目前为${featureStr ? featureStr + '的' : ''}${activeEpisode}`;
     },
   },
   'bipolar-ii-disorder': {
@@ -218,12 +212,12 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
       }
       const featureStr = featureParts.length > 0 ? featureParts.join('、') : '';
       if (!activeEpisode || activeEpisode === '缓解期') {
-        const base = '双相情感障碍 II 型';
+        const base = '双相情感障碍';
         const suffix = activeEpisode === '缓解期' ? '，目前为缓解期' : '';
         const feat = featureStr ? `，${featureStr}` : '';
         return `${base}${suffix}${feat}`;
       }
-      return `双相情感障碍 II 型，目前为${featureStr ? featureStr + '的' : ''}${activeEpisode}`;
+      return `双相情感障碍，目前为${featureStr ? featureStr + '的' : ''}${activeEpisode}`;
     },
   },
   'cyclothymic-disorder': {
