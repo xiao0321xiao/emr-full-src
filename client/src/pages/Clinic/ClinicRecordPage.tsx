@@ -689,26 +689,27 @@ const ClinicRecordPage = () => {
      try {
        // 将流式容器移到遮罩层内，保持在视口内可见，确保 html-to-image 正确渲染
        // （放在视口外或 visibility:hidden 可能导致部分浏览器渲染失败）
+       // 注意：必须用 setProperty + 'important' 覆盖 CSS 中 @media not print 的 display:none !important
        overlay.appendChild(node);
-       node.style.display = 'block';
-       node.style.position = 'relative';
-       node.style.left = 'auto';
-       node.style.top = 'auto';
-       node.style.visibility = 'visible';
-       node.style.opacity = '1';
-       node.style.zIndex = '1';
-       node.style.pointerEvents = 'none';
-       node.style.clipPath = 'none';
+       node.style.setProperty('display', 'block', 'important');
+       node.style.setProperty('position', 'relative', 'important');
+       node.style.setProperty('left', 'auto', 'important');
+       node.style.setProperty('top', 'auto', 'important');
+       node.style.setProperty('visibility', 'visible', 'important');
+       node.style.setProperty('opacity', '1', 'important');
+       node.style.setProperty('z-index', '1', 'important');
+       node.style.setProperty('pointer-events', 'none', 'important');
+       node.style.setProperty('clip-path', 'none', 'important');
+       node.style.setProperty('max-width', 'none', 'important');
+       node.style.setProperty('transform', 'none', 'important');
+       node.style.setProperty('filter', 'none', 'important');
        // 保持 A4 宽度和内边距（与打印一致的内容尺寸）
-       node.style.width = '210mm';
-       node.style.maxWidth = 'none';
-       node.style.padding = '18mm 18mm';
-       node.style.margin = '0';
-       node.style.backgroundColor = '#ffffff';
-       node.style.boxSizing = 'border-box';
-       node.style.color = '#1a202c';
-       node.style.transform = 'none';
-       node.style.filter = 'none';
+       node.style.setProperty('width', '210mm', 'important');
+       node.style.setProperty('padding', '18mm 18mm', 'important');
+       node.style.setProperty('margin', '0', 'important');
+       node.style.setProperty('background-color', '#ffffff', 'important');
+       node.style.setProperty('box-sizing', 'border-box', 'important');
+       node.style.setProperty('color', '#1a202c', 'important');
 
        // 等待字体加载完成，避免导出字形缺失
        if (typeof document !== 'undefined' && document.fonts) {
@@ -775,25 +776,25 @@ const ClinicRecordPage = () => {
         // 移除遮罩层
         if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
         if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
-        // 恢复原始 style
-        node.style.display = prevStyle.display;
-       node.style.position = prevStyle.position;
-       node.style.left = prevStyle.left;
-       node.style.top = prevStyle.top;
-       node.style.visibility = prevStyle.visibility;
-       node.style.opacity = prevStyle.opacity;
-       node.style.zIndex = prevStyle.zIndex;
-       node.style.width = prevStyle.width;
-       node.style.padding = prevStyle.padding;
-       node.style.margin = prevStyle.margin;
-       node.style.backgroundColor = prevStyle.backgroundColor;
-       node.style.boxSizing = prevStyle.boxSizing;
-       node.style.color = prevStyle.color;
-        node.style.clipPath = prevStyle.clipPath;
-        node.style.pointerEvents = '';
-        node.style.maxWidth = '';
-        node.style.transform = '';
-        node.style.filter = '';
+        // 恢复原始 style：移除所有 !important 内联样式，回到 CSS 类控制的状态
+        node.style.removeProperty('display');
+        node.style.removeProperty('position');
+        node.style.removeProperty('left');
+        node.style.removeProperty('top');
+        node.style.removeProperty('visibility');
+        node.style.removeProperty('opacity');
+        node.style.removeProperty('z-index');
+        node.style.removeProperty('pointer-events');
+        node.style.removeProperty('clip-path');
+        node.style.removeProperty('width');
+        node.style.removeProperty('padding');
+        node.style.removeProperty('margin');
+        node.style.removeProperty('background-color');
+        node.style.removeProperty('box-sizing');
+        node.style.removeProperty('color');
+        node.style.removeProperty('max-width');
+        node.style.removeProperty('transform');
+        node.style.removeProperty('filter');
         // 移回原始 DOM 位置
         if (parentNode) {
          if (nextSibling) {
