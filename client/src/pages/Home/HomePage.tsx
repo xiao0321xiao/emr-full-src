@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, BookOpen, Stethoscope, Pill } from 'lucide-react';
+import { Sparkles, BookOpen, Building2, Pill } from 'lucide-react';
 import { SCALE_CATEGORIES, scales } from '@client/src/data/scales';
 import AppHeader from '@client/src/components/AppHeader';
 import CategoryTabs from '@client/src/components/CategoryTabs';
@@ -69,16 +69,16 @@ const HomePage = () => {
             </div>
           </Link>
           <Link
-            to="/clinic"
+            to="/hospital"
             className="block rounded-xl p-4 bg-gradient-to-br from-[#1a365d] to-[#2c5282] text-white shadow-md hover:shadow-lg transition-shadow"
           >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
-                <Stethoscope size={20} />
+                <Building2 size={20} />
               </div>
               <div>
-                <div className="font-bold text-base">模拟门诊</div>
-                <div className="text-xs text-white/80">体验问诊开病历</div>
+                <div className="font-bold text-base">医院信息系统</div>
+                <div className="text-xs text-white/80">HIS/EMR/LIS/PACS 全系统</div>
               </div>
             </div>
           </Link>

@@ -659,25 +659,44 @@ const SmartReportPage: React.FC = () => {
         {/* 签名区 */}
         <div
           style={{
-            marginTop: '32px',
+            marginTop: '48px',
+            paddingBottom: '24px',
             textAlign: 'right',
             fontSize: '14px',
-            lineHeight: '1.6',
+            lineHeight: '2.2',
           }}
         >
           <p style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', margin: 0 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '4px', borderBottom: '1px solid #333', paddingBottom: '2px' }}>
-              <span style={{ lineHeight: 1, marginBottom: '2px' }}>心理咨询师：</span>
-              <Image src={signatureImg} alt="签名" style={{ height: '40px', width: 'auto', display: 'block' }} />
+            <span style={{
+              display: 'inline-flex',
+              alignItems: 'flex-end',
+              gap: '8px',
+              borderBottom: '1px solid #333',
+              paddingBottom: '4px',
+              minWidth: '300px',
+              height: '52px',
+            }}>
+              <span style={{ lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>心理咨询师：</span>
+              <span style={{ flex: 1, minHeight: '40px' }} />
+              <Image src={signatureImg} alt="签名" style={{ height: '44px', width: 'auto', display: 'block' }} />
             </span>
           </p>
-          <p style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', margin: '8px 0 0 0' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '4px', borderBottom: '1px solid #333', paddingBottom: '2px' }}>
-              <span style={{ lineHeight: 1, marginBottom: '2px' }}>评定者：</span>
-              <Image src={signatureImg} alt="签名" style={{ height: '40px', width: 'auto', display: 'block' }} />
+          <p style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', margin: '16px 0 0 0' }}>
+            <span style={{
+              display: 'inline-flex',
+              alignItems: 'flex-end',
+              gap: '8px',
+              borderBottom: '1px solid #333',
+              paddingBottom: '4px',
+              minWidth: '300px',
+              height: '52px',
+            }}>
+              <span style={{ lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>评定者：</span>
+              <span style={{ flex: 1, minHeight: '40px' }} />
+              <Image src={signatureImg} alt="签名" style={{ height: '44px', width: 'auto', display: 'block' }} />
             </span>
           </p>
-          <p style={{ marginTop: '8px' }}>报告日期：{reportDate}</p>
+          <p style={{ marginTop: '12px' }}>报告日期：{reportDate}</p>
         </div>
 
         {/* 免责声明 */}

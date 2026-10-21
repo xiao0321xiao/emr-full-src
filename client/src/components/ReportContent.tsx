@@ -2793,15 +2793,17 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           }}
         >
           <div style={{ width: '33%', textAlign: 'left' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '4px', borderBottom: '1px solid #333', paddingBottom: '2px', minWidth: '140px' }}>
-              <span style={{ fontSize: '13px', lineHeight: 1, marginBottom: '2px' }}>心理咨询师：</span>
-              <Image src={signatureImg} alt="签名" style={{ height: '45px', width: 'auto', display: 'block' }} />
+            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '8px', borderBottom: '1px solid #333', paddingBottom: '4px', minWidth: '220px', height: '56px' }}>
+              <span style={{ fontSize: '13px', lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>心理咨询师：</span>
+              <span style={{ flex: 1, minHeight: '40px' }} />
+              <Image src={signatureImg} alt="签名" style={{ height: '48px', width: 'auto', display: 'block' }} />
             </span>
           </div>
           <div style={{ width: '34%', textAlign: 'center' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '4px', borderBottom: '1px solid #333', paddingBottom: '2px', minWidth: '120px' }}>
-              <span style={{ fontSize: '13px', lineHeight: 1, marginBottom: '2px' }}>评定者：</span>
-              <Image src={signatureImg} alt="签名" style={{ height: '45px', width: 'auto', display: 'block' }} />
+            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '8px', borderBottom: '1px solid #333', paddingBottom: '4px', minWidth: '200px', height: '56px' }}>
+              <span style={{ fontSize: '13px', lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>评定者：</span>
+              <span style={{ flex: 1, minHeight: '40px' }} />
+              <Image src={signatureImg} alt="签名" style={{ height: '48px', width: 'auto', display: 'block' }} />
             </span>
           </div>
           <div style={{ width: '33%', textAlign: 'right' }}>

@@ -727,16 +727,27 @@ const AdminTaskReportPage: React.FC = () => {
         <div style={{
           display: 'flex',
           justifyContent: 'flex-end',
-          paddingTop: '16px',
+          paddingTop: '40px',
+          paddingBottom: '24px',
+          marginTop: '24px',
           borderTop: '1px solid #999',
           fontSize: '14px',
         }}>
-          <div style={{ textAlign: 'right', lineHeight: 1.5 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '4px', borderBottom: '1px solid #333', paddingBottom: '2px' }}>
-              <span style={{ fontSize: '14px', lineHeight: 1, marginBottom: '2px' }}>主试人：</span>
-              <Image src={signatureImg} alt="签名" style={{ height: '40px', width: 'auto', display: 'block' }} />
+          <div style={{ textAlign: 'right', lineHeight: 2.2 }}>
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'flex-end',
+              gap: '8px',
+              borderBottom: '1px solid #333',
+              paddingBottom: '4px',
+              minWidth: '320px',
+              height: '56px',
+            }}>
+              <span style={{ fontSize: '14px', lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>主试人：</span>
+              <span style={{ flex: 1, minHeight: '40px' }} />
+              <Image src={signatureImg} alt="签名" style={{ height: '44px', width: 'auto', display: 'block' }} />
             </div>
-            <div style={{ marginTop: '6px' }}>报告日期：{testDate || '-'}</div>
+            <div style={{ marginTop: '12px' }}>报告日期：{testDate || '-'}</div>
           </div>
         </div>
 

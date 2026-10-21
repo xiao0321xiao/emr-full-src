@@ -951,17 +951,48 @@ const ClinicRecordPage = () => {
                       {sections[idx].node}
                     </div>
                   ))}
-                  {/* 医师签名：只在最后一页，紧跟在内容下面 */}
+                  {/* 医师签名：只在最后一页，预留足够签名空间 */}
                   {isLastPage && (
                     <div
                       style={{
-                        textAlign: 'right',
-                        marginTop: '24px',
-                        whiteSpace: 'nowrap',
+                        display: 'flex',
+                        justifyContent: 'flex-end',
+                        marginTop: '30px',
+                        paddingTop: '20px',
+                        marginBottom: '20px',
                       }}
                     >
-                      {/* eslint-disable-next-line no-irregular-whitespace */}
-                      <span style={{ lineHeight: 1.8, letterSpacing: '0.1em' }}>医师签名：　　　　　　</span>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-end',
+                          width: '70%',
+                          minWidth: '320px',
+                          height: '44px',
+                          gap: '8px',
+                        }}
+                      >
+                        <span
+                          style={{
+                            lineHeight: '44px',
+                            letterSpacing: '0.1em',
+                            fontSize: '14px',
+                            color: '#1a202c',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          医师签名：
+                        </span>
+                        <div
+                          style={{
+                            flex: 1,
+                            borderBottom: '2px solid #333',
+                            height: '40px',
+                            minWidth: '240px',
+                          }}
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
