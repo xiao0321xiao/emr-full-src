@@ -1,0 +1,167 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
+import {
+  Syringe,
+  Save,
+  Printer,
+  CheckCircle,
+  Edit3,
+  Eye,
+  Heart,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Badge } from '@client/src/components/ui/badge';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { DoctorSignature } from '@client/src/components/DoctorSignature';
+
+const MOCK_ANESTHESIA_NOTE = `患者王建国，男，62岁，诊断"冠心病 不稳定型心绞痛"，拟行"冠脉造影+PCI术"，于2024年01月16日行局部麻醉。
+
+【患者一般情况】
+患者神志清楚，精神可。术前访视：ASA II级。体重68kg，身高170cm。
+
+【术前评估】
+1. 心血管系统：冠心病 不稳定型心绞痛，高血压病3级，目前血压控制在140/90mmHg左右；
+2. 呼吸系统：无明显呼吸系统疾病，肺功能正常；
+3. 内分泌系统：2型糖尿病，目前口服二甲双胍治疗，空腹血糖8.2mmol/L；
+4. 其他：肝肾功能基本正常，凝血功能正常；
+5. 气道评估：Mallampati I级，张口度正常，颈部活动正常。
+
+【麻醉方式】
+局部麻醉（1%利多卡因局部浸润）
+
+【麻醉经过】
+13:45 患者入室，常规监测ECG、SpO2、无创血压。入室BP 145/90mmHg，HR 78次/分，SpO2 98%。
+13:50 建立右侧上肢静脉通路，输注乳酸林格液。
+13:55 右侧桡动脉穿刺区常规消毒，予1%利多卡因5ml局部浸润麻醉。
+14:00 手术开始，行右侧桡动脉穿刺置管，置入6F动脉鞘管。患者无明显不适，BP 138/85mmHg，HR 72次/分。
+14:10 冠脉造影开始，造影过程顺利，患者生命体征平稳。
+14:40 前降支球囊扩张时患者诉轻度胸闷，予硝酸甘油200μg冠脉内注射后缓解。BP 130/80mmHg，HR 70次/分。
+15:10 前降支支架植入成功，患者无不适主诉。
+15:30 复查造影示支架贴壁良好，无残余狭窄。
+16:00 手术结束，术中患者生命体征平稳，无明显不适。
+16:15 患者安返病房，BP 135/85mmHg，HR 75次/分，SpO2 98%。
+
+【术中用药】
+1. 1%利多卡因 5ml（局部浸润麻醉）
+2. 硝酸甘油 200μg（冠脉内注射）
+3. 肝素 3000U（全身肝素化）
+
+【麻醉效果评价】
+麻醉效果满意，患者术中无明显疼痛，生命体征平稳，手术顺利完成。
+
+【术后注意事项】
+1. 常规监测生命体征；
+2. 观察穿刺部位有无出血、血肿；
+3. 继续抗血小板治疗；
+4. 如有不适及时处理。
+`;
+
+export default function EmrAnesthesiaNotePage() {
+  const [isEditing, setIsEditing] = useState(false);
+  const [content, setContent] = useState(MOCK_ANESTHESIA_NOTE);
+  const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('completed');
+
+  const handleSave = () => {
+    toast.success('麻醉记录已保存');
+    setIsEditing(false);
+  };
+
+  const handleSubmit = () => {
+    setStatus('pending-review');
+    setIsEditing(false);
+    toast.success('麻醉记录已提交审核');
+  };
+
+  const handlePrint = () => {
+    toast.info('正在准备打印...');
+    window.print();
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader className="py-3 px-4 border-b border-slate-200">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center">
+                <Syringe className="w-6 h-6 text-purple-600" />
+              </div>
+              <div>
+                <div className="font-bold text-slate-800 text-lg">
+                  王建国
+                  <span className="text-sm font-normal text-slate-500 ml-2">男 · 62岁 · 心内科</span>
+                </div>
+                <div className="text-sm text-slate-500">
+                  手术：冠脉造影+PCI术 · 麻醉方式：局部麻醉 · 2024-01-16
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="bg-purple-100 text-purple-700 border-0">
+                麻醉完成
+              </Badge>
+              {status === 'completed' || status === 'draft' ? (
+                <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
+                  {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
+                  {isEditing ? '预览' : '编辑'}
+                </Button>
+              ) : null}
+              <Button variant="outline" onClick={handlePrint}>
+                <Printer className="w-4 h-4 mr-1" />
+                打印
+              </Button>
+              {isEditing && (
+                <Button variant="outline" onClick={handleSave}>
+                  <Save className="w-4 h-4 mr-1" />
+                  保存
+                </Button>
+              )}
+              {status !== 'completed' && (
+                <Button
+                  variant="default"
+                  onClick={handleSubmit}
+                  disabled={status === 'pending-review'}
+                >
+                  <CheckCircle className="w-4 h-4 mr-1" />
+                  {status === 'pending-review' ? '待质控' : '提交审核'}
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Syringe className="w-4 h-4 text-purple-600" />
+            麻 醉 记 录
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
+            <h2 className="text-xl font-bold text-center text-slate-800 mb-6">麻 醉 记 录</h2>
+            {isEditing ? (
+              <Textarea
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
+              />
+            ) : (
+              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
+                {content}
+              </pre>
+            )}
+            <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
+              <div className="text-right">
+                <DoctorSignature doctorName="乐可" label="麻醉医师" showImage />
+                <div className="text-sm text-slate-600 mt-2">2024-01-16 16:15</div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

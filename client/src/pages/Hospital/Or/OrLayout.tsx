@@ -10,6 +10,12 @@ import {
   Home as HomeIcon,
   Building2,
   Activity,
+  ClipboardList,
+  Stethoscope,
+  HeartPulse,
+  BarChart3,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 
 interface MenuItem {
@@ -23,7 +29,7 @@ interface MenuItem {
 const menuItems: MenuItem[] = [
   {
     key: 'dashboard',
-    label: '手术首页',
+    label: '工作台',
     icon: <LayoutDashboard size={18} />,
     path: '/hospital/or/dashboard',
   },
@@ -34,10 +40,34 @@ const menuItems: MenuItem[] = [
     path: '/hospital/or/schedule',
   },
   {
+    key: 'request',
+    label: '手术申请',
+    icon: <ClipboardList size={18} />,
+    path: '/hospital/or/surgery-request',
+  },
+  {
+    key: 'preop',
+    label: '术前访视',
+    icon: <Stethoscope size={18} />,
+    path: '/hospital/or/preop-visit',
+  },
+  {
     key: 'anesthesia',
     label: '麻醉记录',
     icon: <Activity size={18} />,
     path: '/hospital/or/anesthesia',
+  },
+  {
+    key: 'record',
+    label: '手术记录',
+    icon: <FileText size={18} />,
+    path: '/hospital/or/surgery-record',
+  },
+  {
+    key: 'pacu',
+    label: '术后复苏',
+    icon: <HeartPulse size={18} />,
+    path: '/hospital/or/pacu',
   },
   {
     key: 'billing',
@@ -56,6 +86,12 @@ const menuItems: MenuItem[] = [
     label: '手术间管理',
     icon: <Building2 size={18} />,
     path: '/hospital/or/rooms',
+  },
+  {
+    key: 'statistics',
+    label: '统计分析',
+    icon: <BarChart3 size={18} />,
+    path: '/hospital/or/statistics',
   },
 ];
 
@@ -98,7 +134,7 @@ export default function OrLayout() {
                     <span className="mr-3">{item.icon}</span>
                     <span>{item.label}</span>
                   </span>
-                  <span />
+                  {expanded[item.key] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
               )}
               {item.children && expanded[item.key] && (

@@ -33,6 +33,7 @@ import * as api from '@client/src/api';
 import type { HisInpatient, HisDepartment } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
+import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
 
 // 本地管理患者类型（比 HisInpatient 多出院区、紧急联系人等字段）
 interface ManagedPatient {
@@ -84,6 +85,7 @@ export default function PatientManagementPage() {
   const [keyword, setKeyword] = useState('');
   const [campusId, setCampusId] = useState('');
   const [deptId, setDeptId] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
 
   // 患者表单弹窗
   const [formOpen, setFormOpen] = useState(false);
@@ -165,7 +167,7 @@ export default function PatientManagementPage() {
   const loadDepartments = async () => {
     try {
       const depts = await api.his.listDepartments('clinical');
-      setDepartments(depts);
+      setDepartments(mergeWithExtraDepts(depts));
     } catch (e: unknown) {
       logger.error('加载科室失败', e);
     }
@@ -233,10 +235,13 @@ export default function PatientManagementPage() {
       // 院区筛选
       if (campusId && p.campusId !== campusId) return false;
       // 科室筛选
-      if (deptId && p.departmentId !== deptId) return false;
-      return true;
-    });
-  }, [allPatients, keyword, campusId, deptId]);
+       if (deptId && p.departmentId !== deptId) return false;
+       // 状态筛选
+       if (statusFilter && p.status !== statusFilter) return false;
+
+       return true;
+     });
+   }, [allPatients, keyword, campusId, deptId, statusFilter]);
 
   // 分页后的患者
   const pagedPatients: ManagedPatient[] = useMemo(() => {
@@ -438,18 +443,32 @@ export default function PatientManagementPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="w-44">
-              <label className="text-sm text-slate-600 mb-1 block">科室</label>
-              {/* 使用可搜索科室下拉组件，支持按名称/编码模糊搜索 */}
-              <SearchableDeptSelect
-                value={deptId}
-                onChange={(id) => setDeptId(id)}
-                placeholder="全部科室"
-                source={departments}
-                showAllOption
-                allOptionLabel="全部科室"
-              />
-            </div>
+             <div className="w-44">
+               <label className="text-sm text-slate-600 mb-1 block">科室</label>
+               {/* 使用可搜索科室下拉组件，支持按名称/编码模糊搜索 */}
+               <SearchableDeptSelect
+                 value={deptId}
+                 onChange={(id) => setDeptId(id)}
+                 placeholder="全部科室"
+                 source={departments}
+                 showAllOption
+                 allOptionLabel="全部科室"
+               />
+             </div>
+             <div className="w-40">
+               <label className="text-sm text-slate-600 mb-1 block">状态</label>
+               <Select value={statusFilter} onValueChange={setStatusFilter}>
+                 <SelectTrigger>
+                   <SelectValue placeholder="全部状态" />
+                 </SelectTrigger>
+                 <SelectContent>
+                   <SelectItem value="">全部状态</SelectItem>
+                   <SelectItem value="admitted">在院</SelectItem>
+                   <SelectItem value="discharged">已出院</SelectItem>
+                   <SelectItem value="outpatient">门诊</SelectItem>
+                 </SelectContent>
+               </Select>
+             </div>
             <Button onClick={handleSearch}>
               <Search className="w-4 h-4 mr-2" />
               查询

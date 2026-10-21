@@ -13,7 +13,13 @@ import {
   MonitorPlay,
   Pause,
   Volume2,
+  Eye,
+  Edit,
+  XCircle,
+  Search,
+  FileX,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -24,6 +30,22 @@ import {
   TabsTrigger,
   TabsContent,
 } from '@client/src/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@client/src/components/ui/dialog';
+import { Label } from '@client/src/components/ui/label';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@client/src/components/ui/select';
 
 const MOCK_ROOMS = [
   { id: 'CT1', name: 'CT 1号机', type: 'CT', status: 'running', current: { name: '张建国', item: '腹部CT增强', startTime: '14:05', elapsed: '12分钟' }, next: { name: '刘芳', waitNo: 'A004' } },
@@ -34,23 +56,88 @@ const MOCK_ROOMS = [
   { id: 'US1', name: '彩超 1号机', type: 'US', status: 'idle', current: null, next: { name: '周敏', waitNo: 'C003' } },
 ];
 
-const MOCK_WAITING = [
-  { id: 'W001', name: '刘芳', gender: '女', age: 52, type: 'DR', item: '腰椎正侧位', waitNo: 'B012', room: 'DR 1号机', waitTime: '15分钟' },
-  { id: 'W002', name: '陈志强', gender: '男', age: 60, type: 'CT', item: '头颅CT平扫', waitNo: 'A004', room: 'CT 1号机', waitTime: '22分钟', urgent: true },
-  { id: 'W003', name: '孙伟', gender: '男', age: 42, type: 'CT', item: '腹部CT', waitNo: 'A005', room: 'CT 2号机', waitTime: '30分钟' },
-  { id: 'W004', name: '周敏', gender: '女', age: 38, type: 'US', item: '甲状腺彩超', waitNo: 'C003', room: '彩超1号机', waitTime: '5分钟' },
-  { id: 'W005', name: '吴大海', gender: '男', age: 55, type: 'MRI', item: '腰椎MRI', waitNo: 'M002', room: 'MRI 1号机', waitTime: '40分钟' },
-  { id: 'W006', name: '郑小华', gender: '女', age: 48, type: 'MG', item: '钼靶检查', waitNo: 'G001', room: '钼靶机', waitTime: '10分钟' },
+interface WaitingRecord {
+  id: string;
+  name: string;
+  gender: string;
+  age: number;
+  type: string;
+  item: string;
+  waitNo: string;
+  room: string;
+  waitTime: string;
+  urgent: boolean;
+  patientId: string;
+  status: 'waiting' | 'checking' | 'completed' | 'cancelled';
+  phone: string;
+}
+
+const INITIAL_WAITING: WaitingRecord[] = [
+  { id: 'W001', name: '刘芳', gender: '女', age: 52, type: 'DR', item: '腰椎正侧位', waitNo: 'B012', room: 'DR 1号机', waitTime: '15分钟', urgent: false, patientId: 'P004', status: 'waiting', phone: '138****1234' },
+  { id: 'W002', name: '陈志强', gender: '男', age: 60, type: 'CT', item: '头颅CT平扫', waitNo: 'A004', room: 'CT 1号机', waitTime: '22分钟', urgent: true, patientId: 'P005', status: 'waiting', phone: '139****5678' },
+  { id: 'W003', name: '孙伟', gender: '男', age: 42, type: 'CT', item: '腹部CT', waitNo: 'A005', room: 'CT 2号机', waitTime: '30分钟', urgent: false, patientId: 'P007', status: 'waiting', phone: '136****9012' },
+  { id: 'W004', name: '周敏', gender: '女', age: 38, type: 'US', item: '甲状腺彩超', waitNo: 'C003', room: '彩超1号机', waitTime: '5分钟', urgent: false, patientId: 'P008', status: 'waiting', phone: '137****3456' },
+  { id: 'W005', name: '吴大海', gender: '男', age: 55, type: 'MRI', item: '腰椎MRI', waitNo: 'M002', room: 'MRI 1号机', waitTime: '40分钟', urgent: false, patientId: 'P009', status: 'waiting', phone: '135****7890' },
+  { id: 'W006', name: '郑小华', gender: '女', age: 48, type: 'MG', item: '钼靶检查', waitNo: 'G001', room: '钼靶机', waitTime: '10分钟', urgent: false, patientId: 'P010', status: 'waiting', phone: '138****2345' },
 ];
 
 export default function RegistrationPage() {
   const [activeTab, setActiveTab] = useState('rooms');
   const [scanCode, setScanCode] = useState('');
   const [callQueue, setCallQueue] = useState<string | null>(null);
+  const [waitingList, setWaitingList] = useState<WaitingRecord[]>(INITIAL_WAITING);
+  const [showViewDialog, setShowViewDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [currentRecord, setCurrentRecord] = useState<WaitingRecord | null>(null);
+  const [editForm, setEditForm] = useState<Partial<WaitingRecord>>({});
+  const [searchKeyword, setSearchKeyword] = useState('');
 
-  const handleCall = (waitNo: string, name: string) => {
+  const filteredWaiting = waitingList.filter(
+    (p) => p.status === 'waiting' || p.status === 'checking'
+  ).filter((p) => {
+    if (!searchKeyword) return true;
+    return p.name.includes(searchKeyword) || p.waitNo.includes(searchKeyword);
+  });
+
+  const handleCall = (waitNo: string, _name: string) => {
     setCallQueue(waitNo);
     setTimeout(() => setCallQueue(null), 3000);
+    toast.success(`已呼叫 ${waitNo} 号`);
+  };
+
+  const handleView = (record: WaitingRecord) => {
+    setCurrentRecord(record);
+    setShowViewDialog(true);
+  };
+
+  const handleEdit = (record: WaitingRecord) => {
+    setCurrentRecord(record);
+    setEditForm({ ...record });
+    setShowEditDialog(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (!currentRecord) return;
+    setWaitingList((prev) =>
+      prev.map((p) => (p.id === currentRecord.id ? { ...p, ...editForm } as WaitingRecord : p))
+    );
+    setShowEditDialog(false);
+    toast.success('登记信息已更新');
+  };
+
+  const handleCancelRegister = (record: WaitingRecord) => {
+    setCurrentRecord(record);
+    setShowCancelDialog(true);
+  };
+
+  const confirmCancel = () => {
+    if (!currentRecord) return;
+    setWaitingList((prev) =>
+      prev.map((p) => (p.id === currentRecord.id ? { ...p, status: 'cancelled' as const } : p))
+    );
+    setShowCancelDialog(false);
+    toast.success(`已取消 ${currentRecord.name} 的检查登记`);
   };
 
   return (
@@ -95,7 +182,7 @@ export default function RegistrationPage() {
         {[
           { label: '今日登记', value: 52, icon: <Users className="w-5 h-5" />, color: 'bg-blue-100 text-blue-600' },
           { label: '检查中', value: 5, icon: <MonitorPlay className="w-5 h-5" />, color: 'bg-emerald-100 text-emerald-600' },
-          { label: '等待中', value: MOCK_WAITING.length, icon: <Clock className="w-5 h-5" />, color: 'bg-amber-100 text-amber-600' },
+          { label: '等待中', value: waitingList.filter((w) => w.status === 'waiting').length, icon: <Clock className="w-5 h-5" />, color: 'bg-amber-100 text-amber-600' },
           { label: '已完成', value: 47, icon: <CheckCircle className="w-5 h-5" />, color: 'bg-purple-100 text-purple-600' },
         ].map((item) => (
           <Card key={item.label} className="overflow-hidden">
@@ -211,6 +298,20 @@ export default function RegistrationPage() {
 
         <TabsContent value="waiting" className="mt-4">
           <Card className="overflow-hidden">
+            <div className="p-3 border-b border-slate-200 flex items-center justify-between">
+              <div className="relative w-64">
+                <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input
+                  className="pl-8 h-9 text-sm"
+                  placeholder="搜索姓名/叫号"
+                  value={searchKeyword}
+                  onChange={(e) => setSearchKeyword(e.target.value)}
+                />
+              </div>
+              <Badge variant="secondary" className="text-xs">
+                共 {filteredWaiting.length} 人等待
+              </Badge>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-slate-50">
@@ -225,8 +326,8 @@ export default function RegistrationPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {MOCK_WAITING.map((p, idx) => (
-                    <tr key={p.id} className="hover:bg-slate-50">
+                  {filteredWaiting.map((p, idx) => (
+                    <tr key={p.id} className="hover:bg-slate-50 bg-white">
                       <td className="px-4 py-3">
                         <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold ${
                           idx === 0 ? 'bg-blue-500 text-white' : 'bg-slate-200 text-slate-600'
@@ -262,8 +363,32 @@ export default function RegistrationPage() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex justify-end gap-1">
-                          <Button size="sm" variant="outline" className="h-7 text-xs">
-                            签到
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-xs px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                            onClick={() => handleView(p)}
+                          >
+                            <Eye className="w-3 h-3 mr-1" />
+                            查看
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-xs px-2 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                            onClick={() => handleEdit(p)}
+                          >
+                            <Edit className="w-3 h-3 mr-1" />
+                            编辑
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-xs px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+                            onClick={() => handleCancelRegister(p)}
+                          >
+                            <XCircle className="w-3 h-3 mr-1" />
+                            取消登记
                           </Button>
                           <Button size="sm" className="h-7 text-xs" onClick={() => handleCall(p.waitNo, p.name)}>
                             叫号
@@ -288,6 +413,170 @@ export default function RegistrationPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* 查看详情 Dialog */}
+      <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>检查登记详情</DialogTitle>
+          </DialogHeader>
+          {currentRecord && (
+            <div className="space-y-3 py-2">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <span className="text-slate-400">姓名：</span>
+                  <span className="text-slate-800 font-medium">{currentRecord.name}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">患者ID：</span>
+                  <span className="text-slate-800">{currentRecord.patientId}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">性别：</span>
+                  <span className="text-slate-800">{currentRecord.gender}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">年龄：</span>
+                  <span className="text-slate-800">{currentRecord.age} 岁</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">检查类型：</span>
+                  <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 border-blue-200">
+                    {currentRecord.type}
+                  </Badge>
+                </div>
+                <div>
+                  <span className="text-slate-400">叫号：</span>
+                  <span className="text-slate-800 font-mono font-medium">{currentRecord.waitNo}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">检查室：</span>
+                  <span className="text-slate-800">{currentRecord.room}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">等待时间：</span>
+                  <span className="text-slate-800">{currentRecord.waitTime}</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-slate-400">检查项目：</span>
+                  <span className="text-slate-800">{currentRecord.item}</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-slate-400">联系电话：</span>
+                  <span className="text-slate-800">{currentRecord.phone}</span>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 编辑 Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>编辑登记信息</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3 py-2">
+            <div className="space-y-2">
+              <Label>患者姓名</Label>
+              <Input
+                value={editForm.name || ''}
+                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>年龄</Label>
+              <Input
+                type="number"
+                value={editForm.age || ''}
+                onChange={(e) => setEditForm({ ...editForm, age: Number(e.target.value) })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>性别</Label>
+              <Select
+                value={editForm.gender || '男'}
+                onValueChange={(v) => setEditForm({ ...editForm, gender: v })}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="男">男</SelectItem>
+                  <SelectItem value="女">女</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>检查类型</Label>
+              <Select
+                value={editForm.type || 'CT'}
+                onValueChange={(v) => setEditForm({ ...editForm, type: v })}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CT">CT</SelectItem>
+                  <SelectItem value="MRI">MRI</SelectItem>
+                  <SelectItem value="DR">DR/X光</SelectItem>
+                  <SelectItem value="US">超声</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2 col-span-2">
+              <Label>检查项目</Label>
+              <Input
+                value={editForm.item || ''}
+                onChange={(e) => setEditForm({ ...editForm, item: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>检查室</Label>
+              <Input
+                value={editForm.room || ''}
+                onChange={(e) => setEditForm({ ...editForm, room: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>叫号</Label>
+              <Input
+                value={editForm.waitNo || ''}
+                onChange={(e) => setEditForm({ ...editForm, waitNo: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>取消</Button>
+            <Button onClick={handleSaveEdit}>保存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 取消登记 Dialog */}
+      <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>确认取消登记</DialogTitle>
+            <DialogDescription>
+              确定要取消该患者的检查登记吗？取消后将从排队列表中移除。
+            </DialogDescription>
+          </DialogHeader>
+          {currentRecord && (
+            <div className="py-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700">
+              <div className="font-medium">{currentRecord.name} - {currentRecord.item}</div>
+              <div className="text-xs mt-1">叫号：{currentRecord.waitNo} · 检查室：{currentRecord.room}</div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCancelDialog(false)}>取消</Button>
+            <Button variant="destructive" onClick={confirmCancel}>
+              <FileX className="w-4 h-4 mr-1" />
+              确认取消
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -21,6 +21,7 @@ export interface PrescriptionItem {
   frequency?: string;
   timing?: string;
   route?: string;
+  usage?: string;
   durationDays?: string;
   quantity?: string;
   dosage: string;
@@ -46,14 +47,26 @@ export interface DiagnosisItem {
   isSuspected?: boolean;
 }
 
+export interface AuxExamCheckedItem {
+  checked: boolean;
+  result: string;
+  examSite: string;
+  clinicalPurpose: string;
+  clinicalDiagnosis: string;
+}
+
 export interface AuxExamChecked {
-  [itemKey: string]: { checked: boolean; result: string };
+  [itemKey: string]: AuxExamCheckedItem;
 }
 
 export interface TreatmentPlanItem {
   key: string;
   name: string;
   details?: string;
+  type?: 'general' | 'surgery' | 'assessment';
+  surgeryDate?: string;
+  anesthesia?: string;
+  surgeon?: string;
 }
 
 export interface AuxExamState {
@@ -190,11 +203,28 @@ export interface PrescriptionDisplay {
 
 export function formatTreatmentPlanDisplay(items: TreatmentPlanItem[]): string {
   if (!items || items.length === 0) return '';
-  const mainItems = items.filter((t) => t.key !== 'psychological-assessment');
+  const surgeryItems = items.filter((t) => t.type === 'surgery');
   const assessmentItem = items.find((t) => t.key === 'psychological-assessment');
+  const generalItems = items.filter(
+    (t) => t.key !== 'psychological-assessment' && t.type !== 'surgery',
+  );
   const parts: string[] = [];
-  if (mainItems.length > 0) {
-    parts.push(`治疗计划：${mainItems.map((t) => t.name).join('、')}`);
+  if (generalItems.length > 0) {
+    parts.push(`治疗计划：${generalItems.map((t) => t.name).join('、')}`);
+  }
+  if (surgeryItems.length > 0) {
+    const surgeryStr = surgeryItems
+      .map((s) => {
+        const detailParts: string[] = [];
+        if (s.surgeryDate) detailParts.push(s.surgeryDate);
+        if (s.anesthesia) detailParts.push(s.anesthesia);
+        if (s.surgeon) detailParts.push(`术者：${s.surgeon}`);
+        return detailParts.length > 0
+          ? `${s.name}（${detailParts.join('，')}）`
+          : s.name;
+      })
+      .join('、');
+    parts.push(`手术：${surgeryStr}`);
   }
   if (assessmentItem && assessmentItem.details) {
     parts.push(`心理测评：${assessmentItem.details}`);
@@ -286,19 +316,27 @@ export function formatPrescriptionDisplay(
       usageBase = parts2.join('，');
     }
     // 所有时段都为空 → 后面会 fallback 到"遵医嘱"
-  } else {
-    // 简单模式：保持原有逻辑
-    const parts: string[] = [];
-    if (p.dosageAmount) parts.push(`每次${p.dosageAmount}`);
-    if (p.frequency) parts.push(p.frequency);
-    if (p.route) parts.push(p.route);
-    usageBase = parts.join('，');
-  }
+   } else {
+     // 简单模式：保持原有逻辑
+     const parts: string[] = [];
+     if (p.usage) parts.push(p.usage);
+     if (p.dosageAmount) parts.push(`每次${p.dosageAmount}`);
+     if (p.frequency) parts.push(p.frequency);
+     if (p.route) parts.push(p.route);
+     usageBase = parts.join('，');
+   }
 
-  // 加上途径（灵活模式下上面没拼途径，这里补上）
-  if (p.dosageMode === 'flexible' && routePart && !usageBase.includes(routePart)) {
-    usageBase = usageBase ? `${usageBase}，${routePart}` : routePart;
-  }
+   // 加上用法+途径（灵活模式下上面没拼，这里补上）
+   if (p.dosageMode === 'flexible') {
+     const extra: string[] = [];
+     if (p.usage) extra.push(p.usage);
+     if (routePart) extra.push(routePart);
+     for (const part of extra) {
+       if (!usageBase.includes(part)) {
+         usageBase = usageBase ? `${usageBase}，${part}` : part;
+       }
+     }
+   }
 
   const usageLine = usageBase
     ? `${usageBase}${days ? '，' + days : ''}`

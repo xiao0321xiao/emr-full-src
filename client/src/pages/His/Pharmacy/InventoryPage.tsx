@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   Pill,
@@ -9,6 +10,7 @@ import {
 } from 'lucide-react';
 import * as hisApi from '@client/src/api/his';
 import type { HisDrugInventory } from '@shared/api.interface';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 type StockStatus = 'normal' | 'low' | 'critical';
 
@@ -254,9 +256,12 @@ export default function InventoryPage() {
                 <th className="px-4 py-3 text-center font-semibold text-slate-700">
                   库存状态
                 </th>
-                <th className="px-4 py-3 text-right font-semibold text-slate-700">
-                  低库存阈值
-                </th>
+                 <th className="px-4 py-3 text-right font-semibold text-slate-700">
+                   低库存阈值
+                 </th>
+                 <th className="px-4 py-3 text-center font-semibold text-slate-700 w-24">
+                   操作
+                 </th>
               </tr>
             </thead>
             <tbody>
@@ -322,9 +327,32 @@ export default function InventoryPage() {
                           {statusLabel[status]}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right text-slate-600">
-                        {item.lowStockThreshold.toLocaleString()}
-                      </td>
+                       <td className="px-4 py-3 text-right text-slate-600">
+                         {item.lowStockThreshold.toLocaleString()}
+                       </td>
+                       <td className="px-4 py-3 text-center">
+                         <div className="flex items-center justify-center gap-2">
+                           <button
+                             type="button"
+                             className="text-blue-600 hover:text-blue-700 text-xs font-medium"
+                             onClick={() => toast('编辑功能待实现')}
+                           >
+                             编辑
+                           </button>
+                           <button
+                             type="button"
+                             className="text-red-600 hover:text-red-700 text-xs font-medium"
+                             onClick={async () => {
+                               if (await showConfirm(`确定要删除药品「${item.drugName}」吗？此操作不可撤销。`)) {
+                                 setItems((prev) => prev.filter((i) => i.id !== item.id));
+                                 toast('已删除');
+                               }
+                             }}
+                           >
+                             删除
+                           </button>
+                         </div>
+                       </td>
                     </tr>
                   );
                 })}

@@ -410,6 +410,7 @@ export interface ClinicPrescriptionItem {
   frequency?: string;
   timeOfDay?: string;
   route?: string;
+  usage?: string;
   durationDays?: number;
   quantity?: number;
   dosageMode?: 'simple' | 'flexible';

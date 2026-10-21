@@ -1,11 +1,83 @@
-import { useEffect, useState } from 'react';
-import { FileText, Search, X, LogOut } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { FileText, Search, X, LogOut, Plus, Trash2, Pill } from 'lucide-react';
 import * as api from '@client/src/api';
 import type { HisInpatient, DischargeRequest } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
-import { RadioGroup, RadioGroupItem } from '@client/src/components/ui/radio-group';
+import { Input } from '@client/src/components/ui/input';
+import { Button } from '@client/src/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@client/src/components/ui/select';
+import { Label } from '@client/src/components/ui/label';
+import { Badge } from '@client/src/components/ui/badge';
+import { DRUG_LIST, searchDrugs, USAGE_OPTIONS, FREQUENCY_OPTIONS, type DrugItem } from '@client/src/data/drug-database';
+
+// 出院转归选项
+const DISCHARGE_CONDITIONS = [
+  '治愈',
+  '好转',
+  '未愈',
+  '死亡',
+  '转院',
+  '自动出院',
+  '其他',
+] as const;
+
+// 出院方式选项
+const DISCHARGE_WAYS = [
+  '步行',
+  '轮椅',
+  '平车',
+  '担架',
+] as const;
+
+// 随诊科室选项
+const FOLLOWUP_DEPTS = [
+  '内科',
+  '外科',
+  '心血管科',
+  '呼吸科',
+  '消化科',
+  '神经科',
+  '内分泌科',
+  '精神科（精神心理科）',
+  '临床心理科',
+  '心身医学科',
+  '精神卫生中心',
+  '肿瘤科',
+  '骨科',
+  '妇产科',
+  '儿科',
+  '眼科',
+  '耳鼻喉科',
+  '皮肤科',
+  '康复科',
+] as const;
+
+// 用法选项（从 drug-database 导入）
+// 频次选项（从 drug-database 导入）
+
+interface DischargeMedItem {
+  id: string;
+  drugId: string;
+  genericName: string;
+  brandName: string;
+  spec: string;
+  manufacturer: string;
+  usage: string;
+  dosage: string;
+  frequency: string;
+  days: number;
+  quantity: number;
+  unit: string;
+  price: number;
+}
 
 export default function DischargePage() {
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
@@ -24,9 +96,15 @@ export default function DischargePage() {
   const [selectedInpatient, setSelectedInpatient] = useState<HisInpatient | null>(null);
   const [dischargeDiagnosis, setDischargeDiagnosis] = useState('');
   const [dischargeCondition, setDischargeCondition] = useState('好转');
-  const [dischargeMedications, setDischargeMedications] = useState('');
+  const [dischargeWay, setDischargeWay] = useState('步行');
+  const [dischargeMeds, setDischargeMeds] = useState<DischargeMedItem[]>([]);
   const [dischargeOrder, setDischargeOrder] = useState('');
+  const [followUpDept, setFollowUpDept] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  // 药品搜索状态
+  const [drugQuery, setDrugQuery] = useState('');
+  const [drugDropdownOpen, setDrugDropdownOpen] = useState(false);
 
   const loadData = async () => {
     try {
@@ -58,12 +136,32 @@ export default function DischargePage() {
     setSearchKeyword(searchInput.trim());
   };
 
+  // localStorage key for discharge meds
+  const getMedsStorageKey = (inpatientId: string) => `discharge_meds_${inpatientId}`;
+
   const openDischarge = (ip: HisInpatient) => {
     setSelectedInpatient(ip);
     setDischargeDiagnosis(ip.diagnosis || '');
     setDischargeCondition('好转');
-    setDischargeMedications('');
+    setDischargeWay('步行');
+    // 从 localStorage 读取已保存的出院带药
+    try {
+      const saved = localStorage.getItem(getMedsStorageKey(ip.id));
+      if (saved) {
+        const parsed = JSON.parse(saved) as DischargeMedItem[];
+        if (Array.isArray(parsed)) {
+          setDischargeMeds(parsed);
+        } else {
+          setDischargeMeds([]);
+        }
+      } else {
+        setDischargeMeds([]);
+      }
+    } catch {
+      setDischargeMeds([]);
+    }
     setDischargeOrder('');
+    setDrugQuery('');
     setShowModal(true);
   };
 
@@ -72,18 +170,89 @@ export default function DischargePage() {
     setSelectedInpatient(null);
   };
 
+  // 药品搜索结果
+  const drugResults = useMemo(() => {
+    if (!drugQuery.trim()) return DRUG_LIST.slice(0, 10);
+    return searchDrugs(drugQuery.trim()).slice(0, 15);
+  }, [drugQuery]);
+
+  // 添加出院带药
+  const addDischargeMed = (drug: DrugItem) => {
+    const newItem: DischargeMedItem = {
+      id: `med-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      drugId: drug.id,
+      genericName: drug.genericName,
+      brandName: drug.brandName,
+      spec: drug.spec,
+      manufacturer: drug.manufacturer,
+      usage: drug.defaultUsage || '口服',
+      dosage: drug.defaultDosage || '',
+      frequency: drug.defaultFrequency || '每日1次',
+      days: 7,
+      quantity: 1,
+      unit: drug.unit,
+      price: drug.price,
+    };
+    setDischargeMeds((prev) => [...prev, newItem]);
+    setDrugQuery('');
+    setDrugDropdownOpen(false);
+  };
+
+  // 更新出院带药
+  const updateMed = (id: string, field: keyof DischargeMedItem, value: string | number) => {
+    setDischargeMeds((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, [field]: value } : m))
+    );
+  };
+
+  // 删除出院带药
+  const removeMed = (id: string) => {
+    setDischargeMeds((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  // 出院带药变更时保存到 localStorage
+  useEffect(() => {
+    if (selectedInpatient && dischargeMeds.length >= 0) {
+      try {
+        localStorage.setItem(
+          getMedsStorageKey(selectedInpatient.id),
+          JSON.stringify(dischargeMeds)
+        );
+      } catch {
+        // ignore
+      }
+    }
+  }, [dischargeMeds, selectedInpatient]);
+
+  // 出院带药合计金额
+  const medTotalAmount = useMemo(() => {
+    return dischargeMeds.reduce((sum, m) => sum + m.price * m.quantity, 0);
+  }, [dischargeMeds]);
+
+  // 生成出院带药文本
+  const getDischargeMedicationsText = () => {
+    if (dischargeMeds.length === 0) return '';
+    return dischargeMeds
+      .map(
+        (m) =>
+          `${m.genericName}（${m.spec}） ${m.usage} ${m.dosage || '—'} ${m.frequency} ×${m.days}天 数量：${m.quantity}${m.unit}`
+      )
+      .join('；');
+  };
+
   const handleDischarge = async () => {
     if (!selectedInpatient) return;
     try {
       setSubmitting(true);
       setError('');
       const today = new Date().toISOString();
+      const medText = getDischargeMedicationsText();
       const data: DischargeRequest = {
-        dischargeDiagnosis: dischargeDiagnosis || undefined,
-        dischargeDate: today,
-        dischargeMedications: dischargeMedications || undefined,
-        dischargeOrder: `出院情况：${dischargeCondition}\n${dischargeOrder}` || undefined,
-      };
+         dischargeDiagnosis: dischargeDiagnosis || undefined,
+         dischargeDate: today,
+         dischargeMedications: medText || undefined,
+         dischargeOrder: `出院情况：${dischargeCondition}\n出院方式：${dischargeWay}${followUpDept ? `\n随诊科室：${followUpDept}` : ''}\n${dischargeOrder}` || undefined,
+       };
       await api.his.dischargeInpatient(selectedInpatient.id, data);
       toast('出院办理成功');
       closeModal();
@@ -117,24 +286,20 @@ export default function DischargePage() {
       {/* Search */}
       <div className="bg-white rounded-lg shadow-sm px-5 py-3 flex items-center gap-3">
         <div className="flex items-center gap-2 flex-1 max-w-md">
-          <input
+          <Input
             type="text"
-            className="flex-1 border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             placeholder="输入姓名或住院号搜索"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleSearch();
             }}
+            className="flex-1"
           />
-          <button
-            type="button"
-            className="px-4 py-1.5 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700 transition-colors flex items-center"
-            onClick={handleSearch}
-          >
+          <Button onClick={handleSearch}>
             <Search size={14} className="mr-1.5" />
             搜索
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -230,8 +395,8 @@ export default function DischargePage() {
       {/* Discharge modal */}
       {showModal && selectedInpatient && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-lg">
-            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 flex-shrink-0">
               <h3 className="text-base font-semibold text-slate-800 flex items-center">
                 <LogOut size={18} className="text-blue-600 mr-2" />
                 办理出院
@@ -246,7 +411,7 @@ export default function DischargePage() {
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-4 overflow-y-auto flex-1">
               <div className="bg-blue-50 rounded-md px-4 py-3 text-sm">
                 <div className="text-slate-700">
                   患者：<span className="font-medium text-slate-900">{selectedInpatient.patientName}</span>
@@ -258,6 +423,7 @@ export default function DischargePage() {
                 </div>
               </div>
 
+              {/* 出院诊断 */}
               <div>
                 <IcdSearchInput
                   label="出院诊断"
@@ -268,56 +434,252 @@ export default function DischargePage() {
                 />
               </div>
 
-              <div>
-                <label className="block text-sm text-slate-600 mb-2">出院转归</label>
-                <RadioGroup value={dischargeCondition} onValueChange={setDischargeCondition} className="flex flex-wrap gap-4">
-                  <div className="flex items-center gap-2">
-                    <RadioGroupItem value="治愈" id="dc-cured" />
-                    <label htmlFor="dc-cured" className="text-sm cursor-pointer">治愈</label>
+              {/* 出院转归 + 出院方式 + 随诊科室 */}
+               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                 <div className="space-y-1.5">
+                   <Label className="text-sm font-medium text-slate-700">出院转归</Label>
+                   <Select value={dischargeCondition} onValueChange={setDischargeCondition}>
+                     <SelectTrigger>
+                       <SelectValue placeholder="请选择出院转归" />
+                     </SelectTrigger>
+                     <SelectContent>
+                       {DISCHARGE_CONDITIONS.map((c) => (
+                         <SelectItem key={c} value={c}>{c}</SelectItem>
+                       ))}
+                     </SelectContent>
+                   </Select>
+                 </div>
+                 <div className="space-y-1.5">
+                   <Label className="text-sm font-medium text-slate-700">出院方式</Label>
+                   <Select value={dischargeWay} onValueChange={setDischargeWay}>
+                     <SelectTrigger>
+                       <SelectValue placeholder="请选择出院方式" />
+                     </SelectTrigger>
+                     <SelectContent>
+                       {DISCHARGE_WAYS.map((w) => (
+                         <SelectItem key={w} value={w}>{w}</SelectItem>
+                       ))}
+                     </SelectContent>
+                   </Select>
+                 </div>
+                 <div className="space-y-1.5">
+                   <Label className="text-sm font-medium text-slate-700">随诊科室</Label>
+                   <Select value={followUpDept} onValueChange={setFollowUpDept}>
+                     <SelectTrigger>
+                       <SelectValue placeholder="请选择随诊科室" />
+                     </SelectTrigger>
+                     <SelectContent>
+                       {FOLLOWUP_DEPTS.map((d) => (
+                         <SelectItem key={d} value={d}>{d}</SelectItem>
+                       ))}
+                     </SelectContent>
+                   </Select>
+                 </div>
+               </div>
+
+              {/* 出院带药 - 选药模式 */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label className="text-sm font-medium text-slate-700 flex items-center gap-2">
+                    <Pill size={14} className="text-blue-600" />
+                    出院带药
+                  </Label>
+                  {dischargeMeds.length > 0 && (
+                    <Badge variant="secondary" className="text-xs">
+                      {dischargeMeds.length} 种药品
+                    </Badge>
+                  )}
+                </div>
+
+                {/* 药品搜索框 */}
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input
+                    value={drugQuery}
+                    onChange={(e) => {
+                      setDrugQuery(e.target.value);
+                      setDrugDropdownOpen(true);
+                    }}
+                    onFocus={() => setDrugDropdownOpen(true)}
+                    onBlur={() => setTimeout(() => setDrugDropdownOpen(false), 150)}
+                    placeholder="搜索药品名称（通用名/商品名），如：阿莫西林、阿司匹林..."
+                    className="pl-9"
+                  />
+                  {drugDropdownOpen && drugResults.length > 0 && (
+                    <div className="absolute z-50 top-full left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-200 rounded-md shadow-lg">
+                      {drugResults.map((drug) => (
+                        <button
+                          key={drug.id}
+                          type="button"
+                          onClick={() => addDischargeMed(drug)}
+                          className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0"
+                        >
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <span className="font-medium text-slate-800">
+                                {drug.genericName}
+                              </span>
+                              {drug.brandName && drug.brandName !== drug.genericName && (
+                                <span className="text-slate-500 ml-2 text-xs">
+                                  （{drug.brandName}）
+                                </span>
+                              )}
+                              <span className="text-slate-400 text-xs ml-2">{drug.spec}</span>
+                            </div>
+                            <div className="text-xs text-blue-600 font-medium">
+                              ¥{drug.price.toFixed(2)}/{drug.unit}
+                            </div>
+                          </div>
+                          <div className="text-xs text-slate-400 mt-0.5">
+                            {drug.manufacturer}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* 已选药品列表 */}
+                {dischargeMeds.length > 0 && (
+                  <div className="border border-slate-200 rounded-md overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead className="bg-slate-50">
+                          <tr className="text-slate-600">
+                            <th className="text-left px-2 py-2 font-medium">药品名</th>
+                            <th className="text-left px-2 py-2 font-medium w-20">用法</th>
+                            <th className="text-left px-2 py-2 font-medium w-20">用量</th>
+                            <th className="text-left px-2 py-2 font-medium w-24">频次</th>
+                            <th className="text-center px-2 py-2 font-medium w-16">天数</th>
+                            <th className="text-center px-2 py-2 font-medium w-16">数量</th>
+                            <th className="text-right px-2 py-2 font-medium w-20">单价</th>
+                            <th className="text-right px-2 py-2 font-medium w-20">小计</th>
+                            <th className="text-center px-2 py-2 font-medium w-12">操作</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {dischargeMeds.map((med) => (
+                            <tr key={med.id} className="border-t border-slate-100">
+                              <td className="px-2 py-2">
+                                <div className="font-medium text-slate-800 text-xs">
+                                  {med.genericName}
+                                </div>
+                                <div className="text-slate-400 text-[10px]">{med.spec}</div>
+                              </td>
+                              <td className="px-2 py-2">
+                                <Select
+                                  value={med.usage}
+                                  onValueChange={(v) => updateMed(med.id, 'usage', v)}
+                                >
+                                  <SelectTrigger className="h-7 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {USAGE_OPTIONS.map((u) => (
+                                      <SelectItem key={u} value={u} className="text-xs">{u}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </td>
+                              <td className="px-2 py-2">
+                                <Input
+                                  type="text"
+                                  value={med.dosage}
+                                  onChange={(e) => updateMed(med.id, 'dosage', e.target.value)}
+                                  placeholder="用量"
+                                  className="h-7 text-xs"
+                                />
+                              </td>
+                              <td className="px-2 py-2">
+                                <Select
+                                  value={med.frequency}
+                                  onValueChange={(v) => updateMed(med.id, 'frequency', v)}
+                                >
+                                  <SelectTrigger className="h-7 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {FREQUENCY_OPTIONS.map((f) => (
+                                      <SelectItem key={f} value={f} className="text-xs">{f}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </td>
+                              <td className="px-2 py-2">
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  value={med.days}
+                                  onChange={(e) => updateMed(med.id, 'days', Number(e.target.value) || 1)}
+                                  className="h-7 text-xs text-center"
+                                />
+                              </td>
+                              <td className="px-2 py-2">
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  value={med.quantity}
+                                  onChange={(e) => updateMed(med.id, 'quantity', Number(e.target.value) || 1)}
+                                  className="h-7 text-xs text-center"
+                                />
+                              </td>
+                              <td className="px-2 py-2 text-right text-slate-600">
+                                ¥{med.price.toFixed(2)}
+                              </td>
+                              <td className="px-2 py-2 text-right font-medium text-slate-800">
+                                ¥{(med.price * med.quantity).toFixed(2)}
+                              </td>
+                              <td className="px-2 py-2 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => removeMed(med.id)}
+                                  className="text-slate-400 hover:text-red-500 transition-colors"
+                                  aria-label="删除药品"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="px-3 py-2 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-sm">
+                      <span className="text-slate-500">
+                        共 <span className="font-medium text-slate-700">{dischargeMeds.length}</span> 种药品
+                      </span>
+                      <span className="flex items-center gap-2">
+                        <span className="text-slate-600">合计：</span>
+                        <span className="text-lg font-bold text-red-600">
+                          ¥{medTotalAmount.toFixed(2)}
+                        </span>
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <RadioGroupItem value="好转" id="dc-improved" />
-                    <label htmlFor="dc-improved" className="text-sm cursor-pointer">好转</label>
+                )}
+
+                {dischargeMeds.length === 0 && (
+                  <div className="text-center py-6 text-slate-400 text-sm border border-dashed border-slate-200 rounded-md">
+                    <Pill size={24} className="mx-auto mb-2 opacity-30" />
+                    暂无出院带药，请在上方搜索并添加
                   </div>
-                  <div className="flex items-center gap-2">
-                    <RadioGroupItem value="未愈" id="dc-unhealed" />
-                    <label htmlFor="dc-unhealed" className="text-sm cursor-pointer">未愈</label>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <RadioGroupItem value="恶化" id="dc-worse" />
-                    <label htmlFor="dc-worse" className="text-sm cursor-pointer">恶化</label>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <RadioGroupItem value="死亡" id="dc-dead" />
-                    <label htmlFor="dc-dead" className="text-sm cursor-pointer">死亡</label>
-                  </div>
-                </RadioGroup>
+                )}
               </div>
 
+              {/* 出院医嘱 */}
               <div>
-                <label className="block text-sm text-slate-600 mb-1">出院带药</label>
-                <textarea
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
-                  rows={2}
-                  value={dischargeMedications}
-                  onChange={(e) => setDischargeMedications(e.target.value)}
-                  placeholder="请输入出院带药明细"
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm text-slate-600 mb-1">出院医嘱</label>
+                <Label className="text-sm font-medium text-slate-700 mb-1 block">出院医嘱</Label>
                 <textarea
                   className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
                   rows={3}
                   value={dischargeOrder}
                   onChange={(e) => setDischargeOrder(e.target.value)}
-                  placeholder="请输入出院医嘱"
+                  placeholder="请输入出院医嘱，如：注意休息、定期复查、不适随诊等"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 px-5 py-3 border-t border-slate-200 bg-slate-50 rounded-b-lg">
+            <div className="flex justify-end gap-3 px-5 py-3 border-t border-slate-200 bg-slate-50 rounded-b-lg flex-shrink-0">
               <button
                 type="button"
                 className="px-4 py-2 border border-slate-300 bg-white text-slate-700 text-sm rounded-md hover:bg-slate-50 transition-colors"

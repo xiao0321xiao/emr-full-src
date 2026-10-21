@@ -1,0 +1,181 @@
+import { useState } from 'react';
+import { toast } from 'sonner';
+import {
+  Scissors,
+  Save,
+  Printer,
+  CheckCircle,
+  Clock,
+  Edit3,
+  Eye,
+  User,
+  Calendar,
+  FileText,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Badge } from '@client/src/components/ui/badge';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { DoctorSignature } from '@client/src/components/DoctorSignature';
+
+const MOCK_SURGERY_NOTE = `患者王建国，男，62岁，因"冠心病 不稳定型心绞痛"于2024年01月16日在局麻下行冠状动脉造影+经皮冠状动脉介入治疗（PCI）术。
+
+【术前诊断】
+1. 冠心病 不稳定型心绞痛
+2. 高血压病3级（很高危组）
+3. 2型糖尿病
+4. 高脂血症
+
+【术后诊断】
+1. 冠心病 三支病变
+   - 前降支近段狭窄90%
+   - 回旋支中段狭窄75%
+   - 右冠状动脉中远段狭窄80%
+2. 高血压病3级（很高危组）
+3. 2型糖尿病
+4. 高脂血症
+
+【手术名称】
+冠状动脉造影术 + 经皮冠状动脉介入治疗（前降支支架植入术）
+
+【手术日期】
+2024年01月16日 14:00 - 16:30
+
+【麻醉方式】
+局部麻醉
+
+【手术经过】
+患者取仰卧位，常规消毒铺巾，1%利多卡因局部浸润麻醉成功后，行右侧桡动脉穿刺，置入6F动脉鞘管。沿鞘管送入造影导管至左右冠状动脉开口，行冠状动脉造影。
+
+造影结果：左主干未见明显狭窄；前降支近段可见局限性狭窄约90%，中远段可见弥漫性狭窄约60-70%；回旋支中段狭窄约75%；右冠状动脉中远段狭窄约80%。
+
+与患者家属沟通后，决定行前降支介入治疗。送入指引导管至左冠开口，沿导丝送入BMW导丝通过前降支狭窄病变至远端。沿导丝送入2.5x15mm球囊于前降支近段病变处以12atm扩张3次，撤出球囊。沿导丝送入3.0x24mm药物洗脱支架定位于前降支近段病变，以14atm扩张释放，撤出支架球囊。造影示支架贴壁良好，无残余狭窄，TIMI血流3级。
+
+右冠及回旋支病变暂予药物保守治疗，择期评估是否需再次介入治疗。
+
+术毕，撤出导管及鞘管，桡动脉压迫器止血。术中患者生命体征平稳，无不适主诉。术中出血约10ml，未输血。
+
+【术中用药】
+肝素3000U，硝酸甘油200μg，造影剂100ml。
+
+【术后注意事项】
+1. 右侧桡动脉压迫器压迫止血，每2小时放松一次，6小时后撤除；
+2. 观察右侧前臂血运情况；
+3. 继续双抗治疗（阿司匹林+替格瑞洛）；
+4. 监测生命体征及心电图变化；
+5. 观察有无胸痛、出血等并发症；
+6. 术后24小时复查心肌酶谱。
+`;
+
+export default function EmrSurgeryNotePage() {
+  const [isEditing, setIsEditing] = useState(false);
+  const [content, setContent] = useState(MOCK_SURGERY_NOTE);
+  const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('completed');
+
+  const handleSave = () => {
+    toast.success('手术记录已保存');
+    setIsEditing(false);
+  };
+
+  const handleSubmit = () => {
+    setStatus('pending-review');
+    setIsEditing(false);
+    toast.success('手术记录已提交审核');
+  };
+
+  const handlePrint = () => {
+    toast.info('正在准备打印...');
+    window.print();
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* 顶部信息栏 */}
+      <Card>
+        <CardHeader className="py-3 px-4 border-b border-slate-200">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center">
+                <Scissors className="w-6 h-6 text-red-600" />
+              </div>
+              <div>
+                <div className="font-bold text-slate-800 text-lg">
+                  王建国
+                  <span className="text-sm font-normal text-slate-500 ml-2">男 · 62岁 · 心内科</span>
+                </div>
+                <div className="text-sm text-slate-500 flex items-center gap-3">
+                  <span><FileText className="w-3 h-3 inline mr-1" />手术记录</span>
+                  <span><Calendar className="w-3 h-3 inline mr-1" />手术日期：2024-01-16</span>
+                  <span>住院号：ZY202401001</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge variant="default" className="bg-emerald-500">
+                手术完成
+              </Badge>
+              {status === 'completed' || status === 'draft' ? (
+                <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
+                  {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
+                  {isEditing ? '预览' : '编辑'}
+                </Button>
+              ) : null}
+              <Button variant="outline" onClick={handlePrint}>
+                <Printer className="w-4 h-4 mr-1" />
+                打印
+              </Button>
+              {isEditing && (
+                <Button variant="outline" onClick={handleSave}>
+                  <Save className="w-4 h-4 mr-1" />
+                  保存
+                </Button>
+              )}
+              {status !== 'completed' && (
+                <Button
+                  variant="default"
+                  onClick={handleSubmit}
+                  disabled={status === 'pending-review'}
+                >
+                  <CheckCircle className="w-4 h-4 mr-1" />
+                  {status === 'pending-review' ? '待质控' : '提交审核'}
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+      </Card>
+
+      {/* 手术记录内容 */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Scissors className="w-4 h-4 text-red-600" />
+            手 术 记 录
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
+            <h2 className="text-xl font-bold text-center text-slate-800 mb-6">手 术 记 录</h2>
+            {isEditing ? (
+              <Textarea
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
+              />
+            ) : (
+              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
+                {content}
+              </pre>
+            )}
+            <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
+              <div className="text-right">
+                <DoctorSignature doctorName="乐可" label="术者" showImage />
+                <div className="text-sm text-slate-600 mt-2">2024-01-16 16:30</div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

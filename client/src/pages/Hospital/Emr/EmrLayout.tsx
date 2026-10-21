@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -12,8 +12,17 @@ import {
   ChevronRight,
   Activity,
   Building2,
+  FilePlus,
+  FileSearch,
+  Folder,
+  HandHeart,
+  ShieldCheck,
+  Search,
+  Bookmark,
+  ScanLine,
+  Building,
+  User,
 } from 'lucide-react';
-import { Button } from '@client/src/components/ui/button';
 
 interface MenuItem {
   key: string;
@@ -33,37 +42,115 @@ const menuItems: MenuItem[] = [
   {
     key: 'outpatient',
     label: '门诊病历',
-    icon: <FileText size={18} />,
-    path: '/hospital/emr/outpatient',
+    icon: <FilePlus size={18} />,
+    children: [
+      { key: 'op-new', label: '新建门诊病历', path: '/hospital/emr/outpatient/new' },
+      { key: 'op-list', label: '我的门诊病历', path: '/hospital/emr/outpatient/list' },
+      { key: 'op-templates', label: '门诊病历模板', path: '/hospital/emr/outpatient/templates' },
+    ],
   },
   {
     key: 'inpatient',
     label: '住院病历',
     icon: <Stethoscope size={18} />,
-    path: '/hospital/emr/inpatient',
+    children: [
+      { key: 'ip-admission', label: '入院记录', path: '/hospital/emr/inpatient/admission' },
+      { key: 'ip-first-course', label: '首次病程记录', path: '/hospital/emr/inpatient/first-course' },
+      { key: 'ip-daily-course', label: '日常病程记录', path: '/hospital/emr/inpatient/daily-course' },
+      { key: 'ip-rounds', label: '上级医师查房记录', path: '/hospital/emr/inpatient/rounds' },
+      { key: 'ip-discussion', label: '疑难病例讨论', path: '/hospital/emr/inpatient/discussion' },
+      { key: 'ip-shift', label: '交接班记录', path: '/hospital/emr/inpatient/shift' },
+      { key: 'ip-transfer', label: '转科记录', path: '/hospital/emr/inpatient/transfer' },
+      { key: 'ip-surgery', label: '手术记录', path: '/hospital/emr/inpatient/surgery' },
+      { key: 'ip-anesthesia', label: '麻醉记录', path: '/hospital/emr/inpatient/anesthesia' },
+      { key: 'ip-discharge', label: '出院小结', path: '/hospital/emr/inpatient/discharge-summary' },
+      { key: 'ip-death', label: '死亡记录/死亡讨论', path: '/hospital/emr/inpatient/death' },
+    ],
   },
   {
     key: 'orders',
     label: '医嘱处方',
     icon: <Pill size={18} />,
-    path: '/hospital/emr/orders',
+    children: [
+      { key: 'ord-long', label: '长期医嘱', path: '/hospital/emr/orders/long-term' },
+      { key: 'ord-temp', label: '临时医嘱', path: '/hospital/emr/orders/temporary' },
+      { key: 'ord-rx', label: '处方开具', path: '/hospital/emr/orders/prescription' },
+      { key: 'ord-exec', label: '医嘱执行查询', path: '/hospital/emr/orders/execution' },
+    ],
+  },
+  {
+    key: 'consent',
+    label: '知情同意书',
+    icon: <HandHeart size={18} />,
+    children: [
+      { key: 'cn-surgery', label: '手术同意书', path: '/hospital/emr/consent/surgery' },
+      { key: 'cn-anesthesia', label: '麻醉同意书', path: '/hospital/emr/consent/anesthesia' },
+      { key: 'cn-special', label: '特殊检查/治疗同意书', path: '/hospital/emr/consent/special' },
+      { key: 'cn-selfpay', label: '自费项目同意书', path: '/hospital/emr/consent/self-pay' },
+      { key: 'cn-critical', label: '病危/病重通知书', path: '/hospital/emr/consent/critical' },
+    ],
   },
   {
     key: 'quality',
     label: '病历质控',
-    icon: <ClipboardList size={18} />,
+    icon: <ShieldCheck size={18} />,
     children: [
       { key: 'qc-list', label: '质控评分', path: '/hospital/emr/quality/list' },
       { key: 'qc-defect', label: '缺陷管理', path: '/hospital/emr/quality/defect' },
+      { key: 'qc-archive', label: '病历归档', path: '/hospital/emr/quality/archive' },
+      { key: 'qc-final', label: '终末质控', path: '/hospital/emr/quality/final' },
     ],
   },
+  {
+    key: 'search',
+    label: '病历检索',
+    icon: <Search size={18} />,
+    children: [
+      { key: 'sr-patient', label: '按患者查', path: '/hospital/emr/search/patient' },
+      { key: 'sr-diagnosis', label: '按诊断查', path: '/hospital/emr/search/diagnosis' },
+      { key: 'sr-department', label: '按科室查', path: '/hospital/emr/search/department' },
+    ],
+  },
+  {
+    key: 'templates',
+    label: '模板管理',
+    icon: <Bookmark size={18} />,
+    path: '/hospital/emr/templates',
+  },
 ];
+
+function getCurrentDoctor() {
+  try {
+    const raw = localStorage.getItem('his_doctors');
+    if (raw) {
+      const doctors = JSON.parse(raw);
+      if (Array.isArray(doctors) && doctors.length > 0) {
+        const onDuty = doctors.find((d: { onDuty?: boolean; duty?: boolean }) => d.onDuty || d.duty);
+        const target = onDuty || doctors[0];
+        return {
+          name: target.name || target.doctorName || '乐可',
+          department: target.department || target.dept || '全科医学科',
+        };
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  return { name: '乐可', department: '全科医学科' };
+}
 
 export default function EmrLayout() {
   const location = useLocation();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
+    dashboard: true,
+    inpatient: true,
     quality: true,
   });
+  const [doctor, setDoctor] = useState({ name: '乐可', department: '全科医学科' });
+
+  useEffect(() => {
+    setDoctor(getCurrentDoctor());
+  }, []);
 
   const toggle = (key: string) => {
     setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -142,8 +229,14 @@ export default function EmrLayout() {
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
           <span className="text-sm text-slate-500">当前位置：EMR 电子病历系统</span>
           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
-            <span>主治医师：张明华</span>
-            <span>科室：内科</span>
+            <span className="flex items-center gap-1">
+              <User size={14} className="text-blue-600" />
+              主治医师：{doctor.name}
+            </span>
+            <span className="flex items-center gap-1">
+              <Building size={14} className="text-blue-600" />
+              科室：{doctor.department}
+            </span>
           </div>
         </header>
         <main className="flex-1 overflow-auto p-4"><Outlet /></main>

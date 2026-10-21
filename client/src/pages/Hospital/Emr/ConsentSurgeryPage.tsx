@@ -1,0 +1,509 @@
+import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
+import {
+  FileCheck,
+  Save,
+  Printer,
+  Send,
+  User,
+  Calendar,
+  AlertTriangle,
+  CheckCircle,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import { Textarea } from '@client/src/components/ui/textarea';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@client/src/components/ui/select';
+import {
+  RadioGroup,
+  RadioGroupItem,
+} from '@client/src/components/ui/radio-group';
+import { Label } from '@client/src/components/ui/label';
+import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { PatientSelector } from '@client/src/components/PatientSelector';
+import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+
+const SURGERY_RISKS = [
+  { id: 'r1', name: '麻醉意外（药物过敏、呼吸心跳骤停等）' },
+  { id: 'r2', name: '术中出血、大出血，必要时需输血' },
+  { id: 'r3', name: '损伤周围组织、器官（血管、神经、脏器等）' },
+  { id: 'r4', name: '术后感染（切口感染、肺部感染、败血症等）' },
+  { id: 'r5', name: '心脑血管意外（心肌梗死、脑梗塞、脑出血等）' },
+  { id: 'r6', name: '深静脉血栓形成、肺栓塞' },
+  { id: 'r7', name: '手术失败、效果不理想，需二次手术' },
+  { id: 'r8', name: '术后疼痛、恶心呕吐等不适反应' },
+  { id: 'r9', name: '切口愈合不良、疤痕增生' },
+  { id: 'r10', name: '重要脏器功能衰竭（心、肺、肝、肾等）' },
+  { id: 'r11', name: '术中及术后病情突变，危及生命' },
+  { id: 'r12', name: '其他不可预见的并发症和意外' },
+];
+
+const SURGERY_OPTIONS = [
+  '冠状动脉造影术',
+  '经皮冠状动脉介入治疗(PCI)',
+  '冠状动脉旁路移植术(CABG)',
+  '胆囊切除术',
+  '阑尾切除术',
+  '腹股沟疝修补术',
+  '甲状腺部分切除术',
+  '乳腺癌根治术',
+  '胃癌根治术',
+  '结肠癌根治术',
+  '子宫肌瘤切除术',
+  '全髋关节置换术',
+  '全膝关节置换术',
+  '腰椎间盘突出症髓核摘除术',
+];
+
+const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
+
+export default function ConsentSurgeryPage() {
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(PATIENT_LIST[0].id);
+  const [patientName, setPatientName] = useState(PATIENT_LIST[0].name);
+  const [patientGender, setPatientGender] = useState(PATIENT_LIST[0].gender);
+  const [patientAge, setPatientAge] = useState(String(PATIENT_LIST[0].age));
+  const [department, setDepartment] = useState(PATIENT_LIST[0].department);
+  const [bedNo, setBedNo] = useState(PATIENT_LIST[0].bedNo);
+  const [hospitalNo, setHospitalNo] = useState(PATIENT_LIST[0].hospitalNo);
+
+  const [preDiagnosis, setPreDiagnosis] = useState(PATIENT_LIST[0].diagnosis);
+  const [surgeryName, setSurgeryName] = useState('');
+  const [surgerySearch, setSurgerySearch] = useState('');
+  const [anesthesia, setAnesthesia] = useState('局部麻醉');
+  const [selectedRisks, setSelectedRisks] = useState<string[]>(['r1', 'r2', 'r5', 'r7', 'r12']);
+  const [otherRisks, setOtherRisks] = useState('');
+  const [alternative, setAlternative] = useState('');
+  const [consentOpinion, setConsentOpinion] = useState<'agree' | 'disagree'>('agree');
+  const [patientSignature, setPatientSignature] = useState('');
+  const [familySignature, setFamilySignature] = useState('');
+  const [familyRelation, setFamilyRelation] = useState('');
+  const [consentDate, setConsentDate] = useState('');
+  const [surgeonName, setSurgeonName] = useState('乐可');
+  const [doctorSigned, setDoctorSigned] = useState(false);
+
+  const filteredSurgeries = surgerySearch
+    ? SURGERY_OPTIONS.filter((s) => s.includes(surgerySearch))
+    : SURGERY_OPTIONS;
+
+  const handlePatientChange = (patient: Patient) => {
+    setSelectedPatientId(patient.id);
+    setPatientName(patient.name);
+    setPatientGender(patient.gender);
+    setPatientAge(String(patient.age));
+    setDepartment(patient.department);
+    setBedNo(patient.bedNo);
+    setHospitalNo(patient.hospitalNo);
+    setPreDiagnosis(patient.diagnosis);
+    setSurgeryName('');
+    setSurgerySearch('');
+    setAnesthesia('局部麻醉');
+    setSelectedRisks(['r1', 'r2', 'r5', 'r7', 'r12']);
+    setOtherRisks('');
+    setAlternative('');
+    setConsentOpinion('agree');
+    setPatientSignature('');
+    setFamilySignature('');
+    setFamilyRelation('');
+    setConsentDate('');
+    setSurgeonName('乐可');
+    setDoctorSigned(false);
+  };
+
+  useEffect(() => {
+    const today = new Date();
+    const dateStr = today.toLocaleString('zh-CN', { hour12: false });
+    setConsentDate(dateStr);
+  }, [selectedPatientId]);
+
+  const toggleRisk = (riskId: string) => {
+    setSelectedRisks((prev) =>
+      prev.includes(riskId) ? prev.filter((r) => r !== riskId) : [...prev, riskId]
+    );
+  };
+
+  const handleSave = () => {
+    toast.success('手术同意书已保存');
+  };
+
+  const handleSubmit = () => {
+    if (!patientSignature.trim()) {
+      toast.error('请填写患者签名');
+      return;
+    }
+    toast.success('手术同意书已提交');
+  };
+
+  const handlePrint = () => {
+    toast.info('正在准备打印...');
+    window.print();
+  };
+
+  const handleDoctorSelect = (name: string) => {
+    setSurgeonName(name);
+    setDoctorSigned(true);
+  };
+
+  return (
+    <div className="space-y-4 pb-8">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center">
+            <FileCheck className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-slate-800">手术知情同意书</h2>
+            <p className="text-sm text-slate-500">
+              患者：{patientName} · {patientGender} · {patientAge}岁
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handlePrint}>
+            <Printer className="w-4 h-4 mr-1" />
+            打印
+          </Button>
+          <Button variant="outline" onClick={handleSave}>
+            <Save className="w-4 h-4 mr-1" />
+            保存
+          </Button>
+          <Button variant="default" onClick={handleSubmit}>
+            <Send className="w-4 h-4 mr-1" />
+            提交
+          </Button>
+        </div>
+      </div>
+
+      {/* 患者选择栏 */}
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+        <PatientSelector
+          selectedPatientId={selectedPatientId}
+          onSelect={handlePatientChange}
+        />
+      </div>
+
+      {/* 同意书主体 */}
+      <div className="max-w-4xl mx-auto">
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
+            <div className="bg-white p-8">
+              {/* 标题 */}
+              <h1 className="text-2xl font-bold text-center text-slate-800 mb-2">手术知情同意书</h1>
+              <p className="text-center text-slate-500 text-sm mb-6">
+                Informed Consent for Surgery
+              </p>
+
+              {/* 患者信息 */}
+              <div className="border border-slate-300 rounded-lg p-4 mb-6 bg-slate-50">
+                <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                  <User className="w-4 h-4" />
+                  患者基本信息
+                </h3>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">姓名：</span>
+                    <Input
+                      value={patientName}
+                      onChange={(e) => setPatientName(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">性别：</span>
+                    <Input
+                      value={patientGender}
+                      onChange={(e) => setPatientGender(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">年龄：</span>
+                    <Input
+                      value={patientAge}
+                      onChange={(e) => setPatientAge(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
+                    <span className="text-slate-500">岁</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">科室：</span>
+                    <Input
+                      value={department}
+                      onChange={(e) => setDepartment(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">床号：</span>
+                    <Input
+                      value={bedNo}
+                      onChange={(e) => setBedNo(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">住院号：</span>
+                    <Input
+                      value={hospitalNo}
+                      onChange={(e) => setHospitalNo(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 术前诊断 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  术前诊断
+                </label>
+                <Textarea
+                  value={preDiagnosis}
+                  onChange={(e) => setPreDiagnosis(e.target.value)}
+                  className="min-h-[60px] text-sm"
+                />
+              </div>
+
+              {/* 拟施手术 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  拟施手术名称
+                </label>
+                <div className="relative">
+                  <Input
+                    value={surgeryName}
+                    onChange={(e) => {
+                      setSurgeryName(e.target.value);
+                      setSurgerySearch(e.target.value);
+                    }}
+                    onFocus={() => setSurgerySearch(surgeryName)}
+                    className="text-sm"
+                    placeholder="输入或选择手术名称"
+                  />
+                  {surgerySearch && (
+                    <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-lg max-h-48 overflow-y-auto shadow-lg">
+                      {filteredSurgeries.map((s, i) => (
+                        <div
+                          key={i}
+                          className="px-3 py-2 text-sm hover:bg-blue-50 cursor-pointer"
+                          onClick={() => {
+                            setSurgeryName(s);
+                            setSurgerySearch('');
+                          }}
+                        >
+                          {s}
+                        </div>
+                      ))}
+                      {filteredSurgeries.length === 0 && (
+                        <div className="px-3 py-2 text-sm text-slate-400">无匹配结果</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 麻醉方式 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  麻醉方式
+                </label>
+                <Select value={anesthesia} onValueChange={setAnesthesia}>
+                  <SelectTrigger className="text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="全身麻醉">全身麻醉</SelectItem>
+                    <SelectItem value="椎管内麻醉">椎管内麻醉</SelectItem>
+                    <SelectItem value="神经阻滞麻醉">神经阻滞麻醉</SelectItem>
+                    <SelectItem value="局部麻醉">局部麻醉</SelectItem>
+                    <SelectItem value="MAC 麻醉">MAC 麻醉</SelectItem>
+                    <SelectItem value="腰麻">腰麻</SelectItem>
+                    <SelectItem value="硬膜外麻醉">硬膜外麻醉</SelectItem>
+                    <SelectItem value="腰硬联合麻醉">腰硬联合麻醉</SelectItem>
+                    <SelectItem value="其他">其他</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* 手术风险 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-500" />
+                  手术风险及可能发生的并发症
+                </label>
+                <p className="text-xs text-slate-500 mb-3">
+                  医生已向我详细告知以下手术风险，我已充分理解：
+                </p>
+                <div className="border border-slate-200 rounded-lg p-4 bg-amber-50/30 space-y-2">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {SURGERY_RISKS.map((risk) => (
+                      <div key={risk.id} className="flex items-start gap-2">
+                        <Checkbox
+                          id={risk.id}
+                          checked={selectedRisks.includes(risk.id)}
+                          onCheckedChange={() => toggleRisk(risk.id)}
+                          className="mt-0.5"
+                        />
+                        <label
+                          htmlFor={risk.id}
+                          className="text-sm text-slate-700 cursor-pointer leading-tight"
+                        >
+                          {risk.name}
+                        </label>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="pt-2 border-t border-amber-200/50">
+                    <label className="text-sm text-slate-600 mb-1 block">其他风险（请补充）</label>
+                    <Textarea
+                      value={otherRisks}
+                      onChange={(e) => setOtherRisks(e.target.value)}
+                      className="min-h-[60px] text-sm bg-white"
+                      placeholder="请补充其他风险..."
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 替代治疗方案 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  替代治疗方案
+                </label>
+                <Textarea
+                  value={alternative}
+                  onChange={(e) => setAlternative(e.target.value)}
+                  className="min-h-[80px] text-sm whitespace-pre-wrap"
+                  placeholder="请输入替代治疗方案..."
+                />
+              </div>
+
+              {/* 患者/家属意见 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  患者/家属意见
+                </label>
+                <div className="border border-slate-200 rounded-lg p-4 bg-blue-50/30">
+                  <p className="text-sm text-slate-700 mb-3 leading-relaxed">
+                    我已详细了解上述病情、手术方案、麻醉方式、手术风险及替代治疗方案。
+                    经慎重考虑，我<span className="font-bold text-blue-600">（同意 / 不同意）</span>接受手术治疗。
+                    我理解手术过程中可能出现各种情况，如遇紧急情况或术前未预料到的情况，
+                    我授权医生根据具体情况调整手术方案。我愿意承担相应的风险和后果。
+                  </p>
+                  <RadioGroup
+                    value={consentOpinion}
+                    onValueChange={(v) => setConsentOpinion(v as typeof consentOpinion)}
+                    className="flex gap-6"
+                  >
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="agree" id="agree" />
+                      <Label htmlFor="agree" className="text-sm font-medium text-emerald-600 cursor-pointer">
+                        <CheckCircle className="w-4 h-4 inline mr-1" />
+                        同意手术
+                      </Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="disagree" id="disagree" />
+                      <Label htmlFor="disagree" className="text-sm font-medium text-red-600 cursor-pointer">
+                        不同意手术
+                      </Label>
+                    </div>
+                  </RadioGroup>
+                </div>
+              </div>
+
+              {/* 签字区 */}
+              <div className="border-t-2 border-slate-300 pt-5">
+                <h3 className="text-sm font-bold text-slate-700 mb-4 text-center">
+                  签 字 区
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* 患者签字 */}
+                  <div>
+                    <label className="text-sm text-slate-600 mb-1 block">患者签名</label>
+                    <div className="border border-slate-300 rounded-md p-3 bg-white min-h-[60px]">
+                      <Input
+                        value={patientSignature}
+                        onChange={(e) => setPatientSignature(e.target.value)}
+                        className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
+                        placeholder={FULL_WIDTH_SPACES}
+                      />
+                    </div>
+                  </div>
+                  {/* 家属签字 */}
+                  <div>
+                    <label className="text-sm text-slate-600 mb-1 block">
+                      家属签名 &nbsp;·&nbsp; 与患者关系
+                    </label>
+                    <div className="flex gap-2">
+                      <div className="flex-1 border border-slate-300 rounded-md p-3 bg-white">
+                        <Input
+                          value={familySignature}
+                          onChange={(e) => setFamilySignature(e.target.value)}
+                          className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
+                          placeholder={FULL_WIDTH_SPACES}
+                        />
+                      </div>
+                      <div className="w-24">
+                        <Input
+                          value={familyRelation}
+                          onChange={(e) => setFamilyRelation(e.target.value)}
+                          className="text-sm"
+                          placeholder="关系"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 医师签名 */}
+                <div className="mt-5 pt-4 border-t border-dashed border-slate-300">
+                  <div className="flex items-end justify-between">
+                    <div>
+                      <label className="text-sm text-slate-600 mb-1 block">
+                        经治医师签名
+                        <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
+                      </label>
+                      <DoctorSignature
+                        doctorName={surgeonName}
+                        showImage={doctorSigned}
+                        editable
+                        onSelect={handleDoctorSelect}
+                      />
+                    </div>
+                    <div className="text-right">
+                      <label className="text-sm text-slate-600 mb-1 block">
+                        <Calendar className="w-3.5 h-3.5 inline mr-1" />
+                        日期时间
+                      </label>
+                      <Input
+                        value={consentDate}
+                        onChange={(e) => setConsentDate(e.target.value)}
+                        className="text-sm w-44"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 底部说明 */}
+              <div className="mt-6 pt-4 border-t border-slate-200">
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  注：本知情同意书一式两份，患者及医院各执一份。医生已就以上问题向我做了充分的说明，
+                  我已认真阅读并理解全部内容，自主做出以上决定。如有疑问，我已得到满意解答。
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

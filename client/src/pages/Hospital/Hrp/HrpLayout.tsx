@@ -10,6 +10,9 @@ import {
   PieChart,
   Home as HomeIcon,
   Building2,
+  ChevronDown,
+  ChevronRight,
+  Activity,
 } from 'lucide-react';
 
 interface MenuItem {
@@ -23,7 +26,7 @@ interface MenuItem {
 const menuItems: MenuItem[] = [
   {
     key: 'dashboard',
-    label: 'HRP首页',
+    label: '工作台',
     icon: <LayoutDashboard size={18} />,
     path: '/hospital/hrp/dashboard',
   },
@@ -31,19 +34,31 @@ const menuItems: MenuItem[] = [
     key: 'hr',
     label: '人事管理',
     icon: <Users size={18} />,
-    path: '/hospital/hrp/hr',
+    children: [
+      { key: 'hr-staff', label: '人员档案', path: '/hospital/hrp/hr/staff' },
+      { key: 'hr-attendance', label: '考勤管理', path: '/hospital/hrp/hr/attendance' },
+      { key: 'hr-salary', label: '薪酬管理', path: '/hospital/hrp/hr/salary' },
+    ],
   },
   {
     key: 'finance',
     label: '财务管理',
     icon: <Wallet size={18} />,
-    path: '/hospital/hrp/finance',
+    children: [
+      { key: 'fin-revenue', label: '收入管理', path: '/hospital/hrp/finance/revenue' },
+      { key: 'fin-expense', label: '支出管理', path: '/hospital/hrp/finance/expense' },
+      { key: 'fin-report', label: '财务报表', path: '/hospital/hrp/finance/report' },
+    ],
   },
   {
     key: 'material',
     label: '物资管理',
     icon: <Package size={18} />,
-    path: '/hospital/hrp/material',
+    children: [
+      { key: 'mat-inventory', label: '物资库存', path: '/hospital/hrp/material/inventory' },
+      { key: 'mat-purchase', label: '采购管理', path: '/hospital/hrp/material/purchase' },
+      { key: 'mat-warehouse', label: '出入库', path: '/hospital/hrp/material/warehouse' },
+    ],
   },
   {
     key: 'equipment',
@@ -98,7 +113,7 @@ export default function HrpLayout() {
                     <span className="mr-3">{item.icon}</span>
                     <span>{item.label}</span>
                   </span>
-                  <span />
+                  {expanded[item.key] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
               )}
               {item.children && expanded[item.key] && (
@@ -113,7 +128,7 @@ export default function HrpLayout() {
                           : 'text-slate-400'
                       }`}
                     >
-                      <span className="mr-2">•</span>
+                      <Activity size={12} className="mr-2 opacity-60" />
                       {child.label}
                     </NavLink>
                   ))}

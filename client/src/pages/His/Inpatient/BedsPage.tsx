@@ -5,6 +5,42 @@ import * as api from '@client/src/api';
 import type { HisDepartment, HisBed, HisInpatient } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
+// 将床位号统一格式化为「X号床位」
+function formatBedNo(bedNo: string): string {
+  if (!bedNo) return '';
+  // 提取数字部分
+  const match = bedNo.match(/\d+/);
+  if (!match) {
+    // 没有数字，若已有「床」或「床位」字样则调整为标准格式
+    if (bedNo.includes('床位')) return bedNo;
+    if (bedNo.includes('床')) return bedNo.replace(/床$/, '号床位');
+    return bedNo;
+  }
+  const num = parseInt(match[0], 10);
+  return `${num}号床位`;
+}
+
+// 将病区名称统一格式化为「XX一病区、XX二病区...」
+function formatWardName(ward: string): string {
+  if (!ward) return '未分区';
+  if (ward.includes('病区')) return ward;
+  // 提取数字部分
+  const match = ward.match(/\d+/);
+  if (match) {
+    const num = parseInt(match[0], 10);
+    const numMap: Record<number, string> = {
+      1: '一', 2: '二', 3: '三', 4: '四', 5: '五',
+      6: '六', 7: '七', 8: '八', 9: '九', 10: '十',
+    };
+    const chineseNum = num >= 1 && num <= 10 ? numMap[num] : String(num);
+    // 将数字部分替换为中文序号，保留前缀（科室名）
+    const prefix = ward.slice(0, match.index);
+    return `${prefix}${chineseNum}病区`;
+  }
+  // 没有数字的科室名，加「一病区」后缀
+  return `${ward}一病区`;
+}
+
 const statusMap: Record<string, { label: string; color: string; bg: string }> = {
   empty: { label: '空床', color: 'text-green-700', bg: 'bg-green-100 border-green-200' },
   occupied: { label: '已占', color: 'text-red-700', bg: 'bg-red-100 border-red-200' },
@@ -76,7 +112,8 @@ export default function BedsPage() {
   const bedsByWard = useMemo(() => {
     const groups: Record<string, HisBed[]> = {};
     for (const bed of filteredBeds) {
-      const key = bed.ward || bed.roomNo || '未分区';
+      const rawKey = bed.ward || bed.roomNo || '未分区';
+       const key = formatWardName(rawKey);
       if (!groups[key]) groups[key] = [];
       groups[key].push(bed);
     }
@@ -173,8 +210,8 @@ export default function BedsPage() {
       ) : (
         Object.entries(bedsByWard).map(([ward, wardBeds]) => (
           <div key={ward} className="bg-white rounded-lg shadow-sm p-5">
-            <h2 className="text-base font-semibold text-slate-800 mb-4 pb-2 border-b border-slate-100">
-              {ward}
+             <h2 className="text-base font-semibold text-slate-800 mb-4 pb-2 border-b border-slate-100">
+               {formatWardName(ward)}
               <span className="text-sm font-normal text-slate-500 ml-2">
                 共 {wardBeds.length} 张床位
               </span>
@@ -195,7 +232,7 @@ export default function BedsPage() {
                     }`}
                   >
                     <div className="flex items-start justify-between mb-2">
-                      <div className="text-2xl font-bold text-slate-800">{bed.bedNo}</div>
+                      <div className="text-lg font-bold text-slate-800">{formatBedNo(bed.bedNo)}</div>
                       <span
                         className={`text-xs px-2 py-0.5 rounded border ${info.bg} ${info.color}`}
                       >
