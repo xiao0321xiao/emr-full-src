@@ -496,9 +496,9 @@ function UserManagementPage() {
                       </TableCell>
                       <TableCell className="text-slate-600">{user.realName}</TableCell>
                       <TableCell>
-                        <Badge className={roleMap[user.role].className}>
-                          {roleMap[user.role].label}
-                        </Badge>
+                         <Badge className={roleMap[user.role]?.className || 'bg-slate-100 text-slate-600'}>
+                           {roleMap[user.role]?.label || user.role || '其他'}
+                         </Badge>
                       </TableCell>
                       <TableCell className="text-slate-600">{user.department || '-'}</TableCell>
                       <TableCell className="text-slate-600">{user.title || '-'}</TableCell>
