@@ -19,6 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
+import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {
@@ -337,9 +338,7 @@ export default function InpatientEmrPage() {
                     </pre>
                     {/* 医师签名行 */}
                     <div className="flex justify-end mt-6 pt-2">
-                      <span className="text-sm text-slate-700 leading-9">
-                        医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
-                      </span>
+                      <DoctorSignature doctorName="乐可" showImage />
                     </div>
                     <div className="text-right text-sm text-slate-600 mt-1">
                       2024-01-10 11:30
@@ -406,9 +405,7 @@ export default function InpatientEmrPage() {
                     </pre>
                     {/* 医师签名行 */}
                     <div className="flex justify-end mt-6 pt-2">
-                      <span className="text-sm text-slate-700 leading-9">
-                        医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
-                      </span>
+                      <DoctorSignature doctorName="乐可" showImage />
                     </div>
                     <div className="text-right text-sm text-slate-600 mt-1">
                       2024-01-16 16:00
@@ -437,9 +434,7 @@ export default function InpatientEmrPage() {
                     </pre>
                     {/* 医师签名行 */}
                     <div className="flex justify-end mt-6 pt-2">
-                      <span className="text-sm text-slate-700 leading-9">
-                        医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
-                      </span>
+                      <DoctorSignature doctorName="乐可" showImage />
                     </div>
                     <div className="text-right text-sm text-slate-600 mt-1">
                       2024-01-20 10:00

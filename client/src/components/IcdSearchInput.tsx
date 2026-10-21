@@ -1,10 +1,10 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Search, X } from 'lucide-react';
+import { Search, X, ChevronUp, ChevronDown, Star, Trash2 } from 'lucide-react';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 
 // ICD-10/11 编码搜索选择器组件
 // 用途：在诊断录入时，通过疾病名或 ICD 编码快速检索并选择诊断条目
-// 选中后自动拼接到下方 textarea，格式为："疾病名（ICD-10 A00.0）"
+// 选中后自动拼接到下方 textarea，格式为："1. 疾病名（ICD-10 A00.0）"
 interface IcdSearchInputProps {
   value: string;
   onChange: (value: string) => void;
@@ -13,6 +13,31 @@ interface IcdSearchInputProps {
   label?: string;
   icdVersion?: 'ICD-10' | 'ICD-11' | 'all';
   className?: string;
+  enableNumbering?: boolean;
+}
+
+interface DiagnosisItem {
+  text: string;
+  isPrimary: boolean;
+}
+
+// 解析已有文本为诊断条目列表，兼容带编号和不带编号的格式
+function parseDiagnosisText(text: string): DiagnosisItem[] {
+  if (!text.trim()) return [];
+  const lines = text.split('\n').filter((line) => line.trim().length > 0);
+  return lines.map((line) => ({
+    text: line.replace(/^\d+\.\s*/, '').trim(),
+    isPrimary: /^1\.\s*/.test(line),
+  }));
+}
+
+// 将诊断条目列表格式化为带编号的文本
+function formatDiagnosisText(items: DiagnosisItem[], enableNumbering: boolean): string {
+  if (items.length === 0) return '';
+  if (!enableNumbering) {
+    return items.map((item) => item.text).join('\n');
+  }
+  return items.map((item, index) => `${index + 1}. ${item.text}`).join('\n');
 }
 
 export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
@@ -23,10 +48,14 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   label,
   icdVersion = 'all',
   className = '',
+  enableNumbering = true,
 }) => {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
+
+  // 解析当前 value 为诊断条目数组（用于编号管理）
+  const items = useMemo(() => parseDiagnosisText(value), [value]);
 
   // ICD 搜索：最多返回 20 条结果，支持按 ICD 版本过滤（ICD-10 / ICD-11 / 全部）
   const results = useMemo(() => {
@@ -46,21 +75,70 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // 选中诊断条目：拼接到 textarea 中，多条用换行分隔
-  // 输出格式："疾病名（ICD-10 A00.0）" 或 "疾病名（ICD-11 XXXX）"
+  // 将条目数组写回 value
+  const commitItems = (newItems: DiagnosisItem[]) => {
+    onChange(formatDiagnosisText(newItems, enableNumbering));
+  };
+
+  // 选中诊断条目：拼接到列表末尾，自动续号
+  // 输出格式："N. 疾病名（ICD-10 A00.0）"
   const handleSelect = (entry: IcdEntry) => {
     const line = `${entry.name}（${entry.version} ${entry.code}）`;
-    if (value.trim()) {
-      onChange(value + '\n' + line);
-    } else {
-      onChange(line);
-    }
+    const newItems: DiagnosisItem[] = [
+      ...items,
+      { text: line, isPrimary: items.length === 0 },
+    ];
+    commitItems(newItems);
     setQuery('');
     setFocused(false);
   };
 
   const clearQuery = () => {
     setQuery('');
+  };
+
+  // 上移
+  const handleMoveUp = (index: number) => {
+    if (index <= 0) return;
+    const newItems = [...items];
+    [newItems[index - 1], newItems[index]] = [newItems[index], newItems[index - 1]];
+    // 主诊断始终是第一条
+    newItems.forEach((item, i) => {
+      item.isPrimary = i === 0;
+    });
+    commitItems(newItems);
+  };
+
+  // 下移
+  const handleMoveDown = (index: number) => {
+    if (index >= items.length - 1) return;
+    const newItems = [...items];
+    [newItems[index], newItems[index + 1]] = [newItems[index + 1], newItems[index]];
+    newItems.forEach((item, i) => {
+      item.isPrimary = i === 0;
+    });
+    commitItems(newItems);
+  };
+
+  // 删除
+  const handleRemove = (index: number) => {
+    const newItems = items.filter((_, i) => i !== index);
+    newItems.forEach((item, i) => {
+      item.isPrimary = i === 0;
+    });
+    commitItems(newItems);
+  };
+
+  // 设为主诊断（移到第一位）
+  const handleSetPrimary = (index: number) => {
+    if (index === 0) return;
+    const newItems = [...items];
+    const [target] = newItems.splice(index, 1);
+    newItems.unshift(target);
+    newItems.forEach((item, i) => {
+      item.isPrimary = i === 0;
+    });
+    commitItems(newItems);
   };
 
   return (
@@ -109,6 +187,71 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
           ))}
         </div>
       )}
+
+      {/* 诊断条目列表（带操作按钮） */}
+      {enableNumbering && items.length > 0 && (
+        <div className="mt-2 border border-slate-300 rounded-md overflow-hidden">
+          {items.map((item, index) => (
+            <div
+              key={index}
+              className={`flex items-center gap-2 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 ${
+                item.isPrimary ? 'bg-blue-50/50' : ''
+              }`}
+            >
+              <span
+                className={`flex-shrink-0 w-7 text-xs font-medium ${
+                  item.isPrimary ? 'text-blue-600' : 'text-slate-400'
+                }`}
+              >
+                {index + 1}.
+              </span>
+              <span className="flex-1 text-slate-800 break-words">{item.text}</span>
+              <div className="flex items-center gap-0.5 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleSetPrimary(index)}
+                  disabled={index === 0}
+                  className="p-1 text-slate-400 hover:text-amber-500 disabled:opacity-30 disabled:cursor-not-allowed"
+                  aria-label="设为主诊断"
+                  title="设为主诊断"
+                >
+                  <Star className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleMoveUp(index)}
+                  disabled={index === 0}
+                  className="p-1 text-slate-400 hover:text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                  aria-label="上移"
+                  title="上移"
+                >
+                  <ChevronUp className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleMoveDown(index)}
+                  disabled={index === items.length - 1}
+                  className="p-1 text-slate-400 hover:text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                  aria-label="下移"
+                  title="下移"
+                >
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRemove(index)}
+                  className="p-1 text-slate-400 hover:text-red-500"
+                  aria-label="删除"
+                  title="删除"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}

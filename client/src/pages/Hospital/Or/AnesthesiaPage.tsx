@@ -13,6 +13,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
+import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import {
   Dialog,
   DialogContent,
@@ -392,9 +393,7 @@ export default function AnesthesiaPage() {
             </div>
             <div className="pt-4 border-t border-slate-200">
               <div className="flex justify-end">
-                <span className="text-xs text-slate-500 leading-9">
-                  麻醉医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
-                </span>
+                <DoctorSignature doctorName="乐可" showImage label="麻醉医师签名" />
               </div>
             </div>
           </CardContent>
