@@ -13,7 +13,12 @@ import {
   Trash2,
   Filter,
   Download,
+  Eye,
+  Edit,
+  XCircle,
+  PackageCheck,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -33,27 +38,56 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@client/src/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 
-const MOCK_SPECIMENS = [
-  { id: 'S20240115001', barcode: 'B20240115001', patientName: '张明', patientId: 'P001', gender: '男', age: 52, dept: '心内科', items: '血常规、生化全项、凝血', type: '静脉血', collectTime: '2024-01-15 08:30', collector: '王护士', status: 'received', receivedAt: '09:00' },
+interface Specimen {
+  id: string;
+  barcode: string;
+  patientName: string;
+  patientId: string;
+  gender: string;
+  age: number;
+  dept: string;
+  items: string;
+  type: string;
+  collectTime: string;
+  collector: string;
+  status: 'collected' | 'received' | 'testing' | 'completed' | 'urgent' | 'rejected';
+  receivedAt: string;
+}
+
+const INITIAL_SPECIMENS: Specimen[] = [
+  { id: 'S20240115001', barcode: 'B20240115001', patientName: '张明', patientId: 'P001', gender: '男', age: 52, dept: '心内科', items: '血常规、生化全项、凝血', type: '静脉血', collectTime: '2024-01-15 08:30', collector: '王护士', status: 'received', receivedAt: '2024-01-15 09:00' },
   { id: 'S20240115002', barcode: 'B20240115002', patientName: '李华', patientId: 'P002', gender: '女', age: 35, dept: '呼吸内科', items: '血常规、CRP、降钙素原', type: '静脉血', collectTime: '2024-01-15 09:15', collector: '李护士', status: 'collected', receivedAt: '' },
-  { id: 'S20240115003', barcode: 'B20240115003', patientName: '王芳', patientId: 'P003', gender: '女', age: 68, dept: '神经内科', items: '凝血功能、D二聚体', type: '静脉血', collectTime: '2024-01-15 07:45', collector: '张护士', status: 'testing', receivedAt: '08:15' },
-  { id: 'S20240115004', barcode: 'B20240115004', patientName: '赵强', patientId: 'P004', gender: '男', age: 45, dept: '消化内科', items: '肝功能、乙肝五项', type: '静脉血', collectTime: '2024-01-15 08:00', collector: '王护士', status: 'received', receivedAt: '08:45' },
+  { id: 'S20240115003', barcode: 'B20240115003', patientName: '王芳', patientId: 'P003', gender: '女', age: 68, dept: '神经内科', items: '凝血功能、D二聚体', type: '静脉血', collectTime: '2024-01-15 07:45', collector: '张护士', status: 'testing', receivedAt: '2024-01-15 08:15' },
+  { id: 'S20240115004', barcode: 'B20240115004', patientName: '赵强', patientId: 'P004', gender: '男', age: 45, dept: '消化内科', items: '肝功能、乙肝五项', type: '静脉血', collectTime: '2024-01-15 08:00', collector: '王护士', status: 'received', receivedAt: '2024-01-15 08:45' },
   { id: 'S20240115005', barcode: 'B20240115005', patientName: '陈静', patientId: 'P005', gender: '女', age: 28, dept: '妇产科', items: '尿常规、尿HCG', type: '尿液', collectTime: '2024-01-15 09:30', collector: '李护士', status: 'collected', receivedAt: '' },
-  { id: 'S20240115006', barcode: 'B20240115006', patientName: '周军', patientId: 'P006', gender: '男', age: 60, dept: '骨科', items: '血常规、血沉、CRP', type: '静脉血', collectTime: '2024-01-15 07:30', collector: '张护士', status: 'completed', receivedAt: '08:00' },
-  { id: 'S20240115007', barcode: 'B20240115007', patientName: '吴敏', patientId: 'P007', gender: '女', age: 50, dept: '内分泌科', items: '血糖、糖化血红蛋白、胰岛素', type: '静脉血', collectTime: '2024-01-15 07:00', collector: '王护士', status: 'completed', receivedAt: '07:30' },
-  { id: 'S20240115008', barcode: 'B20240115008', patientName: '孙伟', patientId: 'P008', gender: '男', age: 42, dept: '急诊科', items: '急诊生化、心肌酶、血气', type: '动脉血', collectTime: '2024-01-15 10:00', collector: '急诊护士', status: 'urgent', receivedAt: '10:15' },
+  { id: 'S20240115006', barcode: 'B20240115006', patientName: '周军', patientId: 'P006', gender: '男', age: 60, dept: '骨科', items: '血常规、血沉、CRP', type: '静脉血', collectTime: '2024-01-15 07:30', collector: '张护士', status: 'completed', receivedAt: '2024-01-15 08:00' },
+  { id: 'S20240115007', barcode: 'B20240115007', patientName: '吴敏', patientId: 'P007', gender: '女', age: 50, dept: '内分泌科', items: '血糖、糖化血红蛋白、胰岛素', type: '静脉血', collectTime: '2024-01-15 07:00', collector: '王护士', status: 'completed', receivedAt: '2024-01-15 07:30' },
+  { id: 'S20240115008', barcode: 'B20240115008', patientName: '孙伟', patientId: 'P008', gender: '男', age: 42, dept: '急诊科', items: '急诊生化、心肌酶、血气', type: '动脉血', collectTime: '2024-01-15 10:00', collector: '急诊护士', status: 'urgent', receivedAt: '2024-01-15 10:15' },
 ];
 
 export default function SpecimenPage() {
+  const [specimens, setSpecimens] = useState<Specimen[]>(INITIAL_SPECIMENS);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [showRegister, setShowRegister] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
+  const [showViewDialog, setShowViewDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [currentSpecimen, setCurrentSpecimen] = useState<Specimen | null>(null);
+  const [editForm, setEditForm] = useState<Partial<Specimen>>({});
 
-  const filtered = MOCK_SPECIMENS.filter((s) => {
+  const filtered = specimens.filter((s) => {
     const matchKw =
       s.patientName.includes(searchKeyword) ||
       s.barcode.includes(searchKeyword) ||
@@ -76,12 +110,55 @@ export default function SpecimenPage() {
   };
 
   const statusCounts = {
-    all: MOCK_SPECIMENS.length,
-    collected: MOCK_SPECIMENS.filter((s) => s.status === 'collected').length,
-    received: MOCK_SPECIMENS.filter((s) => s.status === 'received').length,
-    testing: MOCK_SPECIMENS.filter((s) => s.status === 'testing').length,
-    completed: MOCK_SPECIMENS.filter((s) => s.status === 'completed').length,
-    urgent: MOCK_SPECIMENS.filter((s) => s.status === 'urgent').length,
+    all: specimens.length,
+    collected: specimens.filter((s) => s.status === 'collected').length,
+    received: specimens.filter((s) => s.status === 'received').length,
+    testing: specimens.filter((s) => s.status === 'testing').length,
+    completed: specimens.filter((s) => s.status === 'completed').length,
+    urgent: specimens.filter((s) => s.status === 'urgent').length,
+  };
+
+  const handleView = (specimen: Specimen) => {
+    setCurrentSpecimen(specimen);
+    setShowViewDialog(true);
+  };
+
+  const handleEdit = (specimen: Specimen) => {
+    setCurrentSpecimen(specimen);
+    setEditForm({ ...specimen });
+    setShowEditDialog(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (!currentSpecimen) return;
+    setSpecimens((prev) =>
+      prev.map((s) => (s.id === currentSpecimen.id ? { ...s, ...editForm } as Specimen : s))
+    );
+    setShowEditDialog(false);
+    toast.success('标本信息已更新');
+  };
+
+  const handleDelete = (specimen: Specimen) => {
+    setCurrentSpecimen(specimen);
+    setShowDeleteDialog(true);
+  };
+
+  const confirmDelete = () => {
+    if (!currentSpecimen) return;
+    setSpecimens((prev) => prev.filter((s) => s.id !== currentSpecimen.id));
+    setShowDeleteDialog(false);
+    toast.success('标本记录已删除');
+  };
+
+  const handleReceive = (specimen: Specimen) => {
+    setSpecimens((prev) =>
+      prev.map((s) =>
+        s.id === specimen.id
+          ? { ...s, status: 'received' as const, receivedAt: new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-') }
+          : s
+      )
+    );
+    toast.success(`标本 ${specimen.barcode} 已签收`);
   };
 
   return (
@@ -208,7 +285,7 @@ export default function SpecimenPage() {
             </TableHeader>
             <TableBody>
               {filtered.map((sample) => (
-                <TableRow key={sample.id} className="hover:bg-slate-50">
+                <TableRow key={sample.id} className="hover:bg-slate-50 bg-white">
                   <TableCell className="font-mono text-sm">
                     <div className="flex items-center gap-1">
                       <QrCode className="w-4 h-4 text-slate-400" />
@@ -234,12 +311,43 @@ export default function SpecimenPage() {
                   <TableCell>{getStatusBadge(sample.status)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
-                      <button className="text-sm text-blue-600 hover:text-blue-700">详情</button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-xs h-7 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                        onClick={() => handleView(sample)}
+                      >
+                        <Eye className="w-3 h-3 mr-1" />
+                        查看
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-xs h-7 px-2 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                        onClick={() => handleEdit(sample)}
+                      >
+                        <Edit className="w-3 h-3 mr-1" />
+                        编辑
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-xs h-7 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+                        onClick={() => handleDelete(sample)}
+                      >
+                        <Trash2 className="w-3 h-3 mr-1" />
+                        删除
+                      </Button>
                       {sample.status === 'collected' && (
-                        <button className="text-sm text-emerald-600 hover:text-emerald-700">签收</button>
-                      )}
-                      {sample.status === 'received' && (
-                        <button className="text-sm text-amber-600 hover:text-amber-700">上机</button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-xs h-7 px-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                          onClick={() => handleReceive(sample)}
+                        >
+                          <PackageCheck className="w-3 h-3 mr-1" />
+                          签收
+                        </Button>
                       )}
                     </div>
                   </TableCell>
@@ -249,6 +357,205 @@ export default function SpecimenPage() {
           </Table>
         </div>
       </Card>
+
+      {/* 查看详情 Dialog */}
+      <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>标本详情</DialogTitle>
+          </DialogHeader>
+          {currentSpecimen && (
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="text-slate-400">条形码：</span>
+                  <span className="font-mono text-slate-800">{currentSpecimen.barcode}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">状态：</span>
+                  {getStatusBadge(currentSpecimen.status)}
+                </div>
+                <div>
+                  <span className="text-slate-400">患者姓名：</span>
+                  <span className="text-slate-800 font-medium">{currentSpecimen.patientName}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">患者ID：</span>
+                  <span className="text-slate-800">{currentSpecimen.patientId}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">性别：</span>
+                  <span className="text-slate-800">{currentSpecimen.gender}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">年龄：</span>
+                  <span className="text-slate-800">{currentSpecimen.age} 岁</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">申请科室：</span>
+                  <span className="text-slate-800">{currentSpecimen.dept}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">标本类型：</span>
+                  <span className="text-slate-800">{currentSpecimen.type}</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-slate-400">检验项目：</span>
+                  <span className="text-slate-800">{currentSpecimen.items}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">采集护士：</span>
+                  <span className="text-slate-800">{currentSpecimen.collector}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">采集时间：</span>
+                  <span className="text-slate-800">{currentSpecimen.collectTime}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">签收时间：</span>
+                  <span className="text-slate-800">{currentSpecimen.receivedAt || '-'}</span>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 编辑 Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>编辑标本信息</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-4 py-2">
+            <div className="space-y-2">
+              <Label>患者姓名</Label>
+              <Input
+                value={editForm.patientName || ''}
+                onChange={(e) => setEditForm({ ...editForm, patientName: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>患者ID</Label>
+              <Input
+                value={editForm.patientId || ''}
+                onChange={(e) => setEditForm({ ...editForm, patientId: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>性别</Label>
+              <Select
+                value={editForm.gender || '男'}
+                onValueChange={(v) => setEditForm({ ...editForm, gender: v })}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="男">男</SelectItem>
+                  <SelectItem value="女">女</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>年龄</Label>
+              <Input
+                type="number"
+                value={editForm.age || ''}
+                onChange={(e) => setEditForm({ ...editForm, age: Number(e.target.value) })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>申请科室</Label>
+              <Select
+                value={editForm.dept || '心内科'}
+                onValueChange={(v) => setEditForm({ ...editForm, dept: v })}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="心内科">心内科</SelectItem>
+                  <SelectItem value="呼吸内科">呼吸内科</SelectItem>
+                  <SelectItem value="神经内科">神经内科</SelectItem>
+                  <SelectItem value="消化内科">消化内科</SelectItem>
+                  <SelectItem value="急诊科">急诊科</SelectItem>
+                  <SelectItem value="骨科">骨科</SelectItem>
+                  <SelectItem value="内分泌科">内分泌科</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>标本类型</Label>
+              <Select
+                value={editForm.type || '静脉血'}
+                onValueChange={(v) => setEditForm({ ...editForm, type: v })}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="静脉血">静脉血</SelectItem>
+                  <SelectItem value="动脉血">动脉血</SelectItem>
+                  <SelectItem value="尿液">尿液</SelectItem>
+                  <SelectItem value="粪便">粪便</SelectItem>
+                  <SelectItem value="痰液">痰液</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2 col-span-2">
+              <Label>检验项目</Label>
+              <Input
+                value={editForm.items || ''}
+                onChange={(e) => setEditForm({ ...editForm, items: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>采集护士</Label>
+              <Input
+                value={editForm.collector || ''}
+                onChange={(e) => setEditForm({ ...editForm, collector: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>采集时间</Label>
+              <Input
+                value={editForm.collectTime || ''}
+                onChange={(e) => setEditForm({ ...editForm, collectTime: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>取消</Button>
+            <Button onClick={handleSaveEdit}>
+              <CheckCircle className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 删除确认 Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>确认删除</DialogTitle>
+            <DialogDescription>
+              确定要删除该标本记录吗？此操作不可撤销。
+            </DialogDescription>
+          </DialogHeader>
+          {currentSpecimen && (
+            <div className="py-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+              <div className="font-medium">{currentSpecimen.patientName} - {currentSpecimen.items}</div>
+              <div className="text-xs mt-1">条形码：{currentSpecimen.barcode}</div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>取消</Button>
+            <Button variant="destructive" onClick={confirmDelete}>
+              <Trash2 className="w-4 h-4 mr-1" />
+              确认删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 手工登记弹窗 */}
       <Dialog open={showRegister} onOpenChange={setShowRegister}>
@@ -319,7 +626,7 @@ export default function SpecimenPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowRegister(false)}>取消</Button>
-            <Button onClick={() => setShowRegister(false)}>
+            <Button onClick={() => { setShowRegister(false); toast.success('标本登记成功'); }}>
               <CheckCircle className="w-4 h-4 mr-1" />
               确认登记
             </Button>
@@ -353,7 +660,7 @@ export default function SpecimenPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowScanner(false)}>关闭</Button>
-            <Button onClick={() => setShowScanner(false)}>
+            <Button onClick={() => { setShowScanner(false); toast.success('标本签收成功'); }}>
               <CheckCircle className="w-4 h-4 mr-1" />
               确认签收
             </Button>

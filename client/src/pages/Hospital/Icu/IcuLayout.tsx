@@ -9,6 +9,12 @@ import {
   Home as HomeIcon,
   Building2,
   Heart,
+  Users,
+  Handshake,
+  Microscope,
+  Wrench,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 
@@ -23,9 +29,15 @@ interface MenuItem {
 const menuItems: MenuItem[] = [
   {
     key: 'dashboard',
-    label: 'ICU概览',
+    label: '工作台',
     icon: <LayoutDashboard size={18} />,
     path: '/hospital/icu/dashboard',
+  },
+  {
+    key: 'patient',
+    label: '患者一览',
+    icon: <Users size={18} />,
+    path: '/hospital/icu/patient-overview',
   },
   {
     key: 'monitor',
@@ -49,7 +61,29 @@ const menuItems: MenuItem[] = [
     key: 'scores',
     label: '评分系统',
     icon: <Heart size={18} />,
-    path: '/hospital/icu/scores',
+    children: [
+      { key: 'apache', label: 'APACHE II', path: '/hospital/icu/scores' },
+      { key: 'sofa', label: 'SOFA评分', path: '/hospital/icu/scores' },
+      { key: 'gcs', label: 'GCS评分', path: '/hospital/icu/scores' },
+    ],
+  },
+  {
+    key: 'handover',
+    label: '交班记录',
+    icon: <Handshake size={18} />,
+    path: '/hospital/icu/handover',
+  },
+  {
+    key: 'infection',
+    label: '感染监控',
+    icon: <Microscope size={18} />,
+    path: '/hospital/icu/infection',
+  },
+  {
+    key: 'equipment',
+    label: '设备管理',
+    icon: <Wrench size={18} />,
+    path: '/hospital/icu/equipment',
   },
 ];
 
@@ -93,7 +127,7 @@ export default function IcuLayout() {
                     <span className="mr-3">{item.icon}</span>
                     <span>{item.label}</span>
                   </span>
-                  <span />
+                  {expanded[item.key] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
               )}
               {item.children && expanded[item.key] && (

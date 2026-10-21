@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
 import {
   FileText,
   User,
@@ -31,10 +32,25 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 
-const MOCK_INPATIENTS = [
+interface InpatientRecord {
+  id: string;
+  name: string;
+  patientId: string;
+  gender: string;
+  age: number;
+  dept: string;
+  ward: string;
+  bedNo: string;
+  admitDate: string;
+  diagnosis: string;
+  status: 'active' | 'pending-review' | 'completed' | 'draft';
+  doctor: string;
+}
+
+const INITIAL_INPATIENTS: InpatientRecord[] = [
   { id: 'IP001', name: '王建国', patientId: 'P001', gender: '男', age: 62, dept: '心内科', ward: '3F-302-01', bedNo: '01', admitDate: '2024-01-10', diagnosis: '冠心病、心绞痛', status: 'active', doctor: '张明华' },
   { id: 'IP002', name: '李秀英', patientId: 'P002', gender: '女', age: 55, dept: '呼吸内科', ward: '2F-205-03', bedNo: '03', admitDate: '2024-01-12', diagnosis: '社区获得性肺炎', status: 'active', doctor: '李婷婷' },
-  { id: 'IP003', name: '张志远', patientId: 'P003', gender: '男', age: 71, dept: '神经内科', ward: '5F-508-02', bedNo: '02', admitDate: '2024-01-08', diagnosis: '脑梗死', status: 'active', doctor: '陈志强' },
+  { id: 'IP003', name: '张志远', patientId: 'P003', gender: '男', age: 71, dept: '神经内科', ward: '5F-508-02', bedNo: '02', admitDate: '2024-01-08', diagnosis: '脑梗死', status: 'draft', doctor: '陈志强' },
   { id: 'IP004', name: '刘芳', patientId: 'P004', gender: '女', age: 48, dept: '消化内科', ward: '4F-401-04', bedNo: '04', admitDate: '2024-01-13', diagnosis: '胃溃疡', status: 'active', doctor: '王建国' },
 ];
 
@@ -202,15 +218,47 @@ export default function InpatientEmrPage() {
   const [selectedId, setSelectedId] = useState('IP001');
   const [activeTab, setActiveTab] = useState('admission');
   const [searchKeyword, setSearchKeyword] = useState('');
+  const [inpatients, setInpatients] = useState<InpatientRecord[]>(INITIAL_INPATIENTS);
 
-  const filteredPatients = MOCK_INPATIENTS.filter(
+  const filteredPatients = inpatients.filter(
     (p) =>
       p.name.includes(searchKeyword) ||
       p.patientId.includes(searchKeyword) ||
       p.diagnosis.includes(searchKeyword)
   );
 
-  const selectedPatient = MOCK_INPATIENTS.find((p) => p.id === selectedId);
+  const selectedPatient = inpatients.find((p) => p.id === selectedId);
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'active':
+        return <Badge variant="default" className="bg-emerald-500 text-xs">住院中</Badge>;
+      case 'pending-review':
+        return <Badge variant="default" className="bg-amber-500 text-xs">待质控</Badge>;
+      case 'completed':
+        return <Badge variant="outline" className="text-xs text-slate-600">已出院</Badge>;
+      case 'draft':
+        return <Badge variant="secondary" className="text-xs">草稿</Badge>;
+      default:
+        return null;
+    }
+  };
+
+  const handleSubmitReview = () => {
+    if (!selectedId) return;
+    setInpatients((prev) =>
+      prev.map((p) =>
+        p.id === selectedId && (p.status === 'draft' || p.status === 'active')
+          ? { ...p, status: 'pending-review' as const }
+          : p
+      )
+    );
+    toast.success('病历已提交审核，状态：待质控');
+  };
+
+  const handleSave = () => {
+    toast.success('病历已保存');
+  };
 
   return (
     <div className="h-[calc(100vh-6rem)] flex gap-4">
@@ -287,7 +335,7 @@ export default function InpatientEmrPage() {
                     </div>
                   </div>
                 </div>
-                <Badge variant="default" className="bg-emerald-500">住院中</Badge>
+                {getStatusBadge(selectedPatient.status)}
               </div>
             </CardHeader>
 
@@ -349,9 +397,18 @@ export default function InpatientEmrPage() {
                       <FileCheck className="w-4 h-4 mr-1" />
                       查看质控
                     </Button>
-                    <Button variant="default" size="sm">
+                    <Button variant="outline" size="sm" onClick={handleSave}>
                       <Save className="w-4 h-4 mr-1" />
-                      编辑修改
+                      保存
+                    </Button>
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={handleSubmitReview}
+                      disabled={selectedPatient?.status === 'pending-review' || selectedPatient?.status === 'completed'}
+                    >
+                      <CheckCircle className="w-4 h-4 mr-1" />
+                      提交审核
                     </Button>
                   </div>
                 </div>

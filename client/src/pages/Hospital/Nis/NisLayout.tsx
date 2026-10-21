@@ -11,6 +11,10 @@ import {
   ChevronRight,
   Building2,
   Activity,
+  Users,
+  Thermometer,
+  BarChart3,
+  ShieldCheck,
 } from 'lucide-react';
 
 interface MenuItem {
@@ -24,9 +28,15 @@ interface MenuItem {
 const menuItems: MenuItem[] = [
   {
     key: 'dashboard',
-    label: '首页',
+    label: '工作台',
     icon: <LayoutDashboard size={18} />,
     path: '/hospital/nis/dashboard',
+  },
+  {
+    key: 'patient',
+    label: '患者管理',
+    icon: <Users size={18} />,
+    path: '/hospital/nis/patient-list',
   },
   {
     key: 'order',
@@ -38,13 +48,35 @@ const menuItems: MenuItem[] = [
     key: 'doc',
     label: '护理文书',
     icon: <FileText size={18} />,
-    path: '/hospital/nis/nursing-doc',
+    children: [
+      { key: 'nursing-doc', label: '护理记录', path: '/hospital/nis/nursing-doc' },
+      { key: 'vital-signs', label: '体温单', path: '/hospital/nis/vital-signs' },
+      { key: 'assessment', label: '评估单', path: '/hospital/nis/nursing-doc' },
+    ],
+  },
+  {
+    key: 'vital',
+    label: '生命体征',
+    icon: <Thermometer size={18} />,
+    path: '/hospital/nis/vital-signs',
   },
   {
     key: 'schedule',
     label: '排班管理',
     icon: <CalendarDays size={18} />,
     path: '/hospital/nis/schedule',
+  },
+  {
+    key: 'performance',
+    label: '绩效统计',
+    icon: <BarChart3 size={18} />,
+    path: '/hospital/nis/performance',
+  },
+  {
+    key: 'quality',
+    label: '质控管理',
+    icon: <ShieldCheck size={18} />,
+    path: '/hospital/nis/quality',
   },
 ];
 

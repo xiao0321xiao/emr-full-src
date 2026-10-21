@@ -99,6 +99,7 @@ const mockPatients: Patient[] = [
 ];
 
 const DEPARTMENT_OPTIONS = [
+  '全科医学科',
   '内科',
   '外科',
   '骨科',
@@ -108,6 +109,10 @@ const DEPARTMENT_OPTIONS = [
   '心血管科',
   '呼吸科',
   '消化科',
+  '精神科（精神心理科）',
+  '临床心理科',
+  '心身医学科',
+  '精神卫生中心',
 ];
 
 const TRANSFER_TYPE_OPTIONS = [
@@ -117,25 +122,60 @@ const TRANSFER_TYPE_OPTIONS = [
   '转专科病房',
 ];
 
-// 辅助检查预设项目
-const DEFAULT_AUX_CHECKS = [
-  { name: '血常规', checked: false, result: '', unit: '×10⁹/L' },
-  { name: '尿常规', checked: false, result: '', unit: '' },
-  { name: '便常规', checked: false, result: '', unit: '' },
-  { name: '肝功能', checked: false, result: '', unit: 'U/L' },
-  { name: '肾功能', checked: false, result: '', unit: 'μmol/L' },
-  { name: '电解质', checked: false, result: '', unit: 'mmol/L' },
-  { name: '血糖', checked: false, result: '', unit: 'mmol/L' },
-  { name: '血脂', checked: false, result: '', unit: 'mmol/L' },
-  { name: '心电图', checked: false, result: '', unit: '' },
-  { name: '胸部X线', checked: false, result: '', unit: '' },
-  { name: '腹部B超', checked: false, result: '', unit: '' },
-  { name: 'CT', checked: false, result: '', unit: '' },
-  { name: 'MRI', checked: false, result: '', unit: '' },
+// 辅助检查预设项目（按科室分类）
+const DEFAULT_AUX_CHECKS: AuxCheckItem[] = [
+  // 检验科
+  { name: '血常规', category: '检验科', checked: false, result: '', unit: '×10⁹/L' },
+  { name: '尿常规', category: '检验科', checked: false, result: '', unit: '' },
+  { name: '便常规', category: '检验科', checked: false, result: '', unit: '' },
+  { name: '肝功能', category: '检验科', checked: false, result: '', unit: 'U/L' },
+  { name: '肾功能', category: '检验科', checked: false, result: '', unit: 'μmol/L' },
+  { name: '电解质', category: '检验科', checked: false, result: '', unit: 'mmol/L' },
+  { name: '血糖', category: '检验科', checked: false, result: '', unit: 'mmol/L' },
+  { name: '血脂', category: '检验科', checked: false, result: '', unit: 'mmol/L' },
+  { name: '心肌酶谱', category: '检验科', checked: false, result: '', unit: 'U/L' },
+  { name: '凝血功能', category: '检验科', checked: false, result: '', unit: 's' },
+  { name: '甲状腺功能（甲功）', category: '检验科', checked: false, result: '', unit: 'mIU/L' },
+  { name: '肿瘤标志物', category: '检验科', checked: false, result: '', unit: 'ng/mL' },
+  { name: '乙肝两对半', category: '检验科', checked: false, result: '', unit: '' },
+  { name: '丙肝抗体', category: '检验科', checked: false, result: '', unit: '' },
+  { name: '梅毒抗体', category: '检验科', checked: false, result: '', unit: '' },
+  { name: 'HIV抗体', category: '检验科', checked: false, result: '', unit: '' },
+  { name: '血沉', category: '检验科', checked: false, result: '', unit: 'mm/h' },
+  { name: 'C反应蛋白(CRP)', category: '检验科', checked: false, result: '', unit: 'mg/L' },
+  { name: '降钙素原(PCT)', category: '检验科', checked: false, result: '', unit: 'ng/mL' },
+  { name: '血淀粉酶', category: '检验科', checked: false, result: '', unit: 'U/L' },
+  { name: '尿淀粉酶', category: '检验科', checked: false, result: '', unit: 'U/L' },
+  // 放射科
+  { name: '胸部X线', category: '放射科', checked: false, result: '', unit: '' },
+  { name: '头颅CT', category: '放射科', checked: false, result: '', unit: '' },
+  { name: '胸部CT', category: '放射科', checked: false, result: '', unit: '' },
+  { name: '腹部CT', category: '放射科', checked: false, result: '', unit: '' },
+  { name: '头颅MRI', category: '放射科', checked: false, result: '', unit: '' },
+  { name: '脊柱MRI', category: '放射科', checked: false, result: '', unit: '' },
+  // 超声科
+  { name: '腹部B超（肝胆胰脾）', category: '超声科', checked: false, result: '', unit: '' },
+  { name: '泌尿系B超', category: '超声科', checked: false, result: '', unit: '' },
+  { name: '心脏彩超（超声心动图）', category: '超声科', checked: false, result: '', unit: '' },
+  { name: '甲状腺B超', category: '超声科', checked: false, result: '', unit: '' },
+  { name: '乳腺B超', category: '超声科', checked: false, result: '', unit: '' },
+  { name: '妇科B超', category: '超声科', checked: false, result: '', unit: '' },
+  { name: '血管彩超', category: '超声科', checked: false, result: '', unit: '' },
+  // 功能科
+  { name: '常规心电图', category: '功能科', checked: false, result: '', unit: '' },
+  { name: '动态心电图(Holter)', category: '功能科', checked: false, result: '', unit: '' },
+  { name: '脑电图', category: '功能科', checked: false, result: '', unit: '' },
+  { name: '肺功能', category: '功能科', checked: false, result: '', unit: 'L' },
+  { name: '肌电图', category: '功能科', checked: false, result: '', unit: '' },
+  { name: '胃镜', category: '功能科', checked: false, result: '', unit: '' },
+  { name: '肠镜', category: '功能科', checked: false, result: '', unit: '' },
 ];
+
+const AUX_CHECK_CATEGORIES = ['检验科', '放射科', '超声科', '功能科'] as const;
 
 interface AuxCheckItem {
   name: string;
+  category: string;
   checked: boolean;
   result: string;
   unit: string;
@@ -280,6 +320,8 @@ interface OutpatientRecord {
 const STORAGE_KEY = 'his_outpatient_records';
 // 住院证本地存储 key，用于门诊与住院科室间的数据流通
 const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
+// 当前出诊科室本地存储 key
+const DEPT_STORAGE_KEY = 'his_current_dept';
 
 // 住院证数据结构：门诊开具后，入院登记页面可读取并办理入院
 interface AdmissionCertificate {
@@ -353,6 +395,32 @@ export default function ClinicWorkstationPage() {
   const { profile } = useDoctorProfile();
   const [patients, setPatients] = useState<Patient[]>(mockPatients);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  // 当前出诊科室（从 localStorage 读取，默认全科医学科）
+  const [currentDept, setCurrentDept] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem(DEPT_STORAGE_KEY);
+      if (saved && DEPARTMENT_OPTIONS.includes(saved)) return saved;
+    } catch {
+      // ignore
+    }
+    return '全科医学科';
+  });
+
+  // 科室切换：保存到 localStorage
+  const handleDeptChange = (dept: string) => {
+    setCurrentDept(dept);
+    try {
+      localStorage.setItem(DEPT_STORAGE_KEY, dept);
+    } catch {
+      // ignore
+    }
+    toast(`已切换至 ${dept}`);
+  };
+
+  // 按当前科室过滤候诊队列
+  const filteredPatients: Patient[] = useMemo(() => {
+    return patients.filter((p) => p.department === currentDept);
+  }, [patients, currentDept]);
   const [admissionOpen, setAdmissionOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [consultOpen, setConsultOpen] = useState(false);
@@ -445,6 +513,7 @@ export default function ClinicWorkstationPage() {
   const [newOrderContent, setNewOrderContent] = useState('');
   const [newOrderUsage, setNewOrderUsage] = useState('');
   const [newOrderFrequency, setNewOrderFrequency] = useState('每日1次(QD)');
+
 
   // 处方药品
   const [drugQuery, setDrugQuery] = useState('');
@@ -732,7 +801,7 @@ export default function ClinicWorkstationPage() {
      setOrderTab('long');
      setNewOrderContent('');
      setNewOrderUsage('');
-     setNewOrderFrequency('每日1次(QD)');
+    setNewOrderFrequency('每日1次(QD)');
     setDrugQuery('');
     setDrugDropdownOpen(false);
     setPrescriptions([]);
@@ -785,7 +854,7 @@ export default function ClinicWorkstationPage() {
     if (!newCheckName.trim()) return;
     setAuxChecks((prev) => [
       ...prev,
-      { name: newCheckName.trim(), checked: true, result: '', unit: '' },
+      { name: newCheckName.trim(), category: '自定义', checked: true, result: '', unit: '' },
     ]);
     setNewCheckName('');
   };
@@ -973,47 +1042,65 @@ export default function ClinicWorkstationPage() {
   return (
     <div className="space-y-4">
       {/* 顶部概览卡片 */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4" data-ai-section-type="card-stat">
-        <StatCard
-          icon={<Users size={20} />}
-          value={totalCount}
-          label="今日接诊总数"
-          iconBg="bg-blue-100"
-          iconColor="text-blue-600"
-        />
-        <StatCard
-          icon={<Clock size={20} />}
-          value={waitingCount}
-          label="待诊患者"
-          iconBg="bg-amber-100"
-          iconColor="text-amber-600"
-        />
-        <StatCard
-          icon={<Stethoscope size={20} />}
-          value={inProgressCount}
-          label="接诊中"
-          iconBg="bg-cyan-100"
-          iconColor="text-cyan-600"
-        />
-        <StatCard
-          icon={<CheckCircle2 size={20} />}
-          value={completedCount}
-          label="已完成"
-          iconBg="bg-emerald-100"
-          iconColor="text-emerald-600"
-        />
+      <div className="flex flex-col md:flex-row md:items-center gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 flex-1" data-ai-section-type="card-stat">
+          <StatCard
+            icon={<Users size={20} />}
+            value={totalCount}
+            label="今日接诊总数"
+            iconBg="bg-blue-100"
+            iconColor="text-blue-600"
+          />
+          <StatCard
+            icon={<Clock size={20} />}
+            value={waitingCount}
+            label="待诊患者"
+            iconBg="bg-amber-100"
+            iconColor="text-amber-600"
+          />
+          <StatCard
+            icon={<Stethoscope size={20} />}
+            value={inProgressCount}
+            label="接诊中"
+            iconBg="bg-cyan-100"
+            iconColor="text-cyan-600"
+          />
+          <StatCard
+            icon={<CheckCircle2 size={20} />}
+            value={completedCount}
+            label="已完成"
+            iconBg="bg-emerald-100"
+            iconColor="text-emerald-600"
+          />
+        </div>
+        <div className="flex items-center gap-2 md:w-64">
+          <Label className="text-sm text-slate-600 whitespace-nowrap">出诊科室：</Label>
+          <Select value={currentDept} onValueChange={handleDeptChange}>
+            <SelectTrigger className="h-9">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {DEPARTMENT_OPTIONS.map((d) => (
+                <SelectItem key={d} value={d}>{d}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* 主体：左侧候诊队列 + 右侧操作区 */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {/* 左侧候诊队列 */}
         <Card className="lg:col-span-2 overflow-hidden">
-          <CardHeader className="pb-2 border-b border-slate-100">
-            <CardTitle className="text-base flex items-center gap-2">
-              <Users size={18} className="text-blue-600" />
-              今日候诊队列
-            </CardTitle>
-          </CardHeader>
+           <CardHeader className="pb-2 border-b border-slate-100">
+             <CardTitle className="text-base flex items-center gap-2">
+               <Users size={18} className="text-blue-600" />
+               今日候诊队列
+               <Badge variant="secondary" className="ml-auto bg-blue-50 text-blue-600 text-xs">
+                 {currentDept}
+               </Badge>
+             </CardTitle>
+           </CardHeader>
           <CardContent className="p-0">
             <div className="max-h-[calc(100vh-280px)] overflow-auto">
               <Table>
@@ -1027,30 +1114,38 @@ export default function ClinicWorkstationPage() {
                     <TableHead className="w-20">状态</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
-                  {patients.map((patient, idx) => (
-                    <TableRow
-                      key={patient.id}
-                      className={`cursor-pointer transition-colors ${
-                        selectedPatient?.id === patient.id
-                          ? 'bg-blue-50 hover:bg-blue-50'
-                          : 'hover:bg-slate-50'
-                      }`}
-                      onClick={() => setSelectedPatient(patient)}
-                    >
-                      <TableCell className="text-slate-500">{idx + 1}</TableCell>
-                      <TableCell className="font-medium text-slate-800">
-                        {patient.name}
-                      </TableCell>
-                      <TableCell className="text-slate-600">{patient.gender}</TableCell>
-                      <TableCell className="text-slate-600">{patient.age}</TableCell>
-                      <TableCell className="text-slate-600">{patient.department}</TableCell>
-                      <TableCell>
-                        <StatusBadge status={patient.status} />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
+                 <TableBody>
+                   {filteredPatients.length === 0 ? (
+                     <TableRow>
+                       <TableCell colSpan={6} className="text-center text-slate-400 py-12 text-sm">
+                         暂无候诊患者
+                       </TableCell>
+                     </TableRow>
+                   ) : (
+                     filteredPatients.map((patient, idx) => (
+                       <TableRow
+                         key={patient.id}
+                         className={`cursor-pointer transition-colors ${
+                           selectedPatient?.id === patient.id
+                             ? 'bg-blue-50 hover:bg-blue-50'
+                             : 'hover:bg-slate-50'
+                         }`}
+                         onClick={() => setSelectedPatient(patient)}
+                       >
+                         <TableCell className="text-slate-500">{idx + 1}</TableCell>
+                         <TableCell className="font-medium text-slate-800">
+                           {patient.name}
+                         </TableCell>
+                         <TableCell className="text-slate-600">{patient.gender}</TableCell>
+                         <TableCell className="text-slate-600">{patient.age}</TableCell>
+                         <TableCell className="text-slate-600">{patient.department}</TableCell>
+                         <TableCell>
+                           <StatusBadge status={patient.status} />
+                         </TableCell>
+                       </TableRow>
+                     ))
+                   )}
+                 </TableBody>
               </Table>
             </div>
           </CardContent>
@@ -1292,10 +1387,10 @@ export default function ClinicWorkstationPage() {
                   <span className="text-slate-500">年龄：</span>
                   <span className="font-medium text-slate-800">{selectedPatient?.age} 岁</span>
                 </div>
-                <div>
-                  <span className="text-slate-500">科室：</span>
-                  <span className="font-medium text-slate-800">{selectedPatient?.department}</span>
-                </div>
+                 <div>
+                   <span className="text-slate-500">科室：</span>
+                   <span className="font-medium text-slate-800">{currentDept}</span>
+                 </div>
                 <div>
                   <span className="text-slate-500">就诊号：</span>
                   <span className="font-medium text-slate-800">{selectedPatient?.visitNo}</span>
@@ -1496,81 +1591,153 @@ export default function ClinicWorkstationPage() {
               </div>
             </div>
 
-            {/* ===== 7. 辅助检查 ===== */}
-            <div>
-              <SectionTitle icon={<FileText size={14} />} title="辅助检查" />
-              <div className="mt-3 space-y-2">
-                {auxChecks.map((check, index) => (
-                  <div
-                    key={check.name + index}
-                    className="flex items-center gap-2 bg-slate-50 p-2 rounded-md"
-                  >
-                    <Checkbox
-                      checked={check.checked}
-                      onCheckedChange={() => toggleAuxCheck(index)}
-                      id={`check-${index}`}
-                    />
-                    <Label
-                      htmlFor={`check-${index}`}
-                      className="text-sm text-slate-700 w-24 flex-shrink-0 cursor-pointer"
-                    >
-                      {check.name}
-                    </Label>
-                    <Input
-                      value={check.result}
-                      onChange={(e) => updateAuxResult(index, e.target.value)}
-                      placeholder="结果"
-                      className="flex-1 h-8 text-sm"
-                      disabled={!check.checked}
-                    />
-                    <Input
-                      value={check.unit}
-                      onChange={(e) => updateAuxUnit(index, e.target.value)}
-                      placeholder="单位"
-                      className="w-24 h-8 text-sm"
-                      disabled={!check.checked}
-                    />
-                    {index >= DEFAULT_AUX_CHECKS.length && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-slate-400 hover:text-red-500"
-                        onClick={() => removeAuxCheck(index)}
-                        aria-label="删除检查项"
-                      >
-                        <Trash2 size={14} />
-                      </Button>
-                    )}
-                  </div>
-                ))}
-                {/* 自定义添加 */}
-                <div className="flex items-center gap-2 pt-2">
-                  <Input
-                    value={newCheckName}
-                    onChange={(e) => setNewCheckName(e.target.value)}
-                    placeholder="自定义检查项目名称"
-                    className="flex-1 h-8 text-sm"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addCustomCheck();
-                      }
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={addCustomCheck}
-                    className="h-8"
-                  >
-                    <Plus size={14} className="mr-1" />
-                    添加
-                  </Button>
-                </div>
-              </div>
-            </div>
+             {/* ===== 7. 辅助检查 ===== */}
+             <div>
+               <SectionTitle icon={<FileText size={14} />} title="辅助检查" />
+               <div className="mt-3 space-y-4">
+                 {AUX_CHECK_CATEGORIES.map((cat) => {
+                   const catItems = auxChecks.filter((c) => c.category === cat);
+                   if (catItems.length === 0) return null;
+                   return (
+                     <div key={cat}>
+                       <div className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-2">
+                         <span className="w-1 h-4 bg-blue-500 rounded-full" />
+                         {cat}
+                         <span className="text-xs text-slate-400 font-normal">
+                           ({catItems.filter((c) => c.checked).length}/{catItems.length} 已选)
+                         </span>
+                       </div>
+                       <div className="space-y-1.5">
+                         {catItems.map((check) => {
+                           const index = auxChecks.findIndex(
+                             (c) => c.name === check.name && c.category === check.category
+                           );
+                           return (
+                             <div
+                               key={check.name + check.category}
+                               className="flex items-center gap-2 bg-slate-50 p-2 rounded-md"
+                             >
+                               <Checkbox
+                                 checked={check.checked}
+                                 onCheckedChange={() => toggleAuxCheck(index)}
+                                 id={`check-${index}`}
+                               />
+                               <Label
+                                 htmlFor={`check-${index}`}
+                                 className="text-sm text-slate-700 w-40 flex-shrink-0 cursor-pointer"
+                               >
+                                 {check.name}
+                               </Label>
+                               <Input
+                                 value={check.result}
+                                 onChange={(e) => updateAuxResult(index, e.target.value)}
+                                 placeholder="结果"
+                                 className="flex-1 h-8 text-sm"
+                                 disabled={!check.checked}
+                               />
+                               <Input
+                                 value={check.unit}
+                                 onChange={(e) => updateAuxUnit(index, e.target.value)}
+                                 placeholder="单位"
+                                 className="w-24 h-8 text-sm"
+                                 disabled={!check.checked}
+                               />
+                             </div>
+                           );
+                         })}
+                       </div>
+                     </div>
+                   );
+                 })}
+
+                 {/* 自定义检查项目 */}
+                 {auxChecks.filter((c) => c.category === '自定义').length > 0 && (
+                   <div>
+                     <div className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-2">
+                       <span className="w-1 h-4 bg-amber-500 rounded-full" />
+                       自定义项目
+                     </div>
+                     <div className="space-y-1.5">
+                       {auxChecks
+                         .filter((c) => c.category === '自定义')
+                         .map((check) => {
+                           const index = auxChecks.findIndex(
+                             (c) => c.name === check.name && c.category === '自定义'
+                           );
+                           return (
+                             <div
+                               key={check.name + check.category}
+                               className="flex items-center gap-2 bg-amber-50/50 p-2 rounded-md border border-amber-100"
+                             >
+                               <Checkbox
+                                 checked={check.checked}
+                                 onCheckedChange={() => toggleAuxCheck(index)}
+                                 id={`check-custom-${index}`}
+                               />
+                               <Label
+                                 htmlFor={`check-custom-${index}`}
+                                 className="text-sm text-slate-700 w-40 flex-shrink-0 cursor-pointer"
+                               >
+                                 {check.name}
+                               </Label>
+                               <Input
+                                 value={check.result}
+                                 onChange={(e) => updateAuxResult(index, e.target.value)}
+                                 placeholder="结果"
+                                 className="flex-1 h-8 text-sm"
+                                 disabled={!check.checked}
+                               />
+                               <Input
+                                 value={check.unit}
+                                 onChange={(e) => updateAuxUnit(index, e.target.value)}
+                                 placeholder="单位"
+                                 className="w-24 h-8 text-sm"
+                                 disabled={!check.checked}
+                               />
+                               <Button
+                                 type="button"
+                                 variant="ghost"
+                                 size="icon"
+                                 className="h-8 w-8 text-slate-400 hover:text-red-500"
+                                 onClick={() => removeAuxCheck(index)}
+                                 aria-label="删除检查项"
+                               >
+                                 <Trash2 size={14} />
+                               </Button>
+                             </div>
+                           );
+                         })}
+                     </div>
+                   </div>
+                 )}
+
+                 {/* 自定义添加 */}
+                 <div className="flex items-center gap-2 pt-2">
+                   <Input
+                     value={newCheckName}
+                     onChange={(e) => setNewCheckName(e.target.value)}
+                     placeholder="自定义检查项目名称"
+                     className="flex-1 h-8 text-sm"
+                     onKeyDown={(e) => {
+                       if (e.key === 'Enter') {
+                         e.preventDefault();
+                         addCustomCheck();
+                       }
+                     }}
+                   />
+                   <Button
+                     type="button"
+                     variant="outline"
+                     size="sm"
+                     onClick={addCustomCheck}
+                     className="h-8"
+                   >
+                     <Plus size={14} className="mr-1" />
+                     添加
+                   </Button>
+                 </div>
+               </div>
+             </div>
 
             {/* ===== 8. 诊断（ICD搜索 + 自动编号） ===== */}
             <div>
@@ -2021,12 +2188,12 @@ export default function ClinicWorkstationPage() {
                   <div className="border border-slate-200 rounded-md overflow-hidden">
                     <div className="bg-slate-50 px-3 py-2 text-xs text-slate-600 font-medium grid grid-cols-12 gap-2">
                       <div className="col-span-3">药品名称</div>
-                      <div className="col-span-1">用法</div>
+                      <div className="col-span-2">用法</div>
                       <div className="col-span-1">用量</div>
                       <div className="col-span-2">频次</div>
                       <div className="col-span-1">天数</div>
                       <div className="col-span-1">数量</div>
-                      <div className="col-span-2">小计</div>
+                      <div className="col-span-1">小计</div>
                       <div className="col-span-1">操作</div>
                     </div>
                     <div className="divide-y divide-slate-100">

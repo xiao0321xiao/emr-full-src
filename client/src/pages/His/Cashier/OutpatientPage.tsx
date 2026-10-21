@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { FEE_ITEMS, FEE_CATEGORIES, type FeeItem } from '@client/src/data/fee-items';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 interface PatientOption {
   id: string;
@@ -631,7 +632,8 @@ export default function OutpatientPage() {
                   <TableHead className="font-medium text-[#1e3a8a]">项目</TableHead>
                   <TableHead className="font-medium text-[#1e3a8a] text-right">金额</TableHead>
                   <TableHead className="font-medium text-[#1e3a8a]">支付方式</TableHead>
-                  <TableHead className="font-medium text-[#1e3a8a]">收费员</TableHead>
+                   <TableHead className="font-medium text-[#1e3a8a]">收费员</TableHead>
+                   <TableHead className="font-medium text-[#1e3a8a] text-center w-28">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -652,7 +654,30 @@ export default function OutpatientPage() {
                       ¥{record.amount.toFixed(2)}
                     </TableCell>
                     <TableCell>{getPaymentLabel(record.paymentMethod)}</TableCell>
-                    <TableCell>{record.cashierName || '-'}</TableCell>
+                     <TableCell>{record.cashierName || '-'}</TableCell>
+                     <TableCell className="text-center">
+                       <div className="flex items-center justify-center gap-2">
+                         <button
+                           type="button"
+                           className="text-blue-600 hover:text-blue-700 text-xs font-medium"
+                           onClick={() => toast('查看详情功能待实现')}
+                         >
+                           查看
+                         </button>
+                         <button
+                           type="button"
+                           className="text-red-600 hover:text-red-700 text-xs font-medium"
+                           onClick={async () => {
+                             if (await showConfirm(`确定要作废这笔收费记录吗？此操作不可撤销。`)) {
+                               setRecords((prev) => prev.filter((r) => r.id !== record.id));
+                               toast('已作废');
+                             }
+                           }}
+                         >
+                           作废
+                         </button>
+                       </div>
+                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

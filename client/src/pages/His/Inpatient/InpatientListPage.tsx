@@ -25,13 +25,18 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { Badge } from '@client/src/components/ui/badge';
+import { Checkbox } from '@client/src/components/ui/checkbox';
 import * as api from '@client/src/api';
 import type { HisInpatient, HisDepartment } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
+import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
+
+const LOCAL_STORAGE_KEY = 'his_local_inpatients';
 
 export default function InpatientListPage() {
   const navigate = useNavigate();
@@ -49,6 +54,12 @@ export default function InpatientListPage() {
 
   // 选中行状态
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  // 删除确认弹窗
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState('');
+  const [deletingName, setDeletingName] = useState('');
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
 
   // 添加患者弹窗
   const [addDialogOpen, setAddDialogOpen] = useState(false);
@@ -71,7 +82,7 @@ export default function InpatientListPage() {
         status: status || undefined,
       });
       setInpatients(result.items);
-      setTotal(result.total + localPatients.length);
+       setTotal(result.total);
     } catch (e: unknown) {
       logger.error('加载住院患者失败', e);
       toast.error('加载失败，请重试');
@@ -80,19 +91,47 @@ export default function InpatientListPage() {
     }
   };
 
+  // 从 localStorage 加载本地患者
+  const loadLocalFromStorage = () => {
+    try {
+      const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (raw) {
+        const parsed: HisInpatient[] = JSON.parse(raw);
+        setLocalPatients(parsed);
+      }
+    } catch (e: unknown) {
+      logger.error('读取本地患者数据失败', e);
+    }
+  };
+
+  // 保存本地患者到 localStorage
+  const saveLocalToStorage = (patients: HisInpatient[]) => {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(patients));
+    } catch (e: unknown) {
+      logger.error('保存本地患者数据失败', e);
+    }
+  };
+
   // 合并服务端数据与本地新增数据
   const displayPatients: HisInpatient[] = [...localPatients, ...inpatients];
 
+  // 总数：服务端总数 + 本地患者数
+  const totalCount = total + localPatients.length;
+
+  // 初始化：加载本地患者 + 科室
   useEffect(() => {
+    loadLocalFromStorage();
     const loadDepts = async () => {
       try {
         const depts = await api.his.listDepartments('clinical');
-        setDepartments(depts);
+        setDepartments(mergeWithExtraDepts(depts));
       } catch (e: unknown) {
         logger.error('加载科室失败', e);
       }
     };
     loadDepts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -160,8 +199,9 @@ export default function InpatientListPage() {
       status: 'admitted',
       daysHospitalized: 0,
     };
-    setLocalPatients((prev) => [newPatient, ...prev]);
-    setTotal((prev) => prev + 1);
+    const updated = [newPatient, ...localPatients];
+    setLocalPatients(updated);
+    saveLocalToStorage(updated);
     toast(`已添加患者：${newName.trim()}`);
     // 重置表单
     setNewName('');
@@ -174,31 +214,49 @@ export default function InpatientListPage() {
     setAddDialogOpen(false);
   };
 
-  // 删除单个患者
-  const handleDeletePatient = (id: string, name: string) => {
-    if (id.startsWith('local-')) {
-      setLocalPatients((prev) => prev.filter((p) => p.id !== id));
-      setTotal((prev) => Math.max(0, prev - 1));
+  // 打开删除确认
+  const handleDeleteClick = (id: string, name: string) => {
+    setDeletingId(id);
+    setDeletingName(name);
+    setDeleteDialogOpen(true);
+  };
+
+  // 确认删除单个患者
+  const handleDeleteConfirm = () => {
+    if (deletingId.startsWith('local-')) {
+       const updated = localPatients.filter((p) => p.id !== deletingId);
+       setLocalPatients(updated);
+       saveLocalToStorage(updated);
     }
     // 从选中集合移除
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      next.delete(id);
+      next.delete(deletingId);
       return next;
     });
-    toast(`已删除患者：${name}`);
+    toast(`已删除患者：${deletingName}`);
+    setDeleteDialogOpen(false);
+    setDeletingId('');
+    setDeletingName('');
   };
 
-  // 批量删除选中患者
-  const handleBatchDelete = () => {
+  // 打开批量删除确认
+  const handleBatchDeleteClick = () => {
     if (selectedIds.size === 0) return;
+    setBatchDeleteOpen(true);
+  };
+
+  // 确认批量删除选中患者
+  const handleBatchDeleteConfirm = () => {
     const idsToDelete = Array.from(selectedIds);
     const localToDelete = idsToDelete.filter((id) => id.startsWith('local-'));
     if (localToDelete.length > 0) {
-      setLocalPatients((prev) => prev.filter((p) => !selectedIds.has(p.id)));
-      setTotal((prev) => Math.max(0, prev - localToDelete.length));
+       const updated = localPatients.filter((p) => !selectedIds.has(p.id));
+       setLocalPatients(updated);
+       saveLocalToStorage(updated);
     }
     setSelectedIds(new Set());
+    setBatchDeleteOpen(false);
     toast(`已删除 ${idsToDelete.length} 名患者`);
   };
 
@@ -212,18 +270,18 @@ export default function InpatientListPage() {
     return <Badge className={info.className}>{info.label}</Badge>;
   };
 
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">在院患者</h1>
-          <p className="text-sm text-slate-500 mt-1">查看所有住院患者信息，共 {total} 人</p>
+           <p className="text-sm text-slate-500 mt-1">查看所有住院患者信息，共 {totalCount} 人</p>
         </div>
         <div className="flex gap-2">
           {selectedIds.size > 0 && (
-            <Button variant="destructive" onClick={handleBatchDelete}>
+            <Button variant="destructive" onClick={handleBatchDeleteClick}>
               <Trash2 className="w-4 h-4 mr-2" />
               批量删除 ({selectedIds.size})
             </Button>
@@ -301,7 +359,7 @@ export default function InpatientListPage() {
               <BedDouble className="w-4 h-4 text-blue-600" />
               患者列表
             </CardTitle>
-            <Badge className="bg-blue-50 text-blue-600">共 {total} 条</Badge>
+             <Badge className="bg-blue-50 text-blue-600">共 {totalCount} 条</Badge>
           </div>
         </CardHeader>
         <CardContent className="pt-0">
@@ -317,15 +375,13 @@ export default function InpatientListPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600">
-                    <th className="w-12 py-3 px-3">
-                      <input
-                        type="checkbox"
-                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                        checked={displayPatients.length > 0 && selectedIds.size === displayPatients.length}
-                        onChange={toggleSelectAll}
-                        aria-label="全选患者"
-                      />
-                    </th>
+                      <th className="w-12 py-3 px-3">
+                        <Checkbox
+                          checked={displayPatients.length > 0 && selectedIds.size === displayPatients.length}
+                          onCheckedChange={toggleSelectAll}
+                          aria-label="全选患者"
+                        />
+                      </th>
                     <th className="text-left py-3 px-3 font-medium">住院号</th>
                     <th className="text-left py-3 px-3 font-medium">姓名</th>
                     <th className="text-left py-3 px-3 font-medium">性别</th>
@@ -342,22 +398,20 @@ export default function InpatientListPage() {
                   {displayPatients.map((ip) => (
                     <tr
                       key={ip.id}
-                      className={`border-b border-slate-100 transition-colors cursor-pointer ${
-                        selectedIds.has(ip.id)
-                          ? 'bg-blue-50 hover:bg-blue-100'
-                          : 'hover:bg-slate-50'
-                      }`}
+                       className={`border-b border-slate-100 transition-colors cursor-pointer ${
+                         selectedIds.has(ip.id)
+                           ? 'bg-blue-50 hover:bg-blue-100'
+                           : 'bg-white hover:bg-slate-50'
+                       }`}
                       onClick={() => toggleSelect(ip.id)}
                     >
-                      <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                          checked={selectedIds.has(ip.id)}
-                          onChange={() => toggleSelect(ip.id)}
-                          aria-label={`选择患者 ${ip.patientName}`}
-                        />
-                      </td>
+                        <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            checked={selectedIds.has(ip.id)}
+                            onCheckedChange={() => toggleSelect(ip.id)}
+                            aria-label={`选择患者 ${ip.patientName}`}
+                          />
+                        </td>
                       <td className="py-3 px-3 font-mono text-blue-600">{ip.inpatientNo}</td>
                       <td className="py-3 px-3 font-medium text-slate-800">{ip.patientName}</td>
                       <td className="py-3 px-3 text-slate-600">
@@ -384,17 +438,17 @@ export default function InpatientListPage() {
                             <Eye className="w-3 h-3 mr-1" />
                             查看
                           </Button>
-                          {ip.id.startsWith('local-') && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="text-red-500 hover:text-red-600 hover:bg-red-50"
-                              onClick={() => handleDeletePatient(ip.id, ip.patientName)}
-                              aria-label={`删除患者 ${ip.patientName}`}
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </Button>
-                          )}
+                           {ip.id.startsWith('local-') && (
+                             <Button
+                               size="sm"
+                               variant="ghost"
+                               className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                               onClick={() => handleDeleteClick(ip.id, ip.patientName)}
+                               aria-label={`删除患者 ${ip.patientName}`}
+                             >
+                               <Trash2 className="w-3 h-3" />
+                             </Button>
+                           )}
                         </div>
                       </td>
                     </tr>
@@ -404,11 +458,11 @@ export default function InpatientListPage() {
             </div>
           )}
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-100">
-              <p className="text-sm text-slate-500">
-                第 {page} / {totalPages} 页，共 {total} 条
-              </p>
+           {totalPages > 1 && (
+             <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-100">
+               <p className="text-sm text-slate-500">
+                 第 {page} / {totalPages} 页，共 {totalCount} 条
+               </p>
               <div className="flex gap-2">
                 <Button
                   variant="outline"
@@ -431,6 +485,47 @@ export default function InpatientListPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* 删除确认对话框 */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>确认删除</DialogTitle>
+            <DialogDescription>
+              确定要删除患者 "{deletingName}" 吗？此操作不可撤销。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
+              取消
+            </Button>
+            <Button variant="destructive" onClick={handleDeleteConfirm}>
+              确认删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 批量删除确认对话框 */}
+      <Dialog open={batchDeleteOpen} onOpenChange={setBatchDeleteOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>确认批量删除</DialogTitle>
+            <DialogDescription>
+              确定要删除选中的 {selectedIds.size} 名患者吗？此操作不可撤销。
+              （仅本地新增的患者会被删除，服务端患者不受影响）
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBatchDeleteOpen(false)}>
+              取消
+            </Button>
+            <Button variant="destructive" onClick={handleBatchDeleteConfirm}>
+              确认删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 添加患者对话框 */}
       <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
@@ -486,12 +581,18 @@ export default function InpatientListPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="new-patient-dept">科室</Label>
-                <Input
-                  id="new-patient-dept"
-                  value={newDepartment}
-                  onChange={(e) => setNewDepartment(e.target.value)}
-                  placeholder="如：内科"
-                />
+                <Select value={newDepartment} onValueChange={setNewDepartment}>
+                  <SelectTrigger id="new-patient-dept">
+                    <SelectValue placeholder="请选择科室" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {departments.map((d) => (
+                      <SelectItem key={d.id} value={d.name}>
+                        {d.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="new-patient-bed">床号</Label>

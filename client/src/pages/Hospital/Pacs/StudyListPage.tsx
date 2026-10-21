@@ -7,8 +7,12 @@ import {
   Calendar,
   Eye,
   Download,
-  ChevronDown,
+  FileText,
+  Edit,
+  Trash2,
+  Image as ImageIconSolid,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -28,8 +32,34 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@client/src/components/ui/dialog';
+import { Label } from '@client/src/components/ui/label';
 
-const MOCK_STUDIES = [
+interface Study {
+  id: string;
+  accessionNo: string;
+  patientName: string;
+  patientId: string;
+  gender: string;
+  age: number;
+  modality: string;
+  bodyPart: string;
+  studyType: string;
+  examDate: string;
+  status: 'pending' | 'reported' | 'urgent';
+  dept: string;
+  images: number;
+  doctor: string;
+}
+
+const INITIAL_STUDIES: Study[] = [
   { id: 'PACS001', accessionNo: 'ACC20240115001', patientName: '李大明', patientId: 'P001', gender: '男', age: 58, modality: 'CT', bodyPart: '胸部', studyType: 'CT平扫', examDate: '2024-01-15 14:20', status: 'pending', dept: '呼吸内科', images: 128, doctor: '王影像' },
   { id: 'PACS002', accessionNo: 'ACC20240115002', patientName: '王晓红', patientId: 'P002', gender: '女', age: 45, modality: 'MRI', bodyPart: '头颅', studyType: 'MRI增强', examDate: '2024-01-15 14:00', status: 'urgent', dept: '神经内科', images: 256, doctor: '李主任' },
   { id: 'PACS003', accessionNo: 'ACC20240115003', patientName: '张建国', patientId: 'P003', gender: '男', age: 67, modality: 'CT', bodyPart: '腹部', studyType: 'CT增强', examDate: '2024-01-15 13:45', status: 'pending', dept: '消化内科', images: 192, doctor: '王影像' },
@@ -43,12 +73,17 @@ const MOCK_STUDIES = [
 ];
 
 export default function StudyListPage() {
+  const [studies, setStudies] = useState<Study[]>(INITIAL_STUDIES);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [modalityFilter, setModalityFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [dateRange, setDateRange] = useState('today');
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [currentStudy, setCurrentStudy] = useState<Study | null>(null);
+  const [editForm, setEditForm] = useState<Partial<Study>>({});
 
-  const filtered = MOCK_STUDIES.filter((s) => {
+  const filtered = studies.filter((s) => {
     const matchKw = s.patientName.includes(searchKeyword) || s.accessionNo.includes(searchKeyword);
     const matchModality = modalityFilter === 'all' || s.modality === modalityFilter;
     const matchStatus = statusFilter === 'all' || s.status === statusFilter;
@@ -82,6 +117,45 @@ export default function StudyListPage() {
       default:
         return null;
     }
+  };
+
+  const handleViewReport = (study: Study) => {
+    if (study.status === 'reported') {
+      toast.info(`正在打开 ${study.patientName} 的报告`);
+    } else {
+      toast.info('该检查尚未出报告');
+    }
+  };
+
+  const handleViewImage = (study: Study) => {
+    toast.info(`正在打开影像阅片：${study.accessionNo}`);
+  };
+
+  const handleEdit = (study: Study) => {
+    setCurrentStudy(study);
+    setEditForm({ ...study });
+    setShowEditDialog(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (!currentStudy) return;
+    setStudies((prev) =>
+      prev.map((s) => (s.id === currentStudy.id ? { ...s, ...editForm } as Study : s))
+    );
+    setShowEditDialog(false);
+    toast.success('检查记录已更新');
+  };
+
+  const handleDelete = (study: Study) => {
+    setCurrentStudy(study);
+    setShowDeleteDialog(true);
+  };
+
+  const confirmDelete = () => {
+    if (!currentStudy) return;
+    setStudies((prev) => prev.filter((s) => s.id !== currentStudy.id));
+    setShowDeleteDialog(false);
+    toast.success('检查记录已删除');
   };
 
   return (
@@ -197,7 +271,7 @@ export default function StudyListPage() {
             </TableHeader>
             <TableBody>
               {filtered.map((study) => (
-                <TableRow key={study.id} className="hover:bg-slate-50">
+                <TableRow key={study.id} className="hover:bg-slate-50 bg-white">
                   <TableCell className="font-mono text-sm text-slate-600">{study.accessionNo}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
@@ -221,12 +295,41 @@ export default function StudyListPage() {
                   <TableCell>{getStatusBadge(study.status)}</TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
-                      <Button size="sm" variant="ghost" className="text-xs h-7 px-2">
-                        <Eye className="w-3 h-3 mr-1" />
-                        阅片
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-xs h-7 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                        onClick={() => handleViewReport(study)}
+                      >
+                        <FileText className="w-3 h-3 mr-1" />
+                        查看报告
                       </Button>
-                      <Button size="sm" variant="ghost" className="text-xs h-7 px-2">
-                        详情
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-xs h-7 px-2 text-purple-600 hover:text-purple-700 hover:bg-purple-50"
+                        onClick={() => handleViewImage(study)}
+                      >
+                        <ImageIconSolid className="w-3 h-3 mr-1" />
+                        查看影像
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-xs h-7 px-2 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                        onClick={() => handleEdit(study)}
+                      >
+                        <Edit className="w-3 h-3 mr-1" />
+                        编辑
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-xs h-7 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+                        onClick={() => handleDelete(study)}
+                      >
+                        <Trash2 className="w-3 h-3 mr-1" />
+                        删除
                       </Button>
                     </div>
                   </TableCell>
@@ -236,6 +339,125 @@ export default function StudyListPage() {
           </Table>
         </div>
       </Card>
+
+      {/* 编辑 Dialog */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>编辑检查记录</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-4 py-2">
+            <div className="space-y-2">
+              <Label>患者姓名</Label>
+              <Input
+                value={editForm.patientName || ''}
+                onChange={(e) => setEditForm({ ...editForm, patientName: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>患者ID</Label>
+              <Input
+                value={editForm.patientId || ''}
+                onChange={(e) => setEditForm({ ...editForm, patientId: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>性别</Label>
+              <Select
+                value={editForm.gender || '男'}
+                onValueChange={(v) => setEditForm({ ...editForm, gender: v })}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="男">男</SelectItem>
+                  <SelectItem value="女">女</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>年龄</Label>
+              <Input
+                type="number"
+                value={editForm.age || ''}
+                onChange={(e) => setEditForm({ ...editForm, age: Number(e.target.value) })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>检查类型</Label>
+              <Select
+                value={editForm.modality || 'CT'}
+                onValueChange={(v) => setEditForm({ ...editForm, modality: v })}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CT">CT</SelectItem>
+                  <SelectItem value="MRI">MRI</SelectItem>
+                  <SelectItem value="DR">DR/X光</SelectItem>
+                  <SelectItem value="US">超声</SelectItem>
+                  <SelectItem value="MG">钼靶</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>检查部位</Label>
+              <Input
+                value={editForm.bodyPart || ''}
+                onChange={(e) => setEditForm({ ...editForm, bodyPart: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2 col-span-2">
+              <Label>检查项目</Label>
+              <Input
+                value={editForm.studyType || ''}
+                onChange={(e) => setEditForm({ ...editForm, studyType: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>申请科室</Label>
+              <Input
+                value={editForm.dept || ''}
+                onChange={(e) => setEditForm({ ...editForm, dept: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>检查时间</Label>
+              <Input
+                value={editForm.examDate || ''}
+                onChange={(e) => setEditForm({ ...editForm, examDate: e.target.value })}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>取消</Button>
+            <Button onClick={handleSaveEdit}>保存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 删除确认 Dialog */}
+      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>确认删除</DialogTitle>
+            <DialogDescription>
+              确定要删除该检查记录吗？相关影像数据也将被移除，此操作不可撤销。
+            </DialogDescription>
+          </DialogHeader>
+          {currentStudy && (
+            <div className="py-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+              <div className="font-medium">{currentStudy.patientName} - {currentStudy.studyType}</div>
+              <div className="text-xs mt-1">检查号：{currentStudy.accessionNo}</div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDeleteDialog(false)}>取消</Button>
+            <Button variant="destructive" onClick={confirmDelete}>
+              <Trash2 className="w-4 h-4 mr-1" />
+              确认删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

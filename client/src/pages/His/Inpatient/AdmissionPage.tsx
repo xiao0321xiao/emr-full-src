@@ -20,6 +20,23 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
+import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@client/src/components/ui/select';
+import { Input } from '@client/src/components/ui/input';
+
+const ADMISSION_SOURCE_OPTIONS = [
+  '门诊',
+  '急诊',
+  '转院',
+  '其他医疗机构转入',
+  '其他',
+] as const;
 
 // 住院证本地存储 key，与门诊工作站共享，实现数据流通
 const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
@@ -66,6 +83,7 @@ export default function AdmissionPage() {
   const [admissionReason, setAdmissionReason] = useState('');
   const [attendingDoctor, setAttendingDoctor] = useState(profile.name);
   const [nursingGrade, setNursingGrade] = useState('二级');
+  const [admissionSource, setAdmissionSource] = useState('门诊');
   const [deposit, setDeposit] = useState<string>('');
 
   const [loading, setLoading] = useState(true);
@@ -110,8 +128,8 @@ export default function AdmissionPage() {
           api.his.listDepartments('clinical'),
           api.his.listDepartments('clinical'),
         ]);
-        setDepartments(depts);
-        setOutpatientDepts(outDepts);
+        setDepartments(mergeWithExtraDepts(depts));
+         setOutpatientDepts(mergeWithExtraDepts(outDepts));
 
         if (deptIdParam) {
           setSelectedDeptId(deptIdParam);
@@ -615,28 +633,42 @@ export default function AdmissionPage() {
                     </option>
                   ))}
                 </select>
-              </div>
-              <div>
-                <label className="block text-sm text-slate-600 mb-1">主治医师</label>
-                <input
-                  type="text"
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  value={attendingDoctor}
-                  onChange={(e) => setAttendingDoctor(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-slate-600 mb-1">护理级别</label>
-                <select
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  value={nursingGrade}
-                  onChange={(e) => setNursingGrade(e.target.value)}
-                >
-                  <option value="特级">特级护理</option>
-                  <option value="一级">一级护理</option>
-                  <option value="二级">二级护理</option>
-                  <option value="三级">三级护理</option>
-                </select>
+               </div>
+               <div>
+                 <label className="block text-sm text-slate-600 mb-1">入院途径</label>
+                 <Select value={admissionSource} onValueChange={setAdmissionSource}>
+                   <SelectTrigger>
+                     <SelectValue placeholder="请选择入院途径" />
+                   </SelectTrigger>
+                   <SelectContent>
+                     {ADMISSION_SOURCE_OPTIONS.map((s) => (
+                       <SelectItem key={s} value={s}>{s}</SelectItem>
+                     ))}
+                   </SelectContent>
+                 </Select>
+               </div>
+               <div>
+                 <label className="block text-sm text-slate-600 mb-1">主治医师</label>
+                 <Input
+                   type="text"
+                   value={attendingDoctor}
+                   onChange={(e) => setAttendingDoctor(e.target.value)}
+                   placeholder="请输入主治医师姓名"
+                 />
+               </div>
+               <div>
+                 <label className="block text-sm text-slate-600 mb-1">护理级别</label>
+                 <Select value={nursingGrade} onValueChange={setNursingGrade}>
+                   <SelectTrigger>
+                     <SelectValue />
+                   </SelectTrigger>
+                   <SelectContent>
+                     <SelectItem value="特级">特级护理</SelectItem>
+                     <SelectItem value="一级">一级护理</SelectItem>
+                     <SelectItem value="二级">二级护理</SelectItem>
+                     <SelectItem value="三级">三级护理</SelectItem>
+                   </SelectContent>
+                 </Select>
               </div>
               <div className="col-span-2">
                 <IcdSearchInput

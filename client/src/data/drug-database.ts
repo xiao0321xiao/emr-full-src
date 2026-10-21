@@ -192,7 +192,7 @@ export const DRUG_LIST: DrugItem[] = [
     price: 8.0,
     unit: '瓶',
     defaultUsage: '口服',
-    defaultFrequency: '睡前一次',
+    defaultFrequency: '睡前(qn)',
     defaultDosage: '2.5mg',
   },
 ];
@@ -200,12 +200,13 @@ export const DRUG_LIST: DrugItem[] = [
 // 用法选项
 export const USAGE_OPTIONS = [
   '口服',
-  '静脉滴注',
-  '肌注',
-  '皮下注射',
-  '外用',
-  '吸入',
   '舌下含服',
+  '皮下注射',
+  '肌内注射',
+  '静脉注射',
+  '静脉滴注',
+  '外用',
+  '雾化吸入',
   '直肠给药',
 ];
 
@@ -215,12 +216,15 @@ export const FREQUENCY_OPTIONS = [
   '每日2次(BID)',
   '每日3次(TID)',
   '每日4次(QID)',
-  '每6小时1次(Q6H)',
-  '每8小时1次(Q8H)',
-  '每12小时1次(Q12H)',
-  '睡前一次',
+  '每6小时1次(q6h)',
+  '每8小时1次(q8h)',
+  '每12小时1次(q12h)',
+  '每周1次(qw)',
+  '每周2次(biw)',
+  '每月1次(qm)',
   '必要时(PRN)',
-  '即刻(ST)',
+  '睡前(qn)',
+  '即刻(st)',
 ];
 
 // 搜索药品

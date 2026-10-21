@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState, useEffect } from 'react';
+import { toast } from 'sonner';
 import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisInpatient, HisOrder } from '@shared/api.interface';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const ORDER_CATEGORIES = [
   { value: 'drug', label: '药品' },
@@ -147,19 +149,44 @@ export default function OrdersPage() {
   };
 
   const handleStopOrder = async (id: string) => {
-    try {
-      await api.his.stopOrder(id);
-      if (selectedPatient) {
-        const data = await api.his.listOrders({
-          inpatientId: selectedPatient.id,
-          orderType: activeTab,
-        });
-        setOrders(data);
-      }
-    } catch (err) {
-      logger.error('停止医嘱失败', err);
-    }
-  };
+     try {
+       await api.his.stopOrder(id);
+       if (selectedPatient) {
+         const data = await api.his.listOrders({
+           inpatientId: selectedPatient.id,
+           orderType: activeTab,
+         });
+         setOrders(data);
+       }
+       toast('医嘱已停止');
+     } catch (err) {
+       logger.error('停止医嘱失败', err);
+       toast('停止医嘱失败');
+     }
+   };
+
+   // 删除医嘱（仅从本地列表移除，无后端API）
+   const handleDeleteOrder = async (id: string) => {
+     if (!await showConfirm('确定要删除这条医嘱吗？此操作不可撤销。')) return;
+     setOrders((prev) => prev.filter((o) => o.id !== id));
+     toast('医嘱已删除');
+   };
+
+   // 编辑医嘱（预填到表单）
+   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+
+   const handleEditOrder = (order: HisOrder) => {
+     setEditingOrderId(order.id);
+     setOrderType(order.orderType);
+     setOrderCategory(order.orderCategory);
+     setContent(order.content);
+     setDosage(order.dosage || '');
+     setRoute(order.route || '口服');
+     if (order.frequency) {
+       setFrequency(order.frequency);
+     }
+     setRemark(order.remark || '');
+   };
 
   if (patientsLoading) {
     return (
@@ -279,16 +306,35 @@ export default function OrdersPage() {
                               </span>
                             </td>
                             <td className="px-3 py-2">
-                              {canStop ? (
-                                <button
-                                  onClick={() => handleStopOrder(order.id)}
-                                  className="text-red-600 hover:text-red-700 text-xs font-medium"
-                                >
-                                  停止
-                                </button>
-                              ) : (
-                                <span className="text-slate-300 text-xs">—</span>
-                              )}
+                              <div className="flex items-center gap-1">
+                                {order.status === 'pending' && (
+                                  <button
+                                    onClick={() => handleEditOrder(order)}
+                                    className="text-blue-600 hover:text-blue-700 text-xs font-medium"
+                                  >
+                                    编辑
+                                  </button>
+                                )}
+                                {canStop && (
+                                  <button
+                                    onClick={() => handleStopOrder(order.id)}
+                                    className="text-amber-600 hover:text-amber-700 text-xs font-medium"
+                                  >
+                                    停止
+                                  </button>
+                                )}
+                                {order.status !== 'executed' && (
+                                  <button
+                                    onClick={() => handleDeleteOrder(order.id)}
+                                    className="text-red-600 hover:text-red-700 text-xs font-medium"
+                                  >
+                                    删除
+                                  </button>
+                                )}
+                                {order.status === 'executed' && (
+                                  <span className="text-slate-300 text-xs">—</span>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         );

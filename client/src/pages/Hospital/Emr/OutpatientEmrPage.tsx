@@ -9,21 +9,16 @@ import {
   Clock,
   AlertCircle,
   ChevronRight,
+  Trash2,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { Checkbox } from '@client/src/components/ui/checkbox';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@client/src/components/ui/table';
 import {
   Select,
   SelectTrigger,
@@ -32,7 +27,20 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_OUTPATIENT_EMR = [
+interface OutpatientEmrRecord {
+  id: string;
+  patientName: string;
+  patientId: string;
+  gender: string;
+  age: number;
+  visitDate: string;
+  dept: string;
+  diagnosis: string;
+  status: 'completed' | 'draft' | 'in-progress' | 'pending-review';
+  doctor: string;
+}
+
+const INITIAL_OUTPATIENT_EMR: OutpatientEmrRecord[] = [
   { id: 'OP001', patientName: '王小华', patientId: 'P1001', gender: '男', age: 45, visitDate: '2024-01-15', dept: '心内科', diagnosis: '高血压2级', status: 'completed', doctor: '张明华' },
   { id: 'OP002', patientName: '李美丽', patientId: 'P1002', gender: '女', age: 32, visitDate: '2024-01-15', dept: '呼吸内科', diagnosis: '急性上呼吸道感染', status: 'draft', doctor: '李婷婷' },
   { id: 'OP003', patientName: '张大伟', patientId: 'P1003', gender: '男', age: 58, visitDate: '2024-01-15', dept: '消化内科', diagnosis: '慢性胃炎', status: 'completed', doctor: '王建国' },
@@ -48,15 +56,102 @@ interface EmrFormData {
   personalHistory: string;
   familyHistory: string;
   physicalExam: string;
-  auxiliaryExam: string;
   diagnosis: string;
   treatmentPlan: string;
+}
+
+interface AuxCheckItem {
+  id: string;
+  name: string;
+  category: string;
+  checked: boolean;
+  result: string;
+  unit: string;
+  isCustom?: boolean;
+}
+
+const AUX_CHECK_CATEGORIES: { category: string; items: { name: string; unit: string }[] }[] = [
+  {
+    category: '检验科',
+    items: [
+      { name: '血常规', unit: '' },
+      { name: '尿常规', unit: '' },
+      { name: '便常规+潜血', unit: '' },
+      { name: '肝功能', unit: 'U/L' },
+      { name: '肾功能', unit: 'μmol/L' },
+      { name: '电解质', unit: 'mmol/L' },
+      { name: '血糖', unit: 'mmol/L' },
+      { name: '血脂', unit: 'mmol/L' },
+      { name: '心肌酶谱', unit: 'U/L' },
+      { name: '甲状腺功能', unit: '' },
+      { name: '肿瘤标志物', unit: '' },
+      { name: '凝血功能', unit: 's' },
+      { name: '乙肝两对半', unit: '' },
+      { name: '丙肝抗体', unit: '' },
+      { name: '梅毒抗体', unit: '' },
+      { name: 'HIV抗体', unit: '' },
+      { name: '糖化血红蛋白', unit: '%' },
+    ],
+  },
+  {
+    category: '放射科',
+    items: [
+      { name: '胸部X线', unit: '' },
+      { name: '腹部平片', unit: '' },
+      { name: '头颅CT', unit: '' },
+      { name: '胸部CT', unit: '' },
+      { name: '腹部CT', unit: '' },
+      { name: '头颅MRI', unit: '' },
+      { name: '脊柱MRI', unit: '' },
+    ],
+  },
+  {
+    category: '超声科',
+    items: [
+      { name: '腹部B超', unit: '' },
+      { name: '心脏彩超', unit: '' },
+      { name: '甲状腺超声', unit: '' },
+      { name: '血管超声', unit: '' },
+      { name: '妇科超声', unit: '' },
+      { name: '泌尿系超声', unit: '' },
+    ],
+  },
+  {
+    category: '功能科',
+    items: [
+      { name: '心电图', unit: '' },
+      { name: '动态心电图', unit: '' },
+      { name: '脑电图', unit: '' },
+      { name: '肺功能', unit: 'L' },
+      { name: '肌电图', unit: '' },
+      { name: 'TCD', unit: 'cm/s' },
+    ],
+  },
+];
+
+function buildInitialAuxChecks(): AuxCheckItem[] {
+  const items: AuxCheckItem[] = [];
+  let idCounter = 1;
+  for (const cat of AUX_CHECK_CATEGORIES) {
+    for (const it of cat.items) {
+      items.push({
+        id: `aux-${idCounter++}`,
+        name: it.name,
+        category: cat.category,
+        checked: false,
+        result: '',
+        unit: it.unit,
+      });
+    }
+  }
+  return items;
 }
 
 export default function OutpatientEmrPage() {
   const [selectedId, setSelectedId] = useState<string | null>('OP001');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [emrList, setEmrList] = useState<OutpatientEmrRecord[]>(INITIAL_OUTPATIENT_EMR);
 
   const [formData, setFormData] = useState<EmrFormData>({
     chiefComplaint: '反复头晕头痛3年，加重1周',
@@ -68,13 +163,17 @@ export default function OutpatientEmrPage() {
     familyHistory: '父亲患有高血压病，母亲体健。否认家族性遗传病史。',
     physicalExam:
       'T: 36.5℃  P: 82次/分  R: 18次/分  BP: 165/105mmHg\n一般情况：发育正常，营养中等，神志清楚，精神可，自主体位，查体合作。\n皮肤黏膜：全身皮肤黏膜无黄染、皮疹及出血点。弹性可。\n淋巴结：全身浅表淋巴结未触及肿大。\n头颈部：头颅无畸形，眼睑无水肿，结膜无充血，巩膜无黄染，双瞳孔等大等圆，对光反射灵敏。耳鼻咽喉未见异常。颈软，无抵抗，颈静脉无怒张，气管居中，甲状腺未触及肿大。\n胸部：胸廓对称无畸形，双肺呼吸音清，未闻及干湿性啰音。\n心脏：心前区无隆起，心尖搏动位于第五肋间左锁骨中线内0.5cm，心界不大，心率82次/分，律齐，各瓣膜听诊区未闻及病理性杂音。\n腹部：腹平坦，未见胃肠型及蠕动波，腹软，无压痛及反跳痛，肝脾肋下未触及，移动性浊音阴性，肠鸣音正常。',
-    auxiliaryExam: '心电图：窦性心律，左室高电压\n血脂：总胆固醇6.2mmol/L，甘油三酯2.1mmol/L，LDL-C 4.0mmol/L',
     diagnosis: '1. 高血压病2级（很高危组）\n2. 高脂血症',
     treatmentPlan:
       '1. 低盐低脂饮食，适量运动，控制体重\n2. 监测血压\n3. 药物治疗：\n   - 苯磺酸氨氯地平片 5mg qd po\n   - 阿托伐他汀钙片 20mg qn po\n4. 1周后门诊复诊，监测血压变化及药物不良反应\n5. 完善肝肾功能、电解质等检查',
   });
 
-  const filteredList = MOCK_OUTPATIENT_EMR.filter((item) => {
+  const [auxChecks, setAuxChecks] = useState<AuxCheckItem[]>(buildInitialAuxChecks);
+  const [customName, setCustomName] = useState('');
+  const [customCategory, setCustomCategory] = useState('检验科');
+  const [showCustomInput, setShowCustomInput] = useState(false);
+
+  const filteredList = emrList.filter((item) => {
     const matchKeyword =
       item.patientName.includes(searchKeyword) ||
       item.patientId.includes(searchKeyword) ||
@@ -83,7 +182,7 @@ export default function OutpatientEmrPage() {
     return matchKeyword && matchStatus;
   });
 
-  const selectedPatient = MOCK_OUTPATIENT_EMR.find((item) => item.id === selectedId);
+  const selectedPatient = emrList.find((item) => item.id === selectedId);
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -93,6 +192,8 @@ export default function OutpatientEmrPage() {
         return <Badge variant="secondary" className="text-xs">草稿</Badge>;
       case 'in-progress':
         return <Badge variant="outline" className="text-xs text-blue-600 border-blue-300">书写中</Badge>;
+      case 'pending-review':
+        return <Badge variant="default" className="text-xs bg-amber-500">待质控</Badge>;
       default:
         return null;
     }
@@ -101,6 +202,63 @@ export default function OutpatientEmrPage() {
   const handleInputChange = (field: keyof EmrFormData, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
+
+  const handleSubmitReview = () => {
+    if (!selectedId) return;
+    setEmrList((prev) =>
+      prev.map((item) =>
+        item.id === selectedId && (item.status === 'draft' || item.status === 'in-progress')
+          ? { ...item, status: 'pending-review' as const }
+          : item
+      )
+    );
+    toast.success('病历已提交审核，状态：待质控');
+  };
+
+  const handleSaveDraft = () => {
+    toast.success('病历草稿已保存');
+  };
+
+  const toggleAuxCheck = (id: string) => {
+    setAuxChecks((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, checked: !item.checked } : item))
+    );
+  };
+
+  const updateAuxResult = (id: string, result: string) => {
+    setAuxChecks((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, result } : item))
+    );
+  };
+
+  const addCustomItem = () => {
+    if (!customName.trim()) {
+      toast.error('请输入项目名称');
+      return;
+    }
+    const newItem: AuxCheckItem = {
+      id: `custom-${Date.now()}`,
+      name: customName.trim(),
+      category: customCategory,
+      checked: true,
+      result: '',
+      unit: '',
+      isCustom: true,
+    };
+    setAuxChecks((prev) => [...prev, newItem]);
+    setCustomName('');
+    setShowCustomInput(false);
+    toast.success('已添加自定义项目');
+  };
+
+  const removeCustomItem = (id: string) => {
+    setAuxChecks((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const groupedChecks = AUX_CHECK_CATEGORIES.map((cat) => ({
+    category: cat.category,
+    items: auxChecks.filter((item) => item.category === cat.category),
+  }));
 
   return (
     <div className="h-[calc(100vh-6rem)] flex gap-4">
@@ -137,6 +295,7 @@ export default function OutpatientEmrPage() {
               <SelectItem value="completed">已完成</SelectItem>
               <SelectItem value="draft">草稿</SelectItem>
               <SelectItem value="in-progress">书写中</SelectItem>
+              <SelectItem value="pending-review">待质控</SelectItem>
             </SelectContent>
           </Select>
         </CardHeader>
@@ -149,7 +308,7 @@ export default function OutpatientEmrPage() {
                 className={`p-3 cursor-pointer transition-colors ${
                   selectedId === item.id
                     ? 'bg-blue-50 border-l-2 border-blue-500'
-                    : 'hover:bg-slate-50 border-l-2 border-transparent'
+                    : 'bg-white hover:bg-slate-50 border-l-2 border-transparent'
                 }`}
               >
                 <div className="flex items-center justify-between mb-1">
@@ -192,11 +351,16 @@ export default function OutpatientEmrPage() {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <Button size="sm" variant="outline">
+                <Button size="sm" variant="outline" onClick={handleSaveDraft}>
                   <Save className="w-4 h-4 mr-1" />
                   保存草稿
                 </Button>
-                <Button size="sm" variant="default">
+                <Button
+                  size="sm"
+                  variant="default"
+                  onClick={handleSubmitReview}
+                  disabled={selectedPatient.status === 'completed' || selectedPatient.status === 'pending-review'}
+                >
                   <Check className="w-4 h-4 mr-1" />
                   提交审核
                 </Button>
@@ -279,16 +443,110 @@ export default function OutpatientEmrPage() {
                   />
                 </div>
 
+                {/* 辅助检查 - 可勾选清单 */}
                 <div>
-                  <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
+                  <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
                     辅助检查
                   </h3>
-                  <Textarea
-                    value={formData.auxiliaryExam}
-                    onChange={(e) => handleInputChange('auxiliaryExam', e.target.value)}
-                    className="min-h-[80px] text-sm whitespace-pre-wrap"
-                    placeholder="请输入辅助检查结果..."
-                  />
+                  <div className="space-y-4">
+                    {groupedChecks.map((group) => (
+                      group.items.length > 0 && (
+                        <div key={group.category} className="border border-slate-200 rounded-lg overflow-hidden">
+                          <div className="bg-slate-50 px-3 py-2 border-b border-slate-200">
+                            <span className="text-sm font-medium text-slate-700">{group.category}</span>
+                            <span className="text-xs text-slate-400 ml-2">
+                              {group.items.filter((i) => i.checked).length}/{group.items.length} 项
+                            </span>
+                          </div>
+                          <div className="divide-y divide-slate-100">
+                            {group.items.map((item) => (
+                              <div
+                                key={item.id}
+                                className={`flex items-center gap-3 px-3 py-2 ${
+                                  item.checked ? 'bg-blue-50/30' : ''
+                                }`}
+                              >
+                                <Checkbox
+                                  checked={item.checked}
+                                  onCheckedChange={() => toggleAuxCheck(item.id)}
+                                  id={`aux-${item.id}`}
+                                />
+                                <label
+                                  htmlFor={`aux-${item.id}`}
+                                  className="text-sm text-slate-700 cursor-pointer flex-1 min-w-0 truncate"
+                                >
+                                  {item.name}
+                                </label>
+                                <Input
+                                  value={item.result}
+                                  onChange={(e) => updateAuxResult(item.id, e.target.value)}
+                                  placeholder="结果"
+                                  className="w-28 h-8 text-xs"
+                                  disabled={!item.checked}
+                                />
+                                <span className="text-xs text-slate-400 w-12 text-right">{item.unit}</span>
+                                {item.isCustom && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
+                                    onClick={() => removeCustomItem(item.id)}
+                                    aria-label="删除"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </Button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )
+                    ))}
+
+                    {/* 自定义添加 */}
+                    {showCustomInput ? (
+                      <div className="border border-dashed border-blue-300 rounded-lg p-3 bg-blue-50/30">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="text-sm text-slate-600">分类：</span>
+                          <Select value={customCategory} onValueChange={setCustomCategory}>
+                            <SelectTrigger className="h-8 w-32 text-sm">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {AUX_CHECK_CATEGORIES.map((cat) => (
+                                <SelectItem key={cat.category} value={cat.category}>
+                                  {cat.category}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            value={customName}
+                            onChange={(e) => setCustomName(e.target.value)}
+                            placeholder="输入自定义项目名称"
+                            className="flex-1 h-9 text-sm"
+                            autoFocus
+                          />
+                          <Button size="sm" onClick={addCustomItem}>确认添加</Button>
+                          <Button size="sm" variant="ghost" onClick={() => setShowCustomInput(false)}>
+                            取消
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full border-dashed"
+                        onClick={() => setShowCustomInput(true)}
+                      >
+                        <Plus className="w-4 h-4 mr-1" />
+                        自定义添加项目
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 <div>

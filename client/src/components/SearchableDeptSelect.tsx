@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import * as api from '@client/src/api';
 import type { HisDepartment } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
 
 /**
  * 科室类型分组映射
@@ -91,8 +92,8 @@ export function SearchableDeptSelect({
       try {
         setLoading(true);
         const deptType = source === 'all' ? undefined : 'clinical';
-        const list = await api.his.listDepartments(deptType);
-        setDepartments(list);
+         const list = await api.his.listDepartments(deptType);
+         setDepartments(mergeWithExtraDepts(list));
       } catch (e: unknown) {
         logger.error('加载科室列表失败', e);
       } finally {

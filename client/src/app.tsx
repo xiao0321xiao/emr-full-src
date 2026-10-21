@@ -71,6 +71,35 @@ import InpatientEmrPage from './pages/Hospital/Emr/InpatientEmrPage';
 import EmrOrdersPage from './pages/Hospital/Emr/EmrOrdersPage';
 import QualityListPage from './pages/Hospital/Emr/QualityListPage';
 import QualityDefectPage from './pages/Hospital/Emr/QualityDefectPage';
+import ConsentSurgeryPage from './pages/Hospital/Emr/ConsentSurgeryPage';
+import ConsentAnesthesiaPage from './pages/Hospital/Emr/ConsentAnesthesiaPage';
+import ConsentSpecialPage from './pages/Hospital/Emr/ConsentSpecialPage';
+import ConsentSelfPayPage from './pages/Hospital/Emr/ConsentSelfPayPage';
+import ConsentCriticalPage from './pages/Hospital/Emr/ConsentCriticalPage';
+import EmrOutpatientNewPage from './pages/Hospital/Emr/EmrOutpatientNewPage';
+import EmrOutpatientListPage from './pages/Hospital/Emr/EmrOutpatientListPage';
+import EmrOutpatientTemplatesPage from './pages/Hospital/Emr/EmrOutpatientTemplatesPage';
+import EmrAdmissionNotePage from './pages/Hospital/Emr/EmrAdmissionNotePage';
+import EmrFirstCoursePage from './pages/Hospital/Emr/EmrFirstCoursePage';
+import EmrDailyCoursePage from './pages/Hospital/Emr/EmrDailyCoursePage';
+import EmrRoundsPage from './pages/Hospital/Emr/EmrRoundsPage';
+import EmrDiscussionPage from './pages/Hospital/Emr/EmrDiscussionPage';
+import EmrShiftPage from './pages/Hospital/Emr/EmrShiftPage';
+import EmrTransferPage from './pages/Hospital/Emr/EmrTransferPage';
+import EmrSurgeryNotePage from './pages/Hospital/Emr/EmrSurgeryNotePage';
+import EmrAnesthesiaNotePage from './pages/Hospital/Emr/EmrAnesthesiaNotePage';
+import EmrDischargeSummaryPage from './pages/Hospital/Emr/EmrDischargeSummaryPage';
+import EmrDeathRecordPage from './pages/Hospital/Emr/EmrDeathRecordPage';
+import EmrLongTermOrdersPage from './pages/Hospital/Emr/EmrLongTermOrdersPage';
+import EmrTemporaryOrdersPage from './pages/Hospital/Emr/EmrTemporaryOrdersPage';
+import EmrPrescriptionPage from './pages/Hospital/Emr/EmrPrescriptionPage';
+import EmrOrderExecutionPage from './pages/Hospital/Emr/EmrOrderExecutionPage';
+import QualityArchivePage from './pages/Hospital/Emr/QualityArchivePage';
+import QualityFinalPage from './pages/Hospital/Emr/QualityFinalPage';
+import EmrSearchPatientPage from './pages/Hospital/Emr/EmrSearchPatientPage';
+import EmrSearchDiagnosisPage from './pages/Hospital/Emr/EmrSearchDiagnosisPage';
+import EmrSearchDepartmentPage from './pages/Hospital/Emr/EmrSearchDepartmentPage';
+import EmrTemplatesPage from './pages/Hospital/Emr/EmrTemplatesPage';
 import LisLayout from './pages/Hospital/Lis/LisLayout';
 import LisDashboardPage from './pages/Hospital/Lis/LisDashboardPage';
 import SpecimenPage from './pages/Hospital/Lis/SpecimenPage';
@@ -235,10 +264,39 @@ const RoutesComponent = () => {
             <Route index element={<EmrDashboardPage />} />
             <Route path="dashboard" element={<EmrDashboardPage />} />
             <Route path="outpatient" element={<OutpatientEmrPage />} />
+            <Route path="outpatient/new" element={<EmrOutpatientNewPage />} />
+            <Route path="outpatient/list" element={<EmrOutpatientListPage />} />
+            <Route path="outpatient/templates" element={<EmrOutpatientTemplatesPage />} />
             <Route path="inpatient" element={<InpatientEmrPage />} />
+            <Route path="inpatient/admission" element={<EmrAdmissionNotePage />} />
+            <Route path="inpatient/first-course" element={<EmrFirstCoursePage />} />
+            <Route path="inpatient/daily-course" element={<EmrDailyCoursePage />} />
+            <Route path="inpatient/rounds" element={<EmrRoundsPage />} />
+            <Route path="inpatient/discussion" element={<EmrDiscussionPage />} />
+            <Route path="inpatient/shift" element={<EmrShiftPage />} />
+            <Route path="inpatient/transfer" element={<EmrTransferPage />} />
+            <Route path="inpatient/surgery" element={<EmrSurgeryNotePage />} />
+            <Route path="inpatient/anesthesia" element={<EmrAnesthesiaNotePage />} />
+            <Route path="inpatient/discharge-summary" element={<EmrDischargeSummaryPage />} />
+            <Route path="inpatient/death" element={<EmrDeathRecordPage />} />
             <Route path="orders" element={<EmrOrdersPage />} />
+            <Route path="orders/long-term" element={<EmrLongTermOrdersPage />} />
+            <Route path="orders/temporary" element={<EmrTemporaryOrdersPage />} />
+            <Route path="orders/prescription" element={<EmrPrescriptionPage />} />
+            <Route path="orders/execution" element={<EmrOrderExecutionPage />} />
+            <Route path="consent/surgery" element={<ConsentSurgeryPage />} />
+            <Route path="consent/anesthesia" element={<ConsentAnesthesiaPage />} />
+            <Route path="consent/special" element={<ConsentSpecialPage />} />
+            <Route path="consent/self-pay" element={<ConsentSelfPayPage />} />
+            <Route path="consent/critical" element={<ConsentCriticalPage />} />
             <Route path="quality/list" element={<QualityListPage />} />
             <Route path="quality/defect" element={<QualityDefectPage />} />
+            <Route path="quality/archive" element={<QualityArchivePage />} />
+            <Route path="quality/final" element={<QualityFinalPage />} />
+            <Route path="search/patient" element={<EmrSearchPatientPage />} />
+            <Route path="search/diagnosis" element={<EmrSearchDiagnosisPage />} />
+            <Route path="search/department" element={<EmrSearchDepartmentPage />} />
+            <Route path="templates" element={<EmrTemplatesPage />} />
           </Route>
           <Route path="lis" element={<LisLayout />}>
             <Route index element={<LisDashboardPage />} />
