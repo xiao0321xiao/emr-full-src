@@ -1,3 +1,15 @@
+// 通用药品数据文件
+// 用途：门诊处方录入时提供全科常用药品的通用名、剂型、规格、厂家等参考数据
+// 与精神科专用药品数据（medications.ts）配合，共同支撑"精神科 / 全科"两个 Tab 的药品搜索
+
+// 数据结构说明：
+// - key: 药品唯一标识，用于去重和索引
+// - name: 通用名（中文）
+// - category: 所属分类（如"感冒退烧"、"抗生素"、"消化系统"等）
+// - commonForms: 常见剂型列表，供快速选择
+// - specs: 规格列表，每项包含剂型、规格描述、生产厂家列表
+// - aliases: 别名/商品名，用于模糊搜索匹配
+// - isPsychiatric: 是否为精神类药品（本文件通用药品默认为 false）
 export interface GeneralMedication {
   key: string;
   name: string;
@@ -10,6 +22,7 @@ export interface GeneralMedication {
 
 export const GENERAL_MEDICATIONS: GeneralMedication[] = [
   // ===== 感冒退烧 / 解热镇痛 =====
+  // 示例数据：布洛芬——含多种剂型、多规格、多厂家别名
   {
     key: 'ibuprofen',
     name: '布洛芬',
@@ -112,6 +125,7 @@ export const GENERAL_MEDICATIONS: GeneralMedication[] = [
   },
 
   // ===== 抗生素 =====
+  // 示例数据：阿莫西林——β-内酰胺类广谱抗生素
   {
     key: 'amoxicillin',
     name: '阿莫西林',

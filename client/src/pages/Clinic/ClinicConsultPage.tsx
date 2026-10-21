@@ -362,6 +362,8 @@ const ClinicConsultPage = () => {
     setComboModalOpen(true);
   };
 
+  // 诊断添加：按 diseaseKey 添加一条诊断
+  // 业务规则：1) 已存在则不重复添加；2) 若为精神科诊断组合（含亚型/严重程度等选项），先打开组合编辑弹窗
   const addDiagnosis = (diseaseKey: string) => {
     if (!record) return;
     // 去重：已存在则不添加
@@ -380,6 +382,8 @@ const ClinicConsultPage = () => {
     }
   };
 
+  // 从 ICD 编码库直接添加诊断（ICD-10 或 ICD-11）
+  // ICD-10 编码存入 customIcd10；ICD-11 编码暂存到 subtype 字段（复用现有类型结构）
   const addIcdDiagnosis = (entry: IcdEntry) => {
     if (!record) return;
     if (record.diagnoses.some((d: DiagnosisItem) => d.diseaseKey === entry.key)) {
@@ -439,6 +443,7 @@ const ClinicConsultPage = () => {
     setComboDraft({ ...comboDraft, specifiers: next });
   };
 
+  // 删除指定位置的诊断条目（按数组下标删除）
   const removeDiagnosis = (index: number) => {
     if (!record) return;
     const newDiagnoses = [...record.diagnoses];
@@ -446,6 +451,7 @@ const ClinicConsultPage = () => {
     setRecord({ ...record, diagnoses: newDiagnoses });
   };
 
+  // 切换诊断的"疑似"标记：用于表示该诊断为疑似诊断而非确诊
   const toggleDiagnosisSuspected = (index: number) => {
     if (!record) return;
     const newDiagnoses = [...record.diagnoses];
@@ -673,12 +679,15 @@ const ClinicConsultPage = () => {
     return '';
   };
 
+  // 处方添加：按 drugKey 添加一条药品处方
+  // 初始化逻辑：填充默认剂型、规格、厂家、剂量、频率、用法等字段，减少医生录入步骤
   const addPrescription = (drugKey: string) => {
     if (!record) return;
     // 去重：已存在则不添加
     if (record.prescriptions.some((p: PrescriptionItem) => p.drugKey === drugKey)) {
       return;
     }
+    // 读取默认剂型/规格/厂家，以及对应规格的剂量强度
     const defaultForm = getDefaultForm(drugKey);
     const defaultSpecLabel = getDefaultSpecLabel(drugKey);
     const defaultManufacturer = getDefaultManufacturer(drugKey);
@@ -704,6 +713,7 @@ const ClinicConsultPage = () => {
       bedtimeDosage: '',
       frequencyPreset: FREQUENCY_PRESETS[0] || '每日1次（早上）',
     };
+    // 同步计算 legacy 字段（dosage / duration 文本描述），保持新旧字段一致
     recomputePrescriptionLegacy(item);
     setRecord({
       ...record,
@@ -722,6 +732,7 @@ const ClinicConsultPage = () => {
     item.duration = item.durationDays ? `${item.durationDays}天` : '';
   };
 
+  // 删除指定位置的处方条目
   const removePrescription = (index: number) => {
     if (!record) return;
     const newPrescriptions = [...record.prescriptions];
@@ -729,6 +740,8 @@ const ClinicConsultPage = () => {
     setRecord({ ...record, prescriptions: newPrescriptions });
   };
 
+  // 更新处方单条字段（剂型、规格、用法用量等）
+  // 级联逻辑：改变剂型时自动重置规格/厂家/剂量；改变规格时重置厂家/剂量
   const updatePrescriptionField = (
     index: number,
     field: keyof PrescriptionItem,
@@ -738,6 +751,7 @@ const ClinicConsultPage = () => {
     const newPrescriptions = [...record.prescriptions];
     const item = { ...newPrescriptions[index], [field]: value } as PrescriptionItem;
 
+    // 剂型变更：同步重置规格、厂家和剂量到新剂型的默认值
     if (field === 'form') {
       const specs = getMedicationSpecs(item.drugKey, value);
       if (specs.length > 0) {
@@ -750,6 +764,7 @@ const ClinicConsultPage = () => {
       }
     }
 
+    // 规格变更：同步重置厂家和剂量到该规格的默认值
     if (field === 'specLabel') {
       const forms = getMedicationForms(item.drugKey);
       for (const form of forms) {
@@ -1093,7 +1108,8 @@ const ClinicConsultPage = () => {
       },
     );
 
-      // 映射处方：本地 PrescriptionItem → API ClinicPrescriptionItem
+      // 处方字段映射：本地 PrescriptionItem → API ClinicPrescriptionItem
+      // 本地字段更丰富（含早/中/晚/睡前剂量等），API 字段扁平化输出
     const apiPrescriptions: ClinicPrescriptionItem[] =
       record.prescriptions.map((p) => {
         const psychMed = medications[p.drugKey];
@@ -1155,6 +1171,9 @@ const ClinicConsultPage = () => {
     };
   };
 
+  // 保存病历并跳转到预览页
+  // 保存策略：优先保存到后端数据库；后端失败时降级为本地 localStorage 保存（离线可用）
+  // 后端保存成功后，用后端返回的 id 替换本地临时 id，并删除旧本地记录避免重复
   const handleGenerate = async () => {
     if (!record) return;
 

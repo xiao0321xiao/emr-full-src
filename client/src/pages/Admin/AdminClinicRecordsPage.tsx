@@ -71,10 +71,12 @@ const AdminClinicRecordsPage: React.FC = () => {
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
+  // 批量删除相关状态：选中的病历 ID 集合、确认弹窗开关、删除中 loading
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
 
+  // 加载病历列表：按患者姓名模糊匹配 + 科室精确筛选 + 分页
   const fetchRecords = useCallback(async () => {
     if (!isAdmin) return;
     setLoading(true);
@@ -119,6 +121,7 @@ const AdminClinicRecordsPage: React.FC = () => {
     navigate('/admin/login', { replace: true });
   };
 
+  // 搜索筛选：重置到第一页再刷新列表
   const handleSearch = () => {
     setPage(1);
     fetchRecords();
@@ -129,11 +132,13 @@ const AdminClinicRecordsPage: React.FC = () => {
     try {
       await adminDeleteClinicRecord(id);
       setDeleteConfirm(null);
+      // 同步从批量选中集合中移除已删除项
       setSelectedIds((prev) => {
         const next = new Set(prev);
         next.delete(id);
         return next;
       });
+      // 单条删除后若本页为空则回退一页
       if (records.length === 1 && page > 1) {
         setPage(page - 1);
       } else {
@@ -152,6 +157,7 @@ const AdminClinicRecordsPage: React.FC = () => {
     }
   };
 
+  // 单条勾选/取消：用 Set 管理选中 ID，保证去重
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -164,6 +170,7 @@ const AdminClinicRecordsPage: React.FC = () => {
     });
   };
 
+  // 全选/取消全选：切换当前页所有记录的选中状态
   const toggleSelectAll = () => {
     if (selectedIds.size === records.length) {
       setSelectedIds(new Set());
@@ -172,6 +179,7 @@ const AdminClinicRecordsPage: React.FC = () => {
     }
   };
 
+  // 批量删除：将选中的 ID 列表提交后端；删除后若当前页无数据则回退一页
   const handleBatchDelete = async () => {
     if (selectedIds.size === 0) return;
     setBatchDeleting(true);
@@ -179,6 +187,7 @@ const AdminClinicRecordsPage: React.FC = () => {
       await adminBatchDeleteClinicRecords(Array.from(selectedIds));
       setBatchDeleteOpen(false);
       setSelectedIds(new Set());
+      // 边界处理：本页删完后自动跳到上一页，避免空页
       const remaining = records.length - selectedIds.size;
       if (remaining <= 0 && page > 1) {
         setPage(page - 1);
@@ -468,7 +477,7 @@ const AdminClinicRecordsPage: React.FC = () => {
                 </table>
               </div>
 
-               {/* 分页+批量操作 */}
+               {/* 底部操作栏：左侧批量删除 / 全选，右侧分页 */}
                <div className="flex items-center justify-between px-4 py-4 border-t border-gray-100">
                  <div className="flex items-center gap-4">
                    <label className="flex items-center gap-2 cursor-pointer text-[13px] text-gray-600">

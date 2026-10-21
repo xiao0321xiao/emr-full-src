@@ -713,21 +713,26 @@ export class HisService {
     }
   }
 
+  // HIS 统计概览数据聚合：汇总今日运营核心指标与科室收入排行
+  // 所有"今日"数据按自然日（00:00 ~ 次日 00:00）统计，使用半开区间避免重复/遗漏
   async getStatisticsOverview(): Promise<HisStatisticsOverview> {
     const today = new Date();
     const todayStr = today.toISOString().slice(0, 10);
     const tomorrow = new Date(today.getTime() + 86400000);
     const tomorrowStr = tomorrow.toISOString().slice(0, 10);
 
+    // 总床位数：统计所有床位记录
     const [{ totalBeds }] = await this.db
       .select({ totalBeds: count() })
       .from(hisBeds);
 
+    // 已占用床位数：状态为 occupied 的床位
     const [{ occupiedBeds }] = await this.db
       .select({ occupiedBeds: count() })
       .from(hisBeds)
       .where(eq(hisBeds.status, 'occupied'));
 
+    // 今日出院人数：状态为 discharged 且出院日期在今天范围内
     const [{ todayDischarges }] = await this.db
       .select({ todayDischarges: count() })
       .from(hisInpatients)
@@ -737,6 +742,7 @@ export class HisService {
         sql`${hisInpatients.dischargeDate} < ${tomorrowStr}::timestamp`,
       ));
 
+    // 今日门诊人次：sourceType=outpatient 的收费记录数（含挂号、检查、药品等）
     const [{ todayOutpatientVisits }] = await this.db
       .select({ todayOutpatientVisits: count() })
       .from(hisFeeRecords)
@@ -746,6 +752,7 @@ export class HisService {
         sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
       ));
 
+    // 今日挂号人次：feeType=registration 的收费记录数
     const [{ todayRegistrations }] = await this.db
       .select({ todayRegistrations: count() })
       .from(hisFeeRecords)
@@ -755,6 +762,7 @@ export class HisService {
         sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
       ));
 
+    // 今日总收入：所有已支付收费记录的金额合计
     const [{ todayRev }] = await this.db
       .select({ todayRev: sql<number>`COALESCE(SUM(amount::numeric), 0)` })
       .from(hisFeeRecords)
@@ -764,6 +772,8 @@ export class HisService {
         sql`${hisFeeRecords.paidAt} < ${tomorrowStr}::timestamp`,
       ));
 
+    // 科室收入排行（Top 10）：通过住院记录关联科室，按收入降序
+    // 门诊收费无科室关联的不计入科室排行
     const deptRows = await this.db
       .select({
         deptName: hisDepartments.name,
@@ -777,6 +787,7 @@ export class HisService {
       .orderBy(sql`COALESCE(SUM(${hisFeeRecords.amount}::numeric), 0) DESC`)
       .limit(10);
 
+    // 床位使用率：占用床位 / 总床位 × 100%，保留 1 位小数
     const occupancy = Number(totalBeds) > 0
       ? ((Number(occupiedBeds) / Number(totalBeds)) * 100).toFixed(1) + '%'
       : '0%';
