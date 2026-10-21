@@ -509,3 +509,383 @@ export interface ClinicRecordListParams {
   department?: string;
 }
 
+// ========== HIS 住院系统类型 ==========
+
+export interface HisDepartment {
+  id: string;
+  code: string;
+  name: string;
+  deptType: 'clinical' | 'medical_tech' | 'functional';
+  description?: string;
+}
+
+export interface HisBed {
+  id: string;
+  deptId: string;
+  bedNo: string;
+  ward?: string;
+  roomNo?: string;
+  bedType: 'general' | 'icu' | 'vip' | 'isolation';
+  status: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+  deptName?: string;
+}
+
+export interface HisInpatient {
+  id: string;
+  inpatientNo: string;
+  clinicRecordId?: string;
+  patientName: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  address?: string;
+  idCard?: string;
+  admittingDeptId: string;
+  currentDeptId: string;
+  bedId?: string;
+  admissionDate?: string;
+  dischargeDate?: string;
+  status: 'admitted' | 'transferred' | 'discharged';
+  nursingGrade?: string;
+  dietType?: string;
+  diagnosis?: string;
+  dischargeDiagnosis?: string;
+  daysHospitalized?: number;
+  totalCost?: number;
+  depositPaid?: number;
+  admittingDeptName?: string;
+  currentDeptName?: string;
+  bedNo?: string;
+}
+
+export interface HisInpatientListResponse {
+  items: HisInpatient[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface CreateHisInpatientRequest {
+  patientName: string;
+  gender?: string;
+  age?: string | number;
+  phone?: string;
+  idCard?: string;
+  address?: string;
+  clinicRecordId?: string;
+  deptId?: string;
+  admittingDeptId?: string;
+  bedId?: string;
+  diagnosis?: string;
+  nursingGrade?: string;
+  nursingLevel?: string;
+  dietType?: string;
+  admissionReason?: string;
+  attendingDoctor?: string;
+  prepaidDeposit?: number;
+}
+
+export interface DischargeRequest {
+  dischargeDiagnosis?: string;
+  dischargeDate: string;
+  dischargeMedications?: string;
+  dischargeOrder?: string;
+}
+
+export interface TransferRequest {
+  type: 'dept_transfer' | 'bed_transfer';
+  fromDeptId?: string;
+  toDeptId?: string;
+  fromBedId?: string;
+  toBedId?: string;
+  reason?: string;
+}
+
+export interface HisOrder {
+  id: string;
+  inpatientId: string;
+  orderType: 'long_term' | 'temporary';
+  orderCategory: 'drug' | 'nursing' | 'diet' | 'monitor' | 'examination' | 'treatment';
+  content: string;
+  dosage?: string;
+  frequency?: string;
+  route?: string;
+  startTime?: string;
+  stopTime?: string;
+  status: 'pending' | 'active' | 'executed' | 'stopped' | 'cancelled';
+  doctorName?: string;
+  nurseName?: string;
+  executedAt?: string;
+  remark?: string;
+  patientName?: string;
+  bedNo?: string;
+}
+
+export interface CreateHisOrderRequest {
+  inpatientId: string;
+  orderType: 'long_term' | 'temporary';
+  orderCategory: 'drug' | 'nursing' | 'diet' | 'monitor' | 'examination' | 'treatment';
+  content: string;
+  dosage?: string;
+  frequency?: string;
+  route?: string;
+  doctorName?: string;
+  remark?: string;
+}
+
+export interface HisProgressNote {
+  id: string;
+  inpatientId: string;
+  noteType: 'first_progress' | 'daily' | 'senior_rounding' | 'pre_shift' | 'pre_discharge' | 'surgical' | 'anesthesia' | 'consultation';
+  title: string;
+  content: string;
+  doctorName?: string;
+  noteTime: string;
+}
+
+export interface CreateHisProgressNoteRequest {
+  inpatientId: string;
+  noteType: HisProgressNote['noteType'];
+  title: string;
+  content: string;
+  doctorName?: string;
+  noteTime: string;
+}
+
+export interface HisVitalSign {
+  id: string;
+  inpatientId: string;
+  recordDate: string;
+  recordTime: string;
+  temperature?: number;
+  pulse?: number;
+  respiration?: number;
+  bloodPressureSystolic?: number;
+  bloodPressureDiastolic?: number;
+  height?: number;
+  weight?: number;
+  painScore?: number;
+  nurseName?: string;
+  remark?: string;
+}
+
+export interface CreateHisVitalSignRequest {
+  inpatientId: string;
+  recordDate: string;
+  recordTime: string;
+  temperature?: number;
+  pulse?: number;
+  respiration?: number;
+  bloodPressureSystolic?: number;
+  bloodPressureDiastolic?: number;
+  height?: number;
+  weight?: number;
+  painScore?: number;
+  nurseName?: string;
+  remark?: string;
+}
+
+export interface HisNursingRecord {
+  id: string;
+  inpatientId: string;
+  recordType: 'general' | 'intake_output' | 'fall_risk' | 'pressure_sore';
+  content: string;
+  intakeAmount?: number;
+  outputAmount?: number;
+  nurseName?: string;
+  recordTime: string;
+}
+
+export interface CreateHisNursingRecordRequest {
+  inpatientId: string;
+  recordType: HisNursingRecord['recordType'];
+  content: string;
+  intakeAmount?: number;
+  outputAmount?: number;
+  nurseName?: string;
+  recordTime: string;
+}
+
+export interface HisDrugInventory {
+  id: string;
+  drugKey: string;
+  drugName: string;
+  specLabel?: string;
+  manufacturer?: string;
+  batchNo?: string;
+  expiryDate?: string;
+  quantity: number;
+  unit: string;
+  unitPrice: number;
+  lowStockThreshold: number;
+}
+
+export interface HisPharmacyDispense {
+  id: string;
+  dispenseType: 'outpatient' | 'inpatient';
+  clinicRecordId?: string;
+  inpatientId?: string;
+  orderId?: string;
+  drugName: string;
+  specLabel?: string;
+  quantity: number;
+  unit?: string;
+  pharmacistName?: string;
+  status: 'pending' | 'dispensed' | 'cancelled';
+  dispensedAt?: string;
+  patientName?: string;
+  department?: string;
+  bedNo?: string;
+  orderingDoctor?: string;
+  createdAt?: string;
+}
+
+export interface CreatePharmacyDispenseRequest {
+  dispenseType: 'outpatient' | 'inpatient';
+  clinicRecordId?: string;
+  inpatientId?: string;
+  orderId?: string;
+  drugName: string;
+  specLabel?: string;
+  quantity: number;
+  unit?: string;
+  patientName?: string;
+  department?: string;
+  bedNo?: string;
+  orderingDoctor?: string;
+}
+
+export interface HisExamRequest {
+  id: string;
+  requestType: 'lab' | 'radiology' | 'ultrasound' | 'ecg' | 'endoscopy' | 'pathology';
+  inpatientId?: string;
+  clinicRecordId?: string;
+  examItem: string;
+  examCategory?: string;
+  clinicalIndication?: string;
+  orderingDoctor?: string;
+  status: 'pending' | 'sampling' | 'processing' | 'resulted' | 'cancelled';
+  result?: string;
+  resultDoctor?: string;
+  resultTime?: string;
+  departmentTo?: string;
+  patientName?: string;
+}
+
+export interface CreateExamRequestRequest {
+  requestType: HisExamRequest['requestType'];
+  inpatientId?: string;
+  clinicRecordId?: string;
+  examItem: string;
+  examCategory?: string;
+  clinicalIndication?: string;
+  orderingDoctor?: string;
+  departmentTo?: string;
+}
+
+export interface UpdateExamResultRequest {
+  result: string;
+  resultDoctor?: string;
+}
+
+export interface HisFeeRecord {
+  id: string;
+  feeType: string;
+  sourceType: 'outpatient' | 'inpatient';
+  clinicRecordId?: string;
+  inpatientId?: string;
+  itemName: string;
+  amount: number;
+  quantity?: number;
+  unit?: string;
+  paymentMethod?: string;
+  status: 'unpaid' | 'paid' | 'refunded';
+  cashierName?: string;
+  paidAt?: string;
+  remark?: string;
+}
+
+export interface CreateFeeRecordRequest {
+  feeType: string;
+  sourceType: 'outpatient' | 'inpatient';
+  clinicRecordId?: string;
+  inpatientId?: string;
+  itemName: string;
+  amount: number;
+  quantity?: number;
+  unit?: string;
+  paymentMethod?: string;
+  cashierName?: string;
+  remark?: string;
+}
+
+export interface HisDeposit {
+  id: string;
+  inpatientId: string;
+  amount: number;
+  paymentMethod?: string;
+  transactionType: 'deposit' | 'refund';
+  cashierName?: string;
+  remark?: string;
+  createdAt: string;
+}
+
+export interface CreateDepositRequest {
+  inpatientId: string;
+  amount: number;
+  paymentMethod?: string;
+  transactionType: 'deposit' | 'refund';
+  cashierName?: string;
+  remark?: string;
+}
+
+export interface HisDischargeSummary {
+  id: string;
+  inpatientId: string;
+  admissionDiagnosis?: string;
+  dischargeDiagnosis?: string;
+  admissionCondition?: string;
+  treatmentProcess?: string;
+  dischargeCondition?: string;
+  dischargeOrder?: string;
+  dischargeMedications?: string;
+  hospitalDays?: number;
+  attendingDoctor?: string;
+  dischargeDate?: string;
+}
+
+export interface HisInpatientRecordHome {
+  id: string;
+  inpatientId: string;
+  patientName: string;
+  gender?: string;
+  age?: string;
+  idCard?: string;
+  address?: string;
+  phone?: string;
+  admissionDate?: string;
+  dischargeDate?: string;
+  hospitalDays?: number;
+  admittingDept?: string;
+  dischargingDept?: string;
+  bedNo?: string;
+  admissionDiagnosis?: string;
+  dischargeDiagnosis?: string;
+  pathologicalDiagnosis?: string;
+  operations?: { name: string; date: string; operator?: string; anesthesia?: string }[];
+  complications?: string;
+  hospitalCost?: number;
+  attendingDoctor?: string;
+}
+
+export interface HisStatisticsOverview {
+  todayRegistrations: number;
+  todayOutpatientVisits: number;
+  todayDischarges: number;
+  occupiedBeds: number;
+  totalBeds: number;
+  bedOccupancyRate: string;
+  todayRevenue: number;
+  deptRevenueRanking: { deptName: string; revenue: number }[];
+}
+

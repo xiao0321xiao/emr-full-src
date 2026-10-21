@@ -1,0 +1,317 @@
+import { useEffect, useState } from 'react';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import * as api from '@client/src/api';
+import type { HisDepartment, HisOrder } from '@shared/api.interface';
+
+const statusMap: Record<string, { label: string; className: string }> = {
+  pending: { label: '待执行', className: 'bg-amber-100 text-amber-700 border border-amber-200' },
+  active: { label: '执行中', className: 'bg-blue-100 text-blue-700 border border-blue-200' },
+  executed: { label: '已完成', className: 'bg-emerald-100 text-emerald-700 border border-emerald-200' },
+  stopped: { label: '已停止', className: 'bg-slate-100 text-slate-600 border border-slate-200' },
+  cancelled: { label: '已取消', className: 'bg-slate-100 text-slate-600 border border-slate-200' },
+};
+
+const orderTypeMap: Record<string, string> = {
+  long_term: '长期',
+  temporary: '临时',
+};
+
+export default function ExecutePage() {
+  const [departments, setDepartments] = useState<HisDepartment[]>([]);
+  const [orders, setOrders] = useState<HisOrder[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [deptId, setDeptId] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<HisOrder | null>(null);
+  const [nurseName, setNurseName] = useState('值班护士');
+  const [executing, setExecuting] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const list = await api.his.listDepartments('clinical');
+        if (mounted) {
+          setDepartments(list);
+          if (list.length > 0) setDeptId(list[0].id);
+        }
+      } catch (error) {
+        logger.error('获取科室列表失败', error);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!deptId) return;
+    let mounted = true;
+    setLoading(true);
+    (async () => {
+      try {
+        const params: { status?: string; orderType?: string } = {};
+        if (statusFilter) params.status = statusFilter;
+        if (typeFilter) params.orderType = typeFilter;
+        // listOrders doesn't take deptId directly; we filter by pulling all and matching
+        const allOrders = await api.his.listOrders(params);
+        // fetch inpatients of this dept to know which orders belong
+        const inpatientRes = await api.his.listInpatients({
+          page: 1,
+          pageSize: 200,
+          deptId,
+          status: 'admitted',
+        });
+        const inpatientIds = new Set(inpatientRes.items.map((item) => item.id));
+        const filtered = allOrders.filter((o) => inpatientIds.has(o.inpatientId));
+        if (mounted) setOrders(filtered);
+      } catch (error) {
+        logger.error('获取医嘱列表失败', error);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [deptId, statusFilter, typeFilter]);
+
+  const handleOpenExecute = (order: HisOrder) => {
+    setSelectedOrder(order);
+    setNurseName('值班护士');
+    setConfirmOpen(true);
+  };
+
+  const handleExecute = async () => {
+    if (!selectedOrder) return;
+    setExecuting(true);
+    try {
+      await api.his.executeOrder(selectedOrder.id, nurseName);
+      setConfirmOpen(false);
+      setSelectedOrder(null);
+      // refresh
+      const params: { status?: string; orderType?: string } = {};
+      if (statusFilter) params.status = statusFilter;
+      if (typeFilter) params.orderType = typeFilter;
+      const allOrders = await api.his.listOrders(params);
+      const inpatientRes = await api.his.listInpatients({
+        page: 1,
+        pageSize: 200,
+        deptId,
+        status: 'admitted',
+      });
+      const inpatientIds = new Set(inpatientRes.items.map((item) => item.id));
+      setOrders(allOrders.filter((o) => inpatientIds.has(o.inpatientId)));
+    } catch (error) {
+      logger.error('执行医嘱失败', error);
+    } finally {
+      setExecuting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-6">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-[#1e3a8a]">医嘱执行</h1>
+          <p className="text-slate-500 mt-1">护士工作站 · 医嘱执行管理</p>
+        </div>
+
+        {/* 筛选栏 */}
+        <div className="bg-white rounded-lg shadow-sm p-4 mb-4 flex flex-wrap gap-4 items-center">
+          <div className="flex items-center gap-2">
+            <label className="text-sm text-slate-600 w-16">科室</label>
+            <select
+              value={deptId}
+              onChange={(e) => setDeptId(e.target.value)}
+              className="border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent w-40"
+            >
+              {departments.map((dept) => (
+                <option key={dept.id} value={dept.id}>
+                  {dept.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-sm text-slate-600 w-16">状态</label>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent w-32"
+            >
+              <option value="">全部</option>
+              <option value="pending">待执行</option>
+              <option value="active">执行中</option>
+              <option value="executed">已完成</option>
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-sm text-slate-600 w-16">类型</label>
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent w-32"
+            >
+              <option value="">全部</option>
+              <option value="long_term">长期</option>
+              <option value="temporary">临时</option>
+            </select>
+          </div>
+        </div>
+
+        {/* 医嘱列表 */}
+        <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-[#1e3a8a] text-white">
+                <tr>
+                  <th className="px-4 py-3 text-left font-medium">执行时间</th>
+                  <th className="px-4 py-3 text-left font-medium">患者姓名</th>
+                  <th className="px-4 py-3 text-left font-medium">床号</th>
+                  <th className="px-4 py-3 text-left font-medium">医嘱内容</th>
+                  <th className="px-4 py-3 text-left font-medium">用法</th>
+                  <th className="px-4 py-3 text-left font-medium">频次</th>
+                  <th className="px-4 py-3 text-left font-medium">开嘱医生</th>
+                  <th className="px-4 py-3 text-left font-medium">状态</th>
+                  <th className="px-4 py-3 text-left font-medium">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading && (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
+                      加载中...
+                    </td>
+                  </tr>
+                )}
+                {!loading && orders.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
+                      暂无医嘱
+                    </td>
+                  </tr>
+                )}
+                {!loading &&
+                  orders.map((order, idx) => {
+                    const statusInfo = statusMap[order.status] ?? {
+                      label: order.status,
+                      className: 'bg-slate-100 text-slate-600',
+                    };
+                    return (
+                      <tr
+                        key={order.id}
+                        className={`border-t border-slate-100 hover:bg-blue-50 transition-colors ${
+                          idx % 2 === 1 ? 'bg-slate-50/50' : ''
+                        }`}
+                      >
+                        <td className="px-4 py-3 text-slate-700">
+                          {order.executedAt
+                            ? new Date(order.executedAt).toLocaleString('zh-CN')
+                            : order.startTime
+                              ? new Date(order.startTime).toLocaleString('zh-CN')
+                              : '-'}
+                        </td>
+                        <td className="px-4 py-3 font-medium text-slate-800">
+                          {order.patientName || '-'}
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{order.bedNo || '-'}</td>
+                        <td className="px-4 py-3 text-slate-700">
+                          <div>{order.content}</div>
+                          {order.dosage && (
+                            <div className="text-xs text-slate-500">{order.dosage}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{order.route || '-'}</td>
+                        <td className="px-4 py-3 text-slate-700">
+                          <span className="inline-flex items-center gap-1">
+                            {order.frequency || '-'}
+                            <span className="text-xs text-slate-400">
+                              {orderTypeMap[order.orderType] || ''}
+                            </span>
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{order.doctorName || '-'}</td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-block px-2 py-0.5 text-xs rounded-full ${statusInfo.className}`}
+                          >
+                            {statusInfo.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          {order.status === 'pending' && (
+                            <button
+                              onClick={() => handleOpenExecute(order)}
+                              className="px-3 py-1 text-xs bg-[#3182ce] text-white rounded-md hover:bg-[#2c5282] transition-colors"
+                            >
+                              执行
+                            </button>
+                          )}
+                          {order.status !== 'pending' && (
+                            <span className="text-slate-400 text-xs">-</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* 执行确认弹窗 */}
+      {confirmOpen && selectedOrder && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl w-96 p-6">
+            <h3 className="text-lg font-bold text-slate-800 mb-4">执行医嘱确认</h3>
+            <div className="space-y-3 text-sm">
+              <div className="flex">
+                <span className="text-slate-500 w-20">患者：</span>
+                <span className="text-slate-800 font-medium">
+                  {selectedOrder.patientName || '-'}
+                </span>
+              </div>
+              <div className="flex">
+                <span className="text-slate-500 w-20">床号：</span>
+                <span className="text-slate-800">{selectedOrder.bedNo || '-'}</span>
+              </div>
+              <div className="flex">
+                <span className="text-slate-500 w-20">医嘱内容：</span>
+                <span className="text-slate-800">{selectedOrder.content}</span>
+              </div>
+              <div className="flex items-center">
+                <label className="text-slate-500 w-20">执行护士：</label>
+                <input
+                  type="text"
+                  value={nurseName}
+                  onChange={(e) => setNurseName(e.target.value)}
+                  className="flex-1 border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-6">
+              <button
+                onClick={() => setConfirmOpen(false)}
+                disabled={executing}
+                className="px-4 py-1.5 text-sm border border-slate-300 rounded-md text-slate-600 hover:bg-slate-50 transition-colors"
+              >
+                取消
+              </button>
+              <button
+                onClick={handleExecute}
+                disabled={executing || !nurseName.trim()}
+                className="px-4 py-1.5 text-sm bg-[#3182ce] text-white rounded-md hover:bg-[#2c5282] transition-colors disabled:opacity-50"
+              >
+                {executing ? '执行中...' : '确认执行'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

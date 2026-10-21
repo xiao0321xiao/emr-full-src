@@ -1,0 +1,275 @@
+import { useEffect, useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { BedDouble, Filter, UserCheck } from 'lucide-react';
+import * as api from '@client/src/api';
+import type { HisDepartment, HisBed, HisInpatient } from '@shared/api.interface';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+
+const statusMap: Record<string, { label: string; color: string; bg: string }> = {
+  empty: { label: '空床', color: 'text-green-700', bg: 'bg-green-100 border-green-200' },
+  occupied: { label: '已占', color: 'text-red-700', bg: 'bg-red-100 border-red-200' },
+  cleaning: { label: '清扫中', color: 'text-amber-700', bg: 'bg-amber-100 border-amber-200' },
+  maintenance: { label: '维修中', color: 'text-slate-700', bg: 'bg-slate-100 border-slate-200' },
+};
+
+export default function BedsPage() {
+  const navigate = useNavigate();
+
+  const [departments, setDepartments] = useState<HisDepartment[]>([]);
+  const [beds, setBeds] = useState<HisBed[]>([]);
+  const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
+
+  const [selectedDeptId, setSelectedDeptId] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        setLoading(true);
+        const depts: HisDepartment[] = await api.his.listDepartments('clinical');
+        setDepartments(depts);
+        if (depts.length > 0 && !selectedDeptId) {
+          setSelectedDeptId(depts[0].id);
+        }
+      } catch (e: unknown) {
+        logger.error('加载科室列表失败', e);
+        setError('加载科室列表失败');
+      } finally {
+        setLoading(false);
+      }
+    };
+    void load();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!selectedDeptId) return;
+    const load = async () => {
+      try {
+        const [bedList, inpatientRes] = await Promise.all([
+          api.his.listBeds(selectedDeptId),
+          api.his.listInpatients({
+            page: 1,
+            pageSize: 100,
+            deptId: selectedDeptId,
+            status: 'admitted',
+          }),
+        ]);
+        setBeds(bedList);
+        setInpatients(inpatientRes.items);
+      } catch (e: unknown) {
+        logger.error('加载床位数据失败', e);
+        setError('加载床位数据失败');
+      }
+    };
+    void load();
+  }, [selectedDeptId]);
+
+  const filteredBeds = useMemo(() => {
+    if (statusFilter === 'all') return beds;
+    return beds.filter((b) => b.status === statusFilter);
+  }, [beds, statusFilter]);
+
+  // Group beds by ward / room
+  const bedsByWard = useMemo(() => {
+    const groups: Record<string, HisBed[]> = {};
+    for (const bed of filteredBeds) {
+      const key = bed.ward || bed.roomNo || '未分区';
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(bed);
+    }
+    return groups;
+  }, [filteredBeds]);
+
+  const getInpatientForBed = (bedId: string): HisInpatient | undefined => {
+    return inpatients.find((ip) => ip.bedId === bedId);
+  };
+
+  const handleAdmit = (bed: HisBed) => {
+    navigate(`/his/inpatient/admission?bedId=${bed.id}&deptId=${bed.deptId}`);
+  };
+
+  const stats = useMemo(() => {
+    const total = beds.length;
+    const occupied = beds.filter((b) => b.status === 'occupied').length;
+    const empty = beds.filter((b) => b.status === 'empty').length;
+    return { total, occupied, empty };
+  }, [beds]);
+
+  if (loading) {
+    return (
+      <div className="bg-white rounded-lg p-6 shadow-sm">
+        <div className="text-slate-500 text-center py-12">加载中...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white rounded-lg shadow-sm px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center">
+          <BedDouble className="text-blue-600 mr-3" size={22} />
+          <h1 className="text-xl font-bold text-slate-800">床位管理</h1>
+        </div>
+        <div className="flex items-center gap-6 text-sm">
+          <div className="text-slate-600">
+            总床位：<span className="font-semibold text-slate-800">{stats.total}</span>
+          </div>
+          <div className="text-slate-600">
+            已占：<span className="font-semibold text-red-600">{stats.occupied}</span>
+          </div>
+          <div className="text-slate-600">
+            空床：<span className="font-semibold text-green-600">{stats.empty}</span>
+          </div>
+        </div>
+      </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded-lg text-sm">
+          {error}
+        </div>
+      )}
+
+      {/* Filters */}
+      <div className="bg-white rounded-lg shadow-sm px-5 py-3 flex items-center gap-4">
+        <Filter size={16} className="text-slate-500" />
+        <div className="flex items-center gap-2">
+          <label className="text-sm text-slate-600">科室：</label>
+          <select
+            className="border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            value={selectedDeptId}
+            onChange={(e) => setSelectedDeptId(e.target.value)}
+          >
+            {departments.map((dept) => (
+              <option key={dept.id} value={dept.id}>
+                {dept.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="text-sm text-slate-600">状态：</label>
+          <select
+            className="border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="all">全部</option>
+            <option value="empty">空床</option>
+            <option value="occupied">已占</option>
+            <option value="cleaning">清扫中</option>
+            <option value="maintenance">维修中</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Bed grid by ward */}
+      {Object.keys(bedsByWard).length === 0 ? (
+        <div className="bg-white rounded-lg shadow-sm p-12 text-center text-slate-400">
+          暂无床位数据
+        </div>
+      ) : (
+        Object.entries(bedsByWard).map(([ward, wardBeds]) => (
+          <div key={ward} className="bg-white rounded-lg shadow-sm p-5">
+            <h2 className="text-base font-semibold text-slate-800 mb-4 pb-2 border-b border-slate-100">
+              {ward}
+              <span className="text-sm font-normal text-slate-500 ml-2">
+                共 {wardBeds.length} 张床位
+              </span>
+            </h2>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+              {wardBeds.map((bed) => {
+                const info = statusMap[bed.status] || statusMap.empty;
+                const inpatient = getInpatientForBed(bed.id);
+                return (
+                  <div
+                    key={bed.id}
+                    className={`border rounded-lg p-4 transition-all hover:shadow-md ${
+                      bed.status === 'occupied'
+                        ? 'border-red-200 bg-white'
+                        : bed.status === 'empty'
+                          ? 'border-green-200 bg-white'
+                          : 'border-slate-200 bg-white'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between mb-2">
+                      <div className="text-2xl font-bold text-slate-800">{bed.bedNo}</div>
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded border ${info.bg} ${info.color}`}
+                      >
+                        {info.label}
+                      </span>
+                    </div>
+
+                    {bed.bedType !== 'general' && (
+                      <div className="text-xs text-slate-500 mb-2">
+                        {bed.bedType === 'vip'
+                          ? 'VIP床'
+                          : bed.bedType === 'icu'
+                            ? 'ICU床'
+                            : bed.bedType === 'isolation'
+                              ? '隔离床'
+                              : ''}
+                      </div>
+                    )}
+
+                    {bed.status === 'occupied' && inpatient ? (
+                      <div className="space-y-1 text-sm border-t border-slate-100 pt-2 mt-2">
+                        <div className="flex items-center">
+                          <UserCheck size={14} className="text-blue-600 mr-1.5 flex-shrink-0" />
+                          <span className="text-slate-800 font-medium truncate">
+                            {inpatient.patientName}
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-500 pl-[22px]">
+                          住院号：{inpatient.inpatientNo}
+                        </div>
+                        {inpatient.admissionDate && (
+                          <div className="text-xs text-slate-500 pl-[22px]">
+                            入科：{inpatient.admissionDate.slice(0, 10)}
+                          </div>
+                        )}
+                        {inpatient.nursingGrade && (
+                          <div className="text-xs pl-[22px]">
+                            <span className="text-slate-500">护理：</span>
+                            <span
+                              className={
+                                inpatient.nursingGrade === '特级'
+                                  ? 'text-red-600 font-medium'
+                                  : inpatient.nursingGrade === '一级'
+                                    ? 'text-orange-600 font-medium'
+                                    : 'text-slate-600'
+                              }
+                            >
+                              {inpatient.nursingGrade}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    ) : bed.status === 'empty' ? (
+                      <div className="mt-2 pt-2 border-t border-slate-100">
+                        <button
+                          type="button"
+                          className="w-full text-xs py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
+                          onClick={() => handleAdmit(bed)}
+                        >
+                          安排入院
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-slate-400 mt-2 pt-2 border-t border-slate-100 text-center">
+                        暂不可用
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
