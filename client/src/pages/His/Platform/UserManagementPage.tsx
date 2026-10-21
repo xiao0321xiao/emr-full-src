@@ -141,7 +141,15 @@ const initialForm: FormState = {
   isActive: true,
 };
 
-export default function UserManagementPage() {
+export default function UserManagementPageWrapper() {
+  return (
+    <DebugErrorBoundary>
+      <UserManagementPage />
+    </DebugErrorBoundary>
+  );
+}
+
+function UserManagementPage() {
   const [list, setList] = useState<HisUser[]>([]);
   const [deptOptions, setDeptOptions] = useState<HisDepartment[]>([]);
   const [searchText, setSearchText] = useState('');
