@@ -20,6 +20,7 @@ import hospitalLogo from '@client/src/assets/hospital-logo.png';
 import signatureImg from '@client/src/assets/signature.png';
 import { Image } from '@client/src/components/ui/image';
 import { QRCodeSVG } from 'qrcode.react';
+import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -237,66 +238,81 @@ const ClinicRecordPage = () => {
     };
   }, [id]);
 
-  // 后端 ClinicRecord → 本地 ClinicRecord 格式转换
+  // 后端 ClinicRecord → 本地 ClinicRecord 格式转换（全字段兜底，避免旧数据字段缺失导致白屏）
   const convertApiToLocal = (apiRecord: import('@shared/api.interface').ClinicRecord): ClinicRecord => {
+    const safeExam = (apiRecord.physicalExam as unknown) as Record<string, unknown>;
+    const safeDiagnoses = Array.isArray(apiRecord.diagnoses) ? apiRecord.diagnoses : [];
+    const safePrescriptions = Array.isArray(apiRecord.prescriptions) ? apiRecord.prescriptions : [];
+    const safeTreatmentPlan = Array.isArray(
+      (apiRecord as { treatmentPlan?: unknown }).treatmentPlan,
+    )
+      ? ((apiRecord as { treatmentPlan: { key: string; name: string; details?: string }[] })
+          .treatmentPlan as { key: string; name: string; details?: string }[])
+      : [];
+
     return {
-      id: apiRecord.id,
-      recordNo: apiRecord.recordNo,
-      visitDate: apiRecord.visitDate,
-      department: apiRecord.department,
-      departments: apiRecord.departments || [],
-      patientName: apiRecord.patientName,
-      gender: apiRecord.gender,
-      age: apiRecord.age,
-      phone: apiRecord.phone,
-      chiefComplaint: apiRecord.chiefComplaint,
-      presentIllness: apiRecord.presentIllness,
-      pastHistory: apiRecord.pastHistory,
-      personalHistory: apiRecord.personalHistory,
-      familyHistory: apiRecord.familyHistory,
+      id: apiRecord.id ?? '',
+      recordNo: apiRecord.recordNo ?? '',
+      visitDate: apiRecord.visitDate ?? '',
+      department: apiRecord.department ?? '',
+      departments: Array.isArray(apiRecord.departments) ? apiRecord.departments : [],
+      patientName: apiRecord.patientName ?? '',
+      gender: apiRecord.gender ?? '',
+      age: apiRecord.age ?? '',
+      phone: apiRecord.phone ?? '',
+      chiefComplaint: apiRecord.chiefComplaint ?? '',
+      presentIllness: apiRecord.presentIllness ?? '',
+      pastHistory: apiRecord.pastHistory ?? '',
+      personalHistory: apiRecord.personalHistory ?? '',
+      familyHistory: apiRecord.familyHistory ?? '',
       physicalExam: {
-        consciousness: apiRecord.physicalExam.consciousness,
-        orientation: apiRecord.physicalExam.orientation,
-        perception: apiRecord.physicalExam.perception,
-        thinking: apiRecord.physicalExam.thinking,
-        emotion: apiRecord.physicalExam.emotion,
-        cognition: apiRecord.physicalExam.cognition,
-        behavior: apiRecord.physicalExam.behavior,
-        general: apiRecord.physicalExam.general,
-        notes: apiRecord.physicalExam.notes,
+        consciousness: Array.isArray(safeExam.consciousness) ? safeExam.consciousness as string[] : [],
+        orientation: Array.isArray(safeExam.orientation) ? safeExam.orientation as string[] : [],
+        perception: Array.isArray(safeExam.perception) ? safeExam.perception as string[] : [],
+        thinking: Array.isArray(safeExam.thinking) ? safeExam.thinking as string[] : [],
+        emotion: Array.isArray(safeExam.emotion) ? safeExam.emotion as string[] : [],
+        cognition: Array.isArray(safeExam.cognition) ? safeExam.cognition as string[] : [],
+        behavior: Array.isArray(safeExam.behavior) ? safeExam.behavior as string[] : [],
+        general: typeof safeExam.general === 'string' ? safeExam.general : '',
+        notes: typeof safeExam.notes === 'string' ? safeExam.notes : '',
       },
-      auxiliaryExam: apiRecord.auxiliaryExam,
-      diagnoses: apiRecord.diagnoses.map((d) => ({
-        diseaseKey: d.diseaseKey,
+      auxiliaryExam: apiRecord.auxiliaryExam ?? '',
+      diagnoses: safeDiagnoses.map((d) => ({
+        diseaseKey: d.diseaseKey ?? '',
         severity: d.severity,
         subtype: d.subtype,
         course: d.course,
-        isSuspected: d.isSuspected,
+        isSuspected: d.isSuspected ?? false,
+        specifiers: [],
       })),
-      prescriptions: apiRecord.prescriptions.map((p) => ({
-        drugKey: p.drugKey,
+      prescriptions: safePrescriptions.map((p) => ({
+        drugKey: p.drugKey ?? '',
         form: p.form,
         specLabel: p.specLabel,
         manufacturer: p.manufacturer,
-        dosageAmount: p.dosage,
-        frequency: p.frequency,
+        dosageAmount: p.dosage ?? '',
+        frequency: p.frequency ?? '',
         timing: p.timeOfDay,
         route: p.route,
         durationDays: p.durationDays ? String(p.durationDays) : '',
         quantity: p.quantity ? String(p.quantity) : '1',
         dosage: '',
         duration: p.durationDays ? `${p.durationDays}天` : '',
-        dosageMode: p.dosageMode,
-        morningDosage: p.morningDosage,
-        noonDosage: p.noonDosage,
-        eveningDosage: p.eveningDosage,
-        bedtimeDosage: p.bedtimeDosage,
-        frequencyPreset: p.frequencyPreset,
+        dosageMode: ((p as { dosageMode?: string }).dosageMode ?? 'simple') as 'simple' | 'flexible',
+        morningDosage: (p as { morningDosage?: string }).morningDosage,
+        noonDosage: (p as { noonDosage?: string }).noonDosage,
+        eveningDosage: (p as { eveningDosage?: string }).eveningDosage,
+        bedtimeDosage: (p as { bedtimeDosage?: string }).bedtimeDosage,
+        frequencyPreset: (p as { frequencyPreset?: string }).frequencyPreset,
       })),
-      treatmentPlan: (apiRecord as { treatmentPlan?: { key: string; name: string; details?: string }[] }).treatmentPlan ?? [],
-      nonDrugTreatment: apiRecord.nonDrugTreatment,
-      healthEducation: apiRecord.healthEducation,
-      createdAt: new Date(apiRecord.createdAt).getTime(),
+      treatmentPlan: safeTreatmentPlan.map((t) => ({
+        key: t.key ?? '',
+        name: t.name ?? '',
+        details: t.details ?? '',
+      })),
+      nonDrugTreatment: apiRecord.nonDrugTreatment ?? '',
+      healthEducation: apiRecord.healthEducation ?? '',
+      createdAt: apiRecord.createdAt ? new Date(apiRecord.createdAt).getTime() : Date.now(),
     };
   };
 
@@ -810,7 +826,29 @@ const ClinicRecordPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f0f7ff] print:bg-white">
+    <ErrorBoundary
+      fallback={
+        <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
+          <div className="bg-white rounded-lg shadow-sm p-6 max-w-md text-center">
+            <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-3" />
+            <h2 className="text-lg font-bold text-[#1a202c] mb-2">
+              页面加载异常
+            </h2>
+            <p className="text-sm text-[#4a5568] mb-5">
+              数据格式不兼容或加载失败，请返回列表重试
+            </p>
+            <Link
+              to="/clinic/my-records"
+              className="inline-flex items-center justify-center h-9 px-4 bg-[#3182ce] text-white rounded text-sm hover:bg-[#2b6cb0]"
+            >
+              <ArrowLeft className="w-4 h-4 mr-1.5" />
+              返回病历列表
+            </Link>
+          </div>
+        </div>
+      }
+    >
+      <div className="min-h-screen bg-[#f0f7ff] print:bg-white">
        {/* 顶部操作栏（打印时隐藏） */}
        <div className="bg-[#2c5282] text-white sticky top-0 z-10 print:hidden shadow-sm">
          <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between">
@@ -1021,6 +1059,7 @@ const ClinicRecordPage = () => {
         }
       `}</style>
     </div>
+    </ErrorBoundary>
   );
 };
 
