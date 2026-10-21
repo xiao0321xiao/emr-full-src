@@ -7,9 +7,11 @@ import type { ClinicRecord, HisDepartment, HisBed } from '@shared/api.interface'
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 
 export default function AdmissionPage() {
   const navigate = useNavigate();
+  const { profile } = useDoctorProfile();
   const [searchParams] = useSearchParams();
   const bedIdParam = searchParams.get('bedId');
   const deptIdParam = searchParams.get('deptId');
@@ -27,7 +29,7 @@ export default function AdmissionPage() {
 
   const [diagnosis, setDiagnosis] = useState('');
   const [admissionReason, setAdmissionReason] = useState('');
-  const [attendingDoctor, setAttendingDoctor] = useState('乐可');
+  const [attendingDoctor, setAttendingDoctor] = useState(profile.name);
   const [nursingGrade, setNursingGrade] = useState('二级');
   const [deposit, setDeposit] = useState<string>('');
 
@@ -147,7 +149,7 @@ export default function AdmissionPage() {
             amount: depositNum,
             paymentMethod: '现金',
             transactionType: 'deposit',
-            cashierName: '乐可',
+            cashierName: profile.name || '未设置',
             remark: '入院预交金',
           });
         } catch (e: unknown) {

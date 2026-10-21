@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   FileText,
   AlertTriangle,
@@ -85,7 +86,16 @@ const MOCK_REMINDERS = [
 ];
 
 export default function EmrDashboardPage() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<'pending' | 'quality' | 'reminder'>('pending');
+
+  const handleWriteEmr = (type: string) => {
+    if (type.includes('住院')) {
+      navigate('/hospital/emr/inpatient');
+    } else {
+      navigate('/hospital/emr/outpatient');
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -221,7 +231,12 @@ export default function EmrDashboardPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button size="sm" variant="default" className="text-xs">
+                          <Button
+                            size="sm"
+                            variant="default"
+                            className="text-xs"
+                            onClick={() => handleWriteEmr(item.type)}
+                          >
                             立即书写
                           </Button>
                         </TableCell>
@@ -320,13 +335,14 @@ export default function EmrDashboardPage() {
             </CardHeader>
             <CardContent className="p-3 grid grid-cols-2 gap-2">
               {[
-                { label: '新建门诊病历', icon: <FileText className="w-5 h-5" />, color: 'bg-blue-100 text-blue-600' },
-                { label: '新建住院病历', icon: <Stethoscope className="w-5 h-5" />, color: 'bg-emerald-100 text-emerald-600' },
-                { label: '医嘱录入', icon: <Pill className="w-5 h-5" />, color: 'bg-amber-100 text-amber-600' },
-                { label: '病历质控', icon: <CheckCircle className="w-5 h-5" />, color: 'bg-purple-100 text-purple-600' },
+                { label: '新建门诊病历', icon: <FileText className="w-5 h-5" />, color: 'bg-blue-100 text-blue-600', action: () => navigate('/hospital/emr/outpatient') },
+                { label: '新建住院病历', icon: <Stethoscope className="w-5 h-5" />, color: 'bg-emerald-100 text-emerald-600', action: () => navigate('/hospital/emr/inpatient') },
+                { label: '医嘱录入', icon: <Pill className="w-5 h-5" />, color: 'bg-amber-100 text-amber-600', action: () => navigate('/hospital/emr/orders') },
+                { label: '病历质控', icon: <CheckCircle className="w-5 h-5" />, color: 'bg-purple-100 text-purple-600', action: () => setActiveTab('quality') },
               ].map((action) => (
                 <button
                   key={action.label}
+                  onClick={action.action}
                   className="flex flex-col items-center gap-2 p-3 rounded-lg border border-slate-200 hover:bg-slate-50 hover:border-blue-300 transition-colors"
                 >
                   <div className={`w-10 h-10 rounded-lg ${action.color} flex items-center justify-center`}>

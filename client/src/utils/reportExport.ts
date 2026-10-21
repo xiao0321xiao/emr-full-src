@@ -324,23 +324,30 @@ function replaceCanvasWithImages(
  * 导出宽度固定 794px（A4 标准宽度），高度自适应
  * @param el 报告DOM元素引用
  * @param fileName 下载文件名
+ * @param doctorName 医生姓名，用于签名位替换
  */
 export async function exportTaskReportImage(
   el: HTMLElement,
   fileName: string,
+  doctorName = '',
 ): Promise<void> {
   let offscreenContainer: HTMLDivElement | null = null;
+  // 保存原始 body overflow，避免离屏容器引发滚动条
+  const origBodyOverflow = document.body.style.overflow;
   try {
+    // 等待字体加载完成，避免导出时字体缺失导致排版错乱
     if ('fonts' in document && typeof (document as any).fonts?.ready === 'object') {
       try {
         await (document as any).fonts.ready;
       } catch {
-        // 忽略字体加载失败
+        // 字体 ready 失败不阻塞导出，降级使用系统字体
       }
     }
 
+    // 离屏容器：使用 absolute 定位而非 fixed，避免 fixed 定位下
+    // html-to-image 对视图坐标计算异常导致的内容截断
     offscreenContainer = document.createElement('div');
-    offscreenContainer.style.position = 'fixed';
+    offscreenContainer.style.position = 'absolute';
     offscreenContainer.style.left = '-9999px';
     offscreenContainer.style.top = '0';
     offscreenContainer.style.width = '794px';
@@ -350,6 +357,8 @@ export async function exportTaskReportImage(
     offscreenContainer.style.zIndex = '-9999';
     offscreenContainer.style.overflow = 'visible';
     offscreenContainer.style.background = 'transparent';
+    // 防止离屏容器撑出水平滚动条
+    document.body.style.overflowX = 'hidden';
     document.body.appendChild(offscreenContainer);
 
     const cloned = el.cloneNode(true) as HTMLElement;
@@ -369,7 +378,44 @@ export async function exportTaskReportImage(
     cloned.style.display = 'block';
     cloned.style.float = 'none';
     cloned.style.clear = 'both';
+    cloned.style.overflow = 'visible';
+    cloned.style.maxHeight = 'none';
+    // clearfix：防止浮动子元素导致父级高度塌陷，造成底部内容截断
+    cloned.style.setProperty('&::after', '');
+    cloned.setAttribute('data-export-clone', 'true');
     offscreenContainer.appendChild(cloned);
+
+    // 注入 clearfix 样式，处理浮动元素高度塌陷问题
+    const clearfixStyle = document.createElement('style');
+    clearfixStyle.textContent = `
+      [data-export-clone]::after {
+        content: '';
+        display: table;
+        clear: both;
+      }
+      [data-export-clone] * {
+        page-break-before: auto !important;
+        page-break-after: auto !important;
+        break-before: auto !important;
+        break-after: auto !important;
+      }
+      [data-export-clone] .js-page-break {
+        display: none !important;
+      }
+    `;
+    offscreenContainer.appendChild(clearfixStyle);
+
+    // 清除打印分页残留：移除 js-page-break 元素和 page-break 样式
+    const pageBreakEls = cloned.querySelectorAll('.js-page-break');
+    for (let i = 0; i < pageBreakEls.length; i++) {
+      pageBreakEls[i].remove();
+    }
+    const rowsWithBreak = cloned.querySelectorAll('tr[style*="page-break-before"]');
+    for (let i = 0; i < rowsWithBreak.length; i++) {
+      const row = rowsWithBreak[i] as HTMLElement;
+      row.style.pageBreakBefore = 'auto';
+      row.style.breakBefore = 'auto';
+    }
 
     // ===== 导出图片时的DOM多重保险处理 =====
     // 1. 签名区：彻底隐藏名字（多重样式覆盖内联style），显示空白横线
@@ -395,13 +441,14 @@ export async function exportTaskReportImage(
        el2.style.height = '1em';
        el2.style.verticalAlign = 'middle';
      }
-     // 1b. 终极保险：按文本内容"乐可"搜索任何文本节点，直接替换为横线span
-     // 不管class是什么、藏在哪，只要文本里有"乐可"就处理
+     // 1b. 终极保险：按签名文本搜索任何文本节点，直接替换为横线span
+     // 不管class是什么、藏在哪，只要文本里有医生姓名就处理
+     const sigSearchName = doctorName || '乐可';
      const walker1 = document.createTreeWalker(cloned, NodeFilter.SHOW_TEXT);
      const textTargets: Text[] = [];
      let tn: Node | null = walker1.nextNode();
      while (tn) {
-       if (tn.nodeValue && tn.nodeValue.includes('乐可')) {
+       if (tn.nodeValue && tn.nodeValue.includes(sigSearchName)) {
          textTargets.push(tn as Text);
        }
        tn = walker1.nextNode();
@@ -454,22 +501,56 @@ export async function exportTaskReportImage(
       try {
         await Promise.all(imgPromises);
       } catch {
-        // 忽略图片加载失败
+        // 单张图片加载失败不阻塞整体导出
       }
     }
 
+    // 等待两帧 + 额外回流，确保离屏 DOM 布局完全稳定后再测量和导出
+    // 仅两帧 rAF 在部分浏览器中可能不足以完成字体渲染和布局计算
     await new Promise<void>((resolve: () => void) => {
       requestAnimationFrame(() => {
-        requestAnimationFrame(resolve);
+        requestAnimationFrame(() => {
+          // 强制触发一次回流，确保浏览器完成所有布局计算
+          // eslint-disable-next-line @typescript-eslint/no-unused-expressions
+          cloned.offsetHeight;
+          setTimeout(resolve, 50);
+        });
       });
     });
 
+    // 使用 scrollHeight 作为最终高度依据（比 offsetHeight 更可靠，
+    // 能包含溢出内容、绝对定位子元素等），同时兜底 offsetHeight
+    const contentHeight = Math.max(
+      cloned.scrollHeight || 0,
+      cloned.offsetHeight || 0,
+      cloned.clientHeight || 0,
+    );
+    const fullHeight = Math.ceil(contentHeight);
+    if (fullHeight <= 0) {
+      throw new Error('报告内容尺寸异常，无法导出图片');
+    }
+
+    // 超长高报告超出 canvas 上限时提示用打印功能
+    const maxCanvasHeight = getMaxCanvasHeight();
+    if (fullHeight > maxCanvasHeight) {
+      throw new Error(
+        `报告过长（约 ${fullHeight}px），超出浏览器图片导出限制。建议使用「打印」功能保存为 PDF。`
+      );
+    }
+
     const { toPng } = await import('html-to-image');
+    // 显式传入宽高，避免 html-to-image 内部计算时因定位/溢出问题导致尺寸不准
     const dataUrl = await toPng(cloned, {
       pixelRatio: 1,
       cacheBust: true,
       backgroundColor: '#ffffff',
       quality: 0.95,
+      width: 794,
+      height: fullHeight,
+      style: {
+        transform: 'none',
+        margin: '0',
+      },
     });
 
     if (!dataUrl || dataUrl === 'data:,') {
@@ -487,17 +568,24 @@ export async function exportTaskReportImage(
     if (offscreenContainer && offscreenContainer.parentNode) {
       offscreenContainer.parentNode.removeChild(offscreenContainer);
     }
+    // 恢复 body 原始 overflow
+    document.body.style.overflowX = origBodyOverflow;
   }
 }
 
 /**
- * 导出图片（使用 html-to-image，基于浏览器原生渲染，对齐更准确）
- * 使用离屏克隆容器，完全不影响页面布局，无闪烁
- * 导出宽度固定 794px（A4 标准宽度），高度自适应
+ * 导出单量表报告图片
+ * 使用 html-to-image（基于 SVG foreignObject + 浏览器原生渲染，对齐更准确）
+ * 采用离屏克隆容器，完全不影响页面布局，用户侧无闪烁
+ * 导出宽度固定 794px（A4 标准宽度），高度随内容自适应
+ * @param scale 量表配置
+ * @param record 测评记录数据
+ * @param doctorName 医生姓名，用于签名位替换为空白横线
  */
 export async function exportImage(
   scale: ScaleConfig,
-  record: GetAssessmentResponse
+  record: GetAssessmentResponse,
+  doctorName = '',
 ): Promise<void> {
   const element = document.getElementById('report-content');
   if (!element) {
@@ -505,18 +593,23 @@ export async function exportImage(
   }
 
   let offscreenContainer: HTMLDivElement | null = null;
+  // 保存原始 body overflowX，导出期间临时隐藏横向滚动条
+  const origBodyOverflowX = document.body.style.overflowX;
 
   try {
+    // 等待字体加载完成，避免字体未就绪时文字尺寸不准导致布局偏移
     if ('fonts' in document && typeof (document as any).fonts?.ready === 'object') {
       try {
         await (document as any).fonts.ready;
       } catch {
-        // 字体 ready 失败不阻塞导出
+        // 字体 ready 失败不阻塞导出，降级使用系统字体
       }
     }
 
+    // 离屏容器：用 absolute 定位而非 fixed
+    // fixed 定位依赖视口坐标，在页面滚动时 html-to-image 的坐标换算可能出错导致截断
     offscreenContainer = document.createElement('div');
-    offscreenContainer.style.position = 'fixed';
+    offscreenContainer.style.position = 'absolute';
     offscreenContainer.style.left = '-9999px';
     offscreenContainer.style.top = '0';
     offscreenContainer.style.width = '794px';
@@ -526,10 +619,14 @@ export async function exportImage(
     offscreenContainer.style.zIndex = '-9999';
     offscreenContainer.style.overflow = 'visible';
     offscreenContainer.style.background = 'transparent';
+    // 防止离屏容器撑出水平滚动条（影响 body 宽度计算）
+    document.body.style.overflowX = 'hidden';
     document.body.appendChild(offscreenContainer);
 
+    // 克隆目标元素并重置所有可能影响导出尺寸的样式
     const cloned = element.cloneNode(true) as HTMLElement;
     cloned.classList.add('for-export');
+    cloned.setAttribute('data-export-clone', 'true');
     cloned.style.position = 'relative';
     cloned.style.width = '794px';
     cloned.style.height = 'auto';
@@ -549,6 +646,41 @@ export async function exportImage(
     cloned.style.clear = 'both';
     offscreenContainer.appendChild(cloned);
 
+    // 注入 clearfix + 清除分页样式：防止浮动元素高度塌陷和打印分页残留
+    const clearfixStyle = document.createElement('style');
+    clearfixStyle.textContent = `
+      [data-export-clone]::after {
+        content: '';
+        display: table;
+        clear: both;
+      }
+      [data-export-clone] * {
+        page-break-before: auto !important;
+        page-break-after: auto !important;
+        page-break-inside: auto !important;
+        break-before: auto !important;
+        break-after: auto !important;
+        break-inside: auto !important;
+      }
+      [data-export-clone] .js-page-break {
+        display: none !important;
+      }
+    `;
+    offscreenContainer.appendChild(clearfixStyle);
+
+    // 清理打印函数可能残留的分页元素和样式
+    const pageBreakEls = cloned.querySelectorAll('.js-page-break');
+    for (let i = 0; i < pageBreakEls.length; i++) {
+      pageBreakEls[i].remove();
+    }
+    const rowsWithBreak = cloned.querySelectorAll('tr[style*="page-break-before"]');
+    for (let i = 0; i < rowsWithBreak.length; i++) {
+      const row = rowsWithBreak[i] as HTMLElement;
+      row.style.pageBreakBefore = 'auto';
+      row.style.breakBefore = 'auto';
+    }
+
+    // 隐藏打印时才隐藏的元素（与打印保持一致）
     const printHidden = cloned.getElementsByClassName('print:hidden');
     for (let i = 0; i < printHidden.length; i++) {
       (printHidden[i] as HTMLElement).style.display = 'none';
@@ -608,26 +740,44 @@ export async function exportImage(
       (allBgEls[i] as HTMLElement).style.backgroundImage = 'none';
     }
 
+    // 将 ECharts 等 canvas 图表替换为静态图片，确保 html-to-image 能正确捕获
     const imgPromises = replaceCanvasWithImages(cloned, element);
     if (imgPromises.length > 0) {
       try {
         await Promise.all(imgPromises);
       } catch {
-        // 忽略图片加载失败
+        // 单张图片加载失败不阻塞整体导出
       }
     }
 
+    // 等待布局完全稳定：双 rAF + 强制回流 + 短时延
+    // 仅两帧 rAF 在部分浏览器（尤其 Safari）下字体和布局可能还未完成
     await new Promise<void>((resolve: () => void) => {
       requestAnimationFrame(() => {
-        requestAnimationFrame(resolve);
+        requestAnimationFrame(() => {
+          // 读取 offsetHeight 强制浏览器同步布局（reflow），
+          // 确保后续高度测量是最终渲染结果
+          // eslint-disable-next-line @typescript-eslint/no-unused-expressions
+          cloned.offsetHeight;
+          setTimeout(resolve, 50);
+        });
       });
     });
 
-    const fullHeight = Math.ceil(cloned.offsetHeight || cloned.scrollHeight || 1000);
+    // 取 scrollHeight / offsetHeight / clientHeight 三者最大值作为内容高度
+    // scrollHeight 能包含溢出内容和绝对定位子元素，offsetHeight 是标准盒模型高度
+    // 取最大值避免因浮动/溢出/绝对定位导致的高度低估（底部截断）
+    const contentHeight = Math.max(
+      cloned.scrollHeight || 0,
+      cloned.offsetHeight || 0,
+      cloned.clientHeight || 0,
+    );
+    const fullHeight = Math.ceil(contentHeight);
     if (fullHeight <= 0) {
       throw new Error('报告内容尺寸异常，无法导出图片');
     }
 
+    // 超出浏览器 canvas 最大高度时提示降级到打印功能
     const maxCanvasHeight = getMaxCanvasHeight();
     if (fullHeight > maxCanvasHeight) {
       throw new Error(
@@ -636,11 +786,19 @@ export async function exportImage(
     }
 
     const { toPng } = await import('html-to-image');
+    // 显式传入 width / height，避免 html-to-image 内部基于 boundingClientRect
+    // 计算时因 absolute 定位或溢出属性导致尺寸偏差（顶部空白、底部截断的常见原因）
     const dataUrl = await toPng(cloned, {
       pixelRatio: 1,
       cacheBust: true,
       backgroundColor: '#ffffff',
       quality: 0.95,
+      width: 794,
+      height: fullHeight,
+      style: {
+        transform: 'none',
+        margin: '0',
+      },
     });
 
     if (!dataUrl || dataUrl === 'data:,') {
@@ -660,12 +818,15 @@ export async function exportImage(
     if (offscreenContainer && offscreenContainer.parentNode) {
       offscreenContainer.parentNode.removeChild(offscreenContainer);
     }
+    // 恢复 body 原始 overflowX
+    document.body.style.overflowX = origBodyOverflowX;
   }
 }
 
 /**
- * 检测浏览器支持的最大 canvas 高度
- * 一般桌面浏览器为 16384px，移动端可能为 8192px 或更低
+ * 检测浏览器支持的最大 canvas 高度（保守估算）
+ * 桌面 Chrome/Firefox/Safari 约 16384px，iOS Safari 约 8192px
+ * 超过此高度的 canvas 可能渲染失败或出现空白/截断
  */
 function getMaxCanvasHeight(): number {
   // 常见值：桌面 Chrome/Firefox/Safari 约 16384，iOS Safari 约 8192
@@ -687,7 +848,8 @@ function getMaxCanvasHeight(): number {
  */
 export async function exportWord(
   scale: ScaleConfig,
-  record: GetAssessmentResponse
+  record: GetAssessmentResponse,
+  doctorName = '',
 ): Promise<void> {
   const factorScores = recalcFactorScores(scale, record);
   const docx = await loadDocx();
@@ -1028,7 +1190,7 @@ export async function exportWord(
       alignment: AlignmentType.RIGHT,
       border: { top: { color: 'cccccc', space: 10, style: BorderStyle.SINGLE, size: 6 } },
       children: [
-        new TextRun({ text: '心理咨询师：乐可', size: 24, font: '宋体' }),
+        new TextRun({ text: `心理咨询师：${doctorName || '乐可'}`, size: 24, font: '宋体' }),
       ],
     })
   );
@@ -1036,7 +1198,7 @@ export async function exportWord(
     new Paragraph({
       alignment: AlignmentType.RIGHT,
       children: [
-        new TextRun({ text: '评定者：乐可', size: 24, font: '宋体' }),
+        new TextRun({ text: `评定者：${doctorName || '乐可'}`, size: 24, font: '宋体' }),
       ],
     })
   );

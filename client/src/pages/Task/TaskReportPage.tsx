@@ -19,6 +19,7 @@ import { getAssessment, getPublicTask, getPublicSettings } from '@client/src/api
 import { calculateScore } from '@client/src/utils/scoring';
 import { exportTaskReportImage, generateReportNo } from '@client/src/utils/reportExport';
 import { useUserAuth } from '@client/src/hooks/useUserAuth';
+import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import type {
   AssessmentTask,
   GetAssessmentResponse,
@@ -90,6 +91,7 @@ const TaskReportPage: React.FC = () => {
   const [exporting, setExporting] = useState(false);
 
   const { isLoggedIn } = useUserAuth();
+  const { profile } = useDoctorProfile();
   const userToken = typeof window !== 'undefined' ? localStorage.getItem('user_token') || '' : '';
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [requireLogin, setRequireLogin] = useState(false);
@@ -488,13 +490,14 @@ const TaskReportPage: React.FC = () => {
       await exportTaskReportImage(
         reportRef.current,
         `心理测评综合报告_${userName || '匿名'}_${testDateTime}.png`,
+        profile.name,
       );
     } catch {
       // 错误已在工具函数内打日志
     } finally {
       setExporting(false);
     }
-  }, [userName, testDateTime]);
+  }, [userName, testDateTime, profile.name]);
 
   // 设置加载中：显示 loading 而非报告内容
   if (settingsLoading) {

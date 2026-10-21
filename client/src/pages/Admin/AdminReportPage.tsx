@@ -9,6 +9,7 @@ import ReportContent from '@client/src/components/ReportContent';
 import { printReport, exportImage } from '@client/src/utils/reportExport';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import { toast } from 'sonner';
+import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import {
   ArrowLeft,
   Printer,
@@ -23,6 +24,7 @@ const AdminReportPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { isAdmin, logout } = useAdminAuth();
+  const { profile } = useDoctorProfile();
   const [record, setRecord] = useState<GetAssessmentResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -73,7 +75,7 @@ const AdminReportPage: React.FC = () => {
     if (!record || !scale) return;
     setExporting('image');
     try {
-      await exportImage(scale, record);
+      await exportImage(scale, record, profile.name);
       toast.success('图片已导出');
     } catch (err: unknown) {
       logger.error('导出图片失败', err);
