@@ -2672,3 +2672,19 @@ export function searchDrugs(keyword: string): DrugItem[] {
       drug.spec.toLowerCase().includes(kw)
   ).slice(0, 10);
 }
+
+// 按通用名查找所有药品（用于规格/厂家选择弹窗）
+export function findDrugsByGenericName(genericName: string): DrugItem[] {
+  return DRUG_LIST.filter((d) => d.genericName === genericName);
+}
+
+// 剂量单位选项
+export const DOSAGE_UNIT_OPTIONS = [
+  'mg', 'g', 'ml', 'μg', '片', '粒', '支', '袋', '滴', 'IU',
+];
+
+// 服药时间选项
+export const TIMING_OPTIONS = [
+  '', '饭前', '饭后', '餐中', '睡前', '晨起空腹', '早晚分服', '空腹', '餐时',
+  'qd', 'bid', 'tid', 'qid', 'qn', 'qod',
+];
