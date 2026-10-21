@@ -70,15 +70,16 @@ function getGradeBadgeClass(grade: string): string {
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
 export default function ConsentSurgeryPage() {
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(PATIENT_LIST[0].id);
-  const [patientName, setPatientName] = useState(PATIENT_LIST[0].name);
-  const [patientGender, setPatientGender] = useState(PATIENT_LIST[0].gender);
-  const [patientAge, setPatientAge] = useState(String(PATIENT_LIST[0].age));
-  const [department, setDepartment] = useState(PATIENT_LIST[0].department);
-  const [bedNo, setBedNo] = useState(PATIENT_LIST[0].bedNo);
-  const [hospitalNo, setHospitalNo] = useState(PATIENT_LIST[0].hospitalNo);
+  const firstPatient = PATIENT_LIST[0];
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(firstPatient?.id ?? '');
+  const [patientName, setPatientName] = useState(firstPatient?.name ?? '');
+  const [patientGender, setPatientGender] = useState(firstPatient?.gender ?? '男');
+  const [patientAge, setPatientAge] = useState(String(firstPatient?.age ?? 0));
+  const [department, setDepartment] = useState(firstPatient?.department ?? '');
+  const [bedNo, setBedNo] = useState(firstPatient?.bedNo ?? '');
+  const [hospitalNo, setHospitalNo] = useState(firstPatient?.hospitalNo ?? '');
 
-  const [preDiagnosis, setPreDiagnosis] = useState(PATIENT_LIST[0].diagnosis);
+  const [preDiagnosis, setPreDiagnosis] = useState(firstPatient?.diagnosis ?? '');
   const [surgeryName, setSurgeryName] = useState('');
   const [surgerySearch, setSurgerySearch] = useState('');
   const [surgeryGrade, setSurgeryGrade] = useState('');
