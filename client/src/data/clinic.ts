@@ -912,6 +912,23 @@ export function deleteRecord(id: string): void {
   }
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function cleanupOrphanServerRecords(validServerIds: Set<string>): void {
+  const allLocal = getAllRecords();
+  const orphanIds = allLocal
+    .filter((r) => UUID_REGEX.test(r.id) && !validServerIds.has(r.id))
+    .map((r) => r.id);
+  if (orphanIds.length === 0) return;
+  const remaining = allLocal.filter((r) => !orphanIds.includes(r.id));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(remaining));
+    logger.info(`清理了 ${orphanIds.length} 条本地僵尸病历记录`);
+  } catch (e) {
+    logger.error('清理僵尸病历失败', String(e));
+  }
+}
+
 export function savePendingRegistration(form: RegistrationForm): void {
   try {
     localStorage.setItem(PENDING_KEY, JSON.stringify(form));
