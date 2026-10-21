@@ -94,8 +94,8 @@ interface FormState {
   password: string;
   realName: string;
   role: HisUserRole;
-  departmentId: string;
-  title: string;
+  departmentId: string | undefined;
+  title: string | undefined;
   level: string;
   gender: string;
   phone: string;
@@ -108,8 +108,8 @@ const initialForm: FormState = {
   password: '',
   realName: '',
   role: 'doctor',
-  departmentId: '',
-  title: '',
+  departmentId: undefined,
+  title: undefined,
   level: 'junior',
   gender: 'male',
   phone: '',
@@ -121,7 +121,7 @@ export default function UserManagementPage() {
   const [list, setList] = useState<HisUser[]>([]);
   const [deptOptions, setDeptOptions] = useState<HisDepartment[]>([]);
   const [searchText, setSearchText] = useState('');
-  const [roleFilter, setRoleFilter] = useState<string>('');
+  const [roleFilter, setRoleFilter] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -145,8 +145,8 @@ export default function UserManagementPage() {
   const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
-      const params: { role?: string; departmentId?: string } = {};
-      if (roleFilter) params.role = roleFilter;
+    const params: { role?: string; departmentId?: string } = {};
+    if (roleFilter) params.role = roleFilter;
       const result = await listUsers(params);
       setList(result.items);
     } catch {
@@ -192,8 +192,8 @@ export default function UserManagementPage() {
       password: '',
       realName: user.realName,
       role: user.role,
-      departmentId: user.departmentId || '',
-      title: user.title || '',
+      departmentId: user.departmentId || undefined,
+      title: user.title || undefined,
       level: user.level || 'junior',
       gender: user.gender || 'male',
       phone: user.phone || '',
@@ -204,7 +204,7 @@ export default function UserManagementPage() {
   };
 
   const handleRoleChange = (newRole: string) => {
-    setForm((f) => ({ ...f, role: newRole as HisUserRole, title: '' }));
+    setForm((f) => ({ ...f, role: newRole as HisUserRole, title: undefined }));
   };
 
   const validateForm = (): string | null => {
@@ -395,12 +395,12 @@ export default function UserManagementPage() {
               />
             </div>
             <div className="w-40">
-              <Select value={roleFilter} onValueChange={setRoleFilter}>
+              <Select value={roleFilter} onValueChange={(v) => setRoleFilter(v === '__all__' ? undefined : v)}>
                 <SelectTrigger>
                   <SelectValue placeholder="全部角色" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">全部角色</SelectItem>
+                  <SelectItem value="__all__">全部角色</SelectItem>
                   {ROLE_OPTIONS.map((opt) => (
                     <SelectItem key={opt.value} value={opt.value}>
                       {opt.label}
