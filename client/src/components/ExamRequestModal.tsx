@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   X,
   Search,
@@ -55,6 +55,18 @@ interface ExamRequestItem {
   diagnosis?: string;
 }
 
+interface ExamRequestRecord {
+  id: string;
+  patientId: string;
+  patientName: string;
+  department: string;
+  doctorName: string;
+  status: 'submitted' | 'draft';
+  items: ExamRequestItem[];
+  totalPrice: number;
+  createdAt: string;
+}
+
 interface ExamRequestModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -62,6 +74,8 @@ interface ExamRequestModalProps {
   patientId?: string;
   doctorName?: string;
   department?: string;
+  initialRecordId?: string;
+  mode?: 'create' | 'edit';
 }
 
 // 常见检验项目参考范围（mock）
@@ -118,11 +132,41 @@ export function ExamRequestModal({
   patientId = '',
   doctorName = '',
   department = '',
+  initialRecordId = '',
+  mode = 'create',
 }: ExamRequestModalProps) {
   const [activeTab, setActiveTab] = useState<'lab' | 'imaging'>('lab');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItems, setSelectedItems] = useState<ExamRequestItem[]>([]);
   const [resultSectionCollapsed, setResultSectionCollapsed] = useState(false);
+  const [currentRecordId, setCurrentRecordId] = useState<string>('');
+
+  useEffect(() => {
+    if (!open) {
+      setCurrentRecordId('');
+      return;
+    }
+    if (initialRecordId) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const list: ExamRequestRecord[] = raw ? JSON.parse(raw) : [];
+        const record = list.find((r) => r.id === initialRecordId);
+        if (record) {
+          setSelectedItems(record.items || []);
+          setCurrentRecordId(record.id);
+          setResultSectionCollapsed(false);
+        }
+      } catch {
+        // ignore
+      }
+    } else {
+      setSelectedItems([]);
+      setCurrentRecordId('');
+      setResultSectionCollapsed(false);
+    }
+    setSearchQuery('');
+    setActiveTab('lab');
+  }, [open, initialRecordId]);
 
   // 根据当前tab和搜索过滤项目
   const filteredItems = useMemo(() => {
@@ -195,26 +239,43 @@ export function ExamRequestModal({
       toast.error('请至少选择一个检查项目');
       return;
     }
-    const record = {
-      id: `exam_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      patientId,
-      patientName,
-      department,
-      doctorName,
-      status: submit ? 'submitted' : 'draft',
-      items: selectedItems,
-      totalPrice,
-      createdAt: new Date().toISOString(),
-    };
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      const list = raw ? JSON.parse(raw) : [];
-      list.push(record);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-      toast.success(submit ? '检查申请已提交' : '草稿已保存');
-      if (submit) {
-        handleReset();
-        onOpenChange(false);
+      const list: ExamRequestRecord[] = raw ? JSON.parse(raw) : [];
+      if (mode === 'edit' && currentRecordId) {
+        const idx = list.findIndex((r) => r.id === currentRecordId);
+        if (idx >= 0) {
+          list[idx] = {
+            ...list[idx],
+            items: selectedItems,
+            totalPrice,
+            status: submit ? 'submitted' : list[idx].status,
+          };
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        toast.success(submit ? '检查结果已保存' : '草稿已保存');
+        if (submit) {
+          onOpenChange(false);
+        }
+      } else {
+        const record: ExamRequestRecord = {
+          id: `exam_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          patientId,
+          patientName,
+          department,
+          doctorName,
+          status: submit ? 'submitted' : 'draft',
+          items: selectedItems,
+          totalPrice,
+          createdAt: new Date().toISOString(),
+        };
+        list.push(record);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        toast.success(submit ? '检查申请已提交' : '草稿已保存');
+        if (submit) {
+          handleReset();
+          onOpenChange(false);
+        }
       }
     } catch {
       toast.error('保存失败');
@@ -236,7 +297,7 @@ export function ExamRequestModal({
       <DialogContent className="sm:max-w-5xl max-h-[90vh] flex flex-col p-0 gap-0">
         <DialogHeader className="px-6 py-4 border-b border-slate-200">
           <DialogTitle className="text-lg flex items-center justify-between">
-            <span>辅助检查申请</span>
+            <span>{mode === 'edit' ? '检查结果录入' : '辅助检查申请'}</span>
             {patientName && (
               <Badge variant="secondary" className="bg-blue-50 text-blue-600 font-normal">
                 患者：{patientName}
@@ -588,7 +649,7 @@ export function ExamRequestModal({
             onClick={() => handleSave(true)}
           >
             <Send size={14} className="mr-1.5" />
-            提交申请
+            {mode === 'edit' ? '保存结果' : '提交申请'}
           </Button>
         </DialogFooter>
       </DialogContent>

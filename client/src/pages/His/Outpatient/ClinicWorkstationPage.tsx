@@ -22,7 +22,10 @@ import {
   Quote,
   ClipboardList,
   QrCode,
+  ListChecks,
 } from 'lucide-react';
+import { QRCodeCanvas } from 'qrcode.react';
+import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import {
   Table,
@@ -76,6 +79,7 @@ import {
   ANESTHESIA_OPTIONS,
   type AnesthesiaOption,
 } from '@client/src/data/anesthesia-options';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 interface Patient {
   id: string;
@@ -589,6 +593,10 @@ export default function ClinicWorkstationPage() {
   const [scalePatientName, setScalePatientName] = useState('');
   const [generatedScaleTask, setGeneratedScaleTask] = useState<ScaleTask | null>(null);
 
+  // 检查结果录入弹窗
+  const [examResultListOpen, setExamResultListOpen] = useState(false);
+  const [editingExamRecordId, setEditingExamRecordId] = useState<string>('');
+
   // 可用量表列表（门诊常用）
   const availableScales = useMemo(() => {
     const keys = ['scl90', 'sds', 'sas', 'phq9', 'gad7', 'epds', 'hcl32', 'mdq', 'brms', 'pcl5'];
@@ -749,14 +757,17 @@ export default function ClinicWorkstationPage() {
       return;
     }
     const scale = scales[selectedScaleKey];
+    const taskId = `scale_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const taskPath = `/assessment/${selectedScaleKey}?taskId=${taskId}`;
+    const fullUrl = resolveAppUrl(taskPath);
     const task: ScaleTask = {
-      id: `scale_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      id: taskId,
       scaleKey: selectedScaleKey,
       scaleName: scale.name,
       patientName: scalePatientName.trim(),
       createdAt: new Date().toISOString(),
-      qrCodeUrl: '',
-      testUrl: `/assessment/${selectedScaleKey}`,
+      qrCodeUrl: fullUrl,
+      testUrl: fullUrl,
     };
     // 存 localStorage
     try {
@@ -1408,14 +1419,22 @@ export default function ClinicWorkstationPage() {
                       <span className="text-xs opacity-80">开始门诊接诊</span>
                     </Button>
                     <Button
-                      onClick={() => setExamRequestOpen(true)}
-                      className="h-20 flex-col gap-1.5 bg-indigo-600 hover:bg-indigo-700"
-                      disabled={!selectedPatient}
-                    >
-                      <Activity size={22} />
-                      <span className="text-sm font-medium">辅助检查</span>
-                      <span className="text-xs opacity-80">开检查/检验申请</span>
-                    </Button>
+                       onClick={() => setExamRequestOpen(true)}
+                       className="h-20 flex-col gap-1.5 bg-indigo-600 hover:bg-indigo-700"
+                       disabled={!selectedPatient}
+                     >
+                       <Activity size={22} />
+                       <span className="text-sm font-medium">辅助检查</span>
+                       <span className="text-xs opacity-80">开检查/检验申请</span>
+                     </Button>
+                    <Button
+                       onClick={() => setExamResultListOpen(true)}
+                       className="h-20 flex-col gap-1.5 bg-teal-600 hover:bg-teal-700"
+                     >
+                       <ListChecks size={22} />
+                       <span className="text-sm font-medium">结果录入</span>
+                       <span className="text-xs opacity-80">已申请检查录结果</span>
+                     </Button>
                     <Button
                       onClick={() => openAdmissionDialog(selectedPatient)}
                       className="h-20 flex-col gap-1.5 bg-emerald-600 hover:bg-emerald-700"
@@ -1634,12 +1653,21 @@ export default function ClinicWorkstationPage() {
 
       {/* 辅助检查申请弹窗 */}
       <ExamRequestModal
-        open={examRequestOpen}
-        onOpenChange={setExamRequestOpen}
+        open={examRequestOpen || !!editingExamRecordId}
+        onOpenChange={(open) => {
+          if (!open) {
+            setExamRequestOpen(false);
+            setEditingExamRecordId('');
+          } else {
+            setExamRequestOpen(true);
+          }
+        }}
         patientName={selectedPatient?.name}
         patientId={selectedPatient?.id}
         doctorName={profile.name}
         department={currentDept}
+        initialRecordId={editingExamRecordId}
+        mode={editingExamRecordId ? 'edit' : 'create'}
       />
 
       {/* 住院证弹窗 */}
@@ -2983,6 +3011,108 @@ export default function ClinicWorkstationPage() {
         </DialogContent>
       </Dialog>
 
+      {/* 检查结果录入列表弹窗 */}
+      <Dialog open={examResultListOpen} onOpenChange={setExamResultListOpen}>
+        <DialogContent className="sm:max-w-3xl max-h-[85vh] flex flex-col p-0 gap-0">
+          <DialogHeader className="px-6 py-4 border-b border-slate-200">
+            <DialogTitle className="text-lg flex items-center gap-2">
+              <ListChecks size={18} className="text-teal-600" />
+              检查结果录入
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto px-6 py-4">
+            {(() => {
+              let list: Array<{ id: string; patientName: string; department: string; doctorName: string; status: string; items: Array<{ item: { name: string } }>; createdAt: string }> = [];
+              try {
+                const raw = localStorage.getItem('his_exam_requests');
+                list = raw ? JSON.parse(raw) : [];
+              } catch {
+                list = [];
+              }
+              const sorted = [...list].sort((a, b) =>
+                new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+              );
+              if (sorted.length === 0) {
+                return (
+                  <div className="text-center py-12 text-slate-400 text-sm">
+                    暂无已申请的检查记录
+                  </div>
+                );
+              }
+              return (
+                <div className="border border-slate-200 rounded-md overflow-hidden">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-600">
+                        <th className="px-3 py-2 text-left font-medium">患者</th>
+                        <th className="px-3 py-2 text-left font-medium">科室</th>
+                        <th className="px-3 py-2 text-left font-medium">申请医生</th>
+                        <th className="px-3 py-2 text-center font-medium w-20">项目数</th>
+                        <th className="px-3 py-2 text-center font-medium w-24">状态</th>
+                        <th className="px-3 py-2 text-left font-medium w-40">申请时间</th>
+                        <th className="px-3 py-2 text-center font-medium w-28">操作</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {sorted.map((record) => (
+                        <tr key={record.id} className="hover:bg-slate-50/50">
+                          <td className="px-3 py-2.5 font-medium text-slate-800">
+                            {record.patientName || '-'}
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-600">
+                            {record.department || '-'}
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-600">
+                            {record.doctorName || '-'}
+                          </td>
+                          <td className="px-3 py-2.5 text-center text-slate-700">
+                            {record.items?.length || 0}
+                          </td>
+                          <td className="px-3 py-2.5 text-center">
+                            <Badge
+                              variant="secondary"
+                              className={
+                                record.status === 'submitted'
+                                  ? 'bg-green-50 text-green-600 border border-green-200'
+                                  : 'bg-amber-50 text-amber-600 border border-amber-200'
+                              }
+                            >
+                              {record.status === 'submitted' ? '已提交' : '草稿'}
+                            </Badge>
+                          </td>
+                          <td className="px-3 py-2.5 text-slate-500 text-xs">
+                            {new Date(record.createdAt).toLocaleString('zh-CN')}
+                          </td>
+                          <td className="px-3 py-2.5 text-center">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs"
+                              onClick={() => {
+                                setEditingExamRecordId(record.id);
+                                setExamResultListOpen(false);
+                              }}
+                            >
+                              录入结果
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })()}
+          </div>
+          <DialogFooter className="px-6 py-3 border-t border-slate-200">
+            <Button variant="outline" onClick={() => setExamResultListOpen(false)}>
+              关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* 量表检查任务弹窗 */}
       <Dialog open={scaleModalOpen} onOpenChange={setScaleModalOpen}>
         <DialogContent className="sm:max-w-lg">
@@ -3024,8 +3154,12 @@ export default function ClinicWorkstationPage() {
             ) : (
               <div className="text-center space-y-4 py-4">
                 <div className="inline-flex flex-col items-center">
-                  <div className="w-40 h-40 bg-white border-2 border-slate-200 rounded-lg flex items-center justify-center">
-                    <QrCode size={120} className="text-slate-800" />
+                  <div className="p-3 bg-white border-2 border-slate-200 rounded-lg">
+                    <QRCodeCanvas
+                      value={generatedScaleTask.testUrl}
+                      size={160}
+                      includeMargin
+                    />
                   </div>
                   <p className="text-xs text-slate-500 mt-2">扫码答题</p>
                 </div>
@@ -3033,7 +3167,15 @@ export default function ClinicWorkstationPage() {
                   <div>量表：{generatedScaleTask.scaleName}</div>
                   <div>受检者：{generatedScaleTask.patientName}</div>
                   <div className="text-xs text-slate-400 break-all">
-                    测评链接：{generatedScaleTask.testUrl}
+                    测评链接：{' '}
+                    <UniversalLink
+                      to={generatedScaleTask.testUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:underline"
+                    >
+                      {generatedScaleTask.testUrl}
+                    </UniversalLink>
                   </div>
                 </div>
               </div>
