@@ -18,6 +18,8 @@ import type {
   UpdateClinicRecordRequest,
   ClinicRecord,
   ClinicRecordListResponse,
+  BatchDeleteClinicRecordsRequest,
+  BatchDeleteClinicRecordsResponse,
 } from '@shared/api.interface';
 
 @Controller('api/clinic/records')
@@ -82,5 +84,15 @@ export class ClinicController {
   async remove(@Req() req: Request, @Param('id') id: string): Promise<void> {
     const { userId } = req.userContext;
     await this.clinicService.delete(id, userId);
+  }
+
+  @NeedLogin()
+  @Post('batch-delete')
+  async batchRemove(
+    @Req() req: Request,
+    @Body() dto: BatchDeleteClinicRecordsRequest,
+  ): Promise<BatchDeleteClinicRecordsResponse> {
+    const { userId } = req.userContext;
+    return this.clinicService.batchDelete(dto.ids, userId);
   }
 }

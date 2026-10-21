@@ -14,6 +14,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   listMyClinicRecords,
   deleteClinicRecord,
+  batchDeleteClinicRecords,
 } from '@client/src/api/clinic';
 import type { ClinicRecord } from '@shared/api.interface';
 import {
@@ -39,6 +40,9 @@ const ClinicListPage = () => {
   const [isUnauthorized, setIsUnauthorized] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
+  const [batchDeleting, setBatchDeleting] = useState(false);
 
   const loadRecords = async () => {
     setLoading(true);
@@ -149,6 +153,11 @@ const ClinicListPage = () => {
         await deleteClinicRecord(id);
       }
       setDeleteConfirmId(null);
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
       // 如果当前页只剩一条且不是第一页，回到上一页
       if (records.length === 1 && page > 1) {
         setPage(page - 1);
@@ -165,6 +174,68 @@ const ClinicListPage = () => {
       );
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === records.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(records.map((r) => r.id)));
+    }
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedIds.size === 0) return;
+    setBatchDeleting(true);
+    try {
+      const idList = Array.from(selectedIds);
+      const localIds = idList.filter((id) => {
+        const rec = records.find((r) => r.id === id);
+        return rec?._isLocal;
+      });
+      const serverIds = idList.filter((id) => {
+        const rec = records.find((r) => r.id === id);
+        return !rec?._isLocal;
+      });
+
+      for (const id of localIds) {
+        deleteLocalRecord(id);
+      }
+      if (serverIds.length > 0) {
+        await batchDeleteClinicRecords(serverIds);
+      }
+
+      setBatchDeleteOpen(false);
+      setSelectedIds(new Set());
+      const remainingAfterDelete = records.length - idList.length;
+      if (remainingAfterDelete <= 0 && page > 1) {
+        setPage(page - 1);
+      } else {
+        loadRecords();
+      }
+    } catch (err: unknown) {
+      logger.error('批量删除病历失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      setError(
+        axiosErr.response?.data?.error?.message || '批量删除失败，请稍后重试',
+      );
+    } finally {
+      setBatchDeleting(false);
     }
   };
 
@@ -246,18 +317,66 @@ const ClinicListPage = () => {
               加载中...
             </p>
           </div>
-        ) : records.length > 0 ? (
-          <>
-            <div className="space-y-3">
-              {records.map((record: MergedRecord) => (
-                <div
-                  key={record.id}
+         ) : records.length > 0 ? (
+           <>
+             {/* 批量操作栏 */}
+             <div
+               className="mb-3 bg-white border border-[#bee3f8] rounded-[2px] px-4 py-3 flex items-center justify-between"
+             >
+               <label className="flex items-center gap-2 cursor-pointer text-sm text-[#4a5568]">
+                 <input
+                   type="checkbox"
+                   checked={selectedIds.size === records.length && records.length > 0}
+                   onChange={toggleSelectAll}
+                   className="w-4 h-4 accent-[#3182ce] rounded"
+                 />
+                 <span>
+                   全选
+                   {selectedIds.size > 0 && (
+                     <span className="text-[#3182ce] ml-1">
+                       （已选 {selectedIds.size} 条）
+                     </span>
+                   )}
+                 </span>
+               </label>
+               <button
+                 onClick={() => selectedIds.size > 0 && setBatchDeleteOpen(true)}
+                 disabled={selectedIds.size === 0}
+                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
+                 style={{
+                   backgroundColor:
+                     selectedIds.size > 0 ? '#c53030' : '#cbd5e0',
+                 }}
+               >
+                 <Trash2 className="w-3.5 h-3.5" />
+                 批量删除
+               </button>
+             </div>
+
+             <div className="space-y-3">
+               {records.map((record: MergedRecord) => (
+                 <div
+                   key={record.id}
                    className="bg-white border border-[#bee3f8] rounded-[2px] shadow-sm overflow-hidden"
-                >
-                  <div
-                     className="p-4 cursor-pointer hover:bg-[#f0f7ff] transition-colors"
-                    onClick={() => navigate(`/clinic/record/${record.id}`)}
-                  >
+                 >
+                   <div className="flex">
+                     {/* 复选框列 */}
+                     <div className="flex items-center justify-center px-3 border-r border-[#bee3f8] bg-[#f7fafc] flex-shrink-0">
+                       <input
+                         type="checkbox"
+                         checked={selectedIds.has(record.id)}
+                         onChange={() => toggleSelect(record.id)}
+                         onClick={(e) => e.stopPropagation()}
+                         className="w-4 h-4 accent-[#3182ce] rounded cursor-pointer"
+                         aria-label={`选择病历 ${record.recordNo}`}
+                       />
+                     </div>
+                     {/* 病历内容 */}
+                     <div className="flex-1 min-w-0">
+                       <div
+                         className="p-4 cursor-pointer hover:bg-[#f0f7ff] transition-colors"
+                         onClick={() => navigate(`/clinic/record/${record.id}`)}
+                       >
                     <div className="flex items-start justify-between mb-2">
                       <div>
                         <p
@@ -295,8 +414,8 @@ const ClinicListPage = () => {
                         主诉：{record.chiefComplaint}
                       </p>
                     )}
-                  </div>
-                   <div className="border-t border-[#bee3f8] px-4 py-2 flex justify-between items-center bg-[#f7fafc]">
+                    </div>
+                    <div className="border-t border-[#bee3f8] px-4 py-2 flex justify-between items-center bg-[#f7fafc]">
                     <button
                       onClick={() =>
                         navigate(`/clinic/record/${record.id}`)
@@ -337,9 +456,11 @@ const ClinicListPage = () => {
                       </button>
                     )}
                   </div>
-                </div>
-              ))}
-            </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
             {/* 分页 */}
             {totalPages > 1 && (
@@ -387,10 +508,75 @@ const ClinicListPage = () => {
               去模拟门诊体验一下
             </Link>
           </div>
-        )}
-      </main>
-    </div>
-  );
-};
+         )}
+       </main>
+
+       {/* 批量删除确认弹窗 */}
+       {batchDeleteOpen && (
+         <div
+           className="fixed inset-0 flex items-center justify-center z-50"
+           style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+           onClick={() => !batchDeleting && setBatchDeleteOpen(false)}
+         >
+           <div
+             className="bg-white rounded-lg p-6 mx-4 w-full"
+             style={{
+               maxWidth: '400px',
+               boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+             }}
+             onClick={(e) => e.stopPropagation()}
+           >
+             <div className="flex items-start gap-3 mb-5">
+               <div
+                 className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+                 style={{ backgroundColor: '#fef2f2' }}
+               >
+                 <AlertCircle
+                   className="w-5 h-5"
+                   style={{ color: '#c53030' }}
+                 />
+               </div>
+               <div>
+                 <h3 className="text-lg font-bold text-gray-800 mb-1">
+                   确认批量删除
+                 </h3>
+                 <p className="text-[14px] text-gray-600">
+                   您将删除选中的 {selectedIds.size} 份病历，删除后无法恢复，确定继续吗？
+                 </p>
+               </div>
+             </div>
+             <div className="flex items-center justify-end gap-3">
+               <button
+                 onClick={() => setBatchDeleteOpen(false)}
+                 disabled={batchDeleting}
+                 className="px-4 py-2 text-[14px] text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-all"
+               >
+                 取消
+               </button>
+               <button
+                 onClick={handleBatchDelete}
+                 disabled={batchDeleting}
+                 className="flex items-center gap-2 px-4 py-2 text-[14px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
+                 style={{ backgroundColor: '#c53030' }}
+               >
+                 {batchDeleting ? (
+                   <>
+                     <Loader2 className="w-4 h-4 animate-spin" />
+                     删除中...
+                   </>
+                 ) : (
+                   <>
+                     <Trash2 className="w-4 h-4" />
+                     确认删除
+                   </>
+                 )}
+               </button>
+             </div>
+           </div>
+         </div>
+       )}
+     </div>
+   );
+ };
 
 export default ClinicListPage;

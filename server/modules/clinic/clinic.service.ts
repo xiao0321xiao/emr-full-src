@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, ilike, count } from 'drizzle-orm';
+import { eq, desc, and, ilike, count, inArray } from 'drizzle-orm';
 import { clinicRecords } from '@server/database/schema';
 import type {
   CreateClinicRecordRequest,
@@ -8,6 +8,7 @@ import type {
   ClinicRecord,
   ClinicRecordListParams,
   ClinicRecordListResponse,
+  BatchDeleteClinicRecordsResponse,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -159,6 +160,17 @@ export class ClinicService {
     if (deleted.length === 0) throw new NotFoundException('病历不存在');
   }
 
+  async batchDelete(ids: string[], userId: string): Promise<BatchDeleteClinicRecordsResponse> {
+    if (!ids || ids.length === 0) {
+      return { deletedCount: 0 };
+    }
+    const deleted = await this.db
+      .delete(clinicRecords)
+      .where(and(inArray(clinicRecords.id, ids), eq(clinicRecords.userId, userId)))
+      .returning({ id: clinicRecords.id });
+    return { deletedCount: deleted.length };
+  }
+
   async listAllForAdmin(
     params: ClinicRecordListParams,
   ): Promise<ClinicRecordListResponse> {
@@ -255,6 +267,17 @@ export class ClinicService {
       .where(eq(clinicRecords.id, id))
       .returning({ id: clinicRecords.id });
     if (deleted.length === 0) throw new NotFoundException('病历不存在');
+  }
+
+  async batchDeleteByAdmin(ids: string[]): Promise<BatchDeleteClinicRecordsResponse> {
+    if (!ids || ids.length === 0) {
+      return { deletedCount: 0 };
+    }
+    const deleted = await this.db
+      .delete(clinicRecords)
+      .where(inArray(clinicRecords.id, ids))
+      .returning({ id: clinicRecords.id });
+    return { deletedCount: deleted.length };
   }
 
   private mapRow(row: typeof clinicRecords.$inferSelect): ClinicRecord {

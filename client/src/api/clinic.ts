@@ -4,6 +4,8 @@ import type {
   UpdateClinicRecordRequest,
   ClinicRecord,
   ClinicRecordListResponse,
+  BatchDeleteClinicRecordsRequest,
+  BatchDeleteClinicRecordsResponse,
 } from '@shared/api.interface';
 
 export async function createClinicRecord(
@@ -45,6 +47,15 @@ export async function deleteClinicRecord(id: string): Promise<void> {
   await axiosForBackend.delete(`/api/clinic/records/${id}`);
 }
 
+export async function batchDeleteClinicRecords(
+  ids: string[],
+): Promise<BatchDeleteClinicRecordsResponse> {
+  const res = await axiosForBackend.post('/api/clinic/records/batch-delete', {
+    ids,
+  } as BatchDeleteClinicRecordsRequest);
+  return res.data;
+}
+
 export async function adminListClinicRecords(params: {
   page: number;
   pageSize: number;
@@ -82,4 +93,16 @@ export async function adminDeleteClinicRecord(id: string): Promise<void> {
   await axiosForBackend.delete(`/api/admin/clinic/records/${id}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
+}
+
+export async function adminBatchDeleteClinicRecords(
+  ids: string[],
+): Promise<BatchDeleteClinicRecordsResponse> {
+  const token = localStorage.getItem('admin_token');
+  const res = await axiosForBackend.post(
+    '/api/admin/clinic/records/batch-delete',
+    { ids } as BatchDeleteClinicRecordsRequest,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return res.data;
 }
