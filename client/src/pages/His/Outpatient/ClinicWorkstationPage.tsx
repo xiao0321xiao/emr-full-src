@@ -86,17 +86,17 @@ interface Patient {
 }
 
 const mockPatients: Patient[] = [
-  { id: '1', name: '张建国', gender: '男', age: 56, department: '内科', status: '待诊', regNo: 'MZ20261021001', visitNo: '001' },
-  { id: '2', name: '李秀英', gender: '女', age: 62, department: '内科', status: '待诊', regNo: 'MZ20261021002', visitNo: '002' },
-  { id: '3', name: '王海军', gender: '男', age: 45, department: '内科', status: '接诊中', regNo: 'MZ20261021003', visitNo: '003' },
-  { id: '4', name: '赵丽华', gender: '女', age: 38, department: '内科', status: '待诊', regNo: 'MZ20261021004', visitNo: '004' },
-  { id: '5', name: '陈志强', gender: '男', age: 50, department: '外科', status: '待诊', regNo: 'MZ20261021005', visitNo: '005' },
-  { id: '6', name: '孙美玲', gender: '女', age: 29, department: '妇产科', status: '待诊', regNo: 'MZ20261021006', visitNo: '006' },
-  { id: '7', name: '周大伟', gender: '男', age: 7, department: '儿科', status: '待诊', regNo: 'MZ20261021007', visitNo: '007' },
-  { id: '8', name: '吴静芳', gender: '女', age: 54, department: '心血管科', status: '已完成', regNo: 'MZ20261021008', visitNo: '008' },
-  { id: '9', name: '郑明远', gender: '男', age: 66, department: '神经科', status: '待诊', regNo: 'MZ20261021009', visitNo: '009' },
-  { id: '10', name: '黄晓梅', gender: '女', age: 42, department: '呼吸科', status: '已完成', regNo: 'MZ20261021010', visitNo: '010' },
-];
+   { id: '1', name: '张建国', gender: '男', age: 56, department: '全科医学科', status: '待诊', regNo: 'MZ20261021001', visitNo: '001' },
+   { id: '2', name: '李秀英', gender: '女', age: 62, department: '全科医学科', status: '待诊', regNo: 'MZ20261021002', visitNo: '002' },
+   { id: '3', name: '王海军', gender: '男', age: 45, department: '全科医学科', status: '接诊中', regNo: 'MZ20261021003', visitNo: '003' },
+   { id: '4', name: '赵丽华', gender: '女', age: 38, department: '全科医学科', status: '待诊', regNo: 'MZ20261021004', visitNo: '004' },
+   { id: '5', name: '陈志强', gender: '男', age: 50, department: '内科', status: '待诊', regNo: 'MZ20261021005', visitNo: '005' },
+   { id: '6', name: '孙美玲', gender: '女', age: 29, department: '妇产科', status: '待诊', regNo: 'MZ20261021006', visitNo: '006' },
+   { id: '7', name: '周大伟', gender: '男', age: 7, department: '儿科', status: '待诊', regNo: 'MZ20261021007', visitNo: '007' },
+   { id: '8', name: '吴静芳', gender: '女', age: 54, department: '心血管科', status: '已完成', regNo: 'MZ20261021008', visitNo: '008' },
+   { id: '9', name: '郑明远', gender: '男', age: 66, department: '神经科', status: '待诊', regNo: 'MZ20261021009', visitNo: '009' },
+   { id: '10', name: '黄晓梅', gender: '女', age: 42, department: '呼吸科', status: '已完成', regNo: 'MZ20261021010', visitNo: '010' },
+ ];
 
 const DEPARTMENT_OPTIONS = [
   '全科医学科',
@@ -322,6 +322,8 @@ const STORAGE_KEY = 'his_outpatient_records';
 const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
 // 当前出诊科室本地存储 key
 const DEPT_STORAGE_KEY = 'his_current_dept';
+// 候诊队列本地存储 key
+const QUEUE_STORAGE_KEY = 'his_clinic_queue';
 
 // 住院证数据结构：门诊开具后，入院登记页面可读取并办理入院
 interface AdmissionCertificate {
@@ -393,8 +395,28 @@ function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string })
 
 export default function ClinicWorkstationPage() {
   const { profile } = useDoctorProfile();
-  const [patients, setPatients] = useState<Patient[]>(mockPatients);
+
+  // 从 localStorage 加载候诊队列，没有则用默认 mock 数据
+  const [patients, setPatients] = useState<Patient[]>(() => {
+    try {
+      const saved = localStorage.getItem(QUEUE_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Patient[];
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return mockPatients;
+  });
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+
+  // 加号弹窗状态
+  const [addPatientOpen, setAddPatientOpen] = useState(false);
+  const [newPatientName, setNewPatientName] = useState('');
+  const [newPatientGender, setNewPatientGender] = useState<'男' | '女'>('男');
+  const [newPatientAge, setNewPatientAge] = useState('');
+  const [newPatientDiagnosis, setNewPatientDiagnosis] = useState('');
   // 当前出诊科室（从 localStorage 读取，默认全科医学科）
   const [currentDept, setCurrentDept] = useState<string>(() => {
     try {
@@ -405,6 +427,15 @@ export default function ClinicWorkstationPage() {
     }
     return '全科医学科';
   });
+
+  // 患者队列变化时同步到 localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(patients));
+    } catch {
+      // ignore
+    }
+  }, [patients]);
 
   // 科室切换：保存到 localStorage
   const handleDeptChange = (dept: string) => {
@@ -761,9 +792,46 @@ export default function ClinicWorkstationPage() {
     toast(`转住院医嘱已下达成功！\n患者：${selectedPatient.name}\n接收科室：${receiveDept || '未填写'}`);
   };
 
+  // ========== 加号：手动添加患者到候诊队列 ==========
+  const handleAddPatient = () => {
+    if (!newPatientName.trim()) {
+      toast.error('请填写患者姓名');
+      return;
+    }
+    const ageNum = parseInt(newPatientAge, 10);
+    const newId = `pt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    const now = Date.now().toString();
+    const visitNo = String(patients.length + 1).padStart(3, '0');
+    const newPatient: Patient = {
+      id: newId,
+      name: newPatientName.trim(),
+      gender: newPatientGender,
+      age: isNaN(ageNum) ? 0 : ageNum,
+      department: currentDept,
+      status: '待诊',
+      regNo: `MZ${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${visitNo}`,
+      visitNo,
+    };
+    if (newPatientDiagnosis.trim()) {
+      // 备注（不影响 Patient 类型，后续可扩展）
+      (newPatient as any).preliminaryDiagnosis = newPatientDiagnosis.trim();
+    }
+    setPatients((prev) => [...prev, newPatient]);
+    setAddPatientOpen(false);
+    toast(`已添加患者：${newPatientName.trim()} 到候诊队列`);
+  };
+
   // ========== 打开接诊弹窗 ==========
   const openConsultDialog = (patient: Patient) => {
     setSelectedPatient(patient);
+    // 只有待诊状态的患者才切换到接诊中
+    if (patient.status === '待诊') {
+      setPatients((prev) =>
+        prev.map((p) =>
+          p.id === patient.id ? { ...p, status: '接诊中' as const } : p
+        )
+      );
+    }
     // 重置所有字段
     setChiefComplaint('');
     setPresentIllness('');
@@ -1092,13 +1160,28 @@ export default function ClinicWorkstationPage() {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {/* 左侧候诊队列 */}
         <Card className="lg:col-span-2 overflow-hidden">
-           <CardHeader className="pb-2 border-b border-slate-100">
+            <CardHeader className="pb-2 border-b border-slate-100">
              <CardTitle className="text-base flex items-center gap-2">
                <Users size={18} className="text-blue-600" />
                今日候诊队列
                <Badge variant="secondary" className="ml-auto bg-blue-50 text-blue-600 text-xs">
                  {currentDept}
                </Badge>
+               <Button
+                 size="sm"
+                 variant="outline"
+                 className="ml-2 h-7 px-2 text-xs"
+                 onClick={() => {
+                   setNewPatientName('');
+                   setNewPatientGender('男');
+                   setNewPatientAge('');
+                   setNewPatientDiagnosis('');
+                   setAddPatientOpen(true);
+                 }}
+               >
+                 <Plus size={14} className="mr-1" />
+                 加号
+               </Button>
              </CardTitle>
            </CardHeader>
           <CardContent className="p-0">
@@ -1257,6 +1340,73 @@ export default function ClinicWorkstationPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* 加号弹窗 */}
+      <Dialog open={addPatientOpen} onOpenChange={setAddPatientOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg text-center">添加患者到候诊队列</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">患者姓名</Label>
+              <Input
+                value={newPatientName}
+                onChange={(e) => setNewPatientName(e.target.value)}
+                placeholder="请输入患者姓名"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">性别</Label>
+                <Select
+                  value={newPatientGender}
+                  onValueChange={(v) => setNewPatientGender(v as '男' | '女')}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="男">男</SelectItem>
+                    <SelectItem value="女">女</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">年龄</Label>
+                <Input
+                  type="number"
+                  value={newPatientAge}
+                  onChange={(e) => setNewPatientAge(e.target.value)}
+                  placeholder="年龄"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">就诊科室</Label>
+              <Input value={currentDept} disabled />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">初步诊断（选填）</Label>
+              <Textarea
+                value={newPatientDiagnosis}
+                onChange={(e) => setNewPatientDiagnosis(e.target.value)}
+                placeholder="请输入初步诊断"
+                rows={2}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddPatientOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleAddPatient} className="bg-blue-600 hover:bg-blue-700">
+              <Plus size={14} className="mr-1.5" />
+              添加到候诊
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 住院证弹窗 */}
       <Dialog open={admissionOpen} onOpenChange={setAdmissionOpen}>

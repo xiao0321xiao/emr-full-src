@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import {
   adminGetClinicRecord,
@@ -9,6 +10,8 @@ import {
 import type {
   ClinicRecord,
   UpdateClinicRecordRequest,
+  ClinicDiagnosisItem,
+  ClinicPrescriptionItem,
 } from '@shared/api.interface';
 import {
   ArrowLeft,
@@ -17,6 +20,12 @@ import {
   Loader2,
   AlertTriangle,
   CheckCircle2,
+  Printer,
+  Download,
+  ThumbsUp,
+  Send,
+  Undo2,
+  X,
 } from 'lucide-react';
 
 const DEPARTMENT_OPTIONS = [
@@ -48,6 +57,13 @@ const AdminClinicDetailPage: React.FC = () => {
     return searchParams.get('mode') === 'edit';
   });
 
+  // 病历审核状态（本地状态演示用）
+  const [recordStatus, setRecordStatus] = useState<'草稿' | '待审核' | '已审核' | '已退回'>('草稿');
+  const [returnReason, setReturnReason] = useState('');
+  const [returnDialogOpen, setReturnDialogOpen] = useState(false);
+  const [approveDialogOpen, setApproveDialogOpen] = useState(false);
+  const [submitDialogOpen, setSubmitDialogOpen] = useState(false);
+
   // 可编辑字段的本地状态
   const [editForm, setEditForm] = useState<UpdateClinicRecordRequest>({});
 
@@ -70,22 +86,24 @@ const AdminClinicDetailPage: React.FC = () => {
       setRecord(data);
       // 初始化编辑表单
       setEditForm({
-        patientName: data.patientName,
-        gender: data.gender,
-        age: data.age,
-        phone: data.phone,
-        department: data.department,
-        visitDate: data.visitDate,
-        chiefComplaint: data.chiefComplaint,
-        presentIllness: data.presentIllness,
-        pastHistory: data.pastHistory,
-        personalHistory: data.personalHistory,
-        familyHistory: data.familyHistory,
-        auxiliaryExam: data.auxiliaryExam,
-        nonDrugTreatment: data.nonDrugTreatment,
-        healthEducation: data.healthEducation,
-        doctorName: data.doctorName,
-      });
+         patientName: data.patientName,
+         gender: data.gender,
+         age: data.age,
+         phone: data.phone,
+         department: data.department,
+         visitDate: data.visitDate,
+         chiefComplaint: data.chiefComplaint,
+         presentIllness: data.presentIllness,
+         pastHistory: data.pastHistory,
+         personalHistory: data.personalHistory,
+         familyHistory: data.familyHistory,
+         auxiliaryExam: data.auxiliaryExam,
+         nonDrugTreatment: data.nonDrugTreatment,
+         healthEducation: data.healthEducation,
+         doctorName: data.doctorName,
+         diagnoses: data.diagnoses ? [...data.diagnoses] : [],
+         prescriptions: data.prescriptions ? [...data.prescriptions] : [],
+       });
     } catch (err: unknown) {
       logger.error('加载病历详情失败', err);
       const axiosErr = err as {
@@ -129,28 +147,30 @@ const AdminClinicDetailPage: React.FC = () => {
     }
   };
 
-  const handleEdit = () => {
-    if (!record) return;
-    setEditForm({
-      patientName: record.patientName,
-      gender: record.gender,
-      age: record.age,
-      phone: record.phone,
-      department: record.department,
-      visitDate: record.visitDate,
-      chiefComplaint: record.chiefComplaint,
-      presentIllness: record.presentIllness,
-      pastHistory: record.pastHistory,
-      personalHistory: record.personalHistory,
-      familyHistory: record.familyHistory,
-      auxiliaryExam: record.auxiliaryExam,
-      nonDrugTreatment: record.nonDrugTreatment,
-      healthEducation: record.healthEducation,
-      doctorName: record.doctorName,
-    });
-    setIsEditing(true);
-    setSaveSuccess(false);
-  };
+   const handleEdit = () => {
+     if (!record) return;
+     setEditForm({
+       patientName: record.patientName,
+       gender: record.gender,
+       age: record.age,
+       phone: record.phone,
+       department: record.department,
+       visitDate: record.visitDate,
+       chiefComplaint: record.chiefComplaint,
+       presentIllness: record.presentIllness,
+       pastHistory: record.pastHistory,
+       personalHistory: record.personalHistory,
+       familyHistory: record.familyHistory,
+       auxiliaryExam: record.auxiliaryExam,
+       nonDrugTreatment: record.nonDrugTreatment,
+       healthEducation: record.healthEducation,
+       doctorName: record.doctorName,
+       diagnoses: record.diagnoses ? [...record.diagnoses] : [],
+       prescriptions: record.prescriptions ? [...record.prescriptions] : [],
+     });
+     setIsEditing(true);
+     setSaveSuccess(false);
+   };
 
   const updateField = (
     field: keyof UpdateClinicRecordRequest,
@@ -170,15 +190,25 @@ const AdminClinicDetailPage: React.FC = () => {
 
   const labelClass = 'text-[14px] text-gray-600 font-medium mb-1 block';
 
-  return (
-    <div
-      className="min-h-screen py-6 px-4 md:px-6"
-      style={{ backgroundColor: '#f7fafc' }}
-    >
-      <div className="mx-auto" style={{ maxWidth: '960px' }}>
+   return (
+     <div
+       className="min-h-screen py-6 px-4 md:px-6 print:py-0 print:px-0"
+       style={{ backgroundColor: '#f7fafc' }}
+     >
+       <style>{`
+         @media print {
+           body { background: white !important; }
+           .print-hide { display: none !important; }
+           .print-content {
+             box-shadow: none !important;
+             border: none !important;
+           }
+         }
+       `}</style>
+       <div className="mx-auto" style={{ maxWidth: '960px' }}>
         {/* 顶部操作栏 */}
-        <div className="bg-white rounded-lg mb-4 p-4 flex items-center justify-between flex-wrap gap-3" style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
-          <div className="flex items-center gap-4">
+        <div className="bg-white rounded-lg mb-4 p-4 flex items-center justify-between flex-wrap gap-3 print-hide" style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
+          <div className="flex items-center gap-4 flex-wrap">
             <button
               onClick={() => navigate('/admin/clinic/records')}
               className="flex items-center gap-1 text-[14px] text-gray-600 hover:text-[#3182ce] transition-colors"
@@ -191,8 +221,19 @@ const AdminClinicDetailPage: React.FC = () => {
             <span className="text-[16px] font-bold text-gray-800">
               {record?.recordNo || '-'}
             </span>
+            <span className={`text-[12px] px-2 py-0.5 rounded-full font-medium ${
+              recordStatus === '已审核'
+                ? 'bg-green-100 text-green-700'
+                : recordStatus === '待审核'
+                  ? 'bg-amber-100 text-amber-700'
+                  : recordStatus === '已退回'
+                    ? 'bg-red-100 text-red-700'
+                    : 'bg-gray-100 text-gray-600'
+            }`}>
+              {recordStatus}
+            </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {saveSuccess && (
               <span
                 className="flex items-center gap-1 text-[14px]"
@@ -201,6 +242,59 @@ const AdminClinicDetailPage: React.FC = () => {
                 <CheckCircle2 className="w-4 h-4" />
                 保存成功
               </span>
+            )}
+            {!isEditing && (
+              <>
+                <button
+                  onClick={() => window.print()}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50 transition-all"
+                  title="打印病历"
+                >
+                  <Printer className="w-4 h-4" />
+                  打印
+                </button>
+                <button
+                  onClick={() => {
+                    toast.info('导出功能开发中，可使用打印功能另存为 PDF');
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50 transition-all"
+                  title="下载/导出病历"
+                >
+                  <Download className="w-4 h-4" />
+                  下载
+                </button>
+                <div className="h-5 w-px bg-gray-200"></div>
+                <button
+                  onClick={() => setSubmitDialogOpen(true)}
+                  disabled={recordStatus === '待审核' || recordStatus === '已审核'}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-amber-700 border border-amber-300 rounded-md hover:bg-amber-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  title="提交审核"
+                >
+                  <Send className="w-4 h-4" />
+                  提交审核
+                </button>
+                <button
+                  onClick={() => setApproveDialogOpen(true)}
+                  disabled={recordStatus === '已审核'}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-green-700 border border-green-300 rounded-md hover:bg-green-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  title="审核通过"
+                >
+                  <ThumbsUp className="w-4 h-4" />
+                  审核通过
+                </button>
+                <button
+                  onClick={() => {
+                    setReturnReason('');
+                    setReturnDialogOpen(true);
+                  }}
+                  disabled={recordStatus === '已退回'}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-red-700 border border-red-300 rounded-md hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  title="退回"
+                >
+                  <Undo2 className="w-4 h-4" />
+                  退回
+                </button>
+              </>
             )}
             {isEditing ? (
               <>
@@ -247,11 +341,140 @@ const AdminClinicDetailPage: React.FC = () => {
         {/* 错误提示 */}
         {error && (
           <div
-            className="flex items-center gap-2 p-3 rounded-lg mb-4"
+            className="flex items-center gap-2 p-3 rounded-lg mb-4 print-hide"
             style={{ backgroundColor: '#fef2f2', color: '#c53030' }}
           >
             <AlertTriangle className="w-4 h-4 flex-shrink-0" />
             <span className="text-[14px]">{error}</span>
+          </div>
+        )}
+
+        {/* 审核通过确认弹窗 */}
+        {approveDialogOpen && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg p-6 w-full max-w-md">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-gray-800">确认审核通过</h3>
+                <button
+                  onClick={() => setApproveDialogOpen(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                  aria-label="关闭"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <p className="text-[14px] text-gray-600 mb-6">
+                确定要审核通过这份病历吗？审核通过后病历将标记为「已审核」状态。
+              </p>
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setApproveDialogOpen(false)}
+                  className="px-4 py-2 text-[14px] text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50 transition-all"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={() => {
+                    setRecordStatus('已审核');
+                    setApproveDialogOpen(false);
+                    toast.success('病历已审核通过');
+                  }}
+                  className="px-4 py-2 text-[14px] text-white rounded-md transition-all hover:opacity-90"
+                  style={{ backgroundColor: '#38a169' }}
+                >
+                  确认通过
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 提交审核确认弹窗 */}
+        {submitDialogOpen && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg p-6 w-full max-w-md">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-gray-800">确认提交审核</h3>
+                <button
+                  onClick={() => setSubmitDialogOpen(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                  aria-label="关闭"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <p className="text-[14px] text-gray-600 mb-6">
+                确定要提交这份病历进入审核流程吗？提交后状态将变为「待审核」。
+              </p>
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setSubmitDialogOpen(false)}
+                  className="px-4 py-2 text-[14px] text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50 transition-all"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={() => {
+                    setRecordStatus('待审核');
+                    setSubmitDialogOpen(false);
+                    toast.success('病历已提交审核');
+                  }}
+                  className="px-4 py-2 text-[14px] text-white rounded-md transition-all hover:opacity-90"
+                  style={{ backgroundColor: '#dd6b20' }}
+                >
+                  确认提交
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 退回原因填写弹窗 */}
+        {returnDialogOpen && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg p-6 w-full max-w-md">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-bold text-gray-800">退回病历</h3>
+                <button
+                  onClick={() => setReturnDialogOpen(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                  aria-label="关闭"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="mb-4">
+                <label className="text-[14px] text-gray-600 font-medium mb-2 block">
+                  退回原因
+                </label>
+                <textarea
+                  value={returnReason}
+                  onChange={(e) => setReturnReason(e.target.value)}
+                  placeholder="请填写退回原因..."
+                  rows={4}
+                  className="w-full px-3 py-2 text-[14px] border border-gray-300 rounded-md focus:outline-none focus:border-[#3182ce] focus:ring-1 focus:ring-[#3182ce]/30 bg-white resize-vertical"
+                />
+              </div>
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setReturnDialogOpen(false)}
+                  className="px-4 py-2 text-[14px] text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50 transition-all"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={() => {
+                    setRecordStatus('已退回');
+                    setReturnDialogOpen(false);
+                    toast.success(`病历已退回，原因：${returnReason || '未填写'}`);
+                  }}
+                  className="px-4 py-2 text-[14px] text-white rounded-md transition-all hover:opacity-90"
+                  style={{ backgroundColor: '#c53030' }}
+                >
+                  确认退回
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -266,11 +489,11 @@ const AdminClinicDetailPage: React.FC = () => {
             />
             <p className="text-gray-500 text-[14px]">加载中...</p>
           </div>
-        ) : record ? (
-          <div
-            className="bg-white rounded-lg overflow-hidden"
-            style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
-          >
+         ) : record ? (
+           <div
+             className="bg-white rounded-lg overflow-hidden print-content"
+             style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}
+           >
             {/* 患者信息区 */}
             <div className="p-5 border-b border-gray-100">
               <h3 className="text-[16px] font-bold text-gray-800 mb-4 flex items-center gap-2">
@@ -537,67 +760,213 @@ const AdminClinicDetailPage: React.FC = () => {
               </div>
             </div>
 
-            {/* 诊断（只读） */}
-            <div className="p-5 border-b border-gray-100">
-              <h3 className="text-[16px] font-bold text-gray-800 mb-4 flex items-center gap-2">
-                <span
-                  className="w-1 h-4 rounded-full"
-                  style={{ backgroundColor: '#3182ce' }}
-                ></span>
-                诊断
-                {isEditing && (
-                  <span className="text-[12px] text-gray-400 font-normal ml-2">
-                    （请在门诊页面编辑）
-                  </span>
-                )}
-              </h3>
-              {record.diagnoses && record.diagnoses.length > 0 ? (
-                <div className="space-y-2">
-                  {record.diagnoses.map((d, idx) => (
-                    <div
-                      key={idx}
-                      className="bg-gray-50 rounded-md p-3 text-[14px]"
-                    >
-                      <span className="text-gray-800 font-medium">
-                        {idx + 1}. {d.displayName}
-                      </span>
-                      {d.icd10 && (
-                        <span className="text-gray-500 text-[12px] ml-2">
-                          ICD-10: {d.icd10}
-                        </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-[14px] text-gray-400">暂无诊断</p>
-              )}
-            </div>
+             {/* 诊断 */}
+             <div className="p-5 border-b border-gray-100">
+               <h3 className="text-[16px] font-bold text-gray-800 mb-4 flex items-center gap-2">
+                 <span
+                   className="w-1 h-4 rounded-full"
+                   style={{ backgroundColor: '#3182ce' }}
+                 ></span>
+                 诊断
+               </h3>
+               {isEditing ? (
+                 <div className="space-y-3">
+                   {(editForm.diagnoses ?? []).map((d: ClinicDiagnosisItem, idx: number) => (
+                     <div key={idx} className="bg-gray-50 rounded-md p-3 space-y-2">
+                       <div className="flex items-center gap-2">
+                         <span className="text-gray-600 font-medium text-[14px] w-8">{idx + 1}.</span>
+                         <input
+                           type="text"
+                           value={d.displayName || ''}
+                           onChange={(e) => {
+                             const newDiagnoses = [...(editForm.diagnoses ?? [])];
+                             newDiagnoses[idx] = { ...d, displayName: e.target.value };
+                             setEditForm((prev) => ({ ...prev, diagnoses: newDiagnoses }));
+                           }}
+                           placeholder="诊断名称"
+                           className={inputClass}
+                         />
+                       </div>
+                       <div className="flex items-center gap-2 pl-8">
+                         <input
+                           type="text"
+                           value={d.icd10 || ''}
+                           onChange={(e) => {
+                             const newDiagnoses = [...(editForm.diagnoses ?? [])];
+                             newDiagnoses[idx] = { ...d, icd10: e.target.value };
+                             setEditForm((prev) => ({ ...prev, diagnoses: newDiagnoses }));
+                           }}
+                           placeholder="ICD-10 编码（选填）"
+                           className={`${inputClass} text-[12px]`}
+                         />
+                         <button
+                           onClick={() => {
+                             const newDiagnoses = [...(editForm.diagnoses ?? [])];
+                             newDiagnoses.splice(idx, 1);
+                             setEditForm((prev) => ({ ...prev, diagnoses: newDiagnoses }));
+                           }}
+                           className="text-red-500 hover:text-red-700 px-2 py-1 text-[12px]"
+                         >
+                           删除
+                         </button>
+                       </div>
+                     </div>
+                   ))}
+                   <button
+                     onClick={() => {
+                       const newDiagnoses = [...(editForm.diagnoses ?? []), { diseaseKey: `dx_${Date.now()}`, displayName: '', icd10: '' }];
+                       setEditForm((prev) => ({ ...prev, diagnoses: newDiagnoses }));
+                     }}
+                     className="w-full py-2 text-[14px] text-[#3182ce] border border-dashed border-[#3182ce]/40 rounded-md hover:bg-blue-50 transition-all"
+                   >
+                     + 添加诊断
+                   </button>
+                 </div>
+               ) : record.diagnoses && record.diagnoses.length > 0 ? (
+                 <div className="space-y-2">
+                   {record.diagnoses.map((d, idx) => (
+                     <div
+                       key={idx}
+                       className="bg-gray-50 rounded-md p-3 text-[14px]"
+                     >
+                       <span className="text-gray-800 font-medium">
+                         {idx + 1}. {d.displayName}
+                       </span>
+                       {d.icd10 && (
+                         <span className="text-gray-500 text-[12px] ml-2">
+                           ICD-10: {d.icd10}
+                         </span>
+                       )}
+                     </div>
+                   ))}
+                 </div>
+               ) : (
+                 <p className="text-[14px] text-gray-400">暂无诊断</p>
+               )}
+             </div>
 
-            {/* 处方（只读） */}
-            <div className="p-5 border-b border-gray-100">
-              <h3 className="text-[16px] font-bold text-gray-800 mb-4 flex items-center gap-2">
-                <span
-                  className="w-1 h-4 rounded-full"
-                  style={{ backgroundColor: '#3182ce' }}
-                ></span>
-                处方
-                {isEditing && (
-                  <span className="text-[12px] text-gray-400 font-normal ml-2">
-                    （请在门诊页面编辑）
-                  </span>
-                )}
-              </h3>
-              {record.prescriptions && record.prescriptions.length > 0 ? (
-                <div className="bg-gray-50 rounded-md p-4">
-                  <pre className="text-[13px] text-gray-700 whitespace-pre-wrap font-mono">
-                    {JSON.stringify(record.prescriptions, null, 2)}
-                  </pre>
-                </div>
-              ) : (
-                <p className="text-[14px] text-gray-400">暂无处方</p>
-              )}
-            </div>
+             {/* 处方 */}
+             <div className="p-5 border-b border-gray-100">
+               <h3 className="text-[16px] font-bold text-gray-800 mb-4 flex items-center gap-2">
+                 <span
+                   className="w-1 h-4 rounded-full"
+                   style={{ backgroundColor: '#3182ce' }}
+                 ></span>
+                 处方
+               </h3>
+               {isEditing ? (
+                 <div className="space-y-3">
+                   {(editForm.prescriptions ?? []).length === 0 ? (
+                     <p className="text-[14px] text-gray-400 py-4 text-center">暂无处方药品</p>
+                   ) : (
+                     <div className="space-y-3">
+                       {(editForm.prescriptions ?? []).map((p: ClinicPrescriptionItem, idx: number) => (
+                         <div key={idx} className="bg-gray-50 rounded-md p-3">
+                           <div className="flex items-center justify-between mb-2">
+                             <span className="text-gray-800 font-medium text-[14px]">
+                               {idx + 1}. {p.drugName}
+                             </span>
+                             <button
+                               onClick={() => {
+                                 const newPrescs = [...(editForm.prescriptions ?? [])];
+                                 newPrescs.splice(idx, 1);
+                                 setEditForm((prev) => ({ ...prev, prescriptions: newPrescs }));
+                               }}
+                               className="text-red-500 hover:text-red-700 text-[12px]"
+                             >
+                               删除
+                             </button>
+                           </div>
+                           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[12px]">
+                             <div>
+                               <label className="text-gray-500">用法</label>
+                               <input
+                                 type="text"
+                                 value={p.usage || ''}
+                                 onChange={(e) => {
+                                   const newPrescs = [...(editForm.prescriptions ?? [])];
+                                   newPrescs[idx] = { ...p, usage: e.target.value };
+                                   setEditForm((prev) => ({ ...prev, prescriptions: newPrescs }));
+                                 }}
+                                 className={`${inputClass} text-[12px] py-1`}
+                               />
+                             </div>
+                             <div>
+                               <label className="text-gray-500">用量</label>
+                               <input
+                                 type="text"
+                                 value={p.dosage || ''}
+                                 onChange={(e) => {
+                                   const newPrescs = [...(editForm.prescriptions ?? [])];
+                                   newPrescs[idx] = { ...p, dosage: e.target.value };
+                                   setEditForm((prev) => ({ ...prev, prescriptions: newPrescs }));
+                                 }}
+                                 className={`${inputClass} text-[12px] py-1`}
+                               />
+                             </div>
+                             <div>
+                               <label className="text-gray-500">频次</label>
+                               <input
+                                 type="text"
+                                 value={p.frequency || ''}
+                                 onChange={(e) => {
+                                   const newPrescs = [...(editForm.prescriptions ?? [])];
+                                   newPrescs[idx] = { ...p, frequency: e.target.value };
+                                   setEditForm((prev) => ({ ...prev, prescriptions: newPrescs }));
+                                 }}
+                                 className={`${inputClass} text-[12px] py-1`}
+                               />
+                             </div>
+                             <div>
+                               <label className="text-gray-500">数量</label>
+                               <input
+                                 type="text"
+                                 value={String(p.quantity ?? '')}
+                                 onChange={(e) => {
+                                   const newPrescs = [...(editForm.prescriptions ?? [])];
+                                   newPrescs[idx] = { ...p, quantity: Number(e.target.value) || 0 };
+                                   setEditForm((prev) => ({ ...prev, prescriptions: newPrescs }));
+                                 }}
+                                 className={`${inputClass} text-[12px] py-1`}
+                               />
+                             </div>
+                           </div>
+                         </div>
+                       ))}
+                     </div>
+                   )}
+                   <button
+                     onClick={() => {
+                       const newPrescs = [...(editForm.prescriptions ?? []), {
+                         drugKey: `presc_${Date.now()}`,
+                         drugName: '新药品',
+                         form: '',
+                         specLabel: '',
+                         manufacturer: '',
+                         usage: '口服',
+                         dosage: '',
+                         frequency: '每日1次',
+                         durationDays: 7,
+                         quantity: 1,
+                         dosageMode: 'simple' as const,
+                       }];
+                       setEditForm((prev) => ({ ...prev, prescriptions: newPrescs }));
+                     }}
+                     className="w-full py-2 text-[14px] text-[#3182ce] border border-dashed border-[#3182ce]/40 rounded-md hover:bg-blue-50 transition-all"
+                   >
+                     + 添加药品
+                   </button>
+                 </div>
+               ) : record.prescriptions && record.prescriptions.length > 0 ? (
+                 <div className="bg-gray-50 rounded-md p-4">
+                   <pre className="text-[13px] text-gray-700 whitespace-pre-wrap font-mono">
+                     {JSON.stringify(record.prescriptions, null, 2)}
+                   </pre>
+                 </div>
+               ) : (
+                 <p className="text-[14px] text-gray-400">暂无处方</p>
+               )}
+             </div>
 
             {/* 诊疗意见 */}
             <div className="p-5 border-b border-gray-100">

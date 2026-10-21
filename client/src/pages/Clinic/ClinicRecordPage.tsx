@@ -12,7 +12,7 @@ import { toPng } from 'html-to-image';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, type ClinicRecord, type DiagnosisItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, PSYCHOLOGICAL_ASSESSMENT_SCALES } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, PSYCHOLOGICAL_ASSESSMENT_SCALES } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
@@ -249,8 +249,8 @@ const ClinicRecordPage = () => {
     const safeTreatmentPlan = Array.isArray(
       (apiRecord as { treatmentPlan?: unknown }).treatmentPlan,
     )
-      ? ((apiRecord as { treatmentPlan: { key: string; name: string; details?: string }[] })
-          .treatmentPlan as { key: string; name: string; details?: string }[])
+      ? ((apiRecord as { treatmentPlan: { key: string; name: string; details?: string; type?: string; surgeryDate?: string; anesthesia?: string; surgeon?: string }[] })
+          .treatmentPlan as { key: string; name: string; details?: string; type?: string; surgeryDate?: string; anesthesia?: string; surgeon?: string }[])
       : [];
 
     return {
@@ -321,6 +321,10 @@ const ClinicRecordPage = () => {
         key: t.key ?? '',
         name: t.name ?? '',
         details: t.details ?? '',
+        type: (t.type as TreatmentPlanItem['type']) ?? undefined,
+        surgeryDate: t.surgeryDate ?? '',
+        anesthesia: t.anesthesia ?? '',
+        surgeon: t.surgeon ?? '',
       })),
       nonDrugTreatment: apiRecord.nonDrugTreatment ?? '',
       healthEducation: apiRecord.healthEducation ?? '',
@@ -479,12 +483,30 @@ const ClinicRecordPage = () => {
             <div className="pl-10 space-y-0.5">
               {record.treatmentPlan.length > 0 && (
                 <>
-                  <p>
-                    治疗计划：{record.treatmentPlan
-                      .filter((t) => t.key !== 'psychological-assessment')
-                      .map((t) => t.name)
-                      .join('、')}
-                  </p>
+                  {record.treatmentPlan.filter((t) => t.key !== 'psychological-assessment' && t.type !== 'surgery').length > 0 && (
+                    <p>
+                      治疗计划：{record.treatmentPlan
+                        .filter((t) => t.key !== 'psychological-assessment' && t.type !== 'surgery')
+                        .map((t) => t.name)
+                        .join('、')}
+                    </p>
+                  )}
+                  {record.treatmentPlan.filter((t) => t.type === 'surgery').length > 0 && (
+                    <p>
+                      手术：{record.treatmentPlan
+                        .filter((t) => t.type === 'surgery')
+                        .map((s) => {
+                          const detailParts: string[] = [];
+                          if (s.surgeryDate) detailParts.push(s.surgeryDate);
+                          if (s.anesthesia) detailParts.push(s.anesthesia);
+                          if (s.surgeon) detailParts.push(`术者：${s.surgeon}`);
+                          return detailParts.length > 0
+                            ? `${s.name}（${detailParts.join('，')}）`
+                            : s.name;
+                        })
+                        .join('、')}
+                    </p>
+                  )}
                   {record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details && (
                     <>
                       <p>
@@ -578,19 +600,6 @@ const ClinicRecordPage = () => {
       });
     }
 
-    // 检查
-    list.push({
-      key: 'exam-footer',
-      node: (
-        <div>
-          <p>
-            {/* eslint-disable-next-line no-irregular-whitespace */}
-            <span className="inline-block">检　　查：</span>
-          </p>
-        </div>
-      ),
-    });
-
     return list;
   }, [record]);
 
@@ -646,7 +655,11 @@ const ClinicRecordPage = () => {
     if (!node) return;
     setExporting(true);
     setExportError(null);
-    // 导出前将流式容器移到屏幕外并设为可见（display:none 的元素无法被 html-to-image 捕获）
+
+    // 记录原始位置，导出结束后移回
+    const parentNode = node.parentNode;
+    const nextSibling = node.nextSibling;
+    // 保存原始 style（用于恢复 hidden 状态）
     const prevStyle = {
       display: node.style.display,
       position: node.style.position,
@@ -654,14 +667,31 @@ const ClinicRecordPage = () => {
       top: node.style.top,
       visibility: node.style.visibility,
       zIndex: node.style.zIndex,
+      width: node.style.width,
+      padding: node.style.padding,
+      margin: node.style.margin,
+      backgroundColor: node.style.backgroundColor,
+      boxSizing: node.style.boxSizing,
     };
-    node.style.display = 'block';
-    node.style.position = 'absolute';
-    node.style.left = '-9999px';
-    node.style.top = '0';
-    node.style.visibility = 'visible';
-    node.style.zIndex = '-1';
+
     try {
+      // 将流式容器移到 body 下，脱离任何可能隐藏它的父容器（print:hidden、overflow:hidden 等）
+      // 使用 fixed + 视口外定位，确保有真实布局但不影响屏幕展示
+      document.body.appendChild(node);
+      node.style.display = 'block';
+      node.style.position = 'fixed';
+      node.style.left = '-99999px';
+      node.style.top = '0';
+      node.style.visibility = 'hidden';
+      node.style.zIndex = '-1';
+      node.style.pointerEvents = 'none';
+      // 保持 A4 宽度和内边距（与打印一致的内容尺寸）
+      node.style.width = '210mm';
+      node.style.padding = '18mm 18mm';
+      node.style.margin = '0';
+      node.style.backgroundColor = '#ffffff';
+      node.style.boxSizing = 'border-box';
+
       // 等待字体加载完成，避免导出字形缺失
       if (typeof document !== 'undefined' && document.fonts) {
         try {
@@ -670,23 +700,47 @@ const ClinicRecordPage = () => {
           logger.warn('等待字体加载失败', fontErr);
         }
       }
-      // 等待一帧确保布局完成
+
+      // 等待布局稳定：两帧 + 短延迟，确保移到 body 后重新布局完成
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      // 图片宽度对齐 A4 打印分辨率（2480px ≈ 300dpi × 210mm）
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+
+      // 内容非空校验：避免导出空白图
+      if (!node.innerText || node.innerText.trim().length < 5) {
+        logger.warn('导出图片前检测到内容为空，再等 200ms 重试');
+        await new Promise<void>((resolve) => setTimeout(resolve, 200));
+      }
+
       const width = node.offsetWidth;
+      const height = node.offsetHeight;
+      if (width < 100 || height < 100) {
+        throw new Error(`容器尺寸异常: ${width}x${height}`);
+      }
+
+      // 图片宽度对齐 A4 打印分辨率（2480px ≈ 300dpi × 210mm）
       const pixelRatio = width > 0 ? 2480 / width : 3.125;
       const options = {
         backgroundColor: '#ffffff',
         cacheBust: true,
         pixelRatio,
       };
+
       let dataUrl = '';
       try {
         dataUrl = await toPng(node, options);
       } catch (firstErr: unknown) {
         logger.warn('导出图片首次失败，重试一次', firstErr);
+        // 再等一帧后重试
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         dataUrl = await toPng(node, options);
       }
+
+      // 再次校验：空白图通常尺寸极小或全透明
+      if (!dataUrl || dataUrl.length < 1000) {
+        throw new Error('导出图片数据为空或过小');
+      }
+
       const link = document.createElement('a');
       link.download = `病历单_${record?.recordNo || ''}.png`;
       link.href = dataUrl;
@@ -695,13 +749,27 @@ const ClinicRecordPage = () => {
       logger.error('导出图片失败', String(e));
       setExportError('导出图片失败，请稍后重试或使用打印功能');
     } finally {
-      // 恢复原始样式
+      // 恢复原始 style
       node.style.display = prevStyle.display;
       node.style.position = prevStyle.position;
       node.style.left = prevStyle.left;
       node.style.top = prevStyle.top;
       node.style.visibility = prevStyle.visibility;
       node.style.zIndex = prevStyle.zIndex;
+      node.style.width = prevStyle.width;
+      node.style.padding = prevStyle.padding;
+      node.style.margin = prevStyle.margin;
+      node.style.backgroundColor = prevStyle.backgroundColor;
+      node.style.boxSizing = prevStyle.boxSizing;
+      node.style.pointerEvents = '';
+      // 移回原始 DOM 位置
+      if (parentNode) {
+        if (nextSibling) {
+          parentNode.insertBefore(node, nextSibling);
+        } else {
+          parentNode.appendChild(node);
+        }
+      }
       setExporting(false);
     }
   };
@@ -1047,17 +1115,17 @@ const ClinicRecordPage = () => {
          用 CSS page-break 控制自然分页，避免 JS 预计算导致的页数不一致和空白页问题 */}
        <div
          ref={printRef}
-         className="hidden print:block"
-         style={{
-           ...RECORD_TEXT_STYLE,
-           width: '210mm',
-           margin: '0 auto',
-           padding: '18mm 18mm',
-           boxSizing: 'border-box',
-           backgroundColor: '#ffffff',
-         }}
-       >
-         {/* 病历抬头：医院名 + 患者信息（只在开头出现一次） */}
+          className="hidden print:block print-flow-container"
+          style={{
+            ...RECORD_TEXT_STYLE,
+            width: '210mm',
+            margin: '0 auto',
+            padding: '18mm 18mm',
+            boxSizing: 'border-box',
+            backgroundColor: '#ffffff',
+          }}
+        >
+          {/* 病历抬头：医院名 + 患者信息（只在开头出现一次） */}
          {headerNode}
 
          {/* 正文各段落：break-inside: avoid 防止单个 section 被拦腰切断 */}
@@ -1173,23 +1241,33 @@ const ClinicRecordPage = () => {
            size: A4 portrait;
            margin: 18mm 18mm 20mm 18mm;
          }
-         @media print {
-           html, body {
-             margin: 0 !important;
-             padding: 0 !important;
-             width: 210mm !important;
-             -webkit-print-color-adjust: exact;
-             print-color-adjust: exact;
-             background: #fff !important;
-           }
-           /* 防止外层 min-h-screen 等样式导致首页空白 */
-           body > div,
-           #root,
-           #root > div,
-           .min-h-screen {
-             min-height: auto !important;
-             height: auto !important;
-           }
+          /* 打印流式容器：打印时强制可见，屏幕态强制隐藏（优先级高于 tailwind 的 hidden/print:block） */
+          .print-flow-container {
+            display: block !important;
+          }
+          @media not print {
+            .print-flow-container {
+              display: none !important;
+            }
+          }
+          @media print {
+            html, body {
+              margin: 0 !important;
+              padding: 0 !important;
+              width: 210mm !important;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
+              background: #fff !important;
+              overflow: visible !important;
+            }
+            /* 防止外层 min-h-screen 等样式导致首页空白 */
+            body > div,
+            #root,
+            #root > div,
+            .min-h-screen {
+              min-height: auto !important;
+              height: auto !important;
+            }
            /* 隐藏屏幕端的操作栏、侧边栏、导航等非打印内容 */
            .print\:hidden,
            [data-print-hidden="true"] {

@@ -42,14 +42,13 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
 
 /**
  * 合并后端科室与前端补充科室
- * 如果后端已有精神科相关科室（名称包含"精神"或"心理"），则不重复补充
+ * 按名称逐个去重：每个补充科室只有在后端列表中不存在同名科室时才追加
  */
 export function mergeWithExtraDepts(depts: HisDepartment[]): HisDepartment[] {
-  const hasPsychiatry = depts.some(
-    (d) => d.name.includes('精神') || d.name.includes('心理') || d.name.includes('心身')
-  );
-  if (hasPsychiatry) return depts;
-  return [...depts, ...EXTRA_DEPARTMENTS];
+  const existingNames = new Set(depts.map((d) => d.name));
+  const missing = EXTRA_DEPARTMENTS.filter((d) => !existingNames.has(d.name));
+  if (missing.length === 0) return depts;
+  return [...depts, ...missing];
 }
 
 export default EXTRA_DEPARTMENTS;

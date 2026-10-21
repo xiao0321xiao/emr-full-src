@@ -49,18 +49,28 @@ export const MEDICATION_FORM_LABELS: Record<string, string> = {
 };
 
 export const FREQUENCY_OPTIONS = [
-  '每日1次',
-  '每日2次',
-  '每日3次',
-  '每日4次',
-  '每晚1次',
-  '隔日1次',
-  '必要时',
+  '每日1次(QD)',
+  '每日2次(BID)',
+  '每日3次(TID)',
+  '每日4次(QID)',
+  '每6小时1次',
+  '每8小时1次',
+  '每12小时1次',
+  '每晚1次(QN)',
+  '每周1次',
+  '必要时(PRN)',
 ];
 
 export const TIME_OPTIONS = ['饭前', '饭后', '睡前', '空腹'];
 
-export const ROUTE_OPTIONS = ['口服', '肌注', '静注'];
+export const ROUTE_OPTIONS = [
+  '口服',
+  '肌内注射',
+  '静脉注射',
+  '静脉滴注',
+  '皮下注射',
+  '外用',
+];
 
 export const FREQUENCY_PRESETS = [
   '每日1次（早上）',

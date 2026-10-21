@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Stethoscope, ArrowRight, X, FileText } from 'lucide-react';
+import { Stethoscope, ArrowRight, X, FileText, Search } from 'lucide-react';
 import {
   DEPARTMENTS,
   savePendingRegistration,
@@ -20,6 +20,7 @@ const ClinicHomePage = () => {
     chiefComplaint: '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [deptSearchQuery, setDeptSearchQuery] = useState('');
 
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -264,9 +265,39 @@ const ClinicHomePage = () => {
                 </div>
               )}
 
+              {/* 科室搜索框 */}
+              <div className="relative mb-3">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a0aec0]" />
+                <input
+                  type="text"
+                  value={deptSearchQuery}
+                  onChange={(e) => setDeptSearchQuery(e.target.value)}
+                  placeholder="搜索科室"
+                  className="w-full pl-9 pr-3 py-2 border border-[#bee3f8] rounded-[2px] text-sm focus:outline-none focus:border-[#3182ce] transition-colors bg-[#f7fafc]"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                />
+              </div>
+
               {/* 科室选择 grid */}
-              <div className="grid grid-cols-3 md:grid-cols-4 gap-2">
-                {DEPARTMENTS.map((dept) => {
+              {(() => {
+                const query = deptSearchQuery.trim().toLowerCase();
+                const filtered = query
+                  ? DEPARTMENTS.filter(
+                      (d) =>
+                        d.name.includes(deptSearchQuery) ||
+                        d.key.includes(query),
+                    )
+                  : DEPARTMENTS;
+                if (filtered.length === 0) {
+                  return (
+                    <div className="text-center py-6 text-[#a0aec0] text-sm" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                      未找到匹配的科室
+                    </div>
+                  );
+                }
+                return (
+                  <div className="grid grid-cols-3 md:grid-cols-4 gap-2">
+                    {filtered.map((dept) => {
                   const isSelected = form.departments.includes(dept.key);
                   const isPrimary = form.departments[0] === dept.key;
                   const disabled = !isSelected && isMaxSelected;
@@ -292,9 +323,11 @@ const ClinicHomePage = () => {
                       )}
                       {dept.name}
                     </button>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              );
+              })()}
               {errors.departments && (
                 <p className="text-xs text-[#c53030] mt-1">
                   {errors.departments}
