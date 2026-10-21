@@ -209,16 +209,23 @@ export class HisService implements OnModuleInit {
           this.logger.log(`HIS 初始管理员已创建: ${row.username}`);
         }
       } else {
-        // 确保 role 字段有值（真实列优先）
+        // 确保 roles 字段有值（真实列优先）
         const existingRow = existing as Record<string, unknown>;
-        if (existingRow.role === undefined || existingRow.role === null || existingRow.role === '') {
-          await this.setUserProfile(existing.id, { role: 'admin', level: '正高级', isActive: true });
-        } else if (existingRow.role !== 'admin') {
-          await this.db.update(appUsers).set({ role: 'admin' } as any)
-            .where(eq(appUsers.id, existing.id)).catch(() => {
-              // 列不存在，用 fallback
-              this.setUserProfile(existing.id, { role: 'admin' }).catch(() => undefined);
-            });
+        const currentRole = existingRow.role;
+        const hasRole = currentRole !== undefined && currentRole !== null && currentRole !== '';
+        if (!hasRole) {
+          await this.setUserProfile(existing.id, { roles: ['admin'], level: '正高级', isActive: true });
+        } else {
+          const isAdmin = Array.isArray(currentRole)
+            ? (currentRole as string[]).includes('admin')
+            : currentRole === 'admin';
+          if (!isAdmin) {
+            await this.db.update(appUsers).set({ role: ['admin'] } as any)
+              .where(eq(appUsers.id, existing.id)).catch(() => {
+                // 列不存在，用 fallback
+                this.setUserProfile(existing.id, { roles: ['admin'] }).catch(() => undefined);
+              });
+          }
         }
       }
     } catch (err) {
@@ -244,7 +251,7 @@ export class HisService implements OnModuleInit {
           passwordHash,
           realName: '系统管理员',
           email: 'leke@hospital.local',
-          role: 'admin',
+          role: ['admin'],
           title: '',
           level: '正高级',
           signatureUrl: '',
@@ -275,7 +282,7 @@ export class HisService implements OnModuleInit {
     await this.db.insert(appSettings).values({
       settingKey: `his_user_${row.id}_profile`,
       settingValue: JSON.stringify({
-        role: 'admin',
+        roles: ['admin'],
         department: '',
         title: '',
         level: '正高级',
@@ -289,7 +296,7 @@ export class HisService implements OnModuleInit {
   // 检测并补充 app_users 表的扩展列（role / department_id / title / level / signature_url / is_active）
   private async ensureUserSchema(): Promise<void> {
     const columnsToAdd: { name: string; definition: string }[] = [
-      { name: 'role', definition: 'VARCHAR(20) DEFAULT \'user\'' },
+      { name: 'role', definition: 'TEXT[] DEFAULT \'{user}\'' },
       { name: 'department_id', definition: 'UUID' },
       { name: 'title', definition: 'VARCHAR(50)' },
       { name: 'level', definition: 'VARCHAR(20)' },
@@ -433,7 +440,7 @@ export class HisService implements OnModuleInit {
   // ========== 用户扩展字段（优先真实列，兼容 app_settings 旧数据） ==========
 
   private async getUserProfileMap(userIds: string[]): Promise<Map<string, {
-    role: string;
+    role: string[];
     department: string;
     departmentId: string;
     title: string;
@@ -456,7 +463,7 @@ export class HisService implements OnModuleInit {
         for (const row of userRows) {
           const r = row as Record<string, unknown>;
           map.set(r.id as string, {
-            role: (r.role as string) || 'user',
+            roles: Array.isArray(r.role) ? (r.role as string[]) : (r.role ? [r.role as string] : ['user']),
             department: '',
             departmentId: (r.departmentId as string) || '',
             title: (r.title as string) || '',
@@ -482,7 +489,7 @@ export class HisService implements OnModuleInit {
         try {
           const parsed = JSON.parse(row.settingValue);
           map.set(uid, {
-            role: parsed.role || 'user',
+            roles: Array.isArray(parsed.roles) ? parsed.roles : (parsed.role ? [parsed.role] : ['user']),
             department: parsed.department || '',
             departmentId: '',
             title: parsed.title || '',
@@ -501,7 +508,7 @@ export class HisService implements OnModuleInit {
   }
 
   private async setUserProfile(userId: string, profile: Partial<{
-    role: string;
+    roles: string[];
     department: string;
     departmentId: string;
     title: string;
@@ -512,11 +519,11 @@ export class HisService implements OnModuleInit {
     // 优先写真实列
     try {
       const patch: Record<string, unknown> = {};
-      if (profile.role !== undefined) patch.role = profile.role;
-      if (profile.departmentId !== undefined) patch.departmentId = profile.departmentId;
-      if (profile.title !== undefined) patch.title = profile.title;
-      if (profile.level !== undefined) patch.level = profile.level;
-      if (profile.signatureUrl !== undefined) patch.signatureUrl = profile.signatureUrl;
+      if (profile.roles !== undefined) patch.role = profile.roles;
+      if (profile.departmentId !== undefined) patch.departmentId = profile.departmentId || null;
+      if (profile.title !== undefined) patch.title = profile.title || null;
+      if (profile.level !== undefined) patch.level = profile.level || null;
+      if (profile.signatureUrl !== undefined) patch.signatureUrl = profile.signatureUrl || null;
       if (profile.isActive !== undefined) patch.isActive = profile.isActive;
       if (Object.keys(patch).length > 0) {
         await this.db.update(appUsers).set(patch as any).where(eq(appUsers.id, userId));
@@ -529,7 +536,7 @@ export class HisService implements OnModuleInit {
     const key = `his_user_${userId}_profile`;
     const [existing] = await this.db.select().from(appSettings).where(eq(appSettings.settingKey, key)).limit(1);
     const current = existing ? JSON.parse(existing.settingValue) : {
-      role: 'user', department: '', departmentId: '', title: '', level: '', signatureUrl: '', isActive: true,
+      roles: ['user'], department: '', departmentId: '', title: '', level: '', signatureUrl: '', isActive: true,
     };
     const merged = { ...current, ...profile };
     if (existing) {
@@ -540,7 +547,7 @@ export class HisService implements OnModuleInit {
   }
 
   private mapToHisUser(row: any, profile?: any): HisUser {
-    const p = profile || { role: 'user', department: '', departmentId: '', title: '', level: '', signatureUrl: '', isActive: true };
+    const p = profile || { roles: ['user'], department: '', departmentId: '', title: '', level: '', signatureUrl: '', isActive: true };
     return {
       id: row.id,
       username: row.username,
@@ -550,7 +557,7 @@ export class HisService implements OnModuleInit {
       avatarUrl: row.avatarUrl ?? '',
       phone: row.phone ?? '',
       email: row.email ?? '',
-      role: (p.role || 'user') as HisUserRole,
+      roles: (p.roles && p.roles.length > 0 ? p.roles : ['user']) as HisUserRole[],
       departmentId: p.departmentId || undefined,
       department: p.department || '',
       title: p.title || '',
@@ -1303,7 +1310,7 @@ export class HisService implements OnModuleInit {
 
     let items = rows.map((row: any) => this.mapToHisUser(row, profileMap.get(row.id)));
     if (role) {
-      items = items.filter((u: HisUser) => u.role === role);
+      items = items.filter((u: HisUser) => u.roles.includes(role as HisUserRole));
     }
     if (departmentId) {
       items = items.filter((u: HisUser) => u.departmentId === departmentId);
@@ -1315,7 +1322,7 @@ export class HisService implements OnModuleInit {
     username: string;
     password: string;
     realName: string;
-    role: HisUserRole;
+    roles: HisUserRole[];
     gender?: string;
     age?: string;
     department?: string;
@@ -1354,7 +1361,7 @@ export class HisService implements OnModuleInit {
     if (!row) throw new BadRequestException('创建用户失败');
 
     await this.setUserProfile(row.id, {
-      role: dto.role,
+      roles: dto.roles,
       departmentId: (dto as any).departmentId || '',
       department: dto.department,
       title: dto.title,
@@ -1364,7 +1371,7 @@ export class HisService implements OnModuleInit {
     });
 
     const user = this.mapToHisUser(row, {
-      role: dto.role,
+      roles: dto.roles,
       departmentId: (dto as any).departmentId || '',
       department: dto.department || '',
       title: dto.title || '',
@@ -1379,7 +1386,7 @@ export class HisService implements OnModuleInit {
       action: 'create_user',
       module: 'users',
       targetId: row.id,
-      detail: `创建用户 ${dto.username}，角色 ${dto.role}`,
+      detail: `创建用户 ${dto.username}，角色 ${dto.roles?.join(',') || ''}`,
     });
 
     return user;
@@ -1408,7 +1415,7 @@ export class HisService implements OnModuleInit {
     }
 
     const profilePatch: any = {};
-    if (dto.role !== undefined) profilePatch.role = dto.role;
+    if (dto.roles !== undefined) profilePatch.roles = dto.roles;
     if ((dto as any).departmentId !== undefined) profilePatch.departmentId = (dto as any).departmentId;
     if (dto.department !== undefined) profilePatch.department = dto.department;
     if (dto.title !== undefined) profilePatch.title = dto.title;

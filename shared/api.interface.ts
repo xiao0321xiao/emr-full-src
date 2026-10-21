@@ -919,7 +919,7 @@ export interface HisUser {
   avatarUrl?: string;
   phone?: string;
   email?: string;
-  role: HisUserRole;
+  roles: HisUserRole[];
   departmentId?: string;
   department?: string;
   title?: string;
@@ -943,7 +943,7 @@ export interface HisCreateUserRequest {
   username: string;
   password: string;
   realName: string;
-  role: HisUserRole;
+  roles: HisUserRole[];
   gender?: string;
   age?: string;
   departmentId?: string;
@@ -957,7 +957,7 @@ export interface HisCreateUserRequest {
 export interface HisUpdateUserRequest {
   realName?: string;
   password?: string;
-  role?: HisUserRole;
+  roles?: HisUserRole[];
   gender?: string;
   age?: string;
   departmentId?: string;

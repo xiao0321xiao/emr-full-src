@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { UserRound, Plus, Trash2, Edit2, Upload, ImageIcon, Clock, Stethoscope } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -20,6 +20,7 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import { DepartmentSelect } from '@client/src/components/selectors';
+import { listDepartments } from '@client/src/api/his';
 import {
   Table,
   TableHeader,
@@ -34,44 +35,6 @@ import { DOCTOR_TITLE_OPTIONS, DOCTOR_LEVEL_OPTIONS } from '@client/src/data/doc
 import { toast } from 'sonner';
 import type { HisDepartment } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
-
-const DEPT_STORAGE_KEY = 'his_departments';
-
-function loadDepts(): HisDepartment[] {
-  try {
-    const saved = localStorage.getItem(DEPT_STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as Array<{ id: string; name: string; code: string; type?: string }>;
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map((d) => ({
-          id: d.id,
-          name: d.name,
-          code: d.code,
-          deptType: 'clinical' as const,
-          description: '',
-        }));
-      }
-    }
-  } catch {
-    // ignore
-  }
-  const defaults = [
-    { id: 'dept-001', name: '全科医学科', code: 'QYK' },
-    { id: 'dept-002', name: '心内科', code: 'XNK' },
-    { id: 'dept-003', name: '呼吸内科', code: 'HXNK' },
-    { id: 'dept-004', name: '消化内科', code: 'XHNK' },
-    { id: 'dept-005', name: '神经内科', code: 'SJNK' },
-    { id: 'dept-006', name: '普外科', code: 'PWK' },
-    { id: 'dept-007', name: '骨科', code: 'GK' },
-    { id: 'dept-008', name: '妇产科', code: 'FCK' },
-    { id: 'dept-009', name: '儿科', code: 'EK' },
-    { id: 'dept-010', name: '急诊科', code: 'JZK' },
-    { id: 'dept-011', name: '放射科', code: 'FSK' },
-    { id: 'dept-012', name: '检验科', code: 'JYK' },
-    { id: 'dept-013', name: '药剂科', code: 'YJK' },
-  ];
-  return defaults.map((d) => ({ ...d, deptType: 'clinical' as const, description: '' }));
-}
 
 export default function DoctorManagementPage() {
   const { doctors, addDoctor, removeDoctor, updateDoctor } = useDoctors();
@@ -90,13 +53,19 @@ export default function DoctorManagementPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
-  // 从 localStorage 加载科室列表
-  useEffect(() => {
-    setDeptOptions(loadDepts());
-    const handleStorage = () => setDeptOptions(loadDepts());
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
+  // 从后端 API 加载科室列表
+  const fetchDepartments = useCallback(async () => {
+    try {
+      const depts = await listDepartments();
+      setDeptOptions(depts);
+    } catch {
+      toast.error('加载科室列表失败');
+    }
   }, []);
+
+  useEffect(() => {
+    void fetchDepartments();
+  }, [fetchDepartments]);
 
   const handleDeptChange = (dept: HisDepartment) => {
     setDeptId(dept.id);
@@ -105,7 +74,7 @@ export default function DoctorManagementPage() {
 
   // 当 dialog 打开时刷新科室列表（用户可能刚在科室管理页新增了）
   const openCreate = () => {
-    setDeptOptions(loadDepts());
+    void fetchDepartments();
     setEditingId(null);
     setName('');
     setDepartment('');
@@ -119,7 +88,7 @@ export default function DoctorManagementPage() {
   };
 
   const openEdit = (doctor: { id: string; name: string; department: string; title: string; level?: string; specialty?: string; clinicHours?: string; signatureData?: string }) => {
-    setDeptOptions(loadDepts());
+    void fetchDepartments();
     setEditingId(doctor.id);
     setName(doctor.name);
     setDepartment(doctor.department);

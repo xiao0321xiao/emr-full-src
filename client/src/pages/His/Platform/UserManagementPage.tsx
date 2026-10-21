@@ -23,6 +23,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import {
   Select,
   SelectTrigger,
@@ -94,6 +95,15 @@ const TITLE_OPTIONS: Record<string, string[]> = {
   admin: ['系统管理员', '高级管理员'],
 };
 
+function getTitleOptions(roles: HisUserRole[]): string[] {
+  const set = new Set<string>();
+  for (const r of roles) {
+    const arr = TITLE_OPTIONS[r];
+    if (arr) for (const t of arr) set.add(t);
+  }
+  return Array.from(set);
+}
+
 const LEVEL_OPTIONS = [
   { value: 'junior', label: '初级' },
   { value: 'intermediate', label: '中级' },
@@ -117,7 +127,7 @@ interface FormState {
   username: string;
   password: string;
   realName: string;
-  role: HisUserRole;
+  roles: HisUserRole[];
   departmentId: string | undefined;
   title: string | undefined;
   level: string;
@@ -131,7 +141,7 @@ const initialForm: FormState = {
   username: '',
   password: '',
   realName: '',
-  role: 'doctor',
+  roles: ['doctor'],
   departmentId: undefined,
   title: undefined,
   level: 'junior',
@@ -209,7 +219,7 @@ function UserManagementPage() {
       (u.department || '').includes(searchText),
   );
 
-  const titleOptions = TITLE_OPTIONS[form.role] || [];
+  const titleOptions = getTitleOptions(form.roles);
 
   const openCreate = () => {
     setEditingId(null);
@@ -223,7 +233,7 @@ function UserManagementPage() {
       username: user.username,
       password: '',
       realName: user.realName,
-      role: user.role,
+      roles: user.roles,
       departmentId: user.departmentId || undefined,
       title: user.title || undefined,
       level: user.level || 'junior',
@@ -235,8 +245,14 @@ function UserManagementPage() {
     setDialogOpen(true);
   };
 
-  const handleRoleChange = (newRole: string) => {
-    setForm((f) => ({ ...f, role: newRole as HisUserRole, title: undefined }));
+  const handleRoleToggle = (roleValue: HisUserRole) => {
+    setForm((f) => {
+      const exists = f.roles.includes(roleValue);
+      const next = exists
+        ? f.roles.filter((r) => r !== roleValue)
+        : [...f.roles, roleValue];
+      return { ...f, roles: next, title: undefined };
+    });
   };
 
   const validateForm = (): string | null => {
@@ -258,7 +274,7 @@ function UserManagementPage() {
       if (editingId) {
         const patchData: HisUpdateUserRequest = {
           realName: form.realName.trim(),
-          role: form.role,
+          roles: form.roles,
           gender: form.gender,
           departmentId: form.departmentId || undefined,
           department: deptOptions.find((d) => d.id === form.departmentId)?.name,
@@ -278,7 +294,7 @@ function UserManagementPage() {
           username: form.username.trim(),
           password: form.password,
           realName: form.realName.trim(),
-          role: form.role,
+          roles: form.roles,
           gender: form.gender,
           departmentId: form.departmentId || undefined,
           department: deptOptions.find((d) => d.id === form.departmentId)?.name,
@@ -496,9 +512,20 @@ function UserManagementPage() {
                       </TableCell>
                       <TableCell className="text-slate-600">{user.realName}</TableCell>
                       <TableCell>
-                         <Badge className={roleMap[user.role]?.className || 'bg-slate-100 text-slate-600'}>
-                           {roleMap[user.role]?.label || user.role || '其他'}
-                         </Badge>
+                        <div className="flex flex-wrap gap-1">
+                          {user.roles.length > 0 ? (
+                            user.roles.map((r) => (
+                              <Badge
+                                key={r}
+                                className={roleMap[r]?.className || 'bg-slate-100 text-slate-600'}
+                              >
+                                {roleMap[r]?.label || r}
+                              </Badge>
+                            ))
+                          ) : (
+                            <Badge className="bg-slate-100 text-slate-600">未分配</Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell className="text-slate-600">{user.department || '-'}</TableCell>
                       <TableCell className="text-slate-600">{user.title || '-'}</TableCell>
@@ -639,39 +666,63 @@ function UserManagementPage() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="user-role">
+                <Label>
                   角色 <span className="text-red-500">*</span>
                 </Label>
-                <Select value={form.role} onValueChange={handleRoleChange}>
-                  <SelectTrigger id="user-role">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ROLE_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  {ROLE_OPTIONS.map((opt) => {
+                    const checked = form.roles.includes(opt.value);
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => handleRoleToggle(opt.value)}
+                        className={
+                          'flex items-center gap-2 px-3 py-2 rounded-md border text-sm text-left transition-colors ' +
+                          (checked
+                            ? 'border-blue-500 bg-blue-50 text-blue-700'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300')
+                        }
+                      >
+                        <div
+                          className={
+                            'w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ' +
+                            (checked ? 'bg-blue-500 border-blue-500' : 'border-slate-300')
+                          }
+                        >
+                          {checked && (
+                            <svg
+                              className="w-3 h-3 text-white"
+                              viewBox="0 0 20 20"
+                              fill="currentColor"
+                            >
+                              <path
+                                fillRule="evenodd"
+                                d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                clipRule="evenodd"
+                              />
+                            </svg>
+                          )}
+                        </div>
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="user-dept">科室</Label>
-                <Select
-                  value={form.departmentId}
-                  onValueChange={(v) => setForm((f) => ({ ...f, departmentId: v }))}
-                >
-                  <SelectTrigger id="user-dept">
-                    <SelectValue placeholder="请选择科室" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {deptOptions.map((dept) => (
-                      <SelectItem key={dept.id} value={dept.id}>
-                        {dept.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label>科室</Label>
+                <SearchableSelect<HisDepartment>
+                  items={deptOptions}
+                  value={form.departmentId || ''}
+                  onChange={(v) => setForm((f) => ({ ...f, departmentId: (v as HisDepartment)?.id }))}
+                  searchKeys={['name', 'code']}
+                  labelKey="name"
+                  valueKey="id"
+                  subLabelKey="code"
+                  placeholder="请选择科室"
+                  emptyText="无匹配科室"
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
