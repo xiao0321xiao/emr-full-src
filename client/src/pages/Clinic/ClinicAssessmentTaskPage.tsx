@@ -1,0 +1,249 @@
+import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Home, ChevronRight, CheckCircle2, Loader2 } from 'lucide-react';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { Button } from '@client/src/components/ui/button';
+import { scales, type ScaleConfig } from '@client/src/data/scales';
+import { createAssessment } from '@client/src/api/index';
+import { calculateScore } from '@client/src/utils/scoring';
+import { evaluateReliability } from '@client/src/utils/reliability';
+import { InfoForm, type UserInfo } from '../Assessment/InfoForm';
+import { QuizView } from '../Assessment/QuizView';
+
+type Phase = 'intro' | 'info' | 'quiz' | 'scale-complete' | 'all-done' | 'submitting' | 'error';
+
+const ClinicAssessmentTaskPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+
+  const scaleKeysParam = searchParams.get('scales') || '';
+  const scaleKeyList = scaleKeysParam
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+  const validScales: ScaleConfig[] = [];
+  for (const key of scaleKeyList) {
+    const s = scales[key];
+    if (s) validScales.push(s);
+  }
+
+  const [phase, setPhase] = useState<Phase>('intro');
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [completedIds, setCompletedIds] = useState<string[]>([]);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const [userInfo, setUserInfo] = useState<UserInfo>({
+    userName: '',
+    gender: '',
+    age: '',
+    education: '初中',
+    maritalStatus: '未婚',
+    isAnonymous: false,
+    autoNext: true,
+    enableReliability: true,
+  });
+  const userInfoRef = useRef(userInfo);
+  useEffect(() => {
+    userInfoRef.current = userInfo;
+  }, [userInfo]);
+
+  const currentScale = validScales[currentIndex];
+  const isLast = currentIndex === validScales.length - 1;
+
+  const handleStart = useCallback(() => {
+    setPhase('info');
+  }, []);
+
+  const handleInfoSubmit = useCallback((info: UserInfo) => {
+    setUserInfo(info);
+    userInfoRef.current = info;
+    setPhase('quiz');
+  }, []);
+
+  const submitOne = useCallback(
+    async (scale: ScaleConfig, answers: number[], timestamps: number[]) => {
+      const info = userInfoRef.current;
+      const scoringResult = calculateScore(scale, answers, info.gender);
+      const reliability = info.enableReliability
+        ? evaluateReliability(answers, timestamps)
+        : null;
+      const durationMs =
+        timestamps.length > 1 ? timestamps[timestamps.length - 1] - timestamps[0] : 0;
+
+      const userToken = localStorage.getItem('user_token');
+      const response = await createAssessment(
+        {
+          scaleKey: scale.key,
+          scaleName: scale.name,
+          userName: info.isAnonymous ? '匿名' : info.userName || '匿名',
+          gender: info.gender,
+          age: info.age,
+          education: info.education,
+          maritalStatus: info.maritalStatus,
+          isAnonymous: info.isAnonymous,
+          answers,
+          totalScore: scoringResult.totalScore,
+          factorScores: scoringResult.factorScores,
+          resultLevel: scoringResult.resultLevel,
+          resultDiagnosis: scoringResult.resultDiagnosis,
+          resultSuggestion: scoringResult.resultSuggestion,
+          symptomDescription: scoringResult.symptomDescription,
+          reliability,
+          durationMs,
+        },
+        userToken ?? undefined,
+      );
+      return response.id;
+    },
+    [],
+  );
+
+  const handleComplete = useCallback(
+    async (finalAnswers: number[], timestamps: number[]) => {
+      if (!currentScale) return;
+      setPhase('submitting');
+      setSubmitError(null);
+      try {
+        const id = await submitOne(currentScale, finalAnswers, timestamps);
+        const newIds = [...completedIds, id];
+        setCompletedIds(newIds);
+        if (isLast) {
+          setPhase('all-done');
+          const idsQuery = newIds.join(',');
+          navigate(`/task/clinic-composite/report?ids=${idsQuery}`);
+        } else {
+          setPhase('scale-complete');
+        }
+      } catch (err) {
+        logger.error('提交失败', err);
+        setSubmitError('提交失败，请稍后重试');
+        setPhase('quiz');
+      }
+    },
+    [currentScale, completedIds, isLast, navigate, submitOne],
+  );
+
+  const handleNextScale = useCallback(() => {
+    setCurrentIndex((i) => i + 1);
+    setPhase('quiz');
+  }, []);
+
+  if (validScales.length === 0) {
+    return (
+      <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
+        <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">
+          <p className="text-[#4a5568] mb-4">未找到有效的测评量表</p>
+          <Button onClick={() => navigate('/')}>
+            <Home className="w-4 h-4 mr-2" />
+            返回首页
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const totalQuestions = validScales.reduce((sum, s) => sum + (s.total ?? 0), 0);
+
+  return (
+    <div className="min-h-screen bg-[#f7fafc]">
+      <div className="max-w-[640px] mx-auto px-4 py-6">
+        {phase === 'intro' && (
+          <div className="bg-white rounded-lg shadow-sm p-6">
+            <h1 className="text-xl font-bold text-[#1a202c] mb-3">综合心理测评</h1>
+            <p className="text-sm text-[#4a5568] mb-4">
+              本次测评共包含 {validScales.length} 个量表，总计约 {totalQuestions} 道题，
+              预计用时 15-30 分钟。
+            </p>
+            <div className="space-y-2 mb-6">
+              {validScales.map((s, i) => (
+                <div
+                  key={s.key}
+                  className="flex items-center gap-3 p-3 bg-[#f7fafc] rounded text-sm"
+                >
+                  <span className="w-6 h-6 rounded-full bg-[#3182ce] text-white text-xs flex items-center justify-center flex-shrink-0">
+                    {i + 1}
+                  </span>
+                  <span className="text-[#1a202c]">{s.name}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-[#718096] mb-5">
+              请在安静环境下完成，所有题目均为必答。测评完成后将生成综合报告。
+            </p>
+            <Button className="w-full" onClick={handleStart}>
+              开始测评
+              <ChevronRight className="w-4 h-4 ml-1" />
+            </Button>
+          </div>
+        )}
+
+        {phase === 'info' && currentScale && (
+          <InfoForm
+            scale={currentScale}
+            userInfo={userInfo}
+            onStart={handleInfoSubmit}
+            onBack={() => setPhase('intro')}
+          />
+        )}
+
+        {(phase === 'quiz' || phase === 'submitting') && currentScale && (
+          <div>
+            <div className="bg-white rounded-lg shadow-sm mb-3 p-3 flex items-center justify-between text-sm">
+              <span className="text-[#4a5568]">
+                第 {currentIndex + 1} / {validScales.length} 个量表
+              </span>
+              <span className="text-[#2c5282] font-medium">{currentScale.name}</span>
+            </div>
+            <QuizView
+              scale={currentScale}
+              autoNext={userInfo.autoNext}
+              answers={[]}
+              onAnswersChange={() => {}}
+              onTimestampsChange={() => {}}
+              onComplete={handleComplete}
+              onBackHome={() => navigate('/')}
+            />
+            {phase === 'submitting' && (
+              <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
+                <div className="bg-white rounded-lg p-6 flex flex-col items-center gap-3">
+                  <Loader2 className="w-8 h-8 text-[#3182ce] animate-spin" />
+                  <p className="text-sm text-[#4a5568]">正在提交...</p>
+                  {submitError && (
+                    <p className="text-xs text-red-500">{submitError}</p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {phase === 'scale-complete' && currentScale && (
+          <div className="bg-white rounded-lg shadow-sm p-6 text-center">
+            <CheckCircle2 className="w-12 h-12 text-[#38a169] mx-auto mb-3" />
+            <h2 className="text-lg font-bold text-[#1a202c] mb-2">
+              {currentScale.name} 已完成
+            </h2>
+            <p className="text-sm text-[#4a5568] mb-6">
+              还剩 {validScales.length - currentIndex - 1} 个量表
+            </p>
+            <Button onClick={handleNextScale}>
+              继续下一个
+              <ChevronRight className="w-4 h-4 ml-1" />
+            </Button>
+          </div>
+        )}
+
+        {phase === 'all-done' && (
+          <div className="bg-white rounded-lg shadow-sm p-6 text-center">
+            <CheckCircle2 className="w-12 h-12 text-[#38a169] mx-auto mb-3" />
+            <h2 className="text-lg font-bold text-[#1a202c] mb-2">全部测评已完成</h2>
+            <p className="text-sm text-[#4a5568]">正在生成综合报告...</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default ClinicAssessmentTaskPage;

@@ -29,6 +29,7 @@ import ClinicHomePage from './pages/Clinic/ClinicHomePage';
 import ClinicConsultPage from './pages/Clinic/ClinicConsultPage';
 import ClinicRecordPage from './pages/Clinic/ClinicRecordPage';
 import ClinicListPage from './pages/Clinic/ClinicListPage';
+import ClinicAssessmentTaskPage from './pages/Clinic/ClinicAssessmentTaskPage';
 import UserLoginPage from './pages/User/UserLoginPage';
 import ForgotPasswordPage from './pages/User/ForgotPasswordPage';
 import UserMyRecordsPage from './pages/User/UserMyRecordsPage';
@@ -71,6 +72,7 @@ const RoutesComponent = () => {
         <Route path="clinic/consult" element={<ClinicConsultPage />} />
         <Route path="clinic/record/:id" element={<ClinicRecordPage />} />
         <Route path="clinic/my-records" element={<ClinicListPage />} />
+        <Route path="clinic/assessment-task" element={<ClinicAssessmentTaskPage />} />
         <Route path="*" element={<NotFound />} />
     </Routes>
     </SiteGuard>

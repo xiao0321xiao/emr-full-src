@@ -446,35 +446,33 @@ const ClinicRecordPage = () => {
                           record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details
                         }
                       </p>
-                      <div className="flex flex-wrap gap-4 mt-2 ml-10">
+                      <div className="flex items-center gap-4 mt-2 ml-10">
                         {(() => {
                           const details = record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details || '';
-                          const names = details.split(/[、，,]/).map((s) => s.trim()).filter(Boolean);
-                          return names.map((name) => {
-                            const scale = PSYCHOLOGICAL_ASSESSMENT_SCALES.find(
-                              (s) => name.includes(s.name) || name === s.key,
-                            );
-                            if (!scale) return null;
-                            const url = resolveAppUrl(`/assessment/${scale.key.toLowerCase()}`);
-                            return (
-                              <div key={scale.key} className="text-center" style={{ width: '72px' }}>
-                                <QRCodeSVG
-                                  value={url}
-                                  size={72}
-                                  level="L"
-                                  includeMargin={false}
-                                />
-                                <p className="text-xs mt-1" style={{ fontSize: '10px', lineHeight: 1.2 }}>
-                                  {scale.name.slice(0, 6)}
-                                </p>
-                              </div>
-                            );
+                          const scaleKeys: string[] = [];
+                          PSYCHOLOGICAL_ASSESSMENT_SCALES.forEach((s) => {
+                            if (details.includes(s.name) || details.includes(s.key) || details.includes(s.englishAbbr)) {
+                              const scaleKey = s.key.toLowerCase().replace(/[^a-z0-9]/g, '');
+                              if (!scaleKeys.includes(scaleKey)) scaleKeys.push(scaleKey);
+                            }
                           });
+                          if (scaleKeys.length === 0) return null;
+                          const batchUrl = resolveAppUrl(`/clinic/assessment-task?scales=${scaleKeys.join(',')}`);
+                          return (
+                            <div className="text-center" style={{ width: '96px' }}>
+                              <QRCodeSVG
+                                value={batchUrl}
+                                size={96}
+                                level="M"
+                                includeMargin={false}
+                              />
+                              <p className="text-xs mt-1" style={{ fontSize: '11px', lineHeight: 1.3 }}>
+                                扫码完成全部测评
+                              </p>
+                            </div>
+                          );
                         })()}
                       </div>
-                      <p className="text-xs ml-10" style={{ fontSize: '11px', color: '#4a5568' }}>
-                        患者扫码作答
-                      </p>
                     </>
                   )}
                 </>
@@ -761,7 +759,7 @@ const ClinicRecordPage = () => {
         className="mt-2 py-1.5 border-t border-b"
         style={{ borderColor: '#2d3748' }}
       >
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-1 text-sm">
+        <div className="flex items-center justify-between text-sm">
           <span>
             姓名：{record.patientName || '____________'}
           </span>
@@ -897,7 +895,7 @@ const ClinicRecordPage = () => {
                       }}
                     >
                       {/* eslint-disable-next-line no-irregular-whitespace */}
-                      <span style={{ lineHeight: 1.8 }}>医师签名：</span>
+                      <span style={{ lineHeight: 1.8, letterSpacing: '0.1em' }}>医师签名：　　　　　　</span>
                     </div>
                   )}
                 </div>
