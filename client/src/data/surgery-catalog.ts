@@ -10,6 +10,7 @@ export interface SurgeryItem {
   system: string;       // 所属系统（如"消化系统"）
   grade: '一级' | '二级' | '三级' | '四级';  // 手术分级
   price?: number;       // 参考价格（元），可选
+  aliases?: string[];   // 别名/简称，用于搜索匹配
 }
 
 export const SURGERY_CATALOG: SurgeryItem[] = [
@@ -167,7 +168,7 @@ export const SURGERY_CATALOG: SurgeryItem[] = [
   { id: 'surg_0139', name: '气管成形术', icd9Code: '31.79', chapter: '呼吸系统手术', chapterCode: '30-34', system: '呼吸系统', grade: '四级', price: 40000 },
 
   // ==================== 第7章 心血管系统手术(35-39) ====================
-  { id: 'surg_0140', name: '冠状动脉旁路移植术(CABG)', icd9Code: '36.19', chapter: '心血管系统手术', chapterCode: '35-39', system: '心血管系统', grade: '四级', price: 80000 },
+  { id: 'surg_0140', name: '冠状动脉旁路移植术(CABG)', icd9Code: '36.19', chapter: '心血管系统手术', chapterCode: '35-39', system: '心血管系统', grade: '四级', price: 80000, aliases: ['冠脉搭桥', '冠脉搭桥术', 'CABG', '冠状动脉搭桥'] },
   { id: 'surg_0141', name: '心脏瓣膜置换术(主动脉瓣)', icd9Code: '35.21', chapter: '心血管系统手术', chapterCode: '35-39', system: '心血管系统', grade: '四级', price: 80000 },
   { id: 'surg_0142', name: '心脏瓣膜置换术(二尖瓣)', icd9Code: '35.23', chapter: '心血管系统手术', chapterCode: '35-39', system: '心血管系统', grade: '四级', price: 80000 },
   { id: 'surg_0143', name: '心脏瓣膜成形术', icd9Code: '35.12', chapter: '心血管系统手术', chapterCode: '35-39', system: '心血管系统', grade: '四级', price: 60000 },
@@ -465,7 +466,8 @@ export function searchSurgeries(keyword: string): SurgeryItem[] {
       item.icd9Code.toLowerCase().includes(lower) ||
       item.system.includes(keyword) ||
       item.chapter.includes(keyword) ||
-      item.grade.includes(keyword)
+      item.grade.includes(keyword) ||
+      item.aliases?.some((a: string) => a.includes(keyword))
   );
 }
 
