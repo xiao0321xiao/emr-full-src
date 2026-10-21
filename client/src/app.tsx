@@ -59,6 +59,20 @@ import RecordHomePage from './pages/His/RecordHome/RecordHomePage';
 import ClinicWorkstationPage from './pages/His/Outpatient/ClinicWorkstationPage';
 import DoctorManagementPage from './pages/His/DoctorManagementPage';
 import PatientManagementPage from './pages/His/PatientManagementPage';
+import AuditLogPage from './pages/His/Platform/AuditLogPage';
+import SystemDictPage from './pages/His/Platform/SystemDictPage';
+import AnnouncementPage from './pages/His/Platform/AnnouncementPage';
+import DepartmentPage from './pages/His/BasicData/DepartmentPage';
+import DrugDictPage from './pages/His/BasicData/DrugDictPage';
+import TreatmentPage from './pages/His/BasicData/TreatmentPage';
+import BedDictPage from './pages/His/BasicData/BedDictPage';
+import TriagePage from './pages/His/Outpatient/TriagePage';
+import WarehousePage from './pages/His/Pharmacy/WarehousePage';
+import EmergencyTriagePage from './pages/His/Emergency/TriagePage';
+import FinanceDashboardPage from './pages/His/Finance/DashboardPage';
+import ApiDocPage from './pages/His/Integration/ApiDocPage';
+import InsuranceSettlePage from './pages/His/Integration/InsuranceSettlePage';
+import OperationLogPage from './pages/His/Integration/OperationLogPage';
 import UserLoginPage from './pages/User/UserLoginPage';
 import ForgotPasswordPage from './pages/User/ForgotPasswordPage';
 import UserMyRecordsPage from './pages/User/UserMyRecordsPage';
@@ -256,7 +270,28 @@ const RoutesComponent = () => {
           <Route path="record-home" element={<RecordHomePage />} />
           <Route path="doctors" element={<DoctorManagementPage />} />
           <Route path="patients" element={<PatientManagementPage />} />
-          <Route path="patients" element={<div className="p-6"><h2 className="text-lg font-semibold mb-2">患者管理</h2><p className="text-slate-500">患者管理页面正在建设中...</p></div>} />
+          <Route path="patients" element={<PatientManagementPage />} />
+          {/* 平台安全 */}
+          <Route path="platform/audit-log" element={<AuditLogPage />} />
+          <Route path="platform/system-dict" element={<SystemDictPage />} />
+          <Route path="platform/announcement" element={<AnnouncementPage />} />
+          {/* 基础数据 */}
+          <Route path="basic/departments" element={<DepartmentPage />} />
+          <Route path="basic/drug-dict" element={<DrugDictPage />} />
+          <Route path="basic/treatment" element={<TreatmentPage />} />
+          <Route path="basic/bed-dict" element={<BedDictPage />} />
+          {/* 门诊分诊 */}
+          <Route path="outpatient/triage" element={<TriagePage />} />
+          {/* 药库管理 */}
+          <Route path="pharmacy/warehouse" element={<WarehousePage />} />
+          {/* 急诊 */}
+          <Route path="emergency/triage" element={<EmergencyTriagePage />} />
+          {/* 财务 */}
+          <Route path="finance/dashboard" element={<FinanceDashboardPage />} />
+          {/* 接口运维 */}
+          <Route path="integration/api-doc" element={<ApiDocPage />} />
+          <Route path="integration/insurance" element={<InsuranceSettlePage />} />
+          <Route path="integration/operation-log" element={<OperationLogPage />} />
         </Route>
         <Route path="hospital">
           <Route index element={<HospitalNavPage />} />

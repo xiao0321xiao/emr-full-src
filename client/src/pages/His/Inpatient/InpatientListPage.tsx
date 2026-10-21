@@ -134,6 +134,13 @@ export default function InpatientListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 组件卸载时清空选中态，避免离开页面再回来时选中态残留
+  useEffect(() => {
+    return () => {
+      setSelectedIds(new Set());
+    };
+  }, []);
+
   useEffect(() => {
     loadData();
   }, [page, deptId, status]);
