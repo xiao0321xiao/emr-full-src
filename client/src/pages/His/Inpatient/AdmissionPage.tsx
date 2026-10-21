@@ -6,6 +6,7 @@ import * as clinicApi from '@client/src/api/clinic';
 import type { ClinicRecord, HisDepartment, HisBed } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 
 export default function AdmissionPage() {
   const navigate = useNavigate();
@@ -368,13 +369,12 @@ export default function AdmissionPage() {
                 </select>
               </div>
               <div className="col-span-2">
-                <label className="block text-sm text-slate-600 mb-1">入院诊断</label>
-                <textarea
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
-                  rows={2}
+                <IcdSearchInput
+                  label="入院诊断"
                   value={diagnosis}
-                  onChange={(e) => setDiagnosis(e.target.value)}
-                  placeholder="请输入入院诊断"
+                  onChange={setDiagnosis}
+                  placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、F32、I10"
+                  rows={2}
                 />
               </div>
               <div className="col-span-2">

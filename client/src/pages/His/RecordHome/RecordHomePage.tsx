@@ -22,6 +22,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Skeleton } from '@client/src/components/ui/skeleton';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 
 interface SectionCardProps {
   title: string;
@@ -490,17 +491,19 @@ export default function RecordHomePage() {
                 iconColor="text-emerald-600"
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <FieldTextarea
+                  <IcdSearchInput
                     label="门诊诊断"
                     value={record.admissionDiagnosis || ''}
                     onChange={(v) => setRecord({ ...record, admissionDiagnosis: v })}
                     rows={2}
+                    placeholder="搜索诊断名称或ICD编码"
                   />
-                  <FieldTextarea
+                  <IcdSearchInput
                     label="入院初步诊断"
                     value={record.admissionDiagnosis || ''}
                     onChange={(v) => setRecord({ ...record, admissionDiagnosis: v })}
                     rows={2}
+                    placeholder="搜索诊断名称或ICD编码"
                   />
                 </div>
               </SectionCard>
@@ -513,11 +516,12 @@ export default function RecordHomePage() {
                 iconColor="text-purple-600"
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <FieldTextarea
+                  <IcdSearchInput
                     label="主要诊断"
                     value={record.dischargeDiagnosis || ''}
                     onChange={(v) => setRecord({ ...record, dischargeDiagnosis: v })}
                     rows={2}
+                    placeholder="搜索诊断名称或ICD编码"
                   />
                   <FieldTextarea
                     label="其他诊断"
@@ -525,11 +529,12 @@ export default function RecordHomePage() {
                     onChange={() => {}}
                     rows={2}
                   />
-                  <FieldTextarea
+                  <IcdSearchInput
                     label="病理诊断"
                     value={record.pathologicalDiagnosis || ''}
                     onChange={(v) => setRecord({ ...record, pathologicalDiagnosis: v })}
                     rows={2}
+                    placeholder="搜索诊断名称或ICD编码"
                   />
                   <FieldTextarea
                     label="损伤中毒外部原因"

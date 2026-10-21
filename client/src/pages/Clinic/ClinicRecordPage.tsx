@@ -420,8 +420,27 @@ const ClinicRecordPage = () => {
       ),
     });
 
-    // 辅助检查结果
-    pushTextSection('auxiliaryExam', '辅助检查结果：', record.auxiliaryExam || '无', false);
+    // 辅助检查结果（按行去重，同名项保留完整名称版本）
+    const dedupAuxExam = (text: string): string => {
+      if (!text) return text;
+      const lines = text.split('\n').filter((l) => l.trim());
+      const seen = new Map<string, { name: string; line: string; nameLen: number }>();
+      for (const line of lines) {
+        const idx = line.indexOf('：');
+        if (idx === -1) {
+          seen.set(line, { name: line, line, nameLen: line.length });
+          continue;
+        }
+        const name = line.slice(0, idx).trim();
+        const shortKey = name.replace(/（.*?）/g, '').trim().toLowerCase();
+        const existing = seen.get(shortKey);
+        if (!existing || name.length > existing.nameLen) {
+          seen.set(shortKey, { name, line, nameLen: name.length });
+        }
+      }
+      return Array.from(seen.values()).map((v) => v.line).join('\n');
+    };
+    pushTextSection('auxiliaryExam', '辅助检查结果：', dedupAuxExam(record.auxiliaryExam) || '无', false);
 
     // 诊断
     if (record.diagnoses.length > 0) {

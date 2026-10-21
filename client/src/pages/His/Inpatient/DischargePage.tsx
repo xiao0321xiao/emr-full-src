@@ -4,6 +4,7 @@ import * as api from '@client/src/api';
 import type { HisInpatient, DischargeRequest } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 
 export default function DischargePage() {
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
@@ -257,13 +258,12 @@ export default function DischargePage() {
               </div>
 
               <div>
-                <label className="block text-sm text-slate-600 mb-1">出院诊断</label>
-                <textarea
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-none"
-                  rows={2}
+                <IcdSearchInput
+                  label="出院诊断"
                   value={dischargeDiagnosis}
-                  onChange={(e) => setDischargeDiagnosis(e.target.value)}
-                  placeholder="请输入出院诊断"
+                  onChange={setDischargeDiagnosis}
+                  placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、F32、I10"
+                  rows={2}
                 />
               </div>
 
