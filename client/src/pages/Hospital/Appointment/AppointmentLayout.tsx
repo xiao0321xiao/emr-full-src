@@ -10,11 +10,11 @@ import {
 } from 'lucide-react';
 
 const menuItems = [
-  { key: 'dashboard', label: '平台首页', icon: LayoutDashboard, path: '/appointment/dashboard' },
-  { key: 'schedule', label: '号源管理', icon: CalendarClock, path: '/appointment/schedule' },
-  { key: 'records', label: '预约记录', icon: ClipboardList, path: '/appointment/records' },
-  { key: 'doctors', label: '科室医生', icon: Stethoscope, path: '/appointment/doctors' },
-  { key: 'stats', label: '统计分析', icon: BarChart3, path: '/appointment/stats' },
+  { key: 'dashboard', label: '平台首页', icon: LayoutDashboard, path: '/hospital/appointment/dashboard' },
+  { key: 'schedule', label: '号源管理', icon: CalendarClock, path: '/hospital/appointment/schedule' },
+  { key: 'records', label: '预约记录', icon: ClipboardList, path: '/hospital/appointment/records' },
+  { key: 'doctors', label: '科室医生', icon: Stethoscope, path: '/hospital/appointment/doctors' },
+  { key: 'stats', label: '统计分析', icon: BarChart3, path: '/hospital/appointment/stats' },
 ];
 
 export default function AppointmentLayout() {

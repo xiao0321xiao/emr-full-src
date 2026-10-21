@@ -56,6 +56,7 @@ import EcgPage from './pages/His/Exam/EcgPage';
 import EndoscopyPage from './pages/His/Exam/EndoscopyPage';
 import PathologyPage from './pages/His/Exam/PathologyPage';
 import RecordHomePage from './pages/His/RecordHome/RecordHomePage';
+import ClinicWorkstationPage from './pages/His/Outpatient/ClinicWorkstationPage';
 import UserLoginPage from './pages/User/UserLoginPage';
 import ForgotPasswordPage from './pages/User/ForgotPasswordPage';
 import UserMyRecordsPage from './pages/User/UserMyRecordsPage';
@@ -66,11 +67,15 @@ import EmrDashboardPage from './pages/Hospital/Emr/EmrDashboardPage';
 import OutpatientEmrPage from './pages/Hospital/Emr/OutpatientEmrPage';
 import InpatientEmrPage from './pages/Hospital/Emr/InpatientEmrPage';
 import EmrOrdersPage from './pages/Hospital/Emr/EmrOrdersPage';
+import QualityListPage from './pages/Hospital/Emr/QualityListPage';
+import QualityDefectPage from './pages/Hospital/Emr/QualityDefectPage';
 import LisLayout from './pages/Hospital/Lis/LisLayout';
 import LisDashboardPage from './pages/Hospital/Lis/LisDashboardPage';
 import SpecimenPage from './pages/Hospital/Lis/SpecimenPage';
 import LisReportPage from './pages/Hospital/Lis/ReportPage';
 import QcPage from './pages/Hospital/Lis/QcPage';
+import LisHistoryPage from './pages/Hospital/Lis/LisHistoryPage';
+import LisStatisticsPage from './pages/Hospital/Lis/LisStatisticsPage';
 import PacsLayout from './pages/Hospital/Pacs/PacsLayout';
 import PacsDashboardPage from './pages/Hospital/Pacs/PacsDashboardPage';
 import StudyListPage from './pages/Hospital/Pacs/StudyListPage';
@@ -98,6 +103,7 @@ import IcuDashboardPage from './pages/Hospital/Icu/IcuDashboardPage';
 import MonitorPage from './pages/Hospital/Icu/MonitorPage';
 import IcuNursingPage from './pages/Hospital/Icu/IcuNursingPage';
 import IcuOrdersPage from './pages/Hospital/Icu/IcuOrdersPage';
+import IcuScoresPage from './pages/Hospital/Icu/IcuScoresPage';
 import PisLayout from './pages/Hospital/Pis/PisLayout';
 import PisDashboardPage from './pages/Hospital/Pis/PisDashboardPage';
 import ReviewPage from './pages/Hospital/Pis/ReviewPage';
@@ -110,26 +116,35 @@ import HrpDashboardPage from './pages/Hospital/Hrp/HrpDashboardPage';
 import HrPage from './pages/Hospital/Hrp/HrPage';
 import FinancePage from './pages/Hospital/Hrp/FinancePage';
 import MaterialPage from './pages/Hospital/Hrp/MaterialPage';
+import HrpEquipmentPage from './pages/Hospital/Hrp/HrpEquipmentPage';
+import HrpCostPage from './pages/Hospital/Hrp/HrpCostPage';
 import InsuranceLayout from './pages/Hospital/Insurance/InsuranceLayout';
 import InsuranceDashboardPage from './pages/Hospital/Insurance/InsuranceDashboardPage';
 import SettlementPage from './pages/Hospital/Insurance/SettlementPage';
 import AuditPage from './pages/Hospital/Insurance/AuditPage';
 import RemotePage from './pages/Hospital/Insurance/RemotePage';
+import InsuranceCatalogPage from './pages/Hospital/Insurance/InsuranceCatalogPage';
+import InsuranceReportPage from './pages/Hospital/Insurance/InsuranceReportPage';
 import InfectionLayout from './pages/Hospital/Infection/InfectionLayout';
 import InfectionDashboardPage from './pages/Hospital/Infection/InfectionDashboardPage';
 import SurveillancePage from './pages/Hospital/Infection/SurveillancePage';
 import InfectionReportPage from './pages/Hospital/Infection/ReportPage';
 import AntibioticPage from './pages/Hospital/Infection/AntibioticPage';
+import InfectionOutbreakPage from './pages/Hospital/Infection/InfectionOutbreakPage';
+import InfectionHandHygienePage from './pages/Hospital/Infection/InfectionHandHygienePage';
 import OaLayout from './pages/Hospital/Oa/OaLayout';
 import OaDashboardPage from './pages/Hospital/Oa/OaDashboardPage';
 import DocumentPage from './pages/Hospital/Oa/DocumentPage';
 import ApprovalPage from './pages/Hospital/Oa/ApprovalPage';
 import OaNoticePage from './pages/Hospital/Oa/NoticePage';
+import OaAttendancePage from './pages/Hospital/Oa/OaAttendancePage';
+import OaContactsPage from './pages/Hospital/Oa/OaContactsPage';
 import AppointmentLayout from './pages/Hospital/Appointment/AppointmentLayout';
 import AppointmentDashboardPage from './pages/Hospital/Appointment/AppointmentDashboardPage';
 import AppointmentSchedulePage from './pages/Hospital/Appointment/SchedulePage';
 import RecordsPage from './pages/Hospital/Appointment/RecordsPage';
 import DoctorsPage from './pages/Hospital/Appointment/DoctorsPage';
+import AppointmentStatsPage from './pages/Hospital/Appointment/AppointmentStatsPage';
 import KioskLayout from './pages/Hospital/Kiosk/KioskLayout';
 import KioskHomePage from './pages/Hospital/Kiosk/KioskHomePage';
 import KioskRegPage from './pages/Hospital/Kiosk/KioskRegPage';
@@ -139,6 +154,8 @@ import MobileHospitalLayout from './pages/Hospital/MobileHospital/MobileHospital
 import MhHomePage from './pages/Hospital/MobileHospital/MhHomePage';
 import ConsultPage from './pages/Hospital/MobileHospital/ConsultPage';
 import MobileReportPage from './pages/Hospital/MobileHospital/ReportPage';
+import MhMessagePage from './pages/Hospital/MobileHospital/MhMessagePage';
+import MhProfilePage from './pages/Hospital/MobileHospital/MhProfilePage';
 import NotFound from './pages/NotFound/NotFound';
 
 const RoutesComponent = () => {
@@ -186,6 +203,7 @@ const RoutesComponent = () => {
           <Route path="inpatient/beds" element={<BedsPage />} />
           <Route path="inpatient/discharge" element={<DischargePage />} />
           <Route path="inpatient/transfer" element={<TransferPage />} />
+          <Route path="outpatient/workstation" element={<ClinicWorkstationPage />} />
           <Route path="doctor/orders" element={<OrdersPage />} />
           <Route path="doctor/progress" element={<ProgressPage />} />
           <Route path="nurse/execute" element={<ExecutePage />} />
@@ -214,6 +232,8 @@ const RoutesComponent = () => {
             <Route path="outpatient" element={<OutpatientEmrPage />} />
             <Route path="inpatient" element={<InpatientEmrPage />} />
             <Route path="orders" element={<EmrOrdersPage />} />
+            <Route path="quality/list" element={<QualityListPage />} />
+            <Route path="quality/defect" element={<QualityDefectPage />} />
           </Route>
           <Route path="lis" element={<LisLayout />}>
             <Route index element={<LisDashboardPage />} />
@@ -221,6 +241,8 @@ const RoutesComponent = () => {
             <Route path="specimen" element={<SpecimenPage />} />
             <Route path="report" element={<LisReportPage />} />
             <Route path="qc" element={<QcPage />} />
+            <Route path="query/history" element={<LisHistoryPage />} />
+            <Route path="query/statistics" element={<LisStatisticsPage />} />
           </Route>
           <Route path="pacs" element={<PacsLayout />}>
             <Route index element={<PacsDashboardPage />} />
@@ -258,6 +280,7 @@ const RoutesComponent = () => {
             <Route path="monitor" element={<MonitorPage />} />
             <Route path="nursing" element={<IcuNursingPage />} />
             <Route path="orders" element={<IcuOrdersPage />} />
+            <Route path="scores" element={<IcuScoresPage />} />
           </Route>
           <Route path="pis" element={<PisLayout />}>
             <Route index element={<PisDashboardPage />} />
@@ -274,6 +297,8 @@ const RoutesComponent = () => {
             <Route path="hr" element={<HrPage />} />
             <Route path="finance" element={<FinancePage />} />
             <Route path="material" element={<MaterialPage />} />
+            <Route path="equipment" element={<HrpEquipmentPage />} />
+            <Route path="cost" element={<HrpCostPage />} />
           </Route>
           <Route path="insurance" element={<InsuranceLayout />}>
             <Route index element={<InsuranceDashboardPage />} />
@@ -281,6 +306,8 @@ const RoutesComponent = () => {
             <Route path="settlement" element={<SettlementPage />} />
             <Route path="audit" element={<AuditPage />} />
             <Route path="remote" element={<RemotePage />} />
+            <Route path="catalog" element={<InsuranceCatalogPage />} />
+            <Route path="report" element={<InsuranceReportPage />} />
           </Route>
           <Route path="infection" element={<InfectionLayout />}>
             <Route index element={<InfectionDashboardPage />} />
@@ -288,6 +315,8 @@ const RoutesComponent = () => {
             <Route path="surveillance" element={<SurveillancePage />} />
             <Route path="report" element={<InfectionReportPage />} />
             <Route path="antibiotic" element={<AntibioticPage />} />
+            <Route path="outbreak" element={<InfectionOutbreakPage />} />
+            <Route path="hand-hygiene" element={<InfectionHandHygienePage />} />
           </Route>
           <Route path="oa" element={<OaLayout />}>
             <Route index element={<OaDashboardPage />} />
@@ -295,6 +324,8 @@ const RoutesComponent = () => {
             <Route path="document" element={<DocumentPage />} />
             <Route path="approval" element={<ApprovalPage />} />
             <Route path="notice" element={<OaNoticePage />} />
+            <Route path="attendance" element={<OaAttendancePage />} />
+            <Route path="contacts" element={<OaContactsPage />} />
           </Route>
           <Route path="appointment" element={<AppointmentLayout />}>
             <Route index element={<AppointmentDashboardPage />} />
@@ -302,6 +333,7 @@ const RoutesComponent = () => {
             <Route path="schedule" element={<AppointmentSchedulePage />} />
             <Route path="records" element={<RecordsPage />} />
             <Route path="doctors" element={<DoctorsPage />} />
+            <Route path="stats" element={<AppointmentStatsPage />} />
           </Route>
           <Route path="kiosk" element={<KioskLayout />}>
             <Route index element={<KioskHomePage />} />
@@ -315,6 +347,8 @@ const RoutesComponent = () => {
             <Route path="home" element={<MhHomePage />} />
             <Route path="consult" element={<ConsultPage />} />
             <Route path="report" element={<MobileReportPage />} />
+            <Route path="message" element={<MhMessagePage />} />
+            <Route path="profile" element={<MhProfilePage />} />
           </Route>
         </Route>
         <Route path="*" element={<NotFound />} />

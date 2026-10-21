@@ -25,37 +25,37 @@ const menuItems: MenuItem[] = [
     key: 'dashboard',
     label: 'HRP首页',
     icon: <LayoutDashboard size={18} />,
-    path: '/hrp/dashboard',
+    path: '/hospital/hrp/dashboard',
   },
   {
     key: 'hr',
     label: '人事管理',
     icon: <Users size={18} />,
-    path: '/hrp/hr',
+    path: '/hospital/hrp/hr',
   },
   {
     key: 'finance',
     label: '财务管理',
     icon: <Wallet size={18} />,
-    path: '/hrp/finance',
+    path: '/hospital/hrp/finance',
   },
   {
     key: 'material',
     label: '物资管理',
     icon: <Package size={18} />,
-    path: '/hrp/material',
+    path: '/hospital/hrp/material',
   },
   {
     key: 'equipment',
     label: '设备管理',
     icon: <Wrench size={18} />,
-    path: '/hrp/equipment',
+    path: '/hospital/hrp/equipment',
   },
   {
     key: 'cost',
     label: '成本核算',
     icon: <PieChart size={18} />,
-    path: '/hrp/cost',
+    path: '/hospital/hrp/cost',
   },
 ];
 

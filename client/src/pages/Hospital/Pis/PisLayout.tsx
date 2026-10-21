@@ -11,12 +11,12 @@ import {
 } from 'lucide-react';
 
 const menuItems = [
-  { key: 'dashboard', label: '药房首页', icon: LayoutDashboard, path: '/pis/dashboard' },
-  { key: 'review', label: '处方审核', icon: ClipboardCheck, path: '/pis/review' },
-  { key: 'dispense', label: '发药核对', icon: PackageCheck, path: '/pis/dispense' },
-  { key: 'inventory', label: '药品库存', icon: Pill, path: '/pis/inventory' },
-  { key: 'stocktake', label: '药品盘点', icon: ClipboardList, path: '/pis/stocktake' },
-  { key: 'special', label: '特殊药品管理', icon: AlertTriangle, path: '/pis/special' },
+  { key: 'dashboard', label: '药房首页', icon: LayoutDashboard, path: '/hospital/pis/dashboard' },
+  { key: 'review', label: '处方审核', icon: ClipboardCheck, path: '/hospital/pis/review' },
+  { key: 'dispense', label: '发药核对', icon: PackageCheck, path: '/hospital/pis/dispense' },
+  { key: 'inventory', label: '药品库存', icon: Pill, path: '/hospital/pis/inventory' },
+  { key: 'stocktake', label: '药品盘点', icon: ClipboardList, path: '/hospital/pis/stocktake' },
+  { key: 'special', label: '特殊药品管理', icon: AlertTriangle, path: '/hospital/pis/special' },
 ];
 
 export default function PisLayout() {

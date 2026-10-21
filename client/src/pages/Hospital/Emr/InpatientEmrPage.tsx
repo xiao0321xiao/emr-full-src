@@ -337,12 +337,9 @@ export default function InpatientEmrPage() {
                     </pre>
                     {/* 医师签名行 */}
                     <div className="flex justify-end mt-6 pt-2">
-                      <div className="flex items-end gap-2 h-11 w-2/3 min-w-[320px]">
-                        <span className="text-sm text-slate-700 whitespace-nowrap leading-9">
-                          医师签名：
-                        </span>
-                        <div className="flex-1 border-b-2 border-slate-800 h-10" />
-                      </div>
+                      <span className="text-sm text-slate-700 leading-9">
+                        医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
+                      </span>
                     </div>
                     <div className="text-right text-sm text-slate-600 mt-1">
                       2024-01-10 11:30
@@ -409,12 +406,9 @@ export default function InpatientEmrPage() {
                     </pre>
                     {/* 医师签名行 */}
                     <div className="flex justify-end mt-6 pt-2">
-                      <div className="flex items-end gap-2 h-11 w-2/3 min-w-[320px]">
-                        <span className="text-sm text-slate-700 whitespace-nowrap leading-9">
-                          医师签名：
-                        </span>
-                        <div className="flex-1 border-b-2 border-slate-800 h-10" />
-                      </div>
+                      <span className="text-sm text-slate-700 leading-9">
+                        医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
+                      </span>
                     </div>
                     <div className="text-right text-sm text-slate-600 mt-1">
                       2024-01-16 16:00
@@ -443,12 +437,9 @@ export default function InpatientEmrPage() {
                     </pre>
                     {/* 医师签名行 */}
                     <div className="flex justify-end mt-6 pt-2">
-                      <div className="flex items-end gap-2 h-11 w-2/3 min-w-[320px]">
-                        <span className="text-sm text-slate-700 whitespace-nowrap leading-9">
-                          医师签名：
-                        </span>
-                        <div className="flex-1 border-b-2 border-slate-800 h-10" />
-                      </div>
+                      <span className="text-sm text-slate-700 leading-9">
+                        医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
+                      </span>
                     </div>
                     <div className="text-right text-sm text-slate-600 mt-1">
                       2024-01-20 10:00

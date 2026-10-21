@@ -19,12 +19,12 @@ interface MenuItem {
 }
 
 const menuItems: MenuItem[] = [
-  { key: 'dashboard', label: 'OA首页', icon: <LayoutDashboard size={18} />, path: '/oa/dashboard' },
-  { key: 'document', label: '公文流转', icon: <FileText size={18} />, path: '/oa/document' },
-  { key: 'approval', label: '审批中心', icon: <CheckSquare size={18} />, path: '/oa/approval' },
-  { key: 'notice', label: '通知公告', icon: <Bell size={18} />, path: '/oa/notice' },
-  { key: 'attendance', label: '考勤管理', icon: <CalendarClock size={18} />, path: '/oa/attendance' },
-  { key: 'contacts', label: '通讯录', icon: <Users size={18} />, path: '/oa/contacts' },
+  { key: 'dashboard', label: 'OA首页', icon: <LayoutDashboard size={18} />, path: '/hospital/oa/dashboard' },
+  { key: 'document', label: '公文流转', icon: <FileText size={18} />, path: '/hospital/oa/document' },
+  { key: 'approval', label: '审批中心', icon: <CheckSquare size={18} />, path: '/hospital/oa/approval' },
+  { key: 'notice', label: '通知公告', icon: <Bell size={18} />, path: '/hospital/oa/notice' },
+  { key: 'attendance', label: '考勤管理', icon: <CalendarClock size={18} />, path: '/hospital/oa/attendance' },
+  { key: 'contacts', label: '通讯录', icon: <Users size={18} />, path: '/hospital/oa/contacts' },
 ];
 
 export default function OaLayout() {

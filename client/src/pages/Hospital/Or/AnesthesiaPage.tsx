@@ -391,11 +391,10 @@ export default function AnesthesiaPage() {
               <div className="text-sm text-slate-700">术后15分钟苏醒，呼之能应，肌力恢复，拔除气管导管后送PACU观察</div>
             </div>
             <div className="pt-4 border-t border-slate-200">
-              <div className="flex items-end gap-2 h-11">
-                <span className="text-xs text-slate-500 whitespace-nowrap leading-9">
-                  麻醉医师签名：
+              <div className="flex justify-end">
+                <span className="text-xs text-slate-500 leading-9">
+                  麻醉医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
                 </span>
-                <div className="flex-1 border-b-2 border-slate-700 h-10 min-w-[240px]" />
               </div>
             </div>
           </CardContent>

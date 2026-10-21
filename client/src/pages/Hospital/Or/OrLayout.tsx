@@ -25,37 +25,37 @@ const menuItems: MenuItem[] = [
     key: 'dashboard',
     label: '手术首页',
     icon: <LayoutDashboard size={18} />,
-    path: '/or/dashboard',
+    path: '/hospital/or/dashboard',
   },
   {
     key: 'schedule',
     label: '手术排班',
     icon: <CalendarClock size={18} />,
-    path: '/or/schedule',
+    path: '/hospital/or/schedule',
   },
   {
     key: 'anesthesia',
     label: '麻醉记录',
     icon: <Activity size={18} />,
-    path: '/or/anesthesia',
+    path: '/hospital/or/anesthesia',
   },
   {
     key: 'billing',
     label: '手术费用',
     icon: <Receipt size={18} />,
-    path: '/or/billing',
+    path: '/hospital/or/billing',
   },
   {
     key: 'consumables',
     label: '耗材管理',
     icon: <Package size={18} />,
-    path: '/or/consumables',
+    path: '/hospital/or/consumables',
   },
   {
     key: 'rooms',
     label: '手术间管理',
     icon: <Building2 size={18} />,
-    path: '/or/rooms',
+    path: '/hospital/or/rooms',
   },
 ];
 

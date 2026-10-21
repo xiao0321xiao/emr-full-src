@@ -57,8 +57,16 @@ const menuItems: MenuItem[] = [
     ],
   },
   {
+    key: 'outpatient',
+    label: '门诊医生工作站',
+    icon: <Stethoscope size={18} />,
+    children: [
+      { key: 'clinic-workstation', label: '门诊接诊台', path: '/his/outpatient/workstation' },
+    ],
+  },
+  {
     key: 'doctor',
-    label: '医生工作站',
+    label: '住院医生工作站',
     icon: <Stethoscope size={18} />,
     children: [
       { key: 'orders', label: '医嘱管理', path: '/his/doctor/orders' },
@@ -122,6 +130,7 @@ export default function HisLayout() {
   const { profile, updateProfile } = useDoctorProfile();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     inpatient: true,
+    outpatient: true,
     doctor: true,
     nurse: true,
     pharmacy: true,

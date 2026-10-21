@@ -203,6 +203,10 @@ export function formatTreatmentPlanDisplay(items: TreatmentPlanItem[]): string {
 }
 
 export const TREATMENT_PLAN_OPTIONS = [
+  { key: 'surgery', name: '手术治疗' },
+  { key: 'medication', name: '药物治疗' },
+  { key: 'conservative', name: '保守治疗' },
+  { key: 'physical-therapy', name: '物理治疗' },
   { key: 'mect', name: 'MECT（无抽搐电休克治疗）' },
   { key: 'rtms', name: 'rTMS（重复经颅磁刺激）' },
   { key: 'biofeedback', name: '生物反馈治疗' },

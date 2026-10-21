@@ -26,25 +26,25 @@ const menuItems: MenuItem[] = [
     key: 'dashboard',
     label: '首页',
     icon: <LayoutDashboard size={18} />,
-    path: '/pacs/dashboard',
+    path: '/hospital/pacs/dashboard',
   },
   {
     key: 'study',
     label: '影像列表',
     icon: <ImageIcon size={18} />,
-    path: '/pacs/study-list',
+    path: '/hospital/pacs/study-list',
   },
   {
     key: 'viewer',
     label: '影像阅片',
     icon: <Eye size={18} />,
-    path: '/pacs/viewer',
+    path: '/hospital/pacs/viewer',
   },
   {
     key: 'report',
     label: '报告管理',
     icon: <FileText size={18} />,
-    path: '/pacs/report',
+    path: '/hospital/pacs/report',
   },
 ];
 

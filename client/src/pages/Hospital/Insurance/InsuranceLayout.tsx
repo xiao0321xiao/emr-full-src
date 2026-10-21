@@ -19,12 +19,12 @@ interface MenuItem {
 }
 
 const menuItems: MenuItem[] = [
-  { key: 'dashboard', label: '医保首页', icon: <LayoutDashboard size={18} />, path: '/insurance/dashboard' },
-  { key: 'settlement', label: '医保结算', icon: <Receipt size={18} />, path: '/insurance/settlement' },
-  { key: 'audit', label: '费用审核', icon: <FileCheck size={18} />, path: '/insurance/audit' },
-  { key: 'remote', label: '异地结算', icon: <Globe size={18} />, path: '/insurance/remote' },
-  { key: 'catalog', label: '医保目录', icon: <BookOpen size={18} />, path: '/insurance/catalog' },
-  { key: 'report', label: '统计报表', icon: <BarChart3 size={18} />, path: '/insurance/report' },
+  { key: 'dashboard', label: '医保首页', icon: <LayoutDashboard size={18} />, path: '/hospital/insurance/dashboard' },
+  { key: 'settlement', label: '医保结算', icon: <Receipt size={18} />, path: '/hospital/insurance/settlement' },
+  { key: 'audit', label: '费用审核', icon: <FileCheck size={18} />, path: '/hospital/insurance/audit' },
+  { key: 'remote', label: '异地结算', icon: <Globe size={18} />, path: '/hospital/insurance/remote' },
+  { key: 'catalog', label: '医保目录', icon: <BookOpen size={18} />, path: '/hospital/insurance/catalog' },
+  { key: 'report', label: '统计报表', icon: <BarChart3 size={18} />, path: '/hospital/insurance/report' },
 ];
 
 export default function InsuranceLayout() {
