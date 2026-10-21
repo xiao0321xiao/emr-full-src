@@ -23,6 +23,10 @@ import { Card, CardContent } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import {
+  searchSurgeries,
+  type SurgeryItem,
+} from '@client/src/data/surgery-catalog';
 
 interface SectionCardProps {
   title: string;
@@ -105,6 +109,21 @@ function FieldTextarea({ label, value, onChange, rows = 2 }: FieldTextareaProps)
   );
 }
 
+function getGradeBadgeClass(grade: string): string {
+  switch (grade) {
+    case '一级':
+      return 'bg-emerald-50 text-emerald-600 border-emerald-200';
+    case '二级':
+      return 'bg-blue-50 text-blue-600 border-blue-200';
+    case '三级':
+      return 'bg-amber-50 text-amber-600 border-amber-200';
+    case '四级':
+      return 'bg-red-50 text-red-600 border-red-200';
+    default:
+      return 'bg-slate-50 text-slate-600 border-slate-200';
+  }
+}
+
 const EMPTY_RECORD_HOME: HisInpatientRecordHome = {
   id: '',
   inpatientId: '',
@@ -138,6 +157,11 @@ export default function RecordHomePage() {
   const [saving, setSaving] = useState(false);
   const [record, setRecord] = useState<HisInpatientRecordHome>(EMPTY_RECORD_HOME);
   const [selectedInpatient, setSelectedInpatient] = useState<HisInpatient | null>(null);
+
+  // 手术名称搜索下拉
+  const [surgeryQuery, setSurgeryQuery] = useState('');
+  const [surgeryDropdownOpen, setSurgeryDropdownOpen] = useState(false);
+  const surgeryResults: SurgeryItem[] = surgeryQuery ? searchSurgeries(surgeryQuery) : [];
 
   // 费用明细字段（扩展展示）
   const [feeDetail, setFeeDetail] = useState({
@@ -553,16 +577,59 @@ export default function RecordHomePage() {
                 iconColor="text-rose-600"
               >
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                  <FieldInput
-                    label="手术名称"
-                    value={record.operations?.[0]?.name || ''}
-                    onChange={(v) => {
-                      const ops = [...(record.operations || [])];
-                      if (ops.length === 0) ops.push({ name: '', date: '' });
-                      ops[0] = { ...ops[0], name: v };
-                      setRecord({ ...record, operations: ops });
-                    }}
-                  />
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-500 font-medium">手术名称</label>
+                    <div className="relative">
+                      <Input
+                        value={record.operations?.[0]?.name || ''}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                          const v = e.target.value;
+                          setSurgeryQuery(v);
+                          setSurgeryDropdownOpen(true);
+                          const ops = [...(record.operations || [])];
+                          if (ops.length === 0) ops.push({ name: '', date: '' });
+                          ops[0] = { ...ops[0], name: v };
+                          setRecord({ ...record, operations: ops });
+                        }}
+                        onFocus={() => setSurgeryDropdownOpen(true)}
+                        onBlur={() => setTimeout(() => setSurgeryDropdownOpen(false), 150)}
+                        placeholder="搜索手术名称或ICD编码"
+                        className="h-8 text-sm"
+                      />
+                      {surgeryDropdownOpen && surgeryResults.length > 0 && (
+                        <div className="absolute top-full left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50">
+                          {surgeryResults.slice(0, 20).map((surgery: SurgeryItem) => (
+                            <button
+                              key={surgery.id}
+                              type="button"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => {
+                                const ops = [...(record.operations || [])];
+                                if (ops.length === 0) ops.push({ name: '', date: '' });
+                                ops[0] = { ...ops[0], name: surgery.name };
+                                setRecord({ ...record, operations: ops });
+                                setSurgeryQuery(surgery.name);
+                                setSurgeryDropdownOpen(false);
+                              }}
+                              className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-medium text-slate-800 truncate">{surgery.name}</span>
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded border flex-shrink-0 ${getGradeBadgeClass(surgery.grade)}`}>
+                                  {surgery.grade}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
+                                <span>ICD-9: {surgery.icd9Code}</span>
+                                <span>·</span>
+                                <span className="truncate">{surgery.chapter}</span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                   <FieldInput
                     label="麻醉方式"
                     value={record.operations?.[0]?.anesthesia || ''}

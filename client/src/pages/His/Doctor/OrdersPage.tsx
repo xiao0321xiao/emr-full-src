@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -14,8 +14,8 @@ import {
   type DrugItem,
 } from '@client/src/data/drug-database';
 import type { ExamItem } from '@client/src/data/exam-items';
-import { Pill, Stethoscope, Heart, Sparkles, X, Syringe } from 'lucide-react';
-import { SURGERY_CATALOG, type SurgeryItem } from '@client/src/data/surgery-catalog';
+import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, Search } from 'lucide-react';
+import { SURGERY_CATALOG, searchSurgeries, type SurgeryItem } from '@client/src/data/surgery-catalog';
 
 const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
 
@@ -191,6 +191,23 @@ export default function OrdersPage() {
   const [surgeryDate, setSurgeryDate] = useState('');
   const [anesthesiaType, setAnesthesiaType] = useState('全身麻醉');
   const [surgeryGrade, setSurgeryGrade] = useState('');
+  const [surgeryQuery, setSurgeryQuery] = useState('');
+  const [surgeryDropdownOpen, setSurgeryDropdownOpen] = useState(false);
+
+  const surgerySearchResults = useMemo(() => {
+    if (!surgeryQuery.trim()) return [];
+    return searchSurgeries(surgeryQuery.trim()).slice(0, 30);
+  }, [surgeryQuery]);
+
+  const gradeBadgeClass = (grade: string): string => {
+    switch (grade) {
+      case '一级': return 'bg-slate-100 text-slate-600';
+      case '二级': return 'bg-green-100 text-green-700';
+      case '三级': return 'bg-blue-100 text-blue-700';
+      case '四级': return 'bg-red-100 text-red-700';
+      default: return 'bg-slate-100 text-slate-600';
+    }
+  };
 
   // 护理医嘱状态
   const [nursingLevel, setNursingLevel] = useState('一级护理');
@@ -352,18 +369,17 @@ export default function OrdersPage() {
   };
 
   // 选择手术时自动带出等级
-  const handleSurgerySelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const id = e.target.value;
-    if (!id) {
+  const handleSurgeryItemSelect = (item: SurgeryItem | null) => {
+    if (!item) {
       setSelectedSurgery(null);
       setSurgeryGrade('');
+      setSurgeryQuery('');
       return;
     }
-    const item = SURGERY_CATALOG.find((s) => s.id === id);
-    if (item) {
-      setSelectedSurgery(item);
-      setSurgeryGrade(item.grade);
-    }
+    setSelectedSurgery(item);
+    setSurgeryGrade(item.grade);
+    setSurgeryQuery(item.name);
+    setSurgeryDropdownOpen(false);
   };
 
   // 切换护理项目多选
@@ -973,22 +989,51 @@ export default function OrdersPage() {
                 {orderCategory === 'surgery' && (
                   <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
-                      <div>
+                      <div className="relative">
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
                           手术名称 <span className="text-red-500">*</span>
                         </label>
-                        <select
-                          value={selectedSurgery?.id || ''}
-                          onChange={handleSurgerySelect}
-                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
-                        >
-                          <option value="">请选择手术名称</option>
-                          {SURGERY_CATALOG.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}（{s.grade}）
-                            </option>
-                          ))}
-                        </select>
+                        <div className="relative">
+                          <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={surgeryQuery}
+                            onChange={(e) => {
+                              setSurgeryQuery(e.target.value);
+                              setSurgeryDropdownOpen(true);
+                            }}
+                            onFocus={() => setSurgeryDropdownOpen(true)}
+                            onBlur={() => setTimeout(() => setSurgeryDropdownOpen(false), 200)}
+                            placeholder="搜索手术名称/ICD编码/章节，如：阑尾切除、胆囊、47.09..."
+                            className="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
+                          />
+                        </div>
+                        {surgeryDropdownOpen && surgerySearchResults.length > 0 && (
+                          <div className="absolute top-full left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50">
+                            {surgerySearchResults.map((surgery) => (
+                              <button
+                                key={surgery.id}
+                                type="button"
+                                onMouseDown={() => handleSurgeryItemSelect(surgery)}
+                                className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-medium text-slate-800 truncate">{surgery.name}</span>
+                                  <div className="flex items-center gap-2 flex-shrink-0">
+                                    <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${gradeBadgeClass(surgery.grade)}`}>
+                                      {surgery.grade}
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-400">
+                                  <span className="font-mono">{surgery.icd9Code}</span>
+                                  <span>·</span>
+                                  <span className="truncate">{surgery.chapter}</span>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
