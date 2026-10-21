@@ -4,6 +4,7 @@ import * as api from '@client/src/api';
 import type { HisInpatient, HisDepartment, HisBed, TransferRequest } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 
 export default function TransferPage() {
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
@@ -103,7 +104,7 @@ export default function TransferPage() {
     void load();
   }, [toDeptId]);
 
-  const handleDeptChange = (deptId: string) => {
+  const handleDeptChange = (deptId: string, _deptName?: string) => {
     setToDeptId(deptId);
     if (selectedInpatient && deptId === selectedInpatient.currentDeptId) {
       setTransferType('bed_transfer');
@@ -334,18 +335,13 @@ export default function TransferPage() {
                   <label className="block text-sm text-slate-600 mb-1">
                     目标科室 <span className="text-red-500">*</span>
                   </label>
-                  <select
-                    className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  {/* 使用可搜索科室下拉组件，支持模糊搜索和键盘操作 */}
+                  <SearchableDeptSelect
                     value={toDeptId}
-                    onChange={(e) => handleDeptChange(e.target.value)}
-                  >
-                    <option value="">请选择科室</option>
-                    {departments.map((dept) => (
-                      <option key={dept.id} value={dept.id}>
-                        {dept.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={handleDeptChange}
+                    placeholder="请选择科室"
+                    source={departments}
+                  />
                 </div>
                 <div>
                   <label className="block text-sm text-slate-600 mb-1">

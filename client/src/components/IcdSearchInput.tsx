@@ -22,6 +22,8 @@ interface DiagnosisItem {
 }
 
 // 解析已有文本为诊断条目列表，兼容带编号和不带编号的格式
+// 作用：将已有的纯文本诊断列表转换为结构化条目，便于后续增删排序和重新编号
+// 主诊断规则：第一条（编号 1. 开头）被标记为 isPrimary=true，用于列表高亮和排序时的位置保持
 function parseDiagnosisText(text: string): DiagnosisItem[] {
   if (!text.trim()) return [];
   const lines = text.split('\n').filter((line) => line.trim().length > 0);
@@ -32,6 +34,8 @@ function parseDiagnosisText(text: string): DiagnosisItem[] {
 }
 
 // 将诊断条目列表格式化为带编号的文本
+// 作用：结构化条目写回 textarea 时统一格式，保证输出始终是「N. 诊断名」的编号列表
+// 设计原因：内部操作的是结构化 items，写回时统一格式化，避免手动编辑时编号混乱
 function formatDiagnosisText(items: DiagnosisItem[], enableNumbering: boolean): string {
   if (items.length === 0) return '';
   if (!enableNumbering) {
@@ -58,6 +62,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   const items = useMemo(() => parseDiagnosisText(value), [value]);
 
   // ICD 搜索：最多返回 20 条结果，支持按 ICD 版本过滤（ICD-10 / ICD-11 / 全部）
+  // 设计：使用 useMemo 缓存搜索结果，只在关键词或版本变化时重新计算，避免每次渲染都全量过滤
   const results = useMemo(() => {
     if (!query.trim()) return [];
     return searchIcd(query.trim(), { limit: 20, version: icdVersion });
@@ -82,6 +87,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
 
   // 选中诊断条目：拼接到列表末尾，自动续号
   // 输出格式："N. 疾病名（ICD-10 A00.0）"
+  // 设计：第一条自动成为主诊断（isPrimary），后续追加的依次编号
   const handleSelect = (entry: IcdEntry) => {
     const line = `${entry.name}（${entry.version} ${entry.code}）`;
     const newItems: DiagnosisItem[] = [

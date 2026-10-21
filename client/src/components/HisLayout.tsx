@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
+import { toast } from 'sonner';
 import {
   LayoutDashboard,
   BedDouble,
@@ -17,6 +18,18 @@ import {
   Activity,
   LayoutGrid,
   Settings,
+  Plus,
+  MapPin,
+  Ambulance,
+  Microscope,
+  Image as ImageIcon,
+  Radio,
+  HeartPulse,
+  Thermometer,
+  Syringe,
+  Briefcase,
+  Shield,
+  ShieldCheck,
 } from 'lucide-react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import {
@@ -35,9 +48,18 @@ import {
 } from '@client/src/components/ui/select';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
-import { Plus } from 'lucide-react';
+import { getCampuses } from '@client/src/api/his';
 
 const DUTY_DOCTOR_KEY = 'his_duty_doctor';
+const CAMPUS_KEY = 'his_current_campus';
+
+const DEFAULT_CAMPUSES = [
+  { id: 'main', name: '中心医院' },
+  { id: 'east', name: '东院（肿瘤医院）' },
+  { id: 'north', name: '北院（儿童医院）' },
+  { id: 'south', name: '南院（康复医院）' },
+  { id: 'west', name: '西院（老年病康养中心）' },
+];
 
 interface MenuItem {
   key: string;
@@ -50,94 +72,174 @@ interface MenuItem {
 const menuItems: MenuItem[] = [
   {
     key: 'dashboard',
-    label: '统计看板',
+    label: '运营概览',
     icon: <LayoutDashboard size={18} />,
     path: '/his/dashboard',
+  },
+  {
+    key: 'outpatient',
+    label: '门诊管理',
+    icon: <Ambulance size={18} />,
+    children: [
+      { key: 'outpatient-workstation', label: '门诊医生工作站', path: '/his/outpatient/workstation' },
+      { key: 'outpatient-cashier', label: '门诊收费', path: '/his/cashier/outpatient' },
+    ],
   },
   {
     key: 'inpatient',
     label: '住院管理',
     icon: <BedDouble size={18} />,
     children: [
-      { key: 'admission', label: '入院登记', path: '/his/inpatient/admission' },
       { key: 'inpatient-list', label: '在院患者', path: '/his/inpatient' },
+      { key: 'admission', label: '入院登记', path: '/his/inpatient/admission' },
       { key: 'beds', label: '床位管理', path: '/his/inpatient/beds' },
-      { key: 'discharge', label: '出院管理', path: '/his/inpatient/discharge' },
+      { key: 'discharge', label: '出院结算', path: '/his/inpatient/discharge' },
       { key: 'transfer', label: '转科转床', path: '/his/inpatient/transfer' },
     ],
   },
   {
-    key: 'outpatient',
-    label: '门诊医生工作站',
-    icon: <Stethoscope size={18} />,
+    key: 'emr',
+    label: '电子病历',
+    icon: <FileBarChart size={18} />,
     children: [
-      { key: 'clinic-workstation', label: '门诊接诊台', path: '/his/outpatient/workstation' },
+      { key: 'emr-outpatient', label: '门诊病历', path: '/hospital/emr/outpatient' },
+      { key: 'emr-inpatient', label: '住院病历', path: '/hospital/emr/inpatient' },
+      { key: 'emr-orders', label: '医嘱管理', path: '/hospital/emr/orders' },
+      { key: 'emr-quality-list', label: '病历质控列表', path: '/hospital/emr/quality/list' },
+      { key: 'emr-quality-defect', label: '病历质控缺陷', path: '/hospital/emr/quality/defect' },
     ],
   },
   {
-    key: 'doctor',
-    label: '住院医生工作站',
-    icon: <Stethoscope size={18} />,
+    key: 'lis',
+    label: '检验系统LIS',
+    icon: <Microscope size={18} />,
     children: [
-      { key: 'orders', label: '医嘱管理', path: '/his/doctor/orders' },
-      { key: 'progress', label: '病程记录', path: '/his/doctor/progress' },
+      { key: 'lis-dashboard', label: '检验首页', path: '/hospital/lis/dashboard' },
+      { key: 'lis-specimen', label: '标本管理', path: '/hospital/lis/specimen' },
+      { key: 'lis-report', label: '报告管理', path: '/hospital/lis/report' },
+      { key: 'lis-qc', label: '质控管理', path: '/hospital/lis/qc' },
+      { key: 'lis-history', label: '历史查询', path: '/hospital/lis/query/history' },
+      { key: 'lis-statistics', label: '统计分析', path: '/hospital/lis/query/statistics' },
     ],
   },
   {
-    key: 'nurse',
-    label: '护士工作站',
-    icon: <UserRound size={18} />,
+    key: 'pacs',
+    label: '影像系统PACS',
+    icon: <ImageIcon size={18} />,
     children: [
-      { key: 'execute', label: '医嘱执行', path: '/his/nurse/execute' },
-      { key: 'vital', label: '三测单', path: '/his/nurse/vital' },
-      { key: 'nursing', label: '护理记录', path: '/his/nurse/nursing' },
-      { key: 'bed-board', label: '床位一览', path: '/his/nurse/bed-board' },
+      { key: 'pacs-dashboard', label: '影像首页', path: '/hospital/pacs/dashboard' },
+      { key: 'pacs-study-list', label: '检查列表', path: '/hospital/pacs/study-list' },
+      { key: 'pacs-viewer', label: '影像阅片', path: '/hospital/pacs/viewer' },
+      { key: 'pacs-report', label: '影像报告', path: '/hospital/pacs/report' },
     ],
   },
   {
-    key: 'pharmacy',
-    label: '药房/药库',
+    key: 'ris',
+    label: '放射信息RIS',
+    icon: <Radio size={18} />,
+    children: [
+      { key: 'ris-dashboard', label: 'RIS首页', path: '/hospital/ris/dashboard' },
+      { key: 'ris-appointment', label: '检查预约', path: '/hospital/ris/appointment' },
+      { key: 'ris-registration', label: '检查登记', path: '/hospital/ris/registration' },
+      { key: 'ris-report', label: '报告管理', path: '/hospital/ris/report' },
+    ],
+  },
+  {
+    key: 'nis',
+    label: '护理系统NIS',
+    icon: <HeartPulse size={18} />,
+    children: [
+      { key: 'nis-dashboard', label: '护理首页', path: '/hospital/nis/dashboard' },
+      { key: 'nis-order-execute', label: '医嘱执行', path: '/hospital/nis/order-execute' },
+      { key: 'nis-nursing-doc', label: '护理文书', path: '/hospital/nis/nursing-doc' },
+      { key: 'nis-schedule', label: '排班管理', path: '/hospital/nis/schedule' },
+    ],
+  },
+  {
+    key: 'or',
+    label: '手麻系统OR',
+    icon: <Syringe size={18} />,
+    children: [
+      { key: 'or-dashboard', label: '手麻首页', path: '/hospital/or/dashboard' },
+      { key: 'or-schedule', label: '手术排班', path: '/hospital/or/schedule' },
+      { key: 'or-anesthesia', label: '麻醉管理', path: '/hospital/or/anesthesia' },
+      { key: 'or-billing', label: '手术计费', path: '/hospital/or/billing' },
+      { key: 'or-consumables', label: '耗材管理', path: '/hospital/or/consumables' },
+      { key: 'or-rooms', label: '手术间管理', path: '/hospital/or/rooms' },
+    ],
+  },
+  {
+    key: 'icu',
+    label: '重症系统ICU',
+    icon: <Thermometer size={18} />,
+    children: [
+      { key: 'icu-dashboard', label: 'ICU首页', path: '/hospital/icu/dashboard' },
+      { key: 'icu-monitor', label: '监护记录', path: '/hospital/icu/monitor' },
+      { key: 'icu-nursing', label: 'ICU护理', path: '/hospital/icu/nursing' },
+      { key: 'icu-orders', label: 'ICU医嘱', path: '/hospital/icu/orders' },
+      { key: 'icu-scores', label: '评分系统', path: '/hospital/icu/scores' },
+    ],
+  },
+  {
+    key: 'pis',
+    label: '药房系统PIS',
     icon: <Pill size={18} />,
     children: [
-      { key: 'inventory', label: '药品库存', path: '/his/pharmacy/inventory' },
-      { key: 'dispense', label: '处方发药', path: '/his/pharmacy/dispense' },
+      { key: 'pis-dashboard', label: '药房首页', path: '/hospital/pis/dashboard' },
+      { key: 'pis-review', label: '处方审核', path: '/hospital/pis/review' },
+      { key: 'pis-dispense', label: '药房摆药', path: '/hospital/pis/dispense' },
+      { key: 'pis-inventory', label: '库存管理', path: '/hospital/pis/inventory' },
+      { key: 'pis-stocktake', label: '盘点管理', path: '/hospital/pis/stocktake' },
+      { key: 'pis-special', label: '特殊药品', path: '/hospital/pis/special' },
     ],
   },
   {
-    key: 'cashier',
-    label: '收费处',
-    icon: <Receipt size={18} />,
+    key: 'hrp',
+    label: '运营管理HRP',
+    icon: <Briefcase size={18} />,
     children: [
-      { key: 'outpatient', label: '门诊收费', path: '/his/cashier/outpatient' },
-      { key: 'deposit', label: '住院押金', path: '/his/cashier/deposit' },
-      { key: 'daily-list', label: '一日清单', path: '/his/cashier/daily-list' },
-      { key: 'discharge-settle', label: '出院结算', path: '/his/cashier/discharge-settle' },
+      { key: 'hrp-dashboard', label: 'HRP首页', path: '/hospital/hrp/dashboard' },
+      { key: 'hrp-hr', label: '人力资源', path: '/hospital/hrp/hr' },
+      { key: 'hrp-finance', label: '财务管理', path: '/hospital/hrp/finance' },
+      { key: 'hrp-material', label: '物资管理', path: '/hospital/hrp/material' },
+      { key: 'hrp-equipment', label: '设备管理', path: '/hospital/hrp/equipment' },
+      { key: 'hrp-cost', label: '成本核算', path: '/hospital/hrp/cost' },
     ],
   },
   {
-    key: 'exam',
-    label: '检查/检验',
-    icon: <ClipboardList size={18} />,
+    key: 'insurance',
+    label: '医保结算',
+    icon: <Shield size={18} />,
     children: [
-      { key: 'lab', label: '检验科', path: '/his/exam/lab' },
-      { key: 'radiology', label: '放射科', path: '/his/exam/radiology' },
-      { key: 'ultrasound', label: '超声科', path: '/his/exam/ultrasound' },
-      { key: 'ecg', label: '心电图室', path: '/his/exam/ecg' },
-      { key: 'endoscopy', label: '内镜室', path: '/his/exam/endoscopy' },
-      { key: 'pathology', label: '病理科', path: '/his/exam/pathology' },
+      { key: 'insurance-dashboard', label: '医保首页', path: '/hospital/insurance/dashboard' },
+      { key: 'insurance-settlement', label: '医保结算', path: '/hospital/insurance/settlement' },
+      { key: 'insurance-audit', label: '医保审核', path: '/hospital/insurance/audit' },
+      { key: 'insurance-remote', label: '远程申报', path: '/hospital/insurance/remote' },
+      { key: 'insurance-catalog', label: '医保目录', path: '/hospital/insurance/catalog' },
+      { key: 'insurance-report', label: '医保报表', path: '/hospital/insurance/report' },
     ],
   },
   {
-    key: 'record',
-    label: '电子病历首页',
-    icon: <FileBarChart size={18} />,
-    path: '/his/record-home',
+    key: 'infection',
+    label: '院感管理',
+    icon: <ShieldCheck size={18} />,
+    children: [
+      { key: 'infection-dashboard', label: '院感首页', path: '/hospital/infection/dashboard' },
+      { key: 'infection-surveillance', label: '感染监测', path: '/hospital/infection/surveillance' },
+      { key: 'infection-report', label: '院感报告', path: '/hospital/infection/report' },
+      { key: 'infection-antibiotic', label: '抗菌药物', path: '/hospital/infection/antibiotic' },
+      { key: 'infection-outbreak', label: '暴发预警', path: '/hospital/infection/outbreak' },
+      { key: 'infection-hand-hygiene', label: '手卫生', path: '/hospital/infection/hand-hygiene' },
+    ],
   },
   {
-    key: 'doctors',
-    label: '医生管理',
+    key: 'system',
+    label: '系统管理',
     icon: <Settings size={18} />,
-    path: '/his/doctors',
+    children: [
+      { key: 'doctors', label: '医生管理', path: '/his/doctors' },
+      { key: 'patients', label: '患者管理', path: '/his/patients' },
+    ],
   },
 ];
 
@@ -145,6 +247,12 @@ interface DutyDoctorInfo {
   name: string;
   department: string;
   title: string;
+}
+
+interface CampusInfo {
+  id: string;
+  name: string;
+  address?: string;
 }
 
 export default function HisLayout() {
@@ -184,12 +292,6 @@ export default function HisLayout() {
 
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     inpatient: true,
-    outpatient: true,
-    doctor: true,
-    nurse: true,
-    pharmacy: true,
-    cashier: true,
-    exam: true,
   });
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedDoctorName, setSelectedDoctorName] = useState('');
@@ -199,6 +301,49 @@ export default function HisLayout() {
   const [newDoctorName, setNewDoctorName] = useState('');
   const [newDoctorDepartment, setNewDoctorDepartment] = useState('');
   const [newDoctorTitle, setNewDoctorTitle] = useState('');
+
+  // 院区切换
+  const [campusList, setCampusList] = useState<CampusInfo[]>(DEFAULT_CAMPUSES);
+  const [currentCampus, setCurrentCampus] = useState<CampusInfo>(() => {
+    if (typeof window === 'undefined') {
+      return DEFAULT_CAMPUSES[0];
+    }
+    try {
+      const saved = localStorage.getItem(CAMPUS_KEY);
+      if (saved) {
+        const found = DEFAULT_CAMPUSES.find((c) => c.id === saved);
+        if (found) return found;
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_CAMPUSES[0];
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    getCampuses()
+      .then((data) => {
+        if (cancelled || !Array.isArray(data) || data.length === 0) return;
+        setCampusList(data);
+        // 如果本地保存的院区在新列表里，切换过去
+        try {
+          const savedId = localStorage.getItem(CAMPUS_KEY);
+          if (savedId) {
+            const found = data.find((c) => c.id === savedId);
+            if (found) setCurrentCampus(found);
+          }
+        } catch {
+          // ignore
+        }
+      })
+      .catch(() => {
+        // 接口失败使用 fallback
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openSettings = () => {
     setSelectedDoctorName(dutyDoctor.name);
@@ -242,6 +387,19 @@ export default function HisLayout() {
     setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const handleCampusChange = (campusId: string) => {
+    const campus = campusList.find((c) => c.id === campusId);
+    if (campus) {
+      setCurrentCampus(campus);
+      try {
+        localStorage.setItem(CAMPUS_KEY, campus.id);
+      } catch {
+        // ignore
+      }
+      toast.success(`已切换至${campus.name}`);
+    }
+  };
+
   const isActive = (path?: string, children?: { path: string }[]) => {
     if (path && location.pathname === path) return true;
     if (children && children.some((c) => location.pathname.startsWith(c.path))) return true;
@@ -251,11 +409,11 @@ export default function HisLayout() {
   return (
     <div className="flex h-screen bg-slate-100 overflow-hidden">
       <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0">
-        <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700">
+        <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
           <Building2 size={22} className="text-blue-400 mr-2" />
           <span className="font-bold text-lg">HIS 住院系统</span>
         </div>
-        <nav className="flex-1 overflow-y-auto py-2">
+        <nav className="flex-1 overflow-y-auto py-2 min-h-0">
           {menuItems.map((item) => (
             <div key={item.key}>
               {item.path ? (
@@ -303,7 +461,7 @@ export default function HisLayout() {
             </div>
           ))}
         </nav>
-        <div className="border-t border-slate-700 py-2 px-3 space-y-1.5">
+        <div className="border-t border-slate-700 py-2 px-3 space-y-1.5 flex-shrink-0">
           <NavLink
             to="/hospital"
             className="flex items-center text-sm text-slate-300 hover:text-white"
@@ -323,11 +481,31 @@ export default function HisLayout() {
 
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
-          <span className="text-sm text-slate-500">
+          <div className="flex items-center">
+            <MapPin size={14} className="text-blue-600 mr-1.5" />
+            <span className="text-sm text-slate-500 mr-1">当前院区：</span>
+            <Select value={currentCampus.id} onValueChange={handleCampusChange}>
+              <SelectTrigger className="h-7 w-52 border-0 bg-transparent hover:bg-slate-100 px-2 text-sm font-medium text-slate-700 cursor-pointer">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {campusList.map((campus) => (
+                  <SelectItem key={campus.id} value={campus.id}>
+                    {campus.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="ml-4 text-sm text-slate-400">|</div>
+          <span className="ml-4 text-sm text-slate-500">
             当前位置：HIS 住院管理系统
           </span>
-          <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
-            <span>值班医生：{dutyDoctor.name} / 科室：{dutyDoctor.department}</span>
+          <div className="ml-auto flex items-center gap-3 text-sm text-slate-600">
+            <div className="flex items-center gap-2">
+              <UserRound size={14} className="text-blue-600" />
+              <span>值班医生：{dutyDoctor.name} / {dutyDoctor.department}</span>
+            </div>
             <Button
               variant="ghost"
               size="icon"

@@ -117,6 +117,25 @@ export const fileAttachmentArray = customType<{
   },
 });
 
+export const hisCampuses = pgTable("his_campuses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  code: varchar("code", { length: 20 }).notNull().unique(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by").default(sql`CASE
+    WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
+}, (table) => [
+  uniqueIndex("his_campuses_code_key").on(table.code),
+]);
+
 export const hisInpatientRecordsHome = pgTable("his_inpatient_records_home", {
   id: uuid("id").primaryKey().defaultRandom(),
   inpatientId: uuid("inpatient_id").notNull().unique(),
@@ -569,6 +588,7 @@ export const hisInpatients = pgTable("his_inpatients", {
   daysHospitalized: integer("days_hospitalized").default(0),
   totalCost: numeric("total_cost").default('0'),
   depositPaid: numeric("deposit_paid").default('0'),
+  campusId: uuid("campus_id"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -640,6 +660,7 @@ export const hisDepartments = pgTable("his_departments", {
   name: varchar("name", { length: 100 }).notNull(),
   deptType: varchar("dept_type", { length: 20 }).notNull().default('clinical'),
   description: text("description"),
+  campusId: uuid("campus_id"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -919,6 +940,7 @@ export const assessmentTasksTable = assessmentTasks;
 export const assessmentsTable = assessments;
 export const clinicRecordsTable = clinicRecords;
 export const hisBedsTable = hisBeds;
+export const hisCampusesTable = hisCampuses;
 export const hisDepartmentsTable = hisDepartments;
 export const hisDepositsTable = hisDeposits;
 export const hisDischargeSummariesTable = hisDischargeSummaries;

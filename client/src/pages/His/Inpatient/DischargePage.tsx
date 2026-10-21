@@ -5,6 +5,7 @@ import type { HisInpatient, DischargeRequest } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { RadioGroup, RadioGroupItem } from '@client/src/components/ui/radio-group';
 
 export default function DischargePage() {
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
@@ -22,7 +23,7 @@ export default function DischargePage() {
   const [showModal, setShowModal] = useState(false);
   const [selectedInpatient, setSelectedInpatient] = useState<HisInpatient | null>(null);
   const [dischargeDiagnosis, setDischargeDiagnosis] = useState('');
-  const [dischargeCondition, setDischargeCondition] = useState('治愈');
+  const [dischargeCondition, setDischargeCondition] = useState('好转');
   const [dischargeMedications, setDischargeMedications] = useState('');
   const [dischargeOrder, setDischargeOrder] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -60,7 +61,7 @@ export default function DischargePage() {
   const openDischarge = (ip: HisInpatient) => {
     setSelectedInpatient(ip);
     setDischargeDiagnosis(ip.diagnosis || '');
-    setDischargeCondition('治愈');
+    setDischargeCondition('好转');
     setDischargeMedications('');
     setDischargeOrder('');
     setShowModal(true);
@@ -268,19 +269,29 @@ export default function DischargePage() {
               </div>
 
               <div>
-                <label className="block text-sm text-slate-600 mb-1">出院情况</label>
-                <select
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  value={dischargeCondition}
-                  onChange={(e) => setDischargeCondition(e.target.value)}
-                >
-                  <option value="治愈">治愈</option>
-                  <option value="好转">好转</option>
-                  <option value="未愈">未愈</option>
-                  <option value="恶化">恶化</option>
-                  <option value="死亡">死亡</option>
-                  <option value="其他">其他</option>
-                </select>
+                <label className="block text-sm text-slate-600 mb-2">出院转归</label>
+                <RadioGroup value={dischargeCondition} onValueChange={setDischargeCondition} className="flex flex-wrap gap-4">
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="治愈" id="dc-cured" />
+                    <label htmlFor="dc-cured" className="text-sm cursor-pointer">治愈</label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="好转" id="dc-improved" />
+                    <label htmlFor="dc-improved" className="text-sm cursor-pointer">好转</label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="未愈" id="dc-unhealed" />
+                    <label htmlFor="dc-unhealed" className="text-sm cursor-pointer">未愈</label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="恶化" id="dc-worse" />
+                    <label htmlFor="dc-worse" className="text-sm cursor-pointer">恶化</label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="死亡" id="dc-dead" />
+                    <label htmlFor="dc-dead" className="text-sm cursor-pointer">死亡</label>
+                  </div>
+                </RadioGroup>
               </div>
 
               <div>
