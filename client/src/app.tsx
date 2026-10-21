@@ -58,6 +58,7 @@ import PathologyPage from './pages/His/Exam/PathologyPage';
 import RecordHomePage from './pages/His/RecordHome/RecordHomePage';
 import ClinicWorkstationPage from './pages/His/Outpatient/ClinicWorkstationPage';
 import DoctorManagementPage from './pages/His/DoctorManagementPage';
+import PatientManagementPage from './pages/His/PatientManagementPage';
 import UserLoginPage from './pages/User/UserLoginPage';
 import ForgotPasswordPage from './pages/User/ForgotPasswordPage';
 import UserMyRecordsPage from './pages/User/UserMyRecordsPage';
@@ -225,6 +226,8 @@ const RoutesComponent = () => {
           <Route path="exam/pathology" element={<PathologyPage />} />
           <Route path="record-home" element={<RecordHomePage />} />
           <Route path="doctors" element={<DoctorManagementPage />} />
+          <Route path="patients" element={<PatientManagementPage />} />
+          <Route path="patients" element={<div className="p-6"><h2 className="text-lg font-semibold mb-2">患者管理</h2><p className="text-slate-500">患者管理页面正在建设中...</p></div>} />
         </Route>
         <Route path="hospital">
           <Route index element={<HospitalNavPage />} />

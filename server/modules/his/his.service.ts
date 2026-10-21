@@ -3,6 +3,7 @@ import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack
 import { eq, desc, and, ilike, count, sql } from 'drizzle-orm';
 import {
   hisDepartments,
+  hisCampuses,
   hisBeds,
   hisInpatients,
   hisOrders,
@@ -32,6 +33,7 @@ import type {
   CreateFeeRecordRequest,
   CreateDepositRequest,
   HisDepartment,
+  HisCampus,
   HisBed,
   HisInpatient,
   HisInpatientListResponse,
@@ -66,6 +68,11 @@ export class HisService {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
+
+  async listCampuses(): Promise<HisCampus[]> {
+    const rows = await this.db.select().from(hisCampuses).orderBy(hisCampuses.code);
+    return rows as unknown as HisCampus[];
+  }
 
   async listDepartments(deptType?: string): Promise<HisDepartment[]> {
     const rows = deptType

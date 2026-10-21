@@ -29,6 +29,11 @@ import type {
 export class HisController {
   constructor(private readonly hisService: HisService) {}
 
+  @Get('campuses')
+  async listCampuses() {
+    return this.hisService.listCampuses();
+  }
+
   @Get('departments')
   async listDepartments(@Query('deptType') deptType?: string) {
     return this.hisService.listDepartments(deptType);

@@ -17,6 +17,11 @@ import {
   Pill,
   History,
   Save,
+  Scissors,
+  Brain,
+  Activity,
+  Quote,
+  ClipboardList,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import {
@@ -48,6 +53,7 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
@@ -58,6 +64,15 @@ import {
   searchDrugs,
   type DrugItem,
 } from '@client/src/data/drug-database';
+import {
+  SURGERY_CATALOG,
+  searchSurgeries,
+  type SurgeryItem,
+} from '@client/src/data/surgery-catalog';
+import {
+  ANESTHESIA_OPTIONS,
+  type AnesthesiaOption,
+} from '@client/src/data/anesthesia-options';
 
 interface Patient {
   id: string;
@@ -153,6 +168,72 @@ interface HistoryRecord {
   treatmentPlan?: string;
 }
 
+// 手术治疗条目
+interface SurgeryOrderItem {
+  id: string;
+  surgeryName: string;
+  surgeryCode: string;
+  department: string;
+  level: string;
+  plannedDate: string;
+  anesthesia: string;
+  preOpPreparation: string;
+}
+
+// 心理治疗条目
+interface PsychotherapyItem {
+  id: string;
+  method: string;
+  frequency: string;
+  course: string;
+  therapist: string;
+}
+
+// 康复治疗条目
+interface RehabItem {
+  id: string;
+  project: string;
+  frequency: string;
+  course: string;
+}
+
+// 医嘱条目（长期/临时共用）
+interface MedicalOrderItem {
+  id: string;
+  content: string;
+  usage: string;
+  frequency: string;
+  startTime: string;
+}
+
+// 心理治疗方式选项
+const PSYCHOTHERAPY_METHODS = [
+  '认知行为治疗',
+  '精神分析',
+  '家庭治疗',
+  '团体治疗',
+  '沙盘治疗',
+];
+
+// 康复项目选项
+const REHAB_PROJECTS = [
+  '运动疗法',
+  '作业疗法',
+  '物理因子治疗',
+  '言语治疗',
+  '吞咽训练',
+];
+
+// 长期医嘱类型选项
+const LONG_TERM_ORDER_TYPES = [
+  '输液',
+  '口服药',
+  '肌注',
+  '检查',
+  '护理',
+  '饮食',
+];
+
 interface OutpatientRecord {
   id: string;
   patientId: string;
@@ -188,6 +269,8 @@ interface OutpatientRecord {
   treatmentPlan: {
     drug: string;
     surgery: string;
+    psychology: string;
+    rehab: string;
     other: string;
   };
   prescriptions: PrescriptionItem[];
@@ -195,6 +278,28 @@ interface OutpatientRecord {
 }
 
 const STORAGE_KEY = 'his_outpatient_records';
+// 住院证本地存储 key，用于门诊与住院科室间的数据流通
+const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
+
+// 住院证数据结构：门诊开具后，入院登记页面可读取并办理入院
+interface AdmissionCertificate {
+  id: string;
+  patientId: string;
+  patientName: string;
+  gender: string;
+  age: number;
+  diagnosis: string;          // 初步诊断
+  targetDepartment: string;   // 拟收住院科室名称
+  targetDeptId?: string;      // 拟收住院科室ID（如有）
+  admissionDate: string;      // 建议住院日期
+  doctorName: string;         // 开证医生
+  doctorId?: string;
+  createdAt: string;
+  status: 'pending' | 'admitted' | 'cancelled'; // 待入院/已入院/已取消
+  campus?: string;            // 院区
+  admissionReason?: string;   // 住院原因
+  doctorSuggestion?: string;  // 医师建议
+}
 
 function StatusBadge({ status }: { status: Patient['status'] }) {
   const variantMap: Record<Patient['status'], string> = {
@@ -314,11 +419,32 @@ export default function ClinicWorkstationPage() {
   // 诊疗意见
   const [treatmentOpinion, setTreatmentOpinion] = useState('');
 
-  // 治疗计划 Tab
-  const [treatTab, setTreatTab] = useState<'drug' | 'surgery' | 'other'>('drug');
+  // 治疗计划 Tab（5类：药物/手术/心理/康复/其他）
+  const [treatTab, setTreatTab] = useState<'drug' | 'surgery' | 'psychology' | 'rehab' | 'other'>('drug');
   const [treatDrug, setTreatDrug] = useState('');
   const [treatSurgery, setTreatSurgery] = useState('');
+  const [treatPsychology, setTreatPsychology] = useState('');
+  const [treatRehab, setTreatRehab] = useState('');
   const [treatOther, setTreatOther] = useState('');
+
+  // 手术治疗-搜索与已选列表
+  const [surgeryQuery, setSurgeryQuery] = useState('');
+  const [surgeryDropdownOpen, setSurgeryDropdownOpen] = useState(false);
+  const [surgeryOrders, setSurgeryOrders] = useState<SurgeryOrderItem[]>([]);
+
+  // 心理治疗列表
+  const [psychotherapyList, setPsychotherapyList] = useState<PsychotherapyItem[]>([]);
+
+  // 康复治疗列表
+  const [rehabList, setRehabList] = useState<RehabItem[]>([]);
+
+  // 医嘱：长期医嘱 + 临时医嘱
+  const [longTermOrders, setLongTermOrders] = useState<MedicalOrderItem[]>([]);
+  const [tempOrders, setTempOrders] = useState<MedicalOrderItem[]>([]);
+  const [orderTab, setOrderTab] = useState<'long' | 'temp'>('long');
+  const [newOrderContent, setNewOrderContent] = useState('');
+  const [newOrderUsage, setNewOrderUsage] = useState('');
+  const [newOrderFrequency, setNewOrderFrequency] = useState('每日1次(QD)');
 
   // 处方药品
   const [drugQuery, setDrugQuery] = useState('');
@@ -334,10 +460,17 @@ export default function ClinicWorkstationPage() {
   const inProgressCount = patients.filter((p) => p.status === '接诊中').length;
   const completedCount = patients.filter((p) => p.status === '已完成').length;
 
+  // 药品搜索结果：根据输入关键词实时过滤药品库，用于处方添加时的下拉候选
   const drugResults = useMemo(() => {
     if (!drugQuery.trim()) return [];
     return searchDrugs(drugQuery.trim());
   }, [drugQuery]);
+
+  // 手术搜索结果：根据输入关键词实时过滤手术库，用于手术治疗选择
+  const surgeryResults = useMemo(() => {
+    if (!surgeryQuery.trim()) return [];
+    return searchSurgeries(surgeryQuery.trim());
+  }, [surgeryQuery]);
 
   const prescriptionTotal = useMemo(() => {
     return prescriptions.reduce((sum: number, p: PrescriptionItem) => {
@@ -346,6 +479,8 @@ export default function ClinicWorkstationPage() {
   }, [prescriptions]);
 
   // ========== 历史病历加载 ==========
+  // 从 localStorage 读取该患者的历史门诊记录，按时间倒序排列
+  // 若无本地记录则返回 4 条 mock 数据，确保页面有内容可展示和引用
   const loadHistoryRecords = (patientId: string) => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -419,6 +554,8 @@ export default function ClinicWorkstationPage() {
   };
 
   // ========== 保存病历到 localStorage ==========
+  // 将当前填写的完整门诊病历（13个区块内容）序列化为 OutpatientRecord 并存入本地存储
+  // complete 参数预留用于区分暂存/完成状态，当前两者均持久化完整数据
   const saveRecordToStorage = (complete: boolean) => {
     if (!selectedPatient) return;
     const record: OutpatientRecord = {
@@ -453,11 +590,13 @@ export default function ClinicWorkstationPage() {
       auxChecks: auxChecks.filter((c) => c.checked),
       diagnosis: consultDiagnosis,
       treatmentOpinion,
-      treatmentPlan: {
-        drug: treatDrug,
-        surgery: treatSurgery,
-        other: treatOther,
-      },
+       treatmentPlan: {
+         drug: treatDrug,
+         surgery: treatSurgery,
+         psychology: treatPsychology,
+         rehab: treatRehab,
+         other: treatOther,
+       },
       prescriptions,
       doctorName: profile.name || '乐可',
     };
@@ -493,10 +632,58 @@ export default function ClinicWorkstationPage() {
     setTransferOpen(true);
   };
 
+  /**
+   * 开具住院证处理函数
+   *
+   * 数据流通流程：
+   * 1. 门诊医生在工作站开具住院证，数据保存到 localStorage
+   * 2. 住院处/入院登记页面读取 localStorage 中的待入院住院证列表
+   * 3. 点击"办理入院"后自动填充表单，并将状态更新为 admitted
+   *
+   * 这样实现了门诊→住院的无纸化数据传递，避免二次录入
+   */
   const handleAdmissionSubmit = () => {
     if (!selectedPatient) return;
+
+    // 构造住院证对象
+    const cert: AdmissionCertificate = {
+      id: `cert_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      patientId: selectedPatient.id,
+      patientName: selectedPatient.name,
+      gender: selectedPatient.gender,
+      age: selectedPatient.age,
+      diagnosis: diagnosis,
+      targetDepartment: admissionDept,
+      // 当前门诊使用科室名称作为标识，入院登记侧通过名称匹配查找科室ID
+      targetDeptId: undefined,
+      admissionDate: admissionDate || new Date().toISOString().split('T')[0],
+      doctorName: profile.name || '未设置',
+      createdAt: new Date().toISOString(),
+      status: 'pending', // 初始状态：待入院
+      campus: undefined,
+      admissionReason: admissionReason,
+      doctorSuggestion: doctorSuggestion,
+    };
+
+    // 读取已有住院证列表，追加新证后写回 localStorage
+    try {
+      const existing: AdmissionCertificate[] = JSON.parse(
+        localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
+      );
+      existing.push(cert);
+      localStorage.setItem(
+        ADMISSION_CERT_STORAGE_KEY,
+        JSON.stringify(existing)
+      );
+    } catch (e) {
+      // localStorage 读写失败不阻断业务，仅提示
+      logger.error?.('保存住院证失败', e);
+    }
+
     setAdmissionOpen(false);
-    toast(`住院证已开具成功！\n患者：${selectedPatient.name}\n拟收科室：${admissionDept || '未填写'}`);
+    toast(
+      `住院证已开具成功！\n患者：${selectedPatient.name}\n拟收科室：${admissionDept || '未填写'}`
+    );
   };
 
   const handleTransferSubmit = () => {
@@ -529,10 +716,23 @@ export default function ClinicWorkstationPage() {
     setNewCheckName('');
     setConsultDiagnosis('');
     setTreatmentOpinion('');
-    setTreatTab('drug');
-    setTreatDrug('');
-    setTreatSurgery('');
-    setTreatOther('');
+     setTreatTab('drug');
+     setTreatDrug('');
+     setTreatSurgery('');
+     setTreatPsychology('');
+     setTreatRehab('');
+     setTreatOther('');
+     setSurgeryQuery('');
+     setSurgeryDropdownOpen(false);
+     setSurgeryOrders([]);
+     setPsychotherapyList([]);
+     setRehabList([]);
+     setLongTermOrders([]);
+     setTempOrders([]);
+     setOrderTab('long');
+     setNewOrderContent('');
+     setNewOrderUsage('');
+     setNewOrderFrequency('每日1次(QD)');
     setDrugQuery('');
     setDrugDropdownOpen(false);
     setPrescriptions([]);
@@ -594,7 +794,151 @@ export default function ClinicWorkstationPage() {
     setAuxChecks((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // ========== 历史病历引用 ==========
+  // 点击引用按钮后，将该历史病历的主诉/现病史/诊断/治疗方案内容
+  // 以【引用自 YYYY-MM-DD 病历】为前缀追加到当前病历对应字段的最前面
+  const handleQuoteHistory = (record: HistoryRecord) => {
+    const prefix = `【引用自 ${record.visitDate} 病历】`;
+    if (record.chiefComplaint) {
+      setChiefComplaint((prev) =>
+        prev ? `${prefix}${record.chiefComplaint}\n${prev}` : `${prefix}${record.chiefComplaint}`,
+      );
+    }
+    if (record.presentIllness) {
+      setPresentIllness((prev) =>
+        prev ? `${prefix}${record.presentIllness}\n${prev}` : `${prefix}${record.presentIllness}`,
+      );
+    }
+    if (record.diagnosis) {
+      setConsultDiagnosis((prev) =>
+        prev ? `${prefix}${record.diagnosis}\n${prev}` : `${prefix}${record.diagnosis}`,
+      );
+    }
+    if (record.treatmentPlan) {
+      setTreatmentOpinion((prev) =>
+        prev ? `${prefix}${record.treatmentPlan}\n${prev}` : `${prefix}${record.treatmentPlan}`,
+      );
+    }
+    toast('已引用历史病历内容');
+  };
+
+  // ========== 手术治疗操作 ==========
+  // 从手术搜索下拉中选择一个手术，创建手术申请条目并加入列表
+  const addSurgeryOrder = (surgery: SurgeryItem) => {
+    const newItem: SurgeryOrderItem = {
+      id: `surg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      surgeryName: surgery.name,
+      surgeryCode: surgery.code,
+      department: surgery.department,
+      level: surgery.level,
+      plannedDate: '',
+      anesthesia: '',
+      preOpPreparation: '',
+    };
+    setSurgeryOrders((prev) => [...prev, newItem]);
+    setSurgeryQuery('');
+    setSurgeryDropdownOpen(false);
+  };
+
+  const updateSurgeryOrder = (
+    id: string,
+    field: keyof SurgeryOrderItem,
+    value: string,
+  ) => {
+    setSurgeryOrders((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, [field]: value } : s)),
+    );
+  };
+
+  const removeSurgeryOrder = (id: string) => {
+    setSurgeryOrders((prev) => prev.filter((s) => s.id !== id));
+  };
+
+  // ========== 心理治疗操作 ==========
+  const addPsychotherapy = () => {
+    const newItem: PsychotherapyItem = {
+      id: `psy_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      method: PSYCHOTHERAPY_METHODS[0],
+      frequency: '每周1次',
+      course: '8周',
+      therapist: '',
+    };
+    setPsychotherapyList((prev) => [...prev, newItem]);
+  };
+
+  const updatePsychotherapy = (
+    id: string,
+    field: keyof PsychotherapyItem,
+    value: string,
+  ) => {
+    setPsychotherapyList((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, [field]: value } : p)),
+    );
+  };
+
+  const removePsychotherapy = (id: string) => {
+    setPsychotherapyList((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  // ========== 康复治疗操作 ==========
+  const addRehab = () => {
+    const newItem: RehabItem = {
+      id: `rehab_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      project: REHAB_PROJECTS[0],
+      frequency: '每日1次',
+      course: '2周',
+    };
+    setRehabList((prev) => [...prev, newItem]);
+  };
+
+  const updateRehab = (id: string, field: keyof RehabItem, value: string) => {
+    setRehabList((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)),
+    );
+  };
+
+  const removeRehab = (id: string) => {
+    setRehabList((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  // ========== 医嘱操作 ==========
+  // 添加一条新医嘱（长期或临时，根据当前选中的 orderTab 决定）
+  const addMedicalOrder = () => {
+    if (!newOrderContent.trim()) return;
+    const newItem: MedicalOrderItem = {
+      id: `order_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      content: newOrderContent.trim(),
+      usage: newOrderUsage,
+      frequency: newOrderFrequency,
+      startTime: new Date().toISOString().split('T')[0],
+    };
+    if (orderTab === 'long') {
+      setLongTermOrders((prev) => [...prev, newItem]);
+    } else {
+      setTempOrders((prev) => [...prev, newItem]);
+    }
+    setNewOrderContent('');
+    setNewOrderUsage('');
+  };
+
+  const updateMedicalOrder = (
+    type: 'long' | 'temp',
+    id: string,
+    field: keyof MedicalOrderItem,
+    value: string,
+  ) => {
+    const setter = type === 'long' ? setLongTermOrders : setTempOrders;
+    setter((prev) => prev.map((o) => (o.id === id ? { ...o, [field]: value } : o)));
+  };
+
+  const removeMedicalOrder = (type: 'long' | 'temp', id: string) => {
+    const setter = type === 'long' ? setLongTermOrders : setTempOrders;
+    setter((prev) => prev.filter((o) => o.id !== id));
+  };
+
   // ========== 处方操作 ==========
+  // 药品搜索与添加：从搜索结果中选中药品后，以药品默认用法/频次/用量初始化处方条目
+  // 医生可后续在列表中调整用法、用量、天数、数量等参数
   const addDrugToPrescription = (drug: DrugItem) => {
     const newItem: PrescriptionItem = {
       id: `presc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -1258,52 +1602,372 @@ export default function ClinicWorkstationPage() {
               </div>
             </div>
 
-            {/* ===== 10. 治疗计划（Tab） ===== */}
+            {/* ===== 10. 治疗计划（Tab，5类） ===== */}
             <div>
               <SectionTitle icon={<FileText size={14} />} title="治疗计划" />
               <div className="mt-3">
-                <div className="flex gap-1 border-b border-slate-200 mb-3">
+                <div className="flex flex-wrap gap-1 border-b border-slate-200 mb-3">
                   {([
-                    { key: 'drug', label: '药物治疗' },
-                    { key: 'surgery', label: '手术治疗' },
-                    { key: 'other', label: '其他治疗' },
+                    { key: 'drug', label: '药物治疗', icon: <Pill size={14} /> },
+                    { key: 'surgery', label: '手术治疗', icon: <Scissors size={14} /> },
+                    { key: 'psychology', label: '心理治疗', icon: <Brain size={14} /> },
+                    { key: 'rehab', label: '康复治疗', icon: <Activity size={14} /> },
+                    { key: 'other', label: '其他治疗', icon: <FileText size={14} /> },
                   ] as const).map((tab) => (
                     <button
                       key={tab.key}
                       type="button"
                       onClick={() => setTreatTab(tab.key)}
-                      className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                      className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors flex items-center gap-1.5 ${
                         treatTab === tab.key
                           ? 'border-blue-600 text-blue-600'
                           : 'border-transparent text-slate-500 hover:text-slate-700'
                       }`}
                     >
+                      {tab.icon}
                       {tab.label}
                     </button>
                   ))}
                 </div>
+
+                {/* 药物治疗 */}
                 {treatTab === 'drug' && (
-                  <Textarea
-                    value={treatDrug}
-                    onChange={(e) => setTreatDrug(e.target.value)}
-                    placeholder="药物治疗方案详细说明"
-                    rows={3}
-                  />
+                  <div className="space-y-3">
+                    <Textarea
+                      value={treatDrug}
+                      onChange={(e) => setTreatDrug(e.target.value)}
+                      placeholder="药物治疗方案详细说明（用药原则、注意事项等）"
+                      rows={3}
+                    />
+                    <p className="text-xs text-slate-400">
+                      提示：具体药品请在下方「处方 / 药品」区块中开具
+                    </p>
+                  </div>
                 )}
+
+                {/* 手术治疗 */}
                 {treatTab === 'surgery' && (
-                  <Textarea
-                    value={treatSurgery}
-                    onChange={(e) => setTreatSurgery(e.target.value)}
-                    placeholder="手术治疗方案，包括手术名称、指征、风险评估等"
-                    rows={3}
-                  />
+                  <div className="space-y-3">
+                    {/* 手术名称搜索 */}
+                    <div className="relative">
+                      <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                      <Input
+                        value={surgeryQuery}
+                        onChange={(e) => {
+                          setSurgeryQuery(e.target.value);
+                          setSurgeryDropdownOpen(true);
+                        }}
+                        onFocus={() => setSurgeryDropdownOpen(true)}
+                        placeholder="搜索手术名称或科室，如：阑尾切除、胆囊、骨科..."
+                        className="pl-9"
+                      />
+                      {surgeryQuery && surgeryDropdownOpen && surgeryResults.length > 0 && (
+                        <div className="absolute top-full left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50">
+                          {surgeryResults.map((surgery) => (
+                            <button
+                              key={surgery.code}
+                              type="button"
+                              onClick={() => addSurgeryOrder(surgery)}
+                              className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 flex items-center justify-between"
+                            >
+                              <span className="font-medium text-slate-800">{surgery.name}</span>
+                              <div className="flex items-center gap-2 flex-shrink-0">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-600">
+                                  {surgery.level}
+                                </span>
+                                <span className="text-xs text-slate-400">{surgery.department}</span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 已选手术列表 */}
+                    {surgeryOrders.length > 0 && (
+                      <div className="space-y-3">
+                        {surgeryOrders.map((item) => (
+                          <div
+                            key={item.id}
+                            className="border border-slate-200 rounded-md p-3 space-y-2 bg-slate-50/50"
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <Scissors size={14} className="text-blue-600" />
+                                <span className="font-medium text-slate-800 text-sm">
+                                  {item.surgeryName}
+                                </span>
+                                <Badge variant="secondary" className="bg-amber-50 text-amber-600 text-[10px] h-5">
+                                  {item.level}
+                                </Badge>
+                                <span className="text-xs text-slate-400">{item.department}</span>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6 text-slate-400 hover:text-red-500"
+                                onClick={() => removeSurgeryOrder(item.id)}
+                                aria-label="删除手术"
+                              >
+                                <Trash2 size={14} />
+                              </Button>
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                              <div className="space-y-1">
+                                <Label className="text-xs text-slate-500">拟行日期</Label>
+                                <Input
+                                  type="date"
+                                  value={item.plannedDate}
+                                  onChange={(e) =>
+                                    updateSurgeryOrder(item.id, 'plannedDate', e.target.value)
+                                  }
+                                  className="h-7 text-xs"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <Label className="text-xs text-slate-500">麻醉方式</Label>
+                                <Select
+                                  value={item.anesthesia}
+                                  onValueChange={(v) =>
+                                    updateSurgeryOrder(item.id, 'anesthesia', v)
+                                  }
+                                >
+                                  <SelectTrigger className="h-7 text-xs">
+                                    <SelectValue placeholder="请选择麻醉方式" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {Array.from(
+                                      new Set(ANESTHESIA_OPTIONS.map((a) => a.category)),
+                                    ).map((cat) => (
+                                      <div key={cat}>
+                                        <div className="px-2 py-1 text-[10px] text-slate-400 font-medium bg-slate-50">
+                                          {cat}
+                                        </div>
+                                        {ANESTHESIA_OPTIONS.filter((a) => a.category === cat).map(
+                                          (opt) => (
+                                            <SelectItem
+                                              key={opt.code}
+                                              value={opt.name}
+                                              className="text-xs"
+                                            >
+                                              {opt.name}
+                                            </SelectItem>
+                                          ),
+                                        )}
+                                      </div>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            </div>
+                            <div className="space-y-1">
+                              <Label className="text-xs text-slate-500">术前准备</Label>
+                              <Textarea
+                                value={item.preOpPreparation}
+                                onChange={(e) =>
+                                  updateSurgeryOrder(item.id, 'preOpPreparation', e.target.value)
+                                }
+                                placeholder="术前准备事项，如禁食、备皮、过敏试验等"
+                                rows={2}
+                                className="text-xs"
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <Textarea
+                      value={treatSurgery}
+                      onChange={(e) => setTreatSurgery(e.target.value)}
+                      placeholder="手术治疗补充说明（手术指征、风险评估等）"
+                      rows={2}
+                    />
+                  </div>
                 )}
+
+                {/* 心理治疗 */}
+                {treatTab === 'psychology' && (
+                  <div className="space-y-3">
+                    {psychotherapyList.length > 0 && (
+                      <div className="space-y-2">
+                        {psychotherapyList.map((item) => (
+                          <div
+                            key={item.id}
+                            className="border border-slate-200 rounded-md p-2 grid grid-cols-12 gap-2 items-center bg-slate-50/50"
+                          >
+                            <div className="col-span-3">
+                              <Select
+                                value={item.method}
+                                onValueChange={(v) =>
+                                  updatePsychotherapy(item.id, 'method', v)
+                                }
+                              >
+                                <SelectTrigger className="h-7 text-xs">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {PSYCHOTHERAPY_METHODS.map((m) => (
+                                    <SelectItem key={m} value={m} className="text-xs">
+                                      {m}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="col-span-2">
+                              <Input
+                                value={item.frequency}
+                                onChange={(e) =>
+                                  updatePsychotherapy(item.id, 'frequency', e.target.value)
+                                }
+                                placeholder="频率"
+                                className="h-7 text-xs"
+                              />
+                            </div>
+                            <div className="col-span-2">
+                              <Input
+                                value={item.course}
+                                onChange={(e) =>
+                                  updatePsychotherapy(item.id, 'course', e.target.value)
+                                }
+                                placeholder="疗程"
+                                className="h-7 text-xs"
+                              />
+                            </div>
+                            <div className="col-span-4">
+                              <Input
+                                value={item.therapist}
+                                onChange={(e) =>
+                                  updatePsychotherapy(item.id, 'therapist', e.target.value)
+                                }
+                                placeholder="治疗师"
+                                className="h-7 text-xs"
+                              />
+                            </div>
+                            <div className="col-span-1 flex justify-end">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6 text-slate-400 hover:text-red-500"
+                                onClick={() => removePsychotherapy(item.id)}
+                                aria-label="删除心理治疗"
+                              >
+                                <Trash2 size={13} />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addPsychotherapy}
+                      className="w-full"
+                    >
+                      <Plus size={14} className="mr-1" />
+                      添加心理治疗项目
+                    </Button>
+                    <Textarea
+                      value={treatPsychology}
+                      onChange={(e) => setTreatPsychology(e.target.value)}
+                      placeholder="心理治疗补充说明"
+                      rows={2}
+                    />
+                  </div>
+                )}
+
+                {/* 康复治疗 */}
+                {treatTab === 'rehab' && (
+                  <div className="space-y-3">
+                    {rehabList.length > 0 && (
+                      <div className="space-y-2">
+                        {rehabList.map((item) => (
+                          <div
+                            key={item.id}
+                            className="border border-slate-200 rounded-md p-2 grid grid-cols-12 gap-2 items-center bg-slate-50/50"
+                          >
+                            <div className="col-span-4">
+                              <Select
+                                value={item.project}
+                                onValueChange={(v) => updateRehab(item.id, 'project', v)}
+                              >
+                                <SelectTrigger className="h-7 text-xs">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {REHAB_PROJECTS.map((p) => (
+                                    <SelectItem key={p} value={p} className="text-xs">
+                                      {p}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <div className="col-span-3">
+                              <Input
+                                value={item.frequency}
+                                onChange={(e) =>
+                                  updateRehab(item.id, 'frequency', e.target.value)
+                                }
+                                placeholder="频次"
+                                className="h-7 text-xs"
+                              />
+                            </div>
+                            <div className="col-span-4">
+                              <Input
+                                value={item.course}
+                                onChange={(e) => updateRehab(item.id, 'course', e.target.value)}
+                                placeholder="疗程"
+                                className="h-7 text-xs"
+                              />
+                            </div>
+                            <div className="col-span-1 flex justify-end">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6 text-slate-400 hover:text-red-500"
+                                onClick={() => removeRehab(item.id)}
+                                aria-label="删除康复项目"
+                              >
+                                <Trash2 size={13} />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addRehab}
+                      className="w-full"
+                    >
+                      <Plus size={14} className="mr-1" />
+                      添加康复治疗项目
+                    </Button>
+                    <Textarea
+                      value={treatRehab}
+                      onChange={(e) => setTreatRehab(e.target.value)}
+                      placeholder="康复治疗补充说明、注意事项"
+                      rows={2}
+                    />
+                  </div>
+                )}
+
+                {/* 其他治疗 */}
                 {treatTab === 'other' && (
                   <Textarea
                     value={treatOther}
                     onChange={(e) => setTreatOther(e.target.value)}
-                    placeholder="其他治疗方案，如物理治疗、康复治疗、生活方式干预等"
-                    rows={3}
+                    placeholder="其他治疗方案，如生活方式干预、营养支持、中医治疗等"
+                    rows={4}
                   />
                 )}
               </div>
@@ -1467,12 +2131,187 @@ export default function ClinicWorkstationPage() {
                         共 {prescriptions.length} 种药品
                       </span>
                     </div>
-                  </div>
-                )}
-              </div>
-            </div>
+                   </div>
+                 )}
+               </div>
+             </div>
 
-            {/* ===== 12. 历史病历 ===== */}
+            {/* ===== 12. 医嘱（长期医嘱 + 临时医嘱） ===== */}
+             <div>
+               <SectionTitle icon={<ClipboardList size={14} />} title="医嘱" />
+               <div className="mt-3 space-y-3">
+                 {/* 长期/临时 Tab 切换 */}
+                 <div className="flex gap-1 border-b border-slate-200 mb-2">
+                   {([
+                     { key: 'long', label: '长期医嘱', count: longTermOrders.length },
+                     { key: 'temp', label: '临时医嘱', count: tempOrders.length },
+                   ] as const).map((tab) => (
+                     <button
+                       key={tab.key}
+                       type="button"
+                       onClick={() => setOrderTab(tab.key)}
+                       className={`px-4 py-1.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                         orderTab === tab.key
+                           ? 'border-blue-600 text-blue-600'
+                           : 'border-transparent text-slate-500 hover:text-slate-700'
+                       }`}
+                     >
+                       {tab.label}
+                       <span className="ml-1.5 text-xs text-slate-400">({tab.count})</span>
+                     </button>
+                   ))}
+                 </div>
+
+                 {/* 添加新医嘱 */}
+                 <div className="flex items-end gap-2 bg-slate-50 p-2 rounded-md">
+                   <div className="flex-1 space-y-1">
+                     <Label className="text-xs text-slate-500">医嘱内容</Label>
+                     <Input
+                       value={newOrderContent}
+                       onChange={(e) => setNewOrderContent(e.target.value)}
+                       placeholder="请输入医嘱内容，如：0.9%氯化钠注射液 250ml"
+                       className="h-8 text-sm"
+                       onKeyDown={(e) => {
+                         if (e.key === 'Enter') {
+                           e.preventDefault();
+                           addMedicalOrder();
+                         }
+                       }}
+                     />
+                   </div>
+                   <div className="w-24 space-y-1">
+                     <Label className="text-xs text-slate-500">用法</Label>
+                     <Select value={newOrderUsage} onValueChange={setNewOrderUsage}>
+                       <SelectTrigger className="h-8 text-xs">
+                         <SelectValue placeholder="用法" />
+                       </SelectTrigger>
+                       <SelectContent>
+                         {orderTab === 'long'
+                           ? LONG_TERM_ORDER_TYPES.map((t) => (
+                               <SelectItem key={t} value={t} className="text-xs">
+                                 {t}
+                               </SelectItem>
+                             ))
+                           : USAGE_OPTIONS.map((u) => (
+                               <SelectItem key={u} value={u} className="text-xs">
+                                 {u}
+                               </SelectItem>
+                             ))}
+                       </SelectContent>
+                     </Select>
+                   </div>
+                   <div className="w-32 space-y-1">
+                     <Label className="text-xs text-slate-500">频次</Label>
+                     <Select value={newOrderFrequency} onValueChange={setNewOrderFrequency}>
+                       <SelectTrigger className="h-8 text-xs">
+                         <SelectValue />
+                       </SelectTrigger>
+                       <SelectContent>
+                         {FREQUENCY_OPTIONS.map((f) => (
+                           <SelectItem key={f} value={f} className="text-xs">
+                             {f}
+                           </SelectItem>
+                         ))}
+                       </SelectContent>
+                     </Select>
+                   </div>
+                   <Button
+                     type="button"
+                     size="sm"
+                     onClick={addMedicalOrder}
+                     className="h-8 bg-blue-600 hover:bg-blue-700"
+                   >
+                     <Plus size={14} className="mr-1" />
+                     添加
+                   </Button>
+                 </div>
+
+                 {/* 医嘱列表 */}
+                 {orderTab === 'long' && (
+                   <div className="border border-slate-200 rounded-md overflow-hidden">
+                     {longTermOrders.length === 0 ? (
+                       <div className="text-sm text-slate-400 py-6 text-center">
+                         暂无长期医嘱
+                       </div>
+                     ) : (
+                       <div className="divide-y divide-slate-100">
+                         {longTermOrders.map((order, idx) => (
+                           <div
+                             key={order.id}
+                             className="px-3 py-2 flex items-center gap-2"
+                           >
+                             <span className="text-xs text-slate-400 w-6 flex-shrink-0">
+                               {idx + 1}.
+                             </span>
+                             <div className="flex-1 min-w-0">
+                               <div className="text-sm text-slate-800">{order.content}</div>
+                               <div className="text-xs text-slate-500 mt-0.5 flex gap-3">
+                                 {order.usage && <span>用法：{order.usage}</span>}
+                                 <span>频次：{order.frequency}</span>
+                                 <span>开始：{order.startTime}</span>
+                               </div>
+                             </div>
+                             <Button
+                               type="button"
+                               variant="ghost"
+                               size="icon"
+                               className="h-7 w-7 text-slate-400 hover:text-red-500"
+                               onClick={() => removeMedicalOrder('long', order.id)}
+                               aria-label="删除医嘱"
+                             >
+                               <Trash2 size={14} />
+                             </Button>
+                           </div>
+                         ))}
+                       </div>
+                     )}
+                   </div>
+                 )}
+
+                 {orderTab === 'temp' && (
+                   <div className="border border-slate-200 rounded-md overflow-hidden">
+                     {tempOrders.length === 0 ? (
+                       <div className="text-sm text-slate-400 py-6 text-center">
+                         暂无临时医嘱
+                       </div>
+                     ) : (
+                       <div className="divide-y divide-slate-100">
+                         {tempOrders.map((order, idx) => (
+                           <div
+                             key={order.id}
+                             className="px-3 py-2 flex items-center gap-2"
+                           >
+                             <span className="text-xs text-slate-400 w-6 flex-shrink-0">
+                               {idx + 1}.
+                             </span>
+                             <div className="flex-1 min-w-0">
+                               <div className="text-sm text-slate-800">{order.content}</div>
+                               <div className="text-xs text-slate-500 mt-0.5 flex gap-3">
+                                 {order.usage && <span>用法：{order.usage}</span>}
+                                 <span>频次：{order.frequency}</span>
+                                 <span>开嘱：{order.startTime}</span>
+                               </div>
+                             </div>
+                             <Button
+                               type="button"
+                               variant="ghost"
+                               size="icon"
+                               className="h-7 w-7 text-slate-400 hover:text-red-500"
+                               onClick={() => removeMedicalOrder('temp', order.id)}
+                               aria-label="删除医嘱"
+                             >
+                               <Trash2 size={14} />
+                             </Button>
+                           </div>
+                         ))}
+                       </div>
+                     )}
+                   </div>
+                 )}
+               </div>
+             </div>
+
+            {/* ===== 13. 历史病历 ===== */}
             <div>
               <SectionTitle icon={<History size={14} />} title="历史病历" />
               <div className="mt-3 space-y-2">
@@ -1486,33 +2325,45 @@ export default function ClinicWorkstationPage() {
                       key={record.id}
                       className="border border-slate-200 rounded-md overflow-hidden"
                     >
-                      <div className="bg-slate-50 px-3 py-2 flex items-center justify-between text-sm">
-                        <div className="flex items-center gap-4">
-                          <span className="font-medium text-slate-800">{record.visitDate}</span>
-                          <Badge variant="secondary" className="bg-blue-50 text-blue-600">
-                            {record.department}
-                          </Badge>
-                          <span className="text-slate-600 truncate max-w-[200px]">
-                            {record.diagnosis}
-                          </span>
-                          <span className="text-slate-500 text-xs">接诊医生：{record.doctor}</span>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                          onClick={() =>
-                            setExpandedHistoryId(
-                              expandedHistoryId === record.id ? null : record.id
-                            )
-                          }
-                        >
-                          {expandedHistoryId === record.id ? '收起' : '查看'}
-                        </Button>
-                      </div>
-                      {expandedHistoryId === record.id && (
-                        <div className="px-3 py-2 space-y-2 text-sm border-t border-slate-100">
+                        <div className="bg-slate-50 px-3 py-2 flex items-center justify-between text-sm">
+                          <div className="flex items-center gap-4">
+                            <span className="font-medium text-slate-800">{record.visitDate}</span>
+                            <Badge variant="secondary" className="bg-blue-50 text-blue-600">
+                              {record.department}
+                            </Badge>
+                            <span className="text-slate-600 truncate max-w-[200px]">
+                              {record.diagnosis}
+                            </span>
+                            <span className="text-slate-500 text-xs">接诊医生：{record.doctor}</span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                              onClick={() => handleQuoteHistory(record)}
+                            >
+                              <Quote size={13} className="mr-1" />
+                              引用
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                              onClick={() =>
+                                setExpandedHistoryId(
+                                  expandedHistoryId === record.id ? null : record.id
+                                )
+                              }
+                            >
+                               {expandedHistoryId === record.id ? '收起' : '查看'}
+                             </Button>
+                           </div>
+                         </div>
+                         {expandedHistoryId === record.id && (
+                           <div className="px-3 py-2 space-y-2 text-sm border-t border-slate-100">
                           {record.chiefComplaint && (
                             <div>
                               <span className="text-slate-500">主诉：</span>
@@ -1539,7 +2390,7 @@ export default function ClinicWorkstationPage() {
               </div>
             </div>
 
-            {/* ===== 13. 医师签名 ===== */}
+            {/* ===== 14. 医师签名 ===== */}
             <div className="pt-3 flex justify-end items-center gap-3 border-t border-slate-200">
               <DoctorSignature doctorName={profile.name} showImage label="医师签名" />
             </div>

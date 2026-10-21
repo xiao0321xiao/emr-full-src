@@ -28,7 +28,9 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   const { doctors } = useDoctors();
   const [open, setOpen] = useState(false);
 
-  // 默认医生为乐可
+  // 默认医生为乐可（系统内置默认医师）
+  // hasSignature 判断医生是否配置了电子签名图片
+  // showSignatureImage 仅在要求显示图片且医生有签名时为真，避免显示破损图
   const displayName = doctorName || '乐可';
   const hasSignature = doctors.find(
     (d) => d.name === displayName && d.hasSignature,
@@ -36,6 +38,9 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   const showSignatureImage = showImage && (displayName === '乐可' || hasSignature !== undefined);
 
   // 获取签名图片 URL
+  // 乐可是系统内置医生，直接返回导入的签名图
+  // 其他医生通过 doctors 列表查找 hasSignature 标记，有签名则返回（当前用乐可图占位，后续替换为真实签名图）
+  // 返回 undefined 表示该医生无签名，展示端会显示「无签名」
   const getSignatureUrl = (name: string): string | undefined => {
     if (name === '乐可') return yuekeSign;
     const doc = doctors.find((d) => d.name === name && d.hasSignature);

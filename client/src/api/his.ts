@@ -1,6 +1,7 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import type {
   HisDepartment,
+  HisCampus,
   HisBed,
   HisInpatient,
   HisInpatientListResponse,
@@ -29,6 +30,11 @@ import type {
   HisInpatientRecordHome,
   HisStatisticsOverview,
 } from '@shared/api.interface';
+
+export async function listCampuses(): Promise<HisCampus[]> {
+  const res = await axiosForBackend.get('/api/his/campuses');
+  return res.data;
+}
 
 export async function listDepartments(deptType?: string): Promise<HisDepartment[]> {
   const res = await axiosForBackend.get('/api/his/departments', { params: { deptType } });
@@ -200,3 +206,9 @@ export async function getStatisticsOverview(): Promise<HisStatisticsOverview> {
   const res = await axiosForBackend.get('/api/his/statistics/overview');
   return res.data;
 }
+
+export async function getCampuses(): Promise<HisCampus[]> {
+  const res = await axiosForBackend.get('/api/his/campuses');
+  return res.data;
+}
+

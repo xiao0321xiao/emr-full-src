@@ -525,6 +525,7 @@ export interface HisDepartment {
   name: string;
   deptType: 'clinical' | 'medical_tech' | 'functional';
   description?: string;
+  campusId?: string;
 }
 
 export interface HisBed {
@@ -884,6 +885,13 @@ export interface HisInpatientRecordHome {
   complications?: string;
   hospitalCost?: number;
   attendingDoctor?: string;
+}
+
+export interface HisCampus {
+  id: string;
+  code: 'center' | 'east' | 'north' | 'south' | 'west';
+  name: string;
+  description?: string;
 }
 
 export interface HisStatisticsOverview {
