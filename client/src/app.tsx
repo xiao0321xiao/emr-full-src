@@ -33,6 +33,7 @@ import ClinicAssessmentTaskPage from './pages/Clinic/ClinicAssessmentTaskPage';
 import HisLayout from './components/HisLayout';
 import HisDashboardPage from './pages/His/Dashboard/HisDashboardPage';
 import AdmissionPage from './pages/His/Inpatient/AdmissionPage';
+import InpatientListPage from './pages/His/Inpatient/InpatientListPage';
 import BedsPage from './pages/His/Inpatient/BedsPage';
 import DischargePage from './pages/His/Inpatient/DischargePage';
 import TransferPage from './pages/His/Inpatient/TransferPage';
@@ -101,6 +102,7 @@ const RoutesComponent = () => {
         <Route path="his" element={<HisLayout />}>
           <Route index element={<HisDashboardPage />} />
           <Route path="dashboard" element={<HisDashboardPage />} />
+          <Route path="inpatient" element={<InpatientListPage />} />
           <Route path="inpatient/admission" element={<AdmissionPage />} />
           <Route path="inpatient/beds" element={<BedsPage />} />
           <Route path="inpatient/discharge" element={<DischargePage />} />

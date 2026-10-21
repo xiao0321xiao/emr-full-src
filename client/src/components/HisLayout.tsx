@@ -38,6 +38,7 @@ const menuItems: MenuItem[] = [
     icon: <BedDouble size={18} />,
     children: [
       { key: 'admission', label: '入院登记', path: '/his/inpatient/admission' },
+      { key: 'inpatient-list', label: '在院患者', path: '/his/inpatient' },
       { key: 'beds', label: '床位管理', path: '/his/inpatient/beds' },
       { key: 'discharge', label: '出院管理', path: '/his/inpatient/discharge' },
       { key: 'transfer', label: '转科转床', path: '/his/inpatient/transfer' },
