@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   Syringe,
@@ -28,6 +28,8 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { PatientSelector } from '@client/src/components/PatientSelector';
+import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 
 const ANESTHESIA_RISKS = [
   { id: 'a1', name: '药物过敏反应、高敏反应、局麻药中毒' },
@@ -44,20 +46,52 @@ const ANESTHESIA_RISKS = [
   { id: 'a12', name: '其他不可预见的麻醉意外和并发症' },
 ];
 
-export default function ConsentAnesthesiaPage() {
-  const [patientInfo] = useState({
-    name: '王建国', gender: '男', age: 62,
-    department: '心内科', bedNo: '302-1', hospitalNo: 'ZY202401001',
-  });
+const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
-  const [surgeryName, setSurgeryName] = useState('经皮冠状动脉介入治疗(PCI)');
+export default function ConsentAnesthesiaPage() {
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(PATIENT_LIST[0].id);
+  const [patientName, setPatientName] = useState(PATIENT_LIST[0].name);
+  const [patientGender, setPatientGender] = useState(PATIENT_LIST[0].gender);
+  const [patientAge, setPatientAge] = useState(String(PATIENT_LIST[0].age));
+  const [department, setDepartment] = useState(PATIENT_LIST[0].department);
+  const [bedNo, setBedNo] = useState(PATIENT_LIST[0].bedNo);
+  const [hospitalNo, setHospitalNo] = useState(PATIENT_LIST[0].hospitalNo);
+
+  const [surgeryName, setSurgeryName] = useState('');
   const [anesthesia, setAnesthesia] = useState('局部麻醉');
   const [selectedRisks, setSelectedRisks] = useState<string[]>(['a1', 'a4', 'a5', 'a12']);
   const [otherRisks, setOtherRisks] = useState('');
   const [consentOpinion, setConsentOpinion] = useState<'agree' | 'disagree'>('agree');
-  const [patientSignature, setPatientSignature] = useState('王建国');
-  const [familySignature, setFamilySignature] = useState('王大明');
-  const [familyRelation, setFamilyRelation] = useState('父子');
+  const [patientSignature, setPatientSignature] = useState('');
+  const [familySignature, setFamilySignature] = useState('');
+  const [familyRelation, setFamilyRelation] = useState('');
+  const [doctorName, setDoctorName] = useState('乐可');
+  const [doctorSigned, setDoctorSigned] = useState(false);
+  const [signatureDate, setSignatureDate] = useState('');
+
+  useEffect(() => {
+    setSignatureDate(new Date().toLocaleString('zh-CN', { hour12: false }));
+  }, [selectedPatientId]);
+
+  const handlePatientChange = (patient: Patient) => {
+    setSelectedPatientId(patient.id);
+    setPatientName(patient.name);
+    setPatientGender(patient.gender);
+    setPatientAge(String(patient.age));
+    setDepartment(patient.department);
+    setBedNo(patient.bedNo);
+    setHospitalNo(patient.hospitalNo);
+    setSurgeryName('');
+    setAnesthesia('局部麻醉');
+    setSelectedRisks(['a1', 'a4', 'a5', 'a12']);
+    setOtherRisks('');
+    setConsentOpinion('agree');
+    setPatientSignature('');
+    setFamilySignature('');
+    setFamilyRelation('');
+    setDoctorName('乐可');
+    setDoctorSigned(false);
+  };
 
   const toggleRisk = (riskId: string) => {
     setSelectedRisks((prev) =>
@@ -69,6 +103,11 @@ export default function ConsentAnesthesiaPage() {
   const handleSave = () => { toast.success('麻醉同意书已保存'); };
   const handleSubmit = () => { toast.success('麻醉同意书已提交'); };
 
+  const handleDoctorSelect = (name: string) => {
+    setDoctorName(name);
+    setDoctorSigned(true);
+  };
+
   return (
     <div className="space-y-4 pb-8">
       <div className="flex items-center justify-between">
@@ -78,7 +117,7 @@ export default function ConsentAnesthesiaPage() {
           </div>
           <div>
             <h2 className="text-xl font-bold text-slate-800">麻醉知情同意书</h2>
-            <p className="text-sm text-slate-500">患者：{patientInfo.name} · {patientInfo.gender} · {patientInfo.age}岁</p>
+            <p className="text-sm text-slate-500">患者：{patientName} · {patientGender} · {patientAge}岁</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -86,6 +125,14 @@ export default function ConsentAnesthesiaPage() {
           <Button variant="outline" onClick={handleSave}><Save className="w-4 h-4 mr-1" />保存</Button>
           <Button variant="default" onClick={handleSubmit}><Send className="w-4 h-4 mr-1" />提交</Button>
         </div>
+      </div>
+
+      {/* 患者选择栏 */}
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+        <PatientSelector
+          selectedPatientId={selectedPatientId}
+          onSelect={handlePatientChange}
+        />
       </div>
 
       <div className="max-w-4xl mx-auto">
@@ -99,18 +146,43 @@ export default function ConsentAnesthesiaPage() {
                 <User className="w-4 h-4" />患者基本信息
               </h3>
               <div className="grid grid-cols-3 gap-3 text-sm">
-                <div><span className="text-slate-500">姓名：</span><span className="font-medium">{patientInfo.name}</span></div>
-                <div><span className="text-slate-500">性别：</span><span className="font-medium">{patientInfo.gender}</span></div>
-                <div><span className="text-slate-500">年龄：</span><span className="font-medium">{patientInfo.age}岁</span></div>
-                <div><span className="text-slate-500">科室：</span><span className="font-medium">{patientInfo.department}</span></div>
-                <div><span className="text-slate-500">床号：</span><span className="font-medium">{patientInfo.bedNo}</span></div>
-                <div><span className="text-slate-500">住院号：</span><span className="font-medium">{patientInfo.hospitalNo}</span></div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">姓名：</span>
+                  <Input value={patientName} onChange={(e) => setPatientName(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">性别：</span>
+                  <Input value={patientGender} onChange={(e) => setPatientGender(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">年龄：</span>
+                  <Input value={patientAge} onChange={(e) => setPatientAge(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                  <span className="text-slate-500">岁</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">科室：</span>
+                  <Input value={department} onChange={(e) => setDepartment(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">床号：</span>
+                  <Input value={bedNo} onChange={(e) => setBedNo(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">住院号：</span>
+                  <Input value={hospitalNo} onChange={(e) => setHospitalNo(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
               </div>
             </div>
 
             <div className="mb-4">
               <label className="text-sm font-bold text-slate-700 mb-2 block">拟行手术</label>
-              <Input value={surgeryName} onChange={(e) => setSurgeryName(e.target.value)} />
+              <Input value={surgeryName} onChange={(e) => setSurgeryName(e.target.value)} placeholder="请输入手术名称" />
             </div>
 
             <div className="mb-4">
@@ -198,6 +270,7 @@ export default function ConsentAnesthesiaPage() {
                       value={patientSignature}
                       onChange={(e) => setPatientSignature(e.target.value)}
                       className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
+                      placeholder={FULL_WIDTH_SPACES}
                     />
                   </div>
                 </div>
@@ -209,23 +282,27 @@ export default function ConsentAnesthesiaPage() {
                         value={familySignature}
                         onChange={(e) => setFamilySignature(e.target.value)}
                         className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
+                        placeholder={FULL_WIDTH_SPACES}
                       />
                     </div>
                     <div className="w-20">
-                      <Input value={familyRelation} onChange={(e) => setFamilyRelation(e.target.value)} className="text-sm" />
+                      <Input value={familyRelation} onChange={(e) => setFamilyRelation(e.target.value)} className="text-sm" placeholder="关系" />
                     </div>
                   </div>
                 </div>
               </div>
               <div className="flex items-end justify-between pt-4 border-t border-dashed border-slate-300">
                 <div>
-                  <label className="text-sm text-slate-600 mb-1 block">麻醉医师签名</label>
-                  <DoctorSignature doctorName="乐可" showImage />
+                  <label className="text-sm text-slate-600 mb-1 block">
+                    麻醉医师签名
+                    <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
+                  </label>
+                  <DoctorSignature doctorName={doctorName} showImage={doctorSigned} editable onSelect={handleDoctorSelect} />
                 </div>
                 <div className="text-right">
                   <span className="text-xs text-slate-500">
                     <Calendar className="w-3.5 h-3.5 inline mr-1" />
-                    {new Date().toLocaleString('zh-CN', { hour12: false })}
+                    {signatureDate}
                   </span>
                 </div>
               </div>

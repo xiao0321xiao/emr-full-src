@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   FileCheck,
@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { Textarea } from '@client/src/components/ui/textarea';
@@ -29,6 +28,8 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { PatientSelector } from '@client/src/components/PatientSelector';
+import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 
 const SURGERY_RISKS = [
   { id: 'r1', name: '麻醉意外（药物过敏、呼吸心跳骤停等）' },
@@ -62,33 +63,65 @@ const SURGERY_OPTIONS = [
   '腰椎间盘突出症髓核摘除术',
 ];
 
-export default function ConsentSurgeryPage() {
-  const [patientInfo] = useState({
-    name: '王建国',
-    gender: '男',
-    age: 62,
-    department: '心内科',
-    bedNo: '302-1',
-    hospitalNo: 'ZY202401001',
-  });
+const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
-  const [preDiagnosis, setPreDiagnosis] = useState('冠心病 不稳定型心绞痛');
-  const [surgeryName, setSurgeryName] = useState('经皮冠状动脉介入治疗(PCI)');
+export default function ConsentSurgeryPage() {
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(PATIENT_LIST[0].id);
+  const [patientName, setPatientName] = useState(PATIENT_LIST[0].name);
+  const [patientGender, setPatientGender] = useState(PATIENT_LIST[0].gender);
+  const [patientAge, setPatientAge] = useState(String(PATIENT_LIST[0].age));
+  const [department, setDepartment] = useState(PATIENT_LIST[0].department);
+  const [bedNo, setBedNo] = useState(PATIENT_LIST[0].bedNo);
+  const [hospitalNo, setHospitalNo] = useState(PATIENT_LIST[0].hospitalNo);
+
+  const [preDiagnosis, setPreDiagnosis] = useState(PATIENT_LIST[0].diagnosis);
+  const [surgeryName, setSurgeryName] = useState('');
   const [surgerySearch, setSurgerySearch] = useState('');
   const [anesthesia, setAnesthesia] = useState('局部麻醉');
   const [selectedRisks, setSelectedRisks] = useState<string[]>(['r1', 'r2', 'r5', 'r7', 'r12']);
   const [otherRisks, setOtherRisks] = useState('');
-  const [alternative, setAlternative] = useState('1. 药物保守治疗：予抗血小板、调脂、扩冠等药物治疗，缓解症状；\n2. 冠脉搭桥手术：对于多支病变患者可行开胸搭桥手术。');
+  const [alternative, setAlternative] = useState('');
   const [consentOpinion, setConsentOpinion] = useState<'agree' | 'disagree'>('agree');
-  const [patientSignature, setPatientSignature] = useState('王建国');
-  const [familySignature, setFamilySignature] = useState('王大明');
-  const [familyRelation, setFamilyRelation] = useState('父子');
-  const [consentDate, setConsentDate] = useState('2024-01-15 14:30');
+  const [patientSignature, setPatientSignature] = useState('');
+  const [familySignature, setFamilySignature] = useState('');
+  const [familyRelation, setFamilyRelation] = useState('');
+  const [consentDate, setConsentDate] = useState('');
   const [surgeonName, setSurgeonName] = useState('乐可');
+  const [doctorSigned, setDoctorSigned] = useState(false);
 
   const filteredSurgeries = surgerySearch
     ? SURGERY_OPTIONS.filter((s) => s.includes(surgerySearch))
     : SURGERY_OPTIONS;
+
+  const handlePatientChange = (patient: Patient) => {
+    setSelectedPatientId(patient.id);
+    setPatientName(patient.name);
+    setPatientGender(patient.gender);
+    setPatientAge(String(patient.age));
+    setDepartment(patient.department);
+    setBedNo(patient.bedNo);
+    setHospitalNo(patient.hospitalNo);
+    setPreDiagnosis(patient.diagnosis);
+    setSurgeryName('');
+    setSurgerySearch('');
+    setAnesthesia('局部麻醉');
+    setSelectedRisks(['r1', 'r2', 'r5', 'r7', 'r12']);
+    setOtherRisks('');
+    setAlternative('');
+    setConsentOpinion('agree');
+    setPatientSignature('');
+    setFamilySignature('');
+    setFamilyRelation('');
+    setConsentDate('');
+    setSurgeonName('乐可');
+    setDoctorSigned(false);
+  };
+
+  useEffect(() => {
+    const today = new Date();
+    const dateStr = today.toLocaleString('zh-CN', { hour12: false });
+    setConsentDate(dateStr);
+  }, [selectedPatientId]);
 
   const toggleRisk = (riskId: string) => {
     setSelectedRisks((prev) =>
@@ -113,6 +146,11 @@ export default function ConsentSurgeryPage() {
     window.print();
   };
 
+  const handleDoctorSelect = (name: string) => {
+    setSurgeonName(name);
+    setDoctorSigned(true);
+  };
+
   return (
     <div className="space-y-4 pb-8">
       <div className="flex items-center justify-between">
@@ -123,7 +161,7 @@ export default function ConsentSurgeryPage() {
           <div>
             <h2 className="text-xl font-bold text-slate-800">手术知情同意书</h2>
             <p className="text-sm text-slate-500">
-              患者：{patientInfo.name} · {patientInfo.gender} · {patientInfo.age}岁
+              患者：{patientName} · {patientGender} · {patientAge}岁
             </p>
           </div>
         </div>
@@ -141,6 +179,14 @@ export default function ConsentSurgeryPage() {
             提交
           </Button>
         </div>
+      </div>
+
+      {/* 患者选择栏 */}
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+        <PatientSelector
+          selectedPatientId={selectedPatientId}
+          onSelect={handlePatientChange}
+        />
       </div>
 
       {/* 同意书主体 */}
@@ -161,29 +207,54 @@ export default function ConsentSurgeryPage() {
                   患者基本信息
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
-                  <div>
-                    <span className="text-slate-500">姓名：</span>
-                    <span className="font-medium text-slate-800">{patientInfo.name}</span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">姓名：</span>
+                    <Input
+                      value={patientName}
+                      onChange={(e) => setPatientName(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
                   </div>
-                  <div>
-                    <span className="text-slate-500">性别：</span>
-                    <span className="font-medium text-slate-800">{patientInfo.gender}</span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">性别：</span>
+                    <Input
+                      value={patientGender}
+                      onChange={(e) => setPatientGender(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
                   </div>
-                  <div>
-                    <span className="text-slate-500">年龄：</span>
-                    <span className="font-medium text-slate-800">{patientInfo.age}岁</span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">年龄：</span>
+                    <Input
+                      value={patientAge}
+                      onChange={(e) => setPatientAge(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
+                    <span className="text-slate-500">岁</span>
                   </div>
-                  <div>
-                    <span className="text-slate-500">科室：</span>
-                    <span className="font-medium text-slate-800">{patientInfo.department}</span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">科室：</span>
+                    <Input
+                      value={department}
+                      onChange={(e) => setDepartment(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
                   </div>
-                  <div>
-                    <span className="text-slate-500">床号：</span>
-                    <span className="font-medium text-slate-800">{patientInfo.bedNo}</span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">床号：</span>
+                    <Input
+                      value={bedNo}
+                      onChange={(e) => setBedNo(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
                   </div>
-                  <div>
-                    <span className="text-slate-500">住院号：</span>
-                    <span className="font-medium text-slate-800">{patientInfo.hospitalNo}</span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-500 flex-shrink-0">住院号：</span>
+                    <Input
+                      value={hospitalNo}
+                      onChange={(e) => setHospitalNo(e.target.value)}
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    />
                   </div>
                 </div>
               </div>
@@ -193,10 +264,10 @@ export default function ConsentSurgeryPage() {
                 <label className="text-sm font-bold text-slate-700 mb-2 block">
                   术前诊断
                 </label>
-                <Input
+                <Textarea
                   value={preDiagnosis}
                   onChange={(e) => setPreDiagnosis(e.target.value)}
-                  className="text-sm"
+                  className="min-h-[60px] text-sm"
                 />
               </div>
 
@@ -362,7 +433,7 @@ export default function ConsentSurgeryPage() {
                         value={patientSignature}
                         onChange={(e) => setPatientSignature(e.target.value)}
                         className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
-                        placeholder="请签名"
+                        placeholder={FULL_WIDTH_SPACES}
                       />
                     </div>
                   </div>
@@ -377,7 +448,7 @@ export default function ConsentSurgeryPage() {
                           value={familySignature}
                           onChange={(e) => setFamilySignature(e.target.value)}
                           className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
-                          placeholder="家属签名"
+                          placeholder={FULL_WIDTH_SPACES}
                         />
                       </div>
                       <div className="w-24">
@@ -396,12 +467,15 @@ export default function ConsentSurgeryPage() {
                 <div className="mt-5 pt-4 border-t border-dashed border-slate-300">
                   <div className="flex items-end justify-between">
                     <div>
-                      <label className="text-sm text-slate-600 mb-1 block">经治医师签名</label>
+                      <label className="text-sm text-slate-600 mb-1 block">
+                        经治医师签名
+                        <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
+                      </label>
                       <DoctorSignature
                         doctorName={surgeonName}
-                        showImage
+                        showImage={doctorSigned}
                         editable
-                        onSelect={setSurgeonName}
+                        onSelect={handleDoctorSelect}
                       />
                     </div>
                     <div className="text-right">

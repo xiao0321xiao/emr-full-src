@@ -20,6 +20,8 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { PatientSelector } from '@client/src/components/PatientSelector';
+import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectTrigger,
@@ -28,24 +30,56 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
+const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
+
 export default function ConsentCriticalPage() {
-  const [patientInfo] = useState({
-    name: '陈大海', gender: '男', age: 65,
-    department: 'ICU', bedNo: 'ICU-03', hospitalNo: 'ZY202401003',
-  });
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(PATIENT_LIST[0].id);
+  const [patientName, setPatientName] = useState(PATIENT_LIST[0].name);
+  const [patientGender, setPatientGender] = useState(PATIENT_LIST[0].gender);
+  const [patientAge, setPatientAge] = useState(String(PATIENT_LIST[0].age));
+  const [department, setDepartment] = useState(PATIENT_LIST[0].department);
+  const [bedNo, setBedNo] = useState(PATIENT_LIST[0].bedNo);
+  const [hospitalNo, setHospitalNo] = useState(PATIENT_LIST[0].hospitalNo);
 
   const [level, setLevel] = useState<'critical' | 'serious'>('critical');
-  const [diagnosis, setDiagnosis] = useState('1. 急性心肌梗死\n2. 心源性休克\n3. 心律失常\n4. 急性左心衰');
-  const [condition, setCondition] = useState('患者目前深昏迷，生命体征不稳定，血压需大剂量血管活性药物维持，心率波动大，呼吸衰竭已予呼吸机辅助通气。病情极其危重，随时可能出现心跳呼吸骤停、多脏器功能衰竭等危及生命的情况。');
-  const [measures, setMeasures] = useState('1. 特级护理，持续心电监护；\n2. 呼吸机辅助呼吸；\n3. 血管活性药物维持血压；\n4. 营养心肌、改善循环；\n5. 保护重要脏器功能；\n6. 对症支持治疗；\n7. 必要时行心肺复苏。');
-  const [familySignature, setFamilySignature] = useState('陈小海');
-  const [familyRelation, setFamilyRelation] = useState('父子');
-  const [contactPhone, setContactPhone] = useState('138****1234');
+  const [diagnosis, setDiagnosis] = useState(PATIENT_LIST[0].diagnosis);
+  const [condition, setCondition] = useState('');
+  const [measures, setMeasures] = useState('');
+  const [familySignature, setFamilySignature] = useState('');
+  const [familyRelation, setFamilyRelation] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
   const [known, setKnown] = useState('yes');
+  const [doctorName, setDoctorName] = useState('乐可');
+  const [doctorSigned, setDoctorSigned] = useState(false);
+
+  const handlePatientChange = (patient: Patient) => {
+    setSelectedPatientId(patient.id);
+    setPatientName(patient.name);
+    setPatientGender(patient.gender);
+    setPatientAge(String(patient.age));
+    setDepartment(patient.department);
+    setBedNo(patient.bedNo);
+    setHospitalNo(patient.hospitalNo);
+    setLevel('critical');
+    setDiagnosis(patient.diagnosis);
+    setCondition('');
+    setMeasures('');
+    setFamilySignature('');
+    setFamilyRelation('');
+    setContactPhone('');
+    setKnown('yes');
+    setDoctorName('乐可');
+    setDoctorSigned(false);
+  };
 
   const handlePrint = () => { toast.info('正在准备打印...'); window.print(); };
   const handleSave = () => { toast.success('通知书已保存'); };
   const handleSubmit = () => { toast.success('通知书已送达并签字'); };
+
+  const handleDoctorSelect = (name: string) => {
+    setDoctorName(name);
+    setDoctorSigned(true);
+  };
 
   return (
     <div className="space-y-4 pb-8">
@@ -56,7 +90,7 @@ export default function ConsentCriticalPage() {
           </div>
           <div>
             <h2 className="text-xl font-bold text-slate-800">病危/病重通知书</h2>
-            <p className="text-sm text-slate-500">患者：{patientInfo.name}</p>
+            <p className="text-sm text-slate-500">患者：{patientName}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -64,6 +98,14 @@ export default function ConsentCriticalPage() {
           <Button variant="outline" onClick={handleSave}><Save className="w-4 h-4 mr-1" />保存</Button>
           <Button variant="default" onClick={handleSubmit}><Send className="w-4 h-4 mr-1" />签发</Button>
         </div>
+      </div>
+
+      {/* 患者选择栏 */}
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+        <PatientSelector
+          selectedPatientId={selectedPatientId}
+          onSelect={handlePatientChange}
+        />
       </div>
 
       <div className="max-w-4xl mx-auto">
@@ -93,13 +135,41 @@ export default function ConsentCriticalPage() {
             </div>
 
             <div className="border border-red-300 rounded-lg p-4 mb-5 bg-red-50/30">
+              <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                <User className="w-4 h-4" />患者基本信息
+              </h3>
               <div className="grid grid-cols-3 gap-3 text-sm">
-                <div><span className="text-slate-500">姓名：</span><span className="font-medium">{patientInfo.name}</span></div>
-                <div><span className="text-slate-500">性别：</span><span className="font-medium">{patientInfo.gender}</span></div>
-                <div><span className="text-slate-500">年龄：</span><span className="font-medium">{patientInfo.age}岁</span></div>
-                <div><span className="text-slate-500">科室：</span><span className="font-medium">{patientInfo.department}</span></div>
-                <div><span className="text-slate-500">床号：</span><span className="font-medium">{patientInfo.bedNo}</span></div>
-                <div><span className="text-slate-500">住院号：</span><span className="font-medium">{patientInfo.hospitalNo}</span></div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">姓名：</span>
+                  <Input value={patientName} onChange={(e) => setPatientName(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">性别：</span>
+                  <Input value={patientGender} onChange={(e) => setPatientGender(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">年龄：</span>
+                  <Input value={patientAge} onChange={(e) => setPatientAge(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                  <span className="text-slate-500">岁</span>
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">科室：</span>
+                  <Input value={department} onChange={(e) => setDepartment(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">床号：</span>
+                  <Input value={bedNo} onChange={(e) => setBedNo(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">住院号：</span>
+                  <Input value={hospitalNo} onChange={(e) => setHospitalNo(e.target.value)}
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
+                </div>
               </div>
             </div>
 
@@ -112,6 +182,7 @@ export default function ConsentCriticalPage() {
                 value={diagnosis}
                 onChange={(e) => setDiagnosis(e.target.value)}
                 className="min-h-[80px] text-sm whitespace-pre-wrap"
+                placeholder="请输入诊断信息..."
               />
             </div>
 
@@ -121,9 +192,12 @@ export default function ConsentCriticalPage() {
                 病情告知
               </label>
               <div className="border border-red-200 rounded-lg p-4 bg-red-50/30">
-                <p className="text-sm text-red-700 leading-relaxed whitespace-pre-wrap">
-                  {condition}
-                </p>
+                <Textarea
+                  value={condition}
+                  onChange={(e) => setCondition(e.target.value)}
+                  className="min-h-[100px] text-sm whitespace-pre-wrap bg-transparent border-0 focus-visible:ring-0 p-0 text-red-700"
+                  placeholder="请描述患者病情..."
+                />
               </div>
             </div>
 
@@ -135,6 +209,7 @@ export default function ConsentCriticalPage() {
                 value={measures}
                 onChange={(e) => setMeasures(e.target.value)}
                 className="min-h-[100px] text-sm whitespace-pre-wrap"
+                placeholder="请输入抢救治疗措施..."
               />
             </div>
 
@@ -180,22 +255,26 @@ export default function ConsentCriticalPage() {
                       value={familySignature}
                       onChange={(e) => setFamilySignature(e.target.value)}
                       className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
+                      placeholder={FULL_WIDTH_SPACES}
                     />
                   </div>
                 </div>
                 <div>
                   <label className="text-sm text-slate-600 mb-1 block">与患者关系</label>
-                  <Input value={familyRelation} onChange={(e) => setFamilyRelation(e.target.value)} />
+                  <Input value={familyRelation} onChange={(e) => setFamilyRelation(e.target.value)} placeholder="请输入关系" />
                 </div>
                 <div>
                   <label className="text-sm text-slate-600 mb-1 block">联系电话</label>
-                  <Input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} />
+                  <Input value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="请输入电话" />
                 </div>
               </div>
               <div className="flex items-end justify-between pt-4 border-t border-dashed border-slate-300">
                 <div>
-                  <label className="text-sm text-slate-600 mb-1 block">经治医师签名</label>
-                  <DoctorSignature doctorName="乐可" showImage />
+                  <label className="text-sm text-slate-600 mb-1 block">
+                    经治医师签名
+                    <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
+                  </label>
+                  <DoctorSignature doctorName={doctorName} showImage={doctorSigned} editable onSelect={handleDoctorSelect} />
                 </div>
                 <div className="text-right">
                   <Badge variant="destructive">{level === 'critical' ? '病危' : '病重'}</Badge>
