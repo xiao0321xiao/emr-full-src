@@ -2,6 +2,9 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Search, X } from 'lucide-react';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 
+// ICD-10/11 编码搜索选择器组件
+// 用途：在诊断录入时，通过疾病名或 ICD 编码快速检索并选择诊断条目
+// 选中后自动拼接到下方 textarea，格式为："疾病名（ICD-10 A00.0）"
 interface IcdSearchInputProps {
   value: string;
   onChange: (value: string) => void;
@@ -25,6 +28,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   const [focused, setFocused] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
 
+  // ICD 搜索：最多返回 20 条结果，支持按 ICD 版本过滤（ICD-10 / ICD-11 / 全部）
   const results = useMemo(() => {
     if (!query.trim()) return [];
     return searchIcd(query.trim(), { limit: 20, version: icdVersion });
@@ -42,6 +46,8 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // 选中诊断条目：拼接到 textarea 中，多条用换行分隔
+  // 输出格式："疾病名（ICD-10 A00.0）" 或 "疾病名（ICD-11 XXXX）"
   const handleSelect = (entry: IcdEntry) => {
     const line = `${entry.name}（${entry.version} ${entry.code}）`;
     if (value.trim()) {

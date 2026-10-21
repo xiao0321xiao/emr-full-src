@@ -10,6 +10,7 @@ import {
   Activity,
   BarChart3,
   Trophy,
+  PieChart,
 } from 'lucide-react';
 import * as api from '@client/src/api';
 import type { HisStatisticsOverview } from '@shared/api.interface';
@@ -23,7 +24,9 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
+import { Skeleton } from '@client/src/components/ui/skeleton';
 
+/** 顶部统计卡片组件：展示单一指标数值与环比变化 */
 interface StatCardProps {
   icon: React.ReactNode;
   value: number | string;
@@ -66,6 +69,7 @@ function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardPro
   );
 }
 
+/** 排名徽章颜色：前3名使用金银铜配色，其余为灰色 */
 function getRankBadgeColor(rank: number): string {
   if (rank === 1) return 'bg-amber-500 text-white';
   if (rank === 2) return 'bg-slate-400 text-white';
@@ -73,32 +77,12 @@ function getRankBadgeColor(rank: number): string {
   return 'bg-slate-100 text-slate-600';
 }
 
-// 模拟科室在院人数排名数据（HisStatisticsOverview 没有这个字段，构造 mock）
-const MOCK_DEPT_OCCUPANCY = [
-  { deptName: '内科', count: 45 },
-  { deptName: '外科', count: 38 },
-  { deptName: '妇产科', count: 28 },
-  { deptName: '儿科', count: 22 },
-  { deptName: '骨科', count: 18 },
-  { deptName: '神经内科', count: 15 },
-  { deptName: '心血管科', count: 12 },
-  { deptName: '呼吸内科', count: 10 },
-];
-
-// 模拟今日收入构成
-const MOCK_REVENUE_BREAKDOWN = [
-  { category: '药品收入', amount: 28500, color: 'bg-blue-500' },
-  { category: '检查收入', amount: 18300, color: 'bg-emerald-500' },
-  { category: '化验收入', amount: 12800, color: 'bg-amber-500' },
-  { category: '治疗收入', amount: 9600, color: 'bg-purple-500' },
-  { category: '床位收入', amount: 5200, color: 'bg-rose-500' },
-  { category: '其他收入', amount: 3800, color: 'bg-slate-400' },
-];
-
 export default function HisDashboardPage() {
+  // 统计概览数据，无数据时为 null
   const [stats, setStats] = useState<HisStatisticsOverview | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // 从后端拉取 HIS 统计概览数据
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
@@ -114,11 +98,35 @@ export default function HisDashboardPage() {
     fetchData();
   }, []);
 
-  const maxDeptCount = Math.max(...MOCK_DEPT_OCCUPANCY.map((d) => d.count), 1);
-  const totalRevenue = MOCK_REVENUE_BREAKDOWN.reduce((sum, item) => sum + item.amount, 0);
+  // 计算今日入院人数 = 今日挂号 - 今日出院（可能为负，取0兜底）
+  const todayAdmissions = stats
+    ? Math.max(0, stats.todayRegistrations - stats.todayDischarges)
+    : 0;
 
-  // 计算简单环比（基于今日挂号数 / 100 估算）
-  const mockChange = stats ? (stats.todayRegistrations % 20) - 5 : 2.3;
+  // 加载骨架屏：与统计卡数量一致的占位块
+  if (loading && !stats) {
+    return (
+      <div className="p-4 md:p-6 space-y-5">
+        <div className="flex items-center gap-3">
+          <Skeleton className="w-10 h-10 rounded-lg" />
+          <div className="space-y-2">
+            <Skeleton className="w-36 h-6" />
+            <Skeleton className="w-24 h-4" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <Skeleton key={i} className="h-24 rounded-lg" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <Skeleton className="h-80 rounded-lg" />
+          <Skeleton className="h-80 rounded-lg" />
+        </div>
+        <Skeleton className="h-64 rounded-lg" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 md:p-6 space-y-5">
@@ -133,13 +141,12 @@ export default function HisDashboardPage() {
         </div>
       </div>
 
-      {/* 顶部指标卡 */}
+      {/* 顶部指标卡：6 项核心运营指标 */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
         <StatCard
           icon={<Users className="w-5 h-5" />}
           value={stats?.todayRegistrations ?? 0}
           label="今日挂号人数"
-          change={mockChange}
           iconBg="bg-blue-100"
           iconColor="text-blue-600"
         />
@@ -147,15 +154,13 @@ export default function HisDashboardPage() {
           icon={<Stethoscope className="w-5 h-5" />}
           value={stats?.todayOutpatientVisits ?? 0}
           label="今日门诊量"
-          change={mockChange + 1.2}
           iconBg="bg-emerald-100"
           iconColor="text-emerald-600"
         />
         <StatCard
           icon={<BedDouble className="w-5 h-5" />}
-          value={stats ? Math.max(0, stats.todayRegistrations - stats.todayDischarges + 8) : 0}
+          value={todayAdmissions}
           label="今日入院人数"
-          change={mockChange - 0.8}
           iconBg="bg-amber-100"
           iconColor="text-amber-600"
         />
@@ -163,7 +168,6 @@ export default function HisDashboardPage() {
           icon={<Activity className="w-5 h-5" />}
           value={stats?.todayDischarges ?? 0}
           label="今日出院人数"
-          change={Math.abs(mockChange) + 0.5}
           iconBg="bg-purple-100"
           iconColor="text-purple-600"
         />
@@ -171,114 +175,47 @@ export default function HisDashboardPage() {
           icon={<BedDouble className="w-5 h-5" />}
           value={stats?.occupiedBeds ?? 0}
           label="在院人数"
-          change={mockChange * 0.5}
           iconBg="bg-rose-100"
           iconColor="text-rose-600"
         />
         <StatCard
           icon={<TrendingUp className="w-5 h-5" />}
-          value={stats ? stats.bedOccupancyRate : '0%'}
+          value={stats?.bedOccupancyRate ?? '0%'}
           label="床位使用率"
-          change={mockChange * 0.3}
           iconBg="bg-cyan-100"
           iconColor="text-cyan-600"
         />
       </div>
 
-      {/* 中部两栏 */}
+      {/* 中部两栏：科室在院人数排名 + 今日收入构成 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* 科室在院人数排名 */}
+        {/* 科室在院人数排名：当前无真实数据时显示空状态 */}
         <Card className="overflow-hidden">
           <div className="p-4 border-b border-slate-200 flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-blue-600" />
             <span className="font-medium text-slate-700">科室在院人数排名</span>
           </div>
-          <div className="p-4 space-y-3">
-            {MOCK_DEPT_OCCUPANCY.map((dept, index) => {
-              const widthPct = (dept.count / maxDeptCount) * 100;
-              return (
-                <div key={dept.deptName} className="flex items-center gap-3">
-                  <div
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${getRankBadgeColor(
-                      index + 1
-                    )}`}
-                  >
-                    {index + 1}
-                  </div>
-                  <div className="w-20 text-sm text-slate-600 truncate">{dept.deptName}</div>
-                  <div className="flex-1 h-5 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-blue-500 to-blue-600 rounded-full transition-all duration-500"
-                      style={{ width: `${widthPct}%` }}
-                    />
-                  </div>
-                  <div className="w-10 text-right text-sm font-medium text-slate-700">
-                    {dept.count}
-                  </div>
-                </div>
-              );
-            })}
+          <div className="p-4 flex items-center justify-center min-h-[280px]">
+            <div className="text-center text-slate-400">
+              <BarChart3 className="w-10 h-10 mx-auto mb-2 opacity-30" />
+              <p className="text-sm">暂无科室在院数据</p>
+            </div>
           </div>
         </Card>
 
-        {/* 今日收入构成 */}
+        {/* 今日收入构成：当前无真实明细数据时显示空状态，展示今日总收入 */}
         <Card className="overflow-hidden">
           <div className="p-4 border-b border-slate-200 flex items-center gap-2">
             <DollarSign className="w-4 h-4 text-emerald-600" />
             <span className="font-medium text-slate-700">今日收入构成</span>
             <Badge variant="secondary" className="ml-auto">
-              ¥{totalRevenue.toLocaleString()}
+              ¥{(stats?.todayRevenue ?? 0).toLocaleString()}
             </Badge>
           </div>
-          <div className="p-4">
-            {/* 圆环图（纯 CSS/div 实现） */}
-            <div className="flex items-center justify-center mb-4">
-              <div className="relative w-40 h-40">
-                {/* 背景圆 */}
-                <div className="absolute inset-0 rounded-full bg-slate-100" />
-                {/* 分段圆环 - 使用 conic-gradient */}
-                <div
-                  className="absolute inset-0 rounded-full"
-                  style={{
-                    background: `conic-gradient(
-                      #3b82f6 0% ${(MOCK_REVENUE_BREAKDOWN[0].amount / totalRevenue) * 100}%,
-                      #10b981 ${(MOCK_REVENUE_BREAKDOWN[0].amount / totalRevenue) * 100}% ${((MOCK_REVENUE_BREAKDOWN[0].amount + MOCK_REVENUE_BREAKDOWN[1].amount) / totalRevenue) * 100}%,
-                      #f59e0b ${((MOCK_REVENUE_BREAKDOWN[0].amount + MOCK_REVENUE_BREAKDOWN[1].amount) / totalRevenue) * 100}% ${((MOCK_REVENUE_BREAKDOWN[0].amount + MOCK_REVENUE_BREAKDOWN[1].amount + MOCK_REVENUE_BREAKDOWN[2].amount) / totalRevenue) * 100}%,
-                      #a855f7 ${((MOCK_REVENUE_BREAKDOWN[0].amount + MOCK_REVENUE_BREAKDOWN[1].amount + MOCK_REVENUE_BREAKDOWN[2].amount) / totalRevenue) * 100}% ${((MOCK_REVENUE_BREAKDOWN[0].amount + MOCK_REVENUE_BREAKDOWN[1].amount + MOCK_REVENUE_BREAKDOWN[2].amount + MOCK_REVENUE_BREAKDOWN[3].amount) / totalRevenue) * 100}%,
-                      #f43f5e ${((MOCK_REVENUE_BREAKDOWN[0].amount + MOCK_REVENUE_BREAKDOWN[1].amount + MOCK_REVENUE_BREAKDOWN[2].amount + MOCK_REVENUE_BREAKDOWN[3].amount) / totalRevenue) * 100}% ${((MOCK_REVENUE_BREAKDOWN[0].amount + MOCK_REVENUE_BREAKDOWN[1].amount + MOCK_REVENUE_BREAKDOWN[2].amount + MOCK_REVENUE_BREAKDOWN[3].amount + MOCK_REVENUE_BREAKDOWN[4].amount) / totalRevenue) * 100}%,
-                      #94a3b8 ${((MOCK_REVENUE_BREAKDOWN[0].amount + MOCK_REVENUE_BREAKDOWN[1].amount + MOCK_REVENUE_BREAKDOWN[2].amount + MOCK_REVENUE_BREAKDOWN[3].amount + MOCK_REVENUE_BREAKDOWN[4].amount) / totalRevenue) * 100}% 100%
-                    )`,
-                  }}
-                />
-                {/* 中心圆（挖空成圆环） */}
-                <div className="absolute inset-6 rounded-full bg-white flex items-center justify-center shadow-inner">
-                  <div className="text-center">
-                    <div className="text-lg font-bold text-slate-800">
-                      ¥{(totalRevenue / 1000).toFixed(1)}k
-                    </div>
-                    <div className="text-xs text-slate-500">总收入</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            {/* 分类列表 */}
-            <div className="space-y-2">
-              {MOCK_REVENUE_BREAKDOWN.map((item) => (
-                <div key={item.category} className="flex items-center justify-between text-sm">
-                  <div className="flex items-center gap-2">
-                    <div className={`w-3 h-3 rounded-sm ${item.color}`} />
-                    <span className="text-slate-600">{item.category}</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-slate-400 text-xs">
-                      {((item.amount / totalRevenue) * 100).toFixed(1)}%
-                    </span>
-                    <span className="font-medium text-slate-700 w-16 text-right">
-                      ¥{item.amount.toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-              ))}
+          <div className="p-4 flex items-center justify-center min-h-[280px]">
+            <div className="text-center text-slate-400">
+              <PieChart className="w-10 h-10 mx-auto mb-2 opacity-30" />
+              <p className="text-sm">暂无收入分类数据</p>
             </div>
           </div>
         </Card>

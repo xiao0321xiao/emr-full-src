@@ -7,6 +7,8 @@
 
 import icd10Raw from './icd10.min.json';
 import icd11Raw from './icd11.min.json';
+import { icd10Extra } from './icd10-extra';
+import { icd11Extra } from './icd11-extra';
 
 export interface IcdEntry {
   code: string;
@@ -19,9 +21,223 @@ let cachedIcd10: IcdEntry[] | null = null;
 let cachedIcd11: IcdEntry[] | null = null;
 let cachedAll: IcdEntry[] | null = null;
 
+// 合并基础数据和扩充数据，去重（以编码为准）
+function mergeData(base: [string, string][], extra: [string, string][]): [string, string][] {
+  const map = new Map<string, string>();
+  for (const [code, name] of base) {
+    map.set(code, name);
+  }
+  for (const [code, name] of extra) {
+    if (!map.has(code)) {
+      map.set(code, name);
+    }
+  }
+  return Array.from(map.entries()) as [string, string][];
+}
+
+// 搜索别名映射：用于提升中文搜索命中率
+// key: 别名关键词，value: 对应的编码（用于匹配后优先展示相关条目）
+const searchAliases: Record<string, string[]> = {
+  '小阴茎': ['N48.5'],
+  '阴茎发育不全': ['N48.5'],
+  '阴茎短小': ['N48.5'],
+  '阳萎': ['F52.2', 'N48.4'],
+  '阳痿': ['F52.2', 'N48.4'],
+  '勃起功能障碍': ['F52.2', 'N48.4'],
+  '勃起障碍': ['F52.2', 'N48.4'],
+  'ED': ['F52.2', 'N48.4'],
+  '高血压': ['I10', 'I11', 'I12', 'I13', 'I15'],
+  '高血压病': ['I10'],
+  '原发性高血压': ['I10'],
+  '糖尿病': ['E10', 'E11', 'E12', 'E13', 'E14'],
+  '消渴': ['E11'],
+  '糖网': ['E11.3', 'H20'],
+  '糖尿病视网膜病变': ['E11.3', 'H20'],
+  '糖尿病肾病': ['E11.2', 'N08.0'],
+  '甲亢': ['E05'],
+  '甲状腺功能亢进': ['E05'],
+  '甲减': ['E03'],
+  '甲状腺功能减退': ['E03'],
+  '卒中': ['I63', 'I64', 'I60', 'I61'],
+  '中风': ['I63', 'I64'],
+  '脑梗': ['I63'],
+  '脑梗死': ['I63'],
+  '脑出血': ['I61'],
+  '冠心病': ['I25', 'I20', 'I21'],
+  '心梗': ['I21'],
+  '心肌梗死': ['I21'],
+  '心绞痛': ['I20'],
+  '心衰': ['I50'],
+  '心力衰竭': ['I50'],
+  '房颤': ['I48'],
+  '心房颤动': ['I48'],
+  '心律失常': ['I49', 'I45', 'I47'],
+  '早搏': ['I45.1', 'I45.6'],
+  '心悸': ['R00.2', 'I49.9'],
+  '肺炎': ['J18', 'J15', 'J12', 'J13'],
+  '慢阻肺': ['J44'],
+  'COPD': ['J44'],
+  '哮喘': ['J45'],
+  '支气管哮喘': ['J45'],
+  '支气管炎': ['J20', 'J21', 'J40'],
+  '胃炎': ['K29'],
+  '胃溃疡': ['K25'],
+  '十二指肠溃疡': ['K26'],
+  '肝硬化': ['K74'],
+  '肝炎': ['B15', 'B16', 'B17', 'B18'],
+  '胆囊炎': ['K81'],
+  '胆结石': ['K80'],
+  '胆囊结石': ['K80'],
+  '胰腺炎': ['K85'],
+  '阑尾炎': ['K35', 'K36', 'K37'],
+  '便秘': ['K59.0'],
+  '腹泻': ['A09', 'K59.1'],
+  '肾炎': ['N00', 'N01', 'N03'],
+  '肾结石': ['N20', 'N13'],
+  '尿路感染': ['N39.0'],
+  '尿感': ['N39.0'],
+  '贫血': ['D50', 'D51', 'D52', 'D53', 'D59', 'D60'],
+  '缺铁性贫血': ['D50'],
+  '白血病': ['C91', 'C92', 'C93', 'C94', 'C95'],
+  '血小板减少': ['D69'],
+  '类风湿': ['M06', 'M05'],
+  '类风湿关节炎': ['M06'],
+  '红斑狼疮': ['M32'],
+  'SLE': ['M32'],
+  '痛风': ['M10'],
+  '骨质疏松': ['M81', 'M80'],
+  '骨松': ['M81'],
+  '腰椎间盘突出': ['M51.2', 'M51.1'],
+  '腰突': ['M51.2'],
+  '颈椎病': ['M47', 'M50'],
+  '肩周炎': ['M75.0'],
+  '五十肩': ['M75.0'],
+  '抑郁症': ['F32', 'F33'],
+  '抑郁': ['F32', 'F33'],
+  '焦虑症': ['F41', 'F40'],
+  '焦虑': ['F41', 'F40'],
+  '精神分裂症': ['F20'],
+  '精神分裂': ['F20'],
+  '精神科': ['F00', 'F01', 'F02', 'F03', 'F04', 'F05', 'F06', 'F07', 'F09'],
+  '失眠': ['G47.0', 'F51.0'],
+  '睡眠障碍': ['G47', 'F51'],
+  '头痛': ['G44', 'R51'],
+  '偏头痛': ['G43'],
+  '癫痫': ['G40'],
+  '帕金森': ['G20'],
+  '阿尔茨海默': ['G30'],
+  '老年痴呆': ['G30', 'F00', 'F01', 'F03'],
+  '痴呆': ['G30', 'F00', 'F01', 'F02', 'F03'],
+  '过敏': ['T78.4'],
+  '过敏性鼻炎': ['J30'],
+  '荨麻疹': ['L50'],
+  '湿疹': ['L20', 'L23', 'L30'],
+  '皮炎': ['L20', 'L21', 'L23', 'L24', 'L25', 'L27', 'L30'],
+  '银屑病': ['L40'],
+  '牛皮癣': ['L40'],
+  '痤疮': ['L70'],
+  '青春痘': ['L70'],
+  '脱发': ['L63', 'L64', 'L65'],
+  '斑秃': ['L63'],
+  '近视': ['H33.0'],
+  '老花': ['H33.4'],
+  '白内障': ['H25', 'H26', 'H28'],
+  '青光眼': ['H40'],
+  '干眼症': ['H04.1'],
+  '结膜炎': ['H10'],
+  '耳鸣': ['H93.1'],
+  '耳聋': ['H90', 'H91'],
+  '中耳炎': ['H65', 'H66', 'H67'],
+  '鼻炎': ['J30', 'J31'],
+  '鼻窦炎': ['J32'],
+  '咽炎': ['J02', 'J31'],
+  '扁桃体炎': ['J03', 'J35'],
+  '喉炎': ['J04', 'J37'],
+  '不孕不育': ['N46', 'N97'],
+  '不育': ['N46'],
+  '不孕': ['N97'],
+  '前列腺炎': ['N41'],
+  '前列腺增生': ['N40'],
+  '包皮过长': ['N47.1'],
+  '包茎': ['N47.0'],
+  '月经不调': ['N91', 'N92', 'N93', 'N94'],
+  '痛经': ['N94.4', 'N94.5'],
+  '闭经': ['N91.0', 'N91.1'],
+  '更年期': ['N95'],
+  '绝经': ['N95'],
+  '子宫肌瘤': ['D25'],
+  '卵巢囊肿': ['N83.0'],
+  '子宫内膜异位': ['N80'],
+  '多囊卵巢': ['E28.2'],
+  '乳腺增生': ['N60'],
+  '乳腺炎': ['N61'],
+  '宫颈癌': ['C53'],
+  '乳腺癌': ['C50'],
+  '前列腺癌': ['C61'],
+  '肺癌': ['C34'],
+  '胃癌': ['C16'],
+  '肠癌': ['C18', 'C20', 'C19'],
+  '肝癌': ['C22'],
+  '淋巴瘤': ['C81', 'C82', 'C83', 'C84', 'C85'],
+  'HPV': ['B97.7'],
+  '人乳头瘤病毒': ['B97.7'],
+  '新冠': ['U07.1', 'U09.9'],
+  '新型冠状病毒': ['U07.1'],
+  'COVID': ['U07.1'],
+  '流感': ['J09', 'J10', 'J11'],
+  '流行性感冒': ['J10', 'J11'],
+  '普通感冒': ['J00'],
+  '感冒': ['J00', 'J06'],
+  '发烧': ['R50.9'],
+  '发热': ['R50.9'],
+  '咳嗽': ['R05'],
+  '咳痰': ['R09.3'],
+  '胸痛': ['R07.9'],
+  '呼吸困难': ['R06.0'],
+  '胸闷': ['R07.4'],
+  '恶心': ['R11'],
+  '呕吐': ['R11'],
+  '腹痛': ['R10'],
+  '腹胀': ['R14.0'],
+  '消化不良': ['K30'],
+  '食欲不振': ['R63.0'],
+  '体重下降': ['R63.4'],
+  '乏力': ['R53.1'],
+  '疲劳': ['R53.1'],
+  '眩晕': ['R42'],
+  '头晕': ['R42'],
+  '晕厥': ['R55'],
+  '抽搐': ['R56'],
+  '麻木': ['R20'],
+  '皮肤瘙痒': ['L29'],
+  '关节痛': ['M25.5'],
+  '肌肉痛': ['M79.1'],
+  '腰痛': ['M54.5'],
+  '水肿': ['R60'],
+  '浮肿': ['R60'],
+  '黄疸': ['R17'],
+  '贫血貌': ['D50-D64'],
+  '淋巴结肿大': ['R59', 'I88', 'L04'],
+  '甲状腺结节': ['E04.1', 'E04.2'],
+  '结节性甲状腺肿': ['E04'],
+};
+
+// 根据别名扩展搜索关键词（将别名映射到对应编码的名称）
+function expandKeywordByAlias(keyword: string): string[] {
+  const lower = keyword.trim().toLowerCase();
+  if (!lower) return [];
+  const expanded: string[] = [];
+  for (const [alias, codes] of Object.entries(searchAliases)) {
+    if (alias.toLowerCase().includes(lower) || lower.includes(alias.toLowerCase())) {
+      expanded.push(...codes);
+    }
+  }
+  return expanded;
+}
+
 function transformIcd10(): IcdEntry[] {
   if (cachedIcd10) return cachedIcd10;
-  cachedIcd10 = (icd10Raw as [string, string][]).map(([code, name]) => ({
+  cachedIcd10 = mergeData(icd10Raw as [string, string][], icd10Extra).map(([code, name]) => ({
     code,
     name,
     version: 'ICD-10' as const,
@@ -32,7 +248,7 @@ function transformIcd10(): IcdEntry[] {
 
 function transformIcd11(): IcdEntry[] {
   if (cachedIcd11) return cachedIcd11;
-  cachedIcd11 = (icd11Raw as [string, string][]).map(([code, name]) => ({
+  cachedIcd11 = mergeData(icd11Raw as [string, string][], icd11Extra).map(([code, name]) => ({
     code,
     name,
     version: 'ICD-11' as const,
@@ -74,6 +290,16 @@ export function searchIcd(keyword: string, options: SearchOptions = {}): IcdEntr
     : version === 'ICD-11'
       ? transformIcd11()
       : getAllIcdEntries();
+
+  // 别名扩展匹配
+  const aliasCodes = expandKeywordByAlias(keyword);
+  const aliasMatched: IcdEntry[] = [];
+  if (aliasCodes.length > 0) {
+    for (const code of aliasCodes) {
+      const entry = entries.find((e: IcdEntry) => e.code.toLowerCase() === code.toLowerCase());
+      if (entry) aliasMatched.push(entry);
+    }
+  }
 
   const results: Array<{ entry: IcdEntry; score: number }> = [];
   const kwLower = kw;

@@ -5,6 +5,7 @@ import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import {
   adminListClinicRecords,
   adminDeleteClinicRecord,
+  adminBatchDeleteClinicRecords,
 } from '@client/src/api/clinic';
 import type { ClinicRecord } from '@shared/api.interface';
 import {
@@ -70,7 +71,12 @@ const AdminClinicRecordsPage: React.FC = () => {
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
+  // 批量删除相关状态：选中的病历 ID 集合、确认弹窗开关、删除中 loading
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
+  const [batchDeleting, setBatchDeleting] = useState(false);
 
+  // 加载病历列表：按患者姓名模糊匹配 + 科室精确筛选 + 分页
   const fetchRecords = useCallback(async () => {
     if (!isAdmin) return;
     setLoading(true);
@@ -115,6 +121,7 @@ const AdminClinicRecordsPage: React.FC = () => {
     navigate('/admin/login', { replace: true });
   };
 
+  // 搜索筛选：重置到第一页再刷新列表
   const handleSearch = () => {
     setPage(1);
     fetchRecords();
@@ -125,6 +132,13 @@ const AdminClinicRecordsPage: React.FC = () => {
     try {
       await adminDeleteClinicRecord(id);
       setDeleteConfirm(null);
+      // 同步从批量选中集合中移除已删除项
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      // 单条删除后若本页为空则回退一页
       if (records.length === 1 && page > 1) {
         setPage(page - 1);
       } else {
@@ -143,7 +157,58 @@ const AdminClinicRecordsPage: React.FC = () => {
     }
   };
 
+  // 单条勾选/取消：用 Set 管理选中 ID，保证去重
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  // 全选/取消全选：切换当前页所有记录的选中状态
+  const toggleSelectAll = () => {
+    if (selectedIds.size === records.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(records.map((r: ClinicRecord) => r.id)));
+    }
+  };
+
+  // 批量删除：将选中的 ID 列表提交后端；删除后若当前页无数据则回退一页
+  const handleBatchDelete = async () => {
+    if (selectedIds.size === 0) return;
+    setBatchDeleting(true);
+    try {
+      await adminBatchDeleteClinicRecords(Array.from(selectedIds));
+      setBatchDeleteOpen(false);
+      setSelectedIds(new Set());
+      // 边界处理：本页删完后自动跳到上一页，避免空页
+      const remaining = records.length - selectedIds.size;
+      if (remaining <= 0 && page > 1) {
+        setPage(page - 1);
+      } else {
+        fetchRecords();
+      }
+    } catch (err: unknown) {
+      logger.error('批量删除病历失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      setError(
+        axiosErr.response?.data?.error?.message || '批量删除失败，请稍后重试',
+      );
+    } finally {
+      setBatchDeleting(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const allSelected = records.length > 0 && selectedIds.size === records.length;
 
   if (!isAdmin) return null;
 
@@ -298,15 +363,24 @@ const AdminClinicRecordsPage: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-[14px]">
                   <thead>
-                    <tr
-                      style={{
-                        backgroundColor: '#f7fafc',
-                        borderBottom: '1px solid #e2e8f0',
-                      }}
-                    >
-                      <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">
-                        登记号
-                      </th>
+                      <tr
+                        style={{
+                          backgroundColor: '#f7fafc',
+                          borderBottom: '1px solid #e2e8f0',
+                        }}
+                      >
+                        <th className="px-3 py-3 text-center font-medium text-gray-600 whitespace-nowrap w-10">
+                          <input
+                            type="checkbox"
+                            checked={allSelected}
+                            onChange={toggleSelectAll}
+                            className="w-4 h-4 accent-[#3182ce] rounded cursor-pointer"
+                            aria-label="全选"
+                          />
+                        </th>
+                        <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">
+                          登记号
+                        </th>
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">
                         患者姓名
                       </th>
@@ -332,13 +406,22 @@ const AdminClinicRecordsPage: React.FC = () => {
                   </thead>
                   <tbody>
                     {records.map((record: ClinicRecord) => (
-                      <tr
-                        key={record.id}
-                        className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
-                      >
-                        <td className="px-4 py-3 text-gray-800 font-medium">
-                          {record.recordNo}
-                        </td>
+                       <tr
+                         key={record.id}
+                         className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
+                       >
+                         <td className="px-3 py-3 text-center">
+                           <input
+                             type="checkbox"
+                             checked={selectedIds.has(record.id)}
+                             onChange={() => toggleSelect(record.id)}
+                             className="w-4 h-4 accent-[#3182ce] rounded cursor-pointer"
+                             aria-label={`选择病历 ${record.recordNo}`}
+                           />
+                         </td>
+                         <td className="px-4 py-3 text-gray-800 font-medium">
+                           {record.recordNo}
+                         </td>
                         <td className="px-4 py-3 text-gray-700">
                           {record.patientName}
                         </td>
@@ -394,12 +477,38 @@ const AdminClinicRecordsPage: React.FC = () => {
                 </table>
               </div>
 
-              {/* 分页 */}
-              <div className="flex items-center justify-between px-4 py-4 border-t border-gray-100">
-                <div className="text-[13px] text-gray-500">
-                  第 {page} / {totalPages} 页，共 {total} 条
-                </div>
-                <div className="flex items-center gap-2">
+               {/* 底部操作栏：左侧批量删除 / 全选，右侧分页 */}
+               <div className="flex items-center justify-between px-4 py-4 border-t border-gray-100">
+                 <div className="flex items-center gap-4">
+                   <label className="flex items-center gap-2 cursor-pointer text-[13px] text-gray-600">
+                     <input
+                       type="checkbox"
+                       checked={allSelected}
+                       onChange={toggleSelectAll}
+                       className="w-4 h-4 accent-[#3182ce] rounded"
+                     />
+                     <span>
+                       全选
+                       {selectedIds.size > 0 && (
+                         <span className="text-[#3182ce] ml-1">
+                           （已选 {selectedIds.size} 条）
+                         </span>
+                       )}
+                     </span>
+                   </label>
+                   <button
+                     onClick={() => selectedIds.size > 0 && setBatchDeleteOpen(true)}
+                     disabled={selectedIds.size === 0}
+                     className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] text-white rounded-md transition-all disabled:bg-gray-300 disabled:cursor-not-allowed"
+                     style={{
+                       backgroundColor: selectedIds.size > 0 ? '#c53030' : '#cbd5e0',
+                     }}
+                   >
+                     <Trash2 className="w-3.5 h-3.5" />
+                     批量删除
+                   </button>
+                 </div>
+                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => setPage(Math.max(1, page - 1))}
                     disabled={page <= 1 || loading}
@@ -489,8 +598,72 @@ const AdminClinicRecordsPage: React.FC = () => {
           </div>
         </div>
       )}
-    </div>
-  );
-};
+       {/* 批量删除确认弹窗 */}
+       {batchDeleteOpen && (
+         <div
+           className="fixed inset-0 flex items-center justify-center z-50"
+           style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+           onClick={() => !batchDeleting && setBatchDeleteOpen(false)}
+         >
+           <div
+             className="bg-white rounded-lg p-6 mx-4 w-full"
+             style={{
+               maxWidth: '420px',
+               boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+             }}
+             onClick={(e) => e.stopPropagation()}
+           >
+             <div className="flex items-start gap-3 mb-5">
+               <div
+                 className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+                 style={{ backgroundColor: '#fef2f2' }}
+               >
+                 <AlertTriangle
+                   className="w-5 h-5"
+                   style={{ color: '#c53030' }}
+                 />
+               </div>
+               <div>
+                 <h3 className="text-lg font-bold text-gray-800 mb-1">
+                   确认批量删除
+                 </h3>
+                 <p className="text-[14px] text-gray-600">
+                   您将删除选中的 {selectedIds.size} 条病历记录，此操作不可撤销，确定继续吗？
+                 </p>
+               </div>
+             </div>
+             <div className="flex items-center justify-end gap-3">
+               <button
+                 onClick={() => setBatchDeleteOpen(false)}
+                 disabled={batchDeleting}
+                 className="px-4 py-2 text-[14px] text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-all"
+               >
+                 取消
+               </button>
+               <button
+                 onClick={handleBatchDelete}
+                 disabled={batchDeleting}
+                 className="flex items-center gap-2 px-4 py-2 text-[14px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
+                 style={{ backgroundColor: '#c53030' }}
+               >
+                 {batchDeleting ? (
+                   <>
+                     <Loader2 className="w-4 h-4 animate-spin" />
+                     删除中...
+                   </>
+                 ) : (
+                   <>
+                     <Trash2 className="w-4 h-4" />
+                     确认删除
+                   </>
+                 )}
+               </button>
+             </div>
+           </div>
+         </div>
+       )}
+     </div>
+   );
+ };
 
 export default AdminClinicRecordsPage;

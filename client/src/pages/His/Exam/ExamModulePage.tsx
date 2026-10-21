@@ -8,6 +8,7 @@ import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Badge } from '@client/src/components/ui/badge';
 import { Card } from '@client/src/components/ui/card';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import {
   Table,
   TableHeader,
@@ -502,13 +503,14 @@ export default function ExamModulePage({ requestType, departmentName }: ExamModu
             </div>
             <div className="space-y-1">
               <label className="text-sm font-medium text-slate-700">临床诊断</label>
-              <Textarea
+              <IcdSearchInput
                 value={createForm.clinicalIndication}
-                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
-                  setCreateForm((prev) => ({ ...prev, clinicalIndication: e.target.value }))
+                onChange={(val) =>
+                  setCreateForm((prev) => ({ ...prev, clinicalIndication: val }))
                 }
-                placeholder="请输入临床诊断或检查指征"
+                placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
                 rows={2}
+                icdVersion="all"
               />
             </div>
             <div className="space-y-1">

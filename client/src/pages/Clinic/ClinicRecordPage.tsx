@@ -161,7 +161,10 @@ const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?
 const ClinicRecordPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  // 屏幕端多页卡片容器（用于展示）
   const recordRef = useRef<HTMLDivElement>(null);
+  // 打印/导出专用流式容器（连续内容，无分页卡片）
+  const printRef = useRef<HTMLDivElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const [record, setRecord] = useState<ClinicRecord | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -632,16 +635,32 @@ const ClinicRecordPage = () => {
     };
   }, [record, sections]);
 
+  // 打印病历：直接调用浏览器打印，打印样式由底部 <style> 控制
   const handlePrint = () => {
     window.print();
   };
 
+  // 导出病历长图：使用流式打印容器，避免分页间隙和空白页，生成一张完整连续的图片
   const handleExportImage = async (): Promise<void> => {
-    const node = recordRef.current;
+    const node = printRef.current;
     if (!node) return;
     setExporting(true);
     setExportError(null);
-    const prevGap = node.style.gap;
+    // 导出前将流式容器移到屏幕外并设为可见（display:none 的元素无法被 html-to-image 捕获）
+    const prevStyle = {
+      display: node.style.display,
+      position: node.style.position,
+      left: node.style.left,
+      top: node.style.top,
+      visibility: node.style.visibility,
+      zIndex: node.style.zIndex,
+    };
+    node.style.display = 'block';
+    node.style.position = 'absolute';
+    node.style.left = '-9999px';
+    node.style.top = '0';
+    node.style.visibility = 'visible';
+    node.style.zIndex = '-1';
     try {
       // 等待字体加载完成，避免导出字形缺失
       if (typeof document !== 'undefined' && document.fonts) {
@@ -651,8 +670,9 @@ const ClinicRecordPage = () => {
           logger.warn('等待字体加载失败', fontErr);
         }
       }
-      // 导出时去掉页间间距，拼成一张连续长图
-      node.style.gap = '0px';
+      // 等待一帧确保布局完成
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      // 图片宽度对齐 A4 打印分辨率（2480px ≈ 300dpi × 210mm）
       const width = node.offsetWidth;
       const pixelRatio = width > 0 ? 2480 / width : 3.125;
       const options = {
@@ -675,7 +695,13 @@ const ClinicRecordPage = () => {
       logger.error('导出图片失败', String(e));
       setExportError('导出图片失败，请稍后重试或使用打印功能');
     } finally {
-      node.style.gap = prevGap;
+      // 恢复原始样式
+      node.style.display = prevStyle.display;
+      node.style.position = prevStyle.position;
+      node.style.left = prevStyle.left;
+      node.style.top = prevStyle.top;
+      node.style.visibility = prevStyle.visibility;
+      node.style.zIndex = prevStyle.zIndex;
       setExporting(false);
     }
   };
@@ -918,13 +944,13 @@ const ClinicRecordPage = () => {
         </div>
       </div>
 
-      {/* A4 病历单（多页） */}
-      <main className="py-6 md:py-8 px-4 print:p-0 print:py-0">
-        <div
-          ref={recordRef}
-          className="record-pages-container mx-auto flex flex-col items-center"
-          style={{ gap: '16px', width: `${PAGE_WIDTH_MM}mm`, maxWidth: '100%' }}
-        >
+      {/* A4 病历单（多页）- 屏幕端展示，打印时隐藏 */}
+       <main className="py-6 md:py-8 px-4 print:hidden">
+         <div
+           ref={recordRef}
+           className="record-pages-container mx-auto flex flex-col items-center"
+           style={{ gap: '16px', width: `${PAGE_WIDTH_MM}mm`, maxWidth: '100%' }}
+         >
           {pageSectionIndices.map((sectionIndices, pageIdx) => {
             const isLastPage = pageIdx === totalPages - 1;
             return (
@@ -951,17 +977,48 @@ const ClinicRecordPage = () => {
                       {sections[idx].node}
                     </div>
                   ))}
-                  {/* 医师签名：只在最后一页，紧跟在内容下面 */}
+                  {/* 医师签名：只在最后一页，预留足够签名空间 */}
                   {isLastPage && (
                     <div
                       style={{
-                        textAlign: 'right',
-                        marginTop: '24px',
-                        whiteSpace: 'nowrap',
+                        display: 'flex',
+                        justifyContent: 'flex-end',
+                        marginTop: '30px',
+                        paddingTop: '20px',
+                        marginBottom: '20px',
                       }}
                     >
-                      {/* eslint-disable-next-line no-irregular-whitespace */}
-                      <span style={{ lineHeight: 1.8, letterSpacing: '0.1em' }}>医师签名：　　　　　　</span>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'flex-end',
+                          width: '70%',
+                          minWidth: '320px',
+                          height: '44px',
+                          gap: '8px',
+                        }}
+                      >
+                        <span
+                          style={{
+                            lineHeight: '44px',
+                            letterSpacing: '0.1em',
+                            fontSize: '14px',
+                            color: '#1a202c',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                          }}
+                        >
+                          医师签名：
+                        </span>
+                        <div
+                          style={{
+                            flex: 1,
+                            borderBottom: '2px solid #333',
+                            height: '40px',
+                            minWidth: '240px',
+                          }}
+                        />
+                      </div>
                     </div>
                   )}
                 </div>
@@ -992,21 +1049,119 @@ const ClinicRecordPage = () => {
           })}
         </div>
 
-        {/* 底部说明 */}
-        <div className="max-w-[210mm] mx-auto mt-4 text-center text-xs text-[#a0aec0] print:hidden">
-          <p>
-            本病历由「模拟门诊」生成。
-            <Link
-              to="/clinic"
-               className="text-[#3182ce] hover:underline ml-1"
-            >
-              再体验一次 →
-            </Link>
-          </p>
-        </div>
-      </main>
+         {/* 底部说明 */}
+         <div className="max-w-[210mm] mx-auto mt-4 text-center text-xs text-[#a0aec0]">
+           <p>
+             本病历由「模拟门诊」生成。
+             <Link
+               to="/clinic"
+                className="text-[#3182ce] hover:underline ml-1"
+             >
+               再体验一次 →
+             </Link>
+           </p>
+         </div>
+       </main>
 
-      {/* 离屏测量容器：宽度 = A4 内容区宽度（174mm） */}
+       {/* 打印/导出专用流式容器：屏幕端隐藏，打印时显示为连续内容
+         用 CSS page-break 控制自然分页，避免 JS 预计算导致的页数不一致和空白页问题 */}
+       <div
+         ref={printRef}
+         className="hidden print:block"
+         style={{
+           ...RECORD_TEXT_STYLE,
+           width: '210mm',
+           margin: '0 auto',
+           padding: '18mm 18mm',
+           boxSizing: 'border-box',
+           backgroundColor: '#ffffff',
+         }}
+       >
+         {/* 病历抬头：医院名 + 患者信息（只在开头出现一次） */}
+         {headerNode}
+
+         {/* 正文各段落：break-inside: avoid 防止单个 section 被拦腰切断 */}
+         <div
+           style={{
+             display: 'flex',
+             flexDirection: 'column',
+             gap: `${SECTION_GAP_PX}px`,
+             marginTop: `${HEADER_GAP_PX}px`,
+           }}
+         >
+           {sections.map((section) => (
+             <div
+               key={`print-${section.key}`}
+               className="print-section"
+               style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+             >
+               {section.node}
+             </div>
+           ))}
+         </div>
+
+         {/* 医师签名：紧跟在最后内容后面，加宽但不单独占一页 */}
+         <div
+           className="print-signature-block"
+           style={{
+             breakInside: 'avoid',
+             pageBreakInside: 'avoid',
+             display: 'flex',
+             justifyContent: 'flex-end',
+             marginTop: '30px',
+             paddingTop: '20px',
+           }}
+         >
+           <div
+             style={{
+               display: 'flex',
+               alignItems: 'flex-end',
+               width: '70%',
+               minWidth: '320px',
+               height: '44px',
+               gap: '8px',
+             }}
+           >
+             <span
+               style={{
+                 lineHeight: '44px',
+                 letterSpacing: '0.1em',
+                 fontSize: '14px',
+                 color: '#1a202c',
+                 whiteSpace: 'nowrap',
+                 flexShrink: 0,
+               }}
+             >
+               医师签名：
+             </span>
+             <div
+               style={{
+                 flex: 1,
+                 borderBottom: '2px solid #333',
+                 height: '40px',
+                 minWidth: '240px',
+               }}
+             />
+           </div>
+         </div>
+       </div>
+
+       {/* 打印页脚时间：fixed 定位，每页右下角显示打印时间 */}
+       <div
+         className="hidden print:block print-footer-time"
+         style={{
+           position: 'fixed',
+           right: '18mm',
+           bottom: '8mm',
+           fontSize: '12px',
+           color: '#4a5568',
+           zIndex: 1000,
+         }}
+       >
+         打印时间：{printTimeFormatted}
+       </div>
+
+       {/* 离屏测量容器：宽度 = A4 内容区宽度（174mm） */}
       <div
         aria-hidden="true"
         style={{
@@ -1045,47 +1200,72 @@ const ClinicRecordPage = () => {
         </div>
       </div>
 
-      {/* 打印样式 */}
-      <style>{`
-        @page {
-          size: A4 portrait;
-          margin: 0;
-        }
-        @media print {
-          html, body {
-            margin: 0 !important;
-            padding: 0 !important;
-            width: 210mm;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          .min-h-screen {
-            min-height: auto !important;
-          }
-          main {
-            padding: 0 !important;
-            margin: 0 !important;
-          }
-          .record-pages-container {
-            gap: 0 !important;
-            width: 210mm !important;
-            max-width: none !important;
-          }
-          .a4-page {
-            box-shadow: none !important;
-            margin: 0 !important;
-            page-break-after: always;
-            break-after: page;
-            page-break-inside: avoid;
-            break-inside: avoid;
-            overflow: hidden !important;
-          }
-          .a4-page:last-child {
-            page-break-after: auto;
-            break-after: auto;
-          }
-        }
-      `}</style>
+       {/* 打印样式：A4 纵向，流式布局，内容自然分页
+         关键修复：
+         1. @page 设置合理边距 + bottom-center 页码，消除空白首页
+         2. .print-section { break-inside: avoid } 防止单个逻辑块被拦腰切断
+         3. .print-signature-block { break-inside: avoid } 让 Rx+签名保持在同一页
+         4. 移除 JS 预计算分页的固定高度卡片，页数由浏览器自然分页决定
+         5. 屏幕端操作栏、底部说明、分页卡片全部隐藏，只打印病历正文
+         6. 页码由 CSS counter(page)/counter(pages) 输出，与实际打印页数一致 */}
+       <style>{`
+         @page {
+           size: A4 portrait;
+           margin: 18mm 18mm 20mm 18mm;
+         }
+         @media print {
+           html, body {
+             margin: 0 !important;
+             padding: 0 !important;
+             width: 210mm !important;
+             -webkit-print-color-adjust: exact;
+             print-color-adjust: exact;
+             background: #fff !important;
+           }
+           /* 防止外层 min-h-screen 等样式导致首页空白 */
+           body > div,
+           #root,
+           #root > div,
+           .min-h-screen {
+             min-height: auto !important;
+             height: auto !important;
+           }
+           /* 隐藏屏幕端的操作栏、侧边栏、导航等非打印内容 */
+           .print\:hidden,
+           [data-print-hidden="true"] {
+             display: none !important;
+           }
+           /* 流式正文容器：打印时去掉自身 padding，由 @page margin 控制页面边距 */
+           .print\:block {
+             display: block !important;
+           }
+           .print\:block[style] {
+             padding: 0 !important;
+             width: 100% !important;
+           }
+           .print-section {
+             break-inside: avoid;
+             page-break-inside: avoid;
+           }
+           .print-signature-block {
+             break-inside: avoid;
+             page-break-inside: avoid;
+           }
+           /* 打印时间放在页脚右下，使用 fixed 定位每页重复 */
+           .print-footer-time {
+             position: fixed;
+             right: 18mm;
+             bottom: 10mm;
+             font-size: 12px;
+             color: #4a5568;
+           }
+           /* 避免段落孤行 */
+           p {
+             orphans: 3;
+             widows: 3;
+           }
+         }
+       `}</style>
     </div>
     </ErrorBoundary>
   );

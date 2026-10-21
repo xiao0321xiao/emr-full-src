@@ -47,10 +47,12 @@ import type {
    TaskResultItem,
    TaskParticipantAssessmentsResponse,
    TaskParticipantListResponse,
-   ClinicRecordListResponse,
-   ClinicRecord,
-   UpdateClinicRecordRequest,
- } from '@shared/api.interface';
+  ClinicRecordListResponse,
+  ClinicRecord,
+  UpdateClinicRecordRequest,
+  BatchDeleteClinicRecordsRequest,
+  BatchDeleteClinicRecordsResponse,
+} from '@shared/api.interface';
 
 class LoginDto {
   @IsString()
@@ -399,6 +401,15 @@ export class AdminController {
   ): Promise<void> {
     await this.validateToken(req);
     await this.clinicService.deleteByAdmin(id);
+  }
+
+  @Post('clinic/records/batch-delete')
+  async batchDeleteClinicRecords(
+    @Req() req: Request,
+    @Body() dto: BatchDeleteClinicRecordsRequest,
+  ): Promise<BatchDeleteClinicRecordsResponse> {
+    await this.validateToken(req);
+    return this.clinicService.batchDeleteByAdmin(dto.ids);
   }
 
   private async validateToken(req: Request): Promise<void> {

@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, ilike, count } from 'drizzle-orm';
+import { eq, desc, and, ilike, count, inArray } from 'drizzle-orm';
 import { clinicRecords } from '@server/database/schema';
 import type {
   CreateClinicRecordRequest,
@@ -8,6 +8,7 @@ import type {
   ClinicRecord,
   ClinicRecordListParams,
   ClinicRecordListResponse,
+  BatchDeleteClinicRecordsResponse,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -16,6 +17,8 @@ export class ClinicService {
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
 
+  // 创建门诊病历：写入患者基本信息、主诉现病史、诊断、处方等全部字段
+  // 复杂对象（physicalExam / diagnoses / prescriptions / treatmentPlan）以 JSON 形式存储
   async create(
     userId: string,
     dto: CreateClinicRecordRequest,
@@ -51,6 +54,7 @@ export class ClinicService {
     return { id: result.id };
   }
 
+  // 按 ID 获取单条病历详情；不存在时抛出 404
   async getById(id: string): Promise<ClinicRecord> {
     const rows = await this.db
       .select()
@@ -61,14 +65,18 @@ export class ClinicService {
     return this.mapRow(rows[0]);
   }
 
+  // 按用户查询其名下病历列表（分页）
+  // 过滤条件：患者姓名模糊匹配 + 科室精确匹配；按创建时间倒序
   async listByUser(
     userId: string,
     params: ClinicRecordListParams,
   ): Promise<ClinicRecordListResponse> {
+    // 分页参数安全校验：page 最小 1，pageSize 1~50
     const page = Math.max(1, Number(params.page) || 1);
     const pageSize = Math.min(50, Math.max(1, Number(params.pageSize) || 10));
     const offset = (page - 1) * pageSize;
 
+    // 必须按 userId 过滤，确保用户只能看到自己创建的病历
     const whereConditions = [eq(clinicRecords.userId, userId)];
     if (params.patientName) {
       whereConditions.push(ilike(clinicRecords.patientName, `%${params.patientName}%`));
@@ -98,6 +106,8 @@ export class ClinicService {
     };
   }
 
+  // 增量更新病历：仅更新 DTO 中显式提供的字段
+  // 双重校验：id + userId 共同作为条件，防止越权修改他人病历
   async update(
     id: string,
     userId: string,
@@ -151,6 +161,7 @@ export class ClinicService {
     if (updated.length === 0) throw new NotFoundException('病历不存在');
   }
 
+  // 删除单条病历：按 id + userId 双重校验，越权时返回 404
   async delete(id: string, userId: string): Promise<void> {
     const deleted = await this.db
       .delete(clinicRecords)
@@ -159,6 +170,20 @@ export class ClinicService {
     if (deleted.length === 0) throw new NotFoundException('病历不存在');
   }
 
+  // 批量删除病历：一次删除多条，返回实际删除数量
+  // 同样按 userId 限制，只删除当前用户名下的记录
+  async batchDelete(ids: string[], userId: string): Promise<BatchDeleteClinicRecordsResponse> {
+    if (!ids || ids.length === 0) {
+      return { deletedCount: 0 };
+    }
+    const deleted = await this.db
+      .delete(clinicRecords)
+      .where(and(inArray(clinicRecords.id, ids), eq(clinicRecords.userId, userId)))
+      .returning({ id: clinicRecords.id });
+    return { deletedCount: deleted.length };
+  }
+
+  // 管理员查询全部病历（无 userId 限制），用于后台管理
   async listAllForAdmin(
     params: ClinicRecordListParams,
   ): Promise<ClinicRecordListResponse> {
@@ -257,6 +282,20 @@ export class ClinicService {
     if (deleted.length === 0) throw new NotFoundException('病历不存在');
   }
 
+  async batchDeleteByAdmin(ids: string[]): Promise<BatchDeleteClinicRecordsResponse> {
+    if (!ids || ids.length === 0) {
+      return { deletedCount: 0 };
+    }
+    const deleted = await this.db
+      .delete(clinicRecords)
+      .where(inArray(clinicRecords.id, ids))
+      .returning({ id: clinicRecords.id });
+    return { deletedCount: deleted.length };
+  }
+
+  // 数据库行 → 业务对象映射
+  // 处理 JSON 字段（physicalExam / diagnoses / prescriptions / treatmentPlan）的反序列化
+  // 以及 departments 从逗号分隔字符串转为数组
   private mapRow(row: typeof clinicRecords.$inferSelect): ClinicRecord {
     return {
       id: row.id,

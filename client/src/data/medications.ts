@@ -39,6 +39,13 @@ export interface PharmacokineticsInfo {
   bioavailability?: string;
 }
 
+export interface MedicationSpecification {
+  spec: string;          // 单剂规格，如 "5mg/片"
+  package: string;       // 包装规格，如 "20片/盒"
+  manufacturer: string;  // 生产厂家
+  price: number;         // 参考价格（元，近似整数）
+}
+
 export interface MedicationInfo {
   key: string;
   genericName: string;
@@ -66,8 +73,12 @@ export interface MedicationInfo {
   ingredient?: string;
   // 性状
   appearance?: string;
-  // 常见规格
+  // 常见规格（简要字符串列表）
   specifications?: string[];
+  // 详细规格信息（含包装、厂家、价格）
+  specificationDetails?: MedicationSpecification[];
+  // 剂型
+  dosageForms?: string[];
   // 用法用量（分人群详细写）
   dosageAdult?: string;
   dosageElderly?: string;
@@ -283,6 +294,15 @@ export const medications: Record<string, MedicationInfo> = {
       children: '儿童慎用，需严格评估获益风险，剂量按体重计算。',
     },
     mechanism: '主要通过阻断中枢多巴胺 D2 受体发挥抗精神病作用，同时阻断 α 肾上腺素受体、M 胆碱受体和组胺 H1 受体。',
+    manufacturers: ['上海上药信谊药厂', '江苏恩华药业', '湖南洞庭药业'],
+    dosageForms: ['片剂', '注射剂'],
+    specificationDetails: [
+      { spec: '25mg/片', package: '100片/瓶', manufacturer: '上海上药信谊药厂', price: 15 },
+      { spec: '50mg/片', package: '100片/瓶', manufacturer: '上海上药信谊药厂', price: 25 },
+      { spec: '25mg/片', package: '100片/瓶', manufacturer: '江苏恩华药业', price: 12 },
+      { spec: '25mg/支', package: '10支/盒', manufacturer: '上海上药信谊药厂', price: 18 },
+      { spec: '50mg/支', package: '10支/盒', manufacturer: '江苏恩华药业', price: 22 },
+    ],
   },
   'haloperidol': {
     key: 'haloperidol',
@@ -334,6 +354,15 @@ export const medications: Record<string, MedicationInfo> = {
       children: '儿童可用于抽动障碍和严重行为问题，但需严格掌握适应证，剂量按体重计算。',
     },
     mechanism: '为强效丁酰苯类抗精神病药，主要通过阻断中枢多巴胺 D2 受体发挥抗精神病作用，锥体外系反应明显。',
+    manufacturers: ['上海上药中西制药', '宁波大红鹰药业', '江苏恩华药业'],
+    dosageForms: ['片剂', '注射剂'],
+    specificationDetails: [
+      { spec: '2mg/片', package: '100片/瓶', manufacturer: '上海上药中西制药', price: 18 },
+      { spec: '4mg/片', package: '100片/瓶', manufacturer: '上海上药中西制药', price: 32 },
+      { spec: '2mg/片', package: '30片/盒', manufacturer: '宁波大红鹰药业', price: 15 },
+      { spec: '5mg/支', package: '10支/盒', manufacturer: '上海上药中西制药', price: 25 },
+      { spec: '5mg/支', package: '5支/盒', manufacturer: '江苏恩华药业', price: 18 },
+    ],
   },
   'perphenazine': {
     key: 'perphenazine',
@@ -384,6 +413,14 @@ export const medications: Record<string, MedicationInfo> = {
       children: '儿童慎用，需评估获益风险。',
     },
     mechanism: '哌嗪类吩噻嗪衍生物，通过阻断多巴胺 D2 受体发挥抗精神病作用，镇静作用较弱但锥体外系反应较明显。',
+    manufacturers: ['上海上药信谊药厂', '江苏恩华药业', '湖南洞庭药业'],
+    dosageForms: ['片剂'],
+    specificationDetails: [
+      { spec: '2mg/片', package: '100片/瓶', manufacturer: '上海上药信谊药厂', price: 16 },
+      { spec: '4mg/片', package: '100片/瓶', manufacturer: '上海上药信谊药厂', price: 28 },
+      { spec: '2mg/片', package: '100片/瓶', manufacturer: '江苏恩华药业', price: 12 },
+      { spec: '4mg/片', package: '100片/瓶', manufacturer: '湖南洞庭药业', price: 22 },
+    ],
   },
   'sulpiride': {
     key: 'sulpiride',
@@ -434,6 +471,14 @@ export const medications: Record<string, MedicationInfo> = {
       children: '儿童慎用。',
     },
     mechanism: '苯甲酰胺类抗精神病药，选择性阻断中脑边缘系统多巴胺 D2 受体，对前额叶和纹状体影响相对较小。',
+    manufacturers: ['江苏恩华药业', '上海上药信谊药厂', '湖南洞庭药业'],
+    dosageForms: ['片剂', '注射剂'],
+    specificationDetails: [
+      { spec: '100mg/片', package: '100片/瓶', manufacturer: '江苏恩华药业', price: 18 },
+      { spec: '200mg/片', package: '60片/瓶', manufacturer: '江苏恩华药业', price: 28 },
+      { spec: '100mg/片', package: '100片/瓶', manufacturer: '上海上药信谊药厂', price: 20 },
+      { spec: '100mg/支', package: '10支/盒', manufacturer: '湖南洞庭药业', price: 25 },
+    ],
   },
 
   // ---- 第二代抗精神病药 ----
@@ -583,7 +628,18 @@ export const medications: Record<string, MedicationInfo> = {
     },
     storage: '遮光，密封保存。存放于儿童不能触及处。',
     shelfLife: '36个月',
-    manufacturers: ['西安杨森（维思通）', '常州四药（可同）', '齐鲁制药', '北京天衡'],
+    manufacturers: ['西安杨森制药（维思通）', '齐鲁制药（思利舒）', '常州四药制药（可同）', '北京天衡药物研究院（卓夫）'],
+    dosageForms: ['片剂', '口服溶液', '长效注射剂'],
+    specificationDetails: [
+      { spec: '1mg/片', package: '20片/盒', manufacturer: '西安杨森制药（维思通）', price: 65 },
+      { spec: '2mg/片', package: '20片/盒', manufacturer: '西安杨森制药（维思通）', price: 120 },
+      { spec: '3mg/片', package: '20片/盒', manufacturer: '西安杨森制药（维思通）', price: 168 },
+      { spec: '1mg/片', package: '30片/盒', manufacturer: '齐鲁制药（思利舒）', price: 28 },
+      { spec: '2mg/片', package: '20片/盒', manufacturer: '常州四药制药（可同）', price: 35 },
+      { spec: '1mg/片', package: '30片/盒', manufacturer: '北京天衡药物研究院（卓夫）', price: 25 },
+      { spec: '1mg/ml', package: '30ml/瓶', manufacturer: '西安杨森制药（维思通口服液）', price: 180 },
+      { spec: '25mg/支', package: '1支/盒', manufacturer: '西安杨森制药（恒德注射剂）', price: 680 },
+    ],
     boxImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk25g4k3say_ve_miaoda',
     activeIngredient:
       '本品主要成份为利培酮。化学名称：3-[2-[4-(6-氟-1,2-苯并异噁唑-3-基)-1-哌啶基]乙基]-6,7,8,9-四氢-2-甲基-4H-吡啶并[1,2-a]嘧啶-4-酮。分子式：C₂₃H₂₇FN₄O₂。分子量：410.49。',
@@ -779,7 +835,18 @@ export const medications: Record<string, MedicationInfo> = {
     },
     storage: '遮光，密封保存。存放于儿童不能触及处。',
     shelfLife: '36个月',
-    manufacturers: ['礼来制药（再普乐）', '江苏豪森（欧兰宁）', '常州华生制药', '北京京卫制药', '江苏云阳集团药业有限公司'],
+    manufacturers: ['礼来制药（再普乐）', '江苏豪森药业（欧兰宁）', '常州华生制药（悉敏）', '北京京卫制药', '江苏云阳药业'],
+    dosageForms: ['片剂', '口崩片', '长效注射剂'],
+    specificationDetails: [
+      { spec: '5mg/片', package: '28片/盒', manufacturer: '礼来制药（再普乐）', price: 390 },
+      { spec: '10mg/片', package: '7片/盒', manufacturer: '礼来制药（再普乐）', price: 220 },
+      { spec: '10mg/片', package: '28片/盒', manufacturer: '礼来制药（再普乐）', price: 780 },
+      { spec: '5mg/片', package: '14片/盒', manufacturer: '江苏豪森药业（欧兰宁）', price: 65 },
+      { spec: '10mg/片', package: '7片/盒', manufacturer: '江苏豪森药业（欧兰宁）', price: 75 },
+      { spec: '5mg/片', package: '28片/盒', manufacturer: '江苏豪森药业（欧兰宁）', price: 130 },
+      { spec: '5mg/片', package: '28片/盒', manufacturer: '常州华生制药（悉敏）', price: 58 },
+      { spec: '10mg/片', package: '20片/盒', manufacturer: '常州华生制药（悉敏）', price: 85 },
+    ],
     boxImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk25e2ug6au_ve_miaoda',
     activeIngredient:
       '本品主要成份为奥氮平。化学名称：2-甲基-4-(4-甲基-1-哌嗪基)-10H-噻吩并[2,3-b][1,5]苯并二氮杂䓬。分子式：C₁₇H₂₀N₄S。分子量：312.43。',
@@ -974,7 +1041,22 @@ export const medications: Record<string, MedicationInfo> = {
     },
     storage: '遮光，密封保存。存放于儿童不能触及处。',
     shelfLife: '36个月',
-    manufacturers: ['阿斯利康制药有限公司（思瑞康）', '苏州第壹制药有限公司（启维）', '合肥英太制药有限公司', '湖南洞庭药业股份有限公司', '广东东阳光药业股份有限公司', '苏州大学制药厂'],
+    manufacturers: ['阿斯利康制药（思瑞康）', '苏州第壹制药（启维）', '湖南洞庭药业（舒思）', '合肥英太制药', '广东东阳光药业'],
+    dosageForms: ['片剂', '缓释片'],
+    specificationDetails: [
+      { spec: '25mg/片', package: '20片/盒', manufacturer: '阿斯利康制药（思瑞康）', price: 95 },
+      { spec: '100mg/片', package: '20片/盒', manufacturer: '阿斯利康制药（思瑞康）', price: 165 },
+      { spec: '200mg/片', package: '20片/盒', manufacturer: '阿斯利康制药（思瑞康）', price: 268 },
+      { spec: '300mg/片', package: '20片/盒', manufacturer: '阿斯利康制药（思瑞康）', price: 350 },
+      { spec: '25mg/片', package: '30片/盒', manufacturer: '湖南洞庭药业（舒思）', price: 28 },
+      { spec: '100mg/片', package: '30片/盒', manufacturer: '湖南洞庭药业（舒思）', price: 55 },
+      { spec: '100mg/片', package: '30片/盒', manufacturer: '苏州第壹制药（启维）', price: 48 },
+      { spec: '200mg/片', package: '20片/盒', manufacturer: '苏州第壹制药（启维）', price: 52 },
+      { spec: '50mg/片', package: '20片/盒', manufacturer: '阿斯利康制药（思瑞康缓释片）', price: 135 },
+      { spec: '200mg/片', package: '10片/盒', manufacturer: '阿斯利康制药（思瑞康缓释片）', price: 210 },
+      { spec: '300mg/片', package: '10片/盒', manufacturer: '阿斯利康制药（思瑞康缓释片）', price: 280 },
+      { spec: '400mg/片', package: '10片/盒', manufacturer: '阿斯利康制药（思瑞康缓释片）', price: 340 },
+    ],
     boxImage: '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk25hz6qqfs_ve_miaoda',
     activeIngredient:
       '本品主要成份为富马酸喹硫平。化学名称：2-[2-(4-二苯并[b,f][1,4]硫氮杂䓬-11-基-1-哌嗪基)乙氧基]乙醇富马酸盐（2:1）。分子式：(C₂₁H₂₅N₃O₂S)₂·C₄H₄O₄。分子量：883.08。',
@@ -1072,6 +1154,16 @@ export const medications: Record<string, MedicationInfo> = {
       children: '儿童青少年安全性和有效性尚未确立。',
     },
     mechanism: '非典型抗精神病药，对 5-HT2A、5-HT2C、D2、D3 等受体均有高亲和力，同时抑制 5-HT 和去甲肾上腺素再摄取，体重增加风险较低。',
+    manufacturers: ['辉瑞制药（卓乐定）', '江苏恩华药业（思贝格）'],
+    dosageForms: ['胶囊剂', '注射剂'],
+    specificationDetails: [
+      { spec: '20mg/粒', package: '10粒/盒', manufacturer: '辉瑞制药（卓乐定）', price: 85 },
+      { spec: '40mg/粒', package: '10粒/盒', manufacturer: '辉瑞制药（卓乐定）', price: 150 },
+      { spec: '60mg/粒', package: '10粒/盒', manufacturer: '辉瑞制药（卓乐定）', price: 210 },
+      { spec: '20mg/粒', package: '20粒/盒', manufacturer: '江苏恩华药业（思贝格）', price: 45 },
+      { spec: '40mg/粒', package: '20粒/盒', manufacturer: '江苏恩华药业（思贝格）', price: 78 },
+      { spec: '20mg/支', package: '1支/盒', manufacturer: '辉瑞制药（卓乐定注射剂）', price: 195 },
+    ],
   },
   'aripiprazole': {
     key: 'aripiprazole',
@@ -1126,7 +1218,18 @@ export const medications: Record<string, MedicationInfo> = {
     activeIngredient:
       '本品主要成份为阿立哌唑。化学名称：7-[4-[4-(2,3-二氯苯基)-1-哌嗪基]丁氧基]-3,4-二氢喹啉-2(1H)-酮。分子式：C₂₃H₂₇Cl₂N₃O₂。分子量：448.39。',
     description: '本品为蓝色片。',
-    manufacturers: ['大冢制药（安律凡）', '成都康弘（博思清）', '浙江华海药业', '上海上药中西制药'],
+    manufacturers: ['大冢制药（安律凡）', '成都康弘药业（博思清）', '上海上药中西制药（奥派）', '浙江华海药业'],
+    dosageForms: ['片剂', '口崩片', '长效注射剂'],
+    specificationDetails: [
+      { spec: '5mg/片', package: '10片/盒', manufacturer: '大冢制药（安律凡）', price: 105 },
+      { spec: '10mg/片', package: '10片/盒', manufacturer: '大冢制药（安律凡）', price: 195 },
+      { spec: '15mg/片', package: '10片/盒', manufacturer: '大冢制药（安律凡）', price: 268 },
+      { spec: '5mg/片', package: '20片/盒', manufacturer: '成都康弘药业（博思清）', price: 55 },
+      { spec: '10mg/片', package: '10片/盒', manufacturer: '成都康弘药业（博思清）', price: 65 },
+      { spec: '10mg/片', package: '14片/盒', manufacturer: '上海上药中西制药（奥派）', price: 58 },
+      { spec: '5mg/片', package: '20片/盒', manufacturer: '浙江华海药业', price: 35 },
+      { spec: '10mg/片', package: '20片/盒', manufacturer: '浙江华海药业', price: 60 },
+    ],
     specList: ['5mg×10片/盒', '10mg×10片/盒', '15mg×10片/盒', '30mg×7片/盒'],
     adverseReactionsDetailed: {
       veryCommon: ['头痛', '焦虑', '失眠', '恶心'],
@@ -1219,6 +1322,16 @@ export const medications: Record<string, MedicationInfo> = {
       children: '儿童青少年安全性有限，需专科评估。',
     },
     mechanism: '利培酮的主要活性代谢产物 9-羟利培酮，作用机制与利培酮类似，为 5-HT2A 和多巴胺 D2 受体拮抗剂。',
+    manufacturers: ['西安杨森制药（芮达/善思达）'],
+    dosageForms: ['缓释片', '长效注射剂'],
+    specificationDetails: [
+      { spec: '3mg/片', package: '7片/盒', manufacturer: '西安杨森制药（芮达缓释片）', price: 168 },
+      { spec: '6mg/片', package: '7片/盒', manufacturer: '西安杨森制药（芮达缓释片）', price: 285 },
+      { spec: '9mg/片', package: '7片/盒', manufacturer: '西安杨森制药（芮达缓释片）', price: 390 },
+      { spec: '25mg/支', package: '1支/盒', manufacturer: '西安杨森制药（善思达注射剂）', price: 580 },
+      { spec: '100mg/支', package: '1支/盒', manufacturer: '西安杨森制药（善思达注射剂）', price: 1280 },
+      { spec: '150mg/支', package: '1支/盒', manufacturer: '西安杨森制药（善思达注射剂）', price: 1680 },
+    ],
   },
   'clozapine': {
     key: 'clozapine',
@@ -1277,7 +1390,16 @@ export const medications: Record<string, MedicationInfo> = {
     activeIngredient:
       '本品主要成份为氯氮平。化学名称：8-氯-11-(4-甲基-1-哌嗪基)-5H-二苯并[b,e][1,4]二氮杂䓬。分子式：C₁₈H₁₉ClN₄。分子量：326.83。',
     description: '本品为淡黄色片。',
-    manufacturers: ['湖南洞庭药业', '山东信立泰药业', '北京益民药业'],
+    manufacturers: ['湖南洞庭药业', '江苏恩华药业', '山东信立泰药业', '北京益民药业'],
+    dosageForms: ['片剂'],
+    specificationDetails: [
+      { spec: '25mg/片', package: '100片/瓶', manufacturer: '湖南洞庭药业', price: 18 },
+      { spec: '50mg/片', package: '100片/瓶', manufacturer: '湖南洞庭药业', price: 28 },
+      { spec: '100mg/片', package: '60片/瓶', manufacturer: '湖南洞庭药业', price: 45 },
+      { spec: '25mg/片', package: '100片/瓶', manufacturer: '江苏恩华药业', price: 16 },
+      { spec: '50mg/片', package: '100片/瓶', manufacturer: '江苏恩华药业', price: 25 },
+      { spec: '25mg/片', package: '100片/瓶', manufacturer: '山东信立泰药业', price: 15 },
+    ],
     specList: ['25mg×100片/瓶', '50mg×100片/瓶', '100mg×100片/瓶'],
     adverseReactionsDetailed: {
       veryCommon: ['镇静、嗜睡', '头晕', '流涎', '便秘', '心动过速', '体重增加', '口干', '多汗'],
@@ -1369,6 +1491,14 @@ export const medications: Record<string, MedicationInfo> = {
       children: '儿童青少年安全性尚未确立。',
     },
     mechanism: '苯并异噻唑类非典型抗精神病药，对 5-HT2A 和多巴胺 D2 受体有高亲和力，同时是 5-HT1A 部分激动剂，代谢副作用少。',
+    manufacturers: ['住友制药（罗舒达）'],
+    dosageForms: ['片剂'],
+    specificationDetails: [
+      { spec: '20mg/片', package: '10片/盒', manufacturer: '住友制药（罗舒达）', price: 198 },
+      { spec: '40mg/片', package: '10片/盒', manufacturer: '住友制药（罗舒达）', price: 350 },
+      { spec: '60mg/片', package: '10片/盒', manufacturer: '住友制药（罗舒达）', price: 480 },
+      { spec: '80mg/片', package: '10片/盒', manufacturer: '住友制药（罗舒达）', price: 590 },
+    ],
   },
   'blonanserin': {
     key: 'blonanserin',
@@ -1415,6 +1545,12 @@ export const medications: Record<string, MedicationInfo> = {
       children: '儿童安全性尚未确立。',
     },
     mechanism: '非典型抗精神病药，对 5-HT2A 和多巴胺 D2/D3 受体有强拮抗作用，对 α1 和 H1 受体作用相对较弱，代谢副作用较少。',
+    manufacturers: ['住友制药（洛珊）'],
+    dosageForms: ['片剂'],
+    specificationDetails: [
+      { spec: '4mg/片', package: '10片/盒', manufacturer: '住友制药（洛珊）', price: 165 },
+      { spec: '8mg/片', package: '10片/盒', manufacturer: '住友制药（洛珊）', price: 298 },
+    ],
   },
   'brexpiprazole': {
     key: 'brexpiprazole',
@@ -1460,6 +1596,13 @@ export const medications: Record<string, MedicationInfo> = {
       children: '儿童青少年安全性尚未确立。',
     },
     mechanism: '多巴胺 D2 和 5-HT1A 部分激动剂，同时拮抗 5-HT2A 受体，作用机制与阿立哌唑相似但更偏稳态。',
+    manufacturers: ['灵北制药（芮欣绪）'],
+    dosageForms: ['片剂'],
+    specificationDetails: [
+      { spec: '1mg/片', package: '28片/盒', manufacturer: '灵北制药（芮欣绪）', price: 450 },
+      { spec: '2mg/片', package: '28片/盒', manufacturer: '灵北制药（芮欣绪）', price: 780 },
+      { spec: '4mg/片', package: '28片/盒', manufacturer: '灵北制药（芮欣绪）', price: 1280 },
+    ],
   },
   'cariprazine': {
     key: 'cariprazine',
@@ -1506,6 +1649,13 @@ export const medications: Record<string, MedicationInfo> = {
       children: '儿童青少年安全性尚未确立。',
     },
     mechanism: '多巴胺 D3/D2 受体部分激动剂，优先作用于 D3 受体，同时对 5-HT1A 有部分激动作用，对 5-HT2A 有拮抗作用。',
+    manufacturers: ['美国艾伯维（进口）'],
+    dosageForms: ['胶囊剂'],
+    specificationDetails: [
+      { spec: '1.5mg/粒', package: '21粒/盒', manufacturer: '美国艾伯维（进口）', price: 680 },
+      { spec: '3mg/粒', package: '21粒/盒', manufacturer: '美国艾伯维（进口）', price: 1180 },
+      { spec: '4.5mg/粒', package: '21粒/盒', manufacturer: '美国艾伯维（进口）', price: 1580 },
+    ],
   },
 
   // ============ 第二章 抗抑郁药 ============

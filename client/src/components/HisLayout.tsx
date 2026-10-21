@@ -15,6 +15,7 @@ import {
   ChevronRight,
   Building2,
   Activity,
+  LayoutGrid,
 } from 'lucide-react';
 
 interface MenuItem {
@@ -181,7 +182,14 @@ export default function HisLayout() {
             </div>
           ))}
         </nav>
-        <div className="border-t border-slate-700 p-3">
+        <div className="border-t border-slate-700 p-3 space-y-2">
+          <NavLink
+            to="/hospital"
+            className="flex items-center text-sm text-slate-300 hover:text-white"
+          >
+            <LayoutGrid size={16} className="mr-2" />
+            返回医院导航
+          </NavLink>
           <NavLink
             to="/clinic"
             className="flex items-center text-sm text-slate-300 hover:text-white"

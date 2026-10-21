@@ -1,3 +1,15 @@
+// 通用药品数据文件
+// 用途：门诊处方录入时提供全科常用药品的通用名、剂型、规格、厂家等参考数据
+// 与精神科专用药品数据（medications.ts）配合，共同支撑"精神科 / 全科"两个 Tab 的药品搜索
+
+// 数据结构说明：
+// - key: 药品唯一标识，用于去重和索引
+// - name: 通用名（中文）
+// - category: 所属分类（如"感冒退烧"、"抗生素"、"消化系统"等）
+// - commonForms: 常见剂型列表，供快速选择
+// - specs: 规格列表，每项包含剂型、规格描述、生产厂家列表
+// - aliases: 别名/商品名，用于模糊搜索匹配
+// - isPsychiatric: 是否为精神类药品（本文件通用药品默认为 false）
 export interface GeneralMedication {
   key: string;
   name: string;
@@ -10,6 +22,7 @@ export interface GeneralMedication {
 
 export const GENERAL_MEDICATIONS: GeneralMedication[] = [
   // ===== 感冒退烧 / 解热镇痛 =====
+  // 示例数据：布洛芬——含多种剂型、多规格、多厂家别名
   {
     key: 'ibuprofen',
     name: '布洛芬',
@@ -112,6 +125,7 @@ export const GENERAL_MEDICATIONS: GeneralMedication[] = [
   },
 
   // ===== 抗生素 =====
+  // 示例数据：阿莫西林——β-内酰胺类广谱抗生素
   {
     key: 'amoxicillin',
     name: '阿莫西林',
@@ -3892,6 +3906,541 @@ export const GENERAL_MEDICATIONS: GeneralMedication[] = [
     aliases: ['喘息定', 'Isoprenaline', 'Isoproterenol'],
     isPsychiatric: false,
   },
+  // ===== 精神科药物 =====
+  // --- 抗精神病药（第二代为主）---
+  {
+    key: 'risperidone',
+    name: '利培酮',
+    category: '精神科',
+    commonForms: ['普通片', '口服液', '微球注射剂'],
+    specs: [
+      { form: '普通片', spec: '1mg*20片', manufacturers: ['维思通-西安杨森', '可同-吉林西点', '卓夫-齐鲁制药'] },
+      { form: '普通片', spec: '2mg*20片', manufacturers: ['维思通-西安杨森', '可同-吉林西点', '卓夫-齐鲁制药'] },
+      { form: '口服液', spec: '30ml:30mg', manufacturers: ['维思通-西安杨森'] },
+      { form: '微球注射剂', spec: '25mg/支', manufacturers: ['恒德-西安杨森'] },
+      { form: '微球注射剂', spec: '37.5mg/支', manufacturers: ['恒德-西安杨森'] },
+      { form: '微球注射剂', spec: '50mg/支', manufacturers: ['恒德-西安杨森'] },
+    ],
+    aliases: ['维思通', '可同', '卓夫', '恒德', 'Risperidone'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'olanzapine',
+    name: '奥氮平',
+    category: '精神科',
+    commonForms: ['普通片', '口崩片', '注射剂'],
+    specs: [
+      { form: '普通片', spec: '5mg*7片', manufacturers: ['再普乐-礼来', '欧兰宁-江苏豪森', '悉敏-常州华生'] },
+      { form: '普通片', spec: '10mg*7片', manufacturers: ['再普乐-礼来', '欧兰宁-江苏豪森', '悉敏-常州华生'] },
+      { form: '口崩片', spec: '5mg*7片', manufacturers: ['再普乐-礼来', '奥夫平-齐鲁制药'] },
+      { form: '口崩片', spec: '10mg*7片', manufacturers: ['再普乐-礼来', '奥夫平-齐鲁制药'] },
+      { form: '注射剂', spec: '10mg/支', manufacturers: ['再普乐-礼来'] },
+    ],
+    aliases: ['再普乐', '欧兰宁', '悉敏', '奥夫平', 'Olanzapine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'quetiapine',
+    name: '喹硫平',
+    category: '精神科',
+    commonForms: ['普通片', '缓释片'],
+    specs: [
+      { form: '普通片', spec: '25mg*20片', manufacturers: ['思瑞康-阿斯利康', '启维-湖南洞庭', '舒思-苏州第壹'] },
+      { form: '普通片', spec: '100mg*20片', manufacturers: ['思瑞康-阿斯利康', '启维-湖南洞庭', '舒思-苏州第壹'] },
+      { form: '普通片', spec: '200mg*20片', manufacturers: ['思瑞康-阿斯利康', '启维-湖南洞庭', '舒思-苏州第壹'] },
+      { form: '缓释片', spec: '200mg*7片', manufacturers: ['思瑞康XR-阿斯利康'] },
+      { form: '缓释片', spec: '300mg*7片', manufacturers: ['思瑞康XR-阿斯利康'] },
+      { form: '缓释片', spec: '400mg*7片', manufacturers: ['思瑞康XR-阿斯利康'] },
+    ],
+    aliases: ['思瑞康', '启维', '舒思', 'Quetiapine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'aripiprazole',
+    name: '阿立哌唑',
+    category: '精神科',
+    commonForms: ['普通片', '口崩片', '长效注射剂'],
+    specs: [
+      { form: '普通片', spec: '5mg*20片', manufacturers: ['安律凡-上海中西', '博思清-成都康弘', '奥派-上海中西'] },
+      { form: '普通片', spec: '10mg*20片', manufacturers: ['安律凡-上海中西', '博思清-成都康弘', '奥派-上海中西'] },
+      { form: '口崩片', spec: '10mg*7片', manufacturers: ['安律凡-上海中西'] },
+      { form: '长效注射剂', spec: '400mg/支', manufacturers: ['阿立哌唑长效针'] },
+    ],
+    aliases: ['安律凡', '博思清', '奥派', 'Aripiprazole'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'paliperidone',
+    name: '帕利哌酮',
+    category: '精神科',
+    commonForms: ['缓释片', '长效注射剂'],
+    specs: [
+      { form: '缓释片', spec: '3mg*7片', manufacturers: ['芮达-西安杨森'] },
+      { form: '缓释片', spec: '6mg*7片', manufacturers: ['芮达-西安杨森'] },
+      { form: '缓释片', spec: '9mg*7片', manufacturers: ['芮达-西安杨森'] },
+      { form: '长效注射剂', spec: '75mg/支', manufacturers: ['善思达-西安杨森'] },
+      { form: '长效注射剂', spec: '100mg/支', manufacturers: ['善思达-西安杨森'] },
+      { form: '长效注射剂', spec: '150mg/支', manufacturers: ['善思达-西安杨森'] },
+    ],
+    aliases: ['芮达', '善思达', 'Paliperidone'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'ziprasidone',
+    name: '齐拉西酮',
+    category: '精神科',
+    commonForms: ['胶囊', '注射剂'],
+    specs: [
+      { form: '胶囊', spec: '20mg*10粒', manufacturers: ['力复君安-重庆圣华曦', '卓乐定-辉瑞'] },
+      { form: '胶囊', spec: '40mg*10粒', manufacturers: ['力复君安-重庆圣华曦', '卓乐定-辉瑞'] },
+      { form: '注射剂', spec: '20mg/支', manufacturers: ['卓乐定-辉瑞'] },
+    ],
+    aliases: ['力复君安', '卓乐定', 'Ziprasidone'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'clozapine',
+    name: '氯氮平',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '25mg*100片', manufacturers: ['恩华-江苏恩华', '信谊-上海信谊九福'] },
+      { form: '普通片', spec: '50mg*100片', manufacturers: ['恩华-江苏恩华', '信谊-上海信谊九福'] },
+    ],
+    aliases: ['Clozapine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'chlorpromazine',
+    name: '氯丙嗪',
+    category: '精神科',
+    commonForms: ['普通片', '注射剂'],
+    specs: [
+      { form: '普通片', spec: '25mg*100片', manufacturers: ['上海信谊', '湖南洞庭'] },
+      { form: '普通片', spec: '50mg*100片', manufacturers: ['上海信谊', '湖南洞庭'] },
+      { form: '注射剂', spec: '25mg/支', manufacturers: ['上海禾丰', '天津药业'] },
+      { form: '注射剂', spec: '50mg/支', manufacturers: ['上海禾丰', '天津药业'] },
+    ],
+    aliases: ['Chlorpromazine', '冬眠灵'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'amisulpride',
+    name: '氨磺必利',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '200mg*20片', manufacturers: ['索里昂-赛诺菲', '帕可-齐鲁制药'] },
+      { form: '普通片', spec: '400mg*20片', manufacturers: ['索里昂-赛诺菲', '帕可-齐鲁制药'] },
+    ],
+    aliases: ['索里昂', '帕可', 'Amisulpride'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'lurasidone',
+    name: '鲁拉西酮',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '40mg*7片', manufacturers: ['罗舒达-住友', '安格非-江苏豪森'] },
+      { form: '普通片', spec: '60mg*7片', manufacturers: ['罗舒达-住友', '安格非-江苏豪森'] },
+    ],
+    aliases: ['罗舒达', '安格非', 'Lurasidone'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'blonanserin',
+    name: '布南色林',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '4mg*10片', manufacturers: ['洛珊-住友'] },
+      { form: '普通片', spec: '8mg*10片', manufacturers: ['洛珊-住友'] },
+    ],
+    aliases: ['洛珊', 'Blonanserin'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'paliperidone-palmitate-3m',
+    name: '帕利哌酮棕榈酸酯（3个月剂型）',
+    category: '精神科',
+    commonForms: ['长效注射剂'],
+    specs: [
+      { form: '长效注射剂', spec: '100mg/支', manufacturers: ['善妥达-西安杨森'] },
+      { form: '长效注射剂', spec: '150mg/支', manufacturers: ['善妥达-西安杨森'] },
+    ],
+    aliases: ['善妥达', '棕榈帕利哌酮酯', 'Paliperidone Palmitate 3M'],
+    isPsychiatric: true,
+  },
+  // --- 抗抑郁药 ---
+  {
+    key: 'sertraline',
+    name: '舍曲林',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '50mg*14片', manufacturers: ['左洛复-辉瑞', '唯他停-浙江京新', '曲优-万特制药'] },
+    ],
+    aliases: ['左洛复', '唯他停', '曲优', 'Sertraline'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'escitalopram',
+    name: '艾司西酞普兰',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '5mg*14片', manufacturers: ['来士普-灵北丹麦', '百适可-山东京卫', '启程-湖南洞庭'] },
+      { form: '普通片', spec: '10mg*14片', manufacturers: ['来士普-灵北丹麦', '百适可-山东京卫', '启程-湖南洞庭'] },
+    ],
+    aliases: ['来士普', '百适可', '启程', 'Escitalopram'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'paroxetine',
+    name: '帕罗西汀',
+    category: '精神科',
+    commonForms: ['普通片', '缓释片'],
+    specs: [
+      { form: '普通片', spec: '20mg*10片', manufacturers: ['赛乐特-葛兰素史克', '乐友-浙江华海', '舒坦罗-浙江尖峰'] },
+      { form: '缓释片', spec: '25mg*7片', manufacturers: ['赛乐特-葛兰素史克'] },
+    ],
+    aliases: ['赛乐特', '乐友', '舒坦罗', 'Paroxetine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'fluoxetine',
+    name: '氟西汀',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '20mg*14片', manufacturers: ['百忧解-礼来', '开克-常州四药', '优克-常州华生'] },
+    ],
+    aliases: ['百忧解', '开克', '优克', 'Fluoxetine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'venlafaxine',
+    name: '文拉法辛',
+    category: '精神科',
+    commonForms: ['缓释胶囊', '普通片'],
+    specs: [
+      { form: '缓释胶囊', spec: '75mg*7粒', manufacturers: ['怡诺思-辉瑞', '博乐欣-成都康弘', '文悦思-珠海联邦'] },
+      { form: '缓释胶囊', spec: '150mg*7粒', manufacturers: ['怡诺思-辉瑞', '博乐欣-成都康弘', '文悦思-珠海联邦'] },
+      { form: '普通片', spec: '25mg*20片', manufacturers: ['博乐欣-成都康弘'] },
+    ],
+    aliases: ['怡诺思', '博乐欣', '文悦思', 'Venlafaxine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'duloxetine',
+    name: '度洛西汀',
+    category: '精神科',
+    commonForms: ['肠溶胶囊'],
+    specs: [
+      { form: '肠溶胶囊', spec: '30mg*7粒', manufacturers: ['欣百达-礼来', '奥思平-上海中西', '度乐-江苏恩华'] },
+      { form: '肠溶胶囊', spec: '60mg*7粒', manufacturers: ['欣百达-礼来', '奥思平-上海中西', '度乐-江苏恩华'] },
+    ],
+    aliases: ['欣百达', '奥思平', '度乐', 'Duloxetine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'mirtazapine',
+    name: '米氮平',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '15mg*10片', manufacturers: ['瑞美隆-默沙东', '派迪生-华裕无锡', '米尔宁-哈尔滨三联'] },
+      { form: '普通片', spec: '30mg*10片', manufacturers: ['瑞美隆-默沙东', '派迪生-华裕无锡', '米尔宁-哈尔滨三联'] },
+    ],
+    aliases: ['瑞美隆', '派迪生', '米尔宁', 'Mirtazapine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'fluvoxamine',
+    name: '氟伏沙明',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '50mg*30片', manufacturers: ['兰释-雅培', '瑞必乐-丽珠'] },
+    ],
+    aliases: ['兰释', '瑞必乐', 'Fluvoxamine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'citalopram',
+    name: '西酞普兰',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '20mg*14片', manufacturers: ['喜普妙-灵北', '一泰纳-江苏宿迁'] },
+    ],
+    aliases: ['喜普妙', '一泰纳', 'Citalopram'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'vortioxetine',
+    name: '伏硫西汀',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '10mg*14片', manufacturers: ['心达悦-灵北'] },
+    ],
+    aliases: ['心达悦', 'Vortioxetine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'agomelatine',
+    name: '阿戈美拉汀',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '25mg*14片', manufacturers: ['维度新-施维雅', '阿美宁-江苏豪森'] },
+    ],
+    aliases: ['维度新', '阿美宁', 'Agomelatine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'trazodone',
+    name: '曲唑酮',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '50mg*20片', manufacturers: ['美抒玉-台湾美时', '每素玉-常州华生'] },
+      { form: '普通片', spec: '100mg*20片', manufacturers: ['美抒玉-台湾美时', '每素玉-常州华生'] },
+    ],
+    aliases: ['美抒玉', '每素玉', 'Trazodone'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'bupropion',
+    name: '安非他酮',
+    category: '精神科',
+    commonForms: ['缓释片'],
+    specs: [
+      { form: '缓释片', spec: '150mg*7片', manufacturers: ['乐孚亭-万特'] },
+      { form: '缓释片', spec: '300mg*7片', manufacturers: ['乐孚亭-万特'] },
+    ],
+    aliases: ['乐孚亭', 'Bupropion'],
+    isPsychiatric: true,
+  },
+  // --- 心境稳定剂 ---
+  {
+    key: 'lithium-carbonate',
+    name: '碳酸锂',
+    category: '精神科',
+    commonForms: ['普通片', '缓释片'],
+    specs: [
+      { form: '普通片', spec: '0.25g*100片', manufacturers: ['江苏恩华', '湖南千金湘江', '上海信谊'] },
+      { form: '缓释片', spec: '0.3g*20片', manufacturers: ['江苏恩华', '湖南千金湘江'] },
+    ],
+    aliases: ['Lithium Carbonate'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'sodium-valproate',
+    name: '丙戊酸钠',
+    category: '精神科',
+    commonForms: ['普通片', '缓释片', '糖浆', '注射液'],
+    specs: [
+      { form: '普通片', spec: '0.2g*100片', manufacturers: ['德巴金-赛诺菲', '典泰-江苏恒瑞'] },
+      { form: '缓释片', spec: '0.5g*30片', manufacturers: ['德巴金-赛诺菲'] },
+      { form: '糖浆', spec: '300ml:12g', manufacturers: ['德巴金-赛诺菲'] },
+      { form: '注射液', spec: '0.4g/支', manufacturers: ['德巴金-赛诺菲'] },
+    ],
+    aliases: ['德巴金', '典泰', 'Sodium Valproate'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'magnesium-valproate',
+    name: '丙戊酸镁',
+    category: '精神科',
+    commonForms: ['缓释片'],
+    specs: [
+      { form: '缓释片', spec: '0.25g*30片', manufacturers: ['神泰-湖南湘中'] },
+    ],
+    aliases: ['神泰', 'Magnesium Valproate'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'lamotrigine',
+    name: '拉莫三嗪',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '25mg*30片', manufacturers: ['利必通-葛兰素史克', '安闲-三金制药'] },
+      { form: '普通片', spec: '50mg*30片', manufacturers: ['利必通-葛兰素史克', '安闲-三金制药'] },
+      { form: '普通片', spec: '100mg*30片', manufacturers: ['利必通-葛兰素史克', '安闲-三金制药'] },
+    ],
+    aliases: ['利必通', '安闲', 'Lamotrigine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'carbamazepine',
+    name: '卡马西平',
+    category: '精神科',
+    commonForms: ['普通片', '缓释片'],
+    specs: [
+      { form: '普通片', spec: '0.1g*100片', manufacturers: ['北京诺华', '上海信谊', '江苏恩华'] },
+      { form: '缓释片', spec: '0.2g*30片', manufacturers: ['得理多-诺华'] },
+    ],
+    aliases: ['得理多', 'Carbamazepine'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'oxcarbazepine',
+    name: '奥卡西平',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '0.3g*30片', manufacturers: ['曲莱-诺华', '仁澳-北京四环'] },
+    ],
+    aliases: ['曲莱', '仁澳', 'Oxcarbazepine'],
+    isPsychiatric: true,
+  },
+  // --- 抗焦虑药 / 苯二氮䓬类 ---
+  {
+    key: 'alprazolam',
+    name: '阿普唑仑',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '0.4mg*100片', manufacturers: ['华中药业', '山东信谊', '江苏恩华'] },
+    ],
+    aliases: ['佳静安定', 'Alprazolam', 'Xanax'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'estazolam',
+    name: '艾司唑仑',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '1mg*100片', manufacturers: ['华中药业', '山东信谊', '上海信谊'] },
+    ],
+    aliases: ['舒乐安定', 'Estazolam'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'lorazepam',
+    name: '劳拉西泮',
+    category: '精神科',
+    commonForms: ['普通片', '注射剂'],
+    specs: [
+      { form: '普通片', spec: '0.5mg*20片', manufacturers: ['罗拉-泰国大西洋', '佳普乐-江苏恩华'] },
+      { form: '普通片', spec: '1mg*20片', manufacturers: ['罗拉-泰国大西洋', '佳普乐-江苏恩华'] },
+      { form: '普通片', spec: '2mg*20片', manufacturers: ['罗拉-泰国大西洋', '佳普乐-江苏恩华'] },
+      { form: '注射剂', spec: '2mg/支', manufacturers: ['罗拉-泰国大西洋'] },
+    ],
+    aliases: ['罗拉', '佳普乐', 'Lorazepam'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'diazepam-tablet',
+    name: '地西泮片',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '2.5mg*100片', manufacturers: ['山东信谊', '上海信谊', '江苏恩华'] },
+    ],
+    aliases: ['安定', 'Diazepam', 'Valium'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'clonazepam',
+    name: '氯硝西泮',
+    category: '精神科',
+    commonForms: ['普通片', '注射剂'],
+    specs: [
+      { form: '普通片', spec: '0.5mg*100片', manufacturers: ['江苏恩华', '湖南洞庭'] },
+      { form: '普通片', spec: '2mg*100片', manufacturers: ['江苏恩华', '湖南洞庭'] },
+      { form: '注射剂', spec: '1mg/支', manufacturers: ['江苏恩华'] },
+    ],
+    aliases: ['氯硝安定', 'Clonazepam', 'Rivotril'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'buspirone',
+    name: '丁螺环酮',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '5mg*20片', manufacturers: ['一舒-江苏恩华', '奇比特-北大医药'] },
+      { form: '普通片', spec: '10mg*20片', manufacturers: ['一舒-江苏恩华', '奇比特-北大医药'] },
+    ],
+    aliases: ['一舒', '奇比特', 'Buspirone'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'tandospirone',
+    name: '坦度螺酮',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '10mg*24片', manufacturers: ['律康-四川科瑞德', '喜得静-住友'] },
+    ],
+    aliases: ['律康', '喜得静', 'Tandospirone', 'Sediel'],
+    isPsychiatric: true,
+  },
+  // --- 镇静催眠药 ---
+  {
+    key: 'zolpidem',
+    name: '唑吡坦',
+    category: '精神科',
+    commonForms: ['普通片', '口崩片'],
+    specs: [
+      { form: '普通片', spec: '10mg*7片', manufacturers: ['思诺思-赛诺菲', '君诺-江苏豪森'] },
+      { form: '口崩片', spec: '10mg*7片', manufacturers: ['思诺思-赛诺菲'] },
+    ],
+    aliases: ['思诺思', '君诺', 'Zolpidem', 'Ambien'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'eszopiclone',
+    name: '右佐匹克隆',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '3mg*7片', manufacturers: ['文飞-江苏天士力', '苏诺-华海'] },
+    ],
+    aliases: ['文飞', '苏诺', 'Eszopiclone', 'Lunesta'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'zopiclone',
+    name: '佐匹克隆',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '7.5mg*7片', manufacturers: ['三辰-齐鲁制药', '奥贝舒欣-天津药业'] },
+    ],
+    aliases: ['三辰', '奥贝舒欣', 'Zopiclone', 'Imovane'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'zaleplon',
+    name: '扎来普隆',
+    category: '精神科',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '5mg*14片', manufacturers: ['安云-丽珠'] },
+    ],
+    aliases: ['安云', 'Zaleplon', 'Sonata'],
+    isPsychiatric: true,
+  },
+  {
+    key: 'midazolam',
+    name: '咪达唑仑',
+    category: '精神科',
+    commonForms: ['片剂', '注射液'],
+    specs: [
+      { form: '片剂', spec: '15mg*7片', manufacturers: ['多美康-罗氏'] },
+      { form: '注射液', spec: '10mg/支', manufacturers: ['力月西-江苏恩华'] },
+    ],
+    aliases: ['多美康', '力月西', 'Midazolam', 'Dormicum'],
+    isPsychiatric: true,
+  },
+
   // ===== 抗病毒（更多）=====
   {
     key: 'umifenovir',
@@ -3965,6 +4514,7 @@ export const GENERAL_MED_CATEGORIES: string[] = [
   '皮肤科外用药',
   '耳鼻喉眼科',
   '急救解毒',
+  '精神科',
   '维生素营养',
   '中成药',
 ];

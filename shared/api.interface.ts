@@ -509,6 +509,14 @@ export interface ClinicRecordListParams {
   department?: string;
 }
 
+export interface BatchDeleteClinicRecordsRequest {
+  ids: string[];
+}
+
+export interface BatchDeleteClinicRecordsResponse {
+  deletedCount: number;
+}
+
 // ========== HIS 住院系统类型 ==========
 
 export interface HisDepartment {
