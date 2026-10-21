@@ -26,25 +26,25 @@ const menuItems: MenuItem[] = [
     key: 'dashboard',
     label: '首页',
     icon: <LayoutDashboard size={18} />,
-    path: '/nis/dashboard',
+    path: '/hospital/nis/dashboard',
   },
   {
     key: 'order',
     label: '医嘱执行',
     icon: <Syringe size={18} />,
-    path: '/nis/order-execute',
+    path: '/hospital/nis/order-execute',
   },
   {
     key: 'doc',
     label: '护理文书',
     icon: <FileText size={18} />,
-    path: '/nis/nursing-doc',
+    path: '/hospital/nis/nursing-doc',
   },
   {
     key: 'schedule',
     label: '排班管理',
     icon: <CalendarDays size={18} />,
-    path: '/nis/schedule',
+    path: '/hospital/nis/schedule',
   },
 ];
 

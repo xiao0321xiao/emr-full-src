@@ -13,6 +13,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
+import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import {
   Dialog,
   DialogContent,
@@ -391,11 +392,8 @@ export default function AnesthesiaPage() {
               <div className="text-sm text-slate-700">术后15分钟苏醒，呼之能应，肌力恢复，拔除气管导管后送PACU观察</div>
             </div>
             <div className="pt-4 border-t border-slate-200">
-              <div className="flex items-end gap-2 h-11">
-                <span className="text-xs text-slate-500 whitespace-nowrap leading-9">
-                  麻醉医师签名：
-                </span>
-                <div className="flex-1 border-b-2 border-slate-700 h-10 min-w-[240px]" />
+              <div className="flex justify-end">
+                <DoctorSignature doctorName="乐可" showImage label="麻醉医师签名" />
               </div>
             </div>
           </CardContent>

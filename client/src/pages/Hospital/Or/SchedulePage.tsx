@@ -11,6 +11,14 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Button } from '@client/src/components/ui/button';
+import {
+  SURGERY_DEPARTMENTS,
+  ANESTHESIA_TYPES,
+  INCISION_GRADES,
+  HEALING_GRADES,
+  searchSurgeries,
+  getSurgeriesByDept,
+} from '@client/src/data/surgery-library';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Dialog,
@@ -45,44 +53,49 @@ interface Surgery {
   surgery: string;
   surgeon: string;
   type: string;
+  anesthesiaType: string;
 }
 
 const MOCK_SURGERIES: Surgery[] = [
-  { id: 'S1', room: 'OR-01', startTime: '08:00', duration: 4, patient: '张大爷', surgery: '冠状动脉旁路移植术', surgeon: '王主任', type: '心胸外科' },
-  { id: 'S2', room: 'OR-01', startTime: '13:00', duration: 3, patient: '李大爷', surgery: '心脏瓣膜置换术', surgeon: '王主任', type: '心胸外科' },
-  { id: 'S3', room: 'OR-02', startTime: '08:30', duration: 3, patient: '刘大爷', surgery: '全髋关节置换术', surgeon: '李主任', type: '骨科' },
-  { id: 'S4', room: 'OR-02', startTime: '14:00', duration: 2.5, patient: '陈阿姨', surgery: '膝关节置换术', surgeon: '李主任', type: '骨科' },
-  { id: 'S5', room: 'OR-03', startTime: '08:00', duration: 1.5, patient: '陈小明', surgery: '阑尾切除术', surgeon: '赵医生', type: '普外科' },
-  { id: 'S6', room: 'OR-03', startTime: '10:30', duration: 2, patient: '周女士', surgery: '胆囊切除术', surgeon: '孙主任', type: '普外科' },
-  { id: 'S7', room: 'OR-03', startTime: '13:30', duration: 1, patient: '孙先生', surgery: '腹股沟疝修补术', surgeon: '赵医生', type: '普外科' },
-  { id: 'S8', room: 'OR-05', startTime: '09:30', duration: 1.5, patient: '周阿姨', surgery: '腹腔镜胆囊切除术', surgeon: '孙主任', type: '普外科' },
-  { id: 'S9', room: 'OR-05', startTime: '14:00', duration: 2, patient: '吴女士', surgery: '子宫肌瘤切除术', surgeon: '钱医生', type: '妇产科' },
-  { id: 'S10', room: 'OR-07', startTime: '10:00', duration: 2, patient: '吴大爷', surgery: '前列腺电切术', surgeon: '钱主任', type: '泌尿外科' },
-  { id: 'S11', room: 'OR-07', startTime: '14:30', duration: 1.5, patient: '郑先生', surgery: '肾结石碎石术', surgeon: '钱主任', type: '泌尿外科' },
-  { id: 'S12', room: 'OR-08', startTime: '08:00', duration: 2, patient: '王女士', surgery: '甲状腺次全切除术', surgeon: '郑医生', type: '普外科' },
-  { id: 'S13', room: 'OR-08', startTime: '13:00', duration: 1.5, patient: '李阿姨', surgery: '乳腺肿块切除术', surgeon: '郑医生', type: '普外科' },
+  { id: 'S1', room: 'OR-01', startTime: '08:00', duration: 4, patient: '张大爷', surgery: '冠状动脉旁路移植术', surgeon: '王主任', type: '心胸外科', anesthesiaType: '全身麻醉（气管插管全麻）' },
+  { id: 'S2', room: 'OR-01', startTime: '13:00', duration: 3, patient: '李大爷', surgery: '心脏瓣膜置换术', surgeon: '王主任', type: '心胸外科', anesthesiaType: '全身麻醉（静吸复合）' },
+  { id: 'S3', room: 'OR-02', startTime: '08:30', duration: 3, patient: '刘大爷', surgery: '全髋关节置换术', surgeon: '李主任', type: '骨科', anesthesiaType: '椎管内麻醉-腰硬联合' },
+  { id: 'S4', room: 'OR-02', startTime: '14:00', duration: 2.5, patient: '陈阿姨', surgery: '膝关节置换术', surgeon: '李主任', type: '骨科', anesthesiaType: '椎管内麻醉-硬膜外阻滞' },
+  { id: 'S5', room: 'OR-03', startTime: '08:00', duration: 1.5, patient: '陈小明', surgery: '阑尾切除术', surgeon: '赵医生', type: '普通外科', anesthesiaType: '全身麻醉（静脉全麻）' },
+  { id: 'S6', room: 'OR-03', startTime: '10:30', duration: 2, patient: '周女士', surgery: '胆囊切除术', surgeon: '孙主任', type: '普通外科', anesthesiaType: '全身麻醉（气管插管全麻）' },
+  { id: 'S7', room: 'OR-03', startTime: '13:30', duration: 1, patient: '孙先生', surgery: '腹股沟疝修补术', surgeon: '赵医生', type: '普通外科', anesthesiaType: '椎管内麻醉-腰麻（蛛网膜下腔阻滞）' },
+  { id: 'S8', room: 'OR-05', startTime: '09:30', duration: 1.5, patient: '周阿姨', surgery: '腹腔镜胆囊切除术', surgeon: '孙主任', type: '普通外科', anesthesiaType: '全身麻醉（气管插管全麻）' },
+  { id: 'S9', room: 'OR-05', startTime: '14:00', duration: 2, patient: '吴女士', surgery: '子宫肌瘤切除术', surgeon: '钱医生', type: '妇产科', anesthesiaType: '椎管内麻醉-腰硬联合' },
+  { id: 'S10', room: 'OR-07', startTime: '10:00', duration: 2, patient: '吴大爷', surgery: '经尿道前列腺电切术', surgeon: '钱主任', type: '泌尿外科', anesthesiaType: '椎管内麻醉-腰麻（蛛网膜下腔阻滞）' },
+  { id: 'S11', room: 'OR-07', startTime: '14:30', duration: 1.5, patient: '郑先生', surgery: '经皮肾镜碎石取石术', surgeon: '钱主任', type: '泌尿外科', anesthesiaType: '全身麻醉（静脉全麻）' },
+  { id: 'S12', room: 'OR-08', startTime: '08:00', duration: 2, patient: '王女士', surgery: '甲状腺次全切除术', surgeon: '郑医生', type: '普通外科', anesthesiaType: '全身麻醉（气管插管全麻）' },
+  { id: 'S13', room: 'OR-08', startTime: '13:00', duration: 1.5, patient: '李阿姨', surgery: '乳腺肿块切除术', surgeon: '郑医生', type: '普通外科', anesthesiaType: '全身麻醉（静脉全麻）' },
 ];
 
 const SURGEONS = ['王主任', '李主任', '孙主任', '钱主任', '赵医生', '郑医生', '冯医生', '陈医生'];
-const ANESTHESIA_TYPES = ['全身麻醉', '椎管内麻醉', '神经阻滞麻醉', '局部麻醉', '复合麻醉'];
-const SURGERY_TYPES = ['普外科', '骨科', '心胸外科', '泌尿外科', '神经外科', '眼科', '耳鼻喉科', '妇产科'];
 
 export default function SchedulePage() {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState('all');
+  const [surgerySearch, setSurgerySearch] = useState('');
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [formData, setFormData] = useState({
     patientName: '',
     gender: '男',
     age: '',
     surgeryName: '',
-    surgeryType: '普外科',
+    surgeryType: '普通外科',
     surgeon: '王主任',
     assistant: '',
-    anesthesiaType: '全身麻醉',
+    anesthesiaType: '全身麻醉（气管插管全麻）',
     duration: '2',
     room: 'OR-01',
     appointmentTime: '08:00',
     diagnosis: '',
+    postopDiagnosis: '',
+    incisionGrade: 'I类切口（清洁切口）',
+    healingGrade: '甲级愈合',
+    surgeryDate: new Date().toISOString().split('T')[0],
   });
 
   const filteredSurgeries = selectedRoom === 'all'
@@ -99,9 +112,15 @@ export default function SchedulePage() {
     return (duration / 9) * 100;
   };
 
+  const surgerySuggestions = surgerySearch
+    ? searchSurgeries(surgerySearch).slice(0, 20)
+    : formData.surgeryType
+      ? getSurgeriesByDept(formData.surgeryType).slice(0, 30)
+      : [];
+
   const getTypeColor = (type: string) => {
     const colors: Record<string, string> = {
-      '普外科': 'bg-blue-500',
+      '普通外科': 'bg-blue-500',
       '骨科': 'bg-emerald-500',
       '心胸外科': 'bg-red-500',
       '泌尿外科': 'bg-amber-500',
@@ -109,6 +128,15 @@ export default function SchedulePage() {
       '眼科': 'bg-cyan-500',
       '耳鼻喉科': 'bg-pink-500',
       '妇产科': 'bg-rose-500',
+      '口腔科': 'bg-teal-500',
+      '麻醉科': 'bg-indigo-500',
+      '血管外科': 'bg-orange-500',
+      '小儿外科': 'bg-yellow-500',
+      '烧伤整形外科': 'bg-lime-500',
+      '肝胆外科': 'bg-sky-500',
+      '胃肠外科': 'bg-slate-500',
+      '乳腺外科': 'bg-fuchsia-500',
+      '甲状腺外科': 'bg-violet-500',
     };
     return colors[type] || 'bg-slate-500';
   };
@@ -236,6 +264,7 @@ export default function SchedulePage() {
                 <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">时间</th>
                 <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">患者</th>
                 <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">手术名称</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">麻醉方式</th>
                 <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">手术类型</th>
                 <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">主刀医生</th>
                 <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">时长</th>
@@ -251,6 +280,7 @@ export default function SchedulePage() {
                   <td className="px-4 py-2 text-slate-600">{s.startTime}</td>
                   <td className="px-4 py-2 font-medium text-slate-800">{s.patient}</td>
                   <td className="px-4 py-2 text-slate-600">{s.surgery}</td>
+                  <td className="px-4 py-2 text-slate-600 text-xs">{s.anesthesiaType || '-'}</td>
                   <td className="px-4 py-2">
                     <span className={`inline-block px-2 py-0.5 rounded text-xs text-white ${getTypeColor(s.type)}`}>
                       {s.type}
@@ -318,30 +348,62 @@ export default function SchedulePage() {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <Label className="text-xs">手术名称</Label>
-              <Input
-                className="h-9 text-sm"
-                value={formData.surgeryName}
-                onChange={(e) => setFormData({ ...formData, surgeryName: e.target.value })}
-                placeholder="请输入手术名称"
-              />
-            </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs">术式（手术类型）</Label>
-                <Select value={formData.surgeryType} onValueChange={(v) => setFormData({ ...formData, surgeryType: v })}>
+                <Label className="text-xs">手术科室</Label>
+                <Select
+                  value={formData.surgeryType}
+                  onValueChange={(v) => {
+                    setFormData({ ...formData, surgeryType: v });
+                    setSurgerySearch('');
+                  }}
+                >
                   <SelectTrigger className="h-9 text-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {SURGERY_TYPES.map((t) => (
+                    {SURGERY_DEPARTMENTS.map((t) => (
                       <SelectItem key={t} value={t}>{t}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
+              <div className="space-y-1 relative">
+                <Label className="text-xs">手术名称（可搜索）</Label>
+                <Input
+                  className="h-9 text-sm"
+                  value={surgerySearch || formData.surgeryName}
+                  onChange={(e) => {
+                    setSurgerySearch(e.target.value);
+                    setFormData({ ...formData, surgeryName: e.target.value });
+                    setShowSuggestions(true);
+                  }}
+                  onFocus={() => setShowSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                  placeholder="输入关键词搜索手术名称"
+                />
+                {showSuggestions && surgerySuggestions.length > 0 && (
+                  <div className="absolute z-20 left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-48 overflow-y-auto">
+                    {surgerySuggestions.map((item, idx) => (
+                      <div
+                        key={`${item.name}-${idx}`}
+                        className="px-3 py-1.5 text-sm hover:bg-slate-50 cursor-pointer"
+                        onMouseDown={() => {
+                          setFormData({ ...formData, surgeryName: item.name, surgeryType: item.dept });
+                          setSurgerySearch('');
+                          setShowSuggestions(false);
+                        }}
+                      >
+                        <div className="text-slate-800">{item.name}</div>
+                        <div className="text-xs text-slate-400">{item.dept}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">麻醉方式</Label>
                 <Select value={formData.anesthesiaType} onValueChange={(v) => setFormData({ ...formData, anesthesiaType: v })}>
@@ -401,16 +463,67 @@ export default function SchedulePage() {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <Label className="text-xs">术前诊断</Label>
-              <IcdSearchInput
-                value={formData.diagnosis}
-                onChange={(val) => setFormData({ ...formData, diagnosis: val })}
-                icdVersion="all"
-                placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
-                rows={2}
-              />
+              <div className="space-y-1">
+                <Label className="text-xs">手术日期</Label>
+                <Input
+                  type="date"
+                  className="h-9 text-sm"
+                  value={formData.surgeryDate}
+                  onChange={(e) => setFormData({ ...formData, surgeryDate: e.target.value })}
+                />
+              </div>
             </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">术前诊断</Label>
+                <IcdSearchInput
+                  value={formData.diagnosis}
+                  onChange={(val) => setFormData({ ...formData, diagnosis: val })}
+                  icdVersion="all"
+                  placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
+                  rows={2}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">术后诊断</Label>
+                <IcdSearchInput
+                  value={formData.postopDiagnosis}
+                  onChange={(val) => setFormData({ ...formData, postopDiagnosis: val })}
+                  icdVersion="all"
+                  placeholder="搜索术后诊断名称或ICD编码"
+                  rows={2}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">切口等级</Label>
+                <Select value={formData.incisionGrade} onValueChange={(v) => setFormData({ ...formData, incisionGrade: v })}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {INCISION_GRADES.map((g) => (
+                      <SelectItem key={g} value={g}>{g}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">预计愈合等级</Label>
+                <Select value={formData.healingGrade} onValueChange={(v) => setFormData({ ...formData, healingGrade: v })}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {HEALING_GRADES.map((g) => (
+                      <SelectItem key={g} value={g}>{g}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>

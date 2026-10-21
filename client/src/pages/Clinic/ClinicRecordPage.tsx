@@ -988,37 +988,17 @@ const ClinicRecordPage = () => {
                         marginBottom: '20px',
                       }}
                     >
-                      <div
+                      <span
                         style={{
-                          display: 'flex',
-                          alignItems: 'flex-end',
-                          width: '70%',
-                          minWidth: '320px',
-                          height: '44px',
-                          gap: '8px',
+                          lineHeight: '44px',
+                          letterSpacing: '0.1em',
+                          fontSize: '14px',
+                          color: '#1a202c',
+                          whiteSpace: 'nowrap',
                         }}
                       >
-                        <span
-                          style={{
-                            lineHeight: '44px',
-                            letterSpacing: '0.1em',
-                            fontSize: '14px',
-                            color: '#1a202c',
-                            whiteSpace: 'nowrap',
-                            flexShrink: 0,
-                          }}
-                        >
-                          医师签名：
-                        </span>
-                        <div
-                          style={{
-                            flex: 1,
-                            borderBottom: '2px solid #333',
-                            height: '40px',
-                            minWidth: '240px',
-                          }}
-                        />
-                      </div>
+                        医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
+                      </span>
                     </div>
                   )}
                 </div>
@@ -1112,37 +1092,17 @@ const ClinicRecordPage = () => {
              paddingTop: '20px',
            }}
          >
-           <div
-             style={{
-               display: 'flex',
-               alignItems: 'flex-end',
-               width: '70%',
-               minWidth: '320px',
-               height: '44px',
-               gap: '8px',
-             }}
-           >
-             <span
-               style={{
-                 lineHeight: '44px',
-                 letterSpacing: '0.1em',
-                 fontSize: '14px',
-                 color: '#1a202c',
-                 whiteSpace: 'nowrap',
-                 flexShrink: 0,
-               }}
-             >
-               医师签名：
-             </span>
-             <div
-               style={{
-                 flex: 1,
-                 borderBottom: '2px solid #333',
-                 height: '40px',
-                 minWidth: '240px',
-               }}
-             />
-           </div>
+            <span
+              style={{
+                lineHeight: '44px',
+                letterSpacing: '0.1em',
+                fontSize: '14px',
+                color: '#1a202c',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
+            </span>
          </div>
        </div>
 

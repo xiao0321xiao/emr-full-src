@@ -25,31 +25,31 @@ const menuItems: MenuItem[] = [
     key: 'dashboard',
     label: 'ICU概览',
     icon: <LayoutDashboard size={18} />,
-    path: '/icu/dashboard',
+    path: '/hospital/icu/dashboard',
   },
   {
     key: 'monitor',
     label: '监护记录',
     icon: <Activity size={18} />,
-    path: '/icu/monitor',
+    path: '/hospital/icu/monitor',
   },
   {
     key: 'nursing',
     label: '护理文书',
     icon: <FileText size={18} />,
-    path: '/icu/nursing',
+    path: '/hospital/icu/nursing',
   },
   {
     key: 'orders',
     label: '医嘱管理',
     icon: <ClipboardList size={18} />,
-    path: '/icu/orders',
+    path: '/hospital/icu/orders',
   },
   {
     key: 'scores',
     label: '评分系统',
     icon: <Heart size={18} />,
-    path: '/icu/scores',
+    path: '/hospital/icu/scores',
   },
 ];
 

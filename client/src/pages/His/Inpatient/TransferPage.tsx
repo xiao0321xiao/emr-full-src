@@ -3,6 +3,7 @@ import { ArrowRightLeft, Search, Users, BedDouble } from 'lucide-react';
 import * as api from '@client/src/api';
 import type { HisInpatient, HisDepartment, HisBed, TransferRequest } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 
 export default function TransferPage() {
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
@@ -17,6 +18,7 @@ export default function TransferPage() {
   const [toBedId, setToBedId] = useState('');
   const [transferType, setTransferType] = useState<'dept_transfer' | 'bed_transfer'>('dept_transfer');
   const [reason, setReason] = useState('');
+  const [diagnosis, setDiagnosis] = useState('');
   const [handoverRecord, setHandoverRecord] = useState('');
 
   const [loading, setLoading] = useState(true);
@@ -69,6 +71,7 @@ export default function TransferPage() {
     setToBedId('');
     setTransferType('dept_transfer');
     setReason('');
+    setDiagnosis(ip.diagnosis || '');
     setHandoverRecord('');
     setError('');
     setSuccessMsg('');
@@ -382,6 +385,16 @@ export default function TransferPage() {
                   </span>
                 </div>
               )}
+
+              <div>
+                <IcdSearchInput
+                  label="转科诊断"
+                  value={diagnosis}
+                  onChange={setDiagnosis}
+                  placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、F32、I10"
+                  rows={2}
+                />
+              </div>
 
               <div>
                 <label className="block text-sm text-slate-600 mb-1">转科原因</label>

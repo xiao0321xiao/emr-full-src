@@ -7,6 +7,7 @@ import type { ClinicRecord, HisDepartment, HisBed } from '@shared/api.interface'
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 
 export default function AdmissionPage() {

@@ -19,12 +19,12 @@ interface MenuItem {
 }
 
 const menuItems: MenuItem[] = [
-  { key: 'dashboard', label: '院感首页', icon: <LayoutDashboard size={18} />, path: '/infection/dashboard' },
-  { key: 'surveillance', label: '感染监测', icon: <Microscope size={18} />, path: '/infection/surveillance' },
-  { key: 'report', label: '传染病上报', icon: <FileWarning size={18} />, path: '/infection/report' },
-  { key: 'antibiotic', label: '抗菌药物管理', icon: <Pill size={18} />, path: '/infection/antibiotic' },
-  { key: 'outbreak', label: '暴发预警', icon: <AlertTriangle size={18} />, path: '/infection/outbreak' },
-  { key: 'hand-hygiene', label: '手卫生管理', icon: <Hand size={18} />, path: '/infection/hand-hygiene' },
+  { key: 'dashboard', label: '院感首页', icon: <LayoutDashboard size={18} />, path: '/hospital/infection/dashboard' },
+  { key: 'surveillance', label: '感染监测', icon: <Microscope size={18} />, path: '/hospital/infection/surveillance' },
+  { key: 'report', label: '传染病上报', icon: <FileWarning size={18} />, path: '/hospital/infection/report' },
+  { key: 'antibiotic', label: '抗菌药物管理', icon: <Pill size={18} />, path: '/hospital/infection/antibiotic' },
+  { key: 'outbreak', label: '暴发预警', icon: <AlertTriangle size={18} />, path: '/hospital/infection/outbreak' },
+  { key: 'hand-hygiene', label: '手卫生管理', icon: <Hand size={18} />, path: '/hospital/infection/hand-hygiene' },
 ];
 
 export default function InfectionLayout() {

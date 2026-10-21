@@ -277,6 +277,7 @@ export default function DischargePage() {
                   <option value="治愈">治愈</option>
                   <option value="好转">好转</option>
                   <option value="未愈">未愈</option>
+                  <option value="恶化">恶化</option>
                   <option value="死亡">死亡</option>
                   <option value="其他">其他</option>
                 </select>

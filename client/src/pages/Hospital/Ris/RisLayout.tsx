@@ -26,25 +26,25 @@ const menuItems: MenuItem[] = [
     key: 'dashboard',
     label: '首页',
     icon: <LayoutDashboard size={18} />,
-    path: '/ris/dashboard',
+    path: '/hospital/ris/dashboard',
   },
   {
     key: 'appointment',
     label: '预约登记',
     icon: <CalendarCheck size={18} />,
-    path: '/ris/appointment',
+    path: '/hospital/ris/appointment',
   },
   {
     key: 'registration',
     label: '检查登记',
     icon: <ClipboardList size={18} />,
-    path: '/ris/registration',
+    path: '/hospital/ris/registration',
   },
   {
     key: 'report',
     label: '报告书写',
     icon: <FileEdit size={18} />,
-    path: '/ris/report',
+    path: '/hospital/ris/report',
   },
 ];
 

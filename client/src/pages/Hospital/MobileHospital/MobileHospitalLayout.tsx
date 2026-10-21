@@ -2,10 +2,10 @@ import { NavLink, useLocation, Outlet } from 'react-router-dom';
 import { Home, MessageCircle, User, Stethoscope } from 'lucide-react';
 
 const tabs = [
-  { key: 'home', label: '首页', icon: <Home size={20} />, path: '/mobile-hospital/home' },
-  { key: 'consult', label: '问诊', icon: <Stethoscope size={20} />, path: '/mobile-hospital/consult' },
-  { key: 'message', label: '消息', icon: <MessageCircle size={20} />, path: '/mobile-hospital/message' },
-  { key: 'profile', label: '我的', icon: <User size={20} />, path: '/mobile-hospital/profile' },
+  { key: 'home', label: '首页', icon: <Home size={20} />, path: '/hospital/mobile/home' },
+  { key: 'consult', label: '问诊', icon: <Stethoscope size={20} />, path: '/hospital/mobile/consult' },
+  { key: 'message', label: '消息', icon: <MessageCircle size={20} />, path: '/hospital/mobile/message' },
+  { key: 'profile', label: '我的', icon: <User size={20} />, path: '/hospital/mobile/profile' },
 ];
 
 export default function MobileHospitalLayout() {

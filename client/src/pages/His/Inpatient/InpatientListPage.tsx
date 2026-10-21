@@ -6,8 +6,8 @@ import {
   UserRound,
   CalendarDays,
   Eye,
-  ArrowRight,
-  Filter,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -19,6 +19,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Label } from '@client/src/components/ui/label';
 import { Badge } from '@client/src/components/ui/badge';
 import * as api from '@client/src/api';
 import type { HisInpatient, HisDepartment } from '@shared/api.interface';
@@ -28,6 +36,7 @@ import { toast } from 'sonner';
 export default function InpatientListPage() {
   const navigate = useNavigate();
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
+  const [localPatients, setLocalPatients] = useState<HisInpatient[]>([]);
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -37,6 +46,19 @@ export default function InpatientListPage() {
   const [patientName, setPatientName] = useState('');
   const [deptId, setDeptId] = useState('');
   const [status, setStatus] = useState('');
+
+  // 选中行状态
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  // 添加患者弹窗
+  const [addDialogOpen, setAddDialogOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newGender, setNewGender] = useState<'男' | '女'>('男');
+  const [newAge, setNewAge] = useState('');
+  const [newDepartment, setNewDepartment] = useState('');
+  const [newBedNo, setNewBedNo] = useState('');
+  const [newDiagnosis, setNewDiagnosis] = useState('');
+  const [newInpatientNo, setNewInpatientNo] = useState('');
 
   const loadData = async () => {
     try {
@@ -49,7 +71,7 @@ export default function InpatientListPage() {
         status: status || undefined,
       });
       setInpatients(result.items);
-      setTotal(result.total);
+      setTotal(result.total + localPatients.length);
     } catch (e: unknown) {
       logger.error('加载住院患者失败', e);
       toast.error('加载失败，请重试');
@@ -57,6 +79,9 @@ export default function InpatientListPage() {
       setLoading(false);
     }
   };
+
+  // 合并服务端数据与本地新增数据
+  const displayPatients: HisInpatient[] = [...localPatients, ...inpatients];
 
   useEffect(() => {
     const loadDepts = async () => {
@@ -86,6 +111,97 @@ export default function InpatientListPage() {
     setPage(1);
   };
 
+  // 切换行选中
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  // 全选/取消全选
+  const toggleSelectAll = () => {
+    if (selectedIds.size === displayPatients.length && displayPatients.length > 0) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(displayPatients.map((p) => p.id)));
+    }
+  };
+
+  // 添加患者
+  const handleAddPatient = () => {
+    if (!newName.trim()) {
+      toast('请输入患者姓名');
+      return;
+    }
+    if (!newAge || Number(newAge) <= 0) {
+      toast('请输入有效年龄');
+      return;
+    }
+    const now = new Date().toISOString();
+    const deptId = `dept-local-${Date.now()}`;
+    const newPatient: HisInpatient = {
+      id: `local-${Date.now()}`,
+      inpatientNo: newInpatientNo.trim() || `ZY${Date.now().toString().slice(-8)}`,
+      patientName: newName.trim(),
+      gender: newGender === '男' ? 'male' : 'female',
+      age: newAge,
+      admittingDeptId: deptId,
+      currentDeptId: deptId,
+      currentDeptName: newDepartment.trim() || '未分配',
+      bedNo: newBedNo.trim() || undefined,
+      diagnosis: newDiagnosis.trim() || undefined,
+      admissionDate: now,
+      status: 'admitted',
+      daysHospitalized: 0,
+    };
+    setLocalPatients((prev) => [newPatient, ...prev]);
+    setTotal((prev) => prev + 1);
+    toast(`已添加患者：${newName.trim()}`);
+    // 重置表单
+    setNewName('');
+    setNewGender('男');
+    setNewAge('');
+    setNewDepartment('');
+    setNewBedNo('');
+    setNewDiagnosis('');
+    setNewInpatientNo('');
+    setAddDialogOpen(false);
+  };
+
+  // 删除单个患者
+  const handleDeletePatient = (id: string, name: string) => {
+    if (id.startsWith('local-')) {
+      setLocalPatients((prev) => prev.filter((p) => p.id !== id));
+      setTotal((prev) => Math.max(0, prev - 1));
+    }
+    // 从选中集合移除
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
+    toast(`已删除患者：${name}`);
+  };
+
+  // 批量删除选中患者
+  const handleBatchDelete = () => {
+    if (selectedIds.size === 0) return;
+    const idsToDelete = Array.from(selectedIds);
+    const localToDelete = idsToDelete.filter((id) => id.startsWith('local-'));
+    if (localToDelete.length > 0) {
+      setLocalPatients((prev) => prev.filter((p) => !selectedIds.has(p.id)));
+      setTotal((prev) => Math.max(0, prev - localToDelete.length));
+    }
+    setSelectedIds(new Set());
+    toast(`已删除 ${idsToDelete.length} 名患者`);
+  };
+
   const getStatusBadge = (s: string) => {
     const map: Record<string, { label: string; className: string }> = {
       admitted: { label: '在院', className: 'bg-green-100 text-green-700' },
@@ -105,10 +221,21 @@ export default function InpatientListPage() {
           <h1 className="text-2xl font-bold text-slate-800">在院患者</h1>
           <p className="text-sm text-slate-500 mt-1">查看所有住院患者信息，共 {total} 人</p>
         </div>
-        <Button onClick={() => navigate('/his/inpatient/admission')}>
-          <UserRound className="w-4 h-4 mr-2" />
-          入院登记
-        </Button>
+        <div className="flex gap-2">
+          {selectedIds.size > 0 && (
+            <Button variant="destructive" onClick={handleBatchDelete}>
+              <Trash2 className="w-4 h-4 mr-2" />
+              批量删除 ({selectedIds.size})
+            </Button>
+          )}
+          <Button onClick={() => setAddDialogOpen(true)}>
+            <Plus className="w-4 h-4 mr-2" />
+            添加患者
+          </Button>
+          <Button onClick={() => navigate('/his/inpatient/admission')} variant="outline">
+            入院登记
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -190,6 +317,15 @@ export default function InpatientListPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600">
+                    <th className="w-12 py-3 px-3">
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                        checked={displayPatients.length > 0 && selectedIds.size === displayPatients.length}
+                        onChange={toggleSelectAll}
+                        aria-label="全选患者"
+                      />
+                    </th>
                     <th className="text-left py-3 px-3 font-medium">住院号</th>
                     <th className="text-left py-3 px-3 font-medium">姓名</th>
                     <th className="text-left py-3 px-3 font-medium">性别</th>
@@ -203,11 +339,25 @@ export default function InpatientListPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {inpatients.map((ip) => (
+                  {displayPatients.map((ip) => (
                     <tr
                       key={ip.id}
-                      className="border-b border-slate-100 hover:bg-slate-50 transition-colors"
+                      className={`border-b border-slate-100 transition-colors cursor-pointer ${
+                        selectedIds.has(ip.id)
+                          ? 'bg-blue-50 hover:bg-blue-100'
+                          : 'hover:bg-slate-50'
+                      }`}
+                      onClick={() => toggleSelect(ip.id)}
                     >
+                      <td className="py-3 px-3" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                          checked={selectedIds.has(ip.id)}
+                          onChange={() => toggleSelect(ip.id)}
+                          aria-label={`选择患者 ${ip.patientName}`}
+                        />
+                      </td>
                       <td className="py-3 px-3 font-mono text-blue-600">{ip.inpatientNo}</td>
                       <td className="py-3 px-3 font-medium text-slate-800">{ip.patientName}</td>
                       <td className="py-3 px-3 text-slate-600">
@@ -224,15 +374,28 @@ export default function InpatientListPage() {
                         {ip.admissionDate?.toString().slice(0, 10) || '-'}
                       </td>
                       <td className="py-3 px-3">{getStatusBadge(ip.status)}</td>
-                      <td className="py-3 px-3 text-right">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => navigate(`/his/doctor/orders?inpatientId=${ip.id}`)}
-                        >
-                          <Eye className="w-3 h-3 mr-1" />
-                          查看
-                        </Button>
+                      <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => navigate(`/his/doctor/orders?inpatientId=${ip.id}`)}
+                          >
+                            <Eye className="w-3 h-3 mr-1" />
+                            查看
+                          </Button>
+                          {ip.id.startsWith('local-') && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                              onClick={() => handleDeletePatient(ip.id, ip.patientName)}
+                              aria-label={`删除患者 ${ip.patientName}`}
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -268,6 +431,107 @@ export default function InpatientListPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* 添加患者对话框 */}
+      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>添加在院患者</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="new-patient-name">姓名 <span className="text-red-500">*</span></Label>
+                <Input
+                  id="new-patient-name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="请输入姓名"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>性别</Label>
+                <div className="flex gap-4 h-9 items-center">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-sm">
+                    <input
+                      type="radio"
+                      name="new-gender"
+                      checked={newGender === '男'}
+                      onChange={() => setNewGender('男')}
+                      className="text-blue-600"
+                    />
+                    男
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-sm">
+                    <input
+                      type="radio"
+                      name="new-gender"
+                      checked={newGender === '女'}
+                      onChange={() => setNewGender('女')}
+                      className="text-blue-600"
+                    />
+                    女
+                  </label>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-patient-age">年龄 <span className="text-red-500">*</span></Label>
+                <Input
+                  id="new-patient-age"
+                  type="number"
+                  value={newAge}
+                  onChange={(e) => setNewAge(e.target.value)}
+                  placeholder="请输入年龄"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-patient-dept">科室</Label>
+                <Input
+                  id="new-patient-dept"
+                  value={newDepartment}
+                  onChange={(e) => setNewDepartment(e.target.value)}
+                  placeholder="如：内科"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-patient-bed">床号</Label>
+                <Input
+                  id="new-patient-bed"
+                  value={newBedNo}
+                  onChange={(e) => setNewBedNo(e.target.value)}
+                  placeholder="如：01"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-patient-no">住院号</Label>
+                <Input
+                  id="new-patient-no"
+                  value={newInpatientNo}
+                  onChange={(e) => setNewInpatientNo(e.target.value)}
+                  placeholder="自动生成或手动输入"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-patient-diagnosis">诊断</Label>
+              <Input
+                id="new-patient-diagnosis"
+                value={newDiagnosis}
+                onChange={(e) => setNewDiagnosis(e.target.value)}
+                placeholder="请输入初步诊断"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleAddPatient} className="bg-blue-600 hover:bg-blue-700">
+              添加
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
