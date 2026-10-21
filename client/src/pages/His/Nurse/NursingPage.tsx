@@ -1,0 +1,252 @@
+import { useEffect, useState } from 'react';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import * as api from '@client/src/api';
+import type { HisInpatient, HisNursingRecord } from '@shared/api.interface';
+
+const recordTypeOptions: { value: HisNursingRecord['recordType']; label: string }[] = [
+  { value: 'general', label: '基础护理' },
+  { value: 'intake_output', label: '出入量记录' },
+  { value: 'fall_risk', label: '跌倒风险评估' },
+  { value: 'pressure_sore', label: '压疮护理' },
+];
+
+const typeLabelMap: Record<string, string> = recordTypeOptions.reduce(
+  (acc, item) => {
+    acc[item.value] = item.label;
+    return acc;
+  },
+  {} as Record<string, string>,
+);
+
+const typeBadgeClassMap: Record<string, string> = {
+  general: 'bg-blue-100 text-blue-700 border border-blue-200',
+  intake_output: 'bg-emerald-100 text-emerald-700 border border-emerald-200',
+  fall_risk: 'bg-amber-100 text-amber-700 border border-amber-200',
+  pressure_sore: 'bg-rose-100 text-rose-700 border border-rose-200',
+};
+
+export default function NursingPage() {
+  const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [records, setRecords] = useState<HisNursingRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [recordType, setRecordType] = useState<HisNursingRecord['recordType']>('general');
+  const [content, setContent] = useState('');
+  const [nurseName, setNurseName] = useState('值班护士');
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const res = await api.his.listInpatients({
+          page: 1,
+          pageSize: 200,
+          status: 'admitted',
+        });
+        if (mounted) {
+          setInpatients(res.items);
+          if (res.items.length > 0) setSelectedId(res.items[0].id);
+        }
+      } catch (error) {
+        logger.error('获取在院患者列表失败', error);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedId) return;
+    let mounted = true;
+    setLoading(true);
+    (async () => {
+      try {
+        const list = await api.his.listNursingRecords(selectedId);
+        const sorted = [...list].sort((a, b) => b.recordTime.localeCompare(a.recordTime));
+        if (mounted) setRecords(sorted);
+      } catch (error) {
+        logger.error('获取护理记录失败', error);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [selectedId]);
+
+  const resetForm = () => {
+    setRecordType('general');
+    setContent('');
+    setNurseName('值班护士');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedId || !content.trim()) return;
+    setSubmitting(true);
+    try {
+      await api.his.createNursingRecord({
+        inpatientId: selectedId,
+        recordType,
+        content: content.trim(),
+        nurseName: nurseName || undefined,
+        recordTime: new Date().toISOString(),
+      });
+      resetForm();
+      const list = await api.his.listNursingRecords(selectedId);
+      const sorted = [...list].sort((a, b) => b.recordTime.localeCompare(a.recordTime));
+      setRecords(sorted);
+    } catch (error) {
+      logger.error('创建护理记录失败', error);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-6">
+      <div className="max-w-7xl mx-auto">
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-[#1e3a8a]">护理记录</h1>
+          <p className="text-slate-500 mt-1">护士工作站 · 护理文书记录</p>
+        </div>
+
+        <div className="flex gap-4">
+          {/* 左侧患者列表 */}
+          <div className="w-60 flex-shrink-0">
+            <div className="bg-white rounded-lg shadow-sm p-3">
+              <h3 className="text-sm font-bold text-slate-700 mb-3 px-2">在院患者</h3>
+              <div className="space-y-1 max-h-[calc(100vh-200px)] overflow-y-auto">
+                {inpatients.length === 0 && (
+                  <div className="text-center text-slate-400 text-sm py-4">暂无患者</div>
+                )}
+                {inpatients.map((ip) => (
+                  <button
+                    key={ip.id}
+                    onClick={() => setSelectedId(ip.id)}
+                    className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors border-l-4 ${
+                      selectedId === ip.id
+                        ? 'bg-blue-50 border-[#3182ce] text-[#1e3a8a] font-medium'
+                        : 'border-transparent hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <div className="flex justify-between items-center">
+                      <span>{ip.patientName}</span>
+                      <span className="text-xs text-slate-500">{ip.bedNo || '—'}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* 右侧 */}
+          <div className="flex-1 space-y-4">
+            {/* 护理记录列表 */}
+            <div className="bg-white rounded-lg shadow-sm p-4">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="font-bold text-slate-700">
+                  {selectedId
+                    ? `${inpatients.find((ip) => ip.id === selectedId)?.patientName || ''} · 护理记录`
+                    : '护理记录'}
+                </h3>
+                <span className="text-xs text-slate-400">共 {records.length} 条</span>
+              </div>
+              <div className="space-y-3 max-h-96 overflow-y-auto">
+                {loading && (
+                  <div className="text-center text-slate-400 text-sm py-8">加载中...</div>
+                )}
+                {!loading && records.length === 0 && (
+                  <div className="text-center text-slate-400 text-sm py-8">暂无护理记录</div>
+                )}
+                {!loading &&
+                  records.map((record) => (
+                    <div
+                      key={record.id}
+                      className="border border-slate-200 rounded-lg p-3 hover:shadow-sm transition-shadow"
+                    >
+                      <div className="flex justify-between items-center mb-2">
+                        <span
+                          className={`inline-block px-2 py-0.5 text-xs rounded-full ${
+                            typeBadgeClassMap[record.recordType] ??
+                            'bg-slate-100 text-slate-600 border border-slate-200'
+                          }`}
+                        >
+                          {typeLabelMap[record.recordType] || record.recordType}
+                        </span>
+                        <span className="text-xs text-slate-400">
+                          {new Date(record.recordTime).toLocaleString('zh-CN')}
+                        </span>
+                      </div>
+                      <p className="text-sm text-slate-700 whitespace-pre-wrap leading-relaxed mb-2">
+                        {record.content}
+                      </p>
+                      <div className="text-xs text-slate-500 text-right">
+                        护士：{record.nurseName || '-'}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+
+            {/* 新增记录表单 */}
+            <div className="bg-white rounded-lg shadow-sm p-4">
+              <h3 className="font-bold text-slate-700 mb-4">新增护理记录</h3>
+              <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm text-slate-600 mb-1">记录类型</label>
+                  <select
+                    value={recordType}
+                    onChange={(e) =>
+                      setRecordType(e.target.value as HisNursingRecord['recordType'])
+                    }
+                    className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
+                  >
+                    {recordTypeOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm text-slate-600 mb-1">护士签名</label>
+                  <input
+                    type="text"
+                    value={nurseName}
+                    onChange={(e) => setNurseName(e.target.value)}
+                    className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
+                  />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-sm text-slate-600 mb-1">记录内容</label>
+                  <textarea
+                    value={content}
+                    onChange={(e) => setContent(e.target.value)}
+                    rows={4}
+                    placeholder="请输入护理记录内容..."
+                    className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent resize-none"
+                    required
+                  />
+                </div>
+                <div className="col-span-2 flex justify-end pt-2">
+                  <button
+                    type="submit"
+                    disabled={submitting || !selectedId || !content.trim()}
+                    className="px-6 py-2 text-sm bg-[#3182ce] text-white rounded-md hover:bg-[#2c5282] transition-colors disabled:opacity-50"
+                  >
+                    {submitting ? '提交中...' : '保存记录'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -643,3 +643,4 @@ export async function submitTaskAssessment(
 }
 
 export * as admin from './admin';
+export * as his from './his';

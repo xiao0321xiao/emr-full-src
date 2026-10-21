@@ -81,30 +81,30 @@ const ClinicHomePage = () => {
   const isMaxSelected = false;
 
   return (
-    <div className="min-h-screen bg-[#fafbfc]">
+    <div className="min-h-screen bg-[#f0f7ff]">
       {/* 顶部标题区 */}
       <div
-        className="bg-gradient-to-b from-[#1a365d] to-[#2c5282] text-white"
-        style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+        className="bg-[#2c5282] text-white"
+        style={{ fontFamily: '"SimSun", "宋体", serif' }}
       >
-        <div className="max-w-[720px] mx-auto px-4 md:px-6 py-10 md:py-14">
+        <div className="max-w-[720px] mx-auto px-4 md:px-6 py-6 md:py-8">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center">
-                <Stethoscope className="w-6 h-6" />
+              <div className="w-10 h-10 rounded-[2px] bg-white/15 flex items-center justify-center border border-white/20">
+                <Stethoscope className="w-5 h-5" />
               </div>
               <div>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-wide">
-                  模拟门诊 · 网上问诊
+                <h1 className="text-xl md:text-2xl font-bold tracking-wide">
+                  心理门诊挂号系统
                 </h1>
-                <p className="text-sm text-white/70 mt-1">
-                  Simulated Outpatient Clinic
+                <p className="text-xs text-white/70 mt-0.5">
+                  Psychological Clinic Registration
                 </p>
               </div>
             </div>
             <button
               onClick={() => navigate('/clinic/my-records')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/15 hover:bg-white/25 rounded-md text-sm transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 border border-white/20 rounded-[2px] text-sm transition-colors whitespace-nowrap"
               data-testid="my-records-link"
             >
               <FileText className="w-4 h-4" />
@@ -114,17 +114,17 @@ const ClinicHomePage = () => {
         </div>
       </div>
 
-      <main className="max-w-[720px] mx-auto px-4 md:px-6 -mt-4 pb-12">
+      <main className="max-w-[720px] mx-auto px-4 md:px-6 py-6 pb-12">
         {/* 挂号表单 */}
-        <div className="bg-white border border-[#e2e8f0] rounded-lg shadow-sm mt-16">
+        <div className="bg-white border border-[#bee3f8] rounded-[2px] shadow-sm">
           <div
-            className="px-5 md:px-8 py-4 border-b border-[#e2e8f0] bg-[#f7fafc]"
-            style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+            className="px-5 md:px-6 py-3 bg-[#3182ce] text-white"
+            style={{ fontFamily: '"SimSun", "宋体", serif' }}
           >
-            <h2 className="text-lg font-bold text-[#1a365d]">
-              挂号信息
+            <h2 className="text-base font-bold">
+              患者基本信息
             </h2>
-            <p className="text-xs text-[#718096] mt-1">
+            <p className="text-xs text-white/80 mt-0.5">
               请填写基本信息，完成后进入问诊
             </p>
           </div>
@@ -140,12 +140,12 @@ const ClinicHomePage = () => {
                 value={form.patientName}
                 onChange={(e) => update('patientName', e.target.value)}
                 placeholder="请输入姓名"
-                className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#2b6cb0]/40 transition-colors ${
+                className={`w-full px-3 py-2 border rounded-[2px] text-sm focus:outline-none focus:border-[#3182ce] transition-colors ${
                   errors.patientName
                     ? 'border-[#fc8181]'
                     : 'border-[#cbd5e0]'
                 }`}
-                style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
               />
               {errors.patientName && (
                 <p className="text-xs text-[#c53030] mt-1">
@@ -166,12 +166,12 @@ const ClinicHomePage = () => {
                       key={g}
                       type="button"
                       onClick={() => update('gender', g)}
-                      className={`flex-1 py-2 text-sm border rounded-md transition-colors ${
-                        form.gender === g
-                          ? 'bg-[#2b6cb0] text-white border-[#2b6cb0]'
-                          : 'bg-white text-[#4a5568] border-[#cbd5e0] hover:border-[#2b6cb0]'
-                      }`}
-                      style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+                       className={`flex-1 py-2 text-sm border rounded-[2px] transition-colors ${
+                         form.gender === g
+                           ? 'bg-[#3182ce] text-white border-[#3182ce]'
+                           : 'bg-white text-[#4a5568] border-[#cbd5e0] hover:border-[#3182ce] hover:text-[#3182ce]'
+                       }`}
+                       style={{ fontFamily: '"SimSun", "宋体", serif' }}
                     >
                       {g}
                     </button>
@@ -192,10 +192,10 @@ const ClinicHomePage = () => {
                   placeholder="岁"
                   min={0}
                   max={150}
-                  className={`w-full px-3 py-2 border rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#2b6cb0]/40 transition-colors ${
-                    errors.age ? 'border-[#fc8181]' : 'border-[#cbd5e0]'
-                  }`}
-                  style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+                  className={`w-full px-3 py-2 border rounded-[2px] text-sm focus:outline-none focus:border-[#3182ce] transition-colors ${
+                     errors.age ? 'border-[#fc8181]' : 'border-[#cbd5e0]'
+                   }`}
+                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
                 />
                 {errors.age && (
                   <p className="text-xs text-[#c53030] mt-1">{errors.age}</p>
@@ -214,8 +214,8 @@ const ClinicHomePage = () => {
                 value={form.phone}
                 onChange={(e) => update('phone', e.target.value)}
                 placeholder="请输入联系电话"
-                className="w-full px-3 py-2 border border-[#cbd5e0] rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#2b6cb0]/40 transition-colors"
-                style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+                  className="w-full px-3 py-2 border border-[#cbd5e0] rounded-[2px] text-sm focus:outline-none focus:border-[#3182ce] transition-colors"
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
               />
             </div>
 
@@ -226,26 +226,26 @@ const ClinicHomePage = () => {
                   就诊科室 <span className="text-[#c53030]">*</span>
                 </label>
                 <span className="text-xs text-[#718096]">
-                  已选 <span className="text-[#2b6cb0] font-medium">{form.departments.length}</span> 个
-                  {form.departments.length > 1 && (
-                    <span className="ml-2 px-1.5 py-0.5 bg-[#ebf4ff] text-[#2b6cb0] rounded text-[10px] font-medium">
-                      多科会诊
-                    </span>
-                  )}
+                   已选 <span className="text-[#3182ce] font-medium">{form.departments.length}</span> 个
+                   {form.departments.length > 1 && (
+                     <span className="ml-2 px-1.5 py-0.5 bg-[#ebf8ff] text-[#3182ce] border border-[#bee3f8] rounded-[2px] text-[10px] font-medium">
+                       多科会诊
+                     </span>
+                   )}
                 </span>
               </div>
 
               {/* 已选科室展示 */}
               {form.departments.length > 0 && (
-                <div className="flex flex-wrap gap-2 mb-3 p-2 bg-[#f7fafc] border border-[#e2e8f0] rounded-md">
-                  {form.departments.map((key, idx) => (
-                    <span
-                      key={key}
-                      className={`inline-flex items-center gap-1 px-2 py-1 text-xs rounded-full ${
-                        idx === 0
-                          ? 'bg-[#2b6cb0] text-white'
-                          : 'bg-[#ebf4ff] text-[#2b6cb0] border border-[#bee3f8]'
-                      }`}
+                <div className="flex flex-wrap gap-2 mb-3 p-2 bg-[#f7fafc] border border-[#bee3f8] rounded-[2px]">
+                   {form.departments.map((key, idx) => (
+                     <span
+                       key={key}
+                       className={`inline-flex items-center gap-1 px-2 py-1 text-xs rounded-[2px] ${
+                         idx === 0
+                           ? 'bg-[#3182ce] text-white border border-[#3182ce]'
+                           : 'bg-[#ebf8ff] text-[#3182ce] border border-[#bee3f8]'
+                       }`}
                     >
                       {idx === 0 && (
                         <span className="text-[10px] opacity-80">主</span>
@@ -271,21 +271,21 @@ const ClinicHomePage = () => {
                   const isPrimary = form.departments[0] === dept.key;
                   const disabled = !isSelected && isMaxSelected;
                   return (
-                    <button
-                      key={dept.key}
-                      type="button"
-                      onClick={() => toggleDepartment(dept.key)}
-                      disabled={disabled}
-                      className={`relative py-2 px-2 text-sm border rounded-md transition-all ${
-                        isSelected
-                          ? isPrimary
-                            ? 'bg-[#2b6cb0] text-white border-[#2b6cb0] font-medium'
-                            : 'bg-[#ebf4ff] text-[#2b6cb0] border-[#2b6cb0]'
-                          : disabled
-                            ? 'bg-[#f7fafc] text-[#cbd5e0] border-[#e2e8f0] cursor-not-allowed'
-                            : 'bg-white text-[#2d3748] border-[#cbd5e0] hover:border-[#2b6cb0] hover:text-[#2b6cb0]'
-                      }`}
-                      style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+                     <button
+                       key={dept.key}
+                       type="button"
+                       onClick={() => toggleDepartment(dept.key)}
+                       disabled={disabled}
+                       className={`relative py-2 px-2 text-sm border rounded-[2px] transition-colors ${
+                         isSelected
+                           ? isPrimary
+                             ? 'bg-[#3182ce] text-white border-[#3182ce] font-medium'
+                             : 'bg-[#ebf8ff] text-[#3182ce] border-[#3182ce]'
+                           : disabled
+                             ? 'bg-[#f7fafc] text-[#cbd5e0] border-[#e2e8f0] cursor-not-allowed'
+                             : 'bg-white text-[#2d3748] border-[#cbd5e0] hover:border-[#3182ce] hover:text-[#3182ce]'
+                       }`}
+                       style={{ fontFamily: '"SimSun", "宋体", serif' }}
                     >
                       {isPrimary && (
                         <span className="absolute top-0.5 right-1 text-[9px] opacity-80">主诊</span>
@@ -308,8 +308,8 @@ const ClinicHomePage = () => {
             {/* 提交按钮 */}
             <button
               type="submit"
-              className="w-full py-3 bg-[#2b6cb0] hover:bg-[#2c5282] text-white font-medium rounded-md transition-colors flex items-center justify-center gap-2"
-              style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+               className="w-full py-2.5 bg-[#3182ce] hover:bg-[#2c5282] text-white font-medium rounded-[2px] transition-colors flex items-center justify-center gap-2"
+             style={{ fontFamily: '"SimSun", "宋体", serif' }}
             >
               开始问诊
               <ArrowRight className="w-4 h-4" />
@@ -319,8 +319,8 @@ const ClinicHomePage = () => {
 
         {/* 底部声明 */}
         <p
-          className="text-xs text-center text-[#a0aec0] mt-6"
-          style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+          className="text-xs text-center text-[#718096] mt-6"
+          style={{ fontFamily: '"SimSun", "宋体", serif' }}
         >
           本功能为模拟体验，生成内容不构成诊疗建议
         </p>

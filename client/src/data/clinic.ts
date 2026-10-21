@@ -428,7 +428,17 @@ function migrateDiagnoses(raw: unknown): DiagnosisItem[] {
       return { diseaseKey: item };
     }
     if (item && typeof item === 'object' && 'diseaseKey' in item) {
-      return item as DiagnosisItem;
+      const obj = item as Record<string, unknown>;
+      return {
+        diseaseKey: String(obj.diseaseKey),
+        severity: obj.severity != null ? String(obj.severity) : undefined,
+        subtype: obj.subtype != null ? String(obj.subtype) : undefined,
+        course: obj.course != null ? String(obj.course) : undefined,
+        episodeType: obj.episodeType != null ? String(obj.episodeType) : undefined,
+        customName: obj.customName != null ? String(obj.customName) : undefined,
+        isSuspected: Boolean(obj.isSuspected),
+        specifiers: Array.isArray(obj.specifiers) ? obj.specifiers.map(String) : [],
+      } as DiagnosisItem;
     }
     return { diseaseKey: String(item) };
   });

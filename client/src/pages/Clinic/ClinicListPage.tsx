@@ -178,22 +178,22 @@ const ClinicListPage = () => {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <div className="min-h-screen bg-[#fafbfc]">
+    <div className="min-h-screen bg-[#f0f7ff]">
       {/* 顶部标题区 */}
       <div
-        className="bg-gradient-to-b from-[#1a365d] to-[#2c5282] text-white"
-        style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
+        className="bg-[#2c5282] text-white"
+        style={{ fontFamily: '"SimSun", "宋体", serif' }}
       >
-        <div className="max-w-[720px] mx-auto px-4 md:px-6 py-8 md:py-10">
+        <div className="max-w-[720px] mx-auto px-4 md:px-6 py-5 md:py-6">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-white/15 flex items-center justify-center">
-              <FileText className="w-6 h-6" />
+            <div className="w-10 h-10 rounded-[2px] bg-white/15 flex items-center justify-center border border-white/20">
+              <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-2xl md:text-3xl font-bold tracking-wide">
+              <h1 className="text-xl md:text-2xl font-bold tracking-wide">
                 我的病历
               </h1>
-              <p className="text-sm text-white/70 mt-1">
+              <p className="text-xs text-white/70 mt-0.5">
                 {loading ? '加载中...' : `共 ${total} 份门诊病历`}
               </p>
             </div>
@@ -201,17 +201,17 @@ const ClinicListPage = () => {
         </div>
       </div>
 
-      <main className="max-w-[720px] mx-auto px-4 md:px-6 -mt-4 pb-12">
+      <main className="max-w-[720px] mx-auto px-4 md:px-6 py-6 pb-12">
         {/* 错误提示 */}
         {error && (
-          <div className="mb-4 p-3 bg-[#fef2f2] border border-[#feb2b2] rounded-lg text-sm text-[#c53030]">
+          <div className="mb-4 p-3 bg-[#fef2f2] border border-[#feb2b2] rounded-[2px] text-sm text-[#c53030]">
             {error}
           </div>
         )}
 
         {/* 未登录提示 */}
         {isUnauthorized ? (
-          <div className="bg-white border border-[#e2e8f0] rounded-lg p-6 text-center mb-4">
+          <div className="bg-white border border-[#bee3f8] rounded-[2px] p-6 text-center mb-4">
             <AlertCircle className="w-12 h-12 text-[#cbd5e0] mx-auto mb-3" />
             <p
               className="text-[#4a5568] mb-2 text-base"
@@ -224,25 +224,25 @@ const ClinicListPage = () => {
             </p>
             <button
               onClick={() => navigate('/user/login')}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#2b6cb0] text-white text-sm rounded-md hover:bg-[#2c5282] transition-colors"
-              style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-            >
-              <LogIn className="w-4 h-4" />
-              去登录
+              className="inline-flex items-center gap-1.5 px-5 py-2 bg-[#3182ce] text-white text-sm rounded-[2px] hover:bg-[#2c5282] transition-colors"
+               style={{ fontFamily: '"SimSun", "宋体", serif' }}
+             >
+               <LogIn className="w-4 h-4" />
+               去登录
             </button>
           </div>
         ) : null}
 
         {loading ? (
-          <div className="bg-white border border-[#e2e8f0] rounded-lg p-10 text-center">
-            <Loader2
-              className="w-8 h-8 animate-spin mx-auto mb-3"
-              style={{ color: '#2b6cb0' }}
-            />
-            <p
-              className="text-[#718096]"
-              style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-            >
+          <div className="bg-white border border-[#bee3f8] rounded-[2px] p-10 text-center">
+             <Loader2
+               className="w-8 h-8 animate-spin mx-auto mb-3"
+               style={{ color: '#3182ce' }}
+             />
+             <p
+               className="text-[#718096]"
+               style={{ fontFamily: '"SimSun", "宋体", serif' }}
+             >
               加载中...
             </p>
           </div>
@@ -252,19 +252,19 @@ const ClinicListPage = () => {
               {records.map((record: MergedRecord) => (
                 <div
                   key={record.id}
-                  className="bg-white border border-[#e2e8f0] rounded-lg shadow-sm overflow-hidden"
+                   className="bg-white border border-[#bee3f8] rounded-[2px] shadow-sm overflow-hidden"
                 >
                   <div
-                    className="p-4 cursor-pointer hover:bg-[#f7fafc] transition-colors"
+                     className="p-4 cursor-pointer hover:bg-[#f0f7ff] transition-colors"
                     onClick={() => navigate(`/clinic/record/${record.id}`)}
                   >
                     <div className="flex items-start justify-between mb-2">
                       <div>
                         <p
-                          className="text-base font-bold text-[#1a365d]"
-                          style={{
-                            fontFamily: '"SimSun", "宋体", Georgia, serif',
-                          }}
+                           className="text-base font-bold text-[#1a202c]"
+                           style={{
+                             fontFamily: '"SimSun", "宋体", serif',
+                           }}
                         >
                           {record.recordNo}
                           {record._isLocal && (
@@ -277,15 +277,15 @@ const ClinicListPage = () => {
                           {record.visitDate} · {getDepartmentDisplay(record.department, record.departments)}
                         </p>
                       </div>
-                      <span className="text-xs text-[#4a5568] bg-[#f7fafc] border border-[#e2e8f0] px-2 py-1 rounded-sm">
+                       <span className="text-xs text-[#2c5282] bg-[#ebf8ff] border border-[#bee3f8] px-2 py-1 rounded-[2px]">
                         {record.patientName}
                       </span>
                     </div>
                     <p
-                      className="text-sm text-[#2d3748] mt-2"
-                      style={{
-                        fontFamily: '"SimSun", "宋体", Georgia, serif',
-                      }}
+                       className="text-sm text-[#1a202c] mt-2"
+                       style={{
+                         fontFamily: '"SimSun", "宋体", serif',
+                       }}
                     >
                       <span className="text-[#718096]">主诊断：</span>
                       {getMainDiagnosis(record)}
@@ -296,12 +296,12 @@ const ClinicListPage = () => {
                       </p>
                     )}
                   </div>
-                  <div className="border-t border-[#e2e8f0] px-4 py-2 flex justify-between items-center bg-[#fafbfc]">
+                   <div className="border-t border-[#bee3f8] px-4 py-2 flex justify-between items-center bg-[#f7fafc]">
                     <button
                       onClick={() =>
                         navigate(`/clinic/record/${record.id}`)
                       }
-                      className="text-xs text-[#2b6cb0] hover:underline"
+                       className="text-xs text-[#3182ce] hover:underline"
                     >
                       查看详情 →
                     </button>
@@ -344,10 +344,10 @@ const ClinicListPage = () => {
             {/* 分页 */}
             {totalPages > 1 && (
               <div className="mt-6 flex items-center justify-center gap-3">
-                <button
-                  onClick={() => setPage(Math.max(1, page - 1))}
-                  disabled={page <= 1 || loading}
-                  className="flex items-center gap-1 px-4 py-2 text-sm border border-[#cbd5e0] rounded-md text-[#4a5568] hover:bg-[#f7fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                     <button
+                         onClick={() => setPage(Math.max(1, page - 1))}
+                         disabled={page <= 1 || loading}
+                         className="flex items-center gap-1 px-4 py-2 text-sm border border-[#cbd5e0] rounded-[2px] text-[#4a5568] hover:bg-[#f7fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
                   上一页
@@ -355,12 +355,12 @@ const ClinicListPage = () => {
                 <span className="text-sm text-[#718096]">
                   第 {page} / {totalPages} 页
                 </span>
-                <button
-                  onClick={() =>
-                    setPage(Math.min(totalPages, page + 1))
-                  }
-                  disabled={page >= totalPages || loading}
-                  className="flex items-center gap-1 px-4 py-2 text-sm border border-[#cbd5e0] rounded-md text-[#4a5568] hover:bg-[#f7fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                 <button
+                   onClick={() =>
+                     setPage(Math.min(totalPages, page + 1))
+                   }
+                   disabled={page >= totalPages || loading}
+                   className="flex items-center gap-1 px-4 py-2 text-sm border border-[#cbd5e0] rounded-[2px] text-[#4a5568] hover:bg-[#f7fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   下一页
                   <ChevronRight className="w-4 h-4" />
@@ -370,19 +370,19 @@ const ClinicListPage = () => {
           </>
         ) : (
           /* 空状态 */
-          <div className="bg-white border border-[#e2e8f0] rounded-lg p-10 text-center">
-            <AlertCircle className="w-12 h-12 text-[#cbd5e0] mx-auto mb-3" />
-            <p
-              className="text-[#718096] mb-4"
-              style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-            >
-              还没有病历记录
-            </p>
-            <Link
-              to="/clinic"
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2b6cb0] text-white text-sm rounded-md hover:bg-[#2c5282] transition-colors"
-              style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-            >
+           <div className="bg-white border border-[#bee3f8] rounded-[2px] p-10 text-center">
+             <AlertCircle className="w-12 h-12 text-[#bee3f8] mx-auto mb-3" />
+             <p
+               className="text-[#718096] mb-4"
+               style={{ fontFamily: '"SimSun", "宋体", serif' }}
+             >
+               还没有病历记录
+             </p>
+             <Link
+               to="/clinic"
+               className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#3182ce] text-white text-sm rounded-[2px] hover:bg-[#2c5282] transition-colors"
+               style={{ fontFamily: '"SimSun", "宋体", serif' }}
+             >
               <Plus className="w-4 h-4" />
               去模拟门诊体验一下
             </Link>

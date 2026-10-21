@@ -20,6 +20,7 @@ import hospitalLogo from '@client/src/assets/hospital-logo.png';
 import signatureImg from '@client/src/assets/signature.png';
 import { Image } from '@client/src/components/ui/image';
 import { QRCodeSVG } from 'qrcode.react';
+import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -237,66 +238,90 @@ const ClinicRecordPage = () => {
     };
   }, [id]);
 
-  // 后端 ClinicRecord → 本地 ClinicRecord 格式转换
+  // 后端 ClinicRecord → 本地 ClinicRecord 格式转换（全字段兜底，避免旧数据字段缺失导致白屏）
   const convertApiToLocal = (apiRecord: import('@shared/api.interface').ClinicRecord): ClinicRecord => {
+    const safeExam = (apiRecord.physicalExam as unknown) as Record<string, unknown>;
+    const safeDiagnoses = Array.isArray(apiRecord.diagnoses) ? apiRecord.diagnoses : [];
+    const safePrescriptions = Array.isArray(apiRecord.prescriptions) ? apiRecord.prescriptions : [];
+    const safeTreatmentPlan = Array.isArray(
+      (apiRecord as { treatmentPlan?: unknown }).treatmentPlan,
+    )
+      ? ((apiRecord as { treatmentPlan: { key: string; name: string; details?: string }[] })
+          .treatmentPlan as { key: string; name: string; details?: string }[])
+      : [];
+
     return {
-      id: apiRecord.id,
-      recordNo: apiRecord.recordNo,
-      visitDate: apiRecord.visitDate,
-      department: apiRecord.department,
-      departments: apiRecord.departments || [],
-      patientName: apiRecord.patientName,
-      gender: apiRecord.gender,
-      age: apiRecord.age,
-      phone: apiRecord.phone,
-      chiefComplaint: apiRecord.chiefComplaint,
-      presentIllness: apiRecord.presentIllness,
-      pastHistory: apiRecord.pastHistory,
-      personalHistory: apiRecord.personalHistory,
-      familyHistory: apiRecord.familyHistory,
+      id: apiRecord.id ?? '',
+      recordNo: apiRecord.recordNo ?? '',
+      visitDate: apiRecord.visitDate ?? '',
+      department: apiRecord.department ?? '',
+      departments: Array.isArray(apiRecord.departments) ? apiRecord.departments : [],
+      patientName: apiRecord.patientName ?? '',
+      gender: apiRecord.gender ?? '',
+      age: apiRecord.age ?? '',
+      phone: apiRecord.phone ?? '',
+      chiefComplaint: apiRecord.chiefComplaint ?? '',
+      presentIllness: apiRecord.presentIllness ?? '',
+      pastHistory: apiRecord.pastHistory ?? '',
+      personalHistory: apiRecord.personalHistory ?? '',
+      familyHistory: apiRecord.familyHistory ?? '',
       physicalExam: {
-        consciousness: apiRecord.physicalExam.consciousness,
-        orientation: apiRecord.physicalExam.orientation,
-        perception: apiRecord.physicalExam.perception,
-        thinking: apiRecord.physicalExam.thinking,
-        emotion: apiRecord.physicalExam.emotion,
-        cognition: apiRecord.physicalExam.cognition,
-        behavior: apiRecord.physicalExam.behavior,
-        general: apiRecord.physicalExam.general,
-        notes: apiRecord.physicalExam.notes,
+        consciousness: Array.isArray(safeExam.consciousness) ? safeExam.consciousness as string[] : [],
+        orientation: Array.isArray(safeExam.orientation) ? safeExam.orientation as string[] : [],
+        perception: Array.isArray(safeExam.perception) ? safeExam.perception as string[] : [],
+        thinking: Array.isArray(safeExam.thinking) ? safeExam.thinking as string[] : [],
+        emotion: Array.isArray(safeExam.emotion) ? safeExam.emotion as string[] : [],
+        cognition: Array.isArray(safeExam.cognition) ? safeExam.cognition as string[] : [],
+        behavior: Array.isArray(safeExam.behavior) ? safeExam.behavior as string[] : [],
+        general: typeof safeExam.general === 'string' ? safeExam.general : '',
+        notes: typeof safeExam.notes === 'string' ? safeExam.notes : '',
       },
-      auxiliaryExam: apiRecord.auxiliaryExam,
-      diagnoses: apiRecord.diagnoses.map((d) => ({
-        diseaseKey: d.diseaseKey,
+      auxiliaryExam: apiRecord.auxiliaryExam ?? '',
+      diagnoses: safeDiagnoses.map((d) => ({
+        diseaseKey: d.diseaseKey ?? '',
         severity: d.severity,
         subtype: d.subtype,
         course: d.course,
-        isSuspected: d.isSuspected,
+        isSuspected: d.isSuspected ?? false,
+        specifiers: [],
+        customName:
+          (d.diseaseKey?.startsWith('custom-user-') || d.diseaseKey?.startsWith('icd10:') || d.diseaseKey?.startsWith('icd11:')) && d.displayName
+            ? d.displayName
+            : undefined,
+        customIcd10: d.icd10,
       })),
-      prescriptions: apiRecord.prescriptions.map((p) => ({
-        drugKey: p.drugKey,
+      prescriptions: safePrescriptions.map((p) => ({
+        drugKey: p.drugKey ?? '',
         form: p.form,
         specLabel: p.specLabel,
         manufacturer: p.manufacturer,
-        dosageAmount: p.dosage,
-        frequency: p.frequency,
+        dosageAmount: p.dosage ?? '',
+        frequency: p.frequency ?? '',
         timing: p.timeOfDay,
         route: p.route,
         durationDays: p.durationDays ? String(p.durationDays) : '',
         quantity: p.quantity ? String(p.quantity) : '1',
         dosage: '',
         duration: p.durationDays ? `${p.durationDays}天` : '',
-        dosageMode: p.dosageMode,
-        morningDosage: p.morningDosage,
-        noonDosage: p.noonDosage,
-        eveningDosage: p.eveningDosage,
-        bedtimeDosage: p.bedtimeDosage,
-        frequencyPreset: p.frequencyPreset,
+        dosageMode: ((p as { dosageMode?: string }).dosageMode ?? 'simple') as 'simple' | 'flexible',
+        morningDosage: (p as { morningDosage?: string }).morningDosage,
+        noonDosage: (p as { noonDosage?: string }).noonDosage,
+        eveningDosage: (p as { eveningDosage?: string }).eveningDosage,
+        bedtimeDosage: (p as { bedtimeDosage?: string }).bedtimeDosage,
+        frequencyPreset: (p as { frequencyPreset?: string }).frequencyPreset,
+        customName:
+          p.drugKey?.startsWith('custom-drug-') && p.drugName
+            ? p.drugName
+            : undefined,
       })),
-      treatmentPlan: (apiRecord as { treatmentPlan?: { key: string; name: string; details?: string }[] }).treatmentPlan ?? [],
-      nonDrugTreatment: apiRecord.nonDrugTreatment,
-      healthEducation: apiRecord.healthEducation,
-      createdAt: new Date(apiRecord.createdAt).getTime(),
+      treatmentPlan: safeTreatmentPlan.map((t) => ({
+        key: t.key ?? '',
+        name: t.name ?? '',
+        details: t.details ?? '',
+      })),
+      nonDrugTreatment: apiRecord.nonDrugTreatment ?? '',
+      healthEducation: apiRecord.healthEducation ?? '',
+      createdAt: apiRecord.createdAt ? new Date(apiRecord.createdAt).getTime() : Date.now(),
     };
   };
 
@@ -395,8 +420,27 @@ const ClinicRecordPage = () => {
       ),
     });
 
-    // 辅助检查结果
-    pushTextSection('auxiliaryExam', '辅助检查结果：', record.auxiliaryExam || '无', false);
+    // 辅助检查结果（按行去重，同名项保留完整名称版本）
+    const dedupAuxExam = (text: string): string => {
+      if (!text) return text;
+      const lines = text.split('\n').filter((l) => l.trim());
+      const seen = new Map<string, { name: string; line: string; nameLen: number }>();
+      for (const line of lines) {
+        const idx = line.indexOf('：');
+        if (idx === -1) {
+          seen.set(line, { name: line, line, nameLen: line.length });
+          continue;
+        }
+        const name = line.slice(0, idx).trim();
+        const shortKey = name.replace(/（.*?）/g, '').trim().toLowerCase();
+        const existing = seen.get(shortKey);
+        if (!existing || name.length > existing.nameLen) {
+          seen.set(shortKey, { name, line, nameLen: name.length });
+        }
+      }
+      return Array.from(seen.values()).map((v) => v.line).join('\n');
+    };
+    pushTextSection('auxiliaryExam', '辅助检查结果：', dedupAuxExam(record.auxiliaryExam) || '无', false);
 
     // 诊断
     if (record.diagnoses.length > 0) {
@@ -446,35 +490,33 @@ const ClinicRecordPage = () => {
                           record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details
                         }
                       </p>
-                      <div className="flex flex-wrap gap-4 mt-2 ml-10">
+                      <div className="flex items-center gap-4 mt-2 ml-10">
                         {(() => {
                           const details = record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details || '';
-                          const names = details.split(/[、，,]/).map((s) => s.trim()).filter(Boolean);
-                          return names.map((name) => {
-                            const scale = PSYCHOLOGICAL_ASSESSMENT_SCALES.find(
-                              (s) => name.includes(s.name) || name === s.key,
-                            );
-                            if (!scale) return null;
-                            const url = resolveAppUrl(`/assessment/${scale.key.toLowerCase()}`);
-                            return (
-                              <div key={scale.key} className="text-center" style={{ width: '72px' }}>
-                                <QRCodeSVG
-                                  value={url}
-                                  size={72}
-                                  level="L"
-                                  includeMargin={false}
-                                />
-                                <p className="text-xs mt-1" style={{ fontSize: '10px', lineHeight: 1.2 }}>
-                                  {scale.name.slice(0, 6)}
-                                </p>
-                              </div>
-                            );
+                          const scaleKeys: string[] = [];
+                          PSYCHOLOGICAL_ASSESSMENT_SCALES.forEach((s) => {
+                            if (details.includes(s.name) || details.includes(s.key) || details.includes(s.englishAbbr)) {
+                              const scaleKey = s.key.toLowerCase().replace(/[^a-z0-9]/g, '');
+                              if (!scaleKeys.includes(scaleKey)) scaleKeys.push(scaleKey);
+                            }
                           });
+                          if (scaleKeys.length === 0) return null;
+                          const batchUrl = resolveAppUrl(`/clinic/assessment-task?scales=${scaleKeys.join(',')}`);
+                          return (
+                            <div className="text-center" style={{ width: '96px' }}>
+                              <QRCodeSVG
+                                value={batchUrl}
+                                size={96}
+                                level="M"
+                                includeMargin={false}
+                              />
+                              <p className="text-xs mt-1" style={{ fontSize: '11px', lineHeight: 1.3 }}>
+                                扫码完成全部测评
+                              </p>
+                            </div>
+                          );
                         })()}
                       </div>
-                      <p className="text-xs ml-10" style={{ fontSize: '11px', color: '#4a5568' }}>
-                        患者扫码作答
-                      </p>
                     </>
                   )}
                 </>
@@ -666,38 +708,40 @@ const ClinicRecordPage = () => {
     }
 
     return (
-      <div className="min-h-screen bg-[#fafbfc]">
+      <div className="min-h-screen bg-[#f0f7ff]">
         <div className="max-w-[960px] mx-auto px-4 md:px-6 py-16 text-center">
-          <AlertCircle className="w-12 h-12 text-[#cbd5e0] mx-auto mb-4" />
-          <p className="text-[#4a5568] text-base mb-2" style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}>
-            {title}
-          </p>
-          <p className="text-[#a0aec0] text-sm mb-6">
-            {subtitle}
-          </p>
-          {showLogin ? (
-            <button
-              onClick={() => navigate('/user/login')}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#2b6cb0] text-white text-sm rounded-md hover:bg-[#2c5282] transition-colors"
-              style={{ fontFamily: '"SimSun", "宋体", Georgia, serif' }}
-            >
-              <LogIn className="w-4 h-4" />
+          <div className="bg-white border border-[#bee3f8] rounded-[2px] p-10 inline-block">
+            <AlertCircle className="w-12 h-12 text-[#bee3f8] mx-auto mb-4" />
+            <p className="text-[#4a5568] text-base mb-2" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+              {title}
+            </p>
+            <p className="text-[#a0aec0] text-sm mb-6">
+              {subtitle}
+            </p>
+            {showLogin ? (
+              <button
+                onClick={() => navigate('/user/login')}
+                className="inline-flex items-center gap-1.5 px-5 py-2 bg-[#3182ce] text-white text-sm rounded-[2px] hover:bg-[#2c5282] transition-colors"
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              >
+                <LogIn className="w-4 h-4" />
+                {actionLabel}
+              </button>
+            ) : (
+              <button
+                onClick={() => navigate('/clinic/my-records')}
+                className="mt-4 text-[#3182ce] text-sm hover:underline"
+              >
               {actionLabel}
             </button>
-          ) : (
-            <button
-              onClick={() => navigate('/clinic/my-records')}
-              className="mt-4 text-[#2b6cb0] text-sm hover:underline"
-            >
-              {actionLabel}
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
+           )}
+          </div>
+         </div>
+       </div>
+     );
+   }
 
-  const visitDateFormatted = formatVisitDate(record.visitDate);
+   const visitDateFormatted = formatVisitDate(record.visitDate);
   const printTimeFormatted = formatPrintTime();
 
   // 抬头 + 患者信息（只出现在第 1 页）
@@ -759,7 +803,7 @@ const ClinicRecordPage = () => {
         className="mt-2 py-1.5 border-t border-b"
         style={{ borderColor: '#2d3748' }}
       >
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-1 text-sm">
+        <div className="flex items-center justify-between text-sm">
           <span>
             姓名：{record.patientName || '____________'}
           </span>
@@ -810,37 +854,59 @@ const ClinicRecordPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#e2e8f0] print:bg-white">
-      {/* 顶部操作栏（打印时隐藏） */}
-      <div className="bg-white border-b border-[#e2e8f0] sticky top-0 z-10 print:hidden">
-        <div className="max-w-[960px] mx-auto px-4 md:px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate(-1)}
-              className="flex items-center gap-1 text-[#4a5568] hover:text-[#1a365d] transition-colors text-sm"
-              aria-label="返回"
+    <ErrorBoundary
+      fallback={
+        <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
+          <div className="bg-white rounded-lg shadow-sm p-6 max-w-md text-center">
+            <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-3" />
+            <h2 className="text-lg font-bold text-[#1a202c] mb-2">
+              页面加载异常
+            </h2>
+            <p className="text-sm text-[#4a5568] mb-5">
+              数据格式不兼容或加载失败，请返回列表重试
+            </p>
+            <Link
+              to="/clinic/my-records"
+              className="inline-flex items-center justify-center h-9 px-4 bg-[#3182ce] text-white rounded text-sm hover:bg-[#2b6cb0]"
             >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">返回</span>
-            </button>
-            <span className="text-sm text-[#718096]">
-              病历号：{record.recordNo}
-            </span>
+              <ArrowLeft className="w-4 h-4 mr-1.5" />
+              返回病历列表
+            </Link>
           </div>
-          <div className="flex flex-col items-end gap-1">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={handlePrint}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#2d3748] border border-[#cbd5e0] rounded-md hover:bg-[#f7fafc] transition-colors"
-              >
-                <Printer className="w-4 h-4" />
-                打印
-              </button>
-              <button
-                onClick={handleExportImage}
-                disabled={exporting}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#2b6cb0] rounded-md hover:bg-[#2c5282] transition-colors disabled:opacity-60"
-              >
+        </div>
+      }
+    >
+      <div className="min-h-screen bg-[#f0f7ff] print:bg-white">
+       {/* 顶部操作栏（打印时隐藏） */}
+       <div className="bg-[#2c5282] text-white sticky top-0 z-10 print:hidden shadow-sm">
+         <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between">
+           <div className="flex items-center gap-3">
+             <button
+               onClick={() => navigate(-1)}
+               className="flex items-center gap-1 text-white/90 hover:text-white transition-colors text-sm"
+               aria-label="返回"
+             >
+               <ArrowLeft className="w-4 h-4" />
+               <span className="hidden sm:inline">返回</span>
+             </button>
+             <span className="text-sm text-white/70">
+               病历号：{record.recordNo}
+             </span>
+           </div>
+           <div className="flex flex-col items-end gap-1">
+             <div className="flex items-center gap-2">
+               <button
+                 onClick={handlePrint}
+                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
+               >
+                 <Printer className="w-4 h-4" />
+                 打印
+               </button>
+               <button
+                 onClick={handleExportImage}
+                 disabled={exporting}
+                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#3182ce] border border-white/20 rounded-[2px] hover:bg-[#2a6bb0] transition-colors disabled:opacity-60"
+               >
                 <Download className="w-4 h-4" />
                 {exporting ? '导出中...' : '导出图片'}
               </button>
@@ -864,7 +930,7 @@ const ClinicRecordPage = () => {
             return (
               <div
                 key={pageIdx}
-                className="a4-page bg-white shadow-md print:shadow-none"
+                 className="a4-page bg-white shadow-md print:shadow-none border border-[#bee3f8] print:border-0"
                 style={pageStyle}
               >
                 {pageIdx === 0 && headerNode}
@@ -895,7 +961,7 @@ const ClinicRecordPage = () => {
                       }}
                     >
                       {/* eslint-disable-next-line no-irregular-whitespace */}
-                      <span style={{ lineHeight: 1.8 }}>医师签名：</span>
+                      <span style={{ lineHeight: 1.8, letterSpacing: '0.1em' }}>医师签名：　　　　　　</span>
                     </div>
                   )}
                 </div>
@@ -932,7 +998,7 @@ const ClinicRecordPage = () => {
             本病历由「模拟门诊」生成。
             <Link
               to="/clinic"
-              className="text-[#2b6cb0] hover:underline ml-1"
+               className="text-[#3182ce] hover:underline ml-1"
             >
               再体验一次 →
             </Link>
@@ -1021,6 +1087,7 @@ const ClinicRecordPage = () => {
         }
       `}</style>
     </div>
+    </ErrorBoundary>
   );
 };
 

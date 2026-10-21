@@ -1623,6 +1623,46 @@ export const GENERAL_DIAGNOSES: GeneralDiagnosis[] = [
 
   // ============ 精神科 ============
   { key: 'irritability-state', name: '烦躁状态', icd10: 'R45.1', icd11: '', department: '精神科', aliases: ['易激惹', '情绪不稳', '易激惹状态'] },
+
+  // ============ 勃起功能障碍细分 ============
+  { key: 'organic-erectile-dysfunction', name: '器质性勃起功能障碍', icd10: 'N52.1', icd11: '', department: '男科/泌尿外科', aliases: ['器质性ED', '血管性勃起功能障碍', '神经性勃起功能障碍'] },
+  { key: 'mixed-erectile-dysfunction', name: '混合性勃起功能障碍', icd10: 'N52.9', icd11: '', department: '男科/泌尿外科', aliases: ['混合性ED', '心理+器质性勃起功能障碍'] },
+
+  // ============ 状态类诊断（精神科/神经内科） ============
+  { key: 'anxiety-state', name: '焦虑状态', icd10: 'R45.8', icd11: '', department: '精神科', aliases: ['焦虑状态（未达诊断）', '焦虑症状'] },
+  { key: 'agitation-state', name: '激越状态', icd10: 'R45.1', icd11: '', department: '精神科', aliases: ['精神运动性激越', '激越'] },
+  { key: 'delirium-state', name: '谵妄状态', icd10: 'F05', icd11: '', department: '精神科', aliases: ['谵妄', '急性脑病综合征', '意识模糊状态'] },
+
+  // ============ ICD-11 常见精神科诊断补充 ============
+  { key: 'bipolar-i-disorder', name: '双相I型障碍', icd10: 'F31', icd11: '', department: '精神科', aliases: ['双相情感障碍I型', '躁郁症（I型）'] },
+  { key: 'bipolar-ii-disorder', name: '双相II型障碍', icd10: 'F31.8', icd11: '', department: '精神科', aliases: ['双相情感障碍II型', '轻躁狂抑郁型双相'] },
+  { key: 'cyclothymia-disorder', name: '环性心境障碍', icd10: 'F34.0', icd11: '', department: '精神科', aliases: ['环性人格', '循环情感性障碍'] },
+  { key: 'dysthymia-disorder', name: '持续性抑郁障碍', icd10: 'F34.1', icd11: '', department: '精神科', aliases: ['恶劣心境', '抑郁性神经症'] },
+  { key: 'adjustment-depression', name: '适应障碍（抑郁反应）', icd10: 'F43.21', icd11: '', department: '精神科', aliases: ['适应性抑郁反应', '适应障碍伴抑郁情绪'] },
+  { key: 'adjustment-anxiety', name: '适应障碍（焦虑反应）', icd10: 'F43.22', icd11: '', department: '精神科', aliases: ['适应性焦虑反应', '适应障碍伴焦虑情绪'] },
+  { key: 'acute-stress-disorder', name: '急性应激障碍', icd10: 'F43.0', icd11: '', department: '精神科', aliases: ['急性应激反应'] },
+  { key: 'adjustment-disorder-mixed', name: '适应障碍（混合性情绪反应）', icd10: 'F43.25', icd11: '', department: '精神科', aliases: ['混合性焦虑抑郁反应'] },
+  { key: 'dissociative-disorder', name: '分离障碍', icd10: 'F44', icd11: '', department: '精神科', aliases: ['癔症（分离型）', '转换障碍'] },
+  { key: 'somatic-symptom-disorder', name: '躯体症状障碍', icd10: 'F45.1', icd11: '', department: '精神科', aliases: ['躯体形式障碍', '躯体化障碍'] },
+  { key: 'illness-anxiety-disorder', name: '疾病焦虑障碍', icd10: 'F45.2', icd11: '', department: '精神科', aliases: ['疑病症', '健康焦虑'] },
+  { key: 'conversion-disorder', name: '功能性神经症状障碍', icd10: 'F44.4', icd11: '', department: '精神科', aliases: ['转换障碍', '癔症（转换型）'] },
+  { key: 'premenstrual-dysphoric-disorder', name: '经前期烦躁障碍', icd10: 'N94.3', icd11: '', department: '精神科', aliases: ['经前情绪恶劣障碍', 'PMDD'] },
+  { key: 'postpartum-depression', name: '产后抑郁障碍', icd10: 'F53.0', icd11: '', department: '精神科', aliases: ['产后抑郁症', '产褥期抑郁症'] },
+  { key: 'perimenopause-depression', name: '围绝经期抑郁障碍', icd10: 'F32', icd11: '', department: '精神科', aliases: ['更年期抑郁', '绝经期抑郁'] },
+  { key: 'alcohol-use-disorder', name: '酒精使用障碍', icd10: 'F10.2', icd11: '', department: '精神科', aliases: ['酒精依赖', '酒依赖', '酒精成瘾'] },
+  { key: 'sedative-use-disorder', name: '镇静催眠药使用障碍', icd10: 'F13.2', icd11: '', department: '精神科', aliases: ['苯二氮䓬类依赖', '安眠药依赖'] },
+  { key: 'gaming-disorder', name: '游戏障碍', icd10: 'F63.8', icd11: '', department: '精神科', aliases: ['网络游戏障碍', '游戏成瘾'] },
+  { key: 'internet-addiction', name: '网络成瘾', icd10: 'F63.9', icd11: '', department: '精神科', aliases: ['互联网过度使用', '病理性上网'] },
+  { key: 'compulsive-gambling', name: '赌博障碍', icd10: 'F63.0', icd11: '', department: '精神科', aliases: ['病理性赌博', '强迫性赌博'] },
+  { key: 'hoarding-disorder', name: '囤积障碍', icd10: 'F63.8', icd11: '', department: '精神科', aliases: ['强迫性囤积'] },
+  { key: 'body-dysmorphic-disorder', name: '躯体变形障碍', icd10: 'F45.22', icd11: '', department: '精神科', aliases: ['体象障碍', '丑人恐惧症'] },
+  { key: 'excoriation-disorder', name: '抓挠（拔毛）障碍', icd10: 'F63.3', icd11: '', department: '精神科', aliases: ['抠皮症', '抓皮症', '拔毛癖'] },
+  { key: 'oppositional-defiant-disorder', name: '对立违抗障碍', icd10: 'F91.3', icd11: '', department: '精神科', aliases: ['ODD', '对立违抗性障碍'] },
+  { key: 'tic-disorder-psych', name: '抽动障碍', icd10: 'F95.9', icd11: '', department: '精神科', aliases: ['抽动秽语综合征', 'Tourette综合征'] },
+  { key: 'specific-phobia-disorder', name: '特定恐惧症', icd10: 'F40.2', icd11: '', department: '精神科', aliases: ['单纯恐怖症', '特定恐怖症'] },
+  { key: 'social-anxiety-disorder-psych', name: '社交焦虑障碍', icd10: 'F40.1', icd11: '', department: '精神科', aliases: ['社交恐怖症', '社交恐惧症'] },
+  { key: 'mdd-single-episode', name: '重性抑郁发作', icd10: 'F32', icd11: '', department: '精神科', aliases: ['单次发作抑郁症', '重度抑郁发作'] },
+  { key: 'puerperal-psychosis', name: '产后精神病', icd10: 'F53.1', icd11: '', department: '精神科', aliases: ['产褥期精神病'] },
 ];
 
 // 按科室分组索引

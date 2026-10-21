@@ -39,19 +39,13 @@ function buildBipolarName(
 ): string {
   const { episodeType, specifiers } = opts;
   if (!episodeType) {
-    return type === 'I'
-      ? '双相情感障碍 I 型'
-      : type === 'II'
-        ? '双相情感障碍 II 型'
-        : '双相情感障碍';
+    return '双相情感障碍';
   }
   const specStr =
     specifiers && specifiers.length > 0
       ? specifiers.filter((s) => s !== '伴混合特征').join('、')
       : '';
-  const prefix =
-    type === 'I' ? '双相情感障碍，目前为' : type === 'II' ? '双相情感障碍 II 型，目前为' : '双相情感障碍，目前为';
-  return `${prefix}${specStr ? specStr + '的' : ''}${episodeType}`;
+  return `双相情感障碍，目前为${specStr ? specStr + '的' : ''}${episodeType}`;
 }
 
 export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
@@ -144,10 +138,10 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
 
   // ============ 双相及相关障碍 ============
   'bipolar-i-disorder': {
-    baseName: '双相 I 型障碍',
+    baseName: '双相情感障碍 I 型',
     icd10: 'F31.9',
     icd11: '6A60',
-    aliases: ['双相情感障碍', '躁郁症', '双相障碍'],
+    aliases: ['双相情感障碍', '躁郁症', '双相障碍', '双相 I 型障碍'],
     episodeTypes: [
       '躁狂发作',
       '轻躁狂发作',
@@ -160,23 +154,35 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     subtypes: ['躁狂发作', '轻躁狂发作', '混合发作', '重性抑郁发作', '伴精神病性特征', '快速循环型'],
     severity: ['轻度', '中度', '重度'],
     specifiers: [...SPECIFIERS_PSYCHOTIC, ...SPECIFIERS_MOOD_FEATURES, '快速循环型'],
-    namePattern: ({ subtype, severity, specifiers }) => {
-      const parts: string[] = ['双相 I 型障碍'];
-      if (subtype && ['躁狂发作', '轻躁狂发作', '混合发作', '重性抑郁发作'].includes(subtype)) {
-        parts.push(`目前为${subtype}`);
-      } else if (subtype) {
-        parts.push(subtype);
+    namePattern: ({ episodeType, subtype, severity, specifiers }) => {
+      const activeEpisode =
+        episodeType ||
+        (subtype && ['躁狂发作', '轻躁狂发作', '混合发作', '重性抑郁发作', '重度抑郁发作', '中度抑郁发作', '轻度抑郁发作'].includes(subtype)
+          ? subtype
+          : undefined);
+      const featureParts: string[] = [];
+      if (severity) featureParts.push(severity);
+      if (specifiers && specifiers.length > 0) {
+        featureParts.push(...specifiers.filter((s) => s !== '快速循环型'));
       }
-      if (severity) parts.push(severity);
-      if (specifiers && specifiers.length > 0) parts.push(specifiers.join('、'));
-      return parts.join('，');
+      if (subtype === '快速循环型' || specifiers?.includes('快速循环型')) {
+        featureParts.push('快速循环型');
+      }
+      const featureStr = featureParts.length > 0 ? featureParts.join('、') : '';
+      if (!activeEpisode || activeEpisode === '缓解期') {
+        const base = '双相情感障碍';
+        const suffix = activeEpisode === '缓解期' ? '，目前为缓解期' : '';
+        const feat = featureStr ? `，${featureStr}` : '';
+        return `${base}${suffix}${feat}`;
+      }
+      return `双相情感障碍，目前为${featureStr ? featureStr + '的' : ''}${activeEpisode}`;
     },
   },
   'bipolar-ii-disorder': {
-    baseName: '双相 II 型障碍',
+    baseName: '双相情感障碍 II 型',
     icd10: 'F31.8',
     icd11: '6A61',
-    aliases: ['双相 II 型', '二型双相'],
+    aliases: ['双相 II 型', '二型双相', '双相 II 型障碍'],
     episodeTypes: [
       '轻躁狂发作',
       '重度抑郁发作',
@@ -187,16 +193,31 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     subtypes: ['轻躁狂发作', '重性抑郁发作', '快速循环型', '伴季节模式'],
     severity: ['轻度', '中度', '重度'],
     specifiers: [...SPECIFIERS_PSYCHOTIC, ...SPECIFIERS_MOOD_FEATURES, '快速循环型'],
-    namePattern: ({ subtype, severity, specifiers }) => {
-      const parts: string[] = ['双相 II 型障碍'];
-      if (subtype && ['轻躁狂发作', '重性抑郁发作'].includes(subtype)) {
-        parts.push(`目前为${subtype}`);
-      } else if (subtype) {
-        parts.push(subtype);
+    namePattern: ({ episodeType, subtype, severity, specifiers }) => {
+      const activeEpisode =
+        episodeType ||
+        (subtype && ['轻躁狂发作', '重性抑郁发作', '重度抑郁发作', '中度抑郁发作', '轻度抑郁发作'].includes(subtype)
+          ? subtype
+          : undefined);
+      const featureParts: string[] = [];
+      if (severity) featureParts.push(severity);
+      if (specifiers && specifiers.length > 0) {
+        featureParts.push(...specifiers.filter((s) => s !== '快速循环型' && s !== '伴季节模式'));
       }
-      if (severity) parts.push(severity);
-      if (specifiers && specifiers.length > 0) parts.push(specifiers.join('、'));
-      return parts.join('，');
+      if (subtype === '快速循环型' || specifiers?.includes('快速循环型')) {
+        featureParts.push('快速循环型');
+      }
+      if (subtype === '伴季节模式' || specifiers?.includes('伴季节模式')) {
+        featureParts.push('伴季节模式');
+      }
+      const featureStr = featureParts.length > 0 ? featureParts.join('、') : '';
+      if (!activeEpisode || activeEpisode === '缓解期') {
+        const base = '双相情感障碍';
+        const suffix = activeEpisode === '缓解期' ? '，目前为缓解期' : '';
+        const feat = featureStr ? `，${featureStr}` : '';
+        return `${base}${suffix}${feat}`;
+      }
+      return `双相情感障碍，目前为${featureStr ? featureStr + '的' : ''}${activeEpisode}`;
     },
   },
   'cyclothymic-disorder': {
