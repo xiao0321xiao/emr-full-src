@@ -31,6 +31,7 @@ export function DoctorSelect({
       const newDoc = addDoctor({
         name: keyword,
         department: '未分配',
+        departments: ['未分配'],
         title: '医师',
       });
       onChange(newDoc);

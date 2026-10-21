@@ -66,7 +66,8 @@ import {
   extractDoseUnit,
   type DrugItem,
 } from '@client/src/data/drug-database';
-import { DrugSelect, PatientSelect } from '@client/src/components/selectors';
+import { DrugSelect, PatientSelect, DepartmentSelect } from '@client/src/components/selectors';
+import type { HisDepartment } from '@shared/api.interface';
 import { ExamRequestModal } from '@client/src/components/ExamRequestModal';
 import { usePatients } from '@client/src/hooks/usePatients';
 import {
@@ -94,22 +95,31 @@ interface Patient {
 
 const mockPatients: Patient[] = [];
 
-const DEPARTMENT_OPTIONS = [
-  '全科医学科',
-  '内科',
-  '外科',
-  '骨科',
-  '妇产科',
-  '儿科',
-  '神经科',
-  '心血管科',
-  '呼吸科',
-  '消化科',
-  '精神科（精神心理科）',
-  '临床心理科',
-  '心身医学科',
-  '精神卫生中心',
+const CLINIC_DEPARTMENTS: HisDepartment[] = [
+  { id: 'dept-general', code: 'GEN', name: '全科医学科', deptType: 'clinical' },
+  { id: 'dept-internal', code: 'INT', name: '内科', deptType: 'clinical' },
+  { id: 'dept-surgery', code: 'SUR', name: '外科', deptType: 'clinical' },
+  { id: 'dept-ortho', code: 'ORT', name: '骨科', deptType: 'clinical' },
+  { id: 'dept-obgyn', code: 'OBG', name: '妇产科', deptType: 'clinical' },
+  { id: 'dept-pediatrics', code: 'PED', name: '儿科', deptType: 'clinical' },
+  { id: 'dept-neurology', code: 'NEU', name: '神经科', deptType: 'clinical' },
+  { id: 'dept-cardio', code: 'CAR', name: '心血管科', deptType: 'clinical' },
+  { id: 'dept-respiratory', code: 'RES', name: '呼吸科', deptType: 'clinical' },
+  { id: 'dept-gastro', code: 'GAS', name: '消化科', deptType: 'clinical' },
+  { id: 'dept-psychiatry', code: 'PSY', name: '精神科（精神心理科）', deptType: 'clinical' },
+  { id: 'dept-clin-psych', code: 'CPS', name: '临床心理科', deptType: 'clinical' },
+  { id: 'dept-psychosomatic', code: 'PSM', name: '心身医学科', deptType: 'clinical' },
+  { id: 'dept-mental-health', code: 'MHC', name: '精神卫生中心', deptType: 'clinical' },
 ];
+
+const DEPT_NAME_BY_ID: Record<string, string> = CLINIC_DEPARTMENTS.reduce(
+  (acc, d) => ({ ...acc, [d.id]: d.name }),
+  {} as Record<string, string>
+);
+const DEPT_ID_BY_NAME: Record<string, string> = CLINIC_DEPARTMENTS.reduce(
+  (acc, d) => ({ ...acc, [d.name]: d.id }),
+  {} as Record<string, string>
+);
 
 const TRANSFER_TYPE_OPTIONS = [
   '转普通病房',
@@ -444,7 +454,7 @@ export default function ClinicWorkstationPage() {
   const [currentDept, setCurrentDept] = useState<string>(() => {
     try {
       const saved = localStorage.getItem(DEPT_STORAGE_KEY);
-      if (saved && DEPARTMENT_OPTIONS.includes(saved)) return saved;
+      if (saved && DEPT_ID_BY_NAME[saved]) return saved;
     } catch {
       // ignore
     }
@@ -1225,16 +1235,12 @@ export default function ClinicWorkstationPage() {
         </div>
         <div className="flex items-center gap-2 md:w-64">
           <Label className="text-sm text-slate-600 whitespace-nowrap">出诊科室：</Label>
-          <Select value={currentDept} onValueChange={handleDeptChange}>
-            <SelectTrigger className="h-9">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {DEPARTMENT_OPTIONS.map((d) => (
-                <SelectItem key={d} value={d}>{d}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <DepartmentSelect
+            value={DEPT_ID_BY_NAME[currentDept] || ''}
+            onChange={(dept) => handleDeptChange(dept.name)}
+            departments={CLINIC_DEPARTMENTS}
+            placeholder="请选择出诊科室"
+          />
         </div>
       </div>
 
@@ -1604,16 +1610,12 @@ export default function ClinicWorkstationPage() {
              <div className="grid grid-cols-2 gap-3">
                <div className="space-y-1.5">
                  <Label className="text-sm font-medium text-slate-700">就诊科室</Label>
-                 <Select value={addPatientDept || currentDept} onValueChange={setAddPatientDept}>
-                   <SelectTrigger>
-                     <SelectValue />
-                   </SelectTrigger>
-                   <SelectContent>
-                     {DEPARTMENT_OPTIONS.map((d) => (
-                       <SelectItem key={d} value={d}>{d}</SelectItem>
-                     ))}
-                   </SelectContent>
-                 </Select>
+                 <DepartmentSelect
+                   value={DEPT_ID_BY_NAME[addPatientDept || currentDept] || ''}
+                   onChange={(dept) => setAddPatientDept(dept.name)}
+                   departments={CLINIC_DEPARTMENTS}
+                   placeholder="请选择就诊科室"
+                 />
                </div>
                <div className="space-y-1.5">
                  <Label className="text-sm font-medium text-slate-700">挂号类型</Label>
@@ -1713,18 +1715,12 @@ export default function ClinicWorkstationPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-slate-700">拟收住院科室</Label>
-                <Select value={admissionDept} onValueChange={setAdmissionDept}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="请选择科室" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DEPARTMENT_OPTIONS.map((dept) => (
-                      <SelectItem key={dept} value={dept}>
-                        {dept}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <DepartmentSelect
+                  value={DEPT_ID_BY_NAME[admissionDept] || ''}
+                  onChange={(dept) => setAdmissionDept(dept.name)}
+                  departments={CLINIC_DEPARTMENTS}
+                  placeholder="请选择科室"
+                />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-slate-700">建议住院日期</Label>
@@ -3254,18 +3250,12 @@ export default function ClinicWorkstationPage() {
               </div>
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-slate-700">接收科室</Label>
-                <Select value={receiveDept} onValueChange={setReceiveDept}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="请选择接收科室" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DEPARTMENT_OPTIONS.map((dept) => (
-                      <SelectItem key={dept} value={dept}>
-                        {dept}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <DepartmentSelect
+                  value={DEPT_ID_BY_NAME[receiveDept] || ''}
+                  onChange={(dept) => setReceiveDept(dept.name)}
+                  departments={CLINIC_DEPARTMENTS}
+                  placeholder="请选择接收科室"
+                />
               </div>
             </div>
 

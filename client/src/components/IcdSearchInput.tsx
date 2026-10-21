@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { Search, X, ChevronUp, ChevronDown, Star, Trash2 } from 'lucide-react';
+import { Search, X, ChevronUp, ChevronDown, Star, Trash2, Edit3, Check } from 'lucide-react';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 
 // ICD-10/11 编码搜索选择器组件
@@ -56,7 +56,11 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editQuery, setEditQuery] = useState('');
+  const [editFocused, setEditFocused] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const editInputRef = useRef<HTMLInputElement>(null);
 
   // 解析当前 value 为诊断条目数组（用于编号管理）
   const items = useMemo(() => parseDiagnosisText(value), [value]);
@@ -147,6 +151,54 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     commitItems(newItems);
   };
 
+  // 开始编辑某条诊断
+  const handleStartEdit = (index: number) => {
+    setEditingIndex(index);
+    setEditQuery(items[index].text);
+    setEditFocused(true);
+    setTimeout(() => editInputRef.current?.focus(), 0);
+  };
+
+  // 保存编辑（直接用输入框的文本）
+  const handleSaveEdit = () => {
+    if (editingIndex === null) return;
+    const newItems = [...items];
+    newItems[editingIndex] = {
+      ...newItems[editingIndex],
+      text: editQuery.trim() || newItems[editingIndex].text,
+    };
+    commitItems(newItems);
+    setEditingIndex(null);
+    setEditQuery('');
+  };
+
+  // 编辑时选中ICD搜索结果，替换该条诊断
+  const handleEditSelectEntry = (entry: IcdEntry) => {
+    if (editingIndex === null) return;
+    const line = `${entry.name}（${entry.version} ${entry.code}）`;
+    const newItems = [...items];
+    newItems[editingIndex] = { ...newItems[editingIndex], text: line };
+    commitItems(newItems);
+    setEditingIndex(null);
+    setEditQuery('');
+    setEditFocused(false);
+  };
+
+  // 取消编辑
+  const handleCancelEdit = () => {
+    setEditingIndex(null);
+    setEditQuery('');
+    setEditFocused(false);
+  };
+
+  // 编辑模式下的 ICD 搜索结果
+  const editResults = useMemo(() => {
+    if (!editQuery.trim()) return [];
+    return searchIcd(editQuery.trim(), { limit: 15, version: icdVersion });
+  }, [editQuery, icdVersion]);
+
+  const showEditDropdown = editFocused && editQuery.trim() && editResults.length > 0 && editingIndex !== null;
+
   return (
     <div className={`relative ${className}`} ref={wrapperRef}>
       {label && (
@@ -200,59 +252,144 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
           {items.map((item, index) => (
             <div
               key={index}
-              className={`flex items-center gap-2 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 ${
+              className={`border-b border-slate-100 last:border-b-0 ${
                 item.isPrimary ? 'bg-blue-50/50' : ''
               }`}
             >
-              <span
-                className={`flex-shrink-0 w-7 text-xs font-medium ${
-                  item.isPrimary ? 'text-blue-600' : 'text-slate-400'
-                }`}
-              >
-                {index + 1}.
-              </span>
-              <span className="flex-1 text-slate-800 break-words">{item.text}</span>
-              <div className="flex items-center gap-0.5 flex-shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleSetPrimary(index)}
-                  disabled={index === 0}
-                  className="p-1 text-slate-400 hover:text-amber-500 disabled:opacity-30 disabled:cursor-not-allowed"
-                  aria-label="设为主诊断"
-                  title="设为主诊断"
-                >
-                  <Star className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleMoveUp(index)}
-                  disabled={index === 0}
-                  className="p-1 text-slate-400 hover:text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed"
-                  aria-label="上移"
-                  title="上移"
-                >
-                  <ChevronUp className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleMoveDown(index)}
-                  disabled={index === items.length - 1}
-                  className="p-1 text-slate-400 hover:text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed"
-                  aria-label="下移"
-                  title="下移"
-                >
-                  <ChevronDown className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleRemove(index)}
-                  className="p-1 text-slate-400 hover:text-red-500"
-                  aria-label="删除"
-                  title="删除"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
+              {editingIndex === index ? (
+                <div className="relative px-3 py-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`flex-shrink-0 w-7 text-xs font-medium ${
+                        item.isPrimary ? 'text-blue-600' : 'text-slate-400'
+                      }`}
+                    >
+                      {index + 1}.
+                    </span>
+                    <div className="relative flex-1">
+                      <input
+                        ref={editInputRef}
+                        type="text"
+                        value={editQuery}
+                        onChange={(e) => setEditQuery(e.target.value)}
+                        onFocus={() => setEditFocused(true)}
+                        onBlur={() => setTimeout(() => setEditFocused(false), 150)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleSaveEdit();
+                          } else if (e.key === 'Escape') {
+                            handleCancelEdit();
+                          }
+                        }}
+                        className="w-full border border-blue-400 rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      />
+                      {showEditDropdown && (
+                        <div className="absolute top-full left-0 right-0 mt-1 max-h-52 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50">
+                          {editResults.map((entry) => (
+                            <button
+                              key={entry.key}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                handleEditSelectEntry(entry);
+                              }}
+                              className="w-full px-3 py-1.5 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 flex items-center gap-2"
+                            >
+                              <span className="flex-1 truncate text-slate-800">{entry.name}</span>
+                              <span className="flex items-center gap-1 flex-shrink-0">
+                                <span className="text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-600 flex-shrink-0">
+                                  {entry.version}
+                                </span>
+                                <span className="text-xs text-slate-400 font-mono">{entry.code}</span>
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSaveEdit}
+                      className="p-1 text-green-600 hover:text-green-700 bg-green-50 rounded"
+                      aria-label="保存编辑"
+                      title="保存"
+                    >
+                      <Check className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCancelEdit}
+                      className="p-1 text-slate-400 hover:text-slate-600 bg-slate-100 rounded"
+                      aria-label="取消编辑"
+                      title="取消"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 px-3 py-2 text-sm">
+                  <span
+                    className={`flex-shrink-0 w-7 text-xs font-medium ${
+                      item.isPrimary ? 'text-blue-600' : 'text-slate-400'
+                    }`}
+                  >
+                    {index + 1}.
+                  </span>
+                  <span className="flex-1 text-slate-800 break-words">{item.text}</span>
+                  <div className="flex items-center gap-0.5 flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleStartEdit(index)}
+                      className="p-1 text-slate-400 hover:text-blue-500"
+                      aria-label="编辑"
+                      title="编辑"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSetPrimary(index)}
+                      disabled={index === 0}
+                      className="p-1 text-slate-400 hover:text-amber-500 disabled:opacity-30 disabled:cursor-not-allowed"
+                      aria-label="设为主诊断"
+                      title="设为主诊断"
+                    >
+                      <Star className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMoveUp(index)}
+                      disabled={index === 0}
+                      className="p-1 text-slate-400 hover:text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                      aria-label="上移"
+                      title="上移"
+                    >
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMoveDown(index)}
+                      disabled={index === items.length - 1}
+                      className="p-1 text-slate-400 hover:text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed"
+                      aria-label="下移"
+                      title="下移"
+                    >
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemove(index)}
+                      className="p-1 text-slate-400 hover:text-red-500"
+                      aria-label="删除"
+                      title="删除"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>

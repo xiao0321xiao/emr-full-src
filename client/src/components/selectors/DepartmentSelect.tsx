@@ -3,9 +3,7 @@ import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import type { HisDepartment } from '@shared/api.interface';
 
-interface DepartmentSelectProps {
-  value: string;
-  onChange: (dept: HisDepartment) => void;
+interface DepartmentSelectBaseProps {
   departments?: HisDepartment[];
   placeholder?: string;
   width?: string;
@@ -14,16 +12,31 @@ interface DepartmentSelectProps {
   onCreate?: (keyword: string) => void;
 }
 
-export function DepartmentSelect({
-  value,
-  onChange,
-  departments,
-  placeholder = '请选择科室',
-  width,
-  disabled,
-  allowCreate = false,
-  onCreate,
-}: DepartmentSelectProps) {
+interface DepartmentSelectSingleProps extends DepartmentSelectBaseProps {
+  multiple?: false;
+  value: string;
+  onChange: (dept: HisDepartment) => void;
+}
+
+interface DepartmentSelectMultiProps extends DepartmentSelectBaseProps {
+  multiple: true;
+  value: string[];
+  onChange: (depts: HisDepartment[]) => void;
+}
+
+type DepartmentSelectProps = DepartmentSelectSingleProps | DepartmentSelectMultiProps;
+
+export function DepartmentSelect(props: DepartmentSelectProps) {
+  const {
+    departments,
+    placeholder = '请选择科室',
+    width,
+    disabled,
+    allowCreate = false,
+    onCreate,
+    multiple = false,
+  } = props;
+
   const baseItems = departments && departments.length > 0 ? departments : EXTRA_DEPARTMENTS;
   const [customItems, setCustomItems] = useState<HisDepartment[]>([]);
   const items = useMemo(
@@ -43,15 +56,35 @@ export function DepartmentSelect({
         description: keyword,
       };
       setCustomItems((prev) => [...prev, newDept]);
-      onChange(newDept);
+      if (multiple && props.multiple) {
+        const currentIds = Array.isArray(props.value) ? props.value : [];
+        props.onChange([
+          ...items.filter((d) => currentIds.includes(d.id)),
+          newDept,
+        ]);
+      } else {
+        (props as DepartmentSelectSingleProps).onChange(newDept);
+      }
     }
   };
+
+  const handleChange = (v: HisDepartment | HisDepartment[]) => {
+    if (multiple) {
+      (props as DepartmentSelectMultiProps).onChange(v as HisDepartment[]);
+    } else {
+      (props as DepartmentSelectSingleProps).onChange(v as HisDepartment);
+    }
+  };
+
+  const value = multiple
+    ? (props as DepartmentSelectMultiProps).value
+    : (props as DepartmentSelectSingleProps).value;
 
   return (
     <SearchableSelect<HisDepartment>
       items={items}
       value={value}
-      onChange={(v) => onChange(v as HisDepartment)}
+      onChange={handleChange}
       searchKeys={['name', 'code']}
       labelKey="name"
       valueKey="id"
@@ -61,6 +94,7 @@ export function DepartmentSelect({
       onCreate={handleCreate}
       width={width}
       disabled={disabled}
+      multiple={multiple}
       emptyText="无匹配科室"
       createText={(kw) => `新建科室：${kw}`}
       renderItem={(item) => (

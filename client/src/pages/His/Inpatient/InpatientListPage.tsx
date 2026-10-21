@@ -35,7 +35,7 @@ import type { HisInpatient, HisDepartment, HisBed } from '@shared/api.interface'
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
-import { DoctorSelect } from '@client/src/components/selectors';
+import { DoctorSelect, DepartmentSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
 
 export default function InpatientListPage() {
@@ -348,19 +348,12 @@ export default function InpatientListPage() {
             </div>
             <div className="w-48">
               <label className="text-sm text-slate-600 mb-1 block">科室</label>
-              <Select value={deptId} onValueChange={setDeptId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="全部科室" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">全部科室</SelectItem>
-                  {departments.map((d) => (
-                    <SelectItem key={d.id} value={d.id}>
-                      {d.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <DepartmentSelect
+                value={deptId}
+                onChange={(dept) => setDeptId(dept.id)}
+                departments={departments}
+                placeholder="全部科室"
+              />
             </div>
             <div className="w-40">
               <label className="text-sm text-slate-600 mb-1 block">状态</label>
@@ -634,18 +627,12 @@ export default function InpatientListPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="new-patient-dept">科室 <span className="text-red-500">*</span></Label>
-                <Select value={newDeptId} onValueChange={setNewDeptId}>
-                  <SelectTrigger id="new-patient-dept">
-                    <SelectValue placeholder="请选择科室" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {departments.map((d) => (
-                      <SelectItem key={d.id} value={d.id}>
-                        {d.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <DepartmentSelect
+                  value={newDeptId}
+                  onChange={(dept) => setNewDeptId(dept.id)}
+                  departments={departments}
+                  placeholder="请选择科室"
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="new-patient-bed">床号</Label>

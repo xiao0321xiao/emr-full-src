@@ -21,7 +21,7 @@ import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { DoctorSelect, PatientSelect, BedSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
 import type { BedItem } from '@client/src/data/beds';
-import type { Patient } from '@client/src/data/patients';
+import { GENDER_OPTIONS, type Patient } from '@client/src/data/patients';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
@@ -87,6 +87,11 @@ export default function AdmissionPage() {
 
   const [diagnosis, setDiagnosis] = useState('');
   const [admissionReason, setAdmissionReason] = useState('');
+
+  // 性别编辑状态
+  const [genderValue, setGenderValue] = useState<string>('');
+  const [genderCustom, setGenderCustom] = useState<string>('');
+  const isGenderOther = genderValue === '其他';
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [nursingGrade, setNursingGrade] = useState('二级');
   const [admissionSource, setAdmissionSource] = useState('门诊');
@@ -202,6 +207,15 @@ export default function AdmissionPage() {
       setDiagnosis(record.diagnoses.map((d) => d.displayName).join('、'));
     }
     setAdmissionReason(record.chiefComplaint || '');
+    // 同步性别：匹配预设选项则选中对应项，否则归为"其他"并填入自定义值
+    const g = record.gender || '男';
+    if ((GENDER_OPTIONS as readonly string[]).includes(g)) {
+      setGenderValue(g);
+      setGenderCustom('');
+    } else {
+      setGenderValue('其他');
+      setGenderCustom(g);
+    }
     if (record.department) {
       const matchedDept = departments.find(
         (d) => d.name === record.department || d.name.includes(record.department) || record.department.includes(d.name)
@@ -284,6 +298,14 @@ export default function AdmissionPage() {
       updatedAt: new Date().toISOString(),
     };
     setSelectedRecord(pseudoRecord);
+    const g = patient.gender || '男';
+    if ((GENDER_OPTIONS as readonly string[]).includes(g)) {
+      setGenderValue(g);
+      setGenderCustom('');
+    } else {
+      setGenderValue('其他');
+      setGenderCustom(g);
+    }
     if (patient.department) {
       const matchedDept = departments.find(
         (d) => d.name === patient.department || d.name.includes(patient.department) || patient.department.includes(d.name)
@@ -384,6 +406,14 @@ export default function AdmissionPage() {
     setSelectedRecord(pseudoRecord);
     setDiagnosis(cert.diagnosis);
     setAdmissionReason(cert.admissionReason || '');
+    const g = cert.gender || '男';
+    if ((GENDER_OPTIONS as readonly string[]).includes(g)) {
+      setGenderValue(g);
+      setGenderCustom('');
+    } else {
+      setGenderValue('其他');
+      setGenderCustom(g);
+    }
     setActiveCertId(cert.id);
 
     // 滚动到入院表单区域，提升操作体验
@@ -427,7 +457,9 @@ export default function AdmissionPage() {
       setError('');
       const result = await api.his.admitInpatient({
         patientName: selectedRecord.patientName,
-        gender: selectedRecord.gender,
+        gender: isGenderOther
+          ? (genderCustom.trim() || '其他')
+          : genderValue,
         age: Number(selectedRecord.age) || 0,
         phone: selectedRecord.phone,
         clinicRecordId: selectedRecord.id.startsWith('cert_')
@@ -702,12 +734,26 @@ export default function AdmissionPage() {
               </div>
               <div>
                 <label className="block text-sm text-slate-600 mb-1">性别</label>
-                <input
-                  type="text"
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-slate-50 text-slate-700"
-                  value={selectedRecord?.gender || ''}
-                  readOnly
-                />
+                <Select value={genderValue} onValueChange={setGenderValue}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="请选择性别" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {GENDER_OPTIONS.map((g) => (
+                      <SelectItem key={g} value={g}>{g}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {isGenderOther && (
+                  <div className="mt-2">
+                    <Input
+                      value={genderCustom}
+                      onChange={(e) => setGenderCustom(e.target.value)}
+                      placeholder="请输入自定义性别描述"
+                      className="text-sm"
+                    />
+                  </div>
+                )}
               </div>
               <div>
                 <label className="block text-sm text-slate-600 mb-1">年龄</label>
@@ -756,6 +802,7 @@ export default function AdmissionPage() {
                   onChange={handleBedChange}
                   department={departments.find((d) => d.id === selectedDeptId)?.name}
                   items={bedItems}
+                  onlyEmpty={true}
                   placeholder="请选择床位"
                   allowCreate
                   disabled={!selectedDeptId}

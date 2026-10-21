@@ -6,6 +6,7 @@ interface BedSelectProps {
   value: string;
   onChange: (bed: BedItem) => void;
   department?: string;
+  onlyEmpty?: boolean;
   placeholder?: string;
   width?: string;
   disabled?: boolean;
@@ -18,6 +19,7 @@ export function BedSelect({
   value,
   onChange,
   department,
+  onlyEmpty = false,
   placeholder = '请选择床位',
   width,
   disabled,
@@ -31,9 +33,21 @@ export function BedSelect({
     () => [...baseItems, ...customItems],
     [baseItems, customItems]
   );
-  const items = department
+  let items = department
     ? allItems.filter((bed) => bed.department === department)
     : allItems;
+  // 完全匹配为空时尝试模糊匹配
+  if (department && items.length === 0) {
+    items = allItems.filter(
+      (bed) =>
+        bed.department.includes(department) ||
+        department.includes(bed.department)
+    );
+  }
+  // 只显示空床
+  if (onlyEmpty) {
+    items = items.filter((bed) => bed.status === 'empty');
+  }
 
   const handleCreate = (keyword: string) => {
     if (onCreate) {
