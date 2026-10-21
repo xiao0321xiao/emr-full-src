@@ -61,7 +61,11 @@ export const FREQUENCY_OPTIONS = [
   '必要时(PRN)',
 ];
 
-export const TIME_OPTIONS = ['饭前', '饭后', '睡前', '空腹'];
+export const TIME_OPTIONS = [
+  '饭前', '饭后', '餐中', '睡前', '晨起空腹',
+  '早晚分服', '空腹', '餐时', '临睡前',
+  'bid', 'tid', 'qid', 'qn', 'qod', 'qd',
+];
 
 export const ROUTE_OPTIONS = [
   '口服',
@@ -70,6 +74,13 @@ export const ROUTE_OPTIONS = [
   '静脉滴注',
   '皮下注射',
   '外用',
+  '舌下含服',
+  '雾化吸入',
+  '直肠给药',
+  '阴道给药',
+  '眼用',
+  '耳用',
+  '鼻用',
 ];
 
 export const FREQUENCY_PRESETS = [
@@ -754,4 +765,43 @@ export function getDefaultForm(drugKey: string): string {
   const specs = MEDICATION_SPEC_MAP[drugKey];
   if (!specs || specs.length === 0) return 'tablet';
   return specs[0].form;
+}
+
+// 剂量单位选项
+export const DOSAGE_UNIT_OPTIONS = ['mg', 'g', 'ml', 'μg', '片', '粒', '支', '袋', '滴', 'IU'];
+
+// 按厂家维度组织规格：返回 { manufacturer, specs: {label, strength, packageSize, form}[] }[]
+export function getMedicationByManufacturer(drugKey: string): {
+  manufacturer: string;
+  specs: { label: string; strength: string; packageSize: string; form: string }[];
+}[] {
+  const specs = MEDICATION_SPEC_MAP[drugKey];
+  if (!specs) return [];
+  const map = new Map<string, { label: string; strength: string; packageSize: string; form: string }[]>();
+  for (const s of specs) {
+    for (const m of s.manufacturers) {
+      if (!map.has(m)) map.set(m, []);
+      map.get(m)!.push({
+        label: s.label,
+        strength: s.strength,
+        packageSize: s.packageSize,
+        form: s.form,
+      });
+    }
+  }
+  return Array.from(map.entries()).map(([manufacturer, specsList]) => ({
+    manufacturer,
+    specs: specsList,
+  }));
+}
+
+// 从规格 strength 中提取剂量单位
+export function extractDoseUnitFromStrength(strength: string): string {
+  if (!strength) return 'mg';
+  const match = strength.match(/(mg|g|ml|μg|mcg|万单位|IU|U)/i);
+  if (!match) return 'mg';
+  const unit = match[1];
+  if (/^(mg|g|ml)$/i.test(unit)) return unit.toLowerCase();
+  if (unit.toLowerCase() === 'mcg') return 'μg';
+  return unit;
 }

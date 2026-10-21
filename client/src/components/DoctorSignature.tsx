@@ -27,15 +27,18 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
 }) => {
   const { doctors } = useDoctors();
   const [open, setOpen] = useState(false);
+  const [isSigned, setIsSigned] = useState(false);
 
   // 默认医生为乐可（系统内置默认医师）
   // hasSignature 判断医生是否配置了电子签名图片
-  // showSignatureImage 仅在要求显示图片且医生有签名时为真，避免显示破损图
+  // showSignatureImage：非 editable 模式下由 showImage 控制；editable 模式下需 isSigned 为 true
   const displayName = doctorName || '乐可';
   const hasSignature = doctors.find(
     (d) => d.name === displayName && d.hasSignature,
   );
-  const showSignatureImage = showImage && (displayName === '乐可' || hasSignature !== undefined);
+  const showSignatureImage = editable
+    ? isSigned && (displayName === '乐可' || hasSignature !== undefined)
+    : showImage && (displayName === '乐可' || hasSignature !== undefined);
 
   // 获取签名图片 URL
   // 乐可是系统内置医生，直接返回导入的签名图
@@ -54,6 +57,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   const signatureUrl = getSignatureUrl(displayName);
 
   const handleSelect = (name: string) => {
+    setIsSigned(true);
     onSelect?.(name);
     setOpen(false);
   };

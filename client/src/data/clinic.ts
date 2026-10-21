@@ -26,6 +26,7 @@ export interface PrescriptionItem {
   quantity?: string;
   dosage: string;
   duration: string;
+  dosageUnit?: string;
   // 灵活模式字段
   dosageMode?: 'simple' | 'flexible';
   morningDosage?: string;
