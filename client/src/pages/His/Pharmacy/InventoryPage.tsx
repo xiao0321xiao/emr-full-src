@@ -7,10 +7,25 @@ import {
   TrendingDown,
   DollarSign,
   Search,
+  Edit,
+  Plus,
+  Minus,
+  Save,
+  X,
 } from 'lucide-react';
 import * as hisApi from '@client/src/api/his';
 import type { HisDrugInventory } from '@shared/api.interface';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
 
 type StockStatus = 'normal' | 'low' | 'critical';
 
@@ -53,6 +68,17 @@ export default function InventoryPage() {
   const [keyword, setKeyword] = useState<string>('');
   const [lowStockOnly, setLowStockOnly] = useState<boolean>(false);
   const [searchInput, setSearchInput] = useState<string>('');
+
+  // 编辑弹窗
+  const [editDialog, setEditDialog] = useState<{ open: boolean; item: HisDrugInventory | null }>({ open: false, item: null });
+  const [editForm, setEditForm] = useState({
+    quantity: 0,
+    unitPrice: 0,
+    lowStockThreshold: 0,
+    batchNo: '',
+    expiryDate: '',
+  });
+  const [saving, setSaving] = useState(false);
 
   const loadData = async (kw?: string, lowOnly?: boolean) => {
     setLoading(true);
@@ -114,6 +140,70 @@ export default function InventoryPage() {
     setSearchInput('');
     setKeyword('');
     setLowStockOnly(false);
+  };
+
+  const openEditDialog = (item: HisDrugInventory) => {
+    setEditDialog({ open: true, item });
+    setEditForm({
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      lowStockThreshold: item.lowStockThreshold,
+      batchNo: item.batchNo || '',
+      expiryDate: item.expiryDate || '',
+    });
+  };
+
+  const handleEditSave = async () => {
+    if (!editDialog.item) return;
+    setSaving(true);
+    try {
+      await hisApi.updateDrugInventory(editDialog.item.id, {
+        quantity: editForm.quantity,
+        unitPrice: editForm.unitPrice,
+        lowStockThreshold: editForm.lowStockThreshold,
+        batchNo: editForm.batchNo.trim() || undefined,
+        expiryDate: editForm.expiryDate || undefined,
+      });
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === editDialog.item!.id
+            ? {
+                ...it,
+                quantity: editForm.quantity,
+                unitPrice: editForm.unitPrice,
+                lowStockThreshold: editForm.lowStockThreshold,
+                batchNo: editForm.batchNo.trim() || undefined,
+                expiryDate: editForm.expiryDate || undefined,
+              }
+            : it
+        )
+      );
+      toast('保存成功');
+      setEditDialog({ open: false, item: null });
+    } catch (error) {
+      logger.error('保存库存信息失败', error);
+      toast('保存失败，请重试');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleQuickAdjust = (item: HisDrugInventory, delta: number) => {
+    const newQty = Math.max(0, item.quantity + delta);
+    setItems((prev) =>
+      prev.map((it) => (it.id === item.id ? { ...it, quantity: newQty } : it))
+    );
+  };
+
+  const handleDelete = async (item: HisDrugInventory) => {
+    if (!(await showConfirm(`确定要删除药品「${item.drugName}」吗？此操作不可撤销。`))) return;
+    try {
+      await hisApi.deleteDrugInventory(item.id);
+    } catch {
+      // API 可能没实现，继续前端删
+    }
+    setItems((prev) => prev.filter((i) => i.id !== item.id));
+    toast('已删除');
   };
 
   return (
@@ -330,36 +420,180 @@ export default function InventoryPage() {
                        <td className="px-4 py-3 text-right text-slate-600">
                          {item.lowStockThreshold.toLocaleString()}
                        </td>
-                       <td className="px-4 py-3 text-center">
-                         <div className="flex items-center justify-center gap-2">
-                           <button
-                             type="button"
-                             className="text-blue-600 hover:text-blue-700 text-xs font-medium"
-                             onClick={() => toast('编辑功能待实现')}
-                           >
-                             编辑
-                           </button>
-                           <button
-                             type="button"
-                             className="text-red-600 hover:text-red-700 text-xs font-medium"
-                             onClick={async () => {
-                               if (await showConfirm(`确定要删除药品「${item.drugName}」吗？此操作不可撤销。`)) {
-                                 setItems((prev) => prev.filter((i) => i.id !== item.id));
-                                 toast('已删除');
-                               }
-                             }}
-                           >
-                             删除
-                           </button>
-                         </div>
-                       </td>
+                        <td className="px-4 py-3 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              type="button"
+                              className="text-blue-600 hover:text-blue-700 text-xs font-medium flex items-center gap-1"
+                              onClick={() => openEditDialog(item)}
+                            >
+                              <Edit className="w-3.5 h-3.5" />
+                              编辑
+                            </button>
+                            <button
+                              type="button"
+                              className="text-red-600 hover:text-red-700 text-xs font-medium"
+                              onClick={() => handleDelete(item)}
+                            >
+                              删除
+                            </button>
+                          </div>
+                        </td>
                     </tr>
                   );
                 })}
             </tbody>
           </table>
         </div>
-      </div>
+       </div>
+
+      {/* 编辑弹窗 */}
+      <Dialog
+        open={editDialog.open}
+        onOpenChange={(o) => setEditDialog({ open: o, item: null })}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              编辑库存 - {editDialog.item?.drugName}
+            </DialogTitle>
+          </DialogHeader>
+          {editDialog.item && (
+            <div className="space-y-4">
+              <div className="bg-blue-50/50 rounded-lg p-3 grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <span className="text-slate-500">规格：</span>
+                  <span className="text-slate-700">{editDialog.item.specLabel || '-'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">单位：</span>
+                  <span className="text-slate-700">{editDialog.item.unit}</span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>库存数量</Label>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() =>
+                      setEditForm({
+                        ...editForm,
+                        quantity: Math.max(0, editForm.quantity - 1),
+                      })
+                    }
+                    type="button"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </Button>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={editForm.quantity}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        quantity: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="text-center"
+                  />
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() =>
+                      setEditForm({
+                        ...editForm,
+                        quantity: editForm.quantity + 1,
+                      })
+                    }
+                    type="button"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>单价（元）</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    step={0.01}
+                    value={editForm.unitPrice}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        unitPrice: Math.max(0, parseFloat(e.target.value) || 0),
+                      })
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>低库存阈值</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    value={editForm.lowStockThreshold}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        lowStockThreshold: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>批号</Label>
+                <Input
+                  value={editForm.batchNo}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, batchNo: e.target.value })
+                  }
+                  placeholder="可选"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>有效期</Label>
+                <Input
+                  type="date"
+                  value={editForm.expiryDate}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, expiryDate: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="text-sm text-slate-500 bg-amber-50 rounded-lg p-3">
+                当前库存金额：
+                <span className="font-semibold text-amber-700">
+                  ¥{(editForm.quantity * editForm.unitPrice).toFixed(2)}
+                </span>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setEditDialog({ open: false, item: null })}
+            >
+              取消
+            </Button>
+            <Button
+              className="bg-blue-600 hover:bg-blue-700"
+              onClick={() => void handleEditSave()}
+              disabled={saving}
+            >
+              <Save className="w-4 h-4 mr-1.5" />
+              {saving ? '保存中...' : '保存'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

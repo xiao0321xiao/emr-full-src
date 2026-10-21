@@ -31,16 +31,21 @@ import {
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
 
-const MOCK_REQUESTS = [
-  { id: 'SS202401001', patient: '张大爷', gender: '男', age: 72, dept: '心内科', surgery: '冠脉搭桥术', level: '三级', date: '2024-01-16', doctor: '王主任', status: 'approved', urgency: 'normal' },
-  { id: 'SS202401002', patient: '李阿姨', gender: '女', age: 65, dept: '普外科', surgery: '胆囊切除术', level: '二级', date: '2024-01-16', doctor: '李主任', status: 'pending', urgency: 'urgent' },
-  { id: 'SS202401003', patient: '王大爷', gender: '男', age: 78, dept: '心外科', surgery: '主动脉瓣置换术', level: '四级', date: '2024-01-17', doctor: '刘主任', status: 'pending', urgency: 'urgent' },
-  { id: 'SS202401004', patient: '赵阿姨', gender: '女', age: 58, dept: '骨科', surgery: '人工髋关节置换术', level: '三级', date: '2024-01-17', doctor: '陈主任', status: 'approved', urgency: 'normal' },
-  { id: 'SS202401005', patient: '刘大爷', gender: '男', age: 68, dept: '神经外科', surgery: '颅内肿瘤切除术', level: '四级', date: '2024-01-18', doctor: '赵主任', status: 'rejected', urgency: 'normal' },
-  { id: 'SS202401006', patient: '孙大爷', gender: '男', age: 70, dept: '泌尿外科', surgery: '前列腺电切术', level: '二级', date: '2024-01-15', doctor: '钱主任', status: 'approved', urgency: 'normal' },
-  { id: 'SS202401007', patient: '周阿姨', gender: '女', age: 55, dept: '妇产科', surgery: '子宫切除术', level: '三级', date: '2024-01-18', doctor: '孙主任', status: 'pending', urgency: 'normal' },
-  { id: 'SS202401008', patient: '吴大爷', gender: '男', age: 75, dept: '胸外科', surgery: '肺叶切除术', level: '四级', date: '2024-01-19', doctor: '周主任', status: 'pending', urgency: 'urgent' },
-];
+interface SurgeryRequest {
+  id: string;
+  patient: string;
+  gender: string;
+  age: number;
+  dept: string;
+  surgery: string;
+  level: string;
+  date: string;
+  doctor: string;
+  status: string;
+  urgency: string;
+}
+
+const MOCK_REQUESTS: SurgeryRequest[] = [];
 
 export default function SurgeryRequestPage() {
   const [search, setSearch] = useState('');

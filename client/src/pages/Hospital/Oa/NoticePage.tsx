@@ -26,16 +26,17 @@ import {
   DialogTitle,
 } from '@client/src/components/ui/dialog';
 
-const MOCK_NOTICES = [
-  { id: 1, title: '关于做好2024年冬季传染病防控工作的通知', type: '通知', dept: '院感科', time: '2024-01-15 08:00', views: 328, top: true },
-  { id: 2, title: '2024年度职工体检安排通知', type: '通知', dept: '工会', time: '2024-01-14 15:30', views: 512, top: true },
-  { id: 3, title: '关于调整门诊作息时间的通告', type: '通告', dept: '门诊办', time: '2024-01-14 10:00', views: 856, top: false },
-  { id: 4, title: '第十届医院学术年会报名通知', type: '通知', dept: '科教科', time: '2024-01-13 14:20', views: 234, top: false },
-  { id: 5, title: '医院安全生产大检查公告', type: '公告', dept: '保卫科', time: '2024-01-13 09:30', views: 420, top: false },
-  { id: 6, title: '国庆节放假安排通知', type: '通知', dept: '院办公室', time: '2024-01-12 16:00', views: 1256, top: false },
-  { id: 7, title: '关于表彰2023年度先进集体和个人的决定', type: '通知', dept: '人事科', time: '2024-01-11 11:00', views: 980, top: false },
-  { id: 8, title: '医保政策调整公告', type: '公告', dept: '医保办', time: '2024-01-10 08:30', views: 1568, top: false },
-];
+interface OaNotice {
+  id: number;
+  title: string;
+  type: string;
+  dept: string;
+  time: string;
+  views: number;
+  top: boolean;
+}
+
+const MOCK_NOTICES: OaNotice[] = [];
 
 export default function NoticePage() {
   const [searchKeyword, setSearchKeyword] = useState('');

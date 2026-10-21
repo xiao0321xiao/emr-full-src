@@ -59,22 +59,9 @@ function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardPro
   );
 }
 
-const MOCK_DEPT_STATS = [
-  { dept: '临床化学', count: 186, percent: 100, color: 'bg-blue-500' },
-  { dept: '血液学', count: 245, percent: 95, color: 'bg-emerald-500' },
-  { dept: '免疫学', count: 132, percent: 88, color: 'bg-purple-500' },
-  { dept: '微生物学', count: 58, percent: 72, color: 'bg-amber-500' },
-  { dept: '分子生物学', count: 42, percent: 90, color: 'bg-pink-500' },
-  { dept: '尿液/体液', count: 198, percent: 98, color: 'bg-cyan-500' },
-];
+const MOCK_DEPT_STATS: { dept: string; count: number; percent: number; color: string }[] = [];
 
-const MOCK_URGENT_SAMPLES = [
-  { id: 'S20240115001', patientName: '张明', patientId: 'P001', item: '心肌酶谱+肌钙蛋白', dept: '心内科', priority: 'emergency', receivedAt: '14:30', status: 'testing' },
-  { id: 'S20240115002', patientName: '李华', patientId: 'P002', item: '急诊生化全项', dept: '急诊科', priority: 'emergency', receivedAt: '14:25', status: 'pending' },
-  { id: 'S20240115003', patientName: '王芳', patientId: 'P003', item: '凝血功能+D二聚体', dept: '神经内科', priority: 'emergency', receivedAt: '14:15', status: 'completed' },
-  { id: 'S20240115004', patientName: '赵强', patientId: 'P004', item: '血气分析', dept: 'ICU', priority: 'emergency', receivedAt: '14:10', status: 'completed' },
-  { id: 'S20240115005', patientName: '陈静', patientId: 'P005', item: '血常规+CRP', dept: '呼吸内科', priority: 'urgent', receivedAt: '14:00', status: 'testing' },
-];
+const MOCK_URGENT_SAMPLES: { id: string; patientName: string; patientId: string; item: string; dept: string; priority: string; receivedAt: string; status: string }[] = [];
 
 const MOCK_QC_STATUS = [
   { name: '生化分析仪1号', status: 'normal', lastCheck: '14:00', result: '在控' },

@@ -1,5 +1,16 @@
-import { useState } from 'react';
-import { UserPlus, Search, Clock, ChevronRight, Volume2 } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import {
+  UserPlus,
+  Search,
+  Clock,
+  ChevronRight,
+  Volume2,
+  Users,
+  CalendarDays,
+  AlertCircle,
+  X,
+  Plus,
+} from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -11,56 +22,265 @@ import {
   SelectValue,
 } from '@client/src/components/ui/select';
 import { Badge } from '@client/src/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Label } from '@client/src/components/ui/label';
+import { toast } from 'sonner';
+import { PatientSelect, DepartmentSelect, DoctorSelect } from '@client/src/components/selectors';
+import type { HisDepartment } from '@shared/api.interface';
+import type { Doctor } from '@client/src/data/doctors';
+import type { Patient as PatientData } from '@client/src/data/patients';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { useDoctors } from '@client/src/hooks/useDoctors';
+import { usePatients } from '@client/src/hooks/usePatients';
 
-interface TriagePatient {
+const REGISTRATION_KEY = 'his_registrations';
+const QUEUE_STORAGE_KEY = 'his_clinic_queue';
+const APPOINTMENT_KEY = 'his_appointments';
+
+type RegistrationType = '普通号' | '专家号' | '急诊号';
+type TriageStatus = 'waiting' | 'calling' | 'examining' | 'done' | 'missed';
+
+interface RegistrationRecord {
   id: string;
-  no: string;
-  name: string;
+  patientId: string;
+  patientName: string;
   gender: string;
   age: number;
   department: string;
-  doctor: string;
-  status: 'waiting' | 'calling' | 'examining' | 'done';
-  time: string;
+  departmentId: string;
+  doctorId: string;
+  doctorName: string;
+  regType: RegistrationType;
+  fee: number;
+  regNo: string;
+  visitNo: string;
+  status: TriageStatus;
+  registeredAt: string;
   room: string;
+  isAppointment?: boolean;
+  appointmentDate?: string;
 }
 
-const patients: TriagePatient[] = [
-  { id: '1', no: 'A001', name: '张大爷', gender: '男', age: 65, department: '心内科', doctor: '张明华', status: 'examining', time: '09:00', room: '301诊室' },
-  { id: '2', no: 'A002', name: '李阿姨', gender: '女', age: 58, department: '心内科', doctor: '张明华', status: 'calling', time: '09:15', room: '301诊室' },
-  { id: '3', no: 'A003', name: '王师傅', gender: '男', age: 52, department: '心内科', doctor: '李建国', status: 'waiting', time: '09:30', room: '302诊室' },
-  { id: '4', no: 'A004', name: '赵女士', gender: '女', age: 45, department: '心内科', doctor: '李建国', status: 'waiting', time: '09:45', room: '302诊室' },
-  { id: '5', no: 'B001', name: '陈先生', gender: '男', age: 48, department: '消化内科', doctor: '王丽', status: 'examining', time: '09:05', room: '401诊室' },
-  { id: '6', no: 'B002', name: '刘老师', gender: '女', age: 42, department: '消化内科', doctor: '王丽', status: 'waiting', time: '09:20', room: '401诊室' },
-  { id: '7', no: 'B003', name: '孙大叔', gender: '男', age: 55, department: '消化内科', doctor: '赵伟', status: 'waiting', time: '09:35', room: '402诊室' },
-  { id: '8', no: 'C001', name: '周红', gender: '女', age: 35, department: '妇产科', doctor: '周红', status: 'done', time: '08:30', room: '501诊室' },
-  { id: '9', no: 'C002', name: '吴丽', gender: '女', age: 28, department: '妇产科', doctor: '周红', status: 'waiting', time: '09:10', room: '501诊室' },
-  { id: '10', no: 'D001', name: '郑总', gender: '男', age: 50, department: '普外科', doctor: '刘强', status: 'waiting', time: '09:40', room: '201诊室' },
-];
+const REG_TYPE_FEES: Record<RegistrationType, number> = {
+  '普通号': 15,
+  '专家号': 50,
+  '急诊号': 30,
+};
 
-const statusMap: Record<string, { label: string; className: string }> = {
+const statusMap: Record<TriageStatus, { label: string; className: string }> = {
   waiting: { label: '候诊中', className: 'bg-amber-100 text-amber-700' },
   calling: { label: '叫号中', className: 'bg-blue-100 text-blue-700 animate-pulse' },
   examining: { label: '就诊中', className: 'bg-green-100 text-green-700' },
   done: { label: '已完成', className: 'bg-slate-100 text-slate-500' },
+  missed: { label: '已过号', className: 'bg-red-100 text-red-700' },
 };
 
 export default function TriagePage() {
+  const { doctors } = useDoctors();
+  const { patients, addPatient } = usePatients();
   const [department, setDepartment] = useState('');
   const [doctor, setDoctor] = useState('');
 
-  const depts = Array.from(new Set(patients.map((p) => p.department)));
-  const doctors = Array.from(new Set(patients.map((p) => p.doctor)));
-
-  const filtered = patients.filter((p) => {
-    if (department && p.department !== department) return false;
-    if (doctor && p.doctor !== doctor) return false;
-    return true;
+  // 从 localStorage 加载挂号记录
+  const [registrations, setRegistrations] = useState<RegistrationRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem(REGISTRATION_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as RegistrationRecord[];
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
   });
 
+  // 同步到 localStorage 并同步到候诊队列 key
+  useEffect(() => {
+    try {
+      localStorage.setItem(REGISTRATION_KEY, JSON.stringify(registrations));
+      // 同时同步到门诊工作站使用的候诊队列 key
+      const queuePatients = registrations
+        .filter((r) => !r.isAppointment || r.appointmentDate === new Date().toISOString().split('T')[0])
+        .map((r) => ({
+          id: r.id,
+          name: r.patientName,
+          gender: r.gender,
+          age: r.age,
+          department: r.department,
+          status:
+            r.status === 'examining'
+              ? '接诊中'
+              : r.status === 'done'
+                ? '已完成'
+                : '待诊',
+          regNo: r.regNo,
+          visitNo: r.visitNo,
+        }));
+      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queuePatients));
+    } catch {
+      // ignore
+    }
+  }, [registrations]);
+
+  // 弹窗状态
+  const [walkInOpen, setWalkInOpen] = useState(false);
+  const [appointmentOpen, setAppointmentOpen] = useState(false);
+
+  // 挂号表单
+  const [selectedPatient, setSelectedPatient] = useState<PatientData | null>(null);
+  const [selectedDept, setSelectedDept] = useState<HisDepartment | null>(null);
+  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
+  const [regType, setRegType] = useState<RegistrationType>('普通号');
+  const [appointmentDate, setAppointmentDate] = useState('');
+
+  // 当前日期（用于过滤当日挂号）
+  const today = new Date().toISOString().split('T')[0];
+
+  // 按科室/医生过滤
+  const filtered = useMemo(() => {
+    return registrations.filter((r) => {
+      // 只显示今日非预约 + 今日预约的
+      if (r.isAppointment && r.appointmentDate !== today) return false;
+      if (department && r.department !== department) return false;
+      if (doctor && r.doctorName !== doctor) return false;
+      return true;
+    });
+  }, [registrations, department, doctor, today]);
+
   const waitingCount = filtered.filter((p) => p.status === 'waiting').length;
-  const examiningCount = filtered.filter((p) => p.status === 'examining').length;
+  const examiningCount = filtered.filter((p) => p.status === 'examining' || p.status === 'calling').length;
   const doneCount = filtered.filter((p) => p.status === 'done').length;
+
+  const deptOptions = Array.from(new Set(registrations.map((p) => p.department)));
+  const doctorOptions = Array.from(new Set(registrations.map((p) => p.doctorName)));
+
+  // 重置表单
+  const resetForm = () => {
+    setSelectedPatient(null);
+    setSelectedDept(null);
+    setSelectedDoctor(null);
+    setRegType('普通号');
+    setAppointmentDate('');
+  };
+
+  // 提交挂号
+  const handleRegistration = (isAppointment: boolean) => {
+    if (!selectedPatient) {
+      toast.error('请选择患者');
+      return;
+    }
+    if (!selectedDept) {
+      toast.error('请选择科室');
+      return;
+    }
+    if (!selectedDoctor) {
+      toast.error('请选择医生');
+      return;
+    }
+
+    const deptCode = selectedDept.code || 'DEPT';
+    const now = new Date();
+    const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
+
+    // 计算该科室当日序号
+    const todayCount = registrations.filter(
+      (r) =>
+        r.department === selectedDept.name &&
+        r.registeredAt.slice(0, 10) === today
+    ).length;
+    const visitNo = String(todayCount + 1).padStart(3, '0');
+
+    const newRecord: RegistrationRecord = {
+      id: `reg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      patientId: selectedPatient.id,
+      patientName: selectedPatient.name,
+      gender: selectedPatient.gender,
+      age: selectedPatient.age,
+      department: selectedDept.name,
+      departmentId: selectedDept.id,
+      doctorId: selectedDoctor.id,
+      doctorName: selectedDoctor.name,
+      regType,
+      fee: REG_TYPE_FEES[regType],
+      regNo: `${deptCode}${dateStr}${visitNo}`,
+      visitNo,
+      status: 'waiting',
+      registeredAt: now.toISOString(),
+      room: `${selectedDept.name.slice(0, 2)}诊室`,
+      isAppointment,
+      appointmentDate: isAppointment ? appointmentDate || today : undefined,
+    };
+
+    setRegistrations((prev) => [...prev, newRecord]);
+    toast.success(
+      isAppointment
+        ? `预约成功！${selectedPatient.name} - ${appointmentDate}`
+        : `挂号成功！${selectedPatient.name} 已加入候诊队列，${visitNo}号`
+    );
+
+    if (isAppointment) {
+      try {
+        const raw = localStorage.getItem(APPOINTMENT_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        list.push(newRecord);
+        localStorage.setItem(APPOINTMENT_KEY, JSON.stringify(list));
+      } catch {
+        // ignore
+      }
+      setAppointmentOpen(false);
+    } else {
+      setWalkInOpen(false);
+    }
+    resetForm();
+  };
+
+  // 叫号
+  const handleCall = (id: string) => {
+    setRegistrations((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, status: 'calling' as TriageStatus } : r))
+    );
+    toast.success('已叫号');
+  };
+
+  // 开始接诊
+  const handleStartExam = (id: string) => {
+    setRegistrations((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, status: 'examining' as TriageStatus } : r))
+    );
+  };
+
+  // 过号
+  const handleMiss = (id: string) => {
+    setRegistrations((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, status: 'missed' as TriageStatus } : r))
+    );
+    toast.warning('已标记为过号');
+  };
+
+  // 重新叫号（过号后）
+  const handleRecall = (id: string) => {
+    setRegistrations((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, status: 'calling' as TriageStatus } : r))
+    );
+  };
+
+  // 按科室过滤医生
+  const filteredDoctors = useMemo(() => {
+    if (!selectedDept) return doctors;
+    return doctors.filter((d) => d.department === selectedDept.name);
+  }, [doctors, selectedDept]);
+
+  // 显示的候诊队列：waiting + calling + missed
+  const queuePatients = filtered.filter(
+    (p) => p.status === 'waiting' || p.status === 'calling' || p.status === 'missed'
+  );
 
   return (
     <div className="space-y-4">
@@ -70,13 +290,25 @@ export default function TriagePage() {
           <p className="text-sm text-slate-500 mt-1">门诊分诊排队与叫号管理</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline">
+          <Button
+            variant="outline"
+            onClick={() => {
+              resetForm();
+              setWalkInOpen(true);
+            }}
+          >
             <Search className="w-4 h-4 mr-2" />
             现场挂号
           </Button>
-          <Button>
-            <UserPlus className="w-4 h-4 mr-2" />
-            预约报到
+          <Button
+            onClick={() => {
+              resetForm();
+              setAppointmentDate(new Date().toISOString().split('T')[0]);
+              setAppointmentOpen(true);
+            }}
+          >
+            <CalendarDays className="w-4 h-4 mr-2" />
+            预约挂号
           </Button>
         </div>
       </div>
@@ -119,8 +351,11 @@ export default function TriagePage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">全部科室</SelectItem>
-                  {depts.map((d) => (
+                  {deptOptions.map((d) => (
                     <SelectItem key={d} value={d}>{d}</SelectItem>
+                  ))}
+                  {deptOptions.length === 0 && EXTRA_DEPARTMENTS.map((d) => (
+                    <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -133,8 +368,11 @@ export default function TriagePage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">全部医生</SelectItem>
-                  {doctors.map((d) => (
+                  {doctorOptions.map((d) => (
                     <SelectItem key={d} value={d}>{d}</SelectItem>
+                  ))}
+                  {doctorOptions.length === 0 && doctors.map((d) => (
+                    <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -156,9 +394,9 @@ export default function TriagePage() {
             {filtered.filter((p) => p.status === 'calling').map((p) => (
               <div key={p.id} className="text-center">
                 <div className="text-sm text-blue-200">{p.room}</div>
-                <div className="text-4xl font-bold mt-1">{p.no}</div>
-                <div className="text-lg mt-1">{p.name}</div>
-                <div className="text-sm text-blue-200">{p.doctor}医生</div>
+                <div className="text-4xl font-bold mt-1">{p.visitNo}</div>
+                <div className="text-lg mt-1">{p.patientName}</div>
+                <div className="text-sm text-blue-200">{p.doctorName}医生</div>
               </div>
             ))}
             {filtered.filter((p) => p.status === 'calling').length === 0 && (
@@ -168,54 +406,270 @@ export default function TriagePage() {
         </CardContent>
       </Card>
 
+      {/* 候诊队列 */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-medium">候诊队列</CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
           <div className="space-y-2">
-            {filtered.map((p, idx) => (
-              <div
-                key={p.id}
-                className={`flex items-center p-3 rounded-lg border transition-colors ${
-                  p.status === 'calling' ? 'border-blue-300 bg-blue-50' :
-                  p.status === 'examining' ? 'border-green-200 bg-green-50' :
-                  'border-slate-200 bg-white hover:bg-slate-50'
-                }`}
-              >
-                <div className="w-12 text-center">
-                  <span className={`text-xl font-bold ${
-                    idx < 3 ? 'text-red-500' : 'text-slate-400'
-                  }`}>{idx + 1}</span>
+             {queuePatients.length === 0 ? (
+               <div className="text-center py-12 text-slate-400">
+                 <Users className="w-10 h-10 mx-auto mb-2 opacity-30" />
+                 <p className="text-sm">暂无候诊患者</p>
+               </div>
+             ) : (
+              queuePatients.map((p, idx) => (
+               <div
+                 key={p.id}
+                 className={`flex items-center p-3 rounded-lg border transition-colors ${
+                   p.status === 'calling' ? 'border-blue-300 bg-blue-50' :
+                   p.status === 'missed' ? 'border-red-200 bg-red-50/50' :
+                   'border-slate-200 bg-white hover:bg-slate-50'
+                 }`}
+               >
+                 <div className="w-12 text-center">
+                   <span className={`text-xl font-bold ${
+                     idx < 3 ? 'text-red-500' : 'text-slate-400'
+                   }`}>{idx + 1}</span>
+                 </div>
+                 <div className="flex-1 ml-2">
+                   <div className="flex items-center gap-2">
+                     <span className="font-bold text-slate-800">{p.patientName}</span>
+                     <Badge className="bg-blue-50 text-blue-600">{p.visitNo}</Badge>
+                     <span className="text-sm text-slate-500">{p.gender} / {p.age}岁</span>
+                     <Badge variant="secondary" className="bg-slate-100 text-slate-600 text-[10px]">
+                       {p.regType}
+                     </Badge>
+                   </div>
+                   <div className="text-sm text-slate-500 mt-0.5">
+                     {p.department} · {p.doctorName}医生 · {p.room}
+                   </div>
+                 </div>
+                 <div className="flex items-center gap-2 text-sm text-slate-500">
+                   <Clock className="w-4 h-4" />
+                   {p.registeredAt.slice(11, 16)}
+                 </div>
+                 <Badge className={`ml-3 ${statusMap[p.status].className}`}>
+                   {statusMap[p.status].label}
+                 </Badge>
+                 {p.status === 'waiting' && (
+                   <div className="ml-3 flex gap-1">
+                    <Button size="sm" variant="outline" onClick={() => handleCall(p.id)}>
+                      叫号
+                      <ChevronRight className="w-3 h-3 ml-1" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                      onClick={() => handleMiss(p.id)}
+                    >
+                      过号
+                    </Button>
+                   </div>
+                 )}
+                 {p.status === 'calling' && (
+                   <div className="ml-3 flex gap-1">
+                    <Button size="sm" onClick={() => handleStartExam(p.id)}>
+                      开始接诊
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                      onClick={() => handleMiss(p.id)}
+                    >
+                      过号
+                    </Button>
+                   </div>
+                 )}
+                 {p.status === 'missed' && (
+                   <Button
+                     size="sm"
+                     variant="outline"
+                     className="ml-3"
+                     onClick={() => handleRecall(p.id)}
+                   >
+                     重新叫号
+                   </Button>
+                 )}
                 </div>
-                <div className="flex-1 ml-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-800">{p.name}</span>
-                    <Badge className="bg-blue-50 text-blue-600">{p.no}</Badge>
-                    <span className="text-sm text-slate-500">{p.gender} / {p.age}岁</span>
-                  </div>
-                  <div className="text-sm text-slate-500 mt-0.5">
-                    {p.department} · {p.doctor}医生 · {p.room}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-slate-500">
-                  <Clock className="w-4 h-4" />
-                  {p.time}
-                </div>
-                <Badge className={`ml-3 ${statusMap[p.status].className}`}>
-                  {statusMap[p.status].label}
-                </Badge>
-                {p.status === 'waiting' && (
-                  <Button size="sm" variant="outline" className="ml-3">
-                    叫号
-                    <ChevronRight className="w-3 h-3 ml-1" />
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
+              )))}
+           </div>
         </CardContent>
       </Card>
+
+      {/* 现场挂号弹窗 */}
+      <Dialog open={walkInOpen} onOpenChange={setWalkInOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-lg text-center">现场挂号</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">患者</Label>
+              <PatientSelect
+                value={selectedPatient?.id || ''}
+                onChange={setSelectedPatient}
+                allowCreate
+                items={patients}
+                onCreate={(kw) => {
+                  const newPt = addPatient({ name: kw, gender: '男', age: 0 });
+                  setSelectedPatient(newPt);
+                }}
+                placeholder="搜索并选择患者，支持新建"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">科室</Label>
+                <DepartmentSelect
+                  value={selectedDept?.id || ''}
+                  onChange={(dept) => {
+                    setSelectedDept(dept);
+                    setSelectedDoctor(null);
+                  }}
+                  placeholder="请选择科室"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">医生</Label>
+                <DoctorSelect
+                  value={selectedDoctor?.id || ''}
+                  onChange={setSelectedDoctor}
+                  placeholder={selectedDept ? '请选择医生' : '请先选择科室'}
+                  disabled={!selectedDept}
+                />
+                {selectedDept && filteredDoctors.length === 0 && (
+                  <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
+                    <AlertCircle size={12} />
+                    该科室暂无医生
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">挂号类型</Label>
+                <Select
+                  value={regType}
+                  onValueChange={(v) => setRegType(v as RegistrationType)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="普通号">普通号</SelectItem>
+                    <SelectItem value="专家号">专家号</SelectItem>
+                    <SelectItem value="急诊号">急诊号</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">挂号费</Label>
+                <Input value={`¥${REG_TYPE_FEES[regType].toFixed(2)}`} disabled />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setWalkInOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={() => handleRegistration(false)} className="bg-blue-600 hover:bg-blue-700">
+              <Plus size={14} className="mr-1.5" />
+              确认挂号
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 预约挂号弹窗 */}
+      <Dialog open={appointmentOpen} onOpenChange={setAppointmentOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-lg text-center">预约挂号</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">患者</Label>
+              <PatientSelect
+                value={selectedPatient?.id || ''}
+                onChange={setSelectedPatient}
+                allowCreate
+                items={patients}
+                onCreate={(kw) => {
+                  const newPt = addPatient({ name: kw, gender: '男', age: 0 });
+                  setSelectedPatient(newPt);
+                }}
+                placeholder="搜索并选择患者，支持新建"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">科室</Label>
+                <DepartmentSelect
+                  value={selectedDept?.id || ''}
+                  onChange={(dept) => {
+                    setSelectedDept(dept);
+                    setSelectedDoctor(null);
+                  }}
+                  placeholder="请选择科室"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">医生</Label>
+                <DoctorSelect
+                  value={selectedDoctor?.id || ''}
+                  onChange={setSelectedDoctor}
+                  placeholder={selectedDept ? '请选择医生' : '请先选择科室'}
+                  disabled={!selectedDept}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">预约日期</Label>
+                <Input
+                  type="date"
+                  value={appointmentDate}
+                  onChange={(e) => setAppointmentDate(e.target.value)}
+                  min={today}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">挂号类型</Label>
+                <Select
+                  value={regType}
+                  onValueChange={(v) => setRegType(v as RegistrationType)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="普通号">普通号</SelectItem>
+                    <SelectItem value="专家号">专家号</SelectItem>
+                    <SelectItem value="急诊号">急诊号</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">挂号费</Label>
+              <Input value={`¥${REG_TYPE_FEES[regType].toFixed(2)}`} disabled />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAppointmentOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={() => handleRegistration(true)} className="bg-blue-600 hover:bg-blue-700">
+              <CalendarDays size={14} className="mr-1.5" />
+              确认预约
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

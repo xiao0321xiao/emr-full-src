@@ -18,35 +18,26 @@ import {
 import { Badge } from '@client/src/components/ui/badge';
 
 const dailyIncome = [
-  { date: '10-15', outpatient: 85000, inpatient: 120000, exam: 45000, drug: 65000 },
-  { date: '10-16', outpatient: 92000, inpatient: 135000, exam: 48000, drug: 72000 },
-  { date: '10-17', outpatient: 78000, inpatient: 110000, exam: 42000, drug: 58000 },
-  { date: '10-18', outpatient: 88000, inpatient: 125000, exam: 50000, drug: 68000 },
-  { date: '10-19', outpatient: 95000, inpatient: 140000, exam: 52000, drug: 75000 },
-  { date: '10-20', outpatient: 102000, inpatient: 150000, exam: 55000, drug: 80000 },
-  { date: '10-21', outpatient: 45000, inpatient: 78000, exam: 28000, drug: 35000 },
+  { date: '10-15', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
+  { date: '10-16', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
+  { date: '10-17', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
+  { date: '10-18', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
+  { date: '10-19', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
+  { date: '10-20', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
+  { date: '10-21', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
 ];
 
-const deptRanking = [
-  { rank: 1, name: '心内科', income: 285000, patients: 156, avg: 1827 },
-  { rank: 2, name: '骨科', income: 268000, patients: 98, avg: 2735 },
-  { rank: 3, name: '神经外科', income: 245000, patients: 65, avg: 3769 },
-  { rank: 4, name: '消化内科', income: 198000, patients: 142, avg: 1394 },
-  { rank: 5, name: '呼吸内科', income: 185000, patients: 138, avg: 1341 },
-  { rank: 6, name: '普外科', income: 172000, patients: 105, avg: 1638 },
-  { rank: 7, name: '妇产科', income: 156000, patients: 89, avg: 1753 },
-  { rank: 8, name: '神经内科', income: 148000, patients: 76, avg: 1947 },
-];
+const deptRanking: { rank: number; name: string; income: number; patients: number; avg: number }[] = [];
 
 const todayStats = {
-  totalIncome: 186000,
-  outpatientCount: 358,
-  inpatientCount: 245,
-  surgeryCount: 18,
-  avgOutpatientCost: 126,
-  avgInpatientCost: 5800,
-  drugRatio: 32.5,
-  examRatio: 28.3,
+  totalIncome: 0,
+  outpatientCount: 0,
+  inpatientCount: 0,
+  surgeryCount: 0,
+  avgOutpatientCost: 0,
+  avgInpatientCost: 0,
+  drugRatio: 0,
+  examRatio: 0,
 };
 
 export default function FinanceDashboardPage() {
@@ -70,9 +61,8 @@ export default function FinanceDashboardPage() {
               <DollarSign className="w-5 h-5 text-green-500" />
             </div>
             <div className="text-2xl font-bold text-slate-800 mt-2">¥{todayTotal.toLocaleString()}</div>
-            <div className="text-xs text-green-600 mt-1 flex items-center gap-1">
-              <TrendingUp className="w-3 h-3" />
-              较昨日 +12.5%
+            <div className="text-xs text-slate-400 mt-1">
+              暂无数据
             </div>
           </CardContent>
         </Card>
@@ -107,7 +97,9 @@ export default function FinanceDashboardPage() {
               <Activity className="w-5 h-5 text-red-500" />
             </div>
             <div className="text-2xl font-bold text-slate-800 mt-2">{todayStats.surgeryCount}台</div>
-            <div className="text-xs text-green-600 mt-1">完成率 100%</div>
+            <div className="text-xs text-slate-400 mt-1">
+              完成率 0%
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -126,8 +118,8 @@ export default function FinanceDashboardPage() {
               <div className="h-64 flex items-end gap-2 px-4">
                 {dailyIncome.map((day) => {
                   const total = day.outpatient + day.inpatient + day.exam + day.drug;
-                  const maxTotal = Math.max(...dailyIncome.map((d) => d.outpatient + d.inpatient + d.exam + d.drug));
-                  const height = (total / maxTotal) * 100;
+                  const maxTotal = Math.max(...dailyIncome.map((d) => d.outpatient + d.inpatient + d.exam + d.drug), 1);
+                  const height = maxTotal > 0 ? (total / maxTotal) * 100 : 0;
                   return (
                     <div key={day.date} className="flex-1 flex flex-col items-center">
                       <div className="w-full flex flex-col gap-px" style={{ height: `${height}%` }}>
@@ -164,9 +156,16 @@ export default function FinanceDashboardPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {deptRanking.map((dept) => {
-                      const total = deptRanking.reduce((sum, d) => sum + d.income, 0);
-                      const pct = (dept.income / total * 100).toFixed(1);
+                    {deptRanking.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center text-slate-400 py-12 text-sm">
+                          暂无科室收入数据
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      deptRanking.map((dept) => {
+                        const total = deptRanking.reduce((sum, d) => sum + d.income, 0);
+                        const pct = total > 0 ? (dept.income / total * 100).toFixed(1) : '0.0';
                       return (
                         <TableRow key={dept.name}>
                           <TableCell>
@@ -192,8 +191,8 @@ export default function FinanceDashboardPage() {
                             </div>
                           </TableCell>
                         </TableRow>
-                      );
-                    })}
+                      );})
+                    )}
                   </TableBody>
                 </Table>
               </div>
@@ -204,33 +203,30 @@ export default function FinanceDashboardPage() {
                 <div className="flex justify-center">
                   <div className="relative w-48 h-48">
                     <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                      <circle cx="50" cy="50" r="40" fill="none" stroke="#3b82f6" strokeWidth="20" strokeDasharray={`${35 * 2.51} 251.2`} />
-                      <circle cx="50" cy="50" r="40" fill="none" stroke="#22c55e" strokeWidth="20" strokeDasharray={`${28 * 2.51} 251.2`} strokeDashoffset={`${-35 * 2.51}`} />
-                      <circle cx="50" cy="50" r="40" fill="none" stroke="#f59e0b" strokeWidth="20" strokeDasharray={`${20 * 2.51} 251.2`} strokeDashoffset={`${-(35 + 28) * 2.51}`} />
-                      <circle cx="50" cy="50" r="40" fill="none" stroke="#a855f7" strokeWidth="20" strokeDasharray={`${17 * 2.51} 251.2`} strokeDashoffset={`${-(35 + 28 + 20) * 2.51}`} />
+                      <circle cx="50" cy="50" r="40" fill="none" stroke="#e2e8f0" strokeWidth="20" strokeDasharray="251.2 251.2" />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
                       <div className="text-sm text-slate-500">总收入</div>
-                      <div className="text-xl font-bold text-slate-800">¥18.6万</div>
+                      <div className="text-xl font-bold text-slate-800">¥0</div>
                     </div>
                   </div>
                 </div>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2"><span className="w-3 h-3 bg-blue-500 rounded"></span>门诊收入</span>
-                    <span className="font-medium">35%</span>
+                    <span className="font-medium">0%</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2"><span className="w-3 h-3 bg-green-500 rounded"></span>住院收入</span>
-                    <span className="font-medium">28%</span>
+                    <span className="font-medium">0%</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2"><span className="w-3 h-3 bg-amber-500 rounded"></span>检查检验</span>
-                    <span className="font-medium">20%</span>
+                    <span className="font-medium">0%</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2"><span className="w-3 h-3 bg-purple-500 rounded"></span>药品收入</span>
-                    <span className="font-medium">17%</span>
+                    <span className="font-medium">0%</span>
                   </div>
                 </div>
               </div>
@@ -280,11 +276,11 @@ export default function FinanceDashboardPage() {
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">床位使用率</span>
-                      <span className="font-medium">92.5%</span>
+                      <span className="font-medium">0%</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">平均住院日</span>
-                      <span className="font-medium">7.2天</span>
+                      <span className="font-medium">0天</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">日均费用</span>
@@ -306,15 +302,15 @@ export default function FinanceDashboardPage() {
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">三日确诊率</span>
-                      <span className="font-medium">96.8%</span>
+                      <span className="font-medium">0%</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">治愈率</span>
-                      <span className="font-medium">89.3%</span>
+                      <span className="font-medium">0%</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">满意度</span>
-                      <span className="font-medium text-green-600">98.5%</span>
+                      <span className="font-medium text-green-600">0%</span>
                     </div>
                   </CardContent>
                 </Card>

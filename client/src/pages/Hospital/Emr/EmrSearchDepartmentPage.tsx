@@ -65,18 +65,14 @@ const DEPT_DATA: DeptRecord[] = [
     doctorCount: 7,
     emrCount: 86,
     inHospital: 15,
-    records: [
-      { id: '6', name: '刘芳', gender: '女', age: 45, doctor: '王医生', diagnosis: '胃溃疡', visitDate: '2024-01-12', emrType: '住院' },
-    ],
+    records: [],
   },
   {
     department: '普外科',
     doctorCount: 9,
     emrCount: 110,
     inHospital: 20,
-    records: [
-      { id: '7', name: '赵小明', gender: '男', age: 48, doctor: '赵医生', diagnosis: '胆囊结石', visitDate: '2024-01-20', emrType: '住院' },
-    ],
+    records: [],
   },
   {
     department: '骨科',

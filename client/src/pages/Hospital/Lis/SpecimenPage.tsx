@@ -64,16 +64,7 @@ interface Specimen {
   receivedAt: string;
 }
 
-const INITIAL_SPECIMENS: Specimen[] = [
-  { id: 'S20240115001', barcode: 'B20240115001', patientName: '张明', patientId: 'P001', gender: '男', age: 52, dept: '心内科', items: '血常规、生化全项、凝血', type: '静脉血', collectTime: '2024-01-15 08:30', collector: '王护士', status: 'received', receivedAt: '2024-01-15 09:00' },
-  { id: 'S20240115002', barcode: 'B20240115002', patientName: '李华', patientId: 'P002', gender: '女', age: 35, dept: '呼吸内科', items: '血常规、CRP、降钙素原', type: '静脉血', collectTime: '2024-01-15 09:15', collector: '李护士', status: 'collected', receivedAt: '' },
-  { id: 'S20240115003', barcode: 'B20240115003', patientName: '王芳', patientId: 'P003', gender: '女', age: 68, dept: '神经内科', items: '凝血功能、D二聚体', type: '静脉血', collectTime: '2024-01-15 07:45', collector: '张护士', status: 'testing', receivedAt: '2024-01-15 08:15' },
-  { id: 'S20240115004', barcode: 'B20240115004', patientName: '赵强', patientId: 'P004', gender: '男', age: 45, dept: '消化内科', items: '肝功能、乙肝五项', type: '静脉血', collectTime: '2024-01-15 08:00', collector: '王护士', status: 'received', receivedAt: '2024-01-15 08:45' },
-  { id: 'S20240115005', barcode: 'B20240115005', patientName: '陈静', patientId: 'P005', gender: '女', age: 28, dept: '妇产科', items: '尿常规、尿HCG', type: '尿液', collectTime: '2024-01-15 09:30', collector: '李护士', status: 'collected', receivedAt: '' },
-  { id: 'S20240115006', barcode: 'B20240115006', patientName: '周军', patientId: 'P006', gender: '男', age: 60, dept: '骨科', items: '血常规、血沉、CRP', type: '静脉血', collectTime: '2024-01-15 07:30', collector: '张护士', status: 'completed', receivedAt: '2024-01-15 08:00' },
-  { id: 'S20240115007', barcode: 'B20240115007', patientName: '吴敏', patientId: 'P007', gender: '女', age: 50, dept: '内分泌科', items: '血糖、糖化血红蛋白、胰岛素', type: '静脉血', collectTime: '2024-01-15 07:00', collector: '王护士', status: 'completed', receivedAt: '2024-01-15 07:30' },
-  { id: 'S20240115008', barcode: 'B20240115008', patientName: '孙伟', patientId: 'P008', gender: '男', age: 42, dept: '急诊科', items: '急诊生化、心肌酶、血气', type: '动脉血', collectTime: '2024-01-15 10:00', collector: '急诊护士', status: 'urgent', receivedAt: '2024-01-15 10:15' },
-];
+const INITIAL_SPECIMENS: Specimen[] = [];
 
 export default function SpecimenPage() {
   const [specimens, setSpecimens] = useState<Specimen[]>(INITIAL_SPECIMENS);

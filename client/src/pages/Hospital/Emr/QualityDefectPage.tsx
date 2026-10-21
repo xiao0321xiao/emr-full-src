@@ -31,15 +31,7 @@ interface DefectRecord {
   status: '待处理' | '处理中' | '已整改';
 }
 
-const INITIAL_DATA: DefectRecord[] = [
-  { id: 'MR20261020001', patientName: '王建国', defectType: '现病史描述不完整', level: '轻', foundTime: '2026-10-20 14:30', status: '待处理' },
-  { id: 'MR20261020002', patientName: '张秀英', defectType: '知情同意书缺失签名', level: '重', foundTime: '2026-10-20 10:15', status: '处理中' },
-  { id: 'MR20261020003', patientName: '刘志强', defectType: '医嘱与病程记录不一致', level: '中', foundTime: '2026-10-20 09:00', status: '待处理' },
-  { id: 'MR20261019004', patientName: '陈美玲', defectType: '出院记录时间逻辑错误', level: '中', foundTime: '2026-10-19 16:45', status: '已整改' },
-  { id: 'MR20261019005', patientName: '赵德明', defectType: '体格检查遗漏关键体征', level: '轻', foundTime: '2026-10-19 11:20', status: '已整改' },
-  { id: 'MR20261019006', patientName: '孙丽华', defectType: '抗生素使用指征不明确', level: '重', foundTime: '2026-10-19 08:30', status: '处理中' },
-  { id: 'MR20261018007', patientName: '周伟强', defectType: '辅助检查结果未分析', level: '轻', foundTime: '2026-10-18 15:10', status: '已整改' },
-];
+const INITIAL_DATA: DefectRecord[] = [];
 
 const levelVariant: Record<DefectRecord['level'], 'destructive' | 'default' | 'secondary'> = {
   '重': 'destructive',

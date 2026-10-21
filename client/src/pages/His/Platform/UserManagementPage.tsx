@@ -1,0 +1,836 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  Users,
+  Plus,
+  Search,
+  Edit2,
+  Trash2,
+  Shield,
+  UserRound,
+  Upload,
+  Image as ImageIcon,
+  X,
+  KeyRound,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@client/src/components/ui/select';
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@client/src/components/ui/table';
+import { Badge } from '@client/src/components/ui/badge';
+import { toast } from 'sonner';
+import {
+  listUsers,
+  createUser,
+  updateUser,
+  deleteUser,
+  listDepartments,
+} from '@client/src/api/his';
+import type {
+  HisUser,
+  HisUserRole,
+  HisCreateUserRequest,
+  HisUpdateUserRequest,
+  HisDepartment,
+} from '@shared/api.interface';
+import { Image } from '@client/src/components/ui/image';
+
+const ROLE_OPTIONS: { value: HisUserRole; label: string }[] = [
+  { value: 'admin', label: '管理员' },
+  { value: 'doctor', label: '医生' },
+  { value: 'nurse', label: '护士' },
+  { value: 'pharmacist', label: '药师' },
+];
+
+const TITLE_OPTIONS: Record<string, string[]> = {
+  doctor: ['住院医师', '主治医师', '副主任医师', '主任医师'],
+  nurse: ['护士', '护师', '主管护师', '副主任护师', '主任护师'],
+  pharmacist: ['药士', '药师', '主管药师', '副主任药师', '主任药师'],
+  admin: ['系统管理员', '高级管理员'],
+};
+
+const LEVEL_OPTIONS = [
+  { value: 'junior', label: '初级' },
+  { value: 'intermediate', label: '中级' },
+  { value: 'associate', label: '副高级' },
+  { value: 'senior', label: '正高级' },
+];
+
+const GENDER_OPTIONS = [
+  { value: 'male', label: '男' },
+  { value: 'female', label: '女' },
+];
+
+const roleMap: Record<string, { label: string; className: string }> = {
+  admin: { label: '管理员', className: 'bg-purple-100 text-purple-700' },
+  doctor: { label: '医生', className: 'bg-blue-100 text-blue-700' },
+  nurse: { label: '护士', className: 'bg-pink-100 text-pink-700' },
+  pharmacist: { label: '药师', className: 'bg-emerald-100 text-emerald-700' },
+};
+
+interface FormState {
+  username: string;
+  password: string;
+  realName: string;
+  role: HisUserRole;
+  departmentId: string;
+  title: string;
+  level: string;
+  gender: string;
+  phone: string;
+  email: string;
+  isActive: boolean;
+}
+
+const initialForm: FormState = {
+  username: '',
+  password: '',
+  realName: '',
+  role: 'doctor',
+  departmentId: '',
+  title: '',
+  level: 'junior',
+  gender: 'male',
+  phone: '',
+  email: '',
+  isActive: true,
+};
+
+export default function UserManagementPage() {
+  const [list, setList] = useState<HisUser[]>([]);
+  const [deptOptions, setDeptOptions] = useState<HisDepartment[]>([]);
+  const [searchText, setSearchText] = useState('');
+  const [roleFilter, setRoleFilter] = useState<string>('');
+  const [loading, setLoading] = useState(false);
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<FormState>(initialForm);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetTargetId, setResetTargetId] = useState<string | null>(null);
+  const [resetPassword, setResetPassword] = useState('');
+
+  const [signatureOpen, setSignatureOpen] = useState(false);
+  const [signatureUserId, setSignatureUserId] = useState<string | null>(null);
+  const [signaturePreview, setSignaturePreview] = useState<string>('');
+  const [signatureUploading, setSignatureUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const fetchUsers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params: { role?: string; departmentId?: string } = {};
+      if (roleFilter) params.role = roleFilter;
+      const result = await listUsers(params);
+      setList(result.items);
+    } catch {
+      toast.error('加载用户列表失败');
+    } finally {
+      setLoading(false);
+    }
+  }, [roleFilter]);
+
+  const fetchDepartments = useCallback(async () => {
+    try {
+      const depts = await listDepartments();
+      setDeptOptions(depts);
+    } catch {
+      toast.error('加载科室列表失败');
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchUsers();
+    void fetchDepartments();
+  }, [fetchUsers, fetchDepartments]);
+
+  const filtered = list.filter(
+    (u) =>
+      u.username.toLowerCase().includes(searchText.toLowerCase()) ||
+      u.realName.includes(searchText) ||
+      (u.department || '').includes(searchText),
+  );
+
+  const titleOptions = TITLE_OPTIONS[form.role] || [];
+
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({ ...initialForm });
+    setDialogOpen(true);
+  };
+
+  const openEdit = (user: HisUser) => {
+    setEditingId(user.id);
+    setForm({
+      username: user.username,
+      password: '',
+      realName: user.realName,
+      role: user.role,
+      departmentId: user.departmentId || '',
+      title: user.title || '',
+      level: user.level || 'junior',
+      gender: user.gender || 'male',
+      phone: user.phone || '',
+      email: user.email || '',
+      isActive: user.isActive,
+    });
+    setDialogOpen(true);
+  };
+
+  const handleRoleChange = (newRole: string) => {
+    setForm((f) => ({ ...f, role: newRole as HisUserRole, title: '' }));
+  };
+
+  const validateForm = (): string | null => {
+    if (!form.username.trim()) return '请输入用户名';
+    if (!editingId && !form.password) return '请输入密码';
+    if (!form.realName.trim()) return '请输入真实姓名';
+    return null;
+  };
+
+  const handleSubmit = async () => {
+    const err = validateForm();
+    if (err) {
+      toast.error(err);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (editingId) {
+        const patchData: HisUpdateUserRequest = {
+          realName: form.realName.trim(),
+          role: form.role,
+          gender: form.gender,
+          departmentId: form.departmentId || undefined,
+          department: deptOptions.find((d) => d.id === form.departmentId)?.name,
+          title: form.title || undefined,
+          level: form.level || undefined,
+          isActive: form.isActive,
+          phone: form.phone || undefined,
+          email: form.email || undefined,
+        };
+        if (form.password) {
+          patchData.password = form.password;
+        }
+        await updateUser(editingId, patchData);
+        toast.success('用户信息已更新');
+      } else {
+        const createData: HisCreateUserRequest = {
+          username: form.username.trim(),
+          password: form.password,
+          realName: form.realName.trim(),
+          role: form.role,
+          gender: form.gender,
+          departmentId: form.departmentId || undefined,
+          department: deptOptions.find((d) => d.id === form.departmentId)?.name,
+          title: form.title || undefined,
+          level: form.level || undefined,
+          phone: form.phone || undefined,
+          email: form.email || undefined,
+        };
+        await createUser(createData);
+        toast.success('用户已创建');
+      }
+      setDialogOpen(false);
+      void fetchUsers();
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data
+          ?.error?.message || (editingId ? '更新失败' : '创建失败');
+      toast.error(msg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const toggleStatus = async (user: HisUser) => {
+    try {
+      await updateUser(user.id, { isActive: !user.isActive });
+      toast.success(user.isActive ? '已停用账号' : '已启用账号');
+      void fetchUsers();
+    } catch {
+      toast.error('操作失败');
+    }
+  };
+
+  const confirmDelete = (id: string) => {
+    const user = list.find((u) => u.id === id);
+    if (user?.username === 'LEKE') {
+      toast.error('系统管理员账号不可删除');
+      return;
+    }
+    setDeleteTargetId(id);
+    setDeleteOpen(true);
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTargetId) return;
+    try {
+      await deleteUser(deleteTargetId);
+      toast.success('用户已删除');
+      setDeleteOpen(false);
+      setDeleteTargetId(null);
+      void fetchUsers();
+    } catch {
+      toast.error('删除失败');
+    }
+  };
+
+  const openResetPassword = (id: string) => {
+    setResetTargetId(id);
+    setResetPassword('123456');
+    setResetOpen(true);
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetTargetId) return;
+    if (!resetPassword) {
+      toast.error('请输入新密码');
+      return;
+    }
+    try {
+      await updateUser(resetTargetId, { password: resetPassword });
+      toast.success('密码已重置');
+      setResetOpen(false);
+      setResetTargetId(null);
+    } catch {
+      toast.error('重置失败');
+    }
+  };
+
+  const openSignatureUpload = (user: HisUser) => {
+    setSignatureUserId(user.id);
+    setSignaturePreview(user.signatureUrl || '');
+    setSignatureOpen(true);
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('图片大小不能超过 2MB');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      setSignaturePreview(reader.result as string);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSignatureSave = async () => {
+    if (!signatureUserId) return;
+    if (!signaturePreview) {
+      toast.error('请先上传签名图片');
+      return;
+    }
+    setSignatureUploading(true);
+    try {
+      await updateUser(signatureUserId, { signatureUrl: signaturePreview });
+      toast.success('电子签名已更新');
+      setSignatureOpen(false);
+      setSignatureUserId(null);
+      void fetchUsers();
+    } catch {
+      toast.error('保存失败');
+    } finally {
+      setSignatureUploading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">账号管理</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            管理系统用户账号与权限，共 {filtered.length} 个账号
+          </p>
+        </div>
+        <Button onClick={openCreate}>
+          <Plus className="w-4 h-4 mr-2" />
+          新增用户
+        </Button>
+      </div>
+
+      <Card>
+        <CardContent className="p-4">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Input
+                className="pl-9"
+                placeholder="搜索用户名/姓名/科室..."
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+              />
+            </div>
+            <div className="w-40">
+              <Select value={roleFilter} onValueChange={setRoleFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="全部角色" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">全部角色</SelectItem>
+                  {ROLE_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-medium flex items-center gap-2">
+            <Users className="w-4 h-4 text-blue-600" />
+            用户列表
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>用户名</TableHead>
+                  <TableHead>姓名</TableHead>
+                  <TableHead>角色</TableHead>
+                  <TableHead>科室</TableHead>
+                  <TableHead>职称</TableHead>
+                  <TableHead>级别</TableHead>
+                  <TableHead>状态</TableHead>
+                  <TableHead className="text-right w-64">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-center text-slate-400 py-12 text-sm">
+                      加载中...
+                    </TableCell>
+                  </TableRow>
+                ) : filtered.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="text-center text-slate-400 py-12 text-sm">
+                      暂无用户数据
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filtered.map((user) => (
+                    <TableRow key={user.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
+                            <UserRound className="w-4 h-4 text-blue-600" />
+                          </div>
+                          <span className="font-medium text-slate-700 font-mono text-sm">
+                            {user.username}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-slate-600">{user.realName}</TableCell>
+                      <TableCell>
+                        <Badge className={roleMap[user.role].className}>
+                          {roleMap[user.role].label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-slate-600">{user.department || '-'}</TableCell>
+                      <TableCell className="text-slate-600">{user.title || '-'}</TableCell>
+                      <TableCell>
+                        <Badge className="bg-slate-100 text-slate-600">
+                          {LEVEL_OPTIONS.find((l) => l.value === user.level)?.label || '-'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          className={
+                            user.isActive
+                              ? 'bg-green-100 text-green-700'
+                              : 'bg-slate-100 text-slate-500'
+                          }
+                        >
+                          {user.isActive ? '启用' : '停用'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="sm" onClick={() => openEdit(user)}>
+                            <Edit2 className="w-3.5 h-3.5 mr-1" />
+                            编辑
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => toggleStatus(user)}
+                            className={
+                              user.isActive
+                                ? 'text-amber-600 hover:text-amber-700 hover:bg-amber-50'
+                                : 'text-green-600 hover:text-green-700 hover:bg-green-50'
+                            }
+                          >
+                            <Shield className="w-3.5 h-3.5 mr-1" />
+                            {user.isActive ? '停用' : '启用'}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openResetPassword(user.id)}
+                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                          >
+                            <KeyRound className="w-3.5 h-3.5 mr-1" />
+                            重置密码
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openSignatureUpload(user)}
+                            className="text-purple-600 hover:text-purple-700 hover:bg-purple-50"
+                          >
+                            <ImageIcon className="w-3.5 h-3.5 mr-1" />
+                            签名
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                            onClick={() => confirmDelete(user.id)}
+                          >
+                            <Trash2 className="w-3.5 h-3.5 mr-1" />
+                            删除
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 新增/编辑用户对话框 */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editingId ? '编辑用户' : '新增用户'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2 max-h-[70vh] overflow-y-auto">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="user-username">
+                  用户名 <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="user-username"
+                  value={form.username}
+                  onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))}
+                  placeholder="登录用户名"
+                  disabled={!!editingId}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="user-password">
+                  {editingId ? '密码（不修改留空）' : '密码'}
+                  {!editingId && <span className="text-red-500">*</span>}
+                </Label>
+                <Input
+                  id="user-password"
+                  type="password"
+                  value={form.password}
+                  onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                  placeholder={editingId ? '不修改请留空' : '请输入密码'}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="user-realName">
+                  真实姓名 <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="user-realName"
+                  value={form.realName}
+                  onChange={(e) => setForm((f) => ({ ...f, realName: e.target.value }))}
+                  placeholder="请输入真实姓名"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="user-gender">性别</Label>
+                <Select value={form.gender} onValueChange={(v) => setForm((f) => ({ ...f, gender: v }))}>
+                  <SelectTrigger id="user-gender">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {GENDER_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="user-role">
+                  角色 <span className="text-red-500">*</span>
+                </Label>
+                <Select value={form.role} onValueChange={handleRoleChange}>
+                  <SelectTrigger id="user-role">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ROLE_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="user-dept">科室</Label>
+                <Select
+                  value={form.departmentId}
+                  onValueChange={(v) => setForm((f) => ({ ...f, departmentId: v }))}
+                >
+                  <SelectTrigger id="user-dept">
+                    <SelectValue placeholder="请选择科室" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {deptOptions.map((dept) => (
+                      <SelectItem key={dept.id} value={dept.id}>
+                        {dept.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="user-title">职称</Label>
+                <Select value={form.title} onValueChange={(v) => setForm((f) => ({ ...f, title: v }))}>
+                  <SelectTrigger id="user-title">
+                    <SelectValue placeholder="请选择职称" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {titleOptions.map((t) => (
+                      <SelectItem key={t} value={t}>
+                        {t}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="user-level">级别</Label>
+                <Select value={form.level} onValueChange={(v) => setForm((f) => ({ ...f, level: v }))}>
+                  <SelectTrigger id="user-level">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LEVEL_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="user-phone">手机</Label>
+                <Input
+                  id="user-phone"
+                  value={form.phone}
+                  onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                  placeholder="手机号码"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="user-email">邮箱</Label>
+                <Input
+                  id="user-email"
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                  placeholder="电子邮箱"
+                />
+              </div>
+            </div>
+            {editingId && (
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="user-status">状态</Label>
+                  <Select
+                    value={form.isActive ? 'active' : 'inactive'}
+                    onValueChange={(v) =>
+                      setForm((f) => ({ ...f, isActive: v === 'active' }))
+                    }
+                  >
+                    <SelectTrigger id="user-status">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="active">启用</SelectItem>
+                      <SelectItem value="inactive">停用</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleSubmit} disabled={submitting}>
+              {submitting ? '保存中...' : editingId ? '保存修改' : '创建用户'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 删除确认 */}
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>确认删除</DialogTitle>
+          </DialogHeader>
+          <div className="py-2 text-sm text-slate-600">
+            确定要删除该用户吗？删除后不可恢复。
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteOpen(false)}>
+              取消
+            </Button>
+            <Button variant="destructive" onClick={handleDelete}>
+              删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 重置密码 */}
+      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>重置密码</DialogTitle>
+          </DialogHeader>
+          <div className="py-2 space-y-2">
+            <Label htmlFor="reset-password">新密码</Label>
+            <Input
+              id="reset-password"
+              type="text"
+              value={resetPassword}
+              onChange={(e) => setResetPassword(e.target.value)}
+              placeholder="请输入新密码"
+            />
+            <p className="text-xs text-slate-400">默认重置为 123456，可自行修改</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResetOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleResetPassword}>确认重置</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 电子签名上传 */}
+      <Dialog open={signatureOpen} onOpenChange={setSignatureOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>电子签名</DialogTitle>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div className="border-2 border-dashed border-slate-200 rounded-lg p-6 flex flex-col items-center justify-center min-h-[180px] bg-slate-50">
+              {signaturePreview ? (
+                <div className="relative">
+                  <Image
+                    src={signaturePreview}
+                    alt="电子签名预览"
+                    className="max-h-40 max-w-full object-contain"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSignaturePreview('')}
+                    className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600"
+                    aria-label="移除图片"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="text-center">
+                  <Upload className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                  <p className="text-sm text-slate-500">点击下方按钮上传签名图片</p>
+                  <p className="text-xs text-slate-400 mt-1">支持 JPG/PNG，最大 2MB</p>
+                </div>
+              )}
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/jpg"
+              className="hidden"
+              onChange={handleFileSelect}
+            />
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Upload className="w-4 h-4 mr-2" />
+              选择图片
+            </Button>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSignatureOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleSignatureSave} disabled={signatureUploading || !signaturePreview}>
+              {signatureUploading ? '保存中...' : '保存签名'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

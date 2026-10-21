@@ -1,35 +1,48 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import type {
-  HisDepartment,
-  HisCampus,
-  HisBed,
-  HisInpatient,
-  HisInpatientListResponse,
-  CreateHisInpatientRequest,
-  DischargeRequest,
-  TransferRequest,
-  HisOrder,
-  CreateHisOrderRequest,
-  HisProgressNote,
-  CreateHisProgressNoteRequest,
-  HisVitalSign,
-  CreateHisVitalSignRequest,
-  HisNursingRecord,
-  CreateHisNursingRecordRequest,
-  HisDrugInventory,
-  HisPharmacyDispense,
-  CreatePharmacyDispenseRequest,
-  HisExamRequest,
-  CreateExamRequestRequest,
-  UpdateExamResultRequest,
-  HisFeeRecord,
-  CreateFeeRecordRequest,
-  HisDeposit,
-  CreateDepositRequest,
-  HisDischargeSummary,
-  HisInpatientRecordHome,
-  HisStatisticsOverview,
-} from '@shared/api.interface';
+   HisDepartment,
+   HisCampus,
+   HisBed,
+   HisInpatient,
+   HisInpatientListResponse,
+   CreateHisInpatientRequest,
+   DischargeRequest,
+   TransferRequest,
+   HisOrder,
+   CreateHisOrderRequest,
+   HisProgressNote,
+   CreateHisProgressNoteRequest,
+   HisVitalSign,
+   CreateHisVitalSignRequest,
+   HisNursingRecord,
+   CreateHisNursingRecordRequest,
+   HisDrugInventory,
+   HisPharmacyDispense,
+   CreatePharmacyDispenseRequest,
+   HisExamRequest,
+   CreateExamRequestRequest,
+   UpdateExamResultRequest,
+   HisFeeRecord,
+   CreateFeeRecordRequest,
+   HisDeposit,
+   CreateDepositRequest,
+   HisDischargeSummary,
+   HisInpatientRecordHome,
+   HisStatisticsOverview,
+   HisBatchDeleteResponse,
+   HisLoginResponse,
+   HisLoginRequest,
+   HisUser,
+   HisUserListResponse,
+   HisCreateUserRequest,
+   HisUpdateUserRequest,
+   HisInventoryOrder,
+   HisInventoryOrderListResponse,
+   HisCreateInventoryOrderRequest,
+   HisUpdateInventoryOrderRequest,
+   HisAdjustStockRequest,
+   HisResetBusinessDataResponse,
+ } from '@shared/api.interface';
 
 export async function listCampuses(): Promise<HisCampus[]> {
   const res = await axiosForBackend.get('/api/his/campuses');
@@ -39,6 +52,20 @@ export async function listCampuses(): Promise<HisCampus[]> {
 export async function listDepartments(deptType?: string): Promise<HisDepartment[]> {
   const res = await axiosForBackend.get('/api/his/departments', { params: { deptType } });
   return res.data;
+}
+
+export async function createDepartment(data: { code: string; name: string; deptType?: string; description?: string }): Promise<HisDepartment> {
+  const res = await axiosForBackend.post('/api/his/departments', data);
+  return res.data;
+}
+
+export async function updateDepartment(id: string, data: { name?: string; deptType?: string; description?: string }): Promise<HisDepartment> {
+  const res = await axiosForBackend.patch(`/api/his/departments/${id}`, data);
+  return res.data;
+}
+
+export async function deleteDepartment(id: string): Promise<void> {
+  await axiosForBackend.delete(`/api/his/departments/${id}`);
 }
 
 export async function listBeds(deptId?: string, status?: string): Promise<HisBed[]> {
@@ -72,7 +99,16 @@ export async function dischargeInpatient(id: string, data: DischargeRequest): Pr
 }
 
 export async function transferInpatient(id: string, data: TransferRequest): Promise<void> {
-  await axiosForBackend.post(`/api/his/inpatients/${id}/transfer`, data);
+   await axiosForBackend.post(`/api/his/inpatients/${id}/transfer`, data);
+ }
+
+export async function deleteInpatient(id: string): Promise<void> {
+  await axiosForBackend.delete(`/api/his/inpatients/${id}`);
+}
+
+export async function batchDeleteInpatients(ids: string[]): Promise<HisBatchDeleteResponse> {
+  const res = await axiosForBackend.delete('/api/his/inpatients', { data: { ids } });
+  return res.data;
 }
 
 export async function listOrders(params?: {
@@ -164,6 +200,10 @@ export async function updateExamResult(id: string, data: UpdateExamResultRequest
   await axiosForBackend.patch(`/api/his/exam-requests/${id}/result`, data);
 }
 
+export async function updateExamStatus(id: string, status: string): Promise<void> {
+  await axiosForBackend.patch(`/api/his/exam-requests/${id}/status`, { status });
+}
+
 export async function listFeeRecords(params?: {
   sourceType?: string;
   inpatientId?: string;
@@ -176,6 +216,18 @@ export async function listFeeRecords(params?: {
 export async function createFeeRecord(data: CreateFeeRecordRequest): Promise<{ id: string }> {
   const res = await axiosForBackend.post('/api/his/fee-records', data);
   return res.data;
+}
+
+export async function deleteFeeRecord(id: string): Promise<void> {
+  await axiosForBackend.delete(`/api/his/fee-records/${id}`);
+}
+
+export async function updateDrugInventory(id: string, data: Partial<HisDrugInventory>): Promise<void> {
+  await axiosForBackend.patch(`/api/his/drug-inventory/${id}`, data);
+}
+
+export async function deleteDrugInventory(id: string): Promise<void> {
+  await axiosForBackend.delete(`/api/his/drug-inventory/${id}`);
 }
 
 export async function listDeposits(inpatientId: string): Promise<HisDeposit[]> {
@@ -209,6 +261,111 @@ export async function getStatisticsOverview(): Promise<HisStatisticsOverview> {
 
 export async function getCampuses(): Promise<HisCampus[]> {
   const res = await axiosForBackend.get('/api/his/campuses');
+  return res.data;
+}
+
+// ========== 认证 ==========
+
+export async function login(data: HisLoginRequest): Promise<HisLoginResponse> {
+  const res = await axiosForBackend.post('/api/his/auth/login', data);
+  return res.data;
+}
+
+export async function logout(): Promise<{ success: boolean }> {
+  const token = localStorage.getItem('his_token') || '';
+  const res = await axiosForBackend.post('/api/his/auth/logout', {}, {
+    headers: { 'x-his-token': token },
+  });
+  return res.data;
+}
+
+export async function getMe(): Promise<HisUser> {
+  const token = localStorage.getItem('his_token') || '';
+  const res = await axiosForBackend.get('/api/his/auth/me', {
+    headers: { 'x-his-token': token },
+  });
+  return res.data;
+}
+
+// ========== 用户管理 ==========
+
+export async function listUsers(params?: {
+  role?: string;
+  departmentId?: string;
+}): Promise<HisUserListResponse> {
+  const res = await axiosForBackend.get('/api/his/users', { params });
+  return res.data;
+}
+
+export async function createUser(data: HisCreateUserRequest): Promise<HisUser> {
+  const res = await axiosForBackend.post('/api/his/users', data);
+  return res.data;
+}
+
+export async function updateUser(
+  id: string,
+  data: HisUpdateUserRequest,
+): Promise<HisUser> {
+  const res = await axiosForBackend.patch(`/api/his/users/${id}`, data);
+  return res.data;
+}
+
+export async function deleteUser(id: string): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/users/${id}`);
+  return res.data;
+}
+
+// ========== 业务数据重置 ==========
+
+export async function resetBusinessData(): Promise<HisResetBusinessDataResponse> {
+  const res = await axiosForBackend.post('/api/his/admin/reset-business-data');
+  return res.data;
+}
+
+// ========== 库存单据 ==========
+
+export async function listInventoryOrders(params?: {
+  page?: number;
+  pageSize?: number;
+  type?: string;
+  status?: string;
+}): Promise<HisInventoryOrderListResponse> {
+  const res = await axiosForBackend.get('/api/his/inventory-orders', { params });
+  return res.data;
+}
+
+export async function createInventoryOrder(
+  data: HisCreateInventoryOrderRequest,
+): Promise<HisInventoryOrder> {
+  const res = await axiosForBackend.post('/api/his/inventory-orders', data);
+  return res.data;
+}
+
+export async function updateInventoryOrder(
+  id: string,
+  data: HisUpdateInventoryOrderRequest,
+): Promise<HisInventoryOrder> {
+  const res = await axiosForBackend.patch(`/api/his/inventory-orders/${id}`, data);
+  return res.data;
+}
+
+export async function deleteInventoryOrder(id: string): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/inventory-orders/${id}`);
+  return res.data;
+}
+
+export async function submitInventoryOrder(id: string): Promise<HisInventoryOrder> {
+  const res = await axiosForBackend.post(`/api/his/inventory-orders/${id}/submit`);
+  return res.data;
+}
+
+// ========== 库存调整 ==========
+
+export async function adjustDrugStock(
+  id: string,
+  data: HisAdjustStockRequest,
+): Promise<HisDrugInventory> {
+  const res = await axiosForBackend.post(`/api/his/drug-inventory/${id}/adjust-stock`, data);
   return res.data;
 }
 

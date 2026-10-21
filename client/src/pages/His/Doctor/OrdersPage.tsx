@@ -4,14 +4,97 @@ import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisInpatient, HisOrder } from '@shared/api.interface';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import { DrugSelect, ExamItemSelect } from '@client/src/components/selectors';
+import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { extractDoseUnit, type DrugItem } from '@client/src/data/drug-database';
+import type { ExamItem } from '@client/src/data/exam-items';
+import { Pill, Stethoscope, Heart, Sparkles, X, Syringe } from 'lucide-react';
+import { SURGERY_CATALOG, type SurgeryItem } from '@client/src/data/surgery-catalog';
+
+const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
 
 const ORDER_CATEGORIES = [
-  { value: 'drug', label: '药品' },
-  { value: 'nursing', label: '护理级别' },
-  { value: 'diet', label: '饮食' },
-  { value: 'monitor', label: '监护' },
-  { value: 'examination', label: '检查' },
-  { value: 'treatment', label: '治疗' },
+  { value: 'drug', label: '药品医嘱', icon: Pill },
+  { value: 'examination', label: '检查医嘱', icon: Stethoscope },
+  { value: 'surgery', label: '手术医嘱', icon: Syringe },
+  { value: 'treatment', label: '治疗医嘱', icon: Heart },
+  { value: 'nursing', label: '护理医嘱', icon: Sparkles },
+] as const;
+
+const TREATMENT_ITEMS = [
+  '理疗（红外线照射）',
+  '理疗（超短波）',
+  '理疗（中频电疗）',
+  '理疗（磁疗）',
+  '康复训练（运动疗法）',
+  '康复训练（作业疗法）',
+  '康复训练（言语训练）',
+  '氧疗（鼻导管吸氧）',
+  '氧疗（面罩吸氧）',
+  '雾化吸入',
+  '拍背排痰',
+  '体位引流',
+  '穴位贴敷',
+  '艾灸治疗',
+  '拔罐治疗',
+  '中药熏洗',
+  '伤口换药',
+  '拆线',
+  '导尿',
+  '灌肠',
+  '胃肠减压',
+  '留置胃管',
+  '心电监测',
+  '血氧饱和度监测',
+  '血糖监测',
+  '血压监测',
+  '持续低流量吸氧',
+  '高压氧治疗',
+] as const;
+
+const NURSING_ITEMS = [
+  '测血压',
+  '测体温',
+  '测脉搏',
+  '测呼吸',
+  '测血氧饱和度',
+  '测血糖',
+  '口腔护理',
+  '翻身拍背',
+  '压疮护理',
+  '会阴擦洗',
+  '尿道口护理',
+  '留置尿管护理',
+  '胃肠减压护理',
+  '鼻腔护理',
+  '眼部护理',
+  '雾化吸入护理',
+  '吸氧护理',
+  '引流管护理',
+  '伤口护理',
+  '静脉输液护理',
+  '肌肉注射护理',
+  '皮下注射护理',
+  '皮试观察',
+  '记录出入量',
+  '协助进食',
+  '协助翻身',
+  '协助排便',
+  '气垫床护理',
+  '晨晚间护理',
+] as const;
+
+const ANESTHESIA_TYPES = [
+  '局部麻醉',
+  '椎管内麻醉',
+  '全身麻醉',
+  '神经阻滞麻醉',
+  '硬膜外麻醉',
+  '腰麻',
+  '腰硬联合麻醉',
+  '静脉麻醉',
+  '吸入麻醉',
+  '表面麻醉',
 ] as const;
 
 const ROUTES = ['口服', '肌注', '静滴', '静推', '皮下'] as const;
@@ -26,21 +109,14 @@ const FREQUENCIES = [
   '睡前',
 ] as const;
 
+const NURSING_LEVELS = ['特级护理', '一级护理', '二级护理', '三级护理'] as const;
+
 const STATUS_MAP: Record<string, { label: string; className: string }> = {
   pending: { label: '待执行', className: 'bg-gray-100 text-gray-600' },
   active: { label: '执行中', className: 'bg-blue-100 text-blue-700' },
   executed: { label: '已完成', className: 'bg-green-100 text-green-700' },
   stopped: { label: '已停止', className: 'bg-red-100 text-red-700' },
   cancelled: { label: '已取消', className: 'bg-gray-100 text-gray-600' },
-};
-
-const CATEGORY_PLACEHOLDER: Record<string, string> = {
-  drug: '请输入药品名称，如：阿莫西林胶囊',
-  nursing: '请输入护理级别，如：一级护理',
-  diet: '请输入饮食医嘱，如：低盐低脂饮食',
-  monitor: '请输入监护内容，如：心电监护、血氧监测',
-  examination: '请输入检查项目，如：血常规、胸片',
-  treatment: '请输入治疗内容，如：雾化吸入',
 };
 
 export default function OrdersPage() {
@@ -52,15 +128,38 @@ export default function OrdersPage() {
   const [activeTab, setActiveTab] = useState<'long_term' | 'temporary'>('long_term');
   const [submitting, setSubmitting] = useState(false);
 
-  // 表单状态
-  const [orderType, setOrderType] = useState<'long_term' | 'temporary'>('long_term');
+  // 医嘱类别切换
   const [orderCategory, setOrderCategory] = useState<string>('drug');
-  const [content, setContent] = useState('');
+
+  // 药品医嘱状态
+  const [selectedDrug, setSelectedDrug] = useState<DrugItem | null>(null);
   const [dosage, setDosage] = useState('');
+  const [dosageUnit, setDosageUnit] = useState('');
   const [route, setRoute] = useState('口服');
+  const [days, setDays] = useState(3);
+
+  // 检查医嘱状态
+  const [selectedExamItems, setSelectedExamItems] = useState<ExamItem[]>([]);
+
+  // 治疗医嘱状态
+  const [selectedTreatment, setSelectedTreatment] = useState('');
+
+  // 手术医嘱状态
+  const [selectedSurgery, setSelectedSurgery] = useState<SurgeryItem | null>(null);
+  const [surgeryDate, setSurgeryDate] = useState('');
+  const [anesthesiaType, setAnesthesiaType] = useState('全身麻醉');
+  const [surgeryGrade, setSurgeryGrade] = useState('');
+
+  // 护理医嘱状态
+  const [nursingLevel, setNursingLevel] = useState('一级护理');
+  const [selectedNursingItems, setSelectedNursingItems] = useState<string[]>([]);
+
+  // 通用状态
   const [frequency, setFrequency] = useState('每日1次');
   const [executeTime, setExecuteTime] = useState('');
   const [remark, setRemark] = useState('');
+  const [doctorName, setDoctorName] = useState('');
+  const [showSignature, setShowSignature] = useState(false);
 
   // 加载患者列表
   useEffect(() => {
@@ -113,80 +212,234 @@ export default function OrdersPage() {
     };
   }, [selectedPatient, activeTab]);
 
-  const filteredOrders = orders.filter(o => o.orderType === activeTab);
+  const filteredOrders = orders.filter((o) => o.orderType === activeTab);
+
+  // 选药后自动填充
+  const handleDrugSelect = (drug: DrugItem) => {
+    setSelectedDrug(drug);
+    setDosage(drug.defaultDosage);
+    setDosageUnit(extractDoseUnit(drug.spec));
+    setRoute(drug.defaultUsage && ROUTES.includes(drug.defaultUsage as typeof ROUTES[number])
+      ? drug.defaultUsage
+      : '口服');
+    setFrequency(
+      drug.defaultFrequency
+        ? drug.defaultFrequency.replace(/\(.*?\)/, '')
+        : '每日1次'
+    );
+  };
+
+  // 同步住院药品医嘱到 localStorage（供药房发药页读取）
+  // 注意：合并方式：以当前 tab 的订单更新/覆盖已有同 ID 记录，保留另一 tab 的订单
+  const syncOrdersToStorage = (orderList: HisOrder[]) => {
+    try {
+      const drugOrders = orderList.filter((o) => o.orderCategory === 'drug');
+      // 读取已有数据
+      let existing: HisOrder[] = [];
+      const raw = localStorage.getItem(INPATIENT_ORDERS_STORAGE_KEY);
+      if (raw) {
+        try {
+          existing = JSON.parse(raw);
+        } catch {
+          existing = [];
+        }
+      }
+      // 以 id 去重合并：新的覆盖旧的，保留不在新列表里的
+      const map = new Map<string, HisOrder>();
+      for (const o of existing) {
+        map.set(o.id, o);
+      }
+      for (const o of drugOrders) {
+        map.set(o.id, o);
+      }
+      const merged = Array.from(map.values());
+      localStorage.setItem(INPATIENT_ORDERS_STORAGE_KEY, JSON.stringify(merged));
+    } catch (err) {
+      logger.error('同步医嘱到localStorage失败', err);
+    }
+  };
+
+  // 重置表单
+  const resetForm = () => {
+    setSelectedDrug(null);
+    setDosage('');
+    setDosageUnit('');
+    setRoute('口服');
+    setDays(3);
+    setSelectedExamItems([]);
+    setSelectedTreatment('');
+    setSelectedSurgery(null);
+    setSurgeryDate('');
+    setAnesthesiaType('全身麻醉');
+    setSurgeryGrade('');
+    setNursingLevel('一级护理');
+    setSelectedNursingItems([]);
+    setFrequency('每日1次');
+    setExecuteTime('');
+    setRemark('');
+  };
+
+  // 选择手术时自动带出等级
+  const handleSurgerySelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const id = e.target.value;
+    if (!id) {
+      setSelectedSurgery(null);
+      setSurgeryGrade('');
+      return;
+    }
+    const item = SURGERY_CATALOG.find((s) => s.id === id);
+    if (item) {
+      setSelectedSurgery(item);
+      setSurgeryGrade(item.grade);
+    }
+  };
+
+  // 切换护理项目多选
+  const toggleNursingItem = (item: string) => {
+    setSelectedNursingItems((prev) =>
+      prev.includes(item)
+        ? prev.filter((i) => i !== item)
+        : [...prev, item]
+    );
+  };
 
   const handleSubmit = async () => {
     if (!selectedPatient) return;
-    if (!content.trim()) return;
+
+    // 验证
+    if (orderCategory === 'drug' && !selectedDrug) {
+      toast('请选择药品');
+      return;
+    }
+    if (orderCategory === 'examination' && selectedExamItems.length === 0) {
+      toast('请选择检查项目');
+      return;
+    }
+    if (orderCategory === 'surgery' && !selectedSurgery) {
+      toast('请选择手术名称');
+      return;
+    }
+    if (orderCategory === 'treatment' && !selectedTreatment) {
+      toast('请选择治疗项目');
+      return;
+    }
+    if (orderCategory === 'nursing' && selectedNursingItems.length === 0 && !nursingLevel) {
+      toast('请选择护理内容');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await api.his.createOrder({
-        inpatientId: selectedPatient.id,
-        orderType,
-        orderCategory: orderCategory as HisOrder['orderCategory'],
-        content: content.trim(),
-        dosage: orderCategory === 'drug' ? dosage || undefined : undefined,
-        frequency: orderType === 'long_term' ? frequency : undefined,
-        route: orderCategory === 'drug' ? route : undefined,
-        remark: remark.trim() || undefined,
-      });
-      // 刷新
+      if (orderCategory === 'examination') {
+        // 检查医嘱：每个项目生成一条
+        for (const item of selectedExamItems) {
+          await api.his.createOrder({
+            inpatientId: selectedPatient.id,
+            orderType: activeTab,
+            orderCategory: 'examination',
+            content: item.name,
+            frequency: activeTab === 'long_term' ? frequency : undefined,
+            remark: remark.trim() || undefined,
+            doctorName: doctorName || undefined,
+          });
+        }
+      } else if (orderCategory === 'drug' && selectedDrug) {
+        const content = `${selectedDrug.genericName} ${selectedDrug.spec}`;
+        const dosageStr = dosage + (dosageUnit || '');
+        await api.his.createOrder({
+          inpatientId: selectedPatient.id,
+          orderType: activeTab,
+          orderCategory: 'drug',
+          content,
+          dosage: dosageStr,
+          frequency: activeTab === 'long_term' ? frequency : undefined,
+          route,
+          remark: remark.trim() || undefined,
+          doctorName: doctorName || undefined,
+        });
+      } else if (orderCategory === 'surgery' && selectedSurgery) {
+        const content = `${selectedSurgery.name}（${selectedSurgery.grade}）`;
+        await api.his.createOrder({
+          inpatientId: selectedPatient.id,
+          orderType: activeTab,
+          orderCategory: 'examination',
+          content,
+          route: `麻醉方式：${anesthesiaType}${surgeryDate ? `；手术时间：${surgeryDate}` : ''}`,
+          remark: remark.trim() || undefined,
+          doctorName: doctorName || undefined,
+        });
+      } else if (orderCategory === 'treatment') {
+        await api.his.createOrder({
+          inpatientId: selectedPatient.id,
+          orderType: activeTab,
+          orderCategory: 'treatment',
+          content: selectedTreatment,
+          frequency: activeTab === 'long_term' ? frequency : undefined,
+          remark: remark.trim() || undefined,
+          doctorName: doctorName || undefined,
+        });
+      } else if (orderCategory === 'nursing') {
+        const nursingDetail = selectedNursingItems.length > 0
+          ? `；护理内容：${selectedNursingItems.join('、')}`
+          : '';
+        const content = nursingLevel + nursingDetail;
+        await api.his.createOrder({
+          inpatientId: selectedPatient.id,
+          orderType: activeTab,
+          orderCategory: 'nursing',
+          content,
+          remark: remark.trim() || undefined,
+          doctorName: doctorName || undefined,
+        });
+      }
+
+      // 刷新列表
       const data = await api.his.listOrders({
         inpatientId: selectedPatient.id,
         orderType: activeTab,
       });
       setOrders(data);
-      // 重置表单
-      setContent('');
-      setDosage('');
-      setRemark('');
-      setExecuteTime('');
+      // 同步到 localStorage
+      syncOrdersToStorage(data);
+
+      setShowSignature(true);
+      toast('医嘱开具成功');
+      resetForm();
     } catch (err) {
       logger.error('开医嘱失败', err);
+      toast('开医嘱失败');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleStopOrder = async (id: string) => {
-     try {
-       await api.his.stopOrder(id);
-       if (selectedPatient) {
-         const data = await api.his.listOrders({
-           inpatientId: selectedPatient.id,
-           orderType: activeTab,
-         });
-         setOrders(data);
-       }
-       toast('医嘱已停止');
-     } catch (err) {
-       logger.error('停止医嘱失败', err);
-       toast('停止医嘱失败');
-     }
-   };
+    try {
+      await api.his.stopOrder(id);
+      if (selectedPatient) {
+        const data = await api.his.listOrders({
+          inpatientId: selectedPatient.id,
+          orderType: activeTab,
+        });
+        setOrders(data);
+        syncOrdersToStorage(data);
+      }
+      toast('医嘱已停止');
+    } catch (err) {
+      logger.error('停止医嘱失败', err);
+      toast('停止医嘱失败');
+    }
+  };
 
-   // 删除医嘱（仅从本地列表移除，无后端API）
-   const handleDeleteOrder = async (id: string) => {
-     if (!await showConfirm('确定要删除这条医嘱吗？此操作不可撤销。')) return;
-     setOrders((prev) => prev.filter((o) => o.id !== id));
-     toast('医嘱已删除');
-   };
-
-   // 编辑医嘱（预填到表单）
-   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
-
-   const handleEditOrder = (order: HisOrder) => {
-     setEditingOrderId(order.id);
-     setOrderType(order.orderType);
-     setOrderCategory(order.orderCategory);
-     setContent(order.content);
-     setDosage(order.dosage || '');
-     setRoute(order.route || '口服');
-     if (order.frequency) {
-       setFrequency(order.frequency);
-     }
-     setRemark(order.remark || '');
-   };
+  const handleCancelOrder = async (id: string) => {
+    if (!await showConfirm('确定要作废这条医嘱吗？')) return;
+    const updated = orders.map((o) =>
+      o.id === id ? { ...o, status: 'cancelled' as const } : o
+    );
+    setOrders(updated);
+    syncOrdersToStorage(updated);
+    toast('医嘱已作废');
+  };
 
   if (patientsLoading) {
     return (
@@ -272,18 +525,21 @@ export default function OrdersPage() {
                   <table className="w-full text-sm">
                     <thead className="bg-slate-50 sticky top-0">
                       <tr>
+                        <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-10">序号</th>
                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-40">开嘱时间</th>
                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200">医嘱内容</th>
                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-28">剂量/频次</th>
                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-20">用法</th>
+                        <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-16">医生</th>
                         <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-20">状态</th>
-                        <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-20">操作</th>
+                        <th className="px-3 py-2 text-left font-medium text-slate-600 border-b border-slate-200 w-24">操作</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredOrders.map((order, index) => {
                         const statusInfo = STATUS_MAP[order.status] || STATUS_MAP.pending;
                         const canStop = activeTab === 'long_term' && order.status !== 'stopped' && order.status !== 'cancelled' && order.status !== 'executed';
+                        const canCancel = order.status === 'pending';
                         return (
                           <tr
                             key={order.id}
@@ -291,15 +547,22 @@ export default function OrdersPage() {
                               index % 2 === 1 ? 'bg-slate-50/50' : ''
                             }`}
                           >
+                            <td className="px-3 py-2 text-slate-500 text-xs">{index + 1}</td>
                             <td className="px-3 py-2 text-slate-600 text-xs whitespace-nowrap">
                               {order.startTime ? order.startTime.slice(0, 16).replace('T', ' ') : '—'}
                             </td>
-                            <td className="px-3 py-2 text-slate-800">{order.content}</td>
+                            <td className="px-3 py-2 text-slate-800">
+                              <div className="font-medium">{order.content}</div>
+                              {order.remark && (
+                                <div className="text-xs text-slate-400 mt-0.5">备注：{order.remark}</div>
+                              )}
+                            </td>
                             <td className="px-3 py-2 text-slate-600 text-xs">
                               {order.dosage || '—'}
                               {order.frequency ? ` / ${order.frequency}` : ''}
                             </td>
                             <td className="px-3 py-2 text-slate-600 text-xs">{order.route || '—'}</td>
+                            <td className="px-3 py-2 text-slate-600 text-xs">{order.doctorName || '—'}</td>
                             <td className="px-3 py-2">
                               <span className={`inline-block px-2 py-0.5 text-xs rounded-full font-medium ${statusInfo.className}`}>
                                 {statusInfo.label}
@@ -307,14 +570,6 @@ export default function OrdersPage() {
                             </td>
                             <td className="px-3 py-2">
                               <div className="flex items-center gap-1">
-                                {order.status === 'pending' && (
-                                  <button
-                                    onClick={() => handleEditOrder(order)}
-                                    className="text-blue-600 hover:text-blue-700 text-xs font-medium"
-                                  >
-                                    编辑
-                                  </button>
-                                )}
                                 {canStop && (
                                   <button
                                     onClick={() => handleStopOrder(order.id)}
@@ -323,12 +578,12 @@ export default function OrdersPage() {
                                     停止
                                   </button>
                                 )}
-                                {order.status !== 'executed' && (
+                                {canCancel && (
                                   <button
-                                    onClick={() => handleDeleteOrder(order.id)}
+                                    onClick={() => handleCancelOrder(order.id)}
                                     className="text-red-600 hover:text-red-700 text-xs font-medium"
                                   >
-                                    删除
+                                    作废
                                   </button>
                                 )}
                                 {order.status === 'executed' && (
@@ -351,19 +606,17 @@ export default function OrdersPage() {
                 开医嘱
               </div>
               <div className="p-4">
-                <div className="grid grid-cols-2 gap-4">
-                  {/* 医嘱类型 */}
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                      医嘱类型
-                    </label>
-                    <div className="flex gap-4">
+                {/* 长期/临时 + 医嘱类别 */}
+                <div className="flex items-center gap-6 mb-4">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-slate-700">医嘱类型：</span>
+                    <div className="flex gap-2">
                       <label className="inline-flex items-center gap-1.5 cursor-pointer">
                         <input
                           type="radio"
                           name="orderType"
-                          checked={orderType === 'long_term'}
-                          onChange={() => setOrderType('long_term')}
+                          checked={activeTab === 'long_term'}
+                          onChange={() => setActiveTab('long_term')}
                           className="text-[#3182ce]"
                         />
                         <span className="text-sm text-slate-700">长期</span>
@@ -372,137 +625,373 @@ export default function OrdersPage() {
                         <input
                           type="radio"
                           name="orderType"
-                          checked={orderType === 'temporary'}
-                          onChange={() => setOrderType('temporary')}
+                          checked={activeTab === 'temporary'}
+                          onChange={() => setActiveTab('temporary')}
                           className="text-[#3182ce]"
                         />
                         <span className="text-sm text-slate-700">临时</span>
                       </label>
                     </div>
                   </div>
+                </div>
 
-                  {/* 医嘱类别 */}
+                {/* 医嘱类别切换 - 按钮组 */}
+                <div className="flex gap-2 mb-4">
+                  {ORDER_CATEGORIES.map((cat) => {
+                    const Icon = cat.icon;
+                    const active = orderCategory === cat.value;
+                    return (
+                      <button
+                        key={cat.value}
+                        type="button"
+                        onClick={() => setOrderCategory(cat.value)}
+                        className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors border ${
+                          active
+                            ? 'bg-[#3182ce] text-white border-[#3182ce]'
+                            : 'bg-white text-slate-600 border-slate-200 hover:border-[#3182ce] hover:text-[#3182ce]'
+                        }`}
+                      >
+                        <Icon size={16} />
+                        {cat.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 药品医嘱 */}
+                {orderCategory === 'drug' && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          药品选择 <span className="text-red-500">*</span>
+                        </label>
+                        <DrugSelect
+                          value={selectedDrug?.id || ''}
+                          onChange={handleDrugSelect}
+                          placeholder="搜索药品名称/厂家..."
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          规格 / 厂家
+                        </label>
+                        <div className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-sm text-slate-600 h-9 flex items-center">
+                          {selectedDrug ? (
+                            <>
+                              <span className="text-slate-700">{selectedDrug.spec}</span>
+                              <span className="mx-2 text-slate-300">|</span>
+                              <span className="text-slate-500">{selectedDrug.manufacturer}</span>
+                            </>
+                          ) : (
+                            <span className="text-slate-400">选择药品后自动显示</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-4 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          剂量
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="text"
+                            value={dosage}
+                            onChange={(e) => setDosage(e.target.value)}
+                            placeholder="剂量"
+                            className="flex-1 px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
+                          />
+                          {dosageUnit && (
+                            <span className="text-sm text-slate-500 w-10">{dosageUnit}</span>
+                          )}
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          用法
+                        </label>
+                        <select
+                          value={route}
+                          onChange={(e) => setRoute(e.target.value)}
+                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
+                        >
+                          {ROUTES.map((r) => (
+                            <option key={r} value={r}>{r}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          频次
+                        </label>
+                        <select
+                          value={frequency}
+                          onChange={(e) => setFrequency(e.target.value)}
+                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
+                        >
+                          {FREQUENCIES.map((f) => (
+                            <option key={f} value={f}>{f}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          天数
+                        </label>
+                        <input
+                          type="number"
+                          value={days}
+                          onChange={(e) => setDays(parseInt(e.target.value) || 1)}
+                          min={1}
+                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 检查医嘱 */}
+                {orderCategory === 'examination' && (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                        检查项目 <span className="text-red-500">*</span>
+                      </label>
+                      <ExamItemSelect
+                        value={selectedExamItems.map((i) => i.id)}
+                        onChange={setSelectedExamItems}
+                        placeholder="搜索并选择检查/检验项目（可多选）"
+                      />
+                    </div>
+                    {selectedExamItems.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {selectedExamItems.map((item) => (
+                          <span
+                            key={item.id}
+                            className="inline-flex items-center gap-1 px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded-md"
+                          >
+                            {item.name}
+                            <button
+                              type="button"
+                              onClick={() => setSelectedExamItems((prev) => prev.filter((i) => i.id !== item.id))}
+                              className="text-blue-500 hover:text-blue-700"
+                              aria-label={`移除${item.name}`}
+                            >
+                              <X size={12} />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {activeTab === 'long_term' && (
+                      <div className="w-48">
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          频次
+                        </label>
+                        <select
+                          value={frequency}
+                          onChange={(e) => setFrequency(e.target.value)}
+                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
+                        >
+                          {FREQUENCIES.map((f) => (
+                            <option key={f} value={f}>{f}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 手术医嘱 */}
+                {orderCategory === 'surgery' && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          手术名称 <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          value={selectedSurgery?.id || ''}
+                          onChange={handleSurgerySelect}
+                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
+                        >
+                          <option value="">请选择手术名称</option>
+                          {SURGERY_CATALOG.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}（{s.grade}）
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          手术等级
+                        </label>
+                        <div className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-sm text-slate-600 h-9 flex items-center">
+                          {surgeryGrade || '选择手术后自动带出'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          手术日期
+                        </label>
+                        <input
+                          type="date"
+                          value={surgeryDate}
+                          onChange={(e) => setSurgeryDate(e.target.value)}
+                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          麻醉方式
+                        </label>
+                        <select
+                          value={anesthesiaType}
+                          onChange={(e) => setAnesthesiaType(e.target.value)}
+                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
+                        >
+                          {ANESTHESIA_TYPES.map((a) => (
+                            <option key={a} value={a}>{a}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 治疗医嘱 */}
+                {orderCategory === 'treatment' && (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                        治疗项目 <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        value={selectedTreatment}
+                        onChange={(e) => setSelectedTreatment(e.target.value)}
+                        className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
+                      >
+                        <option value="">请选择治疗项目</option>
+                        {TREATMENT_ITEMS.map((t) => (
+                          <option key={t} value={t}>{t}</option>
+                        ))}
+                      </select>
+                    </div>
+                    {activeTab === 'long_term' && (
+                      <div className="w-48">
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          频次
+                        </label>
+                        <select
+                          value={frequency}
+                          onChange={(e) => setFrequency(e.target.value)}
+                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
+                        >
+                          {FREQUENCIES.map((f) => (
+                            <option key={f} value={f}>{f}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 护理医嘱 */}
+                {orderCategory === 'nursing' && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                          护理级别
+                        </label>
+                        <select
+                          value={nursingLevel}
+                          onChange={(e) => setNursingLevel(e.target.value)}
+                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
+                        >
+                          {NURSING_LEVELS.map((n) => (
+                            <option key={n} value={n}>{n}</option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                        护理内容（可多选）
+                      </label>
+                      <div className="max-h-48 overflow-y-auto border border-slate-200 rounded-md p-3 grid grid-cols-3 gap-2">
+                        {NURSING_ITEMS.map((item) => (
+                          <label
+                            key={item}
+                            className="flex items-center gap-2 cursor-pointer text-sm text-slate-700 hover:text-blue-600"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedNursingItems.includes(item)}
+                              onChange={() => toggleNursingItem(item)}
+                              className="text-blue-600 rounded"
+                            />
+                            <span className="truncate">{item}</span>
+                          </label>
+                        ))}
+                      </div>
+                      {selectedNursingItems.length > 0 && (
+                        <div className="mt-2 text-xs text-slate-500">
+                          已选 {selectedNursingItems.length} 项
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* 备注 & 医生签名 */}
+                <div className="grid grid-cols-2 gap-4 mt-4">
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                      医嘱类别
+                      备注
                     </label>
-                    <select
-                      value={orderCategory}
-                      onChange={(e) => {
-                        setOrderCategory(e.target.value);
-                        setContent('');
-                      }}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
-                    >
-                      {ORDER_CATEGORIES.map((c) => (
-                        <option key={c.value} value={c.value}>{c.label}</option>
-                      ))}
-                    </select>
+                    <textarea
+                      value={remark}
+                      onChange={(e) => setRemark(e.target.value)}
+                      placeholder="其他需要说明的内容"
+                      rows={2}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] resize-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                      医师签名
+                    </label>
+                    <div className="px-3 py-2 border border-slate-200 rounded-md h-[42px] flex items-center">
+                      <DoctorSignature
+                        doctorName={doctorName || undefined}
+                        showImage={showSignature}
+                        label="医师"
+                        editable
+                        onSelect={(name) => {
+                          setDoctorName(name);
+                          setShowSignature(true);
+                        }}
+                      />
+                    </div>
                   </div>
                 </div>
 
-                {/* 医嘱内容 */}
-                <div className="mt-4">
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    医嘱内容 <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
-                    placeholder={CATEGORY_PLACEHOLDER[orderCategory] || '请输入医嘱内容'}
-                    rows={2}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] resize-none"
-                  />
-                </div>
-
-                <div className="grid grid-cols-3 gap-4 mt-4">
-                  {/* 剂量规格 */}
-                  {orderCategory === 'drug' && (
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                        剂量规格
-                      </label>
-                      <input
-                        type="text"
-                        value={dosage}
-                        onChange={(e) => setDosage(e.target.value)}
-                        placeholder="如：0.5g"
-                        className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
-                      />
-                    </div>
-                  )}
-
-                  {/* 用法 */}
-                  {orderCategory === 'drug' && (
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                        用法
-                      </label>
-                      <select
-                        value={route}
-                        onChange={(e) => setRoute(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
-                      >
-                        {ROUTES.map((r) => (
-                          <option key={r} value={r}>{r}</option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  {/* 频次 - 长期医嘱用 */}
-                  {orderType === 'long_term' && (
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                        频次
-                      </label>
-                      <select
-                        value={frequency}
-                        onChange={(e) => setFrequency(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
-                      >
-                        {FREQUENCIES.map((f) => (
-                          <option key={f} value={f}>{f}</option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  {/* 执行时间 - 临时医嘱用 */}
-                  {orderType === 'temporary' && (
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                        执行时间
-                      </label>
-                      <input
-                        type="datetime-local"
-                        value={executeTime}
-                        onChange={(e) => setExecuteTime(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {/* 备注 */}
-                <div className="mt-4">
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    备注
-                  </label>
-                  <textarea
-                    value={remark}
-                    onChange={(e) => setRemark(e.target.value)}
-                    placeholder="其他需要说明的内容"
-                    rows={2}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] resize-none"
-                  />
-                </div>
-
                 {/* 提交按钮 */}
-                <div className="mt-4 flex justify-end">
+                <div className="mt-4 flex justify-end gap-2">
+                  <button
+                    onClick={resetForm}
+                    className="px-4 py-2 border border-slate-200 text-slate-600 text-sm font-medium rounded-md hover:bg-slate-50 transition-colors"
+                  >
+                    重置
+                  </button>
                   <button
                     onClick={handleSubmit}
-                    disabled={submitting || !content.trim()}
+                    disabled={submitting}
                     className="px-6 py-2 bg-[#3182ce] hover:bg-[#2c72b0] disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-medium rounded-md transition-colors"
                   >
                     {submitting ? '提交中...' : '开具医嘱'}

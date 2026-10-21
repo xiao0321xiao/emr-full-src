@@ -31,15 +31,7 @@ interface ArchiveRecord {
   archiveDate?: string;
 }
 
-const INITIAL_RECORDS: ArchiveRecord[] = [
-  { id: 'A001', patientName: '王建国', mrn: 'ZY202401001', department: '心内科', dischargeDate: '2024-01-20', emrType: '出院', status: '待归档' },
-  { id: 'A002', patientName: '李秀英', mrn: 'ZY202401002', department: '呼吸内科', dischargeDate: '2024-01-18', emrType: '出院', status: '已归档', archiveDate: '2024-01-22' },
-  { id: 'A003', patientName: '张志远', mrn: 'ZY202401003', department: '神经内科', dischargeDate: '2024-01-15', emrType: '出院', status: '已归档', archiveDate: '2024-01-20' },
-  { id: 'A004', patientName: '刘芳', mrn: 'ZY202401004', department: '消化内科', dischargeDate: '2024-01-25', emrType: '出院', status: '归档中' },
-  { id: 'A005', patientName: '赵小明', mrn: 'ZY202401005', department: '普外科', dischargeDate: '2024-01-28', emrType: '出院', status: '待归档' },
-  { id: 'A006', patientName: '孙丽华', mrn: 'ZY202401006', department: '妇产科', dischargeDate: '2024-01-16', emrType: '出院', status: '已归档', archiveDate: '2024-01-21' },
-  { id: 'A007', patientName: '陈大海', mrn: 'ZY202401007', department: 'ICU', dischargeDate: '2024-01-12', emrType: '死亡', status: '已归档', archiveDate: '2024-01-18' },
-];
+const INITIAL_RECORDS: ArchiveRecord[] = [];
 
 export default function QualityArchivePage() {
   const [records, setRecords] = useState<ArchiveRecord[]>(INITIAL_RECORDS);

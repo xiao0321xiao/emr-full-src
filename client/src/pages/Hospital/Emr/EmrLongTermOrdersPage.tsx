@@ -42,18 +42,7 @@ interface LongTermOrder {
   category: string;
 }
 
-const INITIAL_ORDERS: LongTermOrder[] = [
-  { id: 'LT001', content: '阿司匹林肠溶片 100mg', usage: '口服', frequency: '每日一次', doctor: '乐可', startDate: '2024-01-10', stopDate: '', status: 'active', category: '心血管' },
-  { id: 'LT002', content: '替格瑞洛片 90mg', usage: '口服', frequency: '每日两次', doctor: '乐可', startDate: '2024-01-10', stopDate: '', status: 'active', category: '心血管' },
-  { id: 'LT003', content: '阿托伐他汀钙片 40mg', usage: '口服', frequency: '每晚一次', doctor: '乐可', startDate: '2024-01-10', stopDate: '', status: 'active', category: '调脂' },
-  { id: 'LT004', content: '单硝酸异山梨酯缓释片 60mg', usage: '口服', frequency: '每日一次', doctor: '乐可', startDate: '2024-01-10', stopDate: '', status: 'active', category: '扩冠' },
-  { id: 'LT005', content: '硝苯地平控释片 30mg', usage: '口服', frequency: '每日一次', doctor: '乐可', startDate: '2024-01-10', stopDate: '', status: 'active', category: '降压' },
-  { id: 'LT006', content: '贝那普利片 10mg', usage: '口服', frequency: '每日一次', doctor: '张明华', startDate: '2024-01-12', stopDate: '', status: 'active', category: '降压' },
-  { id: 'LT007', content: '二甲双胍缓释片 0.5g', usage: '口服', frequency: '每日两次', doctor: '乐可', startDate: '2024-01-10', stopDate: '', status: 'active', category: '降糖' },
-  { id: 'LT008', content: '格列美脲片 2mg', usage: '口服', frequency: '每日一次（早餐前）', doctor: '乐可', startDate: '2024-01-10', stopDate: '', status: 'active', category: '降糖' },
-  { id: 'LT009', content: '低分子肝素钠 5000IU', usage: '皮下注射', frequency: '每12小时一次', doctor: '乐可', startDate: '2024-01-10', stopDate: '2024-01-16', status: 'stopped', category: '抗凝' },
-  { id: 'LT010', content: '硝酸甘油注射液 10mg', usage: '静脉泵入', frequency: '持续', doctor: '乐可', startDate: '2024-01-10', stopDate: '2024-01-12', status: 'stopped', category: '扩冠' },
-];
+const INITIAL_ORDERS: LongTermOrder[] = [];
 
 export default function EmrLongTermOrdersPage() {
   const [orders, setOrders] = useState<LongTermOrder[]>(INITIAL_ORDERS);

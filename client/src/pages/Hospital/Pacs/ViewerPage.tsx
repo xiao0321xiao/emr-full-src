@@ -31,14 +31,14 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 
 const MOCK_PATIENT_INFO = {
-  name: '李大明',
-  patientId: 'P001',
-  gender: '男',
-  age: 58,
-  dept: '呼吸内科',
-  bedNo: '2F-203-02',
-  diagnosis: '肺部占位性质待查',
-  doctor: '张医生',
+  name: '',
+  patientId: '',
+  gender: '',
+  age: 0,
+  dept: '',
+  bedNo: '',
+  diagnosis: '',
+  doctor: '',
 };
 
 const MOCK_STUDY_INFO = {

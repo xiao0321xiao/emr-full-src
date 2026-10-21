@@ -39,16 +39,15 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 
-const MOCK_AUDITS = [
-  { id: 'SH20240115001', patientName: '李大明', item: 'CT检查', amount: 1580, problemType: '过度医疗', riskLevel: 'high', status: 'pending' },
-  { id: 'SH20240115002', patientName: '王晓红', item: '头孢哌酮钠', amount: 860, problemType: '超限价', riskLevel: 'medium', status: 'pending' },
-  { id: 'SH20240115003', patientName: '张建国', item: '床位费', amount: 1200, problemType: '目录外', riskLevel: 'low', status: 'pending' },
-  { id: 'SH20240115004', patientName: '刘芳', item: '血常规+生化全套', amount: 680, problemType: '重复收费', riskLevel: 'high', status: 'approved' },
-  { id: 'SH20240115005', patientName: '陈志强', item: '注射用奥美拉唑', amount: 320, problemType: '过度医疗', riskLevel: 'medium', status: 'rejected' },
-  { id: 'SH20240115006', patientName: '赵雅琴', item: '核磁共振', amount: 2800, problemType: '超限价', riskLevel: 'high', status: 'pending' },
-  { id: 'SH20240115007', patientName: '孙伟', item: '一次性耗材', amount: 1860, problemType: '目录外', riskLevel: 'medium', status: 'partial' },
-  { id: 'SH20240115008', patientName: '周敏', item: '肝功能检查', amount: 380, problemType: '重复收费', riskLevel: 'low', status: 'approved' },
-];
+const MOCK_AUDITS: {
+  id: string;
+  patientName: string;
+  item: string;
+  amount: number;
+  problemType: string;
+  riskLevel: string;
+  status: string;
+}[] = [];
 
 const AUDIT_RULES = [
   { id: 1, name: '超限价药品自动审核', desc: '药品价格超过医保限价自动拦截', enabled: true },

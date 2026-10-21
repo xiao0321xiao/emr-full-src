@@ -21,13 +21,20 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_HANDOVER = [
-  { id: 'HO2024011501', date: '2024-01-15', shift: '白班→夜班', fromNurse: '张护士', toNurse: '李护士', patients: 8, critical: 4, events: 3, status: 'completed', content: '203床刘大爷今日血压波动大，需密切监测...' },
-  { id: 'HO2024011502', date: '2024-01-15', shift: '夜班→白班', fromNurse: '李护士', toNurse: '张护士', patients: 8, critical: 4, events: 2, status: 'completed', content: '患者夜间病情相对平稳，205床吴大爷凌晨发热...' },
-  { id: 'HO2024011401', date: '2024-01-14', shift: '白班→夜班', fromNurse: '王护士', toNurse: '赵护士', patients: 8, critical: 3, events: 4, status: 'completed', content: '新入206床陈阿姨，颅脑外伤术后需严密观察...' },
-  { id: 'HO2024011402', date: '2024-01-14', shift: '夜班→白班', fromNurse: '赵护士', toNurse: '王护士', patients: 8, critical: 3, events: 2, status: 'completed', content: '夜间患者平稳，203床刘大爷凌晨抢救一次...' },
-  { id: 'HO2024011301', date: '2024-01-13', shift: '白班→夜班', fromNurse: '张护士', toNurse: '钱护士', patients: 7, critical: 3, events: 2, status: 'completed', content: '205床吴大爷今日病情加重，已升级护理...' },
-];
+interface HandoverRecord {
+  id: string;
+  date: string;
+  shift: string;
+  fromNurse: string;
+  toNurse: string;
+  patients: number;
+  critical: number;
+  events: number;
+  status: string;
+  content: string;
+}
+
+const MOCK_HANDOVER: HandoverRecord[] = [];
 
 export default function IcuHandoverPage() {
   const [search, setSearch] = useState('');

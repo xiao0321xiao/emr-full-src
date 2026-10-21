@@ -49,14 +49,17 @@ const topDrugs = [
   { rank: 10, name: '头孢呋辛', usage: 420, ddds: 280, dept: '骨科' },
 ];
 
-const prescriptionReviews = [
-  { id: 'CF001', patient: '李大明', drug: '头孢哌酮舒巴坦', dept: 'ICU', doctor: '王医生', result: 'reasonable', issue: '-' },
-  { id: 'CF002', patient: '王晓红', drug: '左氧氟沙星', dept: '呼吸内科', doctor: '李医生', result: 'unreasonable', issue: '无指征用药' },
-  { id: 'CF003', patient: '张建国', drug: '美罗培南', dept: 'ICU', doctor: '张医生', result: 'reasonable', issue: '-' },
-  { id: 'CF004', patient: '刘芳', drug: '阿莫西林克拉维酸', dept: '儿科', doctor: '赵医生', result: 'unreasonable', issue: '疗程过长' },
-  { id: 'CF005', patient: '陈志强', drug: '万古霉素', dept: 'ICU', doctor: '钱医生', result: 'reasonable', issue: '-' },
-  { id: 'CF006', patient: '赵雅琴', drug: '阿奇霉素', dept: '呼吸内科', doctor: '孙医生', result: 'unreasonable', issue: '选药不当' },
-];
+interface AntibioticPrescription {
+  id: string;
+  patient: string;
+  drug: string;
+  dept: string;
+  doctor: string;
+  result: string;
+  issue: string;
+}
+
+const prescriptionReviews: AntibioticPrescription[] = [];
 
 const drugClasses = [
   {

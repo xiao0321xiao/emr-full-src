@@ -39,15 +39,7 @@ interface QualityRecord {
   suggestions?: string;
 }
 
-const INITIAL_DATA: QualityRecord[] = [
-  { id: 'MR20261020001', patientName: '王建国', department: '内科', score: 95, doctor: '李质控', time: '2026-10-20 14:30', status: '已完成', content: '入院记录完整，病程记录及时，三级查房记录规范。用药合理，医嘱规范。', issues: '无明显缺陷', suggestions: '继续保持' },
-  { id: 'MR20261020002', patientName: '张秀英', department: '外科', score: 88, doctor: '李质控', time: '2026-10-20 10:15', status: '已完成', content: '手术记录详细，术前讨论记录完整。术后护理记录基本规范。', issues: '术后第一天病程记录稍简略', suggestions: '建议加强术后早期病程记录' },
-  { id: 'MR20261020003', patientName: '刘志强', department: '骨科', score: 92, doctor: '王医师', time: '2026-10-20 09:00', status: '待复核', content: '骨折复位固定手术记录规范，术后复查记录完整。', issues: '康复指导记录不够详细', suggestions: '补充康复计划' },
-  { id: 'MR20261019004', patientName: '陈美玲', department: '妇产科', score: 78, doctor: '李质控', time: '2026-10-19 16:45', status: '已完成', content: '剖宫产手术记录基本完整，新生儿记录规范。', issues: '术前讨论记录不完整，知情同意书签字不规范', suggestions: '需完善术前讨论记录，规范知情同意流程' },
-  { id: 'MR20261019005', patientName: '赵德明', department: '心内科', score: 96, doctor: '王医师', time: '2026-10-19 11:20', status: '已完成', content: '心梗救治流程规范，溶栓记录详细，病情告知充分。各项检查记录完整。', issues: '无明显缺陷', suggestions: '继续保持' },
-  { id: 'MR20261019006', patientName: '孙丽华', department: '呼吸科', score: 85, doctor: '张主任', time: '2026-10-19 08:30', status: '质控中', content: '肺部感染诊疗方案合理，抗生素使用规范。', issues: '血气分析结果解读记录不足', suggestions: '补充血气分析解读' },
-  { id: 'MR20261018007', patientName: '周伟强', department: '神经内科', score: 90, doctor: '李质控', time: '2026-10-18 15:10', status: '已完成', content: '脑梗死诊治规范，溶栓记录完整，康复评估及时。', issues: '出院指导稍简略', suggestions: '完善出院指导' },
-];
+const INITIAL_DATA: QualityRecord[] = [];
 
 const statusVariant: Record<QualityRecord['status'], 'default' | 'secondary' | 'outline' | 'destructive'> = {
   '已完成': 'default',

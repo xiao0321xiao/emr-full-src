@@ -21,14 +21,22 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_PACU = [
-  { id: 'PACU001', patient: '张大爷', gender: '男', age: 72, surgery: '冠脉搭桥术', room: 'PACU-1', inTime: '11:30', outTime: '13:00', stay: '90min', score: 9, status: 'discharged', anesthetist: '麻医生' },
-  { id: 'PACU002', patient: '李阿姨', gender: '女', age: 65, surgery: '胆囊切除术', room: 'PACU-2', inTime: '10:00', outTime: '11:00', stay: '60min', score: 10, status: 'discharged', anesthetist: '麻医生' },
-  { id: 'PACU003', patient: '王大爷', gender: '男', age: 78, surgery: '主动脉瓣置换术', room: 'PACU-3', inTime: '14:00', outTime: '', stay: '观察中', score: 7, status: 'observing', anesthetist: '醉主任' },
-  { id: 'PACU004', patient: '赵阿姨', gender: '女', age: 58, surgery: '人工髋关节置换术', room: 'PACU-4', inTime: '15:30', outTime: '', stay: '观察中', score: 8, status: 'observing', anesthetist: '麻医生' },
-  { id: 'PACU005', patient: '孙大爷', gender: '男', age: 70, surgery: '前列腺电切术', room: 'PACU-1', inTime: '09:00', outTime: '10:00', stay: '60min', score: 10, status: 'discharged', anesthetist: '麻医生' },
-  { id: 'PACU006', patient: '吴大爷', gender: '男', age: 75, surgery: '肺叶切除术', room: 'PACU-5', inTime: '16:00', outTime: '', stay: '观察中', score: 6, status: 'critical', anesthetist: '醉主任' },
-];
+interface PacuRecord {
+  id: string;
+  patient: string;
+  gender: string;
+  age: number;
+  surgery: string;
+  room: string;
+  inTime: string;
+  outTime: string;
+  stay: string;
+  score: number;
+  status: string;
+  anesthetist: string;
+}
+
+const MOCK_PACU: PacuRecord[] = [];
 
 export default function PacuPage() {
   const [search, setSearch] = useState('');

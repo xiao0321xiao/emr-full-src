@@ -33,16 +33,17 @@ import {
 } from '@client/src/components/ui/dialog';
 import { X } from 'lucide-react';
 
-const MOCK_DOCUMENTS = [
-  { id: '院发〔2024〕1号', title: '关于做好2024年医院重点工作的通知', type: '通知', dept: '院办公室', date: '2024-01-15', status: 'issued', urgency: 'normal' },
-  { id: '院发〔2024〕2号', title: '关于2024年度绩效考核工作的请示', type: '请示', dept: '人事科', date: '2024-01-14', status: 'auditing', urgency: 'urgent' },
-  { id: '院发〔2024〕3号', title: '关于购置CT设备的报告', type: '报告', dept: '设备科', date: '2024-01-13', status: 'draft', urgency: 'normal' },
-  { id: '院发〔2024〕4号', title: '关于成立医疗质量管理委员会的批复', type: '批复', dept: '医务科', date: '2024-01-12', status: 'issued', urgency: 'normal' },
-  { id: '院发〔2024〕5号', title: '关于2024年度预算的请示', type: '请示', dept: '财务科', date: '2024-01-11', status: 'auditing', urgency: 'urgent' },
-  { id: '院发〔2024〕6号', title: '关于印发医院章程的通知', type: '通知', dept: '院办公室', date: '2024-01-10', status: 'archived', urgency: 'normal' },
-  { id: '院发〔2024〕7号', title: '关于信息化升级项目立项的报告', type: '报告', dept: '信息科', date: '2024-01-09', status: 'auditing', urgency: 'normal' },
-  { id: '院发〔2024〕8号', title: '关于调整院领导分工的通知', type: '通知', dept: '院办公室', date: '2024-01-08', status: 'archived', urgency: 'normal' },
-];
+interface OaDocument {
+  id: string;
+  title: string;
+  type: string;
+  dept: string;
+  date: string;
+  status: string;
+  urgency: string;
+}
+
+const MOCK_DOCUMENTS: OaDocument[] = [];
 
 export default function DocumentPage() {
   const [searchKeyword, setSearchKeyword] = useState('');

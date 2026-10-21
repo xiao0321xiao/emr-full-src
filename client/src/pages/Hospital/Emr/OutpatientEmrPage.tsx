@@ -40,14 +40,7 @@ interface OutpatientEmrRecord {
   doctor: string;
 }
 
-const INITIAL_OUTPATIENT_EMR: OutpatientEmrRecord[] = [
-  { id: 'OP001', patientName: '王小华', patientId: 'P1001', gender: '男', age: 45, visitDate: '2024-01-15', dept: '心内科', diagnosis: '高血压2级', status: 'completed', doctor: '张明华' },
-  { id: 'OP002', patientName: '李美丽', patientId: 'P1002', gender: '女', age: 32, visitDate: '2024-01-15', dept: '呼吸内科', diagnosis: '急性上呼吸道感染', status: 'draft', doctor: '李婷婷' },
-  { id: 'OP003', patientName: '张大伟', patientId: 'P1003', gender: '男', age: 58, visitDate: '2024-01-15', dept: '消化内科', diagnosis: '慢性胃炎', status: 'completed', doctor: '王建国' },
-  { id: 'OP004', patientName: '赵雅琴', patientId: 'P1004', gender: '女', age: 67, visitDate: '2024-01-15', dept: '神经内科', diagnosis: '脑供血不足', status: 'in-progress', doctor: '陈志强' },
-  { id: 'OP005', patientName: '刘国民', patientId: 'P1005', gender: '男', age: 55, visitDate: '2024-01-14', dept: '心内科', diagnosis: '冠心病', status: 'completed', doctor: '张明华' },
-  { id: 'OP006', patientName: '孙丽娟', patientId: 'P1006', gender: '女', age: 41, visitDate: '2024-01-14', dept: '内分泌科', diagnosis: '2型糖尿病', status: 'completed', doctor: '周医生' },
-];
+const INITIAL_OUTPATIENT_EMR: OutpatientEmrRecord[] = [];
 
 interface EmrFormData {
   chiefComplaint: string;

@@ -1,14 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
   BedDouble,
-  UserRound,
   CalendarDays,
   Eye,
   Plus,
-  Trash2,
-} from 'lucide-react';
+   Trash2,
+   LogOut,
+ } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -31,17 +31,16 @@ import { Label } from '@client/src/components/ui/label';
 import { Badge } from '@client/src/components/ui/badge';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import * as api from '@client/src/api';
-import type { HisInpatient, HisDepartment } from '@shared/api.interface';
+import type { HisInpatient, HisDepartment, HisBed } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
-
-const LOCAL_STORAGE_KEY = 'his_local_inpatients';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { DoctorSelect } from '@client/src/components/selectors';
+import type { Doctor } from '@client/src/data/doctors';
 
 export default function InpatientListPage() {
   const navigate = useNavigate();
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
-  const [localPatients, setLocalPatients] = useState<HisInpatient[]>([]);
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -59,17 +58,26 @@ export default function InpatientListPage() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingId, setDeletingId] = useState('');
   const [deletingName, setDeletingName] = useState('');
+  const [deletingLoading, setDeletingLoading] = useState(false);
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
+  const [batchDeleting, setBatchDeleting] = useState(false);
 
   // 添加患者弹窗
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [newGender, setNewGender] = useState<'男' | '女'>('男');
   const [newAge, setNewAge] = useState('');
-  const [newDepartment, setNewDepartment] = useState('');
-  const [newBedNo, setNewBedNo] = useState('');
+  const [newDeptId, setNewDeptId] = useState('');
+  const [newBedId, setNewBedId] = useState('');
+  const [newBeds, setNewBeds] = useState<HisBed[]>([]);
   const [newDiagnosis, setNewDiagnosis] = useState('');
   const [newInpatientNo, setNewInpatientNo] = useState('');
+  const [newDoctor, setNewDoctor] = useState<Doctor | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const displayPatients = inpatients;
+  const totalCount = total;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
   const loadData = async () => {
     try {
@@ -82,7 +90,7 @@ export default function InpatientListPage() {
         status: status || undefined,
       });
       setInpatients(result.items);
-       setTotal(result.total);
+      setTotal(result.total);
     } catch (e: unknown) {
       logger.error('加载住院患者失败', e);
       toast.error('加载失败，请重试');
@@ -91,71 +99,23 @@ export default function InpatientListPage() {
     }
   };
 
-  // 从 localStorage 加载本地患者
-  const loadLocalFromStorage = () => {
-    try {
-      const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-      if (raw) {
-        const parsed: HisInpatient[] = JSON.parse(raw);
-        setLocalPatients(parsed);
-      }
-    } catch (e: unknown) {
-      logger.error('读取本地患者数据失败', e);
-    }
-  };
-
-  // 保存本地患者到 localStorage
-  const saveLocalToStorage = (patients: HisInpatient[]) => {
-    try {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(patients));
-    } catch (e: unknown) {
-      logger.error('保存本地患者数据失败', e);
-    }
-  };
-
-  // 合并服务端数据与本地新增数据
-  const displayPatients: HisInpatient[] = [...localPatients, ...inpatients];
-
-  // 总数：服务端总数 + 本地患者数
-  const totalCount = total + localPatients.length;
-
-  // 初始化：加载本地患者 + 科室
+  // 初始化：加载科室
   useEffect(() => {
-    loadLocalFromStorage();
     const loadDepts = async () => {
       try {
         const depts = await api.his.listDepartments('clinical');
-        setDepartments(mergeWithExtraDepts(depts));
+        setDepartments(depts);
       } catch (e: unknown) {
         logger.error('加载科室失败', e);
       }
     };
-    loadDepts();
+    void loadDepts();
+  }, []);
+
+  useEffect(() => {
+    loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // 组件卸载时清空选中态，避免离开页面再回来时选中态残留
-  useEffect(() => {
-    return () => {
-      setSelectedIds(new Set());
-    };
-  }, []);
-
-  useEffect(() => {
-    loadData();
   }, [page, deptId, status]);
-
-  const handleSearch = () => {
-    setPage(1);
-    loadData();
-  };
-
-  const handleReset = () => {
-    setPatientName('');
-    setDeptId('');
-    setStatus('');
-    setPage(1);
-  };
 
   // 切换行选中
   const toggleSelect = (id: string) => {
@@ -179,46 +139,73 @@ export default function InpatientListPage() {
     }
   };
 
-  // 添加患者
-  const handleAddPatient = () => {
+  // 科室变化时加载床位
+  useEffect(() => {
+    if (!newDeptId) {
+      setNewBeds([]);
+      setNewBedId('');
+      return;
+    }
+    const load = async () => {
+      try {
+        const bedList: HisBed[] = await api.his.listBeds(newDeptId, 'empty');
+        setNewBeds(bedList);
+      } catch (e: unknown) {
+        logger.error('加载床位失败', e);
+      }
+    };
+    void load();
+  }, [newDeptId]);
+
+  // 添加患者 - 写入后端
+  const handleAddPatient = async () => {
     if (!newName.trim()) {
-      toast('请输入患者姓名');
+      toast.error('请输入患者姓名');
       return;
     }
     if (!newAge || Number(newAge) <= 0) {
-      toast('请输入有效年龄');
+      toast.error('请输入有效年龄');
       return;
     }
-    const now = new Date().toISOString();
-    const deptId = `dept-local-${Date.now()}`;
-    const newPatient: HisInpatient = {
-      id: `local-${Date.now()}`,
-      inpatientNo: newInpatientNo.trim() || `ZY${Date.now().toString().slice(-8)}`,
-      patientName: newName.trim(),
-      gender: newGender === '男' ? 'male' : 'female',
-      age: newAge,
-      admittingDeptId: deptId,
-      currentDeptId: deptId,
-      currentDeptName: newDepartment.trim() || '未分配',
-      bedNo: newBedNo.trim() || undefined,
-      diagnosis: newDiagnosis.trim() || undefined,
-      admissionDate: now,
-      status: 'admitted',
-      daysHospitalized: 0,
-    };
-    const updated = [newPatient, ...localPatients];
-    setLocalPatients(updated);
-    saveLocalToStorage(updated);
-    toast(`已添加患者：${newName.trim()}`);
-    // 重置表单
-    setNewName('');
-    setNewGender('男');
-    setNewAge('');
-    setNewDepartment('');
-    setNewBedNo('');
-    setNewDiagnosis('');
-    setNewInpatientNo('');
-    setAddDialogOpen(false);
+    if (!newDeptId) {
+      toast.error('请选择科室');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const dept = departments.find((d) => d.id === newDeptId);
+      const bed = newBeds.find((b) => b.id === newBedId);
+      const result = await api.his.admitInpatient({
+        patientName: newName.trim(),
+        gender: newGender === '男' ? 'male' : 'female',
+        age: newAge,
+        deptId: newDeptId,
+        admittingDeptId: newDeptId,
+        bedId: newBedId || undefined,
+        diagnosis: newDiagnosis.trim() || undefined,
+        attendingDoctor: newDoctor?.name,
+      });
+      toast.success(`已添加患者：${newName.trim()}（住院号：${result.inpatientNo}）`);
+      // 重置表单
+      setNewName('');
+      setNewGender('男');
+      setNewAge('');
+      setNewDeptId('');
+      setNewBedId('');
+      setNewBeds([]);
+      setNewDiagnosis('');
+      setNewInpatientNo('');
+      setNewDoctor(null);
+      setAddDialogOpen(false);
+      // 刷新列表
+      setPage(1);
+      loadData();
+    } catch (e: unknown) {
+      logger.error('添加患者失败', e);
+      toast.error('添加失败，请重试');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   // 打开删除确认
@@ -228,23 +215,28 @@ export default function InpatientListPage() {
     setDeleteDialogOpen(true);
   };
 
-  // 确认删除单个患者
-  const handleDeleteConfirm = () => {
-    if (deletingId.startsWith('local-')) {
-       const updated = localPatients.filter((p) => p.id !== deletingId);
-       setLocalPatients(updated);
-       saveLocalToStorage(updated);
+  // 确认删除单个患者（真删后端）
+  const handleDeleteConfirm = async () => {
+    if (!deletingId) return;
+    setDeletingLoading(true);
+    try {
+      await api.his.deleteInpatient(deletingId);
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        next.delete(deletingId);
+        return next;
+      });
+      toast.success(`已删除患者：${deletingName}`);
+      setDeleteDialogOpen(false);
+      setDeletingId('');
+      setDeletingName('');
+      loadData();
+    } catch (e: unknown) {
+      logger.error('删除患者失败', e);
+      toast.error('删除失败，请重试');
+    } finally {
+      setDeletingLoading(false);
     }
-    // 从选中集合移除
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      next.delete(deletingId);
-      return next;
-    });
-    toast(`已删除患者：${deletingName}`);
-    setDeleteDialogOpen(false);
-    setDeletingId('');
-    setDeletingName('');
   };
 
   // 打开批量删除确认
@@ -253,18 +245,50 @@ export default function InpatientListPage() {
     setBatchDeleteOpen(true);
   };
 
-  // 确认批量删除选中患者
-  const handleBatchDeleteConfirm = () => {
+  // 确认批量删除选中患者（真删后端）
+  const handleBatchDeleteConfirm = async () => {
     const idsToDelete = Array.from(selectedIds);
-    const localToDelete = idsToDelete.filter((id) => id.startsWith('local-'));
-    if (localToDelete.length > 0) {
-       const updated = localPatients.filter((p) => !selectedIds.has(p.id));
-       setLocalPatients(updated);
-       saveLocalToStorage(updated);
+    if (idsToDelete.length === 0) return;
+    setBatchDeleting(true);
+    try {
+      const result = await api.his.batchDeleteInpatients(idsToDelete);
+      setSelectedIds(new Set());
+      setBatchDeleteOpen(false);
+      toast.success(`已删除 ${result.deletedCount} 名患者`);
+      loadData();
+    } catch (e: unknown) {
+      logger.error('批量删除患者失败', e);
+      toast.error('批量删除失败，请重试');
+    } finally {
+      setBatchDeleting(false);
     }
-    setSelectedIds(new Set());
-    setBatchDeleteOpen(false);
-    toast(`已删除 ${idsToDelete.length} 名患者`);
+  };
+
+  // 出院
+  const handleDischarge = async (id: string, name: string) => {
+    try {
+      await api.his.dischargeInpatient(id, {
+        dischargeDate: new Date().toISOString(),
+        dischargeDiagnosis: '出院',
+      });
+      toast.success(`${name} 已出院`);
+      loadData();
+    } catch (e: unknown) {
+      logger.error('出院操作失败', e);
+      toast.error('出院失败，请重试');
+    }
+  };
+
+  const handleSearch = () => {
+    setPage(1);
+    loadData();
+  };
+
+  const handleReset = () => {
+    setPatientName('');
+    setDeptId('');
+    setStatus('');
+    setPage(1);
   };
 
   const getStatusBadge = (s: string) => {
@@ -277,7 +301,10 @@ export default function InpatientListPage() {
     return <Badge className={info.className}>{info.label}</Badge>;
   };
 
-   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const currentDeptName = useMemo(() => {
+    if (!newDeptId) return '';
+    return departments.find((d) => d.id === newDeptId)?.name || '';
+  }, [newDeptId, departments]);
 
   return (
     <div className="space-y-4">
@@ -376,6 +403,7 @@ export default function InpatientListPage() {
             <div className="text-center py-12 text-slate-400">
               <BedDouble className="w-12 h-12 mx-auto mb-3 opacity-30" />
               <p>暂无住院患者</p>
+              <p className="text-xs mt-1">点击"添加患者"或"入院登记"开始</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -426,7 +454,7 @@ export default function InpatientListPage() {
                       </td>
                       <td className="py-3 px-3 text-slate-600">{ip.age}岁</td>
                       <td className="py-3 px-3 text-slate-600">{ip.currentDeptName}</td>
-                      <td className="py-3 px-3 text-slate-600">{ip.bedNo}</td>
+                      <td className="py-3 px-3 text-slate-600">{ip.bedNo || '-'}</td>
                       <td className="py-3 px-3 text-slate-600 max-w-[160px] truncate">
                         {ip.diagnosis || '-'}
                       </td>
@@ -445,17 +473,27 @@ export default function InpatientListPage() {
                             <Eye className="w-3 h-3 mr-1" />
                             查看
                           </Button>
-                           {ip.id.startsWith('local-') && (
-                             <Button
-                               size="sm"
-                               variant="ghost"
-                               className="text-red-500 hover:text-red-600 hover:bg-red-50"
-                               onClick={() => handleDeleteClick(ip.id, ip.patientName)}
-                               aria-label={`删除患者 ${ip.patientName}`}
-                             >
-                               <Trash2 className="w-3 h-3" />
-                             </Button>
-                           )}
+                          {ip.status === 'admitted' && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                              onClick={() => handleDischarge(ip.id, ip.patientName)}
+                              aria-label={`${ip.patientName} 出院`}
+                            >
+                              <LogOut className="w-3 h-3 mr-1" />
+                              出院
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                            onClick={() => handleDeleteClick(ip.id, ip.patientName)}
+                            aria-label={`删除患者 ${ip.patientName}`}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
                         </div>
                       </td>
                     </tr>
@@ -489,7 +527,7 @@ export default function InpatientListPage() {
                 </Button>
               </div>
             </div>
-          )}
+           )}
         </CardContent>
       </Card>
 
@@ -499,15 +537,15 @@ export default function InpatientListPage() {
           <DialogHeader>
             <DialogTitle>确认删除</DialogTitle>
             <DialogDescription>
-              确定要删除患者 "{deletingName}" 吗？此操作不可撤销。
+              确定要删除患者 "{deletingName}" 吗？此操作不可撤销，将同时删除该患者的所有医嘱、体征、费用等记录。
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)} disabled={deletingLoading}>
               取消
             </Button>
-            <Button variant="destructive" onClick={handleDeleteConfirm}>
-              确认删除
+            <Button variant="destructive" onClick={handleDeleteConfirm} disabled={deletingLoading}>
+              {deletingLoading ? '删除中...' : '确认删除'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -519,16 +557,15 @@ export default function InpatientListPage() {
           <DialogHeader>
             <DialogTitle>确认批量删除</DialogTitle>
             <DialogDescription>
-              确定要删除选中的 {selectedIds.size} 名患者吗？此操作不可撤销。
-              （仅本地新增的患者会被删除，服务端患者不受影响）
+              确定要删除选中的 {selectedIds.size} 名患者吗？此操作不可撤销，将同时删除所有关联的医嘱、体征、费用等记录。
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setBatchDeleteOpen(false)}>
+            <Button variant="outline" onClick={() => setBatchDeleteOpen(false)} disabled={batchDeleting}>
               取消
             </Button>
-            <Button variant="destructive" onClick={handleBatchDeleteConfirm}>
-              确认删除
+            <Button variant="destructive" onClick={handleBatchDeleteConfirm} disabled={batchDeleting}>
+              {batchDeleting ? '删除中...' : '确认删除'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -536,7 +573,7 @@ export default function InpatientListPage() {
 
       {/* 添加患者对话框 */}
       <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>添加在院患者</DialogTitle>
           </DialogHeader>
@@ -587,30 +624,6 @@ export default function InpatientListPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="new-patient-dept">科室</Label>
-                <Select value={newDepartment} onValueChange={setNewDepartment}>
-                  <SelectTrigger id="new-patient-dept">
-                    <SelectValue placeholder="请选择科室" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {departments.map((d) => (
-                      <SelectItem key={d.id} value={d.name}>
-                        {d.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="new-patient-bed">床号</Label>
-                <Input
-                  id="new-patient-bed"
-                  value={newBedNo}
-                  onChange={(e) => setNewBedNo(e.target.value)}
-                  placeholder="如：01"
-                />
-              </div>
-              <div className="space-y-2">
                 <Label htmlFor="new-patient-no">住院号</Label>
                 <Input
                   id="new-patient-no"
@@ -619,23 +632,69 @@ export default function InpatientListPage() {
                   placeholder="自动生成或手动输入"
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-patient-dept">科室 <span className="text-red-500">*</span></Label>
+                <Select value={newDeptId} onValueChange={setNewDeptId}>
+                  <SelectTrigger id="new-patient-dept">
+                    <SelectValue placeholder="请选择科室" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {departments.map((d) => (
+                      <SelectItem key={d.id} value={d.id}>
+                        {d.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="new-patient-bed">床号</Label>
+                <Select
+                  value={newBedId}
+                  onValueChange={setNewBedId}
+                  disabled={!newDeptId || newBeds.length === 0}
+                >
+                  <SelectTrigger id="new-patient-bed">
+                    <SelectValue placeholder={newDeptId ? '请选择床位' : '请先选择科室'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">不分配床位</SelectItem>
+                    {newBeds.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.bedNo}
+                        {b.roomNo ? `（${b.roomNo}室）` : ''}
+                        {b.bedType === 'vip' ? ' VIP' : b.bedType === 'icu' ? ' ICU' : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2 col-span-2">
+                <Label>主治医生</Label>
+                <DoctorSelect
+                  value={newDoctor?.id || ''}
+                  onChange={(doc) => setNewDoctor(doc)}
+                  placeholder="搜索并选择主治医生"
+                  allowCreate
+                />
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="new-patient-diagnosis">诊断</Label>
-              <Input
-                id="new-patient-diagnosis"
+              <Label>诊断（ICD搜索，支持多个）</Label>
+              <IcdSearchInput
                 value={newDiagnosis}
-                onChange={(e) => setNewDiagnosis(e.target.value)}
-                placeholder="请输入初步诊断"
+                onChange={setNewDiagnosis}
+                placeholder="搜索诊断名称或ICD编码，支持添加多个诊断"
+                rows={3}
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAddDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setAddDialogOpen(false)} disabled={submitting}>
               取消
             </Button>
-            <Button onClick={handleAddPatient} className="bg-blue-600 hover:bg-blue-700">
-              添加
+            <Button onClick={handleAddPatient} className="bg-blue-600 hover:bg-blue-700" disabled={submitting}>
+              {submitting ? '添加中...' : '添加'}
             </Button>
           </DialogFooter>
         </DialogContent>

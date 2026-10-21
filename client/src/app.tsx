@@ -202,11 +202,15 @@ import MobileReportPage from './pages/Hospital/MobileHospital/ReportPage';
 import MhMessagePage from './pages/Hospital/MobileHospital/MhMessagePage';
 import MhProfilePage from './pages/Hospital/MobileHospital/MhProfilePage';
 import NotFound from './pages/NotFound/NotFound';
+import { HisAuthProvider, HisAuthGuard } from './contexts/HisAuthContext';
+import HisLoginPage from './pages/His/LoginPage';
+import HisUserManagementPage from './pages/His/Platform/UserManagementPage';
 
 const RoutesComponent = () => {
   return (
-    <SiteGuard>
-      <Routes>
+    <HisAuthProvider>
+      <SiteGuard>
+        <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="assessment/:scaleKey" element={<AssessmentPage />} />
@@ -240,7 +244,8 @@ const RoutesComponent = () => {
         <Route path="clinic/record/:id" element={<ClinicRecordPage />} />
         <Route path="clinic/my-records" element={<ClinicListPage />} />
         <Route path="clinic/assessment-task" element={<ClinicAssessmentTaskPage />} />
-        <Route path="his" element={<HisLayout />}>
+        <Route path="his/login" element={<HisLoginPage />} />
+        <Route path="his" element={<HisAuthGuard><HisLayout /></HisAuthGuard>}>
           <Route index element={<HisDashboardPage />} />
           <Route path="dashboard" element={<HisDashboardPage />} />
           <Route path="inpatient" element={<InpatientListPage />} />
@@ -272,6 +277,7 @@ const RoutesComponent = () => {
           <Route path="patients" element={<PatientManagementPage />} />
           <Route path="patients" element={<PatientManagementPage />} />
           {/* 平台安全 */}
+          <Route path="platform/users" element={<HisUserManagementPage />} />
           <Route path="platform/audit-log" element={<AuditLogPage />} />
           <Route path="platform/system-dict" element={<SystemDictPage />} />
           <Route path="platform/announcement" element={<AnnouncementPage />} />
@@ -450,8 +456,9 @@ const RoutesComponent = () => {
           </Route>
         </Route>
         <Route path="*" element={<NotFound />} />
-    </Routes>
-    </SiteGuard>
+        </Routes>
+      </SiteGuard>
+    </HisAuthProvider>
   );
 };
 

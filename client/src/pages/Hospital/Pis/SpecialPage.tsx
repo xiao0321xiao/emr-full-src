@@ -50,22 +50,30 @@ interface UsageRecord {
   prescriptionNo: string;
 }
 
-const mockDrugs: SpecialDrug[] = [
-  { code: 'MZ001', name: '吗啡注射液', spec: '10mg*10支', category: '麻醉药品', stock: 50, unit: '盒', status: '正常', todayUsed: 8 },
-  { code: 'MZ002', name: '哌替啶注射液', spec: '100mg*10支', category: '麻醉药品', stock: 30, unit: '盒', status: '正常', todayUsed: 5 },
-  { code: 'MZ003', name: '芬太尼注射液', spec: '0.1mg*10支', category: '麻醉药品', stock: 45, unit: '盒', status: '正常', todayUsed: 12 },
-  { code: 'JS001', name: '地西泮片', spec: '2.5mg*100片', category: '精神药品', stock: 20, unit: '瓶', status: '预警', todayUsed: 3 },
-  { code: 'JS002', name: '艾司唑仑片', spec: '1mg*100片', category: '精神药品', stock: 8, unit: '瓶', status: '不足', todayUsed: 6 },
-  { code: 'JS003', name: '氯硝西泮片', spec: '2mg*100片', category: '精神药品', stock: 25, unit: '瓶', status: '正常', todayUsed: 2 },
-  { code: 'DX001', name: '阿托品注射液', spec: '0.5mg*10支', category: '毒性药品', stock: 60, unit: '盒', status: '正常', todayUsed: 4 },
-];
+interface PisSpecialPatient {
+  id: string;
+  name: string;
+  dept: string;
+  doctor: string;
+  drugName: string;
+  qty: number;
+  time: string;
+  prescriptionNo: string;
+}
 
-const mockRecords: UsageRecord[] = [
-  { id: '1', drugName: '吗啡注射液', patient: '张**', dept: '外科', doctor: '李主任', pharmacist: '王药师', qty: 2, time: '10:30', prescriptionNo: 'RX20260115051' },
-  { id: '2', drugName: '芬太尼注射液', patient: '王**', dept: '麻醉科', doctor: '赵医生', pharmacist: '李药师', qty: 5, time: '09:45', prescriptionNo: 'RX20260115048' },
-  { id: '3', drugName: '艾司唑仑片', patient: '刘**', dept: '精神科', doctor: '孙主任', pharmacist: '张药师', qty: 1, time: '09:20', prescriptionNo: 'RX20260115045' },
-  { id: '4', drugName: '哌替啶注射液', patient: '陈**', dept: '肿瘤科', doctor: '周医生', pharmacist: '王药师', qty: 3, time: '08:50', prescriptionNo: 'RX20260115042' },
-  { id: '5', drugName: '地西泮片', patient: '吴**', dept: '神经内科', doctor: '郑主任', pharmacist: '刘药师', qty: 1, time: '08:30', prescriptionNo: 'RX20260115038' },
+const mockPatients: PisSpecialPatient[] = [];
+
+const mockRecords: UsageRecord[] = [];
+
+const mockDrugs: SpecialDrug[] = [
+  { code: 'MA001', name: '吗啡注射液', spec: '10mg/1ml', category: '麻醉药品', stock: 50, unit: '支', status: '正常', todayUsed: 5 },
+  { code: 'MA002', name: '芬太尼注射液', spec: '0.1mg/2ml', category: '麻醉药品', stock: 30, unit: '支', status: '正常', todayUsed: 8 },
+  { code: 'MA003', name: '哌替啶注射液', spec: '100mg/2ml', category: '麻醉药品', stock: 20, unit: '支', status: '预警', todayUsed: 3 },
+  { code: 'JS001', name: '地西泮片', spec: '2.5mg×100片', category: '精神药品', stock: 40, unit: '瓶', status: '正常', todayUsed: 2 },
+  { code: 'JS002', name: '艾司唑仑片', spec: '1mg×100片', category: '精神药品', stock: 35, unit: '瓶', status: '正常', todayUsed: 4 },
+  { code: 'JS003', name: '氯硝西泮片', spec: '2mg×100片', category: '精神药品', stock: 8, unit: '瓶', status: '不足', todayUsed: 1 },
+  { code: 'DX001', name: '三氧化二砷注射液', spec: '10mg/10ml', category: '毒性药品', stock: 15, unit: '支', status: '正常', todayUsed: 0 },
+  { code: 'FSX001', name: '碘131化钠口服溶液', spec: '100mCi', category: '放射性药品', stock: 5, unit: '瓶', status: '预警', todayUsed: 1 },
 ];
 
 const categoryColors: Record<string, string> = {

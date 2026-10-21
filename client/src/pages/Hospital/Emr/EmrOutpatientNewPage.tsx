@@ -22,11 +22,18 @@ import {
 } from '@client/src/components/ui/select';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 
-const MOCK_PATIENTS = [
-  { id: 'P1001', name: '王小华', gender: '男', age: 45, idCard: '11010119800101****', phone: '138****8888' },
-  { id: 'P1002', name: '李美丽', gender: '女', age: 32, idCard: '11010119920515****', phone: '139****6666' },
-  { id: 'P1003', name: '张大伟', gender: '男', age: 58, idCard: '11010119660320****', phone: '136****5555' },
-];
+interface EmrPatient {
+  id: string;
+  name: string;
+  gender: string;
+  age: number;
+  dept: string;
+  doctor: string;
+  idCard: string;
+  phone: string;
+}
+
+const MOCK_PATIENTS: EmrPatient[] = [];
 
 interface EmrFormData {
   chiefComplaint: string;

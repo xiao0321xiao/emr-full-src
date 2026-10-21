@@ -56,21 +56,7 @@ interface Surgery {
   anesthesiaType: string;
 }
 
-const MOCK_SURGERIES: Surgery[] = [
-  { id: 'S1', room: 'OR-01', startTime: '08:00', duration: 4, patient: '张大爷', surgery: '冠状动脉旁路移植术', surgeon: '王主任', type: '心胸外科', anesthesiaType: '全身麻醉（气管插管全麻）' },
-  { id: 'S2', room: 'OR-01', startTime: '13:00', duration: 3, patient: '李大爷', surgery: '心脏瓣膜置换术', surgeon: '王主任', type: '心胸外科', anesthesiaType: '全身麻醉（静吸复合）' },
-  { id: 'S3', room: 'OR-02', startTime: '08:30', duration: 3, patient: '刘大爷', surgery: '全髋关节置换术', surgeon: '李主任', type: '骨科', anesthesiaType: '椎管内麻醉-腰硬联合' },
-  { id: 'S4', room: 'OR-02', startTime: '14:00', duration: 2.5, patient: '陈阿姨', surgery: '膝关节置换术', surgeon: '李主任', type: '骨科', anesthesiaType: '椎管内麻醉-硬膜外阻滞' },
-  { id: 'S5', room: 'OR-03', startTime: '08:00', duration: 1.5, patient: '陈小明', surgery: '阑尾切除术', surgeon: '赵医生', type: '普通外科', anesthesiaType: '全身麻醉（静脉全麻）' },
-  { id: 'S6', room: 'OR-03', startTime: '10:30', duration: 2, patient: '周女士', surgery: '胆囊切除术', surgeon: '孙主任', type: '普通外科', anesthesiaType: '全身麻醉（气管插管全麻）' },
-  { id: 'S7', room: 'OR-03', startTime: '13:30', duration: 1, patient: '孙先生', surgery: '腹股沟疝修补术', surgeon: '赵医生', type: '普通外科', anesthesiaType: '椎管内麻醉-腰麻（蛛网膜下腔阻滞）' },
-  { id: 'S8', room: 'OR-05', startTime: '09:30', duration: 1.5, patient: '周阿姨', surgery: '腹腔镜胆囊切除术', surgeon: '孙主任', type: '普通外科', anesthesiaType: '全身麻醉（气管插管全麻）' },
-  { id: 'S9', room: 'OR-05', startTime: '14:00', duration: 2, patient: '吴女士', surgery: '子宫肌瘤切除术', surgeon: '钱医生', type: '妇产科', anesthesiaType: '椎管内麻醉-腰硬联合' },
-  { id: 'S10', room: 'OR-07', startTime: '10:00', duration: 2, patient: '吴大爷', surgery: '经尿道前列腺电切术', surgeon: '钱主任', type: '泌尿外科', anesthesiaType: '椎管内麻醉-腰麻（蛛网膜下腔阻滞）' },
-  { id: 'S11', room: 'OR-07', startTime: '14:30', duration: 1.5, patient: '郑先生', surgery: '经皮肾镜碎石取石术', surgeon: '钱主任', type: '泌尿外科', anesthesiaType: '全身麻醉（静脉全麻）' },
-  { id: 'S12', room: 'OR-08', startTime: '08:00', duration: 2, patient: '王女士', surgery: '甲状腺次全切除术', surgeon: '郑医生', type: '普通外科', anesthesiaType: '全身麻醉（气管插管全麻）' },
-  { id: 'S13', room: 'OR-08', startTime: '13:00', duration: 1.5, patient: '李阿姨', surgery: '乳腺肿块切除术', surgeon: '郑医生', type: '普通外科', anesthesiaType: '全身麻醉（静脉全麻）' },
-];
+const MOCK_SURGERIES: Surgery[] = [];
 
 const SURGEONS = ['王主任', '李主任', '孙主任', '钱主任', '赵医生', '郑医生', '冯医生', '陈医生'];
 
