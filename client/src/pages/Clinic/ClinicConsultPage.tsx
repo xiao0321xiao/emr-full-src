@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { createClinicRecord } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
+import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import {
   Stethoscope,
   Plus,
@@ -123,20 +124,24 @@ type FieldKey =
 
 const ClinicConsultPage = () => {
   const navigate = useNavigate();
+  const { profile } = useDoctorProfile();
+  // 当前病历主数据：从挂号信息初始化，包含主诉/诊断/处方等全部字段
   const [record, setRecord] = useState<ClinicRecord | null>(null);
 
-  // 诊断弹窗
+  // 诊断选择弹窗：控制显隐、当前 Tab（精神科/全科）、搜索关键词、展开的分类
   const [diagnosisDialogOpen, setDiagnosisDialogOpen] = useState(false);
   const [diagnosisDialogTab, setDiagnosisDialogTab] = useState<'psych' | 'general'>('psych');
   const [diagnosisQuery, setDiagnosisQuery] = useState('');
   const [expandedDiagnosisCatKey, setExpandedDiagnosisCatKey] = useState<string | null>(null);
 
-  // 诊断组合弹层
+  // 诊断组合二级弹层：精神科诊断选择具体分型/严重程度/病程等细分选项
+  // comboDraft 为正在编辑的诊断草稿，comboEditIndex 为其在诊断列表中的位置（null 表示新增）
   const [comboModalOpen, setComboModalOpen] = useState(false);
   const [comboDraft, setComboDraft] = useState<DiagnosisItem | null>(null);
   const [comboEditIndex, setComboEditIndex] = useState<number | null>(null);
 
-  // 辅助检查
+  // 辅助检查：已勾选项目 + 其他文本 + 弹窗状态 + 弹窗内草稿（确认后才同步到主状态）
+  // 采用 draft 模式是为了支持"取消"操作不污染已保存数据
   const [auxExamChecked, setAuxExamChecked] = useState<AuxExamChecked>({});
   const [auxExamOther, setAuxExamOther] = useState('');
   const [auxExamDialogOpen, setAuxExamDialogOpen] = useState(false);
@@ -144,14 +149,14 @@ const ClinicConsultPage = () => {
   const [auxExamDraftOther, setAuxExamDraftOther] = useState('');
   const [auxExamSearch, setAuxExamSearch] = useState('');
 
-  // 药物弹窗
+  // 药物选择弹窗：控制显隐、当前 Tab（精神科/全科）、搜索关键词、展开的分类
   const [drugDialogOpen, setDrugDialogOpen] = useState(false);
   const [drugDialogTab, setDrugDialogTab] = useState<'psych' | 'general'>('psych');
   const [drugQuery, setDrugQuery] = useState('');
   const [expandedDrugCatKey, setExpandedDrugCatKey] = useState<string | null>(null);
   const [expandedPsychDrugCatKey, setExpandedPsychDrugCatKey] = useState<string | null>(null);
 
-  // 自定义诊断
+  // 自定义诊断：用户手动输入疾病名称和 ICD-10 编码时的临时状态
   const [customDiagnosisName, setCustomDiagnosisName] = useState('');
   const [customDiagnosisIcd10, setCustomDiagnosisIcd10] = useState('');
   const [customIcdDropdownOpen, setCustomIcdDropdownOpen] = useState(false);
@@ -187,6 +192,8 @@ const ClinicConsultPage = () => {
   const [assessmentDialogOpen, setAssessmentDialogOpen] = useState(false);
   const [assessmentDraft, setAssessmentDraft] = useState<string[]>([]);
 
+  // 初始化：从 localStorage 读取待接诊患者信息，创建空病历
+  // 无待接诊信息时说明用户直接进入了该页面，重定向回门诊首页
   useEffect(() => {
     const pending = getPendingRegistration();
     if (!pending) {
@@ -1167,13 +1174,13 @@ const ClinicConsultPage = () => {
       nonDrugTreatment: record.nonDrugTreatment,
       healthEducation: record.healthEducation,
       prescriptions: apiPrescriptions,
-      doctorName: '乐可',
+      doctorName: profile.name || '未设置',
     };
   };
 
   // 保存病历并跳转到预览页
-  // 保存策略：优先保存到后端数据库；后端失败时降级为本地 localStorage 保存（离线可用）
-  // 后端保存成功后，用后端返回的 id 替换本地临时 id，并删除旧本地记录避免重复
+  // 保存策略：优先写入后端数据库；后端失败时降级为本地 localStorage 保存（保证离线可用）
+  // 后端保存成功后，用服务端返回的正式 id 替换本地临时 id，并删除旧本地记录避免重复
   const handleGenerate = async () => {
     if (!record) return;
 
@@ -1184,11 +1191,11 @@ const ClinicConsultPage = () => {
     try {
       const payload = buildApiPayload();
       const result = await createClinicRecord(payload);
-      // 后端保存成功：用后端返回的 id 作为 record.id，同步到本地，并删除旧本地 id 记录
+      // 后端保存成功：用服务端返回的 id 作为正式 id，同步写入本地存储
       const oldLocalId = record.id;
       const updatedRecord: ClinicRecord = { ...record, id: result.id };
       saveRecord(updatedRecord);
-      // 删除旧的本地 id 记录（避免同一份病历有两条）
+      // 清理旧的本地临时 id 记录，避免同一份病历出现两条
       if (oldLocalId && oldLocalId !== result.id) {
         deleteRecord(oldLocalId);
       }
@@ -1197,11 +1204,12 @@ const ClinicConsultPage = () => {
       finalRecord = updatedRecord;
       logger.info('病历已保存到后端', result.id);
     } catch (err: unknown) {
-      // 后端保存失败，fallback 到本地保存 + 本地 ID
+      // 后端保存失败，降级为本地保存，保证数据不丢失
       logger.warn('后端保存病历失败，使用本地保存', err);
       saveRecord(record);
     }
 
+    // 跳转到病历预览页，通过 state 告知预览页保存来源（后端/本地）
     setRecord(finalRecord);
     navigate(`/clinic/record/${targetId}`, {
       state: { serverSaved, localId: record.id },

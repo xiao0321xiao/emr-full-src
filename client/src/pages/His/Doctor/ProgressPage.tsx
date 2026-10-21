@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisInpatient, HisProgressNote } from '@shared/api.interface';
+import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 
 const NOTE_TYPES = [
   { value: 'first_progress', label: '首次病程记录', color: 'bg-blue-100 text-blue-700 border-blue-200' },
@@ -19,6 +20,7 @@ function getNoteTypeInfo(type: string) {
 }
 
 export default function ProgressPage() {
+  const { profile } = useDoctorProfile();
   const [patients, setPatients] = useState<HisInpatient[]>([]);
   const [selectedPatient, setSelectedPatient] = useState<HisInpatient | null>(null);
   const [patientsLoading, setPatientsLoading] = useState(true);
@@ -30,7 +32,7 @@ export default function ProgressPage() {
   const [noteType, setNoteType] = useState<string>('daily');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [doctorName, setDoctorName] = useState('乐可');
+  const [doctorName, setDoctorName] = useState(profile.name);
 
   // 加载患者列表
   useEffect(() => {

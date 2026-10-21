@@ -9,10 +9,12 @@ import { printReport, exportImage, exportWord } from '@client/src/utils/reportEx
 import { Home, Printer, Image, FileText, Loader2, ArrowLeft, AlertTriangle } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
+import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 
 const ReportPage: React.FC = () => {
   const { recordId } = useParams<{ recordId: string }>();
   const navigate = useNavigate();
+  const { profile } = useDoctorProfile();
   const [record, setRecord] = useState<GetAssessmentResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +108,7 @@ const ReportPage: React.FC = () => {
     if (!record || !scale) return;
     setExporting('image');
     try {
-      await exportImage(scale, record);
+      await exportImage(scale, record, profile.name);
       toast.success('图片已导出');
     } catch (err: unknown) {
       logger.error('导出图片失败', err);
@@ -121,7 +123,7 @@ const ReportPage: React.FC = () => {
     if (!record || !scale) return;
     setExporting('word');
     try {
-      await exportWord(scale, record);
+      await exportWord(scale, record, profile.name);
       toast.success('Word文档已导出');
     } catch (err) {
       logger.error('导出Word失败', err);

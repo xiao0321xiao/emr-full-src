@@ -10,6 +10,7 @@ import {
   Building2,
   Heart,
 } from 'lucide-react';
+import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 
 interface MenuItem {
   key: string;
@@ -54,6 +55,7 @@ const menuItems: MenuItem[] = [
 
 export default function IcuLayout() {
   const location = useLocation();
+  const { profile } = useDoctorProfile();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const toggle = (key: string) => {
@@ -128,7 +130,7 @@ export default function IcuLayout() {
           <span className="text-sm text-slate-500">当前位置：ICU 重症监护系统</span>
           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
             <span>ICU病区</span>
-            <span>值班医生：陈主任</span>
+            <span>值班医生：{profile.name || '未设置'}</span>
           </div>
         </header>
         <main className="flex-1 overflow-auto p-4"><Outlet /></main>

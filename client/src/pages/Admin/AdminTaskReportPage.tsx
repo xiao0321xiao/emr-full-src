@@ -15,6 +15,7 @@ import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig } from '@client/src/data/scales';
 import { getTaskParticipantAssessments, getTask } from '@client/src/api/index';
 import { exportTaskReportImage } from '@client/src/utils/reportExport';
+import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import type {
   AssessmentTask,
   GetAssessmentResponse,
@@ -80,6 +81,7 @@ const AdminTaskReportPage: React.FC = () => {
   const [exporting, setExporting] = useState(false);
 
   const adminToken = typeof window !== 'undefined' ? localStorage.getItem('admin_token') || '' : '';
+  const { profile } = useDoctorProfile();
 
   useEffect(() => {
     if (!taskId || !participantKey || !adminToken) {
@@ -156,13 +158,14 @@ const AdminTaskReportPage: React.FC = () => {
       await exportTaskReportImage(
         reportRef.current,
         `心理测评综合报告_${userName || '匿名'}_${testDate}.png`,
+        profile.name,
       );
     } catch {
       // 错误已在工具函数内打日志
     } finally {
       setExporting(false);
     }
-  }, [userName, testDate]);
+  }, [userName, testDate, profile.name]);
 
   if (loading) {
     return (

@@ -16,7 +16,18 @@ import {
   Building2,
   Activity,
   LayoutGrid,
+  Settings,
 } from 'lucide-react';
+import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Input } from '@client/src/components/ui/input';
+import { Button } from '@client/src/components/ui/button';
 
 interface MenuItem {
   key: string;
@@ -108,6 +119,7 @@ const menuItems: MenuItem[] = [
 
 export default function HisLayout() {
   const location = useLocation();
+  const { profile, updateProfile } = useDoctorProfile();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     inpatient: true,
     doctor: true,
@@ -116,6 +128,26 @@ export default function HisLayout() {
     cashier: true,
     exam: true,
   });
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editDepartment, setEditDepartment] = useState('');
+  const [editTitle, setEditTitle] = useState('');
+
+  const openSettings = () => {
+    setEditName(profile.name);
+    setEditDepartment(profile.department);
+    setEditTitle(profile.title);
+    setSettingsOpen(true);
+  };
+
+  const handleSaveSettings = () => {
+    updateProfile({
+      name: editName.trim(),
+      department: editDepartment.trim(),
+      title: editTitle.trim() || '医师',
+    });
+    setSettingsOpen(false);
+  };
 
   const toggle = (key: string) => {
     setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -206,12 +238,63 @@ export default function HisLayout() {
             当前位置：HIS 住院管理系统
           </span>
           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
-            <span>值班医生：乐可</span>
-            <span>科室：精神科</span>
+            <span>值班医生：{profile.name || '未设置'}</span>
+            <span>科室：{profile.department || '未设置'}</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="w-7 h-7"
+              onClick={openSettings}
+              aria-label="设置医生信息"
+            >
+              <Settings size={14} />
+            </Button>
           </div>
         </header>
         <main className="flex-1 overflow-auto p-4"><Outlet /></main>
       </div>
+
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>医生信息设置</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-700">姓名</label>
+              <Input
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="请输入医生姓名"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-700">科室</label>
+              <Input
+                value={editDepartment}
+                onChange={(e) => setEditDepartment(e.target.value)}
+                placeholder="请输入科室名称"
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-700">职称</label>
+              <Input
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                placeholder="请输入职称"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSettingsOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleSaveSettings}>
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
