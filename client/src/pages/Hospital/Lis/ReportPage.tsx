@@ -37,7 +37,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 
-type ReportStatus = 'pending' | 'approved' | 'rejected';
+type ReportStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 
 interface ReportItem {
   name: string;
@@ -88,7 +88,7 @@ const INITIAL_REPORTS: Report[] = [
     collectTime: '2024-01-15 08:30',
     receivedTime: '2024-01-15 09:00',
     reportTime: '2024-01-15 10:15',
-    status: 'pending',
+    status: 'draft',
     inspector: '李检验',
     reviewer: '张主任',
     doctor: '张明华',
@@ -331,6 +331,8 @@ export default function ReportPage() {
 
   const getStatusBadge = (status: string) => {
     switch (status) {
+      case 'draft':
+        return <Badge variant="outline" className="text-xs bg-slate-50">草稿</Badge>;
       case 'pending':
         return <Badge variant="secondary" className="text-xs">待审核</Badge>;
       case 'approved':
@@ -338,7 +340,7 @@ export default function ReportPage() {
       case 'rejected':
         return <Badge variant="destructive" className="text-xs">已退回</Badge>;
       default:
-        return null;
+        return <Badge variant="outline" className="text-xs">{status}</Badge>;
     }
   };
 
@@ -527,7 +529,7 @@ export default function ReportPage() {
       collectTime: now,
       receivedTime: now,
       reportTime: now,
-      status: 'pending',
+      status: 'draft' as ReportStatus,
       inspector: '李检验',
       reviewer: '张主任',
       doctor: '',
@@ -628,19 +630,50 @@ export default function ReportPage() {
                 <div className="text-xs text-slate-500 mb-1">{report.item}</div>
                  <div className="flex items-center justify-between text-xs text-slate-400">
                    <span>{report.dept}</span>
-                   <div className="flex items-center gap-1">
-                     {getStatusBadge(report.status)}
-                     <Button
-                       size="sm"
-                       variant="ghost"
-                       className="h-5 px-1 text-xs text-red-500 hover:text-red-600 hover:bg-red-50"
-                       onClick={(e) => {
-                         e.stopPropagation();
-                         setSelectedId(report.id);
-                         setShowDeleteDialog(true);
-                       }}
-                       aria-label="删除报告"
-                     >
+                    <div className="flex items-center gap-1">
+                      {getStatusBadge(report.status)}
+                      {(report.status === 'draft' || report.status === 'rejected') && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-5 px-1.5 text-xs text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setReports((prev) =>
+                              prev.map((r) =>
+                                r.id === report.id ? { ...r, status: 'pending' as ReportStatus, rejectReason: undefined } : r
+                              )
+                            );
+                            toast.success('已提交审核');
+                          }}
+                        >
+                          提交
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-5 px-1 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedId(report.id);
+                          setIsEditing(false);
+                        }}
+                        aria-label="查看报告"
+                      >
+                        查看
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-5 px-1 text-xs text-red-500 hover:text-red-600 hover:bg-red-50"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedId(report.id);
+                          setShowDeleteDialog(true);
+                        }}
+                        aria-label="删除报告"
+                      >
                        <Trash2 className="w-3 h-3" />
                      </Button>
                    </div>
@@ -713,6 +746,12 @@ export default function ReportPage() {
                   </>
                 )}
                 {selectedReport.status === 'rejected' && (
+                  <Button size="sm" variant="default" onClick={handleSubmitReview}>
+                    <Send className="w-4 h-4 mr-1" />
+                    提交审核
+                  </Button>
+                )}
+                {selectedReport.status === 'draft' && !isEditing && (
                   <Button size="sm" variant="default" onClick={handleSubmitReview}>
                     <Send className="w-4 h-4 mr-1" />
                     提交审核
