@@ -49,16 +49,7 @@ interface EmrRecord {
   doctor: string;
 }
 
-const INITIAL_DATA: EmrRecord[] = [
-  { id: 'OP202601001', patientName: '王小华', gender: '男', age: 45, department: '心内科', diagnosis: '高血压2级', visitDate: '2026-01-15', status: '已完成', doctor: '张明华' },
-  { id: 'OP202601002', patientName: '李美丽', gender: '女', age: 32, department: '呼吸内科', diagnosis: '急性上呼吸道感染', visitDate: '2026-01-15', status: '草稿', doctor: '李婷婷' },
-  { id: 'OP202601003', patientName: '张大伟', gender: '男', age: 58, department: '消化内科', diagnosis: '慢性胃炎', visitDate: '2026-01-15', status: '已完成', doctor: '王建国' },
-  { id: 'OP202601004', patientName: '赵雅琴', gender: '女', age: 67, department: '神经内科', diagnosis: '脑供血不足', visitDate: '2026-01-15', status: '书写中', doctor: '陈志强' },
-  { id: 'OP202601005', patientName: '刘国民', gender: '男', age: 55, department: '心内科', diagnosis: '冠心病', visitDate: '2026-01-14', status: '已完成', doctor: '张明华' },
-  { id: 'OP202601006', patientName: '孙丽娟', gender: '女', age: 41, department: '内分泌科', diagnosis: '2型糖尿病', visitDate: '2026-01-14', status: '已完成', doctor: '周医生' },
-  { id: 'OP202601007', patientName: '钱志明', gender: '男', age: 50, department: '心内科', diagnosis: '心绞痛', visitDate: '2026-01-14', status: '待质控', doctor: '张明华' },
-  { id: 'OP202601008', patientName: '周秀英', gender: '女', age: 60, department: '呼吸内科', diagnosis: '慢性支气管炎', visitDate: '2026-01-13', status: '已完成', doctor: '李婷婷' },
-];
+const INITIAL_DATA: EmrRecord[] = [];
 
 const statusVariant: Record<EmrRecord['status'], 'default' | 'secondary' | 'outline' | 'destructive'> = {
   '已完成': 'default',

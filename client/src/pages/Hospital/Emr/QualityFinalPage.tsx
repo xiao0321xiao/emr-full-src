@@ -42,15 +42,7 @@ interface FinalQualityRecord {
   status: '已评' | '待评';
 }
 
-const INITIAL_RECORDS: FinalQualityRecord[] = [
-  { id: 'FQ001', patientName: '李秀英', mrn: 'ZY202401002', department: '呼吸内科', doctor: '赵医生', dischargeDate: '2024-01-18', score: 95, grade: '甲级', defects: 2, reviewer: '王主任', status: '已评' },
-  { id: 'FQ002', patientName: '张志远', mrn: 'ZY202401003', department: '神经内科', doctor: '陈医生', dischargeDate: '2024-01-15', score: 92, grade: '甲级', defects: 3, reviewer: '王主任', status: '已评' },
-  { id: 'FQ003', patientName: '孙丽华', mrn: 'ZY202401006', department: '妇产科', doctor: '李医生', dischargeDate: '2024-01-16', score: 88, grade: '乙级', defects: 5, reviewer: '张主任', status: '已评' },
-  { id: 'FQ004', patientName: '陈大海', mrn: 'ZY202401007', department: 'ICU', doctor: 'ICU医生', dischargeDate: '2024-01-12', score: 96, grade: '甲级', defects: 1, reviewer: '王主任', status: '已评' },
-  { id: 'FQ005', patientName: '王建国', mrn: 'ZY202401001', department: '心内科', doctor: '乐可', dischargeDate: '2024-01-20', score: 0, grade: '甲级', defects: 0, reviewer: '', status: '待评' },
-  { id: 'FQ006', patientName: '赵小明', mrn: 'ZY202401005', department: '普外科', doctor: '赵医生', dischargeDate: '2024-01-28', score: 0, grade: '甲级', defects: 0, reviewer: '', status: '待评' },
-  { id: 'FQ007', patientName: '刘芳', mrn: 'ZY202401004', department: '消化内科', doctor: '王医生', dischargeDate: '2024-01-25', score: 78, grade: '丙级', defects: 10, reviewer: '张主任', status: '已评' },
-];
+const INITIAL_RECORDS: FinalQualityRecord[] = [];
 
 export default function QualityFinalPage() {
   const [records, setRecords] = useState<FinalQualityRecord[]>(INITIAL_RECORDS);

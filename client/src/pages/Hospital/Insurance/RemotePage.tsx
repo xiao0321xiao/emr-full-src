@@ -39,21 +39,27 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 
-const MOCK_RECORDS = [
-  { id: 'BA20240115001', patientName: '李大明', insuredPlace: '北京市', medicalPlace: '上海市', type: '异地长期居住', startDate: '2024-01-10', endDate: '2024-12-31', status: 'approved' },
-  { id: 'BA20240115002', patientName: '王晓红', insuredPlace: '杭州市', medicalPlace: '北京市', type: '转诊就医', startDate: '2024-01-12', endDate: '2024-01-25', status: 'approved' },
-  { id: 'BA20240115003', patientName: '张建国', insuredPlace: '成都市', medicalPlace: '北京市', type: '异地工作', startDate: '2024-01-08', endDate: '2024-06-30', status: 'pending' },
-  { id: 'BA20240115004', patientName: '刘芳', insuredPlace: '广州市', medicalPlace: '上海市', type: '异地急诊', startDate: '2024-01-15', endDate: '2024-01-20', status: 'approved' },
-  { id: 'BA20240115005', patientName: '陈志强', insuredPlace: '武汉市', medicalPlace: '北京市', type: '转诊就医', startDate: '2024-01-13', endDate: '2024-01-28', status: 'rejected' },
-  { id: 'BA20240115006', patientName: '赵雅琴', insuredPlace: '南京市', medicalPlace: '上海市', type: '异地长期居住', startDate: '2024-01-01', endDate: '2024-12-31', status: 'approved' },
-];
+const MOCK_RECORDS: {
+  id: string;
+  patientName: string;
+  insuredPlace: string;
+  medicalPlace: string;
+  type: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+}[] = [];
 
-const MOCK_SETTLEMENTS = [
-  { id: 'YB20240115010', patientName: '李大明', insuredPlace: '北京市', medicalPlace: '上海市', amount: 12580.50, insurancePay: 9860.20, date: '2024-01-15', status: 'settled' },
-  { id: 'YB20240115011', patientName: '王晓红', insuredPlace: '杭州市', medicalPlace: '北京市', amount: 8960.00, insurancePay: 6280.00, date: '2024-01-14', status: 'settled' },
-  { id: 'YB20240115012', patientName: '刘芳', insuredPlace: '广州市', medicalPlace: '上海市', amount: 5680.00, insurancePay: 3880.00, date: '2024-01-15', status: 'pending' },
-  { id: 'YB20240115013', patientName: '赵雅琴', insuredPlace: '南京市', medicalPlace: '上海市', amount: 15280.00, insurancePay: 11580.00, date: '2024-01-13', status: 'settled' },
-];
+const MOCK_SETTLEMENTS: {
+  id: string;
+  patientName: string;
+  insuredPlace: string;
+  medicalPlace: string;
+  amount: number;
+  insurancePay: number;
+  date: string;
+  status: string;
+}[] = [];
 
 export default function RemotePage() {
   const [showAddDialog, setShowAddDialog] = useState(false);

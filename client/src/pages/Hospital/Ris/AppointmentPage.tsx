@@ -42,18 +42,23 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 
-const MOCK_APPOINTMENTS = [
-  { id: 'APP001', patientName: '李大明', patientId: 'P001', gender: '男', age: 58, phone: '138****1234', type: 'CT', item: '胸部CT平扫+增强', dept: '呼吸内科', doctor: '张医生', date: '2024-01-15', time: '09:00', status: 'confirmed' },
-  { id: 'APP002', patientName: '王晓红', patientId: 'P002', gender: '女', age: 45, phone: '139****5678', type: 'MRI', item: '头颅MRI增强', dept: '神经内科', doctor: '李医生', date: '2024-01-15', time: '09:30', status: 'confirmed' },
-  { id: 'APP003', patientName: '张建国', patientId: 'P003', gender: '男', age: 67, phone: '137****9012', type: 'CT', item: '腹部CT增强', dept: '消化内科', doctor: '王医生', date: '2024-01-15', time: '10:00', status: 'arrived' },
-  { id: 'APP004', patientName: '刘芳', patientId: 'P004', gender: '女', age: 52, phone: '136****3456', type: 'DR', item: '腰椎正侧位', dept: '骨科', doctor: '赵医生', date: '2024-01-15', time: '10:30', status: 'confirmed' },
-  { id: 'APP005', patientName: '陈志强', patientId: 'P005', gender: '男', age: 60, phone: '135****7890', type: 'CT', item: '头颅CT平扫', dept: '急诊科', doctor: '钱医生', date: '2024-01-15', time: '急诊', status: 'urgent' },
-  { id: 'APP006', patientName: '赵雅琴', patientId: 'P006', gender: '女', age: 70, phone: '134****2345', type: 'DR', item: '胸部正位', dept: '心内科', doctor: '孙医生', date: '2024-01-15', time: '11:00', status: 'completed' },
-  { id: 'APP007', patientName: '孙伟', patientId: 'P007', gender: '男', age: 42, phone: '133****6789', type: 'US', item: '腹部彩超', dept: '消化内科', doctor: '周医生', date: '2024-01-16', time: '08:30', status: 'confirmed' },
-  { id: 'APP008', patientName: '周敏', patientId: 'P008', gender: '女', age: 38, phone: '132****0123', type: 'US', item: '甲状腺彩超', dept: '内分泌科', doctor: '吴医生', date: '2024-01-16', time: '09:00', status: 'confirmed' },
-  { id: 'APP009', patientName: '吴大海', patientId: 'P009', gender: '男', age: 55, phone: '131****4567', type: 'MRI', item: '腰椎MRI平扫', dept: '骨科', doctor: '郑医生', date: '2024-01-16', time: '10:00', status: 'pending' },
-  { id: 'APP010', patientName: '郑小华', patientId: 'P010', gender: '女', age: 48, phone: '130****8901', type: 'MG', item: '钼靶检查', dept: '乳腺外科', doctor: '冯医生', date: '2024-01-16', time: '14:00', status: 'confirmed' },
-];
+interface RisAppointment {
+  id: string;
+  patientName: string;
+  patientId: string;
+  gender: string;
+  age: number;
+  phone: string;
+  type: string;
+  item: string;
+  dept: string;
+  doctor: string;
+  date: string;
+  time: string;
+  status: string;
+}
+
+const MOCK_APPOINTMENTS: RisAppointment[] = [];
 
 export default function AppointmentPage() {
   const [searchKeyword, setSearchKeyword] = useState('');

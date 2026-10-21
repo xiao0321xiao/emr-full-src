@@ -30,32 +30,7 @@ interface ShiftRecord {
   content: string;
 }
 
-const INITIAL_RECORDS: ShiftRecord[] = [
-  {
-    id: 'S001',
-    date: '2024-01-15 17:30',
-    shiftType: '交接班',
-    outgoingDoctor: '李医生',
-    incomingDoctor: '王医生',
-    content:
-`【交班内容】
-今日在院患者共32人，其中病危2人，病重3人，新入院4人，手术2人。
-
-【重点患者】
-1. 王建国（3F-302-01）：冠心病 不稳定型心绞痛，今日病情稳定，胸痛未发作。BP 138/82mmHg，心率72次/分。明日安排冠脉CTA检查。注意监测胸痛发作情况及血压变化。
-2. 李秀英（2F-205-03）：社区获得性肺炎，仍有发热，最高38.5℃，咳嗽咳痰。已调整抗生素，继续观察体温变化。
-3. 张志远（5F-508-02）：脑梗死，神清，左侧肢体肌力4级，言语欠清。继续改善循环、营养神经治疗。
-4. 陈大海（ICU-03）：急性心梗术后，ICU监护中，生命体征平稳。
-
-【待办事项】
-1. 王建国明日冠脉CTA检查，需空腹、水化；
-2. 李秀英复查胸片及血常规；
-3. 张志远明日康复评估。
-
-交班医生：李医生
-接班医生：王医生`,
-  },
-];
+const INITIAL_RECORDS: ShiftRecord[] = [];
 
 export default function EmrShiftPage() {
   const [records, setRecords] = useState<ShiftRecord[]>(INITIAL_RECORDS);

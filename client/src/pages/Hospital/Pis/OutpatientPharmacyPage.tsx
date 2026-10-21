@@ -31,16 +31,21 @@ import {
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
 
-const MOCK_ORDERS = [
-  { id: 'MZ202401150001', patient: '张三', prescriptionNo: 'CP202401150001', date: '2024-01-15 09:15', dept: '内科', doctor: '王医生', drugs: '阿莫西林胶囊 0.25g×24粒', status: 'dispatched', qty: 24, price: 25.80, window: 1 },
-  { id: 'MZ202401150002', patient: '李四', prescriptionNo: 'CP202401150002', date: '2024-01-15 09:20', dept: '外科', doctor: '李医生', drugs: '布洛芬缓释胶囊 0.3g×20粒', status: 'picking', qty: 20, price: 18.50, window: 2 },
-  { id: 'MZ202401150003', patient: '王五', prescriptionNo: 'CP202401150003', date: '2024-01-15 09:25', dept: '儿科', doctor: '赵医生', drugs: '小儿氨酚黄那敏颗粒 10袋', status: 'pending', qty: 10, price: 12.00, window: 3 },
-  { id: 'MZ202401150004', patient: '赵六', prescriptionNo: 'CP202401150004', date: '2024-01-15 09:30', dept: '心内科', doctor: '钱医生', drugs: '硝苯地平控释片 30mg×7片×2盒', status: 'picking', qty: 14, price: 45.60, window: 1 },
-  { id: 'MZ202401150005', patient: '孙七', prescriptionNo: 'CP202401150005', date: '2024-01-15 09:35', dept: '呼吸科', doctor: '周医生', drugs: '氨溴索口服溶液 100ml', status: 'dispatched', qty: 1, price: 22.00, window: 2 },
-  { id: 'MZ202401150006', patient: '周八', prescriptionNo: 'CP202401150006', date: '2024-01-15 09:40', dept: '妇科', doctor: '吴医生', drugs: '黄体酮胶囊 50mg×30粒', status: 'pending', qty: 30, price: 38.00, window: 3 },
-  { id: 'MZ202401150007', patient: '吴九', prescriptionNo: 'CP202401150007', date: '2024-01-15 09:45', dept: '皮肤科', doctor: '郑医生', drugs: '氯雷他定片 10mg×6片', status: 'dispatched', qty: 6, price: 15.00, window: 1 },
-  { id: 'MZ202401150008', patient: '郑十', prescriptionNo: 'CP202401150008', date: '2024-01-15 09:50', dept: '骨科', doctor: '王医生', drugs: '云南白药气雾剂 85g', status: 'picking', qty: 1, price: 32.00, window: 2 },
-];
+interface PharmacyOrder {
+  id: string;
+  patient: string;
+  prescriptionNo: string;
+  date: string;
+  dept: string;
+  doctor: string;
+  drugs: string;
+  status: string;
+  qty: number;
+  price: number;
+  window: number;
+}
+
+const MOCK_ORDERS: PharmacyOrder[] = [];
 
 export default function OutpatientPharmacyPage() {
   const [search, setSearch] = useState('');

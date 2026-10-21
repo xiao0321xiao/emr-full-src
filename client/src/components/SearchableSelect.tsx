@@ -1,0 +1,241 @@
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { Search, ChevronDown, X, Plus } from 'lucide-react';
+import { Input } from '@client/src/components/ui/input';
+import { Button } from '@client/src/components/ui/button';
+import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from '@client/src/components/ui/popover';
+import { cn } from '@/lib/utils';
+
+export interface SearchableSelectProps<T> {
+  items: T[];
+  value: string | string[];
+  onChange: (value: T | T[]) => void;
+  searchKeys: (keyof T)[];
+  labelKey: keyof T;
+  valueKey: keyof T;
+  subLabelKey?: keyof T;
+  placeholder?: string;
+  multiple?: boolean;
+  allowCreate?: boolean;
+  onCreate?: (keyword: string) => void;
+  width?: string;
+  disabled?: boolean;
+  emptyText?: string;
+  createText?: (keyword: string) => string;
+  renderItem?: (item: T, selected: boolean) => React.ReactNode;
+  align?: 'start' | 'center' | 'end';
+}
+
+export function SearchableSelect<T extends object>({
+  items,
+  value,
+  onChange,
+  searchKeys,
+  labelKey,
+  valueKey,
+  subLabelKey,
+  placeholder = '请选择',
+  multiple = false,
+  allowCreate = false,
+  onCreate,
+  width,
+  disabled = false,
+  emptyText = '无匹配结果',
+  createText = (kw: string) => `新建：${kw}`,
+  renderItem,
+  align = 'start',
+}: SearchableSelectProps<T>) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const valueArr = useMemo(
+    () => (multiple ? (value as string[]) : value ? [value as string] : []),
+    [value, multiple]
+  );
+
+  const getVal = (item: T, key: keyof T): unknown => item[key];
+
+  const selectedItems = useMemo(
+    () => items.filter((item) => valueArr.includes(String(getVal(item, valueKey)))),
+    [items, valueArr, valueKey]
+  );
+
+  const filteredItems = useMemo(() => {
+    const kw = search.trim().toLowerCase();
+    if (!kw) return items;
+    return items.filter((item) =>
+      searchKeys.some((key) => {
+        const val = getVal(item, key);
+        return val != null && String(val).toLowerCase().includes(kw);
+      })
+    );
+  }, [items, search, searchKeys]);
+
+  const isSelected = (item: T): boolean =>
+    valueArr.includes(String(getVal(item, valueKey)));
+
+  const handleSelect = (item: T) => {
+    if (multiple) {
+      const current = value as string[];
+      const itemVal = String(getVal(item, valueKey));
+      const next = current.includes(itemVal)
+        ? current.filter((v) => v !== itemVal)
+        : [...current, itemVal];
+      const nextItems = items.filter((it) =>
+        next.includes(String(getVal(it, valueKey)))
+      );
+      onChange(nextItems);
+    } else {
+      onChange(item);
+      setOpen(false);
+      setSearch('');
+    }
+  };
+
+  const handleCreate = () => {
+    const kw = search.trim();
+    if (!kw) return;
+    if (onCreate) {
+      onCreate(kw);
+    }
+    setSearch('');
+    if (!multiple) setOpen(false);
+  };
+
+  const handleRemove = (itemVal: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!multiple) return;
+    const current = value as string[];
+    const next = current.filter((v) => v !== itemVal);
+    const nextItems = items.filter((it) =>
+      next.includes(String(getVal(it, valueKey)))
+    );
+    onChange(nextItems);
+  };
+
+  const triggerLabel = useMemo(() => {
+    if (multiple) {
+      if (selectedItems.length === 0) return null;
+      return `${selectedItems.length} 项已选`;
+    }
+    return selectedItems[0] ? String(getVal(selectedItems[0], labelKey)) : null;
+  }, [selectedItems, multiple, labelKey]);
+
+  useEffect(() => {
+    if (open && searchInputRef.current) {
+      setTimeout(() => searchInputRef.current?.focus(), 0);
+    }
+  }, [open]);
+
+  const showCreateOption = allowCreate && search.trim().length > 0;
+
+  return (
+    <Popover open={open} onOpenChange={(o) => !disabled && setOpen(o)}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          role="combobox"
+          aria-expanded={open}
+          aria-disabled={disabled}
+          className={cn(
+            'justify-between bg-white font-normal w-full',
+            disabled && 'opacity-50 cursor-not-allowed',
+            multiple && selectedItems.length > 0 && 'h-auto py-1.5'
+          )}
+          style={{ width: width || '100%' }}
+        >
+          {triggerLabel ? (
+            <span className="truncate text-left flex-1">{triggerLabel}</span>
+          ) : (
+            <span className="text-slate-400 truncate text-left flex-1">
+              {placeholder}
+            </span>
+          )}
+          <ChevronDown className="w-4 h-4 ml-2 flex-shrink-0 opacity-50" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="w-[var(--radix-popover-trigger-width)] p-2"
+        align={align}
+        style={{ width: 'var(--radix-popover-trigger-width)' }}
+      >
+        <div className="flex items-center border-b border-slate-200 pb-2 mb-2">
+          <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
+          <Input
+            ref={searchInputRef}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="搜索..."
+            className="border-0 shadow-none h-8 px-0 text-sm focus-visible:ring-0"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="ml-1 p-1 text-slate-400 hover:text-slate-600"
+              aria-label="清空搜索"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="max-h-72 overflow-y-auto">
+          {filteredItems.length === 0 && !showCreateOption ? (
+            <div className="py-6 text-center text-sm text-slate-400">
+              {emptyText}
+            </div>
+          ) : (
+            <>
+              {filteredItems.map((item) => {
+                const selected = isSelected(item);
+                return (
+                  <div
+                    key={String(getVal(item, valueKey))}
+                    onClick={() => handleSelect(item)}
+                    className={cn(
+                      'px-3 py-2 rounded-md cursor-pointer transition-colors',
+                      selected
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'hover:bg-slate-50 text-slate-700'
+                    )}
+                  >
+                    {renderItem ? (
+                      renderItem(item, selected)
+                    ) : (
+                      <div className="flex flex-col gap-0.5">
+                        <div className="text-sm font-medium">
+                          {String(getVal(item, labelKey))}
+                        </div>
+                        {subLabelKey && getVal(item, subLabelKey) != null && (
+                          <div className="text-xs text-slate-500">
+                            {String(getVal(item, subLabelKey))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              {showCreateOption && (
+                <div
+                  onClick={handleCreate}
+                  className="px-3 py-2 rounded-md cursor-pointer transition-colors hover:bg-blue-50 text-blue-600 flex items-center gap-2 text-sm font-medium"
+                >
+                  <Plus className="w-4 h-4" />
+                  {createText(search.trim())}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export default SearchableSelect;

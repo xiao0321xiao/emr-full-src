@@ -40,15 +40,7 @@ interface RecordItem {
   phone: string;
 }
 
-const mockRecords: RecordItem[] = [
-  { id: 'YY20260115001', patient: '张三', dept: '内科', doctor: '李主任', period: '2026-01-15 上午', fee: 50, time: '2026-01-14 09:30', status: '待就诊', channel: '微信公众号', phone: '138****1234' },
-  { id: 'YY20260115002', patient: '李四', dept: '外科', doctor: '赵主任', period: '2026-01-15 上午', fee: 50, time: '2026-01-14 10:15', status: '已就诊', channel: 'APP', phone: '139****5678' },
-  { id: 'YY20260115003', patient: '王五', dept: '儿科', doctor: '孙主任', period: '2026-01-15 下午', fee: 50, time: '2026-01-14 11:20', status: '已取消', channel: '小程序', phone: '137****9012' },
-  { id: 'YY20260114005', patient: '赵六', dept: '妇产科', doctor: '吴主任', period: '2026-01-14 上午', fee: 50, time: '2026-01-13 08:45', status: '爽约', channel: '自助机', phone: '136****3456' },
-  { id: 'YY20260114006', patient: '钱七', dept: '骨科', doctor: '郑主任', period: '2026-01-14 下午', fee: 60, time: '2026-01-13 14:30', status: '已就诊', channel: '微信公众号', phone: '135****7890' },
-  { id: 'YY20260114007', patient: '孙八', dept: '眼科', doctor: '冯主任', period: '2026-01-14 上午', fee: 50, time: '2026-01-12 16:00', status: '已就诊', channel: '电话预约', phone: '134****2345' },
-  { id: 'YY20260115004', patient: '周九', dept: '皮肤科', doctor: '陈医生', period: '2026-01-15 夜间', fee: 20, time: '2026-01-15 08:00', status: '待就诊', channel: '现场挂号', phone: '133****6789' },
-];
+const mockRecords: RecordItem[] = [];
 
 const statusColors: Record<string, string> = {
   待就诊: 'bg-blue-100 text-blue-600',

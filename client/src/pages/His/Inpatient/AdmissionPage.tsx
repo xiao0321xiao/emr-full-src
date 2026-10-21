@@ -18,6 +18,8 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { DoctorSelect } from '@client/src/components/selectors';
+import type { Doctor } from '@client/src/data/doctors';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
@@ -81,7 +83,7 @@ export default function AdmissionPage() {
 
   const [diagnosis, setDiagnosis] = useState('');
   const [admissionReason, setAdmissionReason] = useState('');
-  const [attendingDoctor, setAttendingDoctor] = useState(profile.name);
+  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [nursingGrade, setNursingGrade] = useState('二级');
   const [admissionSource, setAdmissionSource] = useState('门诊');
   const [deposit, setDeposit] = useState<string>('');
@@ -317,6 +319,7 @@ export default function AdmissionPage() {
         bedId: selectedBedId || undefined,
         diagnosis: diagnosis || undefined,
         nursingGrade: nursingGrade || undefined,
+        attendingDoctor: selectedDoctor?.name || undefined,
       });
 
       // Create deposit if provided
@@ -647,15 +650,15 @@ export default function AdmissionPage() {
                    </SelectContent>
                  </Select>
                </div>
-               <div>
-                 <label className="block text-sm text-slate-600 mb-1">主治医师</label>
-                 <Input
-                   type="text"
-                   value={attendingDoctor}
-                   onChange={(e) => setAttendingDoctor(e.target.value)}
-                   placeholder="请输入主治医师姓名"
-                 />
-               </div>
+                <div>
+                  <label className="block text-sm text-slate-600 mb-1">主治医师</label>
+                  <DoctorSelect
+                    value={selectedDoctor?.id || ''}
+                    onChange={setSelectedDoctor}
+                    placeholder="搜索并选择主治医生"
+                    allowCreate
+                  />
+                </div>
                <div>
                  <label className="block text-sm text-slate-600 mb-1">护理级别</label>
                  <Select value={nursingGrade} onValueChange={setNursingGrade}>

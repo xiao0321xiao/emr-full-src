@@ -31,16 +31,18 @@ import {
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
 
-const MOCK_WARDS = [
-  { id: 'ZY001', ward: '内科一病区', wardNo: 'A101', date: '2024-01-15', drugs: 45, patients: 35, status: 'pending', dispatcher: '—' },
-  { id: 'ZY002', ward: '内科二病区', wardNo: 'A102', date: '2024-01-15', drugs: 52, patients: 38, status: 'dispensing', dispatcher: '李药师' },
-  { id: 'ZY003', ward: '外科一病区', wardNo: 'A201', date: '2024-01-15', drugs: 38, patients: 30, status: 'completed', dispatcher: '张药师' },
-  { id: 'ZY004', ward: '外科二病区', wardNo: 'A202', date: '2024-01-15', drugs: 40, patients: 32, status: 'completed', dispatcher: '王药师' },
-  { id: 'ZY005', ward: '儿科病区', wardNo: 'A301', date: '2024-01-15', drugs: 28, patients: 20, status: 'completed', dispatcher: '赵药师' },
-  { id: 'ZY006', ward: '妇产科病区', wardNo: 'A302', date: '2024-01-15', drugs: 25, patients: 22, status: 'pending', dispatcher: '—' },
-  { id: 'ZY007', ward: 'ICU病区', wardNo: 'ICU', date: '2024-01-15', drugs: 60, patients: 8, status: 'dispensing', dispatcher: '钱药师' },
-  { id: 'ZY008', ward: '心内科病区', wardNo: 'B101', date: '2024-01-15', drugs: 48, patients: 36, status: 'completed', dispatcher: '孙药师' },
-];
+interface WardDispense {
+  id: string;
+  ward: string;
+  wardNo: string;
+  date: string;
+  drugs: number;
+  patients: number;
+  status: string;
+  dispatcher: string;
+}
+
+const MOCK_WARDS: WardDispense[] = [];
 
 export default function InpatientPharmacyPage() {
   const [search, setSearch] = useState('');

@@ -62,22 +62,27 @@ function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardPro
   );
 }
 
-const MOCK_APPOINTMENT_TODAY = [
-  { id: 'APP001', name: '李大明', type: 'CT', item: '胸部CT平扫+增强', dept: '呼吸内科', time: '09:00', status: 'confirmed' },
-  { id: 'APP002', name: '王晓红', type: 'MRI', item: '头颅MRI增强', dept: '神经内科', time: '09:30', status: 'confirmed' },
-  { id: 'APP003', name: '张建国', type: 'CT', item: '腹部CT增强', dept: '消化内科', time: '10:00', status: 'arrived' },
-  { id: 'APP004', name: '刘芳', type: 'DR', item: '腰椎正侧位', dept: '骨科', time: '10:30', status: 'confirmed' },
-  { id: 'APP005', name: '陈志强', type: 'CT', item: '头颅CT平扫', dept: '急诊科', time: '急诊', status: 'urgent' },
-  { id: 'APP006', name: '赵雅琴', type: 'DR', item: '胸部正位', dept: '心内科', time: '11:00', status: 'completed' },
-];
+const MOCK_APPOINTMENT_TODAY: {
+  id: string;
+  name: string;
+  type: string;
+  item: string;
+  dept: string;
+  time: string;
+  status: string;
+}[] = [];
 
-const MOCK_QUEUE = [
-  { id: 'Q001', name: '张建国', type: 'CT', item: '腹部CT增强', room: 'CT 2号机', waitNo: 'A003', status: 'checking' },
-  { id: 'Q002', name: '刘芳', type: 'DR', item: '腰椎正侧位', room: 'DR 1号机', waitNo: 'B012', status: 'waiting' },
-  { id: 'Q003', name: '陈志强', type: 'CT', item: '头颅CT平扫', room: 'CT 1号机', waitNo: 'A004', status: 'urgent' },
-  { id: 'Q004', name: '孙伟', type: 'US', item: '腹部彩超', room: '彩超1号机', waitNo: 'C008', status: 'waiting' },
-  { id: 'Q005', name: '周敏', type: 'US', item: '甲状腺彩超', room: '彩超2号机', waitNo: 'C009', status: 'waiting' },
-];
+interface RisPendingExam {
+  id: string;
+  patientName: string;
+  examType: string;
+  bodyPart: string;
+  room: string;
+  appointmentTime: string;
+  status: string;
+}
+
+const mockPendingExams: RisPendingExam[] = [];
 
 const hourlyData = [
   { hour: '8:00', count: 12 },
@@ -92,8 +97,23 @@ const hourlyData = [
   { hour: '17:00', count: 20 },
 ];
 
+interface QueueItem {
+  id: string;
+  waitNo: string;
+  name: string;
+  item: string;
+  room: string;
+  status: string;
+}
+
+const MOCK_QUEUE: QueueItem[] = [];
+
 export default function RisDashboardPage() {
   const maxCount = Math.max(...hourlyData.map((d) => d.count));
+  const todayRegistered = 0;
+  const todayCompleted = 0;
+  const pendingCount = 0;
+  const emergencyCount = 0;
 
   return (
     <div className="space-y-4">
@@ -112,7 +132,7 @@ export default function RisDashboardPage() {
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
         <StatCard
           icon={<CalendarCheck className="w-5 h-5" />}
-          value={68}
+          value={todayRegistered}
           label="今日预约"
           change={5.2}
           iconBg="bg-blue-100"
@@ -120,15 +140,15 @@ export default function RisDashboardPage() {
         />
         <StatCard
           icon={<ClipboardList className="w-5 h-5" />}
-          value={52}
-          label="已检查"
+          value={todayCompleted}
+          label="今日检查"
           change={3.8}
           iconBg="bg-emerald-100"
           iconColor="text-emerald-600"
         />
         <StatCard
           icon={<Users className="w-5 h-5" />}
-          value={16}
+          value={pendingCount}
           label="待检查"
           iconBg="bg-amber-100"
           iconColor="text-amber-600"
@@ -151,7 +171,7 @@ export default function RisDashboardPage() {
         />
         <StatCard
           icon={<AlertTriangle className="w-5 h-5" />}
-          value={3}
+          value={emergencyCount}
           label="急诊"
           change={-10.5}
           iconBg="bg-red-100"

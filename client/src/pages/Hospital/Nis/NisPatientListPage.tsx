@@ -31,23 +31,27 @@ import {
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
 
-const MOCK_PATIENTS = [
-  { id: 'P001', name: '张大爷', gender: '男', age: 72, bed: '201-1', diagnosis: '冠心病', level: '一级护理', status: '住院', nurse: '张护士', admitDate: '2024-01-10' },
-  { id: 'P002', name: '李阿姨', gender: '女', age: 65, bed: '201-2', diagnosis: '高血压3级', level: '二级护理', status: '住院', nurse: '张护士', admitDate: '2024-01-12' },
-  { id: 'P003', name: '王大爷', gender: '男', age: 78, bed: '202-1', diagnosis: '心力衰竭', level: '一级护理', status: '危重', nurse: '李护士', admitDate: '2024-01-08' },
-  { id: 'P004', name: '赵阿姨', gender: '女', age: 58, bed: '202-2', diagnosis: '心律失常', level: '二级护理', status: '住院', nurse: '李护士', admitDate: '2024-01-14' },
-  { id: 'P005', name: '刘大爷', gender: '男', age: 68, bed: '203-1', diagnosis: '心梗术后', level: '特级护理', status: '危重', nurse: '王护士', admitDate: '2024-01-15' },
-  { id: 'P006', name: '陈阿姨', gender: '女', age: 55, bed: '203-2', diagnosis: '心绞痛', level: '二级护理', status: '住院', nurse: '王护士', admitDate: '2024-01-13' },
-  { id: 'P007', name: '孙大爷', gender: '男', age: 70, bed: '204-1', diagnosis: '糖尿病', level: '三级护理', status: '出院', nurse: '赵护士', admitDate: '2024-01-05' },
-  { id: 'P008', name: '吴大爷', gender: '男', age: 75, bed: '205-1', diagnosis: '肺心病', level: '一级护理', status: '危重', nurse: '钱护士', admitDate: '2024-01-11' },
-];
+interface NisPatient {
+  id: string;
+  name: string;
+  gender: string;
+  age: number;
+  bed: string;
+  diagnosis: string;
+  level: string;
+  status: string;
+  nurse: string;
+  admitDate: string;
+}
+
+const mockPatients: NisPatient[] = [];
 
 export default function NisPatientListPage() {
   const [search, setSearch] = useState('');
   const [levelFilter, setLevelFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [deleteTarget, setDeleteTarget] = useState<typeof MOCK_PATIENTS[0] | null>(null);
-  const [patients, setPatients] = useState(MOCK_PATIENTS);
+  const [deleteTarget, setDeleteTarget] = useState<typeof mockPatients[0] | null>(null);
+  const [patients, setPatients] = useState(mockPatients);
 
   const filtered = patients.filter((p) => {
     const matchKw = p.name.includes(search) || p.bed.includes(search) || p.id.includes(search);
@@ -75,11 +79,11 @@ export default function NisPatientListPage() {
     return <Badge className={`text-xs ${map[status] || ''}`}>{status}</Badge>;
   };
 
-  const handleView = (p: typeof MOCK_PATIENTS[0]) => {
+  const handleView = (p: typeof mockPatients[0]) => {
     toast.info(`查看患者 ${p.name} 的详细信息`);
   };
 
-  const handleEdit = (p: typeof MOCK_PATIENTS[0]) => {
+  const handleEdit = (p: typeof mockPatients[0]) => {
     toast.success(`正在编辑患者 ${p.name} 的护理信息`);
   };
 

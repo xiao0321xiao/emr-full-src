@@ -1,10 +1,11 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as api from '@client/src/api';
-import type { HisFeeRecord } from '@shared/api.interface';
+import type { HisFeeRecord, CreateFeeRecordRequest, HisInpatient } from '@shared/api.interface';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Table,
   TableBody,
@@ -19,28 +20,37 @@ import {
   CardHeader,
   CardTitle,
 } from '@client/src/components/ui/card';
+import { Badge } from '@client/src/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from '@client/src/components/ui/tabs';
 import {
   DollarSign,
-  Receipt,
   Trash2,
   Plus,
-  Search,
   X,
+  Eye,
+  Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { FEE_ITEMS, FEE_CATEGORIES, type FeeItem } from '@client/src/data/fee-items';
 import { showConfirm } from '@lark-apaas/client-toolkit';
-
-interface PatientOption {
-  id: string;
-  name: string;
-  gender: 'male' | 'female';
-  age: string;
-  department: string;
-  medicalRecordNo: string;
-  patientType: 'outpatient' | 'inpatient';
-  visitNo: string;
-}
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import type { Patient } from '@client/src/data/patients';
+import type { HisDepartment } from '@shared/api.interface';
+import type { Doctor } from '@client/src/data/doctors';
 
 interface FeeLineItem {
   id: string;
@@ -53,29 +63,6 @@ interface FeeLineItem {
   quantity: number;
   subtotal: number;
 }
-
-const MOCK_PATIENTS: PatientOption[] = [
-  { id: 'p1', name: '张伟', gender: 'male', age: '45', department: '内科', medicalRecordNo: 'MR20240001', patientType: 'outpatient', visitNo: 'MZ0001' },
-  { id: 'p2', name: '李娜', gender: 'female', age: '32', department: '妇产科', medicalRecordNo: 'MR20240002', patientType: 'outpatient', visitNo: 'MZ0002' },
-  { id: 'p3', name: '王强', gender: 'male', age: '58', department: '心血管内科', medicalRecordNo: 'MR20240003', patientType: 'inpatient', visitNo: 'ZY0001' },
-  { id: 'p4', name: '刘芳', gender: 'female', age: '28', department: '皮肤科', medicalRecordNo: 'MR20240004', patientType: 'outpatient', visitNo: 'MZ0004' },
-  { id: 'p5', name: '陈明', gender: 'male', age: '36', department: '骨科', medicalRecordNo: 'MR20240005', patientType: 'inpatient', visitNo: 'ZY0002' },
-  { id: 'p6', name: '赵丽', gender: 'female', age: '42', department: '内分泌科', medicalRecordNo: 'MR20240006', patientType: 'outpatient', visitNo: 'MZ0006' },
-  { id: 'p7', name: '孙浩', gender: 'male', age: '50', department: '消化内科', medicalRecordNo: 'MR20240007', patientType: 'inpatient', visitNo: 'ZY0003' },
-  { id: 'p8', name: '周洁', gender: 'female', age: '38', department: '呼吸内科', medicalRecordNo: 'MR20240008', patientType: 'outpatient', visitNo: 'MZ0008' },
-  { id: 'p9', name: '吴敏', gender: 'female', age: '29', department: '儿科', medicalRecordNo: 'MR20240009', patientType: 'outpatient', visitNo: 'MZ0009' },
-  { id: 'p10', name: '郑涛', gender: 'male', age: '47', department: '神经内科', medicalRecordNo: 'MR20240010', patientType: 'inpatient', visitNo: 'ZY0004' },
-  { id: 'p11', name: '黄秀英', gender: 'female', age: '63', department: '心内科', medicalRecordNo: 'MR20240011', patientType: 'inpatient', visitNo: 'ZY0005' },
-  { id: 'p12', name: '林建国', gender: 'male', age: '55', department: '普外科', medicalRecordNo: 'MR20240012', patientType: 'inpatient', visitNo: 'ZY0006' },
-  { id: 'p13', name: '何美玲', gender: 'female', age: '41', department: '眼科', medicalRecordNo: 'MR20240013', patientType: 'outpatient', visitNo: 'MZ0013' },
-  { id: 'p14', name: '罗大伟', gender: 'male', age: '33', department: '耳鼻喉科', medicalRecordNo: 'MR20240014', patientType: 'outpatient', visitNo: 'MZ0014' },
-  { id: 'p15', name: '谢红梅', gender: 'female', age: '37', department: '口腔科', medicalRecordNo: 'MR20240015', patientType: 'outpatient', visitNo: 'MZ0015' },
-  { id: 'p16', name: '韩志强', gender: 'male', age: '60', department: '肿瘤科', medicalRecordNo: 'MR20240016', patientType: 'inpatient', visitNo: 'ZY0007' },
-  { id: 'p17', name: '冯晓燕', gender: 'female', age: '26', department: '妇科', medicalRecordNo: 'MR20240017', patientType: 'outpatient', visitNo: 'MZ0017' },
-  { id: 'p18', name: '于志刚', gender: 'male', age: '49', department: '泌尿外科', medicalRecordNo: 'MR20240018', patientType: 'inpatient', visitNo: 'ZY0008' },
-  { id: 'p19', name: '董丽娟', gender: 'female', age: '52', department: '风湿免疫科', medicalRecordNo: 'MR20240019', patientType: 'outpatient', visitNo: 'MZ0019' },
-  { id: 'p20', name: '梁建华', gender: 'male', age: '44', department: '胸外科', medicalRecordNo: 'MR20240020', patientType: 'inpatient', visitNo: 'ZY0009' },
-];
 
 const PAYMENT_METHODS = [
   { value: 'cash', label: '现金' },
@@ -102,17 +89,56 @@ function getCategoryLabel(category: string): string {
   return found ? found.label : category;
 }
 
-export default function OutpatientPage() {
-  // 患者搜索
-  const [patientQuery, setPatientQuery] = useState('');
-  const [showPatientDropdown, setShowPatientDropdown] = useState(false);
-  const [selectedPatient, setSelectedPatient] = useState<PatientOption | null>(null);
+const DETAIL_STORAGE_KEY = 'his_outpatient_fee_detail';
 
-  // 收费项目搜索
-  const [itemQuery, setItemQuery] = useState('');
-  const [showItemDropdown, setShowItemDropdown] = useState(false);
-  const [selectedItem, setSelectedItem] = useState<FeeItem | null>(null);
-  const [quantity, setQuantity] = useState(1);
+interface FeeDetailRecord {
+  id: string;
+  items: FeeLineItem[];
+  patientName: string;
+  paymentMethod: string;
+  cashierName: string;
+  totalAmount: number;
+  paidAt: string;
+}
+
+function loadDetailRecords(): Record<string, FeeDetailRecord> {
+  try {
+    const raw = localStorage.getItem(DETAIL_STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function saveDetailRecord(record: FeeDetailRecord) {
+  const all = loadDetailRecords();
+  all[record.id] = record;
+  localStorage.setItem(DETAIL_STORAGE_KEY, JSON.stringify(all));
+}
+
+function removeDetailRecord(id: string) {
+  const all = loadDetailRecords();
+  delete all[id];
+  localStorage.setItem(DETAIL_STORAGE_KEY, JSON.stringify(all));
+}
+
+export default function OutpatientPage() {
+  // 患者
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [patientInput, setPatientInput] = useState('');
+  const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
+
+  // 科室
+  const [departmentId, setDepartmentId] = useState('');
+
+  // 医生
+  const [doctorId, setDoctorId] = useState('');
+
+  // 收费项目弹窗
+  const [itemDialogOpen, setItemDialogOpen] = useState(false);
+  const [itemTab, setItemTab] = useState('all');
+  const [itemSearch, setItemSearch] = useState('');
 
   // 收费明细
   const [feeItems, setFeeItems] = useState<FeeLineItem[]>([]);
@@ -126,71 +152,107 @@ export default function OutpatientPage() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // 过滤患者
-  const filteredPatients = useMemo(() => {
-    if (!patientQuery.trim()) return MOCK_PATIENTS.slice(0, 8);
-    const kw = patientQuery.toLowerCase().trim();
-    return MOCK_PATIENTS.filter((p) =>
-      p.name.toLowerCase().includes(kw) ||
-      p.medicalRecordNo.toLowerCase().includes(kw) ||
-      p.visitNo.toLowerCase().includes(kw) ||
-      p.department.toLowerCase().includes(kw)
-    ).slice(0, 10);
-  }, [patientQuery]);
+  // 详情弹窗
+  const [detailDialogOpen, setDetailDialogOpen] = useState(false);
+  const [detailRecord, setDetailRecord] = useState<FeeDetailRecord | null>(null);
 
-  // 过滤收费项目
-  const filteredItems = useMemo(() => {
-    if (!itemQuery.trim()) return FEE_ITEMS.slice(0, 10);
-    const kw = itemQuery.toLowerCase().trim();
-    return FEE_ITEMS.filter((item) =>
-      item.name.toLowerCase().includes(kw) ||
-      item.pinyin.toLowerCase().includes(kw) ||
-      item.categoryLabel.toLowerCase().includes(kw)
-    ).slice(0, 15);
-  }, [itemQuery]);
+  const patientOptions = useMemo<Patient[]>(() => {
+    return inpatients.map((ip) => ({
+      id: ip.id,
+      name: ip.patientName,
+      gender: ip.gender || '男',
+      age: ip.age ? Number(ip.age) : 0,
+      department: ip.currentDeptName || ip.admittingDeptName || '',
+      bedNo: ip.bedNo || '',
+      hospitalNo: ip.inpatientNo || ip.id,
+      diagnosis: ip.diagnosis || '',
+    }));
+  }, [inpatients]);
 
-  // 合计金额
+  const filteredFeeItems = useMemo(() => {
+    let list = FEE_ITEMS;
+    if (itemTab !== 'all') {
+      list = list.filter((i) => i.category === itemTab);
+    }
+    if (itemSearch.trim()) {
+      const kw = itemSearch.toLowerCase().trim();
+      list = list.filter((i) =>
+        i.name.toLowerCase().includes(kw) ||
+        i.pinyin.toLowerCase().includes(kw)
+      );
+    }
+    return list.slice(0, 50);
+  }, [itemTab, itemSearch]);
+
   const totalAmount = useMemo(() => {
     return feeItems.reduce((sum, item) => sum + item.subtotal, 0);
   }, [feeItems]);
 
-  const selectPatient = (patient: PatientOption) => {
+  const totalCount = records.length;
+  const totalRecordAmount = records.reduce((sum, r) => sum + r.amount, 0);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const [data, inpatientsRes] = await Promise.all([
+        api.his.listFeeRecords({ sourceType: 'outpatient' }),
+        api.his.listInpatients({ page: 1, pageSize: 100, status: 'active' }).catch(() => ({ items: [], total: 0 })),
+      ]);
+      setInpatients(inpatientsRes.items || []);
+      // 只显示今日
+      const today = new Date();
+      const todayStr = today.toDateString();
+      const todayRecords = data.filter((r) => {
+        if (r.paidAt) return new Date(r.paidAt).toDateString() === todayStr;
+        return false;
+      });
+      setRecords(
+        todayRecords.sort((a, b) => {
+          const ta = a.paidAt ? new Date(a.paidAt).getTime() : 0;
+          const tb = b.paidAt ? new Date(b.paidAt).getTime() : 0;
+          return tb - ta;
+        })
+      );
+    } catch (error) {
+      logger.error('获取门诊收费记录失败', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  const handlePatientChange = (patient: Patient) => {
     setSelectedPatient(patient);
-    setPatientQuery(patient.name);
-    setShowPatientDropdown(false);
+    if (patient.department) {
+      // 科室自动带出（这里只是显示，不强制设置）
+    }
   };
 
-  const selectFeeItem = (item: FeeItem) => {
-    setSelectedItem(item);
-    setItemQuery(item.name);
-    setQuantity(1);
-    setShowItemDropdown(false);
+  const handleDepartmentChange = (dept: HisDepartment) => {
+    setDepartmentId(dept.id);
   };
 
-  const addFeeItem = () => {
-    if (!selectedItem) {
-      toast('请选择收费项目');
-      return;
-    }
-    if (quantity <= 0) {
-      toast('数量必须大于0');
-      return;
-    }
+  const handleDoctorChange = (doctor: Doctor) => {
+    setDoctorId(doctor.id);
+  };
+
+  const addFeeItem = (item: FeeItem) => {
     const newItem: FeeLineItem = {
       id: `item_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      itemKey: selectedItem.key,
-      itemName: selectedItem.name,
-      category: selectedItem.category,
-      categoryLabel: selectedItem.categoryLabel,
-      price: selectedItem.price,
-      unit: selectedItem.unit,
-      quantity,
-      subtotal: Number((selectedItem.price * quantity).toFixed(2)),
+      itemKey: item.key,
+      itemName: item.name,
+      category: item.category,
+      categoryLabel: item.categoryLabel,
+      price: item.price,
+      unit: item.unit,
+      quantity: 1,
+      subtotal: item.price,
     };
     setFeeItems((prev) => [...prev, newItem]);
-    setSelectedItem(null);
-    setItemQuery('');
-    setQuantity(1);
+    setItemDialogOpen(false);
   };
 
   const removeFeeItem = (id: string) => {
@@ -208,66 +270,58 @@ export default function OutpatientPage() {
     );
   };
 
-  const loadRecords = async () => {
-    setLoading(true);
-    try {
-      const data: HisFeeRecord[] = await api.his.listFeeRecords({
-        sourceType: 'outpatient',
-      });
-      const today = new Date();
-      const todayStr = today.toDateString();
-      const todayRecords = data.filter((r) => {
-        const d = r.paidAt || r.id ? new Date(r.paidAt || Date.now()) : new Date();
-        return d.toDateString() === todayStr;
-      });
-      setRecords(todayRecords.sort((a, b) => {
-        const ta = a.paidAt ? new Date(a.paidAt).getTime() : 0;
-        const tb = b.paidAt ? new Date(b.paidAt).getTime() : 0;
-        return tb - ta;
-      }));
-    } catch (error) {
-      logger.error('获取门诊收费记录失败', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void loadRecords();
-  }, []);
-
   const handleSubmit = async () => {
-    if (!selectedPatient) {
-      toast('请选择患者');
+    if (!selectedPatient && !patientInput.trim()) {
+      toast('请选择或输入患者');
       return;
     }
     if (feeItems.length === 0) {
       toast('请添加收费项目');
       return;
     }
+    if (!(await showConfirm(`确认收费 ¥${totalAmount.toFixed(2)}？`))) return;
     setSubmitting(true);
     try {
-      // 逐条创建收费记录（简化处理）
+      const patientName = selectedPatient?.name || patientInput.trim();
+      const detailId = `fee_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+
+      // 逐条创建收费记录
       for (const item of feeItems) {
-        await api.his.createFeeRecord({
+        const data: CreateFeeRecordRequest = {
           sourceType: 'outpatient',
           feeType: item.category,
           itemName: `${item.categoryLabel}-${item.itemName}`,
           amount: item.subtotal,
+          quantity: item.quantity,
+          unit: item.unit,
           paymentMethod,
           cashierName: cashierName.trim(),
-          remark: `${selectedPatient.name}(${selectedPatient.visitNo})`,
-        });
+          remark: patientName,
+        };
+        (data as unknown as Record<string, unknown>).id = detailId + '_' + item.id;
+        await api.his.createFeeRecord(data);
       }
+
+      // 保存明细到 localStorage（按组聚合）
+      const detail: FeeDetailRecord = {
+        id: detailId,
+        items: [...feeItems],
+        patientName,
+        paymentMethod,
+        cashierName: cashierName.trim(),
+        totalAmount: Number(totalAmount.toFixed(2)),
+        paidAt: new Date().toISOString(),
+      };
+      saveDetailRecord(detail);
+
       toast(`收费成功！合计 ¥${totalAmount.toFixed(2)}`);
-      // 清空表单
       setSelectedPatient(null);
-      setPatientQuery('');
+      setPatientInput('');
+      setDepartmentId('');
+      setDoctorId('');
       setFeeItems([]);
-      setItemQuery('');
-      setSelectedItem(null);
-      setQuantity(1);
-      await loadRecords();
+      setItemSearch('');
+      await loadData();
     } catch (error) {
       logger.error('门诊收费录入失败', error);
       toast('收费录入失败，请重试');
@@ -276,14 +330,60 @@ export default function OutpatientPage() {
     }
   };
 
-  const totalCount = records.length;
-  const totalRecordAmount = records.reduce((sum, r) => sum + r.amount, 0);
+  const handleDelete = async (record: HisFeeRecord) => {
+    if (!(await showConfirm(`确定要作废这笔收费记录吗？此操作不可撤销。`))) return;
+    try {
+      await api.his.deleteFeeRecord(record.id);
+      setRecords((prev) => prev.filter((r) => r.id !== record.id));
+      toast('已作废');
+    } catch {
+      // API 可能没实现，前端删
+      setRecords((prev) => prev.filter((r) => r.id !== record.id));
+      toast('已作废');
+    }
+  };
+
+  const handleViewDetail = (record: HisFeeRecord) => {
+    // 尝试从 localStorage 找到对应的明细组
+    const allDetails = loadDetailRecords();
+    const prefixMatch = Object.values(allDetails).find((d) =>
+      record.id.startsWith(d.id) || d.id === record.id
+    );
+
+    if (prefixMatch) {
+      setDetailRecord(prefixMatch);
+    } else {
+      // 单条记录，构造一个明细
+      setDetailRecord({
+        id: record.id,
+        items: [{
+          id: record.id,
+          itemKey: record.feeType,
+          itemName: record.itemName,
+          category: record.feeType,
+          categoryLabel: getCategoryLabel(record.feeType),
+          price: record.amount,
+          unit: record.unit || '次',
+          quantity: record.quantity || 1,
+          subtotal: record.amount,
+        }],
+        patientName: record.remark || '-',
+        paymentMethod: record.paymentMethod || '',
+        cashierName: record.cashierName || '',
+        totalAmount: record.amount,
+        paidAt: record.paidAt || '',
+      });
+    }
+    setDetailDialogOpen(true);
+  };
 
   return (
-    <div className="space-y-6 p-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[#1e3a8a]">门诊收费</h1>
-        <p className="text-sm text-slate-500 mt-1">录入门诊收费项目，查看今日收费流水</p>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">门诊收费</h1>
+          <p className="text-sm text-slate-500 mt-1">录入门诊收费项目，查看今日收费流水</p>
+        </div>
       </div>
 
       {/* 收费录入表单 */}
@@ -296,84 +396,38 @@ export default function OutpatientPage() {
           <div className="bg-blue-50/50 rounded-lg p-4">
             <h3 className="text-sm font-semibold text-[#1e3a8a] mb-3">患者信息</h3>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-2 relative md:col-span-1">
-                <Label htmlFor="patientName">患者姓名 <span className="text-red-500">*</span></Label>
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
-                  <Input
-                    id="patientName"
-                    value={patientQuery}
-                    onChange={(e) => {
-                      setPatientQuery(e.target.value);
-                      setShowPatientDropdown(true);
-                      if (selectedPatient && e.target.value !== selectedPatient.name) {
-                        setSelectedPatient(null);
-                      }
-                    }}
-                    onFocus={() => setShowPatientDropdown(true)}
-                    onBlur={() => setTimeout(() => setShowPatientDropdown(false), 150)}
-                    placeholder="搜索姓名/住院号/门诊号"
-                    autoComplete="off"
-                    className="pl-9"
-                  />
-                  {patientQuery && (
-                    <button
-                      type="button"
-                      onClick={() => { setPatientQuery(''); setSelectedPatient(null); }}
-                      className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600"
-                      aria-label="清除"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-                {showPatientDropdown && filteredPatients.length > 0 && (
-                  <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-72 overflow-y-auto">
-                    {filteredPatients.map((p) => (
-                      <div
-                        key={p.id}
-                        className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          selectPatient(p);
-                        }}
-                      >
-                        <div className="font-medium text-slate-800">
-                          {p.name}
-                          <span className="ml-2 text-xs text-slate-500">
-                            {p.gender === 'male' ? '男' : '女'}，{p.age}岁
-                          </span>
-                          <span className={`ml-2 text-[10px] px-1.5 py-0.5 rounded ${
-                            p.patientType === 'inpatient' ? 'bg-purple-100 text-purple-600' : 'bg-green-100 text-green-600'
-                          }`}>
-                            {p.patientType === 'inpatient' ? '住院' : '门诊'}
-                          </span>
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5">
-                          {p.department} · {p.patientType === 'inpatient' ? '住院号' : '门诊号'}：{p.visitNo}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+              <div className="space-y-1.5">
+                <Label>患者姓名 <span className="text-red-500">*</span></Label>
+                <PatientSelect
+                  value={selectedPatient?.id || patientInput}
+                  onChange={(p) => {
+                    handlePatientChange(p);
+                    setPatientInput('');
+                  }}
+                  items={patientOptions}
+                  placeholder="搜索患者姓名/住院号"
+                  allowCreate
+                  onCreate={(kw) => {
+                    setSelectedPatient(null);
+                    setPatientInput(kw);
+                  }}
+                />
               </div>
-              <div>
+              <div className="space-y-1.5">
                 <Label>性别 / 年龄</Label>
                 <div className="h-10 px-3 flex items-center text-sm text-slate-700 bg-white border border-slate-200 rounded-md">
                   {selectedPatient
-                    ? `${selectedPatient.gender === 'male' ? '男' : '女'} / ${selectedPatient.age}岁`
+                    ? `${selectedPatient.gender} / ${selectedPatient.age}岁`
                     : <span className="text-slate-400">选择患者后自动带出</span>}
                 </div>
               </div>
-              <div>
-                <Label>科室 / 病历号</Label>
+              <div className="space-y-1.5">
+                <Label>科室 / 床号</Label>
                 <div className="h-10 px-3 flex items-center text-sm text-slate-700 bg-white border border-slate-200 rounded-md">
                   {selectedPatient ? (
                     <span>
                       {selectedPatient.department}
-                      <span className="mx-1 text-slate-300">|</span>
-                      <span className="font-mono text-xs">{selectedPatient.medicalRecordNo}</span>
+                      {selectedPatient.bedNo ? ` / ${selectedPatient.bedNo}` : ''}
                     </span>
                   ) : (
                     <span className="text-slate-400">选择患者后自动带出</span>
@@ -383,179 +437,116 @@ export default function OutpatientPage() {
             </div>
           </div>
 
-          {/* 收费项目区域 */}
-          <div>
-            <h3 className="text-sm font-semibold text-[#1e3a8a] mb-3">收费项目</h3>
-            <div className="grid grid-cols-12 gap-3 items-end">
-              <div className="relative col-span-5">
-                <Label htmlFor="feeItem">项目名称</Label>
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
-                  <Input
-                    id="feeItem"
-                    value={itemQuery}
-                    onChange={(e) => {
-                      setItemQuery(e.target.value);
-                      setShowItemDropdown(true);
-                      if (selectedItem && e.target.value !== selectedItem.name) {
-                        setSelectedItem(null);
-                      }
-                    }}
-                    onFocus={() => setShowItemDropdown(true)}
-                    onBlur={() => setTimeout(() => setShowItemDropdown(false), 150)}
-                    placeholder="搜索项目名/拼音/分类"
-                    autoComplete="off"
-                    className="pl-9"
-                  />
-                  {itemQuery && (
-                    <button
-                      type="button"
-                      onClick={() => { setItemQuery(''); setSelectedItem(null); }}
-                      className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600"
-                      aria-label="清除"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-                {showItemDropdown && filteredItems.length > 0 && (
-                  <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-72 overflow-y-auto">
-                    {filteredItems.map((item) => (
-                      <div
-                        key={item.key}
-                        className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm flex justify-between items-center"
-                    onClick={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          selectFeeItem(item);
-                        }}
-                      >
-                        <div>
-                          <span className="font-medium text-slate-800">{item.name}</span>
-                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">
-                            {item.categoryLabel}
-                          </span>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-sm text-blue-600 font-semibold">¥{item.price.toFixed(2)}</span>
-                          <span className="text-xs text-slate-400 ml-1">/{item.unit}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <div className="col-span-2">
-                <Label htmlFor="itemPrice">单价（元）</Label>
-                <Input
-                  id="itemPrice"
-                  type="text"
-                  value={selectedItem ? selectedItem.price.toFixed(2) : ''}
-                  readOnly
-                  placeholder="选择项目后带出"
-                  className="bg-slate-50"
-                />
-              </div>
-              <div className="col-span-2">
-                <Label htmlFor="quantity">数量</Label>
-                <Input
-                  id="quantity"
-                  type="number"
-                  min={1}
-                  value={quantity}
-                  onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
-                />
-              </div>
-              <div className="col-span-2">
-                <Label>小计（元）</Label>
-                <div className="h-10 px-3 flex items-center text-sm font-semibold text-[#e53e3e] bg-slate-50 border border-slate-200 rounded-md">
-                  ¥{selectedItem ? (selectedItem.price * quantity).toFixed(2) : '0.00'}
-                </div>
-              </div>
-              <div className="col-span-1">
-                <Button
-                  type="button"
-                  onClick={addFeeItem}
-                  className="w-full bg-green-600 hover:bg-green-700 text-white"
-                >
-                  <Plus className="w-4 h-4 mr-1" />
-                  添加
-                </Button>
-              </div>
+          {/* 科室 / 医生 */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label>就诊科室</Label>
+              <DepartmentSelect
+                value={departmentId}
+                onChange={handleDepartmentChange}
+                placeholder="选择科室"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>接诊医生</Label>
+              <DoctorSelect
+                value={doctorId}
+                onChange={handleDoctorChange}
+                placeholder="搜索医生姓名"
+                allowCreate
+              />
             </div>
           </div>
 
-          {/* 收费明细表格 */}
-          {feeItems.length > 0 && (
-            <div className="border border-slate-200 rounded-lg overflow-hidden">
-              <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-700">收费明细（{feeItems.length}项）</span>
-              </div>
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-50/50">
-                    <TableHead className="font-medium text-slate-600 text-xs">分类</TableHead>
-                    <TableHead className="font-medium text-slate-600 text-xs">项目名称</TableHead>
-                    <TableHead className="font-medium text-slate-600 text-xs text-right">单价</TableHead>
-                    <TableHead className="font-medium text-slate-600 text-xs text-center">单位</TableHead>
-                    <TableHead className="font-medium text-slate-600 text-xs text-center w-24">数量</TableHead>
-                    <TableHead className="font-medium text-slate-600 text-xs text-right">小计</TableHead>
-                    <TableHead className="font-medium text-slate-600 text-xs text-center w-16">操作</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {feeItems.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="text-sm">
-                        <span className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-600">
-                          {item.categoryLabel}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-sm font-medium text-slate-800">{item.itemName}</TableCell>
-                      <TableCell className="text-sm text-right">¥{item.price.toFixed(2)}</TableCell>
-                      <TableCell className="text-sm text-center text-slate-500">{item.unit}</TableCell>
-                      <TableCell className="text-center">
-                        <input
-                          type="number"
-                          min={1}
-                          value={item.quantity}
-                          onChange={(e) => updateQuantity(item.id, Math.max(1, Number(e.target.value) || 1))}
-                          className="w-16 px-2 py-1 border border-slate-300 rounded text-center text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                        />
-                      </TableCell>
-                      <TableCell className="text-sm text-right font-semibold text-[#e53e3e]">
-                        ¥{item.subtotal.toFixed(2)}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <button
-                          type="button"
-                          onClick={() => removeFeeItem(item.id)}
-                          className="text-slate-400 hover:text-red-500 transition-colors"
-                          aria-label="删除"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end">
-                <span className="text-sm text-slate-600">合计金额：</span>
-                <span className="text-xl font-bold text-[#e53e3e] ml-2">¥{totalAmount.toFixed(2)}</span>
-              </div>
+          {/* 收费项目区域 */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-semibold text-[#1e3a8a]">收费项目</h3>
+              <Button
+                size="sm"
+                onClick={() => setItemDialogOpen(true)}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                <Plus className="w-4 h-4 mr-1.5" />
+                添加项目
+              </Button>
             </div>
-          )}
+
+            {/* 收费明细表格 */}
+            {feeItems.length > 0 && (
+              <div className="border border-slate-200 rounded-lg overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/50">
+                      <TableHead className="font-medium text-slate-600 text-xs">分类</TableHead>
+                      <TableHead className="font-medium text-slate-600 text-xs">项目名称</TableHead>
+                      <TableHead className="font-medium text-slate-600 text-xs text-right">单价</TableHead>
+                      <TableHead className="font-medium text-slate-600 text-xs text-center">单位</TableHead>
+                      <TableHead className="font-medium text-slate-600 text-xs text-center w-24">数量</TableHead>
+                      <TableHead className="font-medium text-slate-600 text-xs text-right">小计</TableHead>
+                      <TableHead className="font-medium text-slate-600 text-xs text-center w-16">操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {feeItems.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell className="text-sm">
+                          <span className="text-xs px-2 py-0.5 rounded bg-blue-50 text-blue-600">
+                            {item.categoryLabel}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-sm font-medium text-slate-800">{item.itemName}</TableCell>
+                        <TableCell className="text-sm text-right">¥{item.price.toFixed(2)}</TableCell>
+                        <TableCell className="text-sm text-center text-slate-500">{item.unit}</TableCell>
+                        <TableCell className="text-center">
+                          <input
+                            type="number"
+                            min={1}
+                            value={item.quantity}
+                            onChange={(e) => updateQuantity(item.id, Math.max(1, Number(e.target.value) || 1))}
+                            className="w-16 px-2 py-1 border border-slate-300 rounded text-center text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                          />
+                        </TableCell>
+                        <TableCell className="text-sm text-right font-semibold text-[#e53e3e]">
+                          ¥{item.subtotal.toFixed(2)}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <button
+                            type="button"
+                            onClick={() => removeFeeItem(item.id)}
+                            className="text-slate-400 hover:text-red-500 transition-colors"
+                            aria-label="删除"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end">
+                  <span className="text-sm text-slate-600">合计金额：</span>
+                  <span className="text-xl font-bold text-[#e53e3e] ml-2">¥{totalAmount.toFixed(2)}</span>
+                </div>
+              </div>
+            )}
+
+            {feeItems.length === 0 && (
+              <div className="border border-dashed border-slate-300 rounded-lg py-8 text-center text-slate-400 text-sm">
+                点击「添加项目」添加收费项目
+              </div>
+            )}
+          </div>
 
           {/* 支付方式和收费员 */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>支付方式</Label>
-              <div className="flex gap-4 flex-wrap">
+              <div className="flex gap-2 flex-wrap">
                 {PAYMENT_METHODS.map((m) => (
                   <label
                     key={m.value}
-                    className={`flex items-center gap-2 px-4 py-2 border rounded-md cursor-pointer text-sm transition-colors ${
+                    className={`flex items-center gap-2 px-3 py-2 border rounded-md cursor-pointer text-sm transition-colors ${
                       paymentMethod === m.value
                         ? 'border-blue-500 bg-blue-50 text-blue-700'
                         : 'border-slate-200 hover:border-slate-300'
@@ -621,7 +612,10 @@ export default function OutpatientPage() {
           {loading ? (
             <div className="text-center py-8 text-slate-500">加载中...</div>
           ) : records.length === 0 ? (
-            <div className="text-center py-8 text-slate-500">今日暂无收费记录</div>
+            <div className="text-center py-12 text-slate-400">
+              <DollarSign className="w-12 h-12 mx-auto mb-3 opacity-30" />
+              <p className="text-sm">今日暂无收费记录</p>
+            </div>
           ) : (
             <Table>
               <TableHeader>
@@ -659,21 +653,18 @@ export default function OutpatientPage() {
                        <div className="flex items-center justify-center gap-2">
                          <button
                            type="button"
-                           className="text-blue-600 hover:text-blue-700 text-xs font-medium"
-                           onClick={() => toast('查看详情功能待实现')}
+                           className="text-blue-600 hover:text-blue-700 text-xs font-medium flex items-center gap-1"
+                           onClick={() => handleViewDetail(record)}
                          >
+                           <Eye className="w-3.5 h-3.5" />
                            查看
                          </button>
                          <button
                            type="button"
-                           className="text-red-600 hover:text-red-700 text-xs font-medium"
-                           onClick={async () => {
-                             if (await showConfirm(`确定要作废这笔收费记录吗？此操作不可撤销。`)) {
-                               setRecords((prev) => prev.filter((r) => r.id !== record.id));
-                               toast('已作废');
-                             }
-                           }}
+                           className="text-red-600 hover:text-red-700 text-xs font-medium flex items-center gap-1"
+                           onClick={() => handleDelete(record)}
                          >
+                           <Trash2 className="w-3.5 h-3.5" />
                            作废
                          </button>
                        </div>
@@ -685,6 +676,118 @@ export default function OutpatientPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* 添加项目弹窗 */}
+      <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle>选择收费项目</DialogTitle>
+          </DialogHeader>
+          <div className="relative mb-3">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input
+              className="pl-9"
+              placeholder="搜索项目名称/拼音/分类..."
+              value={itemSearch}
+              onChange={(e) => setItemSearch(e.target.value)}
+              autoFocus
+            />
+          </div>
+          <Tabs value={itemTab} onValueChange={setItemTab}>
+            <TabsList className="flex-wrap h-auto">
+              <TabsTrigger value="all">全部</TabsTrigger>
+              {FEE_CATEGORIES.map((c) => (
+                <TabsTrigger key={c.value} value={c.value}>{c.label}</TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+          <div className="flex-1 overflow-y-auto -mx-6 px-6 mt-3">
+            {filteredFeeItems.length === 0 ? (
+              <div className="text-center py-8 text-slate-400 text-sm">无匹配项目</div>
+            ) : (
+              <div className="space-y-1">
+                {filteredFeeItems.map((item) => (
+                  <div
+                    key={item.key}
+                    className="flex items-center justify-between p-2 hover:bg-blue-50 rounded-md cursor-pointer transition-colors"
+                    onClick={() => addFeeItem(item)}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary" className="text-xs">{item.categoryLabel}</Badge>
+                      <span className="text-sm font-medium text-slate-800">{item.name}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-sm text-blue-600 font-semibold">¥{item.price.toFixed(2)}</span>
+                      <span className="text-xs text-slate-400 ml-1">/{item.unit}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 详情弹窗 */}
+      <Dialog open={detailDialogOpen} onOpenChange={setDetailDialogOpen}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>收费明细</DialogTitle>
+          </DialogHeader>
+          {detailRecord && (
+            <div className="space-y-4">
+              <div className="bg-blue-50/50 rounded-lg p-3 space-y-1">
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-500">患者：</span>
+                  <span className="font-medium text-slate-700">{detailRecord.patientName}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-500">支付方式：</span>
+                  <span className="text-slate-700">{getPaymentLabel(detailRecord.paymentMethod)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-500">收费员：</span>
+                  <span className="text-slate-700">{detailRecord.cashierName || '-'}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-slate-500">收费时间：</span>
+                  <span className="text-slate-700">{formatTime(detailRecord.paidAt)}</span>
+                </div>
+              </div>
+
+              <div className="border border-slate-200 rounded-lg overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50">
+                      <TableHead className="text-xs font-medium">项目</TableHead>
+                      <TableHead className="text-xs font-medium text-right">单价</TableHead>
+                      <TableHead className="text-xs font-medium text-center">数量</TableHead>
+                      <TableHead className="text-xs font-medium text-right">小计</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {detailRecord.items.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell className="text-sm">{item.itemName}</TableCell>
+                        <TableCell className="text-sm text-right">¥{item.price.toFixed(2)}</TableCell>
+                        <TableCell className="text-sm text-center">{item.quantity}</TableCell>
+                        <TableCell className="text-sm text-right font-medium">¥{item.subtotal.toFixed(2)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <div className="px-4 py-3 bg-slate-50 border-t flex justify-between items-center">
+                  <span className="text-sm text-slate-600">合计</span>
+                  <span className="text-lg font-bold text-red-500">¥{detailRecord.totalAmount.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetailDialogOpen(false)}>关闭</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useState, useEffect } from 'react';
-import { NavLink, useLocation, Outlet } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   LayoutDashboard,
@@ -54,6 +54,7 @@ import {
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { getCampuses } from '@client/src/api/his';
+import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 
 const DUTY_DOCTOR_KEY = 'his_duty_doctor';
 const CAMPUS_KEY = 'his_current_campus';
@@ -87,6 +88,7 @@ const menuItems: MenuItem[] = [
     label: '平台安全',
     icon: <Shield size={18} />,
     children: [
+      { key: 'platform-users', label: '账号管理', path: '/his/platform/users' },
       { key: 'platform-audit', label: '操作审计日志', path: '/his/platform/audit-log' },
       { key: 'platform-dict', label: '系统字典参数', path: '/his/platform/system-dict' },
       { key: 'platform-announcement', label: '公告站内信', path: '/his/platform/announcement' },
@@ -212,6 +214,8 @@ interface CampusInfo {
 }
 
 export default function HisLayout() {
+  const navigate = useNavigate();
+  const { user, logout } = useHisAuth();
   const location = useLocation();
   const { doctors, addDoctor, defaultDoctor } = useDoctors();
 
@@ -470,6 +474,24 @@ export default function HisLayout() {
               aria-label="设置医生信息"
             >
               <Settings size={14} />
+            </Button>
+            <div className="w-px h-5 bg-slate-200" />
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
+                <UserRound size={12} className="text-blue-600" />
+              </div>
+              <span className="text-sm font-medium text-slate-700">{user?.realName || user?.username || '用户'}</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-slate-500 hover:text-red-600 hover:bg-red-50"
+              onClick={() => {
+                logout();
+                navigate('/his/login', { replace: true });
+              }}
+            >
+              退出登录
             </Button>
           </div>
         </header>

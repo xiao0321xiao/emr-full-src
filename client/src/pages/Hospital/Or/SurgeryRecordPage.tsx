@@ -21,14 +21,23 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_RECORDS = [
-  { id: 'SR202401001', patient: '张大爷', gender: '男', age: 72, dept: '心内科', surgery: '冠脉搭桥术', surgeon: '王主任', anesthetist: '麻医生', room: '1号手术间', date: '2024-01-15', duration: '3.5h', status: 'completed', level: '三级' },
-  { id: 'SR202401002', patient: '李阿姨', gender: '女', age: 65, dept: '普外科', surgery: '胆囊切除术', surgeon: '李主任', anesthetist: '麻医生', room: '3号手术间', date: '2024-01-15', duration: '1.5h', status: 'completed', level: '二级' },
-  { id: 'SR202401003', patient: '王大爷', gender: '男', age: 78, dept: '心外科', surgery: '主动脉瓣置换术', surgeon: '刘主任', anesthetist: '醉主任', room: '2号手术间', date: '2024-01-16', duration: '5.0h', status: 'ongoing', level: '四级' },
-  { id: 'SR202401004', patient: '赵阿姨', gender: '女', age: 58, dept: '骨科', surgery: '人工髋关节置换术', surgeon: '陈主任', anesthetist: '麻医生', room: '4号手术间', date: '2024-01-16', duration: '2.5h', status: 'draft', level: '三级' },
-  { id: 'SR202401005', patient: '孙大爷', gender: '男', age: 70, dept: '泌尿外科', surgery: '前列腺电切术', surgeon: '钱主任', anesthetist: '麻医生', room: '5号手术间', date: '2024-01-14', duration: '1.0h', status: 'completed', level: '二级' },
-  { id: 'SR202401006', patient: '周阿姨', gender: '女', age: 55, dept: '妇产科', surgery: '子宫切除术', surgeon: '孙主任', anesthetist: '醉主任', room: '3号手术间', date: '2024-01-17', duration: '2.0h', status: 'scheduled', level: '三级' },
-];
+interface SurgeryRecord {
+  id: string;
+  patient: string;
+  gender: string;
+  age: number;
+  dept: string;
+  surgery: string;
+  surgeon: string;
+  anesthetist: string;
+  room: string;
+  date: string;
+  duration: string;
+  status: string;
+  level: string;
+}
+
+const MOCK_RECORDS: SurgeryRecord[] = [];
 
 export default function SurgeryRecordPage() {
   const [search, setSearch] = useState('');

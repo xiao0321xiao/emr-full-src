@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
 import * as api from '@client/src/api';
 import type { HisInpatient, HisVitalSign } from '@shared/api.interface';
+import { NurseSelect } from '@client/src/components/selectors';
+import type { NurseItem } from '@client/src/components/selectors';
 
 function formatDateTimeLocal(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -22,10 +25,13 @@ export default function VitalPage() {
   const [respiration, setRespiration] = useState('');
   const [systolic, setSystolic] = useState('');
   const [diastolic, setDiastolic] = useState('');
+  const [oxygenSaturation, setOxygenSaturation] = useState('');
+  const [intake, setIntake] = useState('');
+  const [output, setOutput] = useState('');
   const [height, setHeight] = useState('');
   const [weight, setWeight] = useState('');
   const [painScore, setPainScore] = useState('');
-  const [nurseName, setNurseName] = useState('值班护士');
+  const [selectedNurse, setSelectedNurse] = useState<NurseItem | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -82,10 +88,13 @@ export default function VitalPage() {
     setRespiration('');
     setSystolic('');
     setDiastolic('');
+    setOxygenSaturation('');
+    setIntake('');
+    setOutput('');
     setHeight('');
     setWeight('');
     setPainScore('');
-    setNurseName('值班护士');
+    setSelectedNurse(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -106,8 +115,16 @@ export default function VitalPage() {
         height: height ? Number(height) : undefined,
         weight: weight ? Number(weight) : undefined,
         painScore: painScore ? Number(painScore) : undefined,
-        nurseName: nurseName || undefined,
+        nurseName: selectedNurse?.name || undefined,
       };
+      // 将血氧、入量、出量存入 remark 作为结构化补充
+      const extraFields: string[] = [];
+      if (oxygenSaturation) extraFields.push(`血氧饱和度：${oxygenSaturation}%`);
+      if (intake) extraFields.push(`入量：${intake}ml`);
+      if (output) extraFields.push(`出量：${output}ml`);
+      if (extraFields.length > 0) {
+        (data as Record<string, unknown>).remark = extraFields.join('；');
+      }
       await api.his.createVitalSign(data);
       resetForm();
       // refresh
@@ -119,8 +136,10 @@ export default function VitalPage() {
         return tb.localeCompare(ta);
       });
       setVitalSigns(sorted);
+      toast.success('生命体征录入成功');
     } catch (error) {
       logger.error('录入三测单失败', error);
+      toast.error('录入失败，请重试');
     } finally {
       setSubmitting(false);
     }
@@ -187,11 +206,13 @@ export default function VitalPage() {
                       <th className="px-3 py-2 text-left font-medium">呼吸</th>
                       <th className="px-3 py-2 text-left font-medium">收缩压</th>
                       <th className="px-3 py-2 text-left font-medium">舒张压</th>
-                      <th className="px-3 py-2 text-left font-medium">身高(cm)</th>
-                      <th className="px-3 py-2 text-left font-medium">体重(kg)</th>
-                      <th className="px-3 py-2 text-left font-medium">疼痛评分</th>
-                      <th className="px-3 py-2 text-left font-medium">录入护士</th>
-                    </tr>
+                       <th className="px-3 py-2 text-left font-medium">血氧(%)</th>
+                       <th className="px-3 py-2 text-left font-medium">入量(ml)</th>
+                       <th className="px-3 py-2 text-left font-medium">出量(ml)</th>
+                       <th className="px-3 py-2 text-left font-medium">体重(kg)</th>
+                       <th className="px-3 py-2 text-left font-medium">疼痛评分</th>
+                       <th className="px-3 py-2 text-left font-medium">录入护士</th>
+                     </tr>
                   </thead>
                   <tbody>
                     {loading && (
@@ -203,46 +224,61 @@ export default function VitalPage() {
                     )}
                     {!loading && vitalSigns.length === 0 && (
                       <tr>
-                        <td colSpan={10} className="px-3 py-6 text-center text-slate-400">
-                          暂无记录
-                        </td>
-                      </tr>
+                         <td colSpan={12} className="px-3 py-6 text-center text-slate-400">
+                           暂无记录
+                         </td>
+                       </tr>
                     )}
-                    {!loading &&
-                      vitalSigns.map((vs, idx) => (
-                        <tr
-                          key={vs.id}
-                          className={`border-t border-slate-100 hover:bg-blue-50/50 ${
-                            idx % 2 === 1 ? 'bg-slate-50/30' : ''
-                          }`}
-                        >
-                          <td className="px-3 py-2 text-slate-700">
-                            {vs.recordDate} {vs.recordTime}
-                          </td>
-                          <td className="px-3 py-2 text-slate-700">
-                            {vs.temperature ?? '-'}
-                          </td>
-                          <td className="px-3 py-2 text-slate-700">{vs.pulse ?? '-'}</td>
-                          <td className="px-3 py-2 text-slate-700">
-                            {vs.respiration ?? '-'}
-                          </td>
-                          <td className="px-3 py-2 text-slate-700">
-                            {vs.bloodPressureSystolic ?? '-'}
-                          </td>
-                          <td className="px-3 py-2 text-slate-700">
-                            {vs.bloodPressureDiastolic ?? '-'}
-                          </td>
-                          <td className="px-3 py-2 text-slate-700">{vs.height ?? '-'}</td>
-                          <td className="px-3 py-2 text-slate-700">{vs.weight ?? '-'}</td>
-                          <td className="px-3 py-2 text-slate-700">
-                            {vs.painScore ?? '-'}
-                          </td>
-                          <td className="px-3 py-2 text-slate-700">
-                            {vs.nurseName ?? '-'}
-                          </td>
-                        </tr>
-                      ))}
-                  </tbody>
+                      {!loading &&
+                        vitalSigns.map((vs, idx) => {
+                          // 解析 remark 中的血氧/入量/出量
+                          const remarkStr = vs.remark || '';
+                          const o2Match = remarkStr.match(/血氧饱和度：([\d.]+)%/);
+                          const intakeMatch = remarkStr.match(/入量：([\d.]+)ml/);
+                          const outputMatch = remarkStr.match(/出量：([\d.]+)ml/);
+                          return (
+                            <tr
+                              key={vs.id}
+                              className={`border-t border-slate-100 hover:bg-blue-50/50 ${
+                                idx % 2 === 1 ? 'bg-slate-50/30' : ''
+                              }`}
+                            >
+                              <td className="px-3 py-2 text-slate-700">
+                                {vs.recordDate} {vs.recordTime}
+                              </td>
+                              <td className="px-3 py-2 text-slate-700">
+                                {vs.temperature ?? '-'}
+                              </td>
+                              <td className="px-3 py-2 text-slate-700">{vs.pulse ?? '-'}</td>
+                              <td className="px-3 py-2 text-slate-700">
+                                {vs.respiration ?? '-'}
+                              </td>
+                              <td className="px-3 py-2 text-slate-700">
+                                {vs.bloodPressureSystolic ?? '-'}
+                              </td>
+                              <td className="px-3 py-2 text-slate-700">
+                                {vs.bloodPressureDiastolic ?? '-'}
+                              </td>
+                              <td className="px-3 py-2 text-slate-700">
+                                {o2Match ? o2Match[1] : '-'}
+                              </td>
+                              <td className="px-3 py-2 text-slate-700">
+                                {intakeMatch ? intakeMatch[1] : '-'}
+                              </td>
+                              <td className="px-3 py-2 text-slate-700">
+                                {outputMatch ? outputMatch[1] : '-'}
+                              </td>
+                              <td className="px-3 py-2 text-slate-700">{vs.weight ?? '-'}</td>
+                              <td className="px-3 py-2 text-slate-700">
+                                {vs.painScore ?? '-'}
+                              </td>
+                              <td className="px-3 py-2 text-slate-700">
+                                {vs.nurseName ?? '-'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
                 </table>
               </div>
             </div>
@@ -261,15 +297,27 @@ export default function VitalPage() {
                     required
                   />
                 </div>
-                <div>
-                  <label className="block text-sm text-slate-600 mb-1">录入护士</label>
-                  <input
-                    type="text"
-                    value={nurseName}
-                    onChange={(e) => setNurseName(e.target.value)}
-                    className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
-                  />
-                </div>
+                 <div>
+                   <label className="block text-sm text-slate-600 mb-1">录入护士</label>
+                   <NurseSelect
+                     value={selectedNurse?.id || ''}
+                     onChange={setSelectedNurse}
+                     placeholder="选择录入护士"
+                     allowCreate
+                   />
+                 </div>
+                 <div>
+                   <label className="block text-sm text-slate-600 mb-1">血氧饱和度(%)</label>
+                   <input
+                     type="number"
+                     min="0"
+                     max="100"
+                     value={oxygenSaturation}
+                     onChange={(e) => setOxygenSaturation(e.target.value)}
+                     placeholder="98"
+                     className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
+                   />
+                 </div>
                 <div>
                   <label className="block text-sm text-slate-600 mb-1">体温(℃)</label>
                   <input
@@ -322,28 +370,38 @@ export default function VitalPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm text-slate-600 mb-1">疼痛评分(0-10)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="10"
-                    value={painScore}
-                    onChange={(e) => setPainScore(e.target.value)}
-                    placeholder="0"
-                    className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm text-slate-600 mb-1">身高(cm) - 可选</label>
-                  <input
-                    type="number"
-                    value={height}
-                    onChange={(e) => setHeight(e.target.value)}
-                    placeholder="170"
-                    className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
-                  />
-                </div>
-                <div>
+                   <label className="block text-sm text-slate-600 mb-1">疼痛评分(0-10)</label>
+                   <input
+                     type="number"
+                     min="0"
+                     max="10"
+                     value={painScore}
+                     onChange={(e) => setPainScore(e.target.value)}
+                     placeholder="0"
+                     className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
+                   />
+                 </div>
+                 <div>
+                   <label className="block text-sm text-slate-600 mb-1">入量(ml)</label>
+                   <input
+                     type="number"
+                     value={intake}
+                     onChange={(e) => setIntake(e.target.value)}
+                     placeholder="500"
+                     className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
+                   />
+                 </div>
+                 <div>
+                   <label className="block text-sm text-slate-600 mb-1">出量(ml)</label>
+                   <input
+                     type="number"
+                     value={output}
+                     onChange={(e) => setOutput(e.target.value)}
+                     placeholder="300"
+                     className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
+                   />
+                 </div>
+                 <div>
                   <label className="block text-sm text-slate-600 mb-1">体重(kg) - 可选</label>
                   <input
                     type="number"

@@ -21,23 +21,29 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_PATIENTS = [
-  { id: 'ICU001', name: '张大爷', gender: '男', age: 72, bed: 'ICU-01', diagnosis: '脓毒症休克', severity: '危重', vent: true, days: 5, doctor: '王主任', sofaScore: 12, status: 'critical' },
-  { id: 'ICU002', name: '李阿姨', gender: '女', age: 65, bed: 'ICU-02', diagnosis: '急性呼吸窘迫综合征', severity: '危重', vent: true, days: 3, doctor: '王主任', sofaScore: 10, status: 'critical' },
-  { id: 'ICU003', name: '王大爷', gender: '男', age: 78, bed: 'ICU-03', diagnosis: '心源性休克', severity: '危重', vent: true, days: 7, doctor: '李主任', sofaScore: 15, status: 'critical' },
-  { id: 'ICU004', name: '赵阿姨', gender: '女', age: 58, bed: 'ICU-04', diagnosis: '重症肺炎', severity: '重症', vent: false, days: 2, doctor: '李主任', sofaScore: 7, status: 'stable' },
-  { id: 'ICU005', name: '刘大爷', gender: '男', age: 68, bed: 'ICU-05', diagnosis: '多器官功能衰竭', severity: '危重', vent: true, days: 10, doctor: '王主任', sofaScore: 18, status: 'critical' },
-  { id: 'ICU006', name: '陈阿姨', gender: '女', age: 55, bed: 'ICU-06', diagnosis: '颅脑外伤术后', severity: '重症', vent: true, days: 4, doctor: '赵主任', sofaScore: 8, status: 'stable' },
-  { id: 'ICU007', name: '孙大爷', gender: '男', age: 70, bed: 'ICU-07', diagnosis: '急性胰腺炎', severity: '重症', vent: false, days: 1, doctor: '李主任', sofaScore: 6, status: 'stable' },
-  { id: 'ICU008', name: '周阿姨', gender: '女', age: 62, bed: 'ICU-08', diagnosis: '心跳骤停复苏后', severity: '危重', vent: true, days: 1, doctor: '王主任', sofaScore: 14, status: 'critical' },
-];
+interface IcuPatient {
+  id: string;
+  name: string;
+  gender: string;
+  age: number;
+  bed: string;
+  diagnosis: string;
+  severity: string;
+  vent: boolean;
+  days: number;
+  doctor: string;
+  sofaScore: number;
+  status: string;
+}
+
+const mockPatients: IcuPatient[] = [];
 
 export default function IcuPatientOverviewPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [ventFilter, setVentFilter] = useState('all');
 
-  const filtered = MOCK_PATIENTS.filter((p) => {
+  const filtered = mockPatients.filter((p) => {
     const matchKw = p.name.includes(search) || p.bed.includes(search) || p.diagnosis.includes(search);
     const matchStatus = statusFilter === 'all' || p.status === statusFilter;
     const matchVent = ventFilter === 'all' || (ventFilter === 'yes' ? p.vent : !p.vent);
@@ -59,15 +65,15 @@ export default function IcuPatientOverviewPage() {
     return 'text-emerald-600';
   };
 
-  const handleView = (p: typeof MOCK_PATIENTS[0]) => toast.info(`查看 ${p.name} 的详细信息`);
-  const handleEdit = (p: typeof MOCK_PATIENTS[0]) => toast.success(`编辑 ${p.name} 的监护信息`);
+  const handleView = (p: typeof mockPatients[0]) => toast.info(`查看 ${p.name} 的详细信息`);
+  const handleEdit = (p: typeof mockPatients[0]) => toast.success(`编辑 ${p.name} 的监护信息`);
   const handleExport = () => toast.success('ICU患者一览已导出');
 
   const stats = {
-    total: MOCK_PATIENTS.length,
-    critical: MOCK_PATIENTS.filter((p) => p.status === 'critical').length,
-    vent: MOCK_PATIENTS.filter((p) => p.vent).length,
-    avgDays: Math.round(MOCK_PATIENTS.reduce((s, p) => s + p.days, 0) / MOCK_PATIENTS.length),
+    total: mockPatients.length,
+    critical: mockPatients.filter((p) => p.status === 'critical').length,
+    vent: mockPatients.filter((p) => p.vent).length,
+    avgDays: Math.round(mockPatients.reduce((s, p) => s + p.days, 0) / mockPatients.length),
   };
 
   return (

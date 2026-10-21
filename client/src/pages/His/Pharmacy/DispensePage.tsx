@@ -6,8 +6,30 @@ import type {
   HisPharmacyDispense,
   HisDrugInventory,
   CreatePharmacyDispenseRequest,
+  HisOrder,
+  HisInpatient,
 } from '@shared/api.interface';
 import { toast } from 'sonner';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
+import { Search } from 'lucide-react';
+import type { Patient } from '@client/src/data/patients';
+import type { HisDepartment } from '@shared/api.interface';
+import type { Doctor } from '@client/src/data/doctors';
+
+const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
+const OUTPATIENT_STORAGE_KEY = 'his_outpatient_records';
 
 type DateRangeKey = 'today' | '7days' | '30days';
 
@@ -32,6 +54,7 @@ export default function DispensePage() {
   const [showForm, setShowForm] = useState<boolean>(false);
   const [drugInventory, setDrugInventory] = useState<HisDrugInventory[]>([]);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
 
   // 发药确认弹窗
   const [dispenseDialog, setDispenseDialog] = useState<{
@@ -42,34 +65,111 @@ export default function DispensePage() {
     pharmacistName: string;
   }>({ open: false, id: '', pharmacistName: '值班药师' });
 
+  // 药品选择弹窗
+  const [drugDialogOpen, setDrugDialogOpen] = useState(false);
+  const [drugSearch, setDrugSearch] = useState('');
+
   // 快速发药表单
   const [form, setForm] = useState<{
     patientName: string;
+    patientId: string;
     department: string;
+    departmentId: string;
     bedNo: string;
     dispenseType: 'outpatient' | 'inpatient';
     drugName: string;
+    drugId: string;
+    drugSpec: string;
+    drugManufacturer: string;
+    drugUnit: string;
+    drugPrice: number;
     quantity: number;
     orderingDoctor: string;
+    orderingDoctorId: string;
   }>({
     patientName: '',
+    patientId: '',
     department: '',
+    departmentId: '',
     bedNo: '',
     dispenseType: 'outpatient',
     drugName: '',
+    drugId: '',
+    drugSpec: '',
+    drugManufacturer: '',
+    drugUnit: '',
+    drugPrice: 0,
     quantity: 1,
     orderingDoctor: '',
+    orderingDoctorId: '',
   });
+
+  // 患者列表（住院+门诊）
+  const patientOptions = useMemo<Patient[]>(() => {
+    const inpatientPatients: Patient[] = inpatients.map((ip) => ({
+      id: ip.id,
+      name: ip.patientName,
+      gender: ip.gender || '男',
+      age: ip.age ? Number(ip.age) : 0,
+      department: ip.currentDeptName || ip.admittingDeptName || '',
+      bedNo: ip.bedNo || '',
+      hospitalNo: ip.inpatientNo || ip.id,
+      diagnosis: ip.diagnosis || '',
+    }));
+    return inpatientPatients;
+  }, [inpatients]);
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const [pending, all, drugs] = await Promise.all([
+      const [pending, all, drugs, inpatientsRes] = await Promise.all([
         hisApi.listDispenses('pending'),
         hisApi.listDispenses('dispensed'),
         hisApi.listDrugInventory(),
+        hisApi.listInpatients({ page: 1, pageSize: 100, status: 'active' }).catch(() => ({ items: [], total: 0 })),
       ]);
-      setPendingList(pending);
+
+      setInpatients(inpatientsRes.items || []);
+
+      // 从 localStorage 读取住院药品医嘱，合并到待发药列表
+      let inpatientOrders: HisOrder[] = [];
+      try {
+        const raw = localStorage.getItem(INPATIENT_ORDERS_STORAGE_KEY);
+        if (raw) {
+          inpatientOrders = JSON.parse(raw);
+        }
+      } catch (err) {
+        logger.error('读取住院医嘱localStorage失败', err);
+      }
+
+      // 将住院药品医嘱转换为发药记录格式
+      const inpatientDispenses: HisPharmacyDispense[] = inpatientOrders
+        .filter((o) => o.status === 'pending' || o.status === 'active')
+        .map((order) => ({
+          id: `inpatient_${order.id}`,
+          dispenseType: 'inpatient' as const,
+          inpatientId: order.inpatientId,
+          orderId: order.id,
+          drugName: order.content,
+          specLabel: order.dosage,
+          quantity: 1,
+          unit: order.route ? order.route : undefined,
+          status: 'pending' as const,
+          patientName: order.patientName,
+          bedNo: order.bedNo,
+          orderingDoctor: order.doctorName,
+          createdAt: order.startTime,
+        }));
+
+      // 合并：去重（以 orderId 为准）
+      const existingOrderIds = new Set(
+        pending.filter((p) => p.orderId).map((p) => p.orderId)
+      );
+      const newInpatientDispenses = inpatientDispenses.filter(
+        (d) => d.orderId && !existingOrderIds.has(d.orderId)
+      );
+
+      setPendingList([...pending, ...newInpatientDispenses]);
       setHistoryList(all);
       setDrugInventory(drugs);
     } catch (error) {
@@ -117,14 +217,82 @@ export default function DispensePage() {
   const handleConfirmDispense = async () => {
     if (!dispenseDialog.id) return;
     try {
-      await hisApi.dispenseDrug(dispenseDialog.id, dispenseDialog.pharmacistName || '值班药师');
-      setDispenseDialog({ open: false, id: '', pharmacistName: '值班药师' });
-      await loadData();
+      if (dispenseDialog.id.startsWith('inpatient_')) {
+        const orderId = dispenseDialog.id.replace('inpatient_', '');
+        try {
+          const raw = localStorage.getItem(INPATIENT_ORDERS_STORAGE_KEY);
+          if (raw) {
+            const orders: HisOrder[] = JSON.parse(raw);
+            const updated = orders.map((o) =>
+              o.id === orderId ? { ...o, status: 'executed' as const } : o
+            );
+            localStorage.setItem(INPATIENT_ORDERS_STORAGE_KEY, JSON.stringify(updated));
+          }
+        } catch (err) {
+          logger.error('更新住院医嘱状态失败', err);
+        }
+        setPendingList((prev) => prev.filter((p) => p.id !== dispenseDialog.id));
+        setDispenseDialog({ open: false, id: '', pharmacistName: '值班药师' });
+        toast('发药成功');
+      } else {
+        await hisApi.dispenseDrug(dispenseDialog.id, dispenseDialog.pharmacistName || '值班药师');
+        setDispenseDialog({ open: false, id: '', pharmacistName: '值班药师' });
+        await loadData();
+      }
     } catch (error) {
       logger.error('发药失败', error);
       toast('发药失败，请重试');
     }
   };
+
+  const handlePatientChange = (patient: Patient) => {
+    setForm((prev) => ({
+      ...prev,
+      patientName: patient.name,
+      patientId: patient.id,
+      department: patient.department || prev.department,
+      bedNo: patient.bedNo || prev.bedNo,
+    }));
+  };
+
+  const handleDepartmentChange = (dept: HisDepartment) => {
+    setForm((prev) => ({
+      ...prev,
+      department: dept.name,
+      departmentId: dept.id,
+    }));
+  };
+
+  const handleDoctorChange = (doctor: Doctor) => {
+    setForm((prev) => ({
+      ...prev,
+      orderingDoctor: doctor.name,
+      orderingDoctorId: doctor.id,
+    }));
+  };
+
+  const handleSelectDrug = (drug: HisDrugInventory) => {
+    setForm((prev) => ({
+      ...prev,
+      drugName: drug.drugName,
+      drugId: drug.id,
+      drugSpec: drug.specLabel || '',
+      drugManufacturer: drug.manufacturer || '',
+      drugUnit: drug.unit,
+      drugPrice: drug.unitPrice,
+    }));
+    setDrugDialogOpen(false);
+  };
+
+  const filteredDrugs = useMemo(() => {
+    if (!drugSearch.trim()) return drugInventory.slice(0, 30);
+    const kw = drugSearch.toLowerCase().trim();
+    return drugInventory.filter((d) =>
+      d.drugName.toLowerCase().includes(kw) ||
+      (d.specLabel && d.specLabel.toLowerCase().includes(kw)) ||
+      (d.manufacturer && d.manufacturer.toLowerCase().includes(kw))
+    ).slice(0, 50);
+  }, [drugInventory, drugSearch]);
 
   const handleCreateDispense = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -137,7 +305,9 @@ export default function DispensePage() {
       const data: CreatePharmacyDispenseRequest = {
         dispenseType: form.dispenseType,
         drugName: form.drugName,
+        specLabel: form.drugSpec || undefined,
         quantity: form.quantity,
+        unit: form.drugUnit || undefined,
         patientName: form.patientName.trim(),
         department: form.department.trim() || undefined,
         bedNo: form.bedNo.trim() || undefined,
@@ -147,14 +317,23 @@ export default function DispensePage() {
       setShowForm(false);
       setForm({
         patientName: '',
+        patientId: '',
         department: '',
+        departmentId: '',
         bedNo: '',
         dispenseType: 'outpatient',
         drugName: '',
+        drugId: '',
+        drugSpec: '',
+        drugManufacturer: '',
+        drugUnit: '',
+        drugPrice: 0,
         quantity: 1,
         orderingDoctor: '',
+        orderingDoctorId: '',
       });
       await loadData();
+      toast('发药单创建成功');
     } catch (error) {
       logger.error('创建发药单失败', error);
       toast('创建发药单失败，请重试');
@@ -203,93 +382,75 @@ export default function DispensePage() {
             onSubmit={handleCreateDispense}
             className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
           >
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                患者姓名 <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={form.patientName}
-                onChange={(e) =>
-                  setForm({ ...form, patientName: e.target.value })
-                }
-                placeholder="请输入患者姓名"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                required
+            <div className="space-y-1.5">
+              <Label>患者姓名 <span className="text-red-500">*</span></Label>
+              <PatientSelect
+                value={form.patientId}
+                onChange={handlePatientChange}
+                items={patientOptions}
+                placeholder="搜索患者姓名/住院号"
+                allowCreate
+                onCreate={(kw) => {
+                  setForm((prev) => ({ ...prev, patientName: kw, patientId: '' }));
+                }}
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                科室
-              </label>
-              <input
-                type="text"
-                value={form.department}
-                onChange={(e) =>
-                  setForm({ ...form, department: e.target.value })
-                }
-                placeholder="请输入科室"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            <div className="space-y-1.5">
+              <Label>科室</Label>
+              <DepartmentSelect
+                value={form.departmentId}
+                onChange={handleDepartmentChange}
+                placeholder="选择科室"
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                床号
-              </label>
-              <input
-                type="text"
+            <div className="space-y-1.5">
+              <Label>床号</Label>
+              <Input
                 value={form.bedNo}
                 onChange={(e) => setForm({ ...form, bedNo: e.target.value })}
                 placeholder="住院请填写床号"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                发药类型 <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={form.dispenseType}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    dispenseType: e.target.value as 'outpatient' | 'inpatient',
-                  })
-                }
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-              >
-                <option value="outpatient">门诊</option>
-                <option value="inpatient">住院</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                药品名称 <span className="text-red-500">*</span>
-              </label>
-              <select
-                value={form.drugName}
-                onChange={(e) =>
-                  setForm({ ...form, drugName: e.target.value })
-                }
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                required
-              >
-                <option value="">请选择药品</option>
-                {drugInventory.map((drug: HisDrugInventory) => (
-                  <option key={drug.id} value={drug.drugName}>
-                    {drug.drugName}
-                    {drug.specLabel ? ` (${drug.specLabel})` : ''} - 库存:
-                    {drug.quantity}
-                    {drug.unit}
-                  </option>
+            <div className="space-y-1.5">
+              <Label>发药类型 <span className="text-red-500">*</span></Label>
+              <div className="flex gap-2">
+                {(['outpatient', 'inpatient'] as const).map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => setForm({ ...form, dispenseType: type })}
+                    className={`flex-1 py-2 px-3 rounded-md text-sm font-medium transition-colors border ${
+                      form.dispenseType === type
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-white text-slate-600 border-slate-300 hover:border-slate-400'
+                    }`}
+                  >
+                    {type === 'outpatient' ? '门诊' : '住院'}
+                  </button>
                 ))}
-              </select>
+              </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                数量 <span className="text-red-500">*</span>
-              </label>
-              <input
+            <div className="space-y-1.5">
+              <Label>药品名称 <span className="text-red-500">*</span></Label>
+              <button
+                type="button"
+                onClick={() => setDrugDialogOpen(true)}
+                className="w-full h-10 px-3 text-left border border-slate-300 rounded-md text-sm bg-white hover:border-blue-400 transition-colors flex items-center justify-between"
+              >
+                <span className={form.drugName ? 'text-slate-800' : 'text-slate-400'}>
+                  {form.drugName || '请选择药品'}
+                </span>
+                <span className="text-xs text-slate-400">点击选择</span>
+              </button>
+              {form.drugSpec && (
+                <div className="text-xs text-slate-500">
+                  {form.drugSpec} · {form.drugManufacturer} · ¥{form.drugPrice.toFixed(2)}/{form.drugUnit}
+                </div>
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <Label>数量 <span className="text-red-500">*</span></Label>
+              <Input
                 type="number"
                 min={1}
                 value={form.quantity}
@@ -299,22 +460,16 @@ export default function DispensePage() {
                     quantity: parseInt(e.target.value, 10) || 0,
                   })
                 }
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 required
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                处方医生
-              </label>
-              <input
-                type="text"
-                value={form.orderingDoctor}
-                onChange={(e) =>
-                  setForm({ ...form, orderingDoctor: e.target.value })
-                }
-                placeholder="请输入开方医生姓名"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            <div className="space-y-1.5">
+              <Label>处方医生</Label>
+              <DoctorSelect
+                value={form.orderingDoctorId}
+                onChange={handleDoctorChange}
+                placeholder="搜索医生姓名"
+                allowCreate
               />
             </div>
             <div className="md:col-span-2 lg:col-span-3 flex items-end gap-3">
@@ -544,80 +699,93 @@ export default function DispensePage() {
       </div>
 
       {/* 发药确认弹窗 */}
-      {dispenseDialog.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-md mx-4">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
-              <h3 className="text-lg font-semibold text-slate-800">确认发药</h3>
-              <button
-                onClick={() =>
-                  setDispenseDialog({
-                    open: false,
-                    id: '',
-                    pharmacistName: '值班药师',
-                  })
-                }
-                className="text-slate-400 hover:text-slate-600"
-                aria-label="关闭"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div className="px-5 py-4 space-y-4">
-              <div className="p-3 bg-blue-50 rounded-lg">
-                <div className="text-sm text-slate-600">
-                  患者：
-                  <span className="font-medium text-slate-800">
-                    {dispenseDialog.patientName || '未知'}
-                  </span>
-                </div>
-                <div className="text-sm text-slate-600 mt-1">
-                  药品：
-                  <span className="font-medium text-slate-800">
-                    {dispenseDialog.drugName || '-'}
-                  </span>
-                </div>
+      <Dialog open={dispenseDialog.open} onOpenChange={(o) => setDispenseDialog((prev) => ({ ...prev, open: o }))}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>确认发药</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="bg-blue-50 rounded-lg p-4 space-y-2">
+              <div className="text-sm">
+                <span className="text-slate-500">患者：</span>
+                <span className="font-medium text-slate-800">{dispenseDialog.patientName}</span>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
-                  药师姓名
-                </label>
-                <input
-                  type="text"
-                  value={dispenseDialog.pharmacistName}
-                  onChange={(e) =>
-                    setDispenseDialog({
-                      ...dispenseDialog,
-                      pharmacistName: e.target.value,
-                    })
-                  }
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
+              <div className="text-sm">
+                <span className="text-slate-500">药品：</span>
+                <span className="font-medium text-slate-800">{dispenseDialog.drugName}</span>
               </div>
             </div>
-            <div className="flex items-center justify-end gap-3 px-5 py-4 border-t border-slate-200 bg-slate-50">
-              <button
-                onClick={() =>
-                  setDispenseDialog({
-                    open: false,
-                    id: '',
-                    pharmacistName: '值班药师',
-                  })
-                }
-                className="px-4 py-2 border border-slate-300 text-slate-600 rounded-lg text-sm font-medium hover:bg-slate-100 transition-colors"
-              >
-                取消
-              </button>
-              <button
-                onClick={handleConfirmDispense}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors"
-              >
-                确认发药
-              </button>
+            <div className="space-y-1">
+              <Label>发药药师</Label>
+              <Input
+                value={dispenseDialog.pharmacistName}
+                onChange={(e) => setDispenseDialog((prev) => ({ ...prev, pharmacistName: e.target.value }))}
+              />
             </div>
           </div>
-        </div>
-      )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDispenseDialog({ open: false, id: '', pharmacistName: '值班药师' })}>
+              取消
+            </Button>
+            <Button onClick={handleConfirmDispense} className="bg-blue-600 hover:bg-blue-700">
+              确认发药
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 药品选择弹窗 */}
+      <Dialog open={drugDialogOpen} onOpenChange={setDrugDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle>选择药品</DialogTitle>
+          </DialogHeader>
+          <div className="relative mb-3">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input
+              className="pl-9"
+              placeholder="搜索药品名称、规格、厂家..."
+              value={drugSearch}
+              onChange={(e) => setDrugSearch(e.target.value)}
+              autoFocus
+            />
+          </div>
+          <div className="flex-1 overflow-y-auto -mx-6 px-6">
+            {loading ? (
+              <div className="text-center py-8 text-slate-400 text-sm">加载中...</div>
+            ) : filteredDrugs.length === 0 ? (
+              <div className="text-center py-8 text-slate-400 text-sm">无匹配药品</div>
+            ) : (
+              <div className="space-y-1">
+                {filteredDrugs.map((drug) => (
+                  <div
+                    key={drug.id}
+                    className="flex items-center justify-between p-2 hover:bg-blue-50 rounded-md cursor-pointer transition-colors"
+                    onClick={() => handleSelectDrug(drug)}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium text-slate-800">
+                        {drug.drugName}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {drug.specLabel || ''} {drug.manufacturer ? `· ${drug.manufacturer}` : ''}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-sm font-medium text-amber-600">
+                        ¥{drug.unitPrice.toFixed(2)}/{drug.unit}
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        库存: {drug.quantity}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

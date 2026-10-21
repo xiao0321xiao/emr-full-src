@@ -34,16 +34,7 @@ interface ExecutionRecord {
   ward: string;
 }
 
-const INITIAL_RECORDS: ExecutionRecord[] = [
-  { id: 'E001', patientName: '王建国', orderContent: '阿司匹林肠溶片 100mg 口服 每日一次', orderType: '长期', doctor: '乐可', orderedAt: '2024-01-10 08:00', executedBy: '张护士', executedAt: '2024-01-10 08:30', status: '已执行', ward: '心内科' },
-  { id: 'E002', patientName: '王建国', orderContent: '替格瑞洛片 90mg 口服 每日两次', orderType: '长期', doctor: '乐可', orderedAt: '2024-01-10 08:00', executedBy: '张护士', executedAt: '2024-01-10 08:30', status: '已执行', ward: '心内科' },
-  { id: 'E003', patientName: '王建国', orderContent: '血常规+CRP', orderType: '临时', doctor: '乐可', orderedAt: '2024-01-10 09:00', executedBy: '李护士', executedAt: '2024-01-10 09:20', status: '已执行', ward: '心内科' },
-  { id: 'E004', patientName: '李秀英', orderContent: '头孢曲松钠 2g 静脉滴注 每日一次', orderType: '长期', doctor: '赵医生', orderedAt: '2024-01-15 08:00', executedBy: '王护士', executedAt: '2024-01-15 09:00', status: '已执行', ward: '呼吸内科' },
-  { id: 'E005', patientName: '张志远', orderContent: '阿司匹林肠溶片 100mg 口服 每日一次', orderType: '长期', doctor: '陈医生', orderedAt: '2024-01-15 08:00', executedBy: '', executedAt: '', status: '待执行', ward: '神经内科' },
-  { id: 'E006', patientName: '刘芳', orderContent: '奥美拉唑 40mg 静脉推注 每日两次', orderType: '长期', doctor: '王医生', orderedAt: '2024-01-12 10:00', executedBy: '陈护士', executedAt: '2024-01-12 10:30', status: '已执行', ward: '消化内科' },
-  { id: 'E007', patientName: '陈大海', orderContent: '多巴胺 200mg 静脉泵入 持续', orderType: '长期', doctor: 'ICU医生', orderedAt: '2024-01-15 02:00', executedBy: 'ICU护士', executedAt: '2024-01-15 02:15', status: '已执行', ward: 'ICU' },
-  { id: 'E008', patientName: '王建国', orderContent: '冠脉CTA', orderType: '临时', doctor: '张明华', orderedAt: '2024-01-15 08:00', executedBy: '', executedAt: '', status: '待执行', ward: '心内科' },
-];
+const INITIAL_RECORDS: ExecutionRecord[] = [];
 
 export default function EmrOrderExecutionPage() {
   const [records] = useState<ExecutionRecord[]>(INITIAL_RECORDS);

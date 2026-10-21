@@ -906,3 +906,406 @@ export interface HisStatisticsOverview {
   deptRevenueRanking: { deptName: string; revenue: number }[];
 }
 
+// ========== HIS 用户系统 ==========
+
+export type HisUserRole = 'admin' | 'doctor' | 'nurse' | 'pharmacist';
+
+export interface HisUser {
+  id: string;
+  username: string;
+  realName: string;
+  gender?: string;
+  age?: string;
+  avatarUrl?: string;
+  phone?: string;
+  email?: string;
+  roles: HisUserRole[];
+  departmentId?: string;
+  department?: string;
+  title?: string;
+  level?: string;
+  signatureUrl?: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface HisLoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface HisLoginResponse {
+  token: string;
+  user: HisUser;
+}
+
+export interface HisCreateUserRequest {
+  username: string;
+  password: string;
+  realName: string;
+  roles: HisUserRole[];
+  gender?: string;
+  age?: string;
+  departmentId?: string;
+  department?: string;
+  title?: string;
+  level?: string;
+  phone?: string;
+  email?: string;
+}
+
+export interface HisUpdateUserRequest {
+  realName?: string;
+  password?: string;
+  roles?: HisUserRole[];
+  gender?: string;
+  age?: string;
+  departmentId?: string;
+  department?: string;
+  title?: string;
+  level?: string;
+  signatureUrl?: string;
+  isActive?: boolean;
+  phone?: string;
+  email?: string;
+}
+
+export interface HisUserListResponse {
+  items: HisUser[];
+  total: number;
+}
+
+// ========== HIS 批量删除 ==========
+
+export interface HisBatchDeleteRequest {
+  ids: string[];
+}
+
+export interface HisBatchDeleteResponse {
+  deletedCount: number;
+}
+
+// ========== HIS 科室管理 ==========
+
+export interface HisCreateDepartmentRequest {
+  code: string;
+  name: string;
+  deptType: 'clinical' | 'medical_tech' | 'functional';
+  description?: string;
+}
+
+export interface HisUpdateDepartmentRequest {
+  name?: string;
+  deptType?: 'clinical' | 'medical_tech' | 'functional';
+  description?: string;
+}
+
+// ========== HIS 药品库存管理 ==========
+
+export interface HisCreateDrugRequest {
+  drugKey: string;
+  drugName: string;
+  specLabel?: string;
+  manufacturer?: string;
+  batchNo?: string;
+  expiryDate?: string;
+  quantity: number;
+  unit?: string;
+  unitPrice: number;
+  lowStockThreshold?: number;
+}
+
+export interface HisUpdateDrugRequest {
+  drugName?: string;
+  specLabel?: string;
+  manufacturer?: string;
+  batchNo?: string;
+  expiryDate?: string;
+  quantity?: number;
+  unit?: string;
+  unitPrice?: number;
+  lowStockThreshold?: number;
+}
+
+export interface HisPurchaseOrder {
+  id: string;
+  orderNo: string;
+  supplier?: string;
+  items: { drugId: string; drugName: string; quantity: number; unitPrice: number }[];
+  totalAmount: number;
+  status: 'pending' | 'received' | 'cancelled';
+  operatorName?: string;
+  createdAt: string;
+  receivedAt?: string;
+}
+
+export interface HisCreatePurchaseOrderRequest {
+  supplier?: string;
+  items: { drugId?: string; drugName: string; quantity: number; unitPrice: number }[];
+  operatorName?: string;
+}
+
+export interface HisPurchaseOrderListResponse {
+  items: HisPurchaseOrder[];
+  total: number;
+}
+
+export interface HisRequisition {
+  id: string;
+  requisitionNo: string;
+  department?: string;
+  items: { drugId: string; drugName: string; quantity: number }[];
+  status: 'pending' | 'approved' | 'rejected' | 'dispensed';
+  requesterName?: string;
+  createdAt: string;
+}
+
+export interface HisCreateRequisitionRequest {
+  department?: string;
+  items: { drugId?: string; drugName: string; quantity: number }[];
+  requesterName?: string;
+}
+
+export interface HisRequisitionListResponse {
+  items: HisRequisition[];
+  total: number;
+}
+
+export interface HisStocktake {
+  id: string;
+  stocktakeNo: string;
+  items: { drugId: string; drugName: string; systemQty: number; actualQty: number; diffQty: number }[];
+  status: 'draft' | 'confirmed';
+  operatorName?: string;
+  createdAt: string;
+  confirmedAt?: string;
+}
+
+export interface HisCreateStocktakeRequest {
+  items: { drugId: string; drugName: string; systemQty: number; actualQty: number }[];
+  operatorName?: string;
+}
+
+export interface HisStocktakeListResponse {
+  items: HisStocktake[];
+  total: number;
+}
+
+// ========== HIS 公告管理 ==========
+
+export interface HisAnnouncementListResponse {
+  items: Announcement[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface HisCreateAnnouncementRequest {
+  title: string;
+  content: string;
+  isActive?: boolean;
+}
+
+export interface HisUpdateAnnouncementRequest {
+  title?: string;
+  content?: string;
+  isActive?: boolean;
+}
+
+// ========== HIS 审计日志 ==========
+
+export interface HisAuditLog {
+  id: string;
+  userId?: string;
+  username?: string;
+  action: string;
+  module: string;
+  targetId?: string;
+  detail?: string;
+  ip?: string;
+  createdAt: string;
+}
+
+export interface HisAuditLogListResponse {
+  items: HisAuditLog[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+// ========== HIS 系统字典 ==========
+
+export interface HisDictItem {
+  id: string;
+  category: string;
+  code: string;
+  name: string;
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface HisCreateDictItemRequest {
+  category: string;
+  code: string;
+  name: string;
+  sortOrder?: number;
+}
+
+export interface HisUpdateDictItemRequest {
+  name?: string;
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+// ========== HIS 医保结算 ==========
+
+export interface HisInsuranceSettlement {
+  id: string;
+  settlementNo: string;
+  inpatientId?: string;
+  patientName?: string;
+  totalAmount: number;
+  insuranceAmount: number;
+  selfPayAmount: number;
+  status: 'pending' | 'settled' | 'rejected';
+  settlementDate?: string;
+  remark?: string;
+  createdAt: string;
+}
+
+export interface HisInsuranceSettlementListResponse {
+  items: HisInsuranceSettlement[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface HisInsuranceDrugItem {
+  id: string;
+  drugCode: string;
+  drugName: string;
+  specLabel?: string;
+  reimbursementRate: number;
+  category: 'class_a' | 'class_b' | 'class_c';
+  isReimbursable: boolean;
+}
+
+export interface HisInsuranceDrugDirectoryResponse {
+  items: HisInsuranceDrugItem[];
+  total: number;
+}
+
+export interface HisInsurancePolicy {
+  id: string;
+  policyKey: string;
+  policyName: string;
+  policyValue: string;
+  description?: string;
+}
+
+export interface HisInsurancePoliciesResponse {
+  items: HisInsurancePolicy[];
+}
+
+// ========== HIS 运维 / 日志 ==========
+
+export interface HisSystemLog {
+  id: string;
+  level: 'info' | 'warn' | 'error' | 'debug';
+  module: string;
+  message: string;
+  detail?: string;
+  createdAt: string;
+}
+
+export interface HisSystemLogListResponse {
+  items: HisSystemLog[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface HisSystemMetrics {
+  cpuUsage: number;
+  memoryUsage: number;
+  diskUsage: number;
+  activeUsers: number;
+  totalRequests: number;
+  errorRate: number;
+  avgResponseTime: number;
+  dbConnections: number;
+  uptimeSeconds: number;
+}
+
+// ========== HIS 业务数据重置 ==========
+
+export interface HisResetBusinessDataResponse {
+  success: boolean;
+  clearedTables: string[];
+  resetBeds: number;
+  resetDrugStock: number;
+}
+
+// ========== HIS 库存单据（统一单据表） ==========
+
+export type HisInventoryOrderType = 'purchase' | 'outbound' | 'stocktake';
+export type HisInventoryOrderStatus = 'draft' | 'submitted' | 'completed';
+
+export interface HisInventoryOrderItem {
+  drugId: string;
+  drugName: string;
+  specLabel?: string;
+  manufacturer?: string;
+  quantity: number;
+  unitPrice?: number;
+  subtotal?: number;
+}
+
+export interface HisInventoryOrder {
+  id: string;
+  orderNo: string;
+  type: HisInventoryOrderType;
+  status: HisInventoryOrderStatus;
+  supplier?: string;
+  operator?: string;
+  totalAmount: number;
+  remark?: string;
+  items: HisInventoryOrderItem[];
+  createdAt: string;
+  submittedAt?: string;
+  completedAt?: string;
+}
+
+export interface HisInventoryOrderListResponse {
+  items: HisInventoryOrder[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface HisCreateInventoryOrderRequest {
+  type: HisInventoryOrderType;
+  supplier?: string;
+  operator?: string;
+  remark?: string;
+  items: HisInventoryOrderItem[];
+}
+
+export interface HisUpdateInventoryOrderRequest {
+  supplier?: string;
+  operator?: string;
+  remark?: string;
+  status?: HisInventoryOrderStatus;
+  items?: HisInventoryOrderItem[];
+}
+
+// ========== HIS 库存调整 ==========
+
+export interface HisAdjustStockRequest {
+  quantity: number;
+  adjustType: 'increase' | 'decrease' | 'set';
+  operator?: string;
+  remark?: string;
+}
+

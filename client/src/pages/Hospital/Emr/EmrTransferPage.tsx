@@ -37,21 +37,7 @@ interface TransferRecord {
   toDoctor: string;
 }
 
-const INITIAL_RECORDS: TransferRecord[] = [
-  {
-    id: 'TR001',
-    date: '2024-01-12 10:00',
-    patientName: '刘芳',
-    fromDept: '消化内科',
-    toDept: '普通外科',
-    diagnosis: '胃溃疡 合并出血',
-    reason: '保守治疗效果不佳，需外科手术治疗',
-    condition: '患者神志清楚，精神尚可，贫血貌，BP 100/60mmHg，P 96次/分。黑便2次，量约300ml。血红蛋白78g/L。',
-    treatment: '已予禁食、抑酸（奥美拉唑40mg bid）、止血、输血2U等治疗。目前生命体征尚平稳，但仍有活动性出血征象。',
-    fromDoctor: '王建国',
-    toDoctor: '赵外科',
-  },
-];
+const INITIAL_RECORDS: TransferRecord[] = [];
 
 export default function EmrTransferPage() {
   const [records, setRecords] = useState<TransferRecord[]>(INITIAL_RECORDS);

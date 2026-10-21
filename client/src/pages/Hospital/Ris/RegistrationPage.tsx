@@ -48,12 +48,12 @@ import {
 } from '@client/src/components/ui/select';
 
 const MOCK_ROOMS = [
-  { id: 'CT1', name: 'CT 1号机', type: 'CT', status: 'running', current: { name: '张建国', item: '腹部CT增强', startTime: '14:05', elapsed: '12分钟' }, next: { name: '刘芳', waitNo: 'A004' } },
-  { id: 'CT2', name: 'CT 2号机（GE）', type: 'CT', status: 'running', current: { name: '陈志强', item: '头颅CT平扫', startTime: '14:10', elapsed: '7分钟' }, next: { name: '孙伟', waitNo: 'A005' } },
-  { id: 'MRI1', name: 'MRI 1号机（西门子）', type: 'MRI', status: 'running', current: { name: '王晓红', item: '头颅MRI增强', startTime: '13:50', elapsed: '27分钟' }, next: { name: '吴大海', waitNo: 'M002' } },
-  { id: 'DR1', name: 'DR 1号机', type: 'DR', status: 'running', current: { name: '赵雅琴', item: '胸部正位', startTime: '14:15', elapsed: '2分钟' }, next: null },
+  { id: 'CT1', name: 'CT 1号机', type: 'CT', status: 'idle', current: null, next: null },
+  { id: 'CT2', name: 'CT 2号机（GE）', type: 'CT', status: 'idle', current: null, next: null },
+  { id: 'MRI1', name: 'MRI 1号机（西门子）', type: 'MRI', status: 'idle', current: null, next: null },
+  { id: 'DR1', name: 'DR 1号机', type: 'DR', status: 'idle', current: null, next: null },
   { id: 'DR2', name: 'DR 2号机（移动）', type: 'DR', status: 'maintenance', current: null, next: null },
-  { id: 'US1', name: '彩超 1号机', type: 'US', status: 'idle', current: null, next: { name: '周敏', waitNo: 'C003' } },
+  { id: 'US1', name: '彩超 1号机', type: 'US', status: 'idle', current: null, next: null },
 ];
 
 interface WaitingRecord {
@@ -72,14 +72,7 @@ interface WaitingRecord {
   phone: string;
 }
 
-const INITIAL_WAITING: WaitingRecord[] = [
-  { id: 'W001', name: '刘芳', gender: '女', age: 52, type: 'DR', item: '腰椎正侧位', waitNo: 'B012', room: 'DR 1号机', waitTime: '15分钟', urgent: false, patientId: 'P004', status: 'waiting', phone: '138****1234' },
-  { id: 'W002', name: '陈志强', gender: '男', age: 60, type: 'CT', item: '头颅CT平扫', waitNo: 'A004', room: 'CT 1号机', waitTime: '22分钟', urgent: true, patientId: 'P005', status: 'waiting', phone: '139****5678' },
-  { id: 'W003', name: '孙伟', gender: '男', age: 42, type: 'CT', item: '腹部CT', waitNo: 'A005', room: 'CT 2号机', waitTime: '30分钟', urgent: false, patientId: 'P007', status: 'waiting', phone: '136****9012' },
-  { id: 'W004', name: '周敏', gender: '女', age: 38, type: 'US', item: '甲状腺彩超', waitNo: 'C003', room: '彩超1号机', waitTime: '5分钟', urgent: false, patientId: 'P008', status: 'waiting', phone: '137****3456' },
-  { id: 'W005', name: '吴大海', gender: '男', age: 55, type: 'MRI', item: '腰椎MRI', waitNo: 'M002', room: 'MRI 1号机', waitTime: '40分钟', urgent: false, patientId: 'P009', status: 'waiting', phone: '135****7890' },
-  { id: 'W006', name: '郑小华', gender: '女', age: 48, type: 'MG', item: '钼靶检查', waitNo: 'G001', room: '钼靶机', waitTime: '10分钟', urgent: false, patientId: 'P010', status: 'waiting', phone: '138****2345' },
-];
+const INITIAL_WAITING: WaitingRecord[] = [];
 
 export default function RegistrationPage() {
   const [activeTab, setActiveTab] = useState('rooms');

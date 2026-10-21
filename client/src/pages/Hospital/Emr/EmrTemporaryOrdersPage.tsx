@@ -42,17 +42,7 @@ interface TempOrder {
   category: string;
 }
 
-const INITIAL_ORDERS: TempOrder[] = [
-  { id: 'T001', content: '血常规+CRP', usage: '化验检查', doctor: '乐可', date: '2024-01-10 09:00', status: 'executed', executedBy: '张护士', executedAt: '2024-01-10 09:30', category: '检验' },
-  { id: 'T002', content: '肝肾功能+电解质+血脂+血糖', usage: '化验检查', doctor: '乐可', date: '2024-01-10 09:00', status: 'executed', executedBy: '张护士', executedAt: '2024-01-10 09:30', category: '检验' },
-  { id: 'T003', content: '心电图', usage: '辅助检查', doctor: '乐可', date: '2024-01-10 09:00', status: 'executed', executedBy: '心电图室', executedAt: '2024-01-10 10:00', category: '检查' },
-  { id: 'T004', content: '胸部CT平扫', usage: '辅助检查', doctor: '乐可', date: '2024-01-10 09:30', status: 'executed', executedBy: 'CT室', executedAt: '2024-01-10 14:00', category: '检查' },
-  { id: 'T005', content: '心脏超声', usage: '辅助检查', doctor: '乐可', date: '2024-01-11 08:00', status: 'executed', executedBy: '超声科', executedAt: '2024-01-11 10:30', category: '检查' },
-  { id: 'T006', content: '硝酸甘油 0.5mg 舌下含服', usage: '口服', doctor: '乐可', date: '2024-01-11 14:20', status: 'executed', executedBy: '张护士', executedAt: '2024-01-11 14:22', category: '用药' },
-  { id: 'T007', content: '冠脉CTA', usage: '辅助检查', doctor: '张明华', date: '2024-01-15 08:00', status: 'pending', category: '检查' },
-  { id: 'T008', content: '复查心肌酶谱', usage: '化验检查', doctor: '乐可', date: '2024-01-15 16:00', status: 'pending', category: '检验' },
-  { id: 'T009', content: '地西泮 10mg 肌注', usage: '肌内注射', doctor: '李医生', date: '2024-01-12 22:00', status: 'discontinued', category: '用药' },
-];
+const INITIAL_ORDERS: TempOrder[] = [];
 
 export default function EmrTemporaryOrdersPage() {
   const [orders, setOrders] = useState<TempOrder[]>(INITIAL_ORDERS);

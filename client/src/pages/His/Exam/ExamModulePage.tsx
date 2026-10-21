@@ -1,22 +1,24 @@
-import { useState, useEffect, useCallback } from 'react';
-import { logger } from '@lark-apaas/client-toolkit/logger';
-import { Search, Plus, FileText, Stethoscope, Clock } from 'lucide-react';
-import * as api from '@client/src/api';
-import type { HisExamRequest, CreateExamRequestRequest } from '@shared/api.interface';
-import { Button } from '@client/src/components/ui/button';
-import { Input } from '@client/src/components/ui/input';
-import { Textarea } from '@client/src/components/ui/textarea';
-import { Badge } from '@client/src/components/ui/badge';
-import { Card } from '@client/src/components/ui/card';
-import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { useState, useEffect, useMemo } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from '@client/src/components/ui/tabs';
 import {
   Table,
-  TableHeader,
   TableBody,
-  TableRow,
-  TableHead,
   TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from '@client/src/components/ui/table';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { Badge } from '@client/src/components/ui/badge';
 import {
   Dialog,
   DialogContent,
@@ -24,30 +26,40 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
-import {
-  Tabs,
-  TabsList,
-  TabsTrigger,
-  TabsContent,
-} from '@client/src/components/ui/tabs';
+import { Plus, Search } from 'lucide-react';
+import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import * as hisApi from '@client/src/api/his';
+import type {
+  HisExamRequest,
+  CreateExamRequestRequest,
+  UpdateExamResultRequest,
+  HisInpatient,
+} from '@shared/api.interface';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import type { Patient } from '@client/src/data/patients';
+import type { Doctor } from '@client/src/data/doctors';
+import type { ExamItem } from '@client/src/data/exam-items';
+import { EXAM_ITEMS } from '@client/src/data/exam-items';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 
-type ExamRequestType = 'lab' | 'radiology' | 'ultrasound' | 'ecg' | 'endoscopy' | 'pathology';
-type StatusTab = 'all' | 'pending' | 'examining' | 'completed';
+type RequestType = 'lab' | 'radiology' | 'ultrasound' | 'ecg' | 'endoscopy' | 'pathology';
 
-interface ExamModulePageProps {
-  requestType: ExamRequestType;
-  departmentName: string;
+interface ExamModuleProps {
+  requestType?: RequestType;
+  departmentName?: string;
 }
 
 const STATUS_LABELS: Record<string, string> = {
-  pending: '待检查',
+  pending: '待检',
   sampling: '采样中',
-  processing: '检查中',
-  resulted: '已完成',
+  processing: '检验中',
+  resulted: '已报告',
   cancelled: '已取消',
 };
 
-const STATUS_VARIANTS: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
+const STATUS_VARIANTS: Record<string, 'secondary' | 'default' | 'destructive' | 'outline'> = {
   pending: 'secondary',
   sampling: 'default',
   processing: 'default',
@@ -55,324 +67,405 @@ const STATUS_VARIANTS: Record<string, 'default' | 'secondary' | 'destructive' | 
   cancelled: 'destructive',
 };
 
-function statusToTab(status: string): StatusTab {
-  if (status === 'pending') return 'pending';
-  if (status === 'sampling' || status === 'processing') return 'examining';
-  if (status === 'resulted') return 'completed';
-  return 'all';
-}
+export default function ExamModulePage({
+  requestType = 'lab',
+  departmentName = '检验科',
+}: ExamModuleProps) {
+  const [items, setItems] = useState<HisExamRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('pending');
+  const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
 
-function filterByTab(items: HisExamRequest[], tab: StatusTab): HisExamRequest[] {
-  if (tab === 'all') return items;
-  return items.filter((item: HisExamRequest) => statusToTab(item.status) === tab);
-}
-
-function parseResult(result?: string): { findings: string; conclusion: string } {
-  if (!result) return { findings: '', conclusion: '' };
-  try {
-    const parsed = JSON.parse(result);
-    if (typeof parsed === 'object' && parsed !== null) {
-      return {
-        findings: String(parsed.findings || ''),
-        conclusion: String(parsed.conclusion || ''),
-      };
-    }
-  } catch {
-    // fall through
-  }
-  return { findings: result, conclusion: '' };
-}
-
-function buildResult(findings: string, conclusion: string): string {
-  return JSON.stringify({ findings, conclusion });
-}
-
-export default function ExamModulePage({ requestType, departmentName }: ExamModulePageProps) {
-  const [activeTab, setActiveTab] = useState<StatusTab>('all');
-  const [searchKeyword, setSearchKeyword] = useState('');
-  const [examRequests, setExamRequests] = useState<HisExamRequest[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  const [resultDialogOpen, setResultDialogOpen] = useState(false);
-  const [currentExam, setCurrentExam] = useState<HisExamRequest | null>(null);
-  const [resultFindings, setResultFindings] = useState('');
-  const [resultConclusion, setResultConclusion] = useState('');
-  const [resultDoctor, setResultDoctor] = useState('值班医师');
-  const [resultTime, setResultTime] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
+  // 新建弹窗
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [createForm, setCreateForm] = useState({
+    patientId: '',
     patientName: '',
-    deptBed: '',
-    examItem: '',
+    department: '',
+    bedNo: '',
+    examItemIds: [] as string[],
+    examItemNames: [] as string[],
     clinicalIndication: '',
+    orderingDoctorId: '',
     orderingDoctor: '',
   });
-  const [creating, setCreating] = useState(false);
 
-  const fetchData = useCallback(async () => {
+  // 结果弹窗
+  const [resultDialogOpen, setResultDialogOpen] = useState(false);
+  const [isReadonlyResult, setIsReadonlyResult] = useState(false);
+  const [currentExam, setCurrentExam] = useState<HisExamRequest | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [resultFindings, setResultFindings] = useState('');
+  const [resultConclusion, setResultConclusion] = useState('');
+  const [resultDoctor, setResultDoctor] = useState('');
+  const [resultTime, setResultTime] = useState('');
+
+  // 检查项目多选弹窗
+  const [itemDialogOpen, setItemDialogOpen] = useState(false);
+  const [itemSearch, setItemSearch] = useState('');
+
+  const loadData = async () => {
     setLoading(true);
     try {
-      const data: HisExamRequest[] = await api.his.listExamRequests({ requestType });
-      setExamRequests(data);
-    } catch (error) {
-      logger.error('获取检查申请列表失败', error);
+      const data = await hisApi.listExamRequests({ requestType });
+      setItems(data);
+      const res = await hisApi.listInpatients({ page: 1, pageSize: 100, status: 'active' }).catch(() => ({ items: [], total: 0 }));
+      setInpatients(res.items || []);
+    } catch (err) {
+      logger.error('加载检查申请失败', err);
     } finally {
       setLoading(false);
     }
-  }, [requestType]);
+  };
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    loadData();
+  }, [requestType]);
 
-  const displayedItems = filterByTab(examRequests, activeTab).filter((item: HisExamRequest) => {
-    if (!searchKeyword.trim()) return true;
-    const kw = searchKeyword.trim().toLowerCase();
-    return (
-      item.patientName?.toLowerCase().includes(kw) ||
-      item.id.toLowerCase().includes(kw) ||
-      item.examItem.toLowerCase().includes(kw)
-    );
-  });
-
-  const handleStartExam = async (exam: HisExamRequest) => {
-    try {
-      // 乐观更新：将状态改为检查中（processing）
-      setExamRequests((prev: HisExamRequest[]) =>
-        prev.map((item: HisExamRequest) =>
-          item.id === exam.id ? { ...item, status: 'processing' } : item
-        )
-      );
-      // 调用接口提交一个占位结果，触发状态流转
-      await api.his.updateExamResult(exam.id, {
-        result: buildResult('检查进行中...', ''),
-        resultDoctor: '值班医师',
-      });
-      fetchData();
-    } catch (error) {
-      logger.error('开始检查失败', error);
-      // 回滚
-      setExamRequests((prev: HisExamRequest[]) =>
-        prev.map((item: HisExamRequest) =>
-          item.id === exam.id ? { ...item, status: exam.status } : item
-        )
-      );
+  const displayedItems = useMemo(() => {
+    if (activeTab === 'all') return items;
+    if (activeTab === 'pending') {
+      return items.filter((i) => i.status === 'pending' || i.status === 'sampling');
     }
+    if (activeTab === 'processing') {
+      return items.filter((i) => i.status === 'processing');
+    }
+    if (activeTab === 'resulted') {
+      return items.filter((i) => i.status === 'resulted');
+    }
+    return items;
+  }, [items, activeTab]);
+
+  const patientOptions = useMemo<Patient[]>(() => {
+    return inpatients.map((ip) => ({
+      id: ip.id,
+      name: ip.patientName,
+      gender: ip.gender || '男',
+      age: ip.age ? Number(ip.age) : 0,
+      department: ip.currentDeptName || ip.admittingDeptName || '',
+      bedNo: ip.bedNo || '',
+      hospitalNo: ip.inpatientNo || ip.id,
+      diagnosis: ip.diagnosis || '',
+    }));
+  }, [inpatients]);
+
+  const examItemsFiltered = useMemo(() => {
+    const typeFilter: ExamItem['type'] = requestType === 'radiology' ? 'imaging' : 'lab';
+    const base = EXAM_ITEMS.filter((i) => i.type === typeFilter);
+    if (!itemSearch.trim()) return base.slice(0, 30);
+    const kw = itemSearch.toLowerCase().trim();
+    return base.filter((i) =>
+      i.name.toLowerCase().includes(kw) ||
+      i.code.toLowerCase().includes(kw) ||
+      i.category.toLowerCase().includes(kw)
+    ).slice(0, 50);
+  }, [itemSearch, requestType]);
+
+  const openCreateDialog = () => {
+    setCreateForm({
+      patientId: '',
+      patientName: '',
+      department: '',
+      bedNo: '',
+      examItemIds: [],
+      examItemNames: [],
+      clinicalIndication: '',
+      orderingDoctorId: '',
+      orderingDoctor: '',
+    });
+    setCreateDialogOpen(true);
   };
 
-  const handleOpenResult = (exam: HisExamRequest, readonly = false) => {
-    setCurrentExam(exam);
-    const parsed = parseResult(exam.result);
-    setResultFindings(parsed.findings);
-    setResultConclusion(parsed.conclusion);
-    setResultDoctor(exam.resultDoctor || '值班医师');
-    setResultTime(
-      exam.resultTime || new Date().toISOString().slice(0, 16).replace('T', ' ')
-    );
-    setResultDialogOpen(true);
-    if (readonly) {
-      // readonly mode - we just use the same dialog but submit is hidden
-      // We'll use a separate state to track read-only
-    }
+  const handlePatientChange = (patient: Patient) => {
+    setCreateForm((prev) => ({
+      ...prev,
+      patientId: patient.id,
+      patientName: patient.name,
+      department: patient.department || prev.department,
+      bedNo: patient.bedNo || prev.bedNo,
+    }));
   };
 
-  const handleOpenResultReadonly = (exam: HisExamRequest) => {
-    handleOpenResult(exam, true);
+  const handleDoctorChange = (doctor: Doctor) => {
+    setCreateForm((prev) => ({
+      ...prev,
+      orderingDoctorId: doctor.id,
+      orderingDoctor: doctor.name,
+    }));
   };
 
-  const handleSubmitResult = async () => {
-    if (!currentExam) return;
-    if (!resultFindings.trim() && !resultConclusion.trim()) {
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await api.his.updateExamResult(currentExam.id, {
-        result: buildResult(resultFindings, resultConclusion),
-        resultDoctor,
-      });
-      setResultDialogOpen(false);
-      fetchData();
-    } catch (error) {
-      logger.error('提交检查结果失败', error);
-    } finally {
-      setSubmitting(false);
-    }
+  const handleToggleExamItem = (item: ExamItem) => {
+    setCreateForm((prev) => {
+      if (prev.examItemIds.includes(item.id)) {
+        const idx = prev.examItemIds.indexOf(item.id);
+        return {
+          ...prev,
+          examItemIds: prev.examItemIds.filter((_, i) => i !== idx),
+          examItemNames: prev.examItemNames.filter((_, i) => i !== idx),
+        };
+      }
+      return {
+        ...prev,
+        examItemIds: [...prev.examItemIds, item.id],
+        examItemNames: [...prev.examItemNames, item.name],
+      };
+    });
   };
 
   const handleCreateRequest = async () => {
-    if (!createForm.examItem.trim()) return;
+    if (createForm.examItemIds.length === 0) {
+      toast('请至少选择一个检查项目');
+      return;
+    }
     setCreating(true);
     try {
-      const payload: CreateExamRequestRequest = {
-        requestType,
-        examItem: createForm.examItem,
-        clinicalIndication: createForm.clinicalIndication,
-        orderingDoctor: createForm.orderingDoctor,
-        departmentTo: departmentName,
-      };
-      await api.his.createExamRequest(payload);
+      // 每个项目创建一条申请记录
+      for (let i = 0; i < createForm.examItemIds.length; i++) {
+        const requestData: Record<string, unknown> = {
+          requestType,
+          examItem: createForm.examItemNames[i],
+          examCategory: EXAM_ITEMS.find((e) => e.id === createForm.examItemIds[i])?.category,
+          clinicalIndication: createForm.clinicalIndication || undefined,
+          orderingDoctor: createForm.orderingDoctor || undefined,
+          departmentTo: departmentName,
+        };
+        if (createForm.patientId) {
+          requestData.inpatientId = createForm.patientId;
+        }
+        if (createForm.patientName) {
+          requestData.patientName = createForm.patientName;
+        }
+        await hisApi.createExamRequest(requestData as unknown as CreateExamRequestRequest);
+      }
       setCreateDialogOpen(false);
-      setCreateForm({
-        patientName: '',
-        deptBed: '',
-        examItem: '',
-        clinicalIndication: '',
-        orderingDoctor: '',
-      });
-      fetchData();
-    } catch (error) {
-      logger.error('新建检查申请失败', error);
+      await loadData();
+      toast(`已提交 ${createForm.examItemIds.length} 项${departmentName}申请`);
+    } catch (err) {
+      logger.error('创建检查申请失败', err);
+      toast('提交失败，请重试');
     } finally {
       setCreating(false);
     }
   };
 
-  const isReadonlyResult = currentExam?.status === 'resulted';
+  const handleStartExam = async (item: HisExamRequest) => {
+    try {
+      await hisApi.updateExamStatus(item.id, 'processing');
+      await loadData();
+      toast('已开始检查');
+    } catch (err) {
+      logger.error('开始检查失败', err);
+      toast('操作失败');
+    }
+  };
+
+  const handleOpenResult = (item: HisExamRequest) => {
+    setCurrentExam(item);
+    setIsReadonlyResult(false);
+    if (item.result) {
+      try {
+        const parsed = JSON.parse(item.result);
+        setResultFindings(parsed.findings || '');
+        setResultConclusion(parsed.conclusion || '');
+        setResultDoctor(parsed.doctor || '');
+      } catch {
+        setResultFindings(item.result);
+        setResultConclusion('');
+        setResultDoctor('');
+      }
+    } else {
+      setResultFindings('');
+      setResultConclusion('');
+      setResultDoctor('');
+    }
+    const now = new Date();
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    setResultTime(`${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`);
+    setResultDialogOpen(true);
+  };
+
+  const handleOpenResultReadonly = (item: HisExamRequest) => {
+    setCurrentExam(item);
+    setIsReadonlyResult(true);
+    if (item.result) {
+      try {
+        const parsed = JSON.parse(item.result);
+        setResultFindings(parsed.findings || '');
+        setResultConclusion(parsed.conclusion || '');
+        setResultDoctor(parsed.doctor || '');
+      } catch {
+        setResultFindings(item.result);
+        setResultConclusion('');
+        setResultDoctor('');
+      }
+    } else {
+      setResultFindings('');
+      setResultConclusion('');
+      setResultDoctor('');
+    }
+    setResultTime(item.resultTime || '');
+    setResultDialogOpen(true);
+  };
+
+  const handleSubmitResult = async () => {
+    if (!currentExam) return;
+    if (!resultConclusion.trim()) {
+      toast('请填写检查结论');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const resultObj = {
+        findings: resultFindings,
+        conclusion: resultConclusion,
+        doctor: resultDoctor || '报告医生',
+        time: resultTime,
+      };
+      const data: UpdateExamResultRequest = {
+        result: JSON.stringify(resultObj),
+        resultDoctor: resultDoctor || undefined,
+      };
+      await hisApi.updateExamResult(currentExam.id, data);
+      setResultDialogOpen(false);
+      await loadData();
+      toast('结果已提交');
+    } catch (err) {
+      logger.error('提交结果失败', err);
+      toast('提交失败');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
-    <div className="p-4 md:p-6 space-y-4">
-      {/* 页面标题 */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
-            <Stethoscope className="w-5 h-5 text-white" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-800">{departmentName}</h1>
-            <p className="text-sm text-slate-500">检查申请管理</p>
-          </div>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">{departmentName}系统</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            {requestType === 'radiology' ? '放射影像检查申请与报告管理' : '检验申请与结果报告管理'}
+          </p>
         </div>
-        <Button
-          onClick={() => setCreateDialogOpen(true)}
-          className="bg-blue-600 hover:bg-blue-700 border-blue-700"
-        >
-          <Plus className="w-4 h-4" />
+        <Button onClick={openCreateDialog} className="bg-blue-600 hover:bg-blue-700">
+          <Plus className="w-4 h-4 mr-2" />
           新建申请
         </Button>
       </div>
 
-      {/* 过滤区卡片 */}
-      <Card className="p-4">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <Tabs value={activeTab} onValueChange={(v: string) => setActiveTab(v as StatusTab)}>
-            <TabsList>
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base">{departmentName}申请单</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <TabsList className="mb-4">
+              <TabsTrigger value="pending">
+                待检
+                <Badge variant="secondary" className="ml-2">
+                  {items.filter((i) => i.status === 'pending' || i.status === 'sampling').length}
+                </Badge>
+              </TabsTrigger>
+              <TabsTrigger value="processing">
+                检验中
+                <Badge variant="secondary" className="ml-2">
+                  {items.filter((i) => i.status === 'processing').length}
+                </Badge>
+              </TabsTrigger>
+              <TabsTrigger value="resulted">
+                已报告
+                <Badge variant="secondary" className="ml-2">
+                  {items.filter((i) => i.status === 'resulted').length}
+                </Badge>
+              </TabsTrigger>
               <TabsTrigger value="all">全部</TabsTrigger>
-              <TabsTrigger value="pending">待检查</TabsTrigger>
-              <TabsTrigger value="examining">检查中</TabsTrigger>
-              <TabsTrigger value="completed">已完成</TabsTrigger>
             </TabsList>
-          </Tabs>
-          <div className="relative w-full md:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input
-              placeholder="搜索患者姓名 / 申请单号"
-              value={searchKeyword}
-              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchKeyword(e.target.value)}
-              className="pl-9"
-            />
-          </div>
-        </div>
-      </Card>
 
-      {/* 申请列表表格 */}
-      <Card className="overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-blue-600" />
-            <span className="font-medium text-slate-700">申请列表</span>
-            <Badge variant="secondary" className="ml-1">{displayedItems.length}</Badge>
-          </div>
-          {loading && (
-            <span className="text-xs text-slate-400 flex items-center gap-1">
-              <Clock className="w-3 h-3 animate-spin" />
-              加载中
-            </span>
-          )}
-        </div>
-        <div className="min-w-full">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>申请单号</TableHead>
-                <TableHead>患者姓名</TableHead>
-                <TableHead>科室/床号</TableHead>
-                <TableHead>检查项目</TableHead>
-                <TableHead>申请医生</TableHead>
-                <TableHead>申请时间</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead className="text-right">操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {displayedItems.length === 0 && !loading && (
-                <TableRow>
-                  <TableCell colSpan={8} className="text-center py-12 text-slate-400">
-                    暂无检查申请
-                  </TableCell>
-                </TableRow>
-              )}
-              {displayedItems.map((item: HisExamRequest) => (
-                <TableRow key={item.id}>
-                  <TableCell className="font-mono text-xs text-blue-600">
-                    {item.id.slice(0, 8)}...
-                  </TableCell>
-                  <TableCell className="font-medium text-slate-700">
-                    {item.patientName || '—'}
-                  </TableCell>
-                  <TableCell className="text-slate-600">
-                    {item.departmentTo || '—'}
-                  </TableCell>
-                  <TableCell className="text-slate-700">{item.examItem}</TableCell>
-                  <TableCell className="text-slate-600">
-                    {item.orderingDoctor || '—'}
-                  </TableCell>
-                  <TableCell className="text-slate-500 text-xs">
-                    {item.resultTime || item.id.slice(0, 10)}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={STATUS_VARIANTS[item.status] || 'secondary'}>
-                      {STATUS_LABELS[item.status] || item.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {item.status === 'pending' && (
-                      <Button
-                        size="sm"
-                        onClick={() => handleStartExam(item)}
-                        className="bg-blue-600 hover:bg-blue-700 border-blue-700"
-                      >
-                        开始检查
-                      </Button>
+            <TabsContent value={activeTab}>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>申请单号</TableHead>
+                      <TableHead>患者姓名</TableHead>
+                      <TableHead>科室/床号</TableHead>
+                      <TableHead>检查项目</TableHead>
+                      <TableHead>申请医生</TableHead>
+                      <TableHead>申请时间</TableHead>
+                      <TableHead>状态</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {displayedItems.length === 0 && !loading && (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-12 text-slate-400">
+                          暂无检查申请
+                        </TableCell>
+                      </TableRow>
                     )}
-                    {(item.status === 'sampling' || item.status === 'processing') && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleOpenResult(item)}
-                        className="border-blue-400 text-blue-600 hover:bg-blue-50"
-                      >
-                        录入结果
-                      </Button>
-                    )}
-                    {item.status === 'resulted' && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleOpenResultReadonly(item)}
-                        className="text-slate-600"
-                      >
-                        查看结果
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+                    {displayedItems.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell className="font-mono text-xs text-blue-600">
+                          {item.id.slice(0, 8)}...
+                        </TableCell>
+                        <TableCell className="font-medium text-slate-700">
+                          {item.patientName || '—'}
+                        </TableCell>
+                        <TableCell className="text-slate-600">
+                          {item.departmentTo || '—'}
+                        </TableCell>
+                        <TableCell className="text-slate-700">{item.examItem}</TableCell>
+                        <TableCell className="text-slate-600">
+                          {item.orderingDoctor || '—'}
+                        </TableCell>
+                        <TableCell className="text-slate-500 text-xs">
+                          {item.id.slice(0, 10)}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={STATUS_VARIANTS[item.status] || 'secondary'}>
+                            {STATUS_LABELS[item.status] || item.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {item.status === 'pending' && (
+                            <Button
+                              size="sm"
+                              onClick={() => handleStartExam(item)}
+                              className="bg-blue-600 hover:bg-blue-700 border-blue-700"
+                            >
+                              开始检查
+                            </Button>
+                          )}
+                          {(item.status === 'sampling' || item.status === 'processing') && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleOpenResult(item)}
+                              className="border-blue-400 text-blue-600 hover:bg-blue-50"
+                            >
+                              录入结果
+                            </Button>
+                          )}
+                          {item.status === 'resulted' && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleOpenResultReadonly(item)}
+                              className="text-slate-600"
+                            >
+                              查看结果
+                            </Button>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </TabsContent>
+          </Tabs>
+        </CardContent>
       </Card>
 
       {/* 录入/查看结果弹窗 */}
@@ -399,10 +492,10 @@ export default function ExamModulePage({ requestType, departmentName }: ExamModu
               </div>
 
               <div className="space-y-1">
-                <label className="text-sm font-medium text-slate-700">检查所见</label>
+                <Label>检查所见</Label>
                 <Textarea
                   value={resultFindings}
-                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setResultFindings(e.target.value)}
+                  onChange={(e) => setResultFindings(e.target.value)}
                   placeholder="请输入检查所见描述..."
                   rows={5}
                   readOnly={isReadonlyResult}
@@ -411,10 +504,10 @@ export default function ExamModulePage({ requestType, departmentName }: ExamModu
               </div>
 
               <div className="space-y-1">
-                <label className="text-sm font-medium text-slate-700">检查结论</label>
+                <Label>检查结论</Label>
                 <Textarea
                   value={resultConclusion}
-                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setResultConclusion(e.target.value)}
+                  onChange={(e) => setResultConclusion(e.target.value)}
                   placeholder="请输入检查结论..."
                   rows={3}
                   readOnly={isReadonlyResult}
@@ -424,16 +517,16 @@ export default function ExamModulePage({ requestType, departmentName }: ExamModu
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-sm font-medium text-slate-700">检查医生</label>
+                  <Label>报告医生</Label>
                   <Input
                     value={resultDoctor}
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setResultDoctor(e.target.value)}
+                    onChange={(e) => setResultDoctor(e.target.value)}
                     readOnly={isReadonlyResult}
                     className={isReadonlyResult ? 'bg-slate-50' : ''}
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-sm font-medium text-slate-700">报告时间</label>
+                  <Label>报告时间</Label>
                   <Input
                     value={resultTime}
                     readOnly
@@ -462,65 +555,87 @@ export default function ExamModulePage({ requestType, departmentName }: ExamModu
 
       {/* 新建申请弹窗 */}
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>新建{departmentName}申请</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-sm font-medium text-slate-700">患者姓名</label>
-                <Input
-                  value={createForm.patientName}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setCreateForm((prev) => ({ ...prev, patientName: e.target.value }))
-                  }
-                  placeholder="请输入患者姓名"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-sm font-medium text-slate-700">科室/床号</label>
-                <Input
-                  value={createForm.deptBed}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setCreateForm((prev) => ({ ...prev, deptBed: e.target.value }))
-                  }
-                  placeholder="如：内科/302"
-                />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <label className="text-sm font-medium text-slate-700">
-                检查项目名称 <span className="text-red-500">*</span>
-              </label>
-              <Input
-                value={createForm.examItem}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setCreateForm((prev) => ({ ...prev, examItem: e.target.value }))
-                }
-                placeholder="请输入检查项目名称"
+            <div className="space-y-1.5">
+              <Label>患者姓名</Label>
+              <PatientSelect
+                value={createForm.patientId}
+                onChange={handlePatientChange}
+                items={patientOptions}
+                placeholder="搜索患者姓名/住院号"
+                allowCreate
+                onCreate={(kw) => {
+                  setCreateForm((prev) => ({ ...prev, patientName: kw, patientId: '' }));
+                }}
               />
             </div>
-            <div className="space-y-1">
-              <label className="text-sm font-medium text-slate-700">临床诊断</label>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>科室</Label>
+                <Input
+                  value={createForm.department}
+                  readOnly
+                  className="bg-slate-50"
+                  placeholder="选择患者后自动带出"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>床号</Label>
+                <Input
+                  value={createForm.bedNo}
+                  readOnly
+                  className="bg-slate-50"
+                  placeholder="选择患者后自动带出"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>检查项目 <span className="text-red-500">*</span></Label>
+              <button
+                type="button"
+                onClick={() => setItemDialogOpen(true)}
+                className="w-full min-h-[40px] px-3 text-left border border-slate-300 rounded-md text-sm bg-white hover:border-blue-400 transition-colors flex items-center justify-between"
+              >
+                {createForm.examItemNames.length > 0 ? (
+                  <div className="flex flex-wrap gap-1 py-1">
+                    {createForm.examItemNames.map((name, idx) => (
+                      <Badge key={idx} variant="secondary" className="text-xs">
+                        {name}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-slate-400">点击选择检查项目（可多选）</span>
+                )}
+                <span className="text-xs text-blue-600 flex-shrink-0 ml-2">
+                  已选 {createForm.examItemIds.length} 项
+                </span>
+              </button>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>临床诊断</Label>
               <IcdSearchInput
                 value={createForm.clinicalIndication}
-                onChange={(val) =>
-                  setCreateForm((prev) => ({ ...prev, clinicalIndication: val }))
-                }
-                placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
+                onChange={(val) => setCreateForm((prev) => ({ ...prev, clinicalIndication: val }))}
+                placeholder="搜索诊断名称或ICD编码"
                 rows={2}
                 icdVersion="all"
               />
             </div>
-            <div className="space-y-1">
-              <label className="text-sm font-medium text-slate-700">申请医生</label>
-              <Input
-                value={createForm.orderingDoctor}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                  setCreateForm((prev) => ({ ...prev, orderingDoctor: e.target.value }))
-                }
-                placeholder="请输入申请医生姓名"
+
+            <div className="space-y-1.5">
+              <Label>申请医生</Label>
+              <DoctorSelect
+                value={createForm.orderingDoctorId}
+                onChange={handleDoctorChange}
+                placeholder="搜索医生姓名"
+                allowCreate
               />
             </div>
           </div>
@@ -530,10 +645,85 @@ export default function ExamModulePage({ requestType, departmentName }: ExamModu
             </Button>
             <Button
               onClick={handleCreateRequest}
-              disabled={creating || !createForm.examItem.trim()}
-              className="bg-blue-600 hover:bg-blue-700 border-blue-700"
+              disabled={creating || createForm.examItemIds.length === 0}
+              className="bg-blue-600 hover:bg-blue-700"
             >
               {creating ? '提交中...' : '提交申请'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 检查项目选择弹窗 */}
+      <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle>选择检查项目</DialogTitle>
+          </DialogHeader>
+          <div className="relative mb-3">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input
+              className="pl-9"
+              placeholder="搜索项目名称、编码、分类..."
+              value={itemSearch}
+              onChange={(e) => setItemSearch(e.target.value)}
+              autoFocus
+            />
+          </div>
+          <div className="flex-1 overflow-y-auto -mx-6 px-6">
+            {examItemsFiltered.length === 0 ? (
+              <div className="text-center py-8 text-slate-400 text-sm">
+                无匹配项目
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {examItemsFiltered.map((item) => {
+                  const selected = createForm.examItemIds.includes(item.id);
+                  return (
+                    <div
+                      key={item.id}
+                      className={`flex items-center justify-between p-2 rounded-md cursor-pointer transition-colors ${
+                        selected ? 'bg-blue-50' : 'hover:bg-slate-50'
+                      }`}
+                      onClick={() => handleToggleExamItem(item)}
+                    >
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
+                        <div
+                          className={`w-5 h-5 rounded border-2 flex items-center justify-center text-white text-xs flex-shrink-0 ${
+                            selected
+                              ? 'border-blue-500 bg-blue-500'
+                              : 'border-slate-300'
+                          }`}
+                        >
+                          {selected ? '✓' : ''}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-medium text-slate-800">
+                            {item.name}
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            {item.category} · {item.code}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-sm font-medium text-amber-600">
+                        ¥{item.price.toFixed(2)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+          <DialogFooter className="mt-3 pt-3 border-t">
+            <div className="flex-1 text-sm text-slate-500">
+              已选择 <span className="font-medium text-blue-600">{createForm.examItemIds.length}</span> 项
+            </div>
+            <Button variant="outline" onClick={() => setItemDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={() => setItemDialogOpen(false)} className="bg-blue-600 hover:bg-blue-700">
+              确定
             </Button>
           </DialogFooter>
         </DialogContent>

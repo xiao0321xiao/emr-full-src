@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
 
-const STORAGE_KEY = 'his_doctors_list';
+const STORAGE_KEY = 'his_doctors';
 
 export function useDoctors() {
   const [doctors, setDoctors] = useState<Doctor[]>(() => {

@@ -1,6 +1,16 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+  BadRequestException,
+  ConflictException,
+  OnModuleInit,
+  Logger,
+} from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, ilike, count, sql } from 'drizzle-orm';
+import { eq, desc, and, ilike, count, sql, inArray } from 'drizzle-orm';
+import { randomBytes, pbkdf2Sync } from 'crypto';
 import {
   hisDepartments,
   hisCampuses,
@@ -18,6 +28,13 @@ import {
   hisTransfers,
   hisDischargeSummaries,
   hisInpatientRecordsHome,
+  appUsers,
+  appSettings,
+  announcements,
+  adminSessions,
+  clinicRecords,
+  assessmentTasks,
+  assessmentTaskRecords,
 } from '@server/database/schema';
 import type {
   CreateHisInpatientRequest,
@@ -49,7 +66,57 @@ import type {
   HisDischargeSummary,
   HisInpatientRecordHome,
   HisStatisticsOverview,
+  HisUser,
+  HisLoginResponse,
+  HisUserRole,
+  HisUserListResponse,
+  HisBatchDeleteResponse,
+  HisCreateUserRequest,
+  HisUpdateUserRequest,
+  HisCreateDepartmentRequest,
+  HisUpdateDepartmentRequest,
+  HisCreateDrugRequest,
+  HisUpdateDrugRequest,
+  HisPurchaseOrder,
+  HisPurchaseOrderListResponse,
+  HisCreatePurchaseOrderRequest,
+  HisRequisition,
+  HisRequisitionListResponse,
+  HisCreateRequisitionRequest,
+  HisStocktake,
+  HisStocktakeListResponse,
+  HisCreateStocktakeRequest,
+  HisAnnouncementListResponse,
+  HisCreateAnnouncementRequest,
+  HisUpdateAnnouncementRequest,
+  Announcement,
+  HisAuditLog,
+  HisAuditLogListResponse,
+  HisDictItem,
+  HisCreateDictItemRequest,
+  HisUpdateDictItemRequest,
+  HisInsuranceSettlement,
+  HisInsuranceSettlementListResponse,
+  HisInsuranceDrugItem,
+  HisInsuranceDrugDirectoryResponse,
+  HisInsurancePolicy,
+  HisInsurancePoliciesResponse,
+  HisSystemLog,
+  HisSystemLogListResponse,
+  HisSystemMetrics,
+  HisResetBusinessDataResponse,
+  HisInventoryOrder,
+  HisInventoryOrderListResponse,
+  HisCreateInventoryOrderRequest,
+  HisUpdateInventoryOrderRequest,
+  HisInventoryOrderType,
+  HisAdjustStockRequest,
 } from '@shared/api.interface';
+
+const ITERATIONS = 100000;
+const KEY_LEN = 64;
+const DIGEST = 'sha256';
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 
 function toNum(v: unknown): number {
   return v === null || v === undefined || v === '' ? 0 : Number(v);
@@ -62,12 +129,444 @@ function toDateStr(v: unknown): string | undefined {
   if (v instanceof Date) return v.toISOString();
   return String(v);
 }
+function hashPassword(password: string): string {
+  const salt = randomBytes(16).toString('hex');
+  const hash = pbkdf2Sync(password, salt, ITERATIONS, KEY_LEN, DIGEST).toString('hex');
+  return `pbkdf2$${ITERATIONS}$${salt}$${hash}`;
+}
+function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split('$');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+  const its = parseInt(parts[1], 10);
+  const salt = parts[2];
+  const expectedHash = parts[3];
+  const actualHash = pbkdf2Sync(password, salt, its, KEY_LEN, DIGEST).toString('hex');
+  return actualHash === expectedHash;
+}
+function genId(): string {
+  return randomBytes(16).toString('hex');
+}
+
+interface InMemoryStore {
+  purchaseOrders: HisPurchaseOrder[];
+  requisitions: HisRequisition[];
+  stocktakes: HisStocktake[];
+  auditLogs: HisAuditLog[];
+  dictItems: HisDictItem[];
+  insuranceSettlements: HisInsuranceSettlement[];
+  insuranceDrugs: HisInsuranceDrugItem[];
+  insurancePolicies: HisInsurancePolicy[];
+  systemLogs: HisSystemLog[];
+  startTime: number;
+  requestCount: number;
+  errorCount: number;
+}
 
 @Injectable()
-export class HisService {
+export class HisService implements OnModuleInit {
+  private readonly logger = new Logger(HisService.name);
+
+  private store: InMemoryStore = {
+    purchaseOrders: [],
+    requisitions: [],
+    stocktakes: [],
+    auditLogs: [],
+    dictItems: [],
+    insuranceSettlements: [],
+    insuranceDrugs: [],
+    insurancePolicies: [],
+    systemLogs: [],
+    startTime: Date.now(),
+    requestCount: 0,
+    errorCount: 0,
+  };
+
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
+
+  async onModuleInit(): Promise<void> {
+    // 确保数据库 schema 完整（用户扩展列 + 库存单据表）
+    try {
+      await this.ensureUserSchema();
+      await this.ensureInventoryOrdersTable();
+    } catch (err) {
+      this.logger.warn('HIS schema 初始化失败，跳过: ' + (err as Error).message);
+    }
+
+    // 初始账号 LEKE/010321，角色 admin
+    try {
+      const [existing] = await this.db
+        .select()
+        .from(appUsers)
+        .where(eq(appUsers.username, 'LEKE'))
+        .limit(1);
+      if (!existing) {
+        const passwordHash = hashPassword('010321');
+        const row = await this.tryCreateAdminWithRealColumns(passwordHash)
+          ?? await this.tryCreateAdminFallback(passwordHash);
+        if (row) {
+          this.logger.log(`HIS 初始管理员已创建: ${row.username}`);
+        }
+      } else {
+        // 确保 roles 字段有值（真实列优先）
+        const existingRow = existing as Record<string, unknown>;
+        const currentRole = existingRow.role;
+        const hasRole = currentRole !== undefined && currentRole !== null && currentRole !== '';
+        if (!hasRole) {
+          await this.setUserProfile(existing.id, { roles: ['admin'], level: '正高级', isActive: true });
+        } else {
+          const isAdmin = Array.isArray(currentRole)
+            ? (currentRole as string[]).includes('admin')
+            : currentRole === 'admin';
+          if (!isAdmin) {
+            await this.db.update(appUsers).set({ role: ['admin'] } as any)
+              .where(eq(appUsers.id, existing.id)).catch(() => {
+                // 列不存在，用 fallback
+                this.setUserProfile(existing.id, { roles: ['admin'] }).catch(() => undefined);
+              });
+          }
+        }
+      }
+    } catch (err) {
+      this.logger.warn('HIS 初始管理员创建失败，可能表结构不兼容，跳过: ' + (err as Error).message);
+    }
+
+    // 预置系统字典
+    this.seedDictItems();
+    // 预置医保政策
+    this.seedInsurancePolicies();
+    // 预置系统日志一条启动记录
+    this.addSystemLog('info', 'system', 'HIS 系统启动完成');
+  }
+
+  private async tryCreateAdminWithRealColumns(
+    passwordHash: string,
+  ): Promise<{ id: string; username: string } | null> {
+    try {
+      const rows = await this.db
+        .insert(appUsers)
+        .values({
+          username: 'LEKE',
+          passwordHash,
+          realName: '系统管理员',
+          email: 'leke@hospital.local',
+          role: ['admin'],
+          title: '',
+          level: '正高级',
+          signatureUrl: '',
+          isActive: true,
+        } as any)
+        .returning({ id: appUsers.id, username: appUsers.username });
+      return rows[0] ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async tryCreateAdminFallback(
+    passwordHash: string,
+  ): Promise<{ id: string; username: string } | null> {
+    const rows = await this.db
+      .insert(appUsers)
+      .values({
+        username: 'LEKE',
+        passwordHash,
+        realName: '系统管理员',
+        email: 'leke@hospital.local',
+      })
+      .returning({ id: appUsers.id, username: appUsers.username });
+    const row = rows[0];
+    if (!row) return null;
+    // fallback 到 app_settings
+    await this.db.insert(appSettings).values({
+      settingKey: `his_user_${row.id}_profile`,
+      settingValue: JSON.stringify({
+        roles: ['admin'],
+        department: '',
+        title: '',
+        level: '正高级',
+        signatureUrl: '',
+        isActive: true,
+      }),
+    }).onConflictDoNothing();
+    return row;
+  }
+
+  // 检测并补充 app_users 表的扩展列（role / department_id / title / level / signature_url / is_active）
+  private async ensureUserSchema(): Promise<void> {
+    const columnsToAdd: { name: string; definition: string }[] = [
+      { name: 'role', definition: 'TEXT[] DEFAULT \'{user}\'' },
+      { name: 'department_id', definition: 'UUID' },
+      { name: 'title', definition: 'VARCHAR(50)' },
+      { name: 'level', definition: 'VARCHAR(20)' },
+      { name: 'signature_url', definition: 'VARCHAR(500)' },
+      { name: 'is_active', definition: 'BOOLEAN DEFAULT TRUE' },
+    ];
+
+    const colResult = await this.db.execute(sql`
+      SELECT column_name FROM information_schema.columns
+      WHERE table_name = 'app_users' AND table_schema = 'public'
+    `);
+    const colRows = (colResult as unknown as { rows: { column_name: string }[] }).rows ?? [];
+    const existingCols = new Set(colRows.map((r: { column_name: string }) => r.column_name));
+
+    let added = 0;
+    for (const col of columnsToAdd) {
+      if (!existingCols.has(col.name)) {
+        await this.db.execute(sql.raw(`ALTER TABLE app_users ADD COLUMN ${col.name} ${col.definition}`));
+        added += 1;
+      }
+    }
+    if (added > 0) {
+      this.logger.log(`HIS app_users 表已新增 ${added} 个扩展列`);
+    }
+  }
+
+  // 确保 his_inventory_orders 单据表存在
+  private async ensureInventoryOrdersTable(): Promise<void> {
+    const tblResult = await this.db.execute(sql`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_name = 'his_inventory_orders' AND table_schema = 'public'
+    `);
+    const tblRows = (tblResult as unknown as { rows: { table_name: string }[] }).rows ?? [];
+    if (tblRows.length > 0) {
+      return;
+    }
+    await this.db.execute(sql.raw(`
+      CREATE TABLE his_inventory_orders (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        order_no VARCHAR(50) UNIQUE NOT NULL,
+        type VARCHAR(20) NOT NULL DEFAULT 'purchase',
+        status VARCHAR(20) NOT NULL DEFAULT 'draft',
+        supplier VARCHAR(200),
+        operator VARCHAR(50),
+        total_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+        remark TEXT,
+        items JSONB NOT NULL DEFAULT '[]'::jsonb,
+        submitted_at TIMESTAMPTZ,
+        completed_at TIMESTAMPTZ,
+        _created_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        _updated_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `));
+    await this.db.execute(sql.raw(`
+      CREATE INDEX idx_his_inventory_orders_type ON his_inventory_orders(type)
+    `));
+    await this.db.execute(sql.raw(`
+      CREATE INDEX idx_his_inventory_orders_status ON his_inventory_orders(status)
+    `));
+    await this.db.execute(sql.raw(`
+      CREATE INDEX idx_his_inventory_orders_created_at ON his_inventory_orders(_created_at)
+    `));
+    this.logger.log('HIS his_inventory_orders 单据表已创建');
+  }
+
+  private seedDictItems(): void {
+    const defaults: Omit<HisDictItem, 'id' | 'createdAt'>[] = [
+      // 职称
+      { category: 'title', code: 'resident', name: '住院医师', sortOrder: 1, isActive: true },
+      { category: 'title', code: 'attending', name: '主治医师', sortOrder: 2, isActive: true },
+      { category: 'title', code: 'associate_chief', name: '副主任医师', sortOrder: 3, isActive: true },
+      { category: 'title', code: 'chief', name: '主任医师', sortOrder: 4, isActive: true },
+      { category: 'title', code: 'nurse', name: '护士', sortOrder: 5, isActive: true },
+      { category: 'title', code: 'nurse_practitioner', name: '护师', sortOrder: 6, isActive: true },
+      { category: 'title', code: 'charge_nurse', name: '主管护师', sortOrder: 7, isActive: true },
+      { category: 'title', code: 'associate_chief_nurse', name: '副主任护师', sortOrder: 8, isActive: true },
+      { category: 'title', code: 'chief_nurse', name: '主任护师', sortOrder: 9, isActive: true },
+      { category: 'title', code: 'pharmacist', name: '药师', sortOrder: 10, isActive: true },
+      { category: 'title', code: 'charge_pharmacist', name: '主管药师', sortOrder: 11, isActive: true },
+      // 级别
+      { category: 'level', code: 'junior', name: '初级', sortOrder: 1, isActive: true },
+      { category: 'level', code: 'intermediate', name: '中级', sortOrder: 2, isActive: true },
+      { category: 'level', code: 'associate_senior', name: '副高级', sortOrder: 3, isActive: true },
+      { category: 'level', code: 'senior', name: '正高级', sortOrder: 4, isActive: true },
+      // 角色
+      { category: 'role', code: 'admin', name: '管理员', sortOrder: 1, isActive: true },
+      { category: 'role', code: 'doctor', name: '医生', sortOrder: 2, isActive: true },
+      { category: 'role', code: 'nurse', name: '护士', sortOrder: 3, isActive: true },
+      { category: 'role', code: 'pharmacist', name: '药师', sortOrder: 4, isActive: true },
+      // 科室类型
+      { category: 'dept_type', code: 'clinical', name: '临床科室', sortOrder: 1, isActive: true },
+      { category: 'dept_type', code: 'medical_tech', name: '医技科室', sortOrder: 2, isActive: true },
+      { category: 'dept_type', code: 'functional', name: '职能科室', sortOrder: 3, isActive: true },
+    ];
+    for (const item of defaults) {
+      this.store.dictItems.push({
+        ...item,
+        id: genId(),
+        createdAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  private seedInsurancePolicies(): void {
+    const policies: Omit<HisInsurancePolicy, 'id'>[] = [
+      { policyKey: 'reimbursement_rate_inpatient', policyName: '住院报销比例', policyValue: '0.85', description: '住院费用医保报销比例' },
+      { policyKey: 'reimbursement_rate_outpatient', policyName: '门诊报销比例', policyValue: '0.60', description: '门诊费用医保报销比例' },
+      { policyKey: 'deductible_inpatient', policyName: '住院起付线', policyValue: '800', description: '住院报销起付金额' },
+      { policyKey: 'max_reimbursement', policyName: '年度最高支付限额', policyValue: '500000', description: '年度医保最高支付限额' },
+    ];
+    for (const p of policies) {
+      this.store.insurancePolicies.push({ ...p, id: genId() });
+    }
+  }
+
+  private addSystemLog(level: HisSystemLog['level'], module: string, message: string, detail?: string): void {
+    this.store.systemLogs.unshift({
+      id: genId(),
+      level,
+      module,
+      message,
+      detail,
+      createdAt: new Date().toISOString(),
+    });
+    if (this.store.systemLogs.length > 2000) {
+      this.store.systemLogs.length = 2000;
+    }
+  }
+
+  private addAuditLog(entry: Omit<HisAuditLog, 'id' | 'createdAt'>): void {
+    this.store.auditLogs.unshift({
+      ...entry,
+      id: genId(),
+      createdAt: new Date().toISOString(),
+    });
+    if (this.store.auditLogs.length > 5000) {
+      this.store.auditLogs.length = 5000;
+    }
+  }
+
+  // ========== 用户扩展字段（优先真实列，兼容 app_settings 旧数据） ==========
+
+  private async getUserProfileMap(userIds: string[]): Promise<Map<string, {
+    role: string[];
+    department: string;
+    departmentId: string;
+    title: string;
+    level: string;
+    signatureUrl: string;
+    isActive: boolean;
+  }>> {
+    const map = new Map<string, any>();
+    if (userIds.length === 0) return map;
+    try {
+      // 先从真实列读取（role / department_id / title / level / signature_url / is_active）
+      const userRows = await this.db
+        .select()
+        .from(appUsers)
+        .where(inArray(appUsers.id, userIds));
+
+      const hasRealRole = userRows.length > 0 && 'role' in (userRows[0] as Record<string, unknown>);
+
+      if (hasRealRole) {
+        for (const row of userRows) {
+          const r = row as Record<string, unknown>;
+          map.set(r.id as string, {
+            roles: Array.isArray(r.role) ? (r.role as string[]) : (r.role ? [r.role as string] : ['user']),
+            department: '',
+            departmentId: (r.departmentId as string) || '',
+            title: (r.title as string) || '',
+            level: (r.level as string) || '',
+            signatureUrl: (r.signatureUrl as string) || '',
+            isActive: r.isActive !== false,
+          });
+        }
+        return map;
+      }
+    } catch {
+      // 列不存在，fallback 到 app_settings
+    }
+
+    try {
+      const keys = userIds.map((id: string) => `his_user_${id}_profile`);
+      const rows = await this.db
+        .select()
+        .from(appSettings)
+        .where(sql`${appSettings.settingKey} = ANY(ARRAY[${sql.join(keys.map((k: string) => sql`${k}`), sql`, `)}]::text[])`);
+      for (const row of rows) {
+        const uid = row.settingKey.replace('his_user_', '').replace('_profile', '');
+        try {
+          const parsed = JSON.parse(row.settingValue);
+          map.set(uid, {
+            roles: Array.isArray(parsed.roles) ? parsed.roles : (parsed.role ? [parsed.role] : ['user']),
+            department: parsed.department || '',
+            departmentId: '',
+            title: parsed.title || '',
+            level: parsed.level || '',
+            signatureUrl: parsed.signatureUrl || '',
+            isActive: parsed.isActive !== false,
+          });
+        } catch {
+          // ignore
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return map;
+  }
+
+  private async setUserProfile(userId: string, profile: Partial<{
+    roles: string[];
+    department: string;
+    departmentId: string;
+    title: string;
+    level: string;
+    signatureUrl: string;
+    isActive: boolean;
+  }>): Promise<void> {
+    // 优先写真实列
+    try {
+      const patch: Record<string, unknown> = {};
+      if (profile.roles !== undefined) patch.role = profile.roles;
+      if (profile.departmentId !== undefined) patch.departmentId = profile.departmentId || null;
+      if (profile.title !== undefined) patch.title = profile.title || null;
+      if (profile.level !== undefined) patch.level = profile.level || null;
+      if (profile.signatureUrl !== undefined) patch.signatureUrl = profile.signatureUrl || null;
+      if (profile.isActive !== undefined) patch.isActive = profile.isActive;
+      if (Object.keys(patch).length > 0) {
+        await this.db.update(appUsers).set(patch as any).where(eq(appUsers.id, userId));
+        return;
+      }
+    } catch {
+      // 列不存在，fallback 到 app_settings
+    }
+
+    const key = `his_user_${userId}_profile`;
+    const [existing] = await this.db.select().from(appSettings).where(eq(appSettings.settingKey, key)).limit(1);
+    const current = existing ? JSON.parse(existing.settingValue) : {
+      roles: ['user'], department: '', departmentId: '', title: '', level: '', signatureUrl: '', isActive: true,
+    };
+    const merged = { ...current, ...profile };
+    if (existing) {
+      await this.db.update(appSettings).set({ settingValue: JSON.stringify(merged) }).where(eq(appSettings.settingKey, key));
+    } else {
+      await this.db.insert(appSettings).values({ settingKey: key, settingValue: JSON.stringify(merged) });
+    }
+  }
+
+  private mapToHisUser(row: any, profile?: any): HisUser {
+    const p = profile || { roles: ['user'], department: '', departmentId: '', title: '', level: '', signatureUrl: '', isActive: true };
+    return {
+      id: row.id,
+      username: row.username,
+      realName: row.realName ?? '',
+      gender: row.gender ?? '',
+      age: row.age ?? '',
+      avatarUrl: row.avatarUrl ?? '',
+      phone: row.phone ?? '',
+      email: row.email ?? '',
+      roles: (p.roles && p.roles.length > 0 ? p.roles : ['user']) as HisUserRole[],
+      departmentId: p.departmentId || undefined,
+      department: p.department || '',
+      title: p.title || '',
+      level: p.level || '',
+      signatureUrl: p.signatureUrl || '',
+      isActive: p.isActive !== false,
+      createdAt: row.createdAt ? toDateStr(row.createdAt) ?? '' : '',
+    };
+  }
 
   async listCampuses(): Promise<HisCampus[]> {
     const rows = await this.db.select().from(hisCampuses).orderBy(hisCampuses.code);
@@ -718,6 +1217,1289 @@ export class HisService {
         ...payload,
       });
     }
+  }
+
+  // ========== HIS 登录 ==========
+
+  async login(username: string, password: string): Promise<HisLoginResponse> {
+    const [user] = await this.db
+      .select()
+      .from(appUsers)
+      .where(eq(appUsers.username, username))
+      .limit(1);
+
+    if (!user || !verifyPassword(password, user.passwordHash)) {
+      throw new UnauthorizedException('用户名或密码错误');
+    }
+
+    const profileMap = await this.getUserProfileMap([user.id]);
+    const profile = profileMap.get(user.id);
+    const hisUser = this.mapToHisUser(user, profile);
+
+    if (!hisUser.isActive) {
+      throw new UnauthorizedException('账号已被停用');
+    }
+
+    // 用 admin_sessions 表存 HIS session（复用现有 session 表，加前缀区分）
+    const token = 'his_' + randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    await this.db.insert(adminSessions).values({
+      sessionToken: token,
+      adminUsername: username,
+      expiresAt,
+    }).onConflictDoNothing();
+
+    this.addAuditLog({
+      userId: user.id,
+      username,
+      action: 'login',
+      module: 'auth',
+      detail: 'HIS 系统登录',
+    });
+
+    this.logger.log(`HIS 用户登录成功: ${username}`);
+    return { token, user: hisUser };
+  }
+
+  async logout(token: string): Promise<void> {
+    if (token) {
+      await this.db.delete(adminSessions).where(eq(adminSessions.sessionToken, token));
+    }
+  }
+
+  async verifyHisToken(token: string): Promise<string | null> {
+    if (!token) return null;
+    const [row] = await this.db
+      .select()
+      .from(adminSessions)
+      .where(eq(adminSessions.sessionToken, token))
+      .limit(1);
+    if (!row) return null;
+    if (row.expiresAt.getTime() < Date.now()) return null;
+    return row.adminUsername;
+  }
+
+  // 根据 token 获取当前登录用户信息（用于 auth/me）
+  async getCurrentUser(token: string): Promise<HisUser> {
+    if (!token) {
+      throw new UnauthorizedException('未登录');
+    }
+    const username = await this.verifyHisToken(token);
+    if (!username) {
+      throw new UnauthorizedException('登录已过期，请重新登录');
+    }
+    const [user] = await this.db
+      .select()
+      .from(appUsers)
+      .where(eq(appUsers.username, username))
+      .limit(1);
+    if (!user) {
+      throw new UnauthorizedException('用户不存在');
+    }
+    const profileMap = await this.getUserProfileMap([user.id]);
+    const profile = profileMap.get(user.id);
+    return this.mapToHisUser(user, profile);
+  }
+
+  // ========== HIS 账号管理 ==========
+
+  async listUsers(role?: string, departmentId?: string): Promise<HisUserListResponse> {
+    const rows = await this.db.select().from(appUsers).orderBy(desc(appUsers.createdAt));
+    const ids = rows.map((r: any) => r.id);
+    const profileMap = await this.getUserProfileMap(ids);
+
+    let items = rows.map((row: any) => this.mapToHisUser(row, profileMap.get(row.id)));
+    if (role) {
+      items = items.filter((u: HisUser) => u.roles.includes(role as HisUserRole));
+    }
+    if (departmentId) {
+      items = items.filter((u: HisUser) => u.departmentId === departmentId);
+    }
+    return { items, total: items.length };
+  }
+
+  async createUser(dto: {
+    username: string;
+    password: string;
+    realName: string;
+    roles: HisUserRole[];
+    gender?: string;
+    age?: string;
+    department?: string;
+    title?: string;
+    level?: string;
+    phone?: string;
+    email?: string;
+  }): Promise<HisUser> {
+    if (!dto.username || !dto.password) {
+      throw new BadRequestException('用户名和密码不能为空');
+    }
+
+    const [existing] = await this.db
+      .select()
+      .from(appUsers)
+      .where(eq(appUsers.username, dto.username))
+      .limit(1);
+    if (existing) {
+      throw new ConflictException('用户名已存在');
+    }
+
+    const passwordHash = hashPassword(dto.password);
+    const [row] = await this.db
+      .insert(appUsers)
+      .values({
+        username: dto.username,
+        passwordHash,
+        realName: dto.realName,
+        gender: dto.gender,
+        age: dto.age,
+        phone: dto.phone,
+        email: dto.email,
+      })
+      .returning();
+
+    if (!row) throw new BadRequestException('创建用户失败');
+
+    await this.setUserProfile(row.id, {
+      roles: dto.roles,
+      departmentId: (dto as any).departmentId || '',
+      department: dto.department,
+      title: dto.title,
+      level: dto.level,
+      signatureUrl: '',
+      isActive: true,
+    });
+
+    const user = this.mapToHisUser(row, {
+      roles: dto.roles,
+      departmentId: (dto as any).departmentId || '',
+      department: dto.department || '',
+      title: dto.title || '',
+      level: dto.level || '',
+      signatureUrl: '',
+      isActive: true,
+    });
+
+    this.addAuditLog({
+      userId: row.id,
+      username: dto.username,
+      action: 'create_user',
+      module: 'users',
+      targetId: row.id,
+      detail: `创建用户 ${dto.username}，角色 ${dto.roles?.join(',') || ''}`,
+    });
+
+    return user;
+  }
+
+  async updateUser(id: string, dto: HisUpdateUserRequest & { updaterUsername?: string }): Promise<HisUser> {
+    const [existing] = await this.db
+      .select()
+      .from(appUsers)
+      .where(eq(appUsers.id, id))
+      .limit(1);
+    if (!existing) throw new NotFoundException('用户不存在');
+
+    const patch: any = {};
+    if (dto.realName !== undefined) patch.realName = dto.realName;
+    if (dto.gender !== undefined) patch.gender = dto.gender;
+    if (dto.age !== undefined) patch.age = dto.age;
+    if (dto.phone !== undefined) patch.phone = dto.phone;
+    if (dto.email !== undefined) patch.email = dto.email;
+    if (dto.password) patch.passwordHash = hashPassword(dto.password);
+
+    let updatedRow = existing;
+    if (Object.keys(patch).length > 0) {
+      const [row] = await this.db.update(appUsers).set(patch).where(eq(appUsers.id, id)).returning();
+      if (row) updatedRow = row;
+    }
+
+    const profilePatch: any = {};
+    if (dto.roles !== undefined) profilePatch.roles = dto.roles;
+    if ((dto as any).departmentId !== undefined) profilePatch.departmentId = (dto as any).departmentId;
+    if (dto.department !== undefined) profilePatch.department = dto.department;
+    if (dto.title !== undefined) profilePatch.title = dto.title;
+    if (dto.level !== undefined) profilePatch.level = dto.level;
+    if (dto.signatureUrl !== undefined) profilePatch.signatureUrl = dto.signatureUrl;
+    if (dto.isActive !== undefined) profilePatch.isActive = dto.isActive;
+
+    if (Object.keys(profilePatch).length > 0) {
+      await this.setUserProfile(id, profilePatch);
+    }
+
+    const profileMap = await this.getUserProfileMap([id]);
+    const user = this.mapToHisUser(updatedRow, profileMap.get(id));
+
+    this.addAuditLog({
+      username: dto.updaterUsername || 'system',
+      action: 'update_user',
+      module: 'users',
+      targetId: id,
+      detail: `更新用户信息`,
+    });
+
+    return user;
+  }
+
+  async deleteUser(id: string): Promise<void> {
+    const deleted = await this.db.delete(appUsers).where(eq(appUsers.id, id)).returning({ id: appUsers.id, username: appUsers.username });
+    if (deleted.length === 0) throw new NotFoundException('用户不存在');
+
+    try {
+      await this.db.delete(appSettings).where(eq(appSettings.settingKey, `his_user_${id}_profile`));
+    } catch {
+      // ignore
+    }
+
+    this.addAuditLog({
+      action: 'delete_user',
+      module: 'users',
+      targetId: id,
+      detail: `删除用户 ${deleted[0].username}`,
+    });
+  }
+
+  // ========== 患者批量删除 ==========
+
+  async deleteInpatients(ids: string[]): Promise<HisBatchDeleteResponse> {
+    if (!ids || ids.length === 0) {
+      return { deletedCount: 0 };
+    }
+
+    let deletedCount = 0;
+    await this.db.transaction(async (tx) => {
+      // 级联删除相关表记录
+      await tx.delete(hisOrders).where(inArray(hisOrders.inpatientId, ids));
+      await tx.delete(hisVitalSigns).where(inArray(hisVitalSigns.inpatientId, ids));
+      await tx.delete(hisNursingRecords).where(inArray(hisNursingRecords.inpatientId, ids));
+      await tx.delete(hisProgressNotes).where(inArray(hisProgressNotes.inpatientId, ids));
+      await tx.delete(hisFeeRecords).where(inArray(hisFeeRecords.inpatientId, ids));
+      await tx.delete(hisDeposits).where(inArray(hisDeposits.inpatientId, ids));
+      await tx.delete(hisExaminationRequests).where(inArray(hisExaminationRequests.inpatientId, ids));
+      await tx.delete(hisTransfers).where(inArray(hisTransfers.inpatientId, ids));
+      await tx.delete(hisDischargeSummaries).where(inArray(hisDischargeSummaries.inpatientId, ids));
+      await tx.delete(hisInpatientRecordsHome).where(inArray(hisInpatientRecordsHome.inpatientId, ids));
+
+      // 释放床位
+      const inpatients = await tx.select({ bedId: hisInpatients.bedId })
+        .from(hisInpatients)
+        .where(inArray(hisInpatients.id, ids));
+      const bedIds = inpatients
+        .map((r: any) => r.bedId)
+        .filter((b: string | null | undefined) => b);
+      if (bedIds.length > 0) {
+        await tx.update(hisBeds).set({ status: 'empty' }).where(inArray(hisBeds.id, bedIds));
+      }
+
+      const result = await tx.delete(hisInpatients)
+        .where(inArray(hisInpatients.id, ids))
+        .returning({ id: hisInpatients.id });
+      deletedCount = result.length;
+    });
+
+    this.addAuditLog({
+      action: 'batch_delete_inpatients',
+      module: 'inpatients',
+      detail: `批量删除 ${deletedCount} 名患者`,
+    });
+
+    return { deletedCount };
+  }
+
+  async deleteInpatient(id: string): Promise<void> {
+    const result = await this.deleteInpatients([id]);
+    if (result.deletedCount === 0) {
+      throw new NotFoundException('患者不存在');
+    }
+  }
+
+  // ========== 科室管理 ==========
+
+  async createDepartment(dto: HisCreateDepartmentRequest): Promise<HisDepartment> {
+    if (!dto.code || !dto.name) {
+      throw new BadRequestException('科室编码和名称不能为空');
+    }
+    const [existing] = await this.db
+      .select()
+      .from(hisDepartments)
+      .where(eq(hisDepartments.code, dto.code))
+      .limit(1);
+    if (existing) {
+      throw new ConflictException('科室编码已存在');
+    }
+    const [row] = await this.db
+      .insert(hisDepartments)
+      .values({
+        code: dto.code,
+        name: dto.name,
+        deptType: dto.deptType || 'clinical',
+        description: dto.description,
+      })
+      .returning();
+
+    this.addAuditLog({
+      action: 'create_department',
+      module: 'departments',
+      targetId: row.id,
+      detail: `创建科室 ${dto.name}`,
+    });
+
+    return row as unknown as HisDepartment;
+  }
+
+  async updateDepartment(id: string, dto: HisUpdateDepartmentRequest): Promise<HisDepartment> {
+    const [existing] = await this.db
+      .select()
+      .from(hisDepartments)
+      .where(eq(hisDepartments.id, id))
+      .limit(1);
+    if (!existing) throw new NotFoundException('科室不存在');
+
+    const patch: any = {};
+    if (dto.name !== undefined) patch.name = dto.name;
+    if (dto.deptType !== undefined) patch.deptType = dto.deptType;
+    if (dto.description !== undefined) patch.description = dto.description;
+
+    const [row] = await this.db
+      .update(hisDepartments)
+      .set(patch)
+      .where(eq(hisDepartments.id, id))
+      .returning();
+
+    this.addAuditLog({
+      action: 'update_department',
+      module: 'departments',
+      targetId: id,
+      detail: `更新科室信息`,
+    });
+
+    return row as unknown as HisDepartment;
+  }
+
+  async deleteDepartment(id: string): Promise<void> {
+    const deleted = await this.db
+      .delete(hisDepartments)
+      .where(eq(hisDepartments.id, id))
+      .returning({ id: hisDepartments.id, name: hisDepartments.name });
+    if (deleted.length === 0) throw new NotFoundException('科室不存在');
+
+    this.addAuditLog({
+      action: 'delete_department',
+      module: 'departments',
+      targetId: id,
+      detail: `删除科室 ${deleted[0].name}`,
+    });
+  }
+
+  // ========== 药品库存管理 ==========
+
+  async createDrug(dto: HisCreateDrugRequest): Promise<HisDrugInventory> {
+    if (!dto.drugKey || !dto.drugName) {
+      throw new BadRequestException('药品编码和名称不能为空');
+    }
+    const [row] = await this.db
+      .insert(hisDrugInventory)
+      .values({
+        drugKey: dto.drugKey,
+        drugName: dto.drugName,
+        specLabel: dto.specLabel,
+        manufacturer: dto.manufacturer,
+        batchNo: dto.batchNo,
+        expiryDate: dto.expiryDate,
+        quantity: dto.quantity ?? 0,
+        unit: dto.unit || '盒',
+        unitPrice: dto.unitPrice.toString(),
+        lowStockThreshold: dto.lowStockThreshold ?? 10,
+      })
+      .returning();
+
+    this.addAuditLog({
+      action: 'create_drug',
+      module: 'drug_inventory',
+      targetId: row.id,
+      detail: `新增药品 ${dto.drugName}，数量 ${dto.quantity ?? 0}`,
+    });
+
+    return {
+      ...(row as any),
+      unitPrice: toNum(row.unitPrice),
+      quantity: Number(row.quantity),
+      lowStockThreshold: Number(row.lowStockThreshold),
+    } as HisDrugInventory;
+  }
+
+  async updateDrug(id: string, dto: HisUpdateDrugRequest): Promise<HisDrugInventory> {
+    const [existing] = await this.db
+      .select()
+      .from(hisDrugInventory)
+      .where(eq(hisDrugInventory.id, id))
+      .limit(1);
+    if (!existing) throw new NotFoundException('药品不存在');
+
+    const patch: any = {};
+    if (dto.drugName !== undefined) patch.drugName = dto.drugName;
+    if (dto.specLabel !== undefined) patch.specLabel = dto.specLabel;
+    if (dto.manufacturer !== undefined) patch.manufacturer = dto.manufacturer;
+    if (dto.batchNo !== undefined) patch.batchNo = dto.batchNo;
+    if (dto.expiryDate !== undefined) patch.expiryDate = dto.expiryDate;
+    if (dto.quantity !== undefined) patch.quantity = dto.quantity;
+    if (dto.unit !== undefined) patch.unit = dto.unit;
+    if (dto.unitPrice !== undefined) patch.unitPrice = dto.unitPrice.toString();
+    if (dto.lowStockThreshold !== undefined) patch.lowStockThreshold = dto.lowStockThreshold;
+
+    const [row] = await this.db
+      .update(hisDrugInventory)
+      .set(patch)
+      .where(eq(hisDrugInventory.id, id))
+      .returning();
+
+    this.addAuditLog({
+      action: 'update_drug',
+      module: 'drug_inventory',
+      targetId: id,
+      detail: `更新药品库存信息`,
+    });
+
+    return {
+      ...(row as any),
+      unitPrice: toNum(row.unitPrice),
+      quantity: Number(row.quantity),
+      lowStockThreshold: Number(row.lowStockThreshold),
+    } as HisDrugInventory;
+  }
+
+  // 采购入库单
+  async listPurchaseOrders(page: number = 1, pageSize: number = 20): Promise<HisPurchaseOrderListResponse> {
+    const items = this.store.purchaseOrders.slice((page - 1) * pageSize, page * pageSize);
+    return { items, total: this.store.purchaseOrders.length };
+  }
+
+  async createPurchaseOrder(dto: HisCreatePurchaseOrderRequest): Promise<HisPurchaseOrder> {
+    const orderNo = `CG${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
+    const totalAmount = dto.items.reduce((sum: number, item: any) => sum + (item.quantity * item.unitPrice), 0);
+
+    const items: HisPurchaseOrder['items'] = [];
+    for (const item of dto.items) {
+      let drugId = item.drugId || '';
+      let drugName = item.drugName;
+      // 如果有 drugId，查真实库存并入库
+      if (drugId) {
+        try {
+          const [drug] = await this.db.select().from(hisDrugInventory).where(eq(hisDrugInventory.id, drugId)).limit(1);
+          if (drug) {
+            drugName = drug.drugName;
+            await this.db.execute(sql`
+              UPDATE his_drug_inventory SET quantity = quantity + ${item.quantity} WHERE id = ${drugId}
+            `);
+          }
+        } catch {
+          // ignore
+        }
+      }
+      items.push({
+        drugId,
+        drugName,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      });
+    }
+
+    const order: HisPurchaseOrder = {
+      id: genId(),
+      orderNo,
+      supplier: dto.supplier,
+      items,
+      totalAmount,
+      status: 'received',
+      operatorName: dto.operatorName,
+      createdAt: new Date().toISOString(),
+      receivedAt: new Date().toISOString(),
+    };
+    this.store.purchaseOrders.unshift(order);
+
+    this.addAuditLog({
+      action: 'create_purchase_order',
+      module: 'drug_inventory',
+      targetId: order.id,
+      detail: `创建采购入库单 ${orderNo}，金额 ${totalAmount}`,
+    });
+
+    return order;
+  }
+
+  // 请领单
+  async listRequisitions(page: number = 1, pageSize: number = 20): Promise<HisRequisitionListResponse> {
+    const items = this.store.requisitions.slice((page - 1) * pageSize, page * pageSize);
+    return { items, total: this.store.requisitions.length };
+  }
+
+  async createRequisition(dto: HisCreateRequisitionRequest): Promise<HisRequisition> {
+    const requisitionNo = `QL${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
+
+    const items: HisRequisition['items'] = [];
+    for (const item of dto.items) {
+      let drugId = item.drugId || '';
+      let drugName = item.drugName;
+      if (drugId) {
+        try {
+          const [drug] = await this.db.select().from(hisDrugInventory).where(eq(hisDrugInventory.id, drugId)).limit(1);
+          if (drug) drugName = drug.drugName;
+        } catch {
+          // ignore
+        }
+      }
+      items.push({ drugId, drugName, quantity: item.quantity });
+    }
+
+    const req: HisRequisition = {
+      id: genId(),
+      requisitionNo,
+      department: dto.department,
+      items,
+      status: 'pending',
+      requesterName: dto.requesterName,
+      createdAt: new Date().toISOString(),
+    };
+    this.store.requisitions.unshift(req);
+
+    this.addAuditLog({
+      action: 'create_requisition',
+      module: 'drug_inventory',
+      targetId: req.id,
+      detail: `创建请领单 ${requisitionNo}`,
+    });
+
+    return req;
+  }
+
+  // 盘点单
+  async listStocktakes(page: number = 1, pageSize: number = 20): Promise<HisStocktakeListResponse> {
+    const items = this.store.stocktakes.slice((page - 1) * pageSize, page * pageSize);
+    return { items, total: this.store.stocktakes.length };
+  }
+
+  async createStocktake(dto: HisCreateStocktakeRequest): Promise<HisStocktake> {
+    const stocktakeNo = `PD${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
+
+    const items: HisStocktake['items'] = dto.items.map((item: any) => ({
+      drugId: item.drugId,
+      drugName: item.drugName,
+      systemQty: item.systemQty,
+      actualQty: item.actualQty,
+      diffQty: item.actualQty - item.systemQty,
+    }));
+
+    const stocktake: HisStocktake = {
+      id: genId(),
+      stocktakeNo,
+      items,
+      status: 'confirmed',
+      operatorName: dto.operatorName,
+      createdAt: new Date().toISOString(),
+      confirmedAt: new Date().toISOString(),
+    };
+    this.store.stocktakes.unshift(stocktake);
+
+    this.addAuditLog({
+      action: 'create_stocktake',
+      module: 'drug_inventory',
+      targetId: stocktake.id,
+      detail: `创建盘点单 ${stocktakeNo}`,
+    });
+
+    return stocktake;
+  }
+
+  // ========== 公告管理 ==========
+
+  async listAnnouncements(
+    page: number = 1,
+    pageSize: number = 20,
+  ): Promise<HisAnnouncementListResponse> {
+    const offset = (page - 1) * pageSize;
+    const [items, countResult] = await Promise.all([
+      this.db.select().from(announcements).orderBy(desc(announcements.createdAt)).limit(pageSize).offset(offset),
+      this.db.select({ count: count() }).from(announcements),
+    ]);
+
+    return {
+      items: items.map((row: any) => ({
+        id: row.id,
+        title: row.title,
+        content: row.content,
+        isActive: row.isActive,
+        createdAt: toDateStr(row.createdAt) ?? '',
+        updatedAt: toDateStr(row.updatedAt) ?? '',
+      })),
+      total: Number(countResult[0]?.count ?? 0),
+      page,
+      pageSize,
+    };
+  }
+
+  async createAnnouncement(dto: HisCreateAnnouncementRequest): Promise<Announcement> {
+    const [row] = await this.db
+      .insert(announcements)
+      .values({
+        title: dto.title,
+        content: dto.content,
+        isActive: dto.isActive ?? false,
+      })
+      .returning();
+
+    this.addAuditLog({
+      action: 'create_announcement',
+      module: 'announcements',
+      targetId: row.id,
+      detail: `创建公告 ${dto.title}`,
+    });
+
+    return {
+      id: row.id,
+      title: row.title,
+      content: row.content,
+      isActive: row.isActive,
+      createdAt: toDateStr(row.createdAt) ?? '',
+      updatedAt: toDateStr(row.updatedAt) ?? '',
+    };
+  }
+
+  async updateAnnouncement(id: string, dto: HisUpdateAnnouncementRequest): Promise<Announcement> {
+    const [existing] = await this.db.select().from(announcements).where(eq(announcements.id, id)).limit(1);
+    if (!existing) throw new NotFoundException('公告不存在');
+
+    const patch: any = {};
+    if (dto.title !== undefined) patch.title = dto.title;
+    if (dto.content !== undefined) patch.content = dto.content;
+    if (dto.isActive !== undefined) patch.isActive = dto.isActive;
+
+    const [row] = await this.db
+      .update(announcements)
+      .set(patch)
+      .where(eq(announcements.id, id))
+      .returning();
+
+    this.addAuditLog({
+      action: 'update_announcement',
+      module: 'announcements',
+      targetId: id,
+      detail: `更新公告`,
+    });
+
+    return {
+      id: row.id,
+      title: row.title,
+      content: row.content,
+      isActive: row.isActive,
+      createdAt: toDateStr(row.createdAt) ?? '',
+      updatedAt: toDateStr(row.updatedAt) ?? '',
+    };
+  }
+
+  async deleteAnnouncement(id: string): Promise<void> {
+    const deleted = await this.db
+      .delete(announcements)
+      .where(eq(announcements.id, id))
+      .returning({ id: announcements.id, title: announcements.title });
+    if (deleted.length === 0) throw new NotFoundException('公告不存在');
+
+    this.addAuditLog({
+      action: 'delete_announcement',
+      module: 'announcements',
+      targetId: id,
+      detail: `删除公告 ${deleted[0].title}`,
+    });
+  }
+
+  // ========== 审计日志 ==========
+
+  async listAuditLogs(
+    page: number = 1,
+    pageSize: number = 20,
+  ): Promise<HisAuditLogListResponse> {
+    const items = this.store.auditLogs.slice((page - 1) * pageSize, page * pageSize);
+    return {
+      items,
+      total: this.store.auditLogs.length,
+      page,
+      pageSize,
+    };
+  }
+
+  async clearAuditLogs(): Promise<void> {
+    this.store.auditLogs = [];
+    this.addSystemLog('warn', 'audit', '审计日志已被清空');
+  }
+
+  // ========== 系统字典 ==========
+
+  async listDictItems(category: string): Promise<{ items: HisDictItem[]; total: number }> {
+    const items = this.store.dictItems
+      .filter((item: HisDictItem) => item.category === category && item.isActive)
+      .sort((a: HisDictItem, b: HisDictItem) => a.sortOrder - b.sortOrder);
+    return { items, total: items.length };
+  }
+
+  async createDictItem(dto: HisCreateDictItemRequest): Promise<HisDictItem> {
+    const item: HisDictItem = {
+      id: genId(),
+      category: dto.category,
+      code: dto.code,
+      name: dto.name,
+      sortOrder: dto.sortOrder ?? 1,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+    };
+    this.store.dictItems.push(item);
+
+    this.addAuditLog({
+      action: 'create_dict_item',
+      module: 'dict',
+      targetId: item.id,
+      detail: `新增字典项 ${dto.category}/${dto.code}`,
+    });
+
+    return item;
+  }
+
+  async updateDictItem(id: string, dto: HisUpdateDictItemRequest): Promise<HisDictItem> {
+    const item = this.store.dictItems.find((i: HisDictItem) => i.id === id);
+    if (!item) throw new NotFoundException('字典项不存在');
+
+    if (dto.name !== undefined) item.name = dto.name;
+    if (dto.sortOrder !== undefined) item.sortOrder = dto.sortOrder;
+    if (dto.isActive !== undefined) item.isActive = dto.isActive;
+
+    this.addAuditLog({
+      action: 'update_dict_item',
+      module: 'dict',
+      targetId: id,
+      detail: `更新字典项`,
+    });
+
+    return item;
+  }
+
+  async deleteDictItem(id: string): Promise<void> {
+    const index = this.store.dictItems.findIndex((i: HisDictItem) => i.id === id);
+    if (index === -1) throw new NotFoundException('字典项不存在');
+    const item = this.store.dictItems[index];
+    this.store.dictItems.splice(index, 1);
+
+    this.addAuditLog({
+      action: 'delete_dict_item',
+      module: 'dict',
+      targetId: id,
+      detail: `删除字典项 ${item.category}/${item.code}`,
+    });
+  }
+
+  // ========== 医保结算 ==========
+
+  async listInsuranceSettlements(
+    page: number = 1,
+    pageSize: number = 20,
+  ): Promise<HisInsuranceSettlementListResponse> {
+    const items = this.store.insuranceSettlements.slice((page - 1) * pageSize, page * pageSize);
+    return { items, total: this.store.insuranceSettlements.length, page, pageSize };
+  }
+
+  async getInsuranceSettlement(id: string): Promise<HisInsuranceSettlement> {
+    const item = this.store.insuranceSettlements.find((s: HisInsuranceSettlement) => s.id === id);
+    if (!item) throw new NotFoundException('结算记录不存在');
+    return item;
+  }
+
+  async deleteInsuranceSettlement(id: string): Promise<void> {
+    const index = this.store.insuranceSettlements.findIndex((s: HisInsuranceSettlement) => s.id === id);
+    if (index === -1) throw new NotFoundException('结算记录不存在');
+    this.store.insuranceSettlements.splice(index, 1);
+
+    this.addAuditLog({
+      action: 'delete_insurance_settlement',
+      module: 'insurance',
+      targetId: id,
+      detail: `删除医保结算记录`,
+    });
+  }
+
+  async listInsuranceDrugDirectory(
+    page: number = 1,
+    pageSize: number = 20,
+    keyword?: string,
+  ): Promise<HisInsuranceDrugDirectoryResponse> {
+    let items = this.store.insuranceDrugs;
+    if (keyword) {
+      const kw = keyword.toLowerCase();
+      items = items.filter((d: HisInsuranceDrugItem) =>
+        d.drugName.toLowerCase().includes(kw) || d.drugCode.toLowerCase().includes(kw)
+      );
+    }
+    const total = items.length;
+    const paginated = items.slice((page - 1) * pageSize, page * pageSize);
+    return { items: paginated, total };
+  }
+
+  async listInsurancePolicies(): Promise<HisInsurancePoliciesResponse> {
+    return { items: this.store.insurancePolicies };
+  }
+
+  // ========== 运维 / 日志导出 ==========
+
+  async listSystemLogs(
+    page: number = 1,
+    pageSize: number = 50,
+    level?: string,
+    module?: string,
+  ): Promise<HisSystemLogListResponse> {
+    let items = this.store.systemLogs;
+    if (level) items = items.filter((l: HisSystemLog) => l.level === level);
+    if (module) items = items.filter((l: HisSystemLog) => l.module === module);
+    const total = items.length;
+    const paginated = items.slice((page - 1) * pageSize, page * pageSize);
+    return { items: paginated, total, page, pageSize };
+  }
+
+  async exportSystemLogs(level?: string, module?: string): Promise<string> {
+    let items = this.store.systemLogs;
+    if (level) items = items.filter((l: HisSystemLog) => l.level === level);
+    if (module) items = items.filter((l: HisSystemLog) => l.module === module);
+
+    const header = ['时间', '级别', '模块', '消息', '详情'];
+    const lines: string[] = [header.join(',')];
+    for (const log of items) {
+      lines.push([
+        log.createdAt,
+        log.level,
+        log.module,
+        `"${(log.message || '').replace(/"/g, '""')}"`,
+        `"${(log.detail || '').replace(/"/g, '""')}"`,
+      ].join(','));
+    }
+    return '\uFEFF' + lines.join('\n');
+  }
+
+  async getSystemMetrics(): Promise<HisSystemMetrics> {
+    const uptimeSeconds = Math.floor((Date.now() - this.store.startTime) / 1000);
+    const errorRate = this.store.requestCount > 0
+      ? Math.round((this.store.errorCount / this.store.requestCount) * 10000) / 10000
+      : 0;
+
+    // 从真实表取一些数据做模拟指标
+    let totalBeds = 0;
+    let totalUsers = 0;
+    try {
+      const [{ bedCount }] = await this.db.select({ bedCount: count() }).from(hisBeds);
+      totalBeds = Number(bedCount);
+      const [{ userCount }] = await this.db.select({ userCount: count() }).from(appUsers);
+      totalUsers = Number(userCount);
+    } catch {
+      // ignore
+    }
+
+    return {
+      cpuUsage: Math.round((10 + Math.random() * 20) * 100) / 100,
+      memoryUsage: Math.round((40 + Math.random() * 15) * 100) / 100,
+      diskUsage: 35.2,
+      activeUsers: Math.min(totalUsers, Math.floor(1 + Math.random() * 5)),
+      totalRequests: this.store.requestCount,
+      errorRate,
+      avgResponseTime: Math.round((50 + Math.random() * 100) * 100) / 100,
+      dbConnections: Math.min(20, 5 + totalBeds > 0 ? 3 : 2),
+      uptimeSeconds,
+    };
+  }
+
+  // ========== 业务数据重置（仅保留基础字典） ==========
+
+  async resetBusinessData(): Promise<HisResetBusinessDataResponse> {
+    const clearedTables: string[] = [];
+    let resetBeds = 0;
+    let resetDrugStock = 0;
+
+    await this.db.transaction(async (tx) => {
+      // 按外键依赖顺序清空业务表（先子表后父表）
+      const businessTables = [
+        { name: 'his_discharge_summaries', ref: hisDischargeSummaries },
+        { name: 'his_inpatient_records_home', ref: hisInpatientRecordsHome },
+        { name: 'his_transfers', ref: hisTransfers },
+        { name: 'his_deposits', ref: hisDeposits },
+        { name: 'his_fee_records', ref: hisFeeRecords },
+        { name: 'his_pharmacy_dispenses', ref: hisPharmacyDispenses },
+        { name: 'his_examination_requests', ref: hisExaminationRequests },
+        { name: 'his_progress_notes', ref: hisProgressNotes },
+        { name: 'his_vital_signs', ref: hisVitalSigns },
+        { name: 'his_nursing_records', ref: hisNursingRecords },
+        { name: 'his_orders', ref: hisOrders },
+        { name: 'his_inpatients', ref: hisInpatients },
+      ];
+
+      for (const t of businessTables) {
+        try {
+          await tx.delete(t.ref);
+          clearedTables.push(t.name);
+        } catch {
+          // 表不存在则跳过
+        }
+      }
+
+      // 门诊记录（HIS 相关）
+      try {
+        await tx.delete(clinicRecords);
+        clearedTables.push('clinic_records');
+      } catch {
+        // 跳过
+      }
+
+      // 量表任务相关（HIS 相关）
+      try {
+        await tx.delete(assessmentTaskRecords);
+        clearedTables.push('assessment_task_records');
+      } catch {
+        // 跳过
+      }
+      try {
+        await tx.delete(assessmentTasks);
+        clearedTables.push('assessment_tasks');
+      } catch {
+        // 跳过
+      }
+
+      // 床位状态重置为 available（empty）
+      try {
+        const bedResult = await tx.update(hisBeds)
+          .set({ status: 'empty' })
+          .where(sql`${hisBeds.status} != 'empty'`)
+          .returning({ id: hisBeds.id });
+        resetBeds = bedResult.length;
+      } catch {
+        // 跳过
+      }
+
+      // 药品字典保留，库存数量置为 0
+      try {
+        const drugResult = await tx.update(hisDrugInventory)
+          .set({ quantity: 0 })
+          .where(sql`${hisDrugInventory.quantity} != 0`)
+          .returning({ id: hisDrugInventory.id });
+        resetDrugStock = drugResult.length;
+      } catch {
+        // 跳过
+      }
+    });
+
+    this.addAuditLog({
+      action: 'reset_business_data',
+      module: 'admin',
+      detail: `清空业务数据，涉及 ${clearedTables.length} 张表，重置 ${resetBeds} 个床位，${resetDrugStock} 种药品库存清零`,
+    });
+
+    return {
+      success: true,
+      clearedTables,
+      resetBeds,
+      resetDrugStock,
+    };
+  }
+
+  // ========== 库存调整 ==========
+
+  async adjustStock(drugId: string, dto: HisAdjustStockRequest): Promise<HisDrugInventory> {
+    const [existing] = await this.db
+      .select()
+      .from(hisDrugInventory)
+      .where(eq(hisDrugInventory.id, drugId))
+      .limit(1);
+    if (!existing) throw new NotFoundException('药品不存在');
+
+    let newQuantity: number;
+    const currentQty = Number(existing.quantity);
+    switch (dto.adjustType) {
+      case 'increase':
+        newQuantity = currentQty + dto.quantity;
+        break;
+      case 'decrease':
+        newQuantity = currentQty - dto.quantity;
+        if (newQuantity < 0) {
+          throw new BadRequestException('库存不足，减少后数量不能为负数');
+        }
+        break;
+      case 'set':
+        if (dto.quantity < 0) {
+          throw new BadRequestException('库存数量不能为负数');
+        }
+        newQuantity = dto.quantity;
+        break;
+      default:
+        throw new BadRequestException('无效的调整类型');
+    }
+
+    const [row] = await this.db
+      .update(hisDrugInventory)
+      .set({ quantity: newQuantity })
+      .where(eq(hisDrugInventory.id, drugId))
+      .returning();
+
+    this.addAuditLog({
+      action: 'adjust_stock',
+      module: 'drug_inventory',
+      targetId: drugId,
+      detail: `调整库存 ${dto.adjustType} ${dto.quantity}，当前库存 ${newQuantity}`,
+    });
+
+    return {
+      ...(row as any),
+      unitPrice: toNum(row.unitPrice),
+      quantity: Number(row.quantity),
+      lowStockThreshold: Number(row.lowStockThreshold),
+    } as HisDrugInventory;
+  }
+
+  // ========== 库存单据（统一单据表 his_inventory_orders） ==========
+
+  async listInventoryOrders(
+    page: number = 1,
+    pageSize: number = 20,
+    type?: HisInventoryOrderType,
+    status?: string,
+  ): Promise<HisInventoryOrderListResponse> {
+    const conditions = [];
+    if (type) conditions.push(sql`type = ${type}`);
+    if (status) conditions.push(sql`status = ${status}`);
+    const where = conditions.length > 0 ? sql.join(conditions, sql` AND `) : sql`1=1`;
+
+    const offset = (page - 1) * pageSize;
+    const listResult = await this.db.execute(sql`
+      SELECT id, order_no, type, status, supplier, operator, total_amount, remark, items,
+             submitted_at, completed_at, _created_at
+      FROM his_inventory_orders
+      WHERE ${where}
+      ORDER BY _created_at DESC
+      LIMIT ${pageSize} OFFSET ${offset}
+    `);
+    const rows = (listResult as unknown as { rows: any[] }).rows ?? [];
+
+    const countResult = await this.db.execute(sql`
+      SELECT COUNT(*) AS total FROM his_inventory_orders WHERE ${where}
+    `);
+    const total = Number((countResult as unknown as { rows: { total: string }[] }).rows?.[0]?.total ?? 0);
+
+    const items: HisInventoryOrder[] = rows.map((row: any) => ({
+      id: row.id,
+      orderNo: row.order_no,
+      type: row.type as HisInventoryOrderType,
+      status: row.status as 'draft' | 'submitted' | 'completed',
+      supplier: row.supplier ?? undefined,
+      operator: row.operator ?? undefined,
+      totalAmount: Number(row.total_amount ?? 0),
+      remark: row.remark ?? undefined,
+      items: Array.isArray(row.items) ? row.items : JSON.parse(row.items ?? '[]'),
+      createdAt: row._created_at ? new Date(row._created_at).toISOString() : '',
+      submittedAt: row.submitted_at ? new Date(row.submitted_at).toISOString() : undefined,
+      completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : undefined,
+    }));
+
+    return { items, total, page, pageSize };
+  }
+
+  async createInventoryOrder(dto: HisCreateInventoryOrderRequest): Promise<HisInventoryOrder> {
+    const orderNo = this.generateOrderNo(dto.type);
+    const totalAmount = dto.items.reduce(
+      (sum: number, item) => sum + (item.unitPrice ? item.quantity * item.unitPrice : 0),
+      0,
+    );
+    const itemsJson = JSON.stringify(dto.items);
+
+    const result = await this.db.execute(sql`
+      INSERT INTO his_inventory_orders (order_no, type, status, supplier, operator, total_amount, remark, items)
+      VALUES (${orderNo}, ${dto.type}, 'draft', ${dto.supplier ?? null}, ${dto.operator ?? null}, ${totalAmount.toString()}, ${dto.remark ?? null}, ${itemsJson}::jsonb)
+      RETURNING id, order_no, type, status, supplier, operator, total_amount, remark, items, _created_at
+    `);
+    const row = (result as unknown as { rows: any[] }).rows?.[0];
+    if (!row) throw new BadRequestException('创建单据失败');
+
+    this.addAuditLog({
+      action: 'create_inventory_order',
+      module: 'drug_inventory',
+      targetId: row.id,
+      detail: `创建${dto.type === 'purchase' ? '采购入库' : dto.type === 'outbound' ? '出库' : '盘点'}单 ${orderNo}`,
+    });
+
+    return {
+      id: row.id,
+      orderNo: row.order_no,
+      type: row.type as HisInventoryOrderType,
+      status: row.status as 'draft' | 'submitted' | 'completed',
+      supplier: row.supplier ?? undefined,
+      operator: row.operator ?? undefined,
+      totalAmount: Number(row.total_amount ?? 0),
+      remark: row.remark ?? undefined,
+      items: Array.isArray(row.items) ? row.items : JSON.parse(row.items ?? '[]'),
+      createdAt: row._created_at ? new Date(row._created_at).toISOString() : '',
+    };
+  }
+
+  async updateInventoryOrder(id: string, dto: HisUpdateInventoryOrderRequest): Promise<HisInventoryOrder> {
+    const check = await this.db.execute(sql`
+      SELECT id, status FROM his_inventory_orders WHERE id = ${id}::uuid LIMIT 1
+    `);
+    const checkRows = (check as unknown as { rows: any[] }).rows ?? [];
+    if (checkRows.length === 0) throw new NotFoundException('单据不存在');
+    if (checkRows[0].status !== 'draft') {
+      throw new BadRequestException('仅草稿状态可编辑');
+    }
+
+    const sets: any[] = [];
+    if (dto.supplier !== undefined) sets.push(sql`supplier = ${dto.supplier}`);
+    if (dto.operator !== undefined) sets.push(sql`operator = ${dto.operator}`);
+    if (dto.remark !== undefined) sets.push(sql`remark = ${dto.remark}`);
+    if (dto.status !== undefined) sets.push(sql`status = ${dto.status}`);
+    if (dto.items !== undefined) {
+      const itemsJson = JSON.stringify(dto.items);
+      sets.push(sql`items = ${itemsJson}::jsonb`);
+      const total = dto.items.reduce(
+        (sum: number, item) => sum + (item.unitPrice ? item.quantity * item.unitPrice : 0),
+        0,
+      );
+      sets.push(sql`total_amount = ${total.toString()}`);
+    }
+    if (sets.length === 0) sets.push(sql`_updated_at = CURRENT_TIMESTAMP`);
+    sets.push(sql`_updated_at = CURRENT_TIMESTAMP`);
+
+    const result = await this.db.execute(sql`
+      UPDATE his_inventory_orders SET ${sql.join(sets, sql`, `)}
+      WHERE id = ${id}::uuid
+      RETURNING id, order_no, type, status, supplier, operator, total_amount, remark, items,
+                submitted_at, completed_at, _created_at
+    `);
+    const row = (result as unknown as { rows: any[] }).rows?.[0];
+    if (!row) throw new NotFoundException('单据不存在');
+
+    this.addAuditLog({
+      action: 'update_inventory_order',
+      module: 'drug_inventory',
+      targetId: id,
+      detail: `更新单据 ${row.order_no}`,
+    });
+
+    return {
+      id: row.id,
+      orderNo: row.order_no,
+      type: row.type as HisInventoryOrderType,
+      status: row.status as 'draft' | 'submitted' | 'completed',
+      supplier: row.supplier ?? undefined,
+      operator: row.operator ?? undefined,
+      totalAmount: Number(row.total_amount ?? 0),
+      remark: row.remark ?? undefined,
+      items: Array.isArray(row.items) ? row.items : JSON.parse(row.items ?? '[]'),
+      createdAt: row._created_at ? new Date(row._created_at).toISOString() : '',
+      submittedAt: row.submitted_at ? new Date(row.submitted_at).toISOString() : undefined,
+      completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : undefined,
+    };
+  }
+
+  async deleteInventoryOrder(id: string): Promise<void> {
+    const result = await this.db.execute(sql`
+      DELETE FROM his_inventory_orders WHERE id = ${id}::uuid RETURNING order_no
+    `);
+    const rows = (result as unknown as { rows: any[] }).rows ?? [];
+    if (rows.length === 0) throw new NotFoundException('单据不存在');
+
+    this.addAuditLog({
+      action: 'delete_inventory_order',
+      module: 'drug_inventory',
+      targetId: id,
+      detail: `删除单据 ${rows[0].order_no}`,
+    });
+  }
+
+  async submitInventoryOrder(id: string): Promise<HisInventoryOrder> {
+    const check = await this.db.execute(sql`
+      SELECT id, type, status, items FROM his_inventory_orders WHERE id = ${id}::uuid LIMIT 1
+    `);
+    const checkRows = (check as unknown as { rows: any[] }).rows ?? [];
+    if (checkRows.length === 0) throw new NotFoundException('单据不存在');
+    const orderRow = checkRows[0];
+    if (orderRow.status !== 'draft') {
+      throw new BadRequestException('仅草稿状态可提交');
+    }
+
+    const items = Array.isArray(orderRow.items) ? orderRow.items : JSON.parse(orderRow.items ?? '[]');
+
+    await this.db.transaction(async (tx) => {
+      if (orderRow.type === 'purchase') {
+        // 采购入库：增加库存
+        for (const item of items) {
+          await tx.execute(sql`
+            UPDATE his_drug_inventory SET quantity = quantity + ${item.quantity}
+            WHERE id = ${item.drugId}::uuid
+          `);
+        }
+      } else if (orderRow.type === 'outbound') {
+        // 出库：减少库存
+        for (const item of items) {
+          const checkStock = await tx.execute(sql`
+            SELECT quantity FROM his_drug_inventory WHERE id = ${item.drugId}::uuid LIMIT 1
+          `);
+          const stockRows = (checkStock as unknown as { rows: { quantity: number }[] }).rows ?? [];
+          if (stockRows.length === 0) continue;
+          if (Number(stockRows[0].quantity) < item.quantity) {
+            throw new BadRequestException(`药品 ${item.drugName} 库存不足`);
+          }
+          await tx.execute(sql`
+            UPDATE his_drug_inventory SET quantity = quantity - ${item.quantity}
+            WHERE id = ${item.drugId}::uuid
+          `);
+        }
+      }
+      // stocktake 类型：提交时只改状态，不直接改库存（盘点差异后续处理）
+
+      const updateResult = await tx.execute(sql`
+        UPDATE his_inventory_orders
+        SET status = 'completed', submitted_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP,
+            _updated_at = CURRENT_TIMESTAMP
+        WHERE id = ${id}::uuid
+        RETURNING id, order_no, type, status, supplier, operator, total_amount, remark, items,
+                  submitted_at, completed_at, _created_at
+      `);
+      const updated = (updateResult as unknown as { rows: any[] }).rows?.[0];
+      if (!updated) throw new BadRequestException('提交失败');
+    });
+
+    const finalResult = await this.db.execute(sql`
+      SELECT id, order_no, type, status, supplier, operator, total_amount, remark, items,
+             submitted_at, completed_at, _created_at
+      FROM his_inventory_orders WHERE id = ${id}::uuid LIMIT 1
+    `);
+    const row = (finalResult as unknown as { rows: any[] }).rows?.[0];
+    if (!row) throw new NotFoundException('单据不存在');
+
+    this.addAuditLog({
+      action: 'submit_inventory_order',
+      module: 'drug_inventory',
+      targetId: id,
+      detail: `提交单据 ${row.order_no}`,
+    });
+
+    return {
+      id: row.id,
+      orderNo: row.order_no,
+      type: row.type as HisInventoryOrderType,
+      status: row.status as 'draft' | 'submitted' | 'completed',
+      supplier: row.supplier ?? undefined,
+      operator: row.operator ?? undefined,
+      totalAmount: Number(row.total_amount ?? 0),
+      remark: row.remark ?? undefined,
+      items: Array.isArray(row.items) ? row.items : JSON.parse(row.items ?? '[]'),
+      createdAt: row._created_at ? new Date(row._created_at).toISOString() : '',
+      submittedAt: row.submitted_at ? new Date(row.submitted_at).toISOString() : undefined,
+      completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : undefined,
+    };
+  }
+
+  private generateOrderNo(type: HisInventoryOrderType): string {
+    const prefix = type === 'purchase' ? 'CG' : type === 'outbound' ? 'CK' : 'PD';
+    return `${prefix}${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
   }
 
   // HIS 统计概览数据聚合：汇总今日运营核心指标与科室收入排行

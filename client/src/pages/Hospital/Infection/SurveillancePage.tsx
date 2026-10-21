@@ -34,16 +34,18 @@ import {
 } from '@client/src/components/ui/dialog';
 import { X } from 'lucide-react';
 
-const MOCK_CASES = [
-  { id: 'GR20240115001', patientName: '李大明', dept: 'ICU', site: '血流感染', date: '2024-01-15', pathogen: '金黄色葡萄球菌(MRSA)', type: '医院感染', reportStatus: '已报告' },
-  { id: 'GR20240115002', patientName: '王晓红', dept: '呼吸内科', site: '肺部感染', date: '2024-01-15', pathogen: '肺炎克雷伯菌', type: '医院感染', reportStatus: '已报告' },
-  { id: 'GR20240115003', patientName: '张建国', dept: '普外科', site: '切口感染', date: '2024-01-14', pathogen: '大肠杆菌', type: '医院感染', reportStatus: '已报告' },
-  { id: 'GR20240115004', patientName: '刘芳', dept: '神经外科', site: '手术部位感染', date: '2024-01-14', pathogen: '鲍曼不动杆菌', type: '医院感染', reportStatus: '待报告' },
-  { id: 'GR20240115005', patientName: '陈志强', dept: '泌尿外科', site: '尿路感染', date: '2024-01-13', pathogen: '铜绿假单胞菌', type: '医院感染', reportStatus: '已报告' },
-  { id: 'GR20240115006', patientName: '赵雅琴', dept: '呼吸内科', site: '肺部感染', date: '2024-01-13', pathogen: '新冠病毒', type: '社区感染', reportStatus: '已报告' },
-  { id: 'GR20240115007', patientName: '孙伟', dept: '骨科', site: '手术部位感染', date: '2024-01-12', pathogen: '表皮葡萄球菌', type: '医院感染', reportStatus: '已报告' },
-  { id: 'GR20240115008', patientName: '周敏', dept: 'ICU', site: '导管相关感染', date: '2024-01-12', pathogen: '念珠菌', type: '医院感染', reportStatus: '待报告' },
-];
+interface InfectionPatient {
+  id: string;
+  patientName: string;
+  dept: string;
+  site: string;
+  date: string;
+  pathogen: string;
+  type: string;
+  reportStatus: string;
+}
+
+const MOCK_CASES: InfectionPatient[] = [];
 
 export default function SurveillancePage() {
   const [searchKeyword, setSearchKeyword] = useState('');

@@ -20,23 +20,9 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_DEPT_STATS = [
-  { dept: '心外科', count: 45, ratio: 18.5, avgDuration: '3.5h', level4: 20, level3: 18, level2: 7 },
-  { dept: '普外科', count: 62, ratio: 25.4, avgDuration: '1.8h', level4: 8, level3: 28, level2: 26 },
-  { dept: '骨科', count: 38, ratio: 15.6, avgDuration: '2.2h', level4: 10, level3: 20, level2: 8 },
-  { dept: '神经外科', count: 22, ratio: 9.0, avgDuration: '4.0h', level4: 18, level3: 4, level2: 0 },
-  { dept: '泌尿外科', count: 35, ratio: 14.3, avgDuration: '1.2h', level4: 3, level3: 15, level2: 17 },
-  { dept: '妇产科', count: 28, ratio: 11.5, avgDuration: '1.5h', level4: 5, level3: 12, level2: 11 },
-  { dept: '胸外科', count: 14, ratio: 5.7, avgDuration: '3.8h', level4: 10, level3: 4, level2: 0 },
-];
+const MOCK_DEPT_STATS: { dept: string; count: number; ratio: number; avgDuration: string; level4: number; level3: number; level2: number }[] = [];
 
-const MOCK_SURGEON_RANK = [
-  { name: '王主任', dept: '心外科', count: 28, type: '主刀', avg: '3.2h' },
-  { name: '李主任', dept: '普外科', count: 35, type: '主刀', avg: '1.5h' },
-  { name: '刘主任', dept: '心外科', count: 20, type: '主刀', avg: '3.8h' },
-  { name: '陈主任', dept: '骨科', count: 25, type: '主刀', avg: '2.0h' },
-  { name: '赵主任', dept: '神经外科', count: 15, type: '主刀', avg: '4.2h' },
-];
+const MOCK_SURGEON_RANK: { name: string; dept: string; count: number; type: string; avg: string }[] = [];
 
 export default function OrStatisticsPage() {
   const [period, setPeriod] = useState('month');

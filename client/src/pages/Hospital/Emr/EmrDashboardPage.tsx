@@ -64,13 +64,16 @@ function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardPro
   );
 }
 
-const MOCK_PENDING_EMR = [
-  { id: 'EMR202401001', patientName: '王建国', patientId: 'P001', dept: '心内科', type: '入院记录', deadline: '今日 16:00', status: 'pending', ward: '3楼-302' },
-  { id: 'EMR202401002', patientName: '李秀英', patientId: 'P002', dept: '呼吸内科', type: '首次病程', deadline: '今日 14:00', status: 'urgent', ward: '2楼-205' },
-  { id: 'EMR202401003', patientName: '张志远', patientId: 'P003', dept: '神经内科', type: '病程记录', deadline: '今日 18:00', status: 'pending', ward: '5楼-508' },
-  { id: 'EMR202401004', patientName: '刘芳', patientId: 'P004', dept: '消化内科', type: '出院小结', deadline: '明日 10:00', status: 'pending', ward: '4楼-401' },
-  { id: 'EMR202401005', patientName: '陈大海', patientId: 'P005', dept: '心内科', type: '手术记录', deadline: '今日 20:00', status: 'urgent', ward: 'ICU-03' },
-];
+const MOCK_PENDING_EMR: {
+  id: string;
+  patientName: string;
+  patientId: string;
+  dept: string;
+  type: string;
+  deadline: string;
+  status: string;
+  ward: string;
+}[] = [];
 
 const MOCK_QUALITY_STATS = [
   { category: '甲级病历', count: 128, percent: 76.2, color: 'bg-emerald-500' },
@@ -78,12 +81,13 @@ const MOCK_QUALITY_STATS = [
   { category: '丙级病历', count: 8, percent: 4.8, color: 'bg-red-500' },
 ];
 
-const MOCK_REMINDERS = [
-  { id: 1, type: 'warning', title: '王建国 - 入院记录超时未完成', time: '10分钟前', desc: '应于今日16:00前完成，剩余2小时' },
-  { id: 2, type: 'info', title: '李秀英 - 首次病程记录待书写', time: '30分钟前', desc: '入院8小时内需完成首次病程记录' },
-  { id: 3, type: 'success', title: '本月病历质控评分：92.5分', time: '1小时前', desc: '较上月提升3.2分，排名全院第3' },
-  { id: 4, type: 'warning', title: '陈大海 - 手术记录待完成', time: '2小时前', desc: '术后24小时内需完成手术记录' },
-];
+const MOCK_REMINDERS: {
+  id: number;
+  type: string;
+  title: string;
+  time: string;
+  desc: string;
+}[] = [];
 
 export default function EmrDashboardPage() {
   const navigate = useNavigate();

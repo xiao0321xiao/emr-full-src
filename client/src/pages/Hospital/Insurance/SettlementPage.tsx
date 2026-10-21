@@ -34,29 +34,26 @@ import {
   DialogTitle,
 } from '@client/src/components/ui/dialog';
 
-const MOCK_SETTLEMENTS = [
-  { id: 'YB20240115001', patientName: '李大明', visitType: '住院', insuranceType: '职工医保', totalFee: 12580.50, insurancePay: 9860.20, personalPay: 2720.30, date: '2024-01-15', status: 'settled' },
-  { id: 'YB20240115002', patientName: '王晓红', visitType: '门诊', insuranceType: '居民医保', totalFee: 586.80, insurancePay: 320.50, personalPay: 266.30, date: '2024-01-15', status: 'settled' },
-  { id: 'YB20240115003', patientName: '张建国', visitType: '住院', insuranceType: '新农合', totalFee: 8960.00, insurancePay: 5680.00, personalPay: 3280.00, date: '2024-01-15', status: 'pending' },
-  { id: 'YB20240115004', patientName: '刘芳', visitType: '门诊', insuranceType: '职工医保', totalFee: 320.00, insurancePay: 210.00, personalPay: 110.00, date: '2024-01-15', status: 'settled' },
-  { id: 'YB20240115005', patientName: '陈志强', visitType: '住院', insuranceType: '异地医保', totalFee: 15680.00, insurancePay: 10280.00, personalPay: 5400.00, date: '2024-01-15', status: 'rejected' },
-  { id: 'YB20240115006', patientName: '赵雅琴', visitType: '门诊', insuranceType: '居民医保', totalFee: 186.50, insurancePay: 80.20, personalPay: 106.30, date: '2024-01-15', status: 'settled' },
-  { id: 'YB20240115007', patientName: '孙伟', visitType: '住院', insuranceType: '职工医保', totalFee: 22350.80, insurancePay: 18620.50, personalPay: 3730.30, date: '2024-01-14', status: 'settled' },
-  { id: 'YB20240115008', patientName: '周敏', visitType: '门诊', insuranceType: '职工医保', totalFee: 420.00, insurancePay: 280.00, personalPay: 140.00, date: '2024-01-14', status: 'auditing' },
-];
+const MOCK_SETTLEMENTS: {
+  id: string;
+  patientName: string;
+  visitType: string;
+  insuranceType: string;
+  totalFee: number;
+  insurancePay: number;
+  personalPay: number;
+  date: string;
+  status: string;
+}[] = [];
 
-const MOCK_DETAIL_ITEMS = [
-  { name: '床位费', category: '床位费', amount: 1200, insurancePay: 1000, selfRatio: '10%', personalPay: 200 },
-  { name: '诊疗费', category: '诊疗费', amount: 860, insurancePay: 680, selfRatio: '20%', personalPay: 180 },
-  { name: '检查费-CT', category: '检查费', amount: 1580, insurancePay: 1106, selfRatio: '30%', personalPay: 474 },
-  { name: '检查费-化验', category: '检查费', amount: 980, insurancePay: 784, selfRatio: '20%', personalPay: 196 },
-  { name: '药品费-头孢曲松', category: '西药费', amount: 680, insurancePay: 612, selfRatio: '10%', personalPay: 68 },
-  { name: '药品费-奥美拉唑', category: '西药费', amount: 320, insurancePay: 288, selfRatio: '10%', personalPay: 32 },
-  { name: '治疗费', category: '治疗费', amount: 2580, insurancePay: 2064, selfRatio: '20%', personalPay: 516 },
-  { name: '护理费', category: '护理费', amount: 420, insurancePay: 336, selfRatio: '20%', personalPay: 84 },
-  { name: '材料费', category: '材料费', amount: 1860, insurancePay: 930, selfRatio: '50%', personalPay: 930 },
-  { name: '其他', category: '其他', amount: 2100.5, insurancePay: 2070.2, selfRatio: '10%', personalPay: 30.3 },
-];
+const MOCK_DETAIL_ITEMS: {
+  name: string;
+  category: string;
+  amount: number;
+  insurancePay: number;
+  selfRatio: string;
+  personalPay: number;
+}[] = [];
 
 export default function SettlementPage() {
   const [searchKeyword, setSearchKeyword] = useState('');

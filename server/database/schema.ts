@@ -819,7 +819,7 @@ export const announcements = pgTable("announcements", {
 
 export const appSettings = pgTable("app_settings", {
   id: uuid("id").primaryKey().defaultRandom(),
-  settingKey: varchar("setting_key", { length: 50 }).notNull().unique(),
+  settingKey: varchar("setting_key", { length: 200 }).notNull().unique(),
   settingValue: text("setting_value").notNull(),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -855,6 +855,12 @@ export const appUsers = pgTable("app_users", {
   age: varchar("age", { length: 10 }),
   avatarUrl: varchar("avatar_url", { length: 500 }),
   email: varchar("email", { length: 255 }).unique(),
+  role: text("role").array().default(sql`ARRAY['user'::text]`),
+  departmentId: uuid("department_id"),
+  title: varchar("title", { length: 50 }),
+  level: varchar("level", { length: 20 }),
+  signatureUrl: varchar("signature_url", { length: 500 }),
+  isActive: boolean("is_active").default(true),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

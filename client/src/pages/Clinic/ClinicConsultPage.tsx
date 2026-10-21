@@ -98,6 +98,9 @@ import {
   getDefaultForm,
   getDefaultSpecLabel,
   getDefaultManufacturer,
+  getMedicationByManufacturer,
+  DOSAGE_UNIT_OPTIONS,
+  extractDoseUnitFromStrength,
 } from '@client/src/data/prescription-meta';
 
 const labelStyle: React.CSSProperties = {
@@ -163,6 +166,12 @@ const ClinicConsultPage = () => {
   const [drugQuery, setDrugQuery] = useState('');
   const [expandedDrugCatKey, setExpandedDrugCatKey] = useState<string | null>(null);
   const [expandedPsychDrugCatKey, setExpandedPsychDrugCatKey] = useState<string | null>(null);
+
+  // 厂家规格选择弹窗：选完药后弹出，先选厂家再选规格
+  const [manufacturerSelectOpen, setManufacturerSelectOpen] = useState(false);
+  const [manufacturerSelectDrugKey, setManufacturerSelectDrugKey] = useState<string | null>(null);
+  const [selectedManufacturer, setSelectedManufacturer] = useState<string>('');
+  const [manufacturerSelectEditIndex, setManufacturerSelectEditIndex] = useState<number | null>(null);
 
   // 自定义诊断：用户手动输入疾病名称和 ICD-10 编码时的临时状态
   const [customDiagnosisName, setCustomDiagnosisName] = useState('');
@@ -762,11 +771,103 @@ const ClinicConsultPage = () => {
     return '';
   };
 
-  // 处方添加：按 drugKey 添加一条药品处方
-  // 初始化逻辑：填充默认剂型、规格、厂家、剂量、频率、用法等字段，减少医生录入步骤
+  // 处方添加：选药后打开厂家规格选择弹窗（不再直接添加）
   const addPrescription = (drugKey: string) => {
     if (!record) return;
     // 去重：已存在则不添加
+    if (record.prescriptions.some((p: PrescriptionItem) => p.drugKey === drugKey)) {
+      return;
+    }
+    const byManufacturer = getMedicationByManufacturer(drugKey);
+    if (byManufacturer.length === 0) {
+      // 没有规格数据（如自定义药物分类），直接用默认值添加
+      addPrescriptionImmediate(drugKey);
+      return;
+    }
+    setManufacturerSelectDrugKey(drugKey);
+    setSelectedManufacturer(byManufacturer[0].manufacturer);
+    setManufacturerSelectEditIndex(null);
+    setManufacturerSelectOpen(true);
+    setDrugDialogOpen(false);
+  };
+
+  // 打开更换厂家规格弹窗（编辑已有处方）
+  const openChangeManufacturer = (index: number) => {
+    if (!record) return;
+    const p = record.prescriptions[index];
+    if (!p) return;
+    const byManufacturer = getMedicationByManufacturer(p.drugKey);
+    if (byManufacturer.length === 0) return;
+    setManufacturerSelectDrugKey(p.drugKey);
+    setSelectedManufacturer(p.manufacturer || byManufacturer[0].manufacturer);
+    setManufacturerSelectEditIndex(index);
+    setManufacturerSelectOpen(true);
+  };
+
+  // 确认添加/更换处方：用选好的厂家和规格创建处方条目
+  const confirmAddPrescription = (manufacturer: string, specLabel: string) => {
+    if (!record || !manufacturerSelectDrugKey) return;
+    const drugKey = manufacturerSelectDrugKey;
+    const byManufacturer = getMedicationByManufacturer(drugKey);
+    const manuGroup = byManufacturer.find((g) => g.manufacturer === manufacturer);
+    const spec = manuGroup?.specs.find((s) => s.label === specLabel);
+    const form = spec?.form || getDefaultForm(drugKey);
+    const strength = spec?.strength || '';
+    const dosageUnit = extractDoseUnitFromStrength(strength);
+
+    if (manufacturerSelectEditIndex !== null) {
+      // 编辑模式：更新已有处方的厂家/规格/剂型/剂量
+      const newPrescriptions = [...record.prescriptions];
+      const item = { ...newPrescriptions[manufacturerSelectEditIndex] } as PrescriptionItem;
+      item.manufacturer = manufacturer;
+      item.specLabel = specLabel;
+      item.form = form;
+      item.dosageAmount = strength;
+      item.dosageUnit = dosageUnit;
+      recomputePrescriptionLegacy(item);
+      newPrescriptions[manufacturerSelectEditIndex] = item;
+      setRecord({ ...record, prescriptions: newPrescriptions });
+    } else {
+      // 新增模式
+      const item: PrescriptionItem = {
+        drugKey,
+        form,
+        specLabel,
+        manufacturer,
+        dosageAmount: strength,
+        dosageUnit,
+         frequency: FREQUENCY_OPTIONS[0],
+         timing: '',
+         route: ROUTE_OPTIONS[0],
+         usage: USAGE_OPTIONS[0],
+        durationDays: '',
+        quantity: '1',
+        dosage: '',
+        duration: '',
+        dosageMode: 'simple',
+        morningDosage: '',
+        noonDosage: '',
+        eveningDosage: '',
+        bedtimeDosage: '',
+        frequencyPreset: FREQUENCY_PRESETS[0] || '每日1次（早上）',
+      };
+      recomputePrescriptionLegacy(item);
+      setRecord({
+        ...record,
+        prescriptions: [...record.prescriptions, item],
+      });
+    }
+
+    setManufacturerSelectOpen(false);
+    setManufacturerSelectDrugKey(null);
+    setSelectedManufacturer('');
+    setManufacturerSelectEditIndex(null);
+    setDrugQuery('');
+  };
+
+  // 直接添加处方（保留内部用：自定义药物、无规格数据的药物）
+  const addPrescriptionImmediate = (drugKey: string) => {
+    if (!record) return;
     if (record.prescriptions.some((p: PrescriptionItem) => p.drugKey === drugKey)) {
       return;
     }
@@ -776,12 +877,14 @@ const ClinicConsultPage = () => {
     const defaultManufacturer = getDefaultManufacturer(drugKey);
     const specs = getMedicationSpecs(drugKey, defaultForm);
     const defaultStrength = specs[0]?.strength || '';
+    const dosageUnit = extractDoseUnitFromStrength(defaultStrength);
     const item: PrescriptionItem = {
       drugKey,
       form: defaultForm,
       specLabel: defaultSpecLabel,
       manufacturer: defaultManufacturer,
       dosageAmount: defaultStrength,
+      dosageUnit,
        frequency: FREQUENCY_OPTIONS[0],
        timing: '',
        route: ROUTE_OPTIONS[0],
@@ -959,17 +1062,18 @@ const ClinicConsultPage = () => {
     if (!record || !customDrugName.trim()) return;
     const rand = Math.random().toString(36).slice(2, 8);
     const customKey = `custom-drug-${rand}`;
-    const item: PrescriptionItem = {
-      drugKey: customKey,
-      customName: customDrugName.trim(),
-      form: customDrugForm,
-      specLabel: customDrugSpec.trim(),
-      manufacturer: customDrugManufacturer.trim(),
-       dosageAmount: customDrugDosage.trim(),
-       frequency: customDrugFrequency,
-       timing: '',
-       route: customDrugRoute,
-       usage: customDrugUsage,
+     const item: PrescriptionItem = {
+       drugKey: customKey,
+       customName: customDrugName.trim(),
+       form: customDrugForm,
+       specLabel: customDrugSpec.trim(),
+       manufacturer: customDrugManufacturer.trim(),
+        dosageAmount: customDrugDosage.trim(),
+        dosageUnit: extractDoseUnitFromStrength(customDrugDosage.trim()),
+        frequency: customDrugFrequency,
+        timing: '',
+        route: customDrugRoute,
+        usage: customDrugUsage,
       durationDays: customDrugDuration.trim(),
       quantity: customDrugQuantity.trim() || '1',
       dosage: '',
@@ -3161,19 +3265,11 @@ const ClinicConsultPage = () => {
               {record.prescriptions.length > 0 && (
                 <div className="space-y-2">
                   {record.prescriptions.map((p, index) => {
-                    const med = medications[p.drugKey];
-                    const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
-                    const forms = getMedicationForms(p.drugKey);
-                    const specs = p.form
-                      ? getMedicationSpecs(p.drugKey, p.form)
-                      : [];
-                    const currentSpec = specs.find(
-                      (s) => s.label === p.specLabel,
-                    );
-                    const manufacturers = currentSpec?.manufacturers ?? [];
-                    const hasNewFields = p.form !== undefined;
-                    const display = formatPrescriptionDisplay(p, med);
-                    const drugDisplayName = p.customName || med?.genericName || genMed?.name || p.drugKey;
+                     const med = medications[p.drugKey];
+                     const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
+                     const hasNewFields = p.form !== undefined;
+                     const display = formatPrescriptionDisplay(p, med);
+                     const drugDisplayName = p.customName || med?.genericName || genMed?.name || p.drugKey;
 
                     return (
                       <div
@@ -3181,12 +3277,19 @@ const ClinicConsultPage = () => {
                         className="p-2 border border-[#cbd5e0] rounded-[2px] bg-white space-y-2"
                       >
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                            {index + 1}.
-                          </span>
-                           <span className="text-sm text-[#1a202c] flex-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                             {drugDisplayName}
+                           <span className="text-xs text-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                             {index + 1}.
                            </span>
+                           <div className="flex-1 min-w-0">
+                             <span className="text-sm text-[#1a202c] block" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                               {drugDisplayName}
+                             </span>
+                             {(p.manufacturer || p.specLabel) && (
+                               <span className="text-xs text-[#718096] block truncate" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                 {p.manufacturer || ''}{p.manufacturer && p.specLabel ? ' | ' : ''}{p.specLabel || ''}
+                               </span>
+                             )}
+                           </div>
                           <button
                             type="button"
                             onClick={() => removePrescription(index)}
@@ -3199,78 +3302,17 @@ const ClinicConsultPage = () => {
 
                         {hasNewFields ? (
                           <>
-                            {/* 剂型/规格/厂家 */}
-                            <div className="grid grid-cols-3 gap-2">
-                              <div>
-                                <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                  剂型
-                                </label>
-                                <select
-                                  value={p.form || ''}
-                                  onChange={(e) =>
-                                    updatePrescriptionField(
-                                      index,
-                                      'form',
-                                      e.target.value,
-                                    )
-                                  }
-                                  className={selectClass}
-                                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                >
-                                  {forms.map((f) => (
-                                    <option key={f} value={f}>
-                                      {MEDICATION_FORM_LABELS[f] || f}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                              <div>
-                                <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                  规格
-                                </label>
-                                <select
-                                  value={p.specLabel || ''}
-                                  onChange={(e) =>
-                                    updatePrescriptionField(
-                                      index,
-                                      'specLabel',
-                                      e.target.value,
-                                    )
-                                  }
-                                  className={selectClass}
-                                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                >
-                                  {specs.map((s) => (
-                                    <option key={s.label} value={s.label}>
-                                      {s.label}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                              <div>
-                                <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                  厂家
-                                </label>
-                                <select
-                                  value={p.manufacturer || ''}
-                                  onChange={(e) =>
-                                    updatePrescriptionField(
-                                      index,
-                                      'manufacturer',
-                                      e.target.value,
-                                    )
-                                  }
-                                  className={selectClass}
-                                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                >
-                                  {manufacturers.map((m) => (
-                                    <option key={m} value={m}>
-                                      {m}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            </div>
+                            {/* 厂家规格：按钮式，点击打开选择弹窗 */}
+                             <div>
+                               <button
+                                 type="button"
+                                 onClick={() => openChangeManufacturer(index)}
+                                 className={`${inputClass} text-left text-xs hover:border-[#3182ce] transition-colors`}
+                                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                               >
+                                 更换厂家规格
+                               </button>
+                             </div>
 
                              {/* 用法模式切换 */}
                              <div className="flex items-center gap-2">
@@ -3305,42 +3347,55 @@ const ClinicConsultPage = () => {
                                </div>
                              </div>
 
-                             {p.dosageMode === 'flexible' ? (
-                               <>
-                                 {/* 分时段剂量输入 */}
-                                 <div className="grid grid-cols-4 gap-2">
-                                   {[
-                                     { key: 'morningDosage' as const, label: '早上' },
-                                     { key: 'noonDosage' as const, label: '中午' },
-                                     { key: 'eveningDosage' as const, label: '晚上' },
-                                     { key: 'bedtimeDosage' as const, label: '睡前' },
-                                   ].map((slot) => (
-                                     <div key={slot.key}>
-                                       <label className="text-xs text-[#4a5568] block mb-0.5 text-center" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                         {slot.label}
-                                       </label>
-                                       <div className="flex items-center gap-1">
-                                         <input
-                                           type="text"
-                                           value={p[slot.key] || ''}
-                                           onChange={(e) =>
-                                             updatePrescriptionTimeSlot(
-                                               index,
-                                               slot.key,
-                                               e.target.value,
-                                             )
-                                           }
-                                           placeholder="剂量"
-                                           className={`${inputClass} flex-1 text-center`}
-                                           style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                                         />
-                                         <span className="text-xs text-[#718096] flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                           mg
-                                         </span>
-                                       </div>
-                                     </div>
-                                   ))}
-                                 </div>
+                              {p.dosageMode === 'flexible' ? (
+                                <>
+                                  {/* 分时段剂量输入 */}
+                                  <div className="grid grid-cols-4 gap-2">
+                                    {[
+                                      { key: 'morningDosage' as const, label: '早上' },
+                                      { key: 'noonDosage' as const, label: '中午' },
+                                      { key: 'eveningDosage' as const, label: '晚上' },
+                                      { key: 'bedtimeDosage' as const, label: '睡前' },
+                                    ].map((slot) => (
+                                      <div key={slot.key}>
+                                        <label className="text-xs text-[#4a5568] block mb-0.5 text-center" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                          {slot.label}
+                                        </label>
+                                        <div className="grid grid-cols-2 gap-1">
+                                          <input
+                                            type="text"
+                                            value={p[slot.key] || ''}
+                                            onChange={(e) =>
+                                              updatePrescriptionTimeSlot(
+                                                index,
+                                                slot.key,
+                                                e.target.value,
+                                              )
+                                            }
+                                            placeholder="剂量"
+                                            className={`${inputClass} text-center`}
+                                            style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
+                                          />
+                                          <select
+                                            value={p.dosageUnit || 'mg'}
+                                            onChange={(e) =>
+                                              updatePrescriptionField(
+                                                index,
+                                                'dosageUnit',
+                                                e.target.value,
+                                              )
+                                            }
+                                            className={selectClass}
+                                            style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                                          >
+                                            {DOSAGE_UNIT_OPTIONS.map((u) => (
+                                              <option key={u} value={u}>{u}</option>
+                                            ))}
+                                          </select>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
 
                                  {/* 频次模板下拉 */}
                                  <div>
@@ -3367,27 +3422,45 @@ const ClinicConsultPage = () => {
                                  </div>
                                </>
                              ) : (
-                               /* 简易模式：剂量/频次/时间 */
-                               <div className="grid grid-cols-3 gap-2">
-                                 <div>
-                                   <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                     每次剂量
-                                   </label>
-                                   <input
-                                     type="text"
-                                     value={p.dosageAmount || ''}
-                                     onChange={(e) =>
-                                       updatePrescriptionField(
-                                         index,
-                                         'dosageAmount',
-                                         e.target.value,
-                                       )
-                                     }
-                                     placeholder="如 50mg"
-                                     className={inputClass}
-                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                                   />
-                                 </div>
+                                /* 简易模式：剂量/频次/时间 */
+                                <div className="grid grid-cols-3 gap-2">
+                                  <div>
+                                    <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                      每次剂量
+                                    </label>
+                                    <div className="grid grid-cols-2 gap-1">
+                                      <input
+                                        type="text"
+                                        value={p.dosageAmount || ''}
+                                        onChange={(e) =>
+                                          updatePrescriptionField(
+                                            index,
+                                            'dosageAmount',
+                                            e.target.value,
+                                          )
+                                        }
+                                        placeholder="剂量"
+                                        className={inputClass}
+                                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
+                                      />
+                                      <select
+                                        value={p.dosageUnit || 'mg'}
+                                        onChange={(e) =>
+                                          updatePrescriptionField(
+                                            index,
+                                            'dosageUnit',
+                                            e.target.value,
+                                          )
+                                        }
+                                        className={selectClass}
+                                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
+                                      >
+                                        {DOSAGE_UNIT_OPTIONS.map((u) => (
+                                          <option key={u} value={u}>{u}</option>
+                                        ))}
+                                      </select>
+                                    </div>
+                                  </div>
                                  <div>
                                    <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                      频次
@@ -3631,6 +3704,89 @@ const ClinicConsultPage = () => {
           </div>
         </div>
       </main>
+
+      {/* 厂家规格选择弹窗 */}
+      <Dialog
+        open={manufacturerSelectOpen && !!manufacturerSelectDrugKey}
+        onOpenChange={(open) => {
+          if (!open) {
+            setManufacturerSelectOpen(false);
+            setManufacturerSelectDrugKey(null);
+            setSelectedManufacturer('');
+            setManufacturerSelectEditIndex(null);
+          }
+        }}
+      >
+        <DialogContent
+          className="max-w-2xl w-[90vw] max-h-[75vh] flex flex-col p-0 overflow-hidden"
+          showCloseButton
+        >
+          <DialogHeader className="px-4 py-3 border-b border-[#e2e8f0] bg-[#f7fafc]">
+            <DialogTitle
+              className="text-base font-medium text-[#1a202c]"
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            >
+              {manufacturerSelectEditIndex !== null ? '更换厂家规格' : '选择厂家与规格'}
+            </DialogTitle>
+          </DialogHeader>
+          {manufacturerSelectDrugKey && (
+            <div className="flex flex-1 overflow-hidden">
+              {/* 左侧厂家列表 */}
+              <div className="w-1/2 border-r border-[#e2e8f0] overflow-y-auto">
+                {getMedicationByManufacturer(manufacturerSelectDrugKey).map((group) => (
+                  <button
+                    key={group.manufacturer}
+                    type="button"
+                    onClick={() => setSelectedManufacturer(group.manufacturer)}
+                    className={`w-full text-left px-4 py-2.5 text-sm transition-colors border-b border-[#f0f4f8] ${selectedManufacturer === group.manufacturer ? 'bg-[#ebf8ff] text-[#2c5282] font-medium' : 'text-[#1a202c] hover:bg-[#f7fafc]'}`}
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  >
+                    {group.manufacturer}
+                    <span className="text-xs text-[#a0aec0] ml-2">
+                      {group.specs.length}个规格
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {/* 右侧规格列表 */}
+              <div className="w-1/2 overflow-y-auto">
+                {(() => {
+                  const group = getMedicationByManufacturer(manufacturerSelectDrugKey)
+                    .find((g) => g.manufacturer === selectedManufacturer);
+                  return group ? (
+                    <div className="py-1">
+                      {group.specs.map((s) => (
+                        <button
+                          key={s.label}
+                          type="button"
+                          onClick={() => confirmAddPrescription(selectedManufacturer, s.label)}
+                          className="w-full text-left px-4 py-2.5 text-sm hover:bg-[#ebf8ff] transition-colors border-b border-[#f0f4f8] flex items-center gap-2"
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        >
+                          <Check className="w-4 h-4 text-[#38a169] flex-shrink-0" />
+                          <div>
+                            <div className="text-[#1a202c]">{s.label}</div>
+                            <div className="text-xs text-[#a0aec0]">
+                              {MEDICATION_FORM_LABELS[s.form] || s.form} · {s.strength} · {s.packageSize}
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-4 text-center text-sm text-[#a0aec0]">
+                      请选择左侧厂家
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
+          <DialogFooter className="px-4 py-2 border-t border-[#e2e8f0] bg-[#f7fafc] text-xs text-[#a0aec0]">
+            点击右侧规格即可确认选择
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 诊断组合弹层 */}
       <Dialog open={comboModalOpen && !!comboDraft && !!currentCombo} onOpenChange={(open) => { if (!open) cancelCombo(); }}>

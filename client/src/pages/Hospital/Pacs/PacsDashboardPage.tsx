@@ -60,6 +60,16 @@ function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardPro
   );
 }
 
+interface PendingExam {
+  id: string;
+  patientName: string;
+  modality: string;
+  bodyPart: string;
+  studyType: string;
+  examTime: string;
+  urgency: string;
+}
+
 const MOCK_MODALITY_STATS = [
   { name: 'CT', count: 68, icon: '🌀', color: 'bg-blue-500' },
   { name: 'MRI', count: 32, icon: '🧲', color: 'bg-purple-500' },
@@ -80,18 +90,13 @@ const MOCK_DEVICE_STATUS = [
   { name: '钼靶机', status: 'running', type: 'MG', patientCount: 12, avgTime: '20分钟' },
 ];
 
-const MOCK_PENDING_REPORTS = [
-  { id: 'PACS001', patientName: '李大明', modality: 'CT', bodyPart: '胸部', studyType: 'CT平扫', examTime: '14:20', urgency: '普通' },
-  { id: 'PACS002', patientName: '王晓红', modality: 'MRI', bodyPart: '头颅', studyType: 'MRI增强', examTime: '14:00', urgency: '急诊' },
-  { id: 'PACS003', patientName: '张建国', modality: 'CT', bodyPart: '腹部', studyType: 'CT增强', examTime: '13:45', urgency: '普通' },
-  { id: 'PACS004', patientName: '刘芳', modality: 'DR', bodyPart: '腰椎', studyType: 'DR正侧位', examTime: '13:30', urgency: '普通' },
-  { id: 'PACS005', patientName: '陈志强', modality: 'CT', bodyPart: '头颅', studyType: 'CT平扫', examTime: '13:15', urgency: '急诊' },
-];
+const INITIAL_PENDING: PendingExam[] = [];
 
 export default function PacsDashboardPage() {
-  const totalExams = MOCK_MODALITY_STATS.reduce((sum, m) => sum + m.count, 0);
-  const pendingReports = 23;
-  const reportRate = 85.2;
+  const totalExams = 0;
+  const reportRate = 0;
+  const pendingReports = 0;
+  const MOCK_PENDING_REPORTS = INITIAL_PENDING;
 
   return (
     <div className="space-y-4">

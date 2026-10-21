@@ -21,14 +21,21 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_VISITS = [
-  { id: 'PV001', patient: '张大爷', gender: '男', age: 72, dept: '心内科', surgery: '冠脉搭桥术', date: '2024-01-15', anesthetist: '麻医生', asa: 'III级', status: 'completed', risk: 'high' },
-  { id: 'PV002', patient: '李阿姨', gender: '女', age: 65, dept: '普外科', surgery: '胆囊切除术', date: '2024-01-15', anesthetist: '麻医生', asa: 'II级', status: 'completed', risk: 'medium' },
-  { id: 'PV003', patient: '王大爷', gender: '男', age: 78, dept: '心外科', surgery: '主动脉瓣置换术', date: '2024-01-16', anesthetist: '醉主任', asa: 'IV级', status: 'pending', risk: 'high' },
-  { id: 'PV004', patient: '赵阿姨', gender: '女', age: 58, dept: '骨科', surgery: '人工髋关节置换术', date: '2024-01-16', anesthetist: '麻医生', asa: 'II级', status: 'completed', risk: 'medium' },
-  { id: 'PV005', patient: '刘大爷', gender: '男', age: 68, dept: '神经外科', surgery: '颅内肿瘤切除术', date: '2024-01-17', anesthetist: '醉主任', asa: 'III级', status: 'pending', risk: 'high' },
-  { id: 'PV006', patient: '孙大爷', gender: '男', age: 70, dept: '泌尿外科', surgery: '前列腺电切术', date: '2024-01-14', anesthetist: '麻医生', asa: 'II级', status: 'completed', risk: 'low' },
-];
+interface PreopVisit {
+  id: string;
+  patient: string;
+  gender: string;
+  age: number;
+  dept: string;
+  surgery: string;
+  date: string;
+  anesthetist: string;
+  asa: string;
+  status: string;
+  risk: string;
+}
+
+const MOCK_VISITS: PreopVisit[] = [];
 
 export default function PreopVisitPage() {
   const [search, setSearch] = useState('');

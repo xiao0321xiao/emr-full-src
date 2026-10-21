@@ -21,16 +21,18 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_REPORTS = [
-  { id: 'RPT001', name: '门诊发药统计', type: '门诊药房', period: '2024年1月', count: 12580, amount: 456280.50, generated: '2024-01-31', status: 'done' },
-  { id: 'RPT002', name: '住院摆药统计', type: '住院药房', period: '2024年1月', count: 8960, amount: 682450.80, generated: '2024-01-31', status: 'done' },
-  { id: 'RPT003', name: '药品库存预警', type: '库存管理', period: '2024-01-15', count: 15, amount: 0, generated: '2024-01-15', status: 'done' },
-  { id: 'RPT004', name: '处方审核合格率', type: '处方审核', period: '2024年1月', count: 21540, amount: 0, generated: '2024-01-31', status: 'done' },
-  { id: 'RPT005', name: '特殊药品使用统计', type: '特殊药品', period: '2024年1月', count: 320, amount: 125600.00, generated: '2024-01-31', status: 'done' },
-  { id: 'RPT006', name: '药品进销存汇总', type: '库存管理', period: '2024年1月', count: 850, amount: 1258000.00, generated: '2024-01-31', status: 'done' },
-  { id: 'RPT007', name: '科室用药排名', type: '统计分析', period: '2024年1月', count: 35, amount: 0, generated: '2024-01-31', status: 'generating' },
-  { id: 'RPT008', name: '抗菌药物使用强度', type: '抗菌药物', period: '2024年1月', count: 0, amount: 0, generated: '2024-01-31', status: 'done' },
-];
+interface PisReport {
+  id: string;
+  name: string;
+  type: string;
+  period: string;
+  count: number;
+  amount: number;
+  generated: string;
+  status: string;
+}
+
+const MOCK_REPORTS: PisReport[] = [];
 
 export default function PisReportPage() {
   const [search, setSearch] = useState('');

@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
 import * as api from '@client/src/api';
 import type { HisDepartment, HisOrder } from '@shared/api.interface';
+import { NurseSelect } from '@client/src/components/selectors';
+import type { NurseItem } from '@client/src/components/selectors';
 
 const statusMap: Record<string, { label: string; className: string }> = {
   pending: { label: '待执行', className: 'bg-amber-100 text-amber-700 border border-amber-200' },
@@ -25,7 +28,7 @@ export default function ExecutePage() {
   const [typeFilter, setTypeFilter] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<HisOrder | null>(null);
-  const [nurseName, setNurseName] = useState('值班护士');
+  const [selectedNurse, setSelectedNurse] = useState<NurseItem | null>(null);
   const [executing, setExecuting] = useState(false);
 
   useEffect(() => {
@@ -80,7 +83,7 @@ export default function ExecutePage() {
 
   const handleOpenExecute = (order: HisOrder) => {
     setSelectedOrder(order);
-    setNurseName('值班护士');
+    setSelectedNurse(null);
     setConfirmOpen(true);
   };
 
@@ -88,7 +91,8 @@ export default function ExecutePage() {
     if (!selectedOrder) return;
     setExecuting(true);
     try {
-      await api.his.executeOrder(selectedOrder.id, nurseName);
+      await api.his.executeOrder(selectedOrder.id, selectedNurse?.name || '');
+      toast.success('医嘱执行成功');
       setConfirmOpen(false);
       setSelectedOrder(null);
       // refresh
@@ -106,6 +110,7 @@ export default function ExecutePage() {
       setOrders(allOrders.filter((o) => inpatientIds.has(o.inpatientId)));
     } catch (error) {
       logger.error('执行医嘱失败', error);
+      toast.error('执行失败，请重试');
     } finally {
       setExecuting(false);
     }
@@ -283,32 +288,34 @@ export default function ExecutePage() {
                 <span className="text-slate-500 w-20">医嘱内容：</span>
                 <span className="text-slate-800">{selectedOrder.content}</span>
               </div>
-              <div className="flex items-center">
-                <label className="text-slate-500 w-20">执行护士：</label>
-                <input
-                  type="text"
-                  value={nurseName}
-                  onChange={(e) => setNurseName(e.target.value)}
-                  className="flex-1 border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 mt-6">
-              <button
-                onClick={() => setConfirmOpen(false)}
-                disabled={executing}
-                className="px-4 py-1.5 text-sm border border-slate-300 rounded-md text-slate-600 hover:bg-slate-50 transition-colors"
-              >
-                取消
-              </button>
-              <button
-                onClick={handleExecute}
-                disabled={executing || !nurseName.trim()}
-                className="px-4 py-1.5 text-sm bg-[#3182ce] text-white rounded-md hover:bg-[#2c5282] transition-colors disabled:opacity-50"
-              >
-                {executing ? '执行中...' : '确认执行'}
-              </button>
-            </div>
+               <div className="flex items-center">
+                 <label className="text-slate-500 w-20">执行护士：</label>
+                 <div className="flex-1">
+                   <NurseSelect
+                     value={selectedNurse?.id || ''}
+                     onChange={setSelectedNurse}
+                     placeholder="选择执行护士"
+                     allowCreate
+                   />
+                 </div>
+               </div>
+             </div>
+             <div className="flex justify-end gap-2 mt-6">
+               <button
+                 onClick={() => setConfirmOpen(false)}
+                 disabled={executing}
+                 className="px-4 py-1.5 text-sm border border-slate-300 rounded-md text-slate-600 hover:bg-slate-50 transition-colors"
+               >
+                 取消
+               </button>
+               <button
+                 onClick={handleExecute}
+                 disabled={executing || !selectedNurse}
+                 className="px-4 py-1.5 text-sm bg-[#3182ce] text-white rounded-md hover:bg-[#2c5282] transition-colors disabled:opacity-50"
+               >
+                  {executing ? '执行中...' : '确认执行'}
+                </button>
+             </div>
           </div>
         </div>
       )}

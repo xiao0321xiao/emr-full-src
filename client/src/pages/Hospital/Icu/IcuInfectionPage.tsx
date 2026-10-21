@@ -21,14 +21,19 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_INFECTIONS = [
-  { id: 'IC001', patient: '刘大爷', bed: 'ICU-05', type: 'VAP呼吸机相关肺炎', pathogen: '鲍曼不动杆菌', date: '2024-01-12', days: 5, status: 'active', severity: 'high' },
-  { id: 'IC002', patient: '王大爷', bed: 'ICU-03', type: 'CLABSI中心静脉相关血流感染', pathogen: '金黄色葡萄球菌', date: '2024-01-10', days: 7, status: 'active', severity: 'high' },
-  { id: 'IC003', patient: '张大爷', bed: 'ICU-01', type: 'CAUTI导尿管相关尿路感染', pathogen: '大肠杆菌', date: '2024-01-08', days: 9, status: 'improving', severity: 'medium' },
-  { id: 'IC004', patient: '李阿姨', bed: 'ICU-02', type: '伤口感染', pathogen: '铜绿假单胞菌', date: '2024-01-14', days: 3, status: 'active', severity: 'medium' },
-  { id: 'IC005', patient: '陈阿姨', bed: 'ICU-06', type: 'VAP呼吸机相关肺炎', pathogen: '肺炎克雷伯菌', date: '2024-01-05', days: 12, status: 'cleared', severity: 'high' },
-  { id: 'IC006', patient: '周阿姨', bed: 'ICU-08', type: '真菌感染', pathogen: '白色念珠菌', date: '2024-01-15', days: 1, status: 'suspected', severity: 'medium' },
-];
+interface InfectionRecord {
+  id: string;
+  patient: string;
+  bed: string;
+  type: string;
+  pathogen: string;
+  date: string;
+  days: number;
+  status: string;
+  severity: string;
+}
+
+const MOCK_INFECTIONS: InfectionRecord[] = [];
 
 export default function IcuInfectionPage() {
   const [search, setSearch] = useState('');

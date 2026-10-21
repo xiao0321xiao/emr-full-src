@@ -29,25 +29,23 @@ import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 
-const MOCK_PENDING = [
-  { id: 'SP20240115001', title: '关于2024年度考核工作的通知', type: '审批', applicant: '人事科', applyTime: '2024-01-15 09:30', currentNode: '院长审批', urgent: true },
-  { id: 'SP20240115002', title: '内科病房设备采购申请', type: '采购', applicant: '设备科 李工', applyTime: '2024-01-15 08:45', currentNode: '分管领导审批', urgent: false },
-  { id: 'SP20240115003', title: '李医生请假申请（年假3天）', type: '请假', applicant: '张明华', applyTime: '2024-01-14 16:20', currentNode: '科主任审批', urgent: false },
-  { id: 'SP20240115004', title: '10月份办公费用报销', type: '报销', applicant: '财务科 王会计', applyTime: '2024-01-14 14:10', currentNode: '财务科长审批', urgent: false },
-  { id: 'SP20240115005', title: '医院信息化升级项目立项', type: '审批', applicant: '信息科 陈工', applyTime: '2024-01-13 10:30', currentNode: '院长审批', urgent: true },
-];
+interface ApprovalItem {
+  id: string;
+  title: string;
+  type: string;
+  applicant: string;
+  applyTime: string;
+  currentNode?: string;
+  urgent?: boolean;
+  result?: string;
+  status?: string;
+}
 
-const MOCK_APPROVED = [
-  { id: 'SP20240112001', title: '2024年春节排班方案', type: '审批', applicant: '院办公室', applyTime: '2024-01-12 09:00', result: '通过' },
-  { id: 'SP20240111002', title: '检验科设备维修申请', type: '采购', applicant: '检验科', applyTime: '2024-01-11 14:30', result: '通过' },
-  { id: 'SP20240110003', title: '外出培训费用报销', type: '报销', applicant: '护理部', applyTime: '2024-01-10 11:20', result: '驳回' },
-];
+const MOCK_PENDING: ApprovalItem[] = [];
 
-const MOCK_MY = [
-  { id: 'SP20240114001', title: '学术会议参会申请', type: '审批', applicant: '我', applyTime: '2024-01-14 16:00', status: '审核中' },
-  { id: 'SP20240113002', title: '办公用品采购', type: '采购', applicant: '我', applyTime: '2024-01-13 10:30', status: '已通过' },
-  { id: 'SP20240110003', title: '年假申请', type: '请假', applicant: '我', applyTime: '2024-01-10 09:00', status: '已驳回' },
-];
+const MOCK_APPROVED: ApprovalItem[] = [];
+
+const MOCK_MY: ApprovalItem[] = [];
 
 const flowSteps = [
   { name: '发起申请', status: 'done', time: '01-13 10:30', user: '信息科 陈工' },

@@ -1,8 +1,10 @@
-import { useState } from 'react';
-import { Package, Plus, Search, ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Package, Plus, Search, ArrowDownToLine, ArrowUpFromLine, FileSpreadsheet, X, Trash2, Edit, Eye, Check } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Tabs,
   TabsList,
@@ -18,316 +20,723 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
+import { showConfirm } from '@lark-apaas/client-toolkit';
+import { DRUG_LIST, type DrugItem } from '@client/src/data/drug-database';
+import * as hisApi from '@client/src/api/his';
+import type { HisDrugInventory } from '@shared/api.interface';
 
-interface StockItem {
-  id: string;
-  code: string;
-  name: string;
+const STORAGE_KEY = 'his_inventory_orders';
+
+type OrderType = 'stock-in' | 'stock-out' | 'stocktake';
+type OrderStatus = 'draft' | 'submitted' | 'cancelled';
+
+interface OrderItem {
+  drugId: string;
+  drugName: string;
   spec: string;
+  manufacturer: string;
   unit: string;
-  stock: number;
-  minStock: number;
-  maxStock: number;
-  price: number;
-  batchNo: string;
-  expireDate: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+  systemQty?: number; // 账面数量（盘点用）
+  diffQty?: number;   // 盈亏数量（盘点用）
 }
 
-const stockList: StockItem[] = [
-  { id: '1', code: 'YP00001', name: '阿莫西林胶囊', spec: '0.25g*24粒', unit: '盒', stock: 1200, minStock: 200, maxStock: 2000, price: 15.80, batchNo: 'B20260101', expireDate: '2027-06-30' },
-  { id: '2', code: 'YP00002', name: '布洛芬缓释胶囊', spec: '0.3g*20粒', unit: '盒', stock: 850, minStock: 100, maxStock: 1000, price: 28.50, batchNo: 'B20260201', expireDate: '2027-08-15' },
-  { id: '3', code: 'YP00003', name: '奥美拉唑肠溶胶囊', spec: '20mg*14粒', unit: '盒', stock: 620, minStock: 150, maxStock: 800, price: 45.00, batchNo: 'B20260301', expireDate: '2027-03-20' },
-  { id: '4', code: 'YP00004', name: '氨氯地平片', spec: '5mg*7片', unit: '盒', stock: 430, minStock: 200, maxStock: 600, price: 35.60, batchNo: 'B20260401', expireDate: '2027-12-31' },
-  { id: '5', code: 'YP00006', name: '头孢曲松钠注射液', spec: '1.0g', unit: '支', stock: 320, minStock: 100, maxStock: 500, price: 68.00, batchNo: 'B20260501', expireDate: '2026-12-31' },
-  { id: '6', code: 'YP00007', name: '地塞米松磷酸钠注射液', spec: '5mg/1ml', unit: '支', stock: 2000, minStock: 500, maxStock: 3000, price: 3.50, batchNo: 'B20260601', expireDate: '2027-09-01' },
-  { id: '7', code: 'YP00008', name: '甘露醇注射液', spec: '20% 250ml', unit: '瓶', stock: 680, minStock: 200, maxStock: 1000, price: 12.80, batchNo: 'B20260701', expireDate: '2026-11-30' },
-  { id: '8', code: 'YP00009', name: '维生素C片', spec: '100mg*100片', unit: '瓶', stock: 3000, minStock: 500, maxStock: 5000, price: 5.50, batchNo: 'B20260801', expireDate: '2028-01-15' },
-  { id: '9', code: 'YP00010', name: '左氧氟沙星片', spec: '0.5g*7片', unit: '盒', stock: 0, minStock: 100, maxStock: 300, price: 58.00, batchNo: 'B20260901', expireDate: '2027-05-20' },
-  { id: '10', code: 'YP00011', name: '二甲双胍片', spec: '0.5g*20片', unit: '盒', stock: 1500, minStock: 300, maxStock: 2000, price: 22.00, batchNo: 'B20261001', expireDate: '2027-10-01' },
-];
-
-interface PurchaseOrder {
+interface InventoryOrder {
   id: string;
   orderNo: string;
-  supplier: string;
+  type: OrderType;
+  supplier?: string;     // 入库：供应商
+  pharmacy?: string;     // 出库：请领药房
+  operator: string;      // 操作人
+  remark: string;
   totalAmount: number;
-  status: 'pending' | 'approved' | 'in-stock' | 'cancelled';
-  createTime: string;
-  items: number;
+  status: OrderStatus;
+  items: OrderItem[];
+  createdAt: string;
+  submittedAt?: string;
 }
 
-const purchaseOrders: PurchaseOrder[] = [
-  { id: '1', orderNo: 'CG20261021001', supplier: '华北制药有限公司', totalAmount: 15800.00, status: 'pending', createTime: '2026-10-21 09:00', items: 3 },
-  { id: '2', orderNo: 'CG20261020001', supplier: '阿斯利康制药', totalAmount: 27000.00, status: 'approved', createTime: '2026-10-20 14:30', items: 5 },
-  { id: '3', orderNo: 'CG20261019001', supplier: '辉瑞制药中国', totalAmount: 35600.00, status: 'in-stock', createTime: '2026-10-19 10:00', items: 2 },
-  { id: '4', orderNo: 'CG20261018001', supplier: '罗氏诊断产品', totalAmount: 68000.00, status: 'in-stock', createTime: '2026-10-18 11:30', items: 4 },
-];
+function loadOrders(): InventoryOrder[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {
+    // ignore
+  }
+  return [];
+}
 
-const stocktakeList = [
-  { id: '1', no: 'PD2026102001', type: '全盘', status: 'in-progress', createTime: '2026-10-20 08:00', operator: '李药师', totalItems: 500, finishedItems: 320 },
-  { id: '2', no: 'PD2026101501', type: '抽盘', status: 'completed', createTime: '2026-10-15 09:00', operator: '王药师', totalItems: 100, finishedItems: 100 },
-  { id: '3', no: 'PD2026101001', type: '全盘', status: 'completed', createTime: '2026-10-10 08:00', operator: '张主任', totalItems: 485, finishedItems: 485 },
-];
+function saveOrders(orders: InventoryOrder[]) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+}
 
-const purchaseStatusMap: Record<string, { label: string; className: string }> = {
-  pending: { label: '待审核', className: 'bg-amber-100 text-amber-700' },
-  approved: { label: '已审核', className: 'bg-blue-100 text-blue-700' },
-  'in-stock': { label: '已入库', className: 'bg-green-100 text-green-700' },
-  cancelled: { label: '已取消', className: 'bg-slate-100 text-slate-500' },
+function genOrderNo(type: OrderType): string {
+  const d = new Date();
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  const dateStr = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const prefix = type === 'stock-in' ? 'RK' : type === 'stock-out' ? 'CK' : 'PD';
+  return `${prefix}${dateStr}${rand}`;
+}
+
+function genId(): string {
+  return `ord_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+const statusMap: Record<OrderStatus, { label: string; className: string }> = {
+  draft: { label: '草稿', className: 'bg-slate-100 text-slate-600' },
+  submitted: { label: '已生效', className: 'bg-green-100 text-green-700' },
+  cancelled: { label: '已取消', className: 'bg-red-100 text-red-700' },
+};
+
+const typeLabel: Record<OrderType, string> = {
+  'stock-in': '入库单',
+  'stock-out': '出库单',
+  'stocktake': '盘点单',
 };
 
 export default function PharmacyWarehousePage() {
-  const [tab, setTab] = useState('stock');
-  const [searchText, setSearchText] = useState('');
+  const [tab, setTab] = useState('stock-in');
+  const [orders, setOrders] = useState<InventoryOrder[]>([]);
+  const [drugInventory, setDrugInventory] = useState<HisDrugInventory[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const lowStockItems = stockList.filter((item) => item.stock < item.minStock);
-  const nearExpireItems = stockList.filter((item) => {
-    const expire = new Date(item.expireDate);
-    const now = new Date();
-    const diffDays = Math.ceil((expire.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    return diffDays < 180;
+  // 表单弹窗
+  const [formDialogOpen, setFormDialogOpen] = useState(false);
+  const [formMode, setFormMode] = useState<'create' | 'edit' | 'view'>('create');
+  const [currentOrder, setCurrentOrder] = useState<InventoryOrder | null>(null);
+  const [formType, setFormType] = useState<OrderType>('stock-in');
+  const [formData, setFormData] = useState({
+    supplier: '',
+    pharmacy: '',
+    operator: '仓库管理员',
+    remark: '',
+    items: [] as OrderItem[],
   });
 
-  const handleStockIn = () => {
-    toast.success('入库单已提交');
+  // 药品选择弹窗
+  const [drugDialogOpen, setDrugDialogOpen] = useState(false);
+  const [drugSearch, setDrugSearch] = useState('');
+
+  useEffect(() => {
+    setOrders(loadOrders());
+    loadDrugInventory();
+  }, []);
+
+  const loadDrugInventory = async () => {
+    setLoading(true);
+    try {
+      const data = await hisApi.listDrugInventory();
+      setDrugInventory(data);
+    } catch {
+      setDrugInventory([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleStockOut = () => {
-    toast.success('出库单已提交');
+  const filteredOrders = orders.filter((o) => {
+    if (tab === 'stock-in') return o.type === 'stock-in';
+    if (tab === 'stock-out') return o.type === 'stock-out';
+    if (tab === 'stocktake') return o.type === 'stocktake';
+    return false;
+  });
+
+  const totalAmount = useMemoSum(
+    filteredOrders.filter((o) => o.status === 'submitted')
+  );
+
+  const openCreate = (type: OrderType) => {
+    setFormType(type);
+    setFormMode('create');
+    setFormData({
+      supplier: type === 'stock-in' ? '' : '',
+      pharmacy: type === 'stock-out' ? '门诊药房' : '',
+      operator: '仓库管理员',
+      remark: '',
+      items: [],
+    });
+    setFormDialogOpen(true);
   };
 
-  const handleStartStocktake = () => {
-    toast.success('盘点任务已创建');
+  const openView = (order: InventoryOrder) => {
+    setCurrentOrder(order);
+    setFormType(order.type);
+    setFormMode('view');
+    setFormData({
+      supplier: order.supplier || '',
+      pharmacy: order.pharmacy || '',
+      operator: order.operator,
+      remark: order.remark,
+      items: [...order.items],
+    });
+    setFormDialogOpen(true);
   };
+
+  const openEdit = (order: InventoryOrder) => {
+    if (order.status !== 'draft') {
+      toast('已生效的单据不可编辑');
+      return;
+    }
+    setCurrentOrder(order);
+    setFormType(order.type);
+    setFormMode('edit');
+    setFormData({
+      supplier: order.supplier || '',
+      pharmacy: order.pharmacy || '',
+      operator: order.operator,
+      remark: order.remark,
+      items: [...order.items],
+    });
+    setFormDialogOpen(true);
+  };
+
+  const handleAddDrug = (drug: DrugItem) => {
+    const exists = formData.items.find((i) => i.drugId === drug.id);
+    if (exists) {
+      toast('该药品已在明细中');
+      return;
+    }
+    const newItem: OrderItem = {
+      drugId: drug.id,
+      drugName: drug.genericName,
+      spec: drug.spec,
+      manufacturer: drug.manufacturer,
+      unit: drug.unit,
+      quantity: 1,
+      unitPrice: drug.price,
+      amount: drug.price,
+    };
+    setFormData({ ...formData, items: [...formData.items, newItem] });
+    setDrugDialogOpen(false);
+  };
+
+  const handleAddAllForStocktake = () => {
+    const allItems: OrderItem[] = drugInventory.map((inv) => ({
+      drugId: inv.id,
+      drugName: inv.drugName,
+      spec: inv.specLabel || '',
+      manufacturer: inv.manufacturer || '',
+      unit: inv.unit,
+      quantity: inv.quantity,
+      unitPrice: inv.unitPrice,
+      amount: inv.quantity * inv.unitPrice,
+      systemQty: inv.quantity,
+      diffQty: 0,
+    }));
+    setFormData({ ...formData, items: allItems });
+    setDrugDialogOpen(false);
+    toast(`已加载 ${allItems.length} 个药品`);
+  };
+
+  const handleQtyChange = (drugId: string, qty: number) => {
+    const items = formData.items.map((i) => {
+      if (i.drugId === drugId) {
+        const newQty = Math.max(0, qty);
+        return {
+          ...i,
+          quantity: newQty,
+          amount: Number((newQty * i.unitPrice).toFixed(2)),
+          diffQty: i.systemQty !== undefined ? newQty - i.systemQty : undefined,
+        };
+      }
+      return i;
+    });
+    setFormData({ ...formData, items });
+  };
+
+  const handleRemoveItem = (drugId: string) => {
+    setFormData({ ...formData, items: formData.items.filter((i) => i.drugId !== drugId) });
+  };
+
+  const handleSave = (submit: boolean) => {
+    if (formData.items.length === 0) {
+      toast('请添加至少一条明细');
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const totalAmount = formData.items.reduce((sum, i) => sum + i.amount, 0);
+
+    if (formMode === 'create') {
+      const newStatus: OrderStatus = submit ? 'submitted' : 'draft';
+      const newOrder: InventoryOrder = {
+        id: genId(),
+        orderNo: genOrderNo(formType),
+        type: formType,
+        supplier: formType === 'stock-in' ? formData.supplier : undefined,
+        pharmacy: formType === 'stock-out' ? formData.pharmacy : undefined,
+        operator: formData.operator,
+        remark: formData.remark,
+        totalAmount: Number(totalAmount.toFixed(2)),
+        status: newStatus,
+        items: formData.items,
+        createdAt: now,
+        submittedAt: submit ? now : undefined,
+      };
+      const updated = [newOrder, ...orders];
+      setOrders(updated);
+      saveOrders(updated);
+      toast(submit ? `${typeLabel[formType]}已提交` : '草稿已保存');
+    } else if (formMode === 'edit' && currentOrder) {
+      const newStatus: OrderStatus = submit ? 'submitted' : 'draft';
+      const updated: InventoryOrder[] = orders.map((o) =>
+        o.id === currentOrder.id
+          ? {
+              ...o,
+              supplier: formType === 'stock-in' ? formData.supplier : undefined,
+              pharmacy: formType === 'stock-out' ? formData.pharmacy : undefined,
+              operator: formData.operator,
+              remark: formData.remark,
+              totalAmount: Number(totalAmount.toFixed(2)),
+              status: newStatus,
+              items: formData.items,
+              submittedAt: submit ? now : undefined,
+            }
+          : o
+      );
+      setOrders(updated);
+      saveOrders(updated);
+      toast(submit ? `${typeLabel[formType]}已提交` : '已保存');
+    }
+
+    setFormDialogOpen(false);
+  };
+
+  const handleDelete = async (order: InventoryOrder) => {
+    if (order.status !== 'draft') {
+      toast('已生效的单据不可删除');
+      return;
+    }
+    if (!(await showConfirm(`确定要删除${typeLabel[order.type]}「${order.orderNo}」吗？`))) return;
+    const updated = orders.filter((o) => o.id !== order.id);
+    setOrders(updated);
+    saveOrders(updated);
+    toast('已删除');
+  };
+
+  const filteredDrugs = DRUG_LIST.filter((d) => {
+    if (!drugSearch.trim()) return true;
+    const kw = drugSearch.toLowerCase().trim();
+    return (
+      d.genericName.toLowerCase().includes(kw) ||
+      d.brandName.toLowerCase().includes(kw) ||
+      d.manufacturer.toLowerCase().includes(kw)
+    );
+  }).slice(0, 50);
+
+  const formTotal = formData.items.reduce((sum, i) => sum + i.amount, 0);
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">药库管理</h1>
-          <p className="text-sm text-slate-500 mt-1">药品采购、入库、出库、盘点管理</p>
+          <p className="text-sm text-slate-500 mt-1">药品采购入库、出库请领、库存盘点</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={handleStockIn}>
-            <ArrowDownToLine className="w-4 h-4 mr-2" />
-            采购入库
-          </Button>
-          <Button variant="outline" onClick={handleStockOut}>
-            <ArrowUpFromLine className="w-4 h-4 mr-2" />
-            药房请领
-          </Button>
-          <Button onClick={handleStartStocktake}>
-            <FileSpreadsheet className="w-4 h-4 mr-2" />
-            开始盘点
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-4 gap-3">
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-sm text-slate-500">库存品种</div>
-            <div className="text-2xl font-bold text-slate-800 mt-1">{stockList.length}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-sm text-slate-500">库存总金额</div>
-            <div className="text-2xl font-bold text-blue-600 mt-1">
-              ¥{stockList.reduce((sum, item) => sum + item.stock * item.price, 0).toLocaleString()}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-sm text-slate-500">低库存预警</div>
-            <div className="text-2xl font-bold text-amber-600 mt-1">{lowStockItems.length}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-sm text-slate-500">效期预警(6个月内)</div>
-            <div className="text-2xl font-bold text-red-500 mt-1">{nearExpireItems.length}</div>
-          </CardContent>
-        </Card>
       </div>
 
       <Card>
         <CardContent className="pt-6">
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList className="mb-4">
-              <TabsTrigger value="stock">库存总览</TabsTrigger>
-              <TabsTrigger value="purchase">采购管理</TabsTrigger>
-              <TabsTrigger value="stocktake">盘点管理</TabsTrigger>
-              <TabsTrigger value="supplier">供应商管理</TabsTrigger>
+              <TabsTrigger value="stock-in" className="flex items-center gap-2">
+                <ArrowDownToLine className="w-4 h-4" />
+                入库单
+              </TabsTrigger>
+              <TabsTrigger value="stock-out" className="flex items-center gap-2">
+                <ArrowUpFromLine className="w-4 h-4" />
+                出库单
+              </TabsTrigger>
+              <TabsTrigger value="stocktake" className="flex items-center gap-2">
+                <FileSpreadsheet className="w-4 h-4" />
+                盘点单
+              </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="stock">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="relative flex-1 max-w-sm">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <Input
-                    className="pl-9"
-                    placeholder="搜索药品名称/编码..."
-                    value={searchText}
-                    onChange={(e) => setSearchText(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>药品编码</TableHead>
-                      <TableHead>药品名称</TableHead>
-                      <TableHead>规格</TableHead>
-                      <TableHead>单位</TableHead>
-                      <TableHead>库存</TableHead>
-                      <TableHead>最低库存</TableHead>
-                      <TableHead>最高库存</TableHead>
-                      <TableHead>批次号</TableHead>
-                      <TableHead>有效期</TableHead>
-                      <TableHead>状态</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {stockList
-                      .filter((item) => item.name.includes(searchText) || item.code.includes(searchText))
-                      .map((item) => (
-                        <TableRow key={item.id}>
-                          <TableCell>
-                            <code className="bg-slate-100 px-2 py-0.5 rounded text-xs text-blue-600">{item.code}</code>
-                          </TableCell>
-                          <TableCell className="font-medium text-slate-700">{item.name}</TableCell>
-                          <TableCell className="text-slate-600">{item.spec}</TableCell>
-                          <TableCell className="text-slate-600">{item.unit}</TableCell>
-                          <TableCell>
-                            <span className={item.stock < item.minStock ? 'text-red-600 font-medium' : 'text-slate-700'}>
-                              {item.stock}
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-slate-500">{item.minStock}</TableCell>
-                          <TableCell className="text-slate-500">{item.maxStock}</TableCell>
-                          <TableCell className="text-slate-500 text-xs">{item.batchNo}</TableCell>
-                          <TableCell className="text-slate-500">{item.expireDate}</TableCell>
-                          <TableCell>
-                            {item.stock === 0 ? (
-                              <Badge className="bg-red-100 text-red-700">缺货</Badge>
-                            ) : item.stock < item.minStock ? (
-                              <Badge className="bg-amber-100 text-amber-700">低库存</Badge>
-                            ) : (
-                              <Badge className="bg-green-100 text-green-700">正常</Badge>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                  </TableBody>
-                </Table>
-              </div>
+            <TabsContent value="stock-in">
+              <OrderListContent
+                orders={filteredOrders}
+                type="stock-in"
+                onCreate={() => openCreate('stock-in')}
+                onView={openView}
+                onEdit={openEdit}
+                onDelete={handleDelete}
+              />
             </TabsContent>
 
-            <TabsContent value="purchase">
-              <div className="flex items-center gap-3 mb-4">
-                <Button size="sm">
-                  <Plus className="w-4 h-4 mr-1.5" />
-                  新建采购单
-                </Button>
-              </div>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>采购单号</TableHead>
-                      <TableHead>供应商</TableHead>
-                      <TableHead>品种数</TableHead>
-                      <TableHead>总金额</TableHead>
-                      <TableHead>状态</TableHead>
-                      <TableHead>创建时间</TableHead>
-                      <TableHead className="text-right">操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {purchaseOrders.map((order) => (
-                      <TableRow key={order.id}>
-                        <TableCell className="font-medium text-blue-600 font-mono text-sm">{order.orderNo}</TableCell>
-                        <TableCell className="text-slate-700">{order.supplier}</TableCell>
-                        <TableCell className="text-slate-600">{order.items}种</TableCell>
-                        <TableCell className="text-slate-700 font-medium">¥{order.totalAmount.toLocaleString()}</TableCell>
-                        <TableCell>
-                          <Badge className={purchaseStatusMap[order.status].className}>
-                            {purchaseStatusMap[order.status].label}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-slate-500">{order.createTime}</TableCell>
-                        <TableCell className="text-right">
-                          <Button variant="ghost" size="sm">查看</Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+            <TabsContent value="stock-out">
+              <OrderListContent
+                orders={filteredOrders}
+                type="stock-out"
+                onCreate={() => openCreate('stock-out')}
+                onView={openView}
+                onEdit={openEdit}
+                onDelete={handleDelete}
+              />
             </TabsContent>
 
             <TabsContent value="stocktake">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>盘点单号</TableHead>
-                      <TableHead>盘点类型</TableHead>
-                      <TableHead>状态</TableHead>
-                      <TableHead>创建人</TableHead>
-                      <TableHead>创建时间</TableHead>
-                      <TableHead>进度</TableHead>
-                      <TableHead className="text-right">操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {stocktakeList.map((item) => (
-                      <TableRow key={item.id}>
-                        <TableCell className="font-medium text-blue-600 font-mono text-sm">{item.no}</TableCell>
-                        <TableCell className="text-slate-600">{item.type}</TableCell>
-                        <TableCell>
-                          <Badge className={item.status === 'in-progress' ? 'bg-amber-100 text-amber-700' : 'bg-green-100 text-green-700'}>
-                            {item.status === 'in-progress' ? '进行中' : '已完成'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-slate-600">{item.operator}</TableCell>
-                        <TableCell className="text-slate-500">{item.createTime}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="w-24 h-2 bg-slate-200 rounded-full overflow-hidden">
-                              <div
-                                className="h-full bg-blue-500 rounded-full"
-                                style={{ width: `${Math.round(item.finishedItems / item.totalItems * 100)}%` }}
-                              />
-                            </div>
-                            <span className="text-xs text-slate-500">
-                              {item.finishedItems}/{item.totalItems}
-                            </span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button variant="ghost" size="sm">查看</Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="supplier">
-              <div className="text-center py-12 text-slate-500">
-                <Package className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                <p>供应商管理 - 功能建设中</p>
-              </div>
+              <OrderListContent
+                orders={filteredOrders}
+                type="stocktake"
+                onCreate={() => openCreate('stocktake')}
+                onView={openView}
+                onEdit={openEdit}
+                onDelete={handleDelete}
+              />
             </TabsContent>
           </Tabs>
         </CardContent>
       </Card>
+
+      {/* 表单弹窗 */}
+      <Dialog open={formDialogOpen} onOpenChange={setFormDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {formMode === 'view' ? `查看${typeLabel[formType]}` :
+                formMode === 'edit' ? `编辑${typeLabel[formType]}` :
+                `新建${typeLabel[formType]}`}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {/* 基本信息 */}
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              {formType === 'stock-in' && (
+                <div className="space-y-1">
+                  <Label>供应商</Label>
+                  <Input
+                    value={formData.supplier}
+                    onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
+                    disabled={formMode === 'view'}
+                    placeholder="请输入供应商名称"
+                  />
+                </div>
+              )}
+              {formType === 'stock-out' && (
+                <div className="space-y-1">
+                  <Label>请领药房</Label>
+                  <Input
+                    value={formData.pharmacy}
+                    onChange={(e) => setFormData({ ...formData, pharmacy: e.target.value })}
+                    disabled={formMode === 'view'}
+                    placeholder="请输入药房名称"
+                  />
+                </div>
+              )}
+              <div className="space-y-1">
+                <Label>操作人</Label>
+                <Input
+                  value={formData.operator}
+                  onChange={(e) => setFormData({ ...formData, operator: e.target.value })}
+                  disabled={formMode === 'view'}
+                />
+              </div>
+              <div className="space-y-1 md:col-span-1 col-span-2">
+                <Label>备注</Label>
+                <Input
+                  value={formData.remark}
+                  onChange={(e) => setFormData({ ...formData, remark: e.target.value })}
+                  disabled={formMode === 'view'}
+                  placeholder="可选"
+                />
+              </div>
+            </div>
+
+            {/* 明细列表 */}
+            <div className="border border-slate-200 rounded-lg overflow-hidden">
+              <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <span className="text-sm font-medium text-slate-700">
+                  药品明细（{formData.items.length}项）
+                </span>
+                {formMode !== 'view' && (
+                  <div className="flex gap-2">
+                    {formType === 'stocktake' && (
+                      <Button size="sm" variant="outline" onClick={handleAddAllForStocktake}>
+                        加载全部库存
+                      </Button>
+                    )}
+                    <Button size="sm" onClick={() => setDrugDialogOpen(true)}>
+                      <Plus className="w-4 h-4 mr-1" />
+                      添加药品
+                    </Button>
+                  </div>
+                )}
+              </div>
+              <div className="max-h-96 overflow-y-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50/50">
+                      <TableHead className="font-medium text-xs text-slate-600">药品名称</TableHead>
+                      <TableHead className="font-medium text-xs text-slate-600">规格</TableHead>
+                      <TableHead className="font-medium text-xs text-slate-600">厂家</TableHead>
+                      {formType === 'stocktake' && (
+                        <TableHead className="font-medium text-xs text-slate-600 text-center">账面</TableHead>
+                      )}
+                      <TableHead className="font-medium text-xs text-slate-600 text-center w-24">
+                        {formType === 'stocktake' ? '实盘' : '数量'}
+                      </TableHead>
+                      {formType === 'stocktake' && (
+                        <TableHead className="font-medium text-xs text-slate-600 text-center">盈亏</TableHead>
+                      )}
+                      {formType !== 'stocktake' && (
+                        <TableHead className="font-medium text-xs text-slate-600 text-right">单价</TableHead>
+                      )}
+                      <TableHead className="font-medium text-xs text-slate-600 text-right">金额</TableHead>
+                      {formMode !== 'view' && (
+                        <TableHead className="font-medium text-xs text-slate-600 text-center w-12">操作</TableHead>
+                      )}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {formData.items.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={formType === 'stocktake' ? 8 : 7} className="text-center py-8 text-slate-400 text-sm">
+                          暂无明细，点击「添加药品」添加
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      formData.items.map((item) => (
+                        <TableRow key={item.drugId}>
+                          <TableCell className="text-sm font-medium text-slate-800">{item.drugName}</TableCell>
+                          <TableCell className="text-sm text-slate-600">{item.spec}</TableCell>
+                          <TableCell className="text-sm text-slate-600">{item.manufacturer}</TableCell>
+                          {formType === 'stocktake' && (
+                            <TableCell className="text-sm text-center text-slate-600">{item.systemQty}</TableCell>
+                          )}
+                          <TableCell className="text-center">
+                            {formMode === 'view' ? (
+                              <span className="text-sm">{item.quantity}</span>
+                            ) : (
+                              <Input
+                                type="number"
+                                min={0}
+                                value={item.quantity}
+                                onChange={(e) => handleQtyChange(item.drugId, Number(e.target.value) || 0)}
+                                className="w-20 mx-auto text-center"
+                              />
+                            )}
+                          </TableCell>
+                          {formType === 'stocktake' && (
+                            <TableCell className="text-sm text-center">
+                              <span className={
+                                (item.diffQty ?? 0) > 0 ? 'text-green-600 font-medium' :
+                                (item.diffQty ?? 0) < 0 ? 'text-red-600 font-medium' :
+                                'text-slate-500'
+                              }>
+                                {(item.diffQty ?? 0) > 0 ? '+' : ''}{item.diffQty ?? 0}
+                              </span>
+                            </TableCell>
+                          )}
+                          {formType !== 'stocktake' && (
+                            <TableCell className="text-sm text-right text-slate-600">
+                              ¥{item.unitPrice.toFixed(2)}
+                            </TableCell>
+                          )}
+                          <TableCell className="text-sm text-right font-medium text-slate-800">
+                            ¥{item.amount.toFixed(2)}
+                          </TableCell>
+                          {formMode !== 'view' && (
+                            <TableCell className="text-center">
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveItem(item.drugId)}
+                                className="text-slate-400 hover:text-red-500 transition-colors"
+                                aria-label="删除"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end">
+                <span className="text-sm text-slate-600">合计金额：</span>
+                <span className="text-xl font-bold text-red-500 ml-2">¥{formTotal.toFixed(2)}</span>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFormDialogOpen(false)}>
+              {formMode === 'view' ? '关闭' : '取消'}
+            </Button>
+            {formMode !== 'view' && (
+              <>
+                <Button variant="outline" onClick={() => handleSave(false)}>
+                  保存草稿
+                </Button>
+                <Button onClick={() => handleSave(true)} className="bg-blue-600 hover:bg-blue-700">
+                  <Check className="w-4 h-4 mr-1" />
+                  提交{typeLabel[formType]}
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 药品选择弹窗 */}
+      <Dialog open={drugDialogOpen} onOpenChange={setDrugDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle>选择药品</DialogTitle>
+          </DialogHeader>
+          <div className="relative mb-3">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Input
+              className="pl-9"
+              placeholder="搜索药品名称、商品名、厂家..."
+              value={drugSearch}
+              onChange={(e) => setDrugSearch(e.target.value)}
+              autoFocus
+            />
+          </div>
+          <div className="flex-1 overflow-y-auto -mx-6 px-6">
+            <div className="space-y-1">
+              {filteredDrugs.length === 0 && (
+                <div className="text-center py-8 text-slate-400 text-sm">无匹配药品</div>
+              )}
+              {filteredDrugs.map((drug) => (
+                <div
+                  key={drug.id}
+                  className="flex items-center justify-between p-2 hover:bg-blue-50 rounded-md cursor-pointer transition-colors"
+                  onClick={() => handleAddDrug(drug)}
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-slate-800">
+                      {drug.genericName}
+                      <span className="text-xs text-slate-400 ml-2">{drug.brandName}</span>
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      {drug.spec} · {drug.manufacturer}
+                    </div>
+                  </div>
+                  <div className="text-sm font-medium text-amber-600">
+                    ¥{drug.price.toFixed(2)}/{drug.unit}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function useMemoSum(orders: InventoryOrder[]): number {
+  return orders.reduce((sum, o) => sum + o.totalAmount, 0);
+}
+
+interface OrderListProps {
+  orders: InventoryOrder[];
+  type: OrderType;
+  onCreate: () => void;
+  onView: (o: InventoryOrder) => void;
+  onEdit: (o: InventoryOrder) => void;
+  onDelete: (o: InventoryOrder) => void;
+}
+
+function OrderListContent({ orders, type, onCreate, onView, onEdit, onDelete }: OrderListProps) {
+  const actionLabel = type === 'stock-in' ? '新建入库单' : type === 'stock-out' ? '新建请领单' : '开始盘点';
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <div className="text-sm text-slate-500">
+          共 <span className="font-medium text-slate-700">{orders.length}</span> 条单据
+        </div>
+        <Button size="sm" onClick={onCreate} className="bg-blue-600 hover:bg-blue-700">
+          <Plus className="w-4 h-4 mr-1.5" />
+          {actionLabel}
+        </Button>
+      </div>
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>单据号</TableHead>
+              {type === 'stock-in' && <TableHead>供应商</TableHead>}
+              {type === 'stock-out' && <TableHead>请领药房</TableHead>}
+              {type === 'stocktake' && <TableHead>操作人</TableHead>}
+              <TableHead className="text-right">品种数</TableHead>
+              <TableHead className="text-right">总金额</TableHead>
+              <TableHead>状态</TableHead>
+              <TableHead>创建时间</TableHead>
+              <TableHead className="text-right">操作</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {orders.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center py-12 text-slate-400 text-sm">
+                  <Package className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                  <p>暂无{typeLabel[type]}</p>
+                </TableCell>
+              </TableRow>
+            ) : (
+              orders.map((order) => (
+                <TableRow key={order.id}>
+                  <TableCell className="font-medium text-blue-600 font-mono text-sm">{order.orderNo}</TableCell>
+                  {type === 'stock-in' && <TableCell className="text-slate-700">{order.supplier || '-'}</TableCell>}
+                  {type === 'stock-out' && <TableCell className="text-slate-700">{order.pharmacy || '-'}</TableCell>}
+                  {type === 'stocktake' && <TableCell className="text-slate-600">{order.operator}</TableCell>}
+                  <TableCell className="text-right text-slate-600">{order.items.length}种</TableCell>
+                  <TableCell className="text-right font-medium text-slate-800">¥{order.totalAmount.toLocaleString()}</TableCell>
+                  <TableCell>
+                    <Badge className={statusMap[order.status].className}>
+                      {statusMap[order.status].label}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-slate-500 text-xs">
+                    {order.createdAt.slice(0, 16).replace('T', ' ')}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => onView(order)} aria-label="查看">
+                        <Eye className="w-3.5 h-3.5" />
+                      </Button>
+                      {order.status === 'draft' && (
+                        <>
+                          <Button size="sm" variant="ghost" onClick={() => onEdit(order)} aria-label="编辑">
+                            <Edit className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => onDelete(order)}
+                            aria-label="删除"
+                            className="text-red-500 hover:text-red-600"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }

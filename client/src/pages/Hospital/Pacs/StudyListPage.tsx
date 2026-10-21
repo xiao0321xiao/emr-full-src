@@ -59,18 +59,7 @@ interface Study {
   doctor: string;
 }
 
-const INITIAL_STUDIES: Study[] = [
-  { id: 'PACS001', accessionNo: 'ACC20240115001', patientName: '李大明', patientId: 'P001', gender: '男', age: 58, modality: 'CT', bodyPart: '胸部', studyType: 'CT平扫', examDate: '2024-01-15 14:20', status: 'pending', dept: '呼吸内科', images: 128, doctor: '王影像' },
-  { id: 'PACS002', accessionNo: 'ACC20240115002', patientName: '王晓红', patientId: 'P002', gender: '女', age: 45, modality: 'MRI', bodyPart: '头颅', studyType: 'MRI增强', examDate: '2024-01-15 14:00', status: 'urgent', dept: '神经内科', images: 256, doctor: '李主任' },
-  { id: 'PACS003', accessionNo: 'ACC20240115003', patientName: '张建国', patientId: 'P003', gender: '男', age: 67, modality: 'CT', bodyPart: '腹部', studyType: 'CT增强', examDate: '2024-01-15 13:45', status: 'pending', dept: '消化内科', images: 192, doctor: '王影像' },
-  { id: 'PACS004', accessionNo: 'ACC20240115004', patientName: '刘芳', patientId: 'P004', gender: '女', age: 52, modality: 'DR', bodyPart: '腰椎', studyType: 'DR正侧位', examDate: '2024-01-15 13:30', status: 'reported', dept: '骨科', images: 4, doctor: '张医师' },
-  { id: 'PACS005', accessionNo: 'ACC20240115005', patientName: '陈志强', patientId: 'P005', gender: '男', age: 60, modality: 'CT', bodyPart: '头颅', studyType: 'CT平扫', examDate: '2024-01-15 13:15', status: 'urgent', dept: '急诊科', images: 64, doctor: '李主任' },
-  { id: 'PACS006', accessionNo: 'ACC20240115006', patientName: '赵雅琴', patientId: 'P006', gender: '女', age: 70, modality: 'DR', bodyPart: '胸部', studyType: 'DR正位', examDate: '2024-01-15 12:50', status: 'reported', dept: '心内科', images: 2, doctor: '张医师' },
-  { id: 'PACS007', accessionNo: 'ACC20240115007', patientName: '孙伟', patientId: 'P007', gender: '男', age: 42, modality: 'US', bodyPart: '腹部', studyType: '腹部彩超', examDate: '2024-01-15 11:30', status: 'reported', dept: '消化内科', images: 12, doctor: '超声科' },
-  { id: 'PACS008', accessionNo: 'ACC20240115008', patientName: '周敏', patientId: 'P008', gender: '女', age: 38, modality: 'US', bodyPart: '甲状腺', studyType: '甲状腺彩超', examDate: '2024-01-15 11:00', status: 'reported', dept: '内分泌科', images: 8, doctor: '超声科' },
-  { id: 'PACS009', accessionNo: 'ACC20240115009', patientName: '吴大海', patientId: 'P009', gender: '男', age: 55, modality: 'MRI', bodyPart: '腰椎', studyType: 'MRI平扫', examDate: '2024-01-15 10:30', status: 'pending', dept: '骨科', images: 180, doctor: '李主任' },
-  { id: 'PACS010', accessionNo: 'ACC20240115010', patientName: '郑小华', patientId: 'P010', gender: '女', age: 48, modality: 'MG', bodyPart: '乳腺', studyType: '钼靶检查', examDate: '2024-01-15 10:00', status: 'pending', dept: '乳腺外科', images: 6, doctor: '王影像' },
-];
+const INITIAL_STUDIES: Study[] = [];
 
 export default function StudyListPage() {
   const [studies, setStudies] = useState<Study[]>(INITIAL_STUDIES);

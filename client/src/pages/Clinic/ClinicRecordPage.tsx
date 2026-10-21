@@ -649,130 +649,163 @@ const ClinicRecordPage = () => {
     window.print();
   };
 
-  // 导出病历长图：使用流式打印容器，避免分页间隙和空白页，生成一张完整连续的图片
-  const handleExportImage = async (): Promise<void> => {
-    const node = printRef.current;
-    if (!node) return;
-    setExporting(true);
-    setExportError(null);
+   // 导出病历长图：使用流式打印容器，避免分页间隙和空白页，生成一张完整连续的图片
+   const handleExportImage = async (): Promise<void> => {
+     const node = printRef.current;
+     if (!node) return;
+     setExporting(true);
+     setExportError(null);
 
-    // 记录原始位置，导出结束后移回
-    const parentNode = node.parentNode;
-    const nextSibling = node.nextSibling;
-    // 保存原始 style（用于恢复 hidden 状态）
-    const prevStyle = {
-      display: node.style.display,
-      position: node.style.position,
-      left: node.style.left,
-      top: node.style.top,
-      visibility: node.style.visibility,
-      zIndex: node.style.zIndex,
-      width: node.style.width,
-      padding: node.style.padding,
-      margin: node.style.margin,
-      backgroundColor: node.style.backgroundColor,
-      boxSizing: node.style.boxSizing,
-    };
+     // 记录原始位置，导出结束后移回
+     const parentNode = node.parentNode;
+     const nextSibling = node.nextSibling;
+     // 保存原始 style（用于恢复 hidden 状态）
+     const prevStyle = {
+       display: node.style.display,
+       position: node.style.position,
+       left: node.style.left,
+       top: node.style.top,
+       visibility: node.style.visibility,
+       opacity: node.style.opacity,
+       zIndex: node.style.zIndex,
+       width: node.style.width,
+       padding: node.style.padding,
+       margin: node.style.margin,
+       backgroundColor: node.style.backgroundColor,
+       boxSizing: node.style.boxSizing,
+       color: node.style.color,
+       clipPath: node.style.clipPath,
+     };
 
-    try {
-      // 将流式容器移到 body 下，脱离任何可能隐藏它的父容器（print:hidden、overflow:hidden 等）
-      // 使用 fixed + 视口外定位，确保有真实布局但不影响屏幕展示
-      document.body.appendChild(node);
-      node.style.display = 'block';
-      node.style.position = 'fixed';
-      node.style.left = '-99999px';
-      node.style.top = '0';
-      node.style.visibility = 'hidden';
-      node.style.zIndex = '-1';
-      node.style.pointerEvents = 'none';
-      // 保持 A4 宽度和内边距（与打印一致的内容尺寸）
-      node.style.width = '210mm';
-      node.style.padding = '18mm 18mm';
-      node.style.margin = '0';
-      node.style.backgroundColor = '#ffffff';
-      node.style.boxSizing = 'border-box';
+     // 创建遮罩层：盖住整个视口，防止导出过程中用户看到闪烁
+     const overlay = document.createElement('div');
+     overlay.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:99999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;';
+     const loadingText = document.createElement('div');
+     loadingText.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;color:#4a5568;z-index:100000;';
+     loadingText.textContent = '正在生成图片...';
+     document.body.appendChild(overlay);
+     document.body.appendChild(loadingText);
 
-      // 等待字体加载完成，避免导出字形缺失
-      if (typeof document !== 'undefined' && document.fonts) {
-        try {
-          await document.fonts.ready;
-        } catch (fontErr: unknown) {
-          logger.warn('等待字体加载失败', fontErr);
-        }
-      }
+     try {
+       // 将流式容器移到遮罩层内，保持在视口内可见，确保 html-to-image 正确渲染
+       // （放在视口外或 visibility:hidden 可能导致部分浏览器渲染失败）
+       // 注意：必须用 setProperty + 'important' 覆盖 CSS 中 @media not print 的 display:none !important
+       overlay.appendChild(node);
+       node.style.setProperty('display', 'block', 'important');
+       node.style.setProperty('position', 'relative', 'important');
+       node.style.setProperty('left', 'auto', 'important');
+       node.style.setProperty('top', 'auto', 'important');
+       node.style.setProperty('visibility', 'visible', 'important');
+       node.style.setProperty('opacity', '1', 'important');
+       node.style.setProperty('z-index', '1', 'important');
+       node.style.setProperty('pointer-events', 'none', 'important');
+       node.style.setProperty('clip-path', 'none', 'important');
+       node.style.setProperty('max-width', 'none', 'important');
+       node.style.setProperty('transform', 'none', 'important');
+       node.style.setProperty('filter', 'none', 'important');
+       // 保持 A4 宽度和内边距（与打印一致的内容尺寸）
+       node.style.setProperty('width', '210mm', 'important');
+       node.style.setProperty('padding', '18mm 18mm', 'important');
+       node.style.setProperty('margin', '0', 'important');
+       node.style.setProperty('background-color', '#ffffff', 'important');
+       node.style.setProperty('box-sizing', 'border-box', 'important');
+       node.style.setProperty('color', '#1a202c', 'important');
 
-      // 等待布局稳定：两帧 + 短延迟，确保移到 body 后重新布局完成
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      await new Promise<void>((resolve) => setTimeout(resolve, 100));
+       // 等待字体加载完成，避免导出字形缺失
+       if (typeof document !== 'undefined' && document.fonts) {
+         try {
+           await document.fonts.ready;
+         } catch (fontErr: unknown) {
+           logger.warn('等待字体加载失败', fontErr);
+         }
+       }
 
-      // 内容非空校验：避免导出空白图
-      if (!node.innerText || node.innerText.trim().length < 5) {
-        logger.warn('导出图片前检测到内容为空，再等 200ms 重试');
-        await new Promise<void>((resolve) => setTimeout(resolve, 200));
-      }
+       // 等待布局稳定：两帧 + 短延迟，确保移到 body 后重新布局完成
+       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+       await new Promise<void>((resolve) => setTimeout(resolve, 150));
 
-      const width = node.offsetWidth;
-      const height = node.offsetHeight;
-      if (width < 100 || height < 100) {
-        throw new Error(`容器尺寸异常: ${width}x${height}`);
-      }
+       // 内容非空校验：避免导出空白图
+       if (!node.innerText || node.innerText.trim().length < 5) {
+         logger.warn('导出图片前检测到内容为空，再等 300ms 重试');
+         await new Promise<void>((resolve) => setTimeout(resolve, 300));
+       }
 
-      // 图片宽度对齐 A4 打印分辨率（2480px ≈ 300dpi × 210mm）
-      const pixelRatio = width > 0 ? 2480 / width : 3.125;
-      const options = {
-        backgroundColor: '#ffffff',
-        cacheBust: true,
-        pixelRatio,
-      };
+       const width = node.offsetWidth;
+       const height = node.offsetHeight;
+       if (width < 100 || height < 100) {
+         throw new Error(`容器尺寸异常: ${width}x${height}`);
+       }
 
-      let dataUrl = '';
-      try {
-        dataUrl = await toPng(node, options);
-      } catch (firstErr: unknown) {
-        logger.warn('导出图片首次失败，重试一次', firstErr);
-        // 再等一帧后重试
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        dataUrl = await toPng(node, options);
-      }
+       // 图片宽度对齐 A4 打印分辨率（2480px ≈ 300dpi × 210mm）
+       const pixelRatio = width > 0 ? 2480 / width : 3.125;
+       const options = {
+         backgroundColor: '#ffffff',
+         cacheBust: true,
+         pixelRatio,
+       };
 
-      // 再次校验：空白图通常尺寸极小或全透明
-      if (!dataUrl || dataUrl.length < 1000) {
-        throw new Error('导出图片数据为空或过小');
-      }
+       let dataUrl = '';
+       try {
+         dataUrl = await toPng(node, options);
+       } catch (firstErr: unknown) {
+         logger.warn('导出图片首次失败，用 pixelRatio=2 降级重试', firstErr);
+         // 降级方案：降低 pixelRatio 再试一次
+         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+         try {
+           dataUrl = await toPng(node, { ...options, pixelRatio: 2 });
+         } catch (secondErr: unknown) {
+           logger.error('导出图片降级重试也失败', secondErr);
+           throw secondErr;
+         }
+       }
 
-      const link = document.createElement('a');
-      link.download = `病历单_${record?.recordNo || ''}.png`;
-      link.href = dataUrl;
-      link.click();
-    } catch (e: unknown) {
-      logger.error('导出图片失败', String(e));
-      setExportError('导出图片失败，请稍后重试或使用打印功能');
-    } finally {
-      // 恢复原始 style
-      node.style.display = prevStyle.display;
-      node.style.position = prevStyle.position;
-      node.style.left = prevStyle.left;
-      node.style.top = prevStyle.top;
-      node.style.visibility = prevStyle.visibility;
-      node.style.zIndex = prevStyle.zIndex;
-      node.style.width = prevStyle.width;
-      node.style.padding = prevStyle.padding;
-      node.style.margin = prevStyle.margin;
-      node.style.backgroundColor = prevStyle.backgroundColor;
-      node.style.boxSizing = prevStyle.boxSizing;
-      node.style.pointerEvents = '';
-      // 移回原始 DOM 位置
-      if (parentNode) {
-        if (nextSibling) {
-          parentNode.insertBefore(node, nextSibling);
-        } else {
-          parentNode.appendChild(node);
-        }
-      }
-      setExporting(false);
-    }
-  };
+       // 再次校验：空白图通常尺寸极小或全透明
+       if (!dataUrl || dataUrl.length < 1000) {
+         throw new Error('导出图片数据为空或过小');
+       }
+
+       const link = document.createElement('a');
+        link.download = `病历单_${record?.recordNo || ''}.png`;
+        link.href = dataUrl;
+        link.click();
+      } catch (e: unknown) {
+        logger.error('导出图片失败', e);
+        setExportError('导出图片失败，请稍后重试或使用打印功能保存');
+      } finally {
+        // 移除遮罩层
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
+        // 恢复原始 style：移除所有 !important 内联样式，回到 CSS 类控制的状态
+        node.style.removeProperty('display');
+        node.style.removeProperty('position');
+        node.style.removeProperty('left');
+        node.style.removeProperty('top');
+        node.style.removeProperty('visibility');
+        node.style.removeProperty('opacity');
+        node.style.removeProperty('z-index');
+        node.style.removeProperty('pointer-events');
+        node.style.removeProperty('clip-path');
+        node.style.removeProperty('width');
+        node.style.removeProperty('padding');
+        node.style.removeProperty('margin');
+        node.style.removeProperty('background-color');
+        node.style.removeProperty('box-sizing');
+        node.style.removeProperty('color');
+        node.style.removeProperty('max-width');
+        node.style.removeProperty('transform');
+        node.style.removeProperty('filter');
+        // 移回原始 DOM 位置
+        if (parentNode) {
+         if (nextSibling) {
+           parentNode.insertBefore(node, nextSibling);
+         } else {
+           parentNode.appendChild(node);
+         }
+       }
+       setExporting(false);
+     }
+   };
 
   if (loading) {
     return (
@@ -1137,15 +1170,19 @@ const ClinicRecordPage = () => {
              marginTop: `${HEADER_GAP_PX}px`,
            }}
          >
-           {sections.map((section) => (
-             <div
-               key={`print-${section.key}`}
-               className="print-section"
-               style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
-             >
-               {section.node}
-             </div>
-           ))}
+           {sections.map((section) => {
+             // 仅含二维码/图片/表格的 section 保持不跨页，纯文本 section 允许内部分页
+             const avoidBreakKeys = ['treatment', 'prescriptions', 'signature'];
+             const shouldAvoidBreak = avoidBreakKeys.some((k) => section.key.startsWith(k));
+             return (
+               <div
+                 key={`print-${section.key}`}
+                 className={shouldAvoidBreak ? 'print-section print-avoid-break' : 'print-section'}
+               >
+                 {section.node}
+               </div>
+             );
+           })}
          </div>
 
          {/* 医师签名：紧跟在最后内容后面，加宽但不单独占一页 */}
@@ -1229,81 +1266,115 @@ const ClinicRecordPage = () => {
       </div>
 
        {/* 打印样式：A4 纵向，流式布局，内容自然分页
-         关键修复：
-         1. @page 设置合理边距 + bottom-center 页码，消除空白首页
-         2. .print-section { break-inside: avoid } 防止单个逻辑块被拦腰切断
-         3. .print-signature-block { break-inside: avoid } 让 Rx+签名保持在同一页
-         4. 移除 JS 预计算分页的固定高度卡片，页数由浏览器自然分页决定
-         5. 屏幕端操作栏、底部说明、分页卡片全部隐藏，只打印病历正文
-         6. 页码由 CSS counter(page)/counter(pages) 输出，与实际打印页数一致 */}
-       <style>{`
-         @page {
-           size: A4 portrait;
-           margin: 18mm 18mm 20mm 18mm;
-         }
-          /* 打印流式容器：打印时强制可见，屏幕态强制隐藏（优先级高于 tailwind 的 hidden/print:block） */
-          .print-flow-container {
-            display: block !important;
+          关键修复：
+          1. @page 清掉全局页眉页脚（心理测评报告的残留），设置病历专用边距
+          2. 加强文字颜色/可见性覆盖，防御全局水印防御样式导致空白
+          3. .print-section 默认允许内部分页，仅 .print-avoid-break（诊疗意见/处方/签名）保持不跨页
+          4. 移除 JS 预计算分页的固定高度卡片，页数由浏览器自然分页决定
+          5. 屏幕端操作栏、底部说明、分页卡片全部隐藏，只打印病历正文
+          6. 页码由 CSS counter(page)/counter(pages) 输出，与实际打印页数一致 */}
+        <style>{`
+          @page {
+            size: A4 portrait;
+            margin: 18mm 18mm 20mm 18mm;
+            @top-left { content: "" !important; }
+            @top-center { content: "" !important; }
+            @top-right { content: "" !important; }
+            @bottom-left { content: "" !important; }
+            @bottom-center { content: "" !important; }
+            @bottom-right { content: "" !important; }
           }
-          @media not print {
-            .print-flow-container {
-              display: none !important;
-            }
+          @page :first {
+            @top-left { content: "" !important; }
+            @top-center { content: "" !important; }
+            @top-right { content: "" !important; }
+            @bottom-left { content: "" !important; }
+            @bottom-center { content: "" !important; }
+            @bottom-right { content: "" !important; }
+            margin-top: 18mm !important;
           }
-          @media print {
-            html, body {
-              margin: 0 !important;
-              padding: 0 !important;
-              width: 210mm !important;
-              -webkit-print-color-adjust: exact;
-              print-color-adjust: exact;
-              background: #fff !important;
-              overflow: visible !important;
-            }
-            /* 防止外层 min-h-screen 等样式导致首页空白 */
-            body > div,
-            #root,
-            #root > div,
-            .min-h-screen {
-              min-height: auto !important;
-              height: auto !important;
-            }
-           /* 隐藏屏幕端的操作栏、侧边栏、导航等非打印内容 */
-           .print\:hidden,
-           [data-print-hidden="true"] {
-             display: none !important;
-           }
-           /* 流式正文容器：打印时去掉自身 padding，由 @page margin 控制页面边距 */
-           .print\:block {
+           /* 打印流式容器：打印时强制可见，屏幕态强制隐藏（优先级高于 tailwind 的 hidden/print:block） */
+           .print-flow-container {
              display: block !important;
            }
-           .print\:block[style] {
-             padding: 0 !important;
-             width: 100% !important;
+           @media not print {
+             .print-flow-container {
+               display: none !important;
+             }
            }
-           .print-section {
-             break-inside: avoid;
-             page-break-inside: avoid;
-           }
-           .print-signature-block {
-             break-inside: avoid;
-             page-break-inside: avoid;
-           }
-           /* 打印时间放在页脚右下，使用 fixed 定位每页重复 */
-           .print-footer-time {
-             position: fixed;
-             right: 18mm;
-             bottom: 10mm;
-             font-size: 12px;
-             color: #4a5568;
-           }
-           /* 避免段落孤行 */
-           p {
-             orphans: 3;
-             widows: 3;
-           }
-         }
-       `}</style>
+           @media print {
+             html, body {
+               margin: 0 !important;
+               padding: 0 !important;
+               width: 210mm !important;
+               -webkit-print-color-adjust: exact !important;
+               print-color-adjust: exact !important;
+               background: #fff !important;
+               overflow: visible !important;
+               color: #1a202c !important;
+             }
+             /* 防止外层 min-h-screen 等样式导致首页空白 */
+             body > div,
+             #root,
+             #root > div,
+             .min-h-screen {
+               min-height: auto !important;
+               height: auto !important;
+               background: #fff !important;
+             }
+            /* 隐藏屏幕端的操作栏、侧边栏、导航等非打印内容 */
+            .print\:hidden,
+            [data-print-hidden="true"] {
+              display: none !important;
+            }
+            /* 流式正文容器：打印时去掉自身 padding，由 @page margin 控制页面边距 */
+            .print-flow-container {
+              padding: 0 !important;
+              width: 100% !important;
+              margin: 0 !important;
+              visibility: visible !important;
+              opacity: 1 !important;
+              color: #1a202c !important;
+              background: #fff !important;
+              display: block !important;
+            }
+            .print-flow-container *,
+            .print-flow-container *::before,
+            .print-flow-container *::after {
+              visibility: visible !important;
+              opacity: 1 !important;
+              color: #1a202c !important;
+              background-color: transparent !important;
+            }
+            /* 纯文本 section 允许内部分页，避免大片空白 */
+            .print-section {
+              break-inside: auto;
+              page-break-inside: auto;
+            }
+            /* 含二维码/图片/表格的 section 保持不跨页断开 */
+            .print-avoid-break {
+              break-inside: avoid;
+              page-break-inside: avoid;
+            }
+            .print-signature-block {
+              break-inside: avoid;
+              page-break-inside: avoid;
+            }
+            /* 打印时间放在页脚右下，使用 fixed 定位每页重复 */
+            .print-footer-time {
+              position: fixed;
+              right: 18mm;
+              bottom: 10mm;
+              font-size: 12px;
+              color: #4a5568 !important;
+            }
+            /* 避免段落孤行 */
+            p {
+              orphans: 3;
+              widows: 3;
+            }
+          }
+        `}</style>
     </div>
     </ErrorBoundary>
   );

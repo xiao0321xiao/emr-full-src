@@ -38,16 +38,7 @@ interface EmrTemplate {
   starred: boolean;
 }
 
-const INITIAL_TEMPLATES: EmrTemplate[] = [
-  { id: 'TPL001', name: '上呼吸道感染门诊病历模板', category: '呼吸内科', department: '呼吸内科', type: '通用', usageCount: 256, updateTime: '2026-01-10', starred: true },
-  { id: 'TPL002', name: '高血压初诊门诊病历模板', category: '心血管内科', department: '心内科', type: '专科', usageCount: 189, updateTime: '2026-01-12', starred: true },
-  { id: 'TPL003', name: '糖尿病门诊病历模板', category: '内分泌科', department: '内分泌科', type: '专科', usageCount: 145, updateTime: '2026-01-08', starred: false },
-  { id: 'TPL004', name: '慢性胃炎门诊病历模板', category: '消化内科', department: '消化内科', type: '专科', usageCount: 120, updateTime: '2026-01-05', starred: false },
-  { id: 'TPL005', name: '头痛门诊病历模板', category: '神经内科', department: '神经内科', type: '通用', usageCount: 98, updateTime: '2026-01-15', starred: false },
-  { id: 'TPL006', name: '胸痛鉴别诊断模板', category: '心血管内科', department: '心内科', type: '专家', usageCount: 76, updateTime: '2026-01-11', starred: true },
-  { id: 'TPL007', name: '急性支气管炎模板', category: '呼吸内科', department: '呼吸内科', type: '通用', usageCount: 134, updateTime: '2026-01-09', starred: false },
-  { id: 'TPL008', name: '皮肤过敏门诊模板', category: '皮肤科', department: '皮肤科', type: '通用', usageCount: 67, updateTime: '2026-01-06', starred: false },
-];
+const INITIAL_TEMPLATES: EmrTemplate[] = [];
 
 const typeVariant: Record<EmrTemplate['type'], 'default' | 'secondary' | 'outline'> = {
   '通用': 'secondary',

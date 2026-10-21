@@ -1,0 +1,65 @@
+import { User } from 'lucide-react';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+
+interface PatientSelectProps {
+  value: string;
+  onChange: (patient: Patient) => void;
+  allowCreate?: boolean;
+  onCreate?: (keyword: string) => void;
+  placeholder?: string;
+  width?: string;
+  disabled?: boolean;
+  items?: Patient[];
+}
+
+export function PatientSelect({
+  value,
+  onChange,
+  allowCreate = false,
+  onCreate,
+  placeholder = '请选择患者',
+  width,
+  disabled,
+  items,
+}: PatientSelectProps) {
+  const patientList = items ?? PATIENT_LIST;
+  return (
+    <SearchableSelect<Patient>
+      items={patientList}
+      value={value}
+      onChange={(v) => onChange(v as Patient)}
+      searchKeys={['name', 'hospitalNo', 'department']}
+      labelKey="name"
+      valueKey="id"
+      subLabelKey="hospitalNo"
+      placeholder={placeholder}
+      allowCreate={allowCreate}
+      onCreate={onCreate}
+      width={width}
+      disabled={disabled}
+      emptyText="无匹配患者"
+      createText={(kw) => `新建患者：${kw}`}
+      renderItem={(item, selected) => (
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+            <User className="w-4 h-4 text-blue-600" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-sm font-medium">
+              {item.name}
+              <span className="text-xs text-slate-400 ml-2">
+                {item.gender} · {item.age}岁
+              </span>
+            </div>
+            <div className="text-xs text-slate-500 truncate">
+              {item.department} · {item.bedNo} · {item.hospitalNo}
+            </div>
+          </div>
+        </div>
+      )}
+    />
+  );
+}
+
+export default PatientSelect;
