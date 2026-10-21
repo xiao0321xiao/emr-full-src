@@ -284,6 +284,11 @@ const ClinicRecordPage = () => {
         course: d.course,
         isSuspected: d.isSuspected ?? false,
         specifiers: [],
+        customName:
+          (d.diseaseKey?.startsWith('custom-user-') || d.diseaseKey?.startsWith('icd10:') || d.diseaseKey?.startsWith('icd11:')) && d.displayName
+            ? d.displayName
+            : undefined,
+        customIcd10: d.icd10,
       })),
       prescriptions: safePrescriptions.map((p) => ({
         drugKey: p.drugKey ?? '',
@@ -304,6 +309,10 @@ const ClinicRecordPage = () => {
         eveningDosage: (p as { eveningDosage?: string }).eveningDosage,
         bedtimeDosage: (p as { bedtimeDosage?: string }).bedtimeDosage,
         frequencyPreset: (p as { frequencyPreset?: string }).frequencyPreset,
+        customName:
+          p.drugKey?.startsWith('custom-drug-') && p.drugName
+            ? p.drugName
+            : undefined,
       })),
       treatmentPlan: safeTreatmentPlan.map((t) => ({
         key: t.key ?? '',

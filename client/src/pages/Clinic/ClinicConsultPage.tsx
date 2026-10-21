@@ -56,6 +56,7 @@ import {
   type AuxExamChecked,
   type TreatmentPlanItem,
 } from '@client/src/data/clinic';
+import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 import {
   DIAGNOSIS_CATEGORIES,
   type DiagnosisCombo,
@@ -153,6 +154,18 @@ const ClinicConsultPage = () => {
   // 自定义诊断
   const [customDiagnosisName, setCustomDiagnosisName] = useState('');
   const [customDiagnosisIcd10, setCustomDiagnosisIcd10] = useState('');
+  const [customIcdDropdownOpen, setCustomIcdDropdownOpen] = useState(false);
+  const customIcdResults = useMemo(() => {
+    if (!customDiagnosisIcd10.trim() || !customIcdDropdownOpen) return [];
+    return searchIcd(customDiagnosisIcd10.trim(), { limit: 8 });
+  }, [customDiagnosisIcd10, customIcdDropdownOpen]);
+  const handlePickCustomIcd = (entry: IcdEntry) => {
+    setCustomDiagnosisIcd10(entry.code);
+    if (!customDiagnosisName.trim()) {
+      setCustomDiagnosisName(entry.name);
+    }
+    setCustomIcdDropdownOpen(false);
+  };
 
   // 自定义药物
   const [customDrugFormOpen, setCustomDrugFormOpen] = useState(false);
@@ -236,15 +249,28 @@ const ClinicConsultPage = () => {
     [],
   );
 
-  // 搜索疾病（精神科诊断组合 + 全科疾病）—— 含已选，用于弹窗内展示选中状态
+  // 搜索疾病（精神科诊断组合 + 全科疾病 + ICD-10/ICD-11 编码库）
   const diseaseResults = useMemo(() => {
     if (!diagnosisQuery.trim()) return [];
     const q = diagnosisQuery.toLowerCase();
     const selectedKeys = new Set(
       record?.diagnoses.map((di: DiagnosisItem) => di.diseaseKey) ?? [],
     );
-    const results: { key: string; baseName: string; icd10?: string; source: 'combo' | 'general'; combo?: DiagnosisCombo; selected: boolean }[] = [];
+    type ResultItem = {
+      key: string;
+      baseName: string;
+      icd10?: string;
+      icd11?: string;
+      source: 'combo' | 'general' | 'icd10' | 'icd11';
+      combo?: DiagnosisCombo;
+      selected: boolean;
+      icdVersion?: 'ICD-10' | 'ICD-11';
+      icdCode?: string;
+    };
+    const results: ResultItem[] = [];
+    let comboCount = 0;
     for (const d of allSearchableDiagnoses) {
+      if (comboCount >= 8) break;
       const selected = selectedKeys.has(d.key);
       const nameMatch = d.name.toLowerCase().includes(q);
       const icd10Match = d.icd10?.toLowerCase().includes(q) ?? false;
@@ -270,13 +296,40 @@ const ClinicConsultPage = () => {
           key: d.key,
           baseName: d.name,
           icd10: d.icd10,
+          icd11: d.icd11,
           source: d.source,
           combo: d.source === 'combo' ? DIAGNOSIS_COMBO_OPTIONS[d.key] : undefined,
           selected,
         });
+        comboCount++;
       }
     }
-    return results.slice(0, 20);
+    // ICD 编码库搜索（最多 20 条，总结果上限 30）
+    const icdLimit = Math.max(0, 30 - results.length);
+    if (icdLimit > 0) {
+      const icdHits = searchIcd(diagnosisQuery.trim(), { limit: icdLimit + 10 });
+      for (const entry of icdHits) {
+        if (results.length >= 30) break;
+        // 避免与已有结果重复（按编码近似判断）
+        const dup =
+          entry.version === 'ICD-10'
+            ? results.some((r) => r.icd10 === entry.code)
+            : results.some((r) => r.icd11 === entry.code);
+        if (dup) continue;
+        const selected = selectedKeys.has(entry.key);
+        results.push({
+          key: entry.key,
+          baseName: entry.name,
+          icd10: entry.version === 'ICD-10' ? entry.code : undefined,
+          icd11: entry.version === 'ICD-11' ? entry.code : undefined,
+          source: entry.version === 'ICD-10' ? 'icd10' : 'icd11',
+          selected,
+          icdVersion: entry.version,
+          icdCode: entry.code,
+        });
+      }
+    }
+    return results;
   }, [diagnosisQuery, record?.diagnoses, allSearchableDiagnoses]);
 
   const hasComboOptions = (combo: DiagnosisCombo | undefined): boolean => {
@@ -325,6 +378,26 @@ const ClinicConsultPage = () => {
         diagnoses: [...record.diagnoses, item],
       });
     }
+  };
+
+  const addIcdDiagnosis = (entry: IcdEntry) => {
+    if (!record) return;
+    if (record.diagnoses.some((d: DiagnosisItem) => d.diseaseKey === entry.key)) {
+      return;
+    }
+    const item: DiagnosisItem = {
+      diseaseKey: entry.key,
+      customName: entry.name,
+      customIcd10: entry.version === 'ICD-10' ? entry.code : undefined,
+    };
+    // 把 ICD-11 编码也捎带存：利用 subtype 字段暂存 icd11 编码（避免扩展类型）
+    if (entry.version === 'ICD-11') {
+      item.subtype = entry.code;
+    }
+    setRecord({
+      ...record,
+      diagnoses: [...record.diagnoses, item],
+    });
   };
 
   const confirmCombo = () => {
@@ -987,13 +1060,26 @@ const ClinicConsultPage = () => {
     const apiDiagnoses: ClinicDiagnosisItem[] = record.diagnoses.map(
       (di) => {
         const isCustom = di.diseaseKey.startsWith('custom-user-');
-        const displayName = isCustom && di.customName
-          ? di.customName
-          : getDiagnosisDisplay(di);
-        const icd10 =
-          di.customIcd10 ?? (getDiagnosisIcd10(di.diseaseKey) ?? undefined);
-        const icd11 =
-          getDiagnosisIcd11(di.diseaseKey) ?? undefined;
+        const isIcd10 = di.diseaseKey.startsWith('icd10:');
+        const isIcd11 = di.diseaseKey.startsWith('icd11:');
+        let displayName = '';
+        if (isCustom && di.customName) {
+          displayName = di.customName;
+        } else if (isIcd10 || isIcd11) {
+          displayName = di.customName || di.diseaseKey;
+        } else {
+          displayName = getDiagnosisDisplay(di);
+        }
+        let icd10: string | undefined;
+        let icd11: string | undefined;
+        if (isIcd10) {
+          icd10 = di.customIcd10 || di.diseaseKey.slice(6);
+        } else if (isIcd11) {
+          icd11 = di.subtype || di.diseaseKey.slice(6);
+        } else {
+          icd10 = di.customIcd10 ?? (getDiagnosisIcd10(di.diseaseKey) ?? undefined);
+          icd11 = getDiagnosisIcd11(di.diseaseKey) ?? undefined;
+        }
         return {
           diseaseKey: di.diseaseKey,
           displayName,
@@ -1745,6 +1831,8 @@ const ClinicConsultPage = () => {
                     const combo = DIAGNOSIS_COMBO_OPTIONS[item.diseaseKey];
                     const displayName = getDiagnosisDisplay(item);
                     const icd10 = item.customIcd10 || getDiagnosisIcd10(item.diseaseKey);
+                    const isIcd11 = item.diseaseKey.startsWith('icd11:');
+                    const icd11 = isIcd11 ? (item.subtype || item.diseaseKey.slice(6)) : getDiagnosisIcd11(item.diseaseKey);
                     const isPrimary = index === 0;
                     return (
                       <span
@@ -1763,6 +1851,11 @@ const ClinicConsultPage = () => {
                         {icd10 && (
                           <span className={`text-[10px] ${isPrimary ? 'text-blue-100' : 'text-[#718096]'}`}>
                             ({icd10})
+                          </span>
+                        )}
+                        {icd11 && !icd10 && (
+                          <span className={`text-[10px] ${isPrimary ? 'text-blue-100' : 'text-[#718096]'}`}>
+                            (ICD-11: {icd11})
                           </span>
                         )}
                         <label className="inline-flex items-center gap-0.5 ml-0.5 cursor-pointer select-none">
@@ -1835,34 +1928,60 @@ const ClinicConsultPage = () => {
 
                 {diagnosisQuery.trim() && diseaseResults.length > 0 ? (
                   <div className="space-y-1 max-h-[50vh] overflow-y-auto border border-[#e2e8f0] rounded-[2px]">
-                    {diseaseResults.map((d) => (
-                      <button
-                        key={d.key}
-                        type="button"
-                        onClick={() => addDiagnosis(d.key)}
-                        disabled={d.selected}
-                        className={`w-full px-2 py-1.5 text-left text-sm flex items-center gap-2 border-b border-[#e2e8f0] last:border-b-0 transition-colors ${
-                          d.selected
-                            ? 'bg-[#f7fafc] text-[#a0aec0] cursor-not-allowed'
-                            : 'hover:bg-[#ebf8ff] text-[#1a202c]'
-                        }`}
-                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                      >
-                        {d.selected ? (
-                          <Check className="w-3.5 h-3.5 text-[#38a169] flex-shrink-0" />
-                        ) : (
-                          <Plus className="w-3.5 h-3.5 text-[#3182ce] flex-shrink-0" />
-                        )}
-                        <span className="flex-1 truncate">
-                          {d.baseName}
-                        </span>
-                        {d.icd10 && (
-                          <span className="text-xs text-[#a0aec0] flex-shrink-0">
-                            {d.icd10}
+                    {diseaseResults.map((d) => {
+                      const isIcd = d.source === 'icd10' || d.source === 'icd11';
+                      return (
+                        <button
+                          key={d.key}
+                          type="button"
+                          onClick={() => {
+                            if (isIcd) {
+                              addIcdDiagnosis({
+                                code: d.icdCode || '',
+                                name: d.baseName,
+                                version: d.icdVersion as 'ICD-10' | 'ICD-11',
+                                key: d.key,
+                              });
+                            } else {
+                              addDiagnosis(d.key);
+                            }
+                          }}
+                          disabled={d.selected}
+                          className={`w-full px-2 py-1.5 text-left text-sm flex items-center gap-2 border-b border-[#e2e8f0] last:border-b-0 transition-colors ${
+                            d.selected
+                              ? 'bg-[#f7fafc] text-[#a0aec0] cursor-not-allowed'
+                              : 'hover:bg-[#ebf8ff] text-[#1a202c]'
+                          }`}
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        >
+                          {d.selected ? (
+                            <Check className="w-3.5 h-3.5 text-[#38a169] flex-shrink-0" />
+                          ) : (
+                            <Plus className="w-3.5 h-3.5 text-[#3182ce] flex-shrink-0" />
+                          )}
+                          <span className="flex-1 truncate">
+                            {d.baseName}
                           </span>
-                        )}
-                      </button>
-                    ))}
+                          <span className="flex items-center gap-1 flex-shrink-0">
+                            {isIcd && d.icdVersion && (
+                              <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#ebf8ff] text-[#2b6cb0] flex-shrink-0">
+                                {d.icdVersion}
+                              </span>
+                            )}
+                            {d.icd10 && (
+                              <span className="text-xs text-[#a0aec0] flex-shrink-0">
+                                {d.icd10}
+                              </span>
+                            )}
+                            {d.icd11 && !d.icd10 && (
+                              <span className="text-xs text-[#a0aec0] flex-shrink-0">
+                                {d.icd11}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 ) : (
                   <Tabs value={diagnosisDialogTab} onValueChange={(v) => setDiagnosisDialogTab(v as 'psych' | 'general')}>
@@ -2023,15 +2142,43 @@ const ClinicConsultPage = () => {
                     className={`${inputClass} w-full px-3 py-2`}
                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
                   />
-                  <div className="flex gap-2 items-center">
-                    <input
-                      type="text"
-                      value={customDiagnosisIcd10}
-                      onChange={(e) => setCustomDiagnosisIcd10(e.target.value)}
-                      placeholder="ICD-10编码（选填）"
-                      className={`${inputClass} w-40 flex-shrink-0`}
-                      style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                    />
+                  <div className="flex gap-2 items-start">
+                    <div className="relative w-60 flex-shrink-0">
+                      <input
+                        type="text"
+                        value={customDiagnosisIcd10}
+                        onChange={(e) => {
+                          setCustomDiagnosisIcd10(e.target.value);
+                          setCustomIcdDropdownOpen(true);
+                        }}
+                        onFocus={() => setCustomIcdDropdownOpen(true)}
+                        onBlur={() => setTimeout(() => setCustomIcdDropdownOpen(false), 150)}
+                        placeholder="ICD-10/11编码（选填，可搜索）"
+                        className={`${inputClass} w-full`}
+                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
+                      />
+                      {customIcdResults.length > 0 && (
+                        <div className="absolute top-full left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-[#e2e8f0] rounded-[2px] shadow-sm z-50">
+                          {customIcdResults.map((entry) => (
+                            <button
+                              key={entry.key}
+                              type="button"
+                              onMouseDown={(e) => { e.preventDefault(); handlePickCustomIcd(entry); }}
+                              className="w-full px-2 py-1.5 text-left text-xs flex items-center gap-2 border-b border-[#edf2f7] last:border-b-0 hover:bg-[#ebf8ff]"
+                              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                            >
+                              <span className="flex-1 truncate">{entry.name}</span>
+                              <span className="flex items-center gap-1 flex-shrink-0">
+                                <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#ebf8ff] text-[#2b6cb0]">
+                                  {entry.version}
+                                </span>
+                                <span className="text-[#a0aec0]">{entry.code}</span>
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={addCustomDiagnosis}
@@ -2047,8 +2194,13 @@ const ClinicConsultPage = () => {
               <DialogFooter className="px-5 py-3 border-t border-[#bee3f8] bg-[#f7fafc]">
                 <button
                   type="button"
-                  onClick={() => setDiagnosisDialogOpen(false)}
-                  className="px-4 py-1.5 text-sm border border-[#cbd5e0] text-[#4a5568] bg-white rounded-[2px] hover:bg-[#f7fafc] transition-colors"
+                  onClick={() => {
+                    if (customDiagnosisName.trim()) {
+                      addCustomDiagnosis();
+                    }
+                    setDiagnosisDialogOpen(false);
+                  }}
+                  className="px-4 py-1.5 text-sm bg-[#3182ce] text-white rounded-[2px] hover:bg-[#2c5282] transition-colors"
                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
                 >
                   确定
