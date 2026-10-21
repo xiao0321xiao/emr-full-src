@@ -33,6 +33,8 @@ import * as api from '@client/src/api';
 import type { HisInpatient, HisDepartment } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
+import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { GENDER_OPTIONS } from '@client/src/data/patients';
 import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
 
 // 本地管理患者类型（比 HisInpatient 多出院区、紧急联系人等字段）
@@ -40,7 +42,8 @@ interface ManagedPatient {
   patientId: string;
   inpatientNo: string;
   name: string;
-  gender: '男' | '女';
+  gender: string;
+  genderCustom?: string;
   age: string;
   idCard?: string;
   phone: string;
@@ -55,6 +58,15 @@ interface ManagedPatient {
   admissionDate?: string;
   dischargeDate?: string;
   isLocal?: boolean; // 标记是否为本地新增
+  // 就诊信息
+  attendingDoctor?: string;
+  medicalInsurance?: string;
+  // 诊断与病史
+  diagnosis?: string;
+  allergyHistory?: string;
+  pastHistory?: string;
+  presentIllness?: string;
+  familyHistory?: string;
 }
 
 // 院区下拉选项（前端内置，可扩展）
@@ -65,8 +77,24 @@ const CAMPUS_OPTIONS = [
   { id: 'campus-4', name: '南院区' },
 ];
 
+const INSURANCE_OPTIONS = [
+  '城镇职工医保',
+  '城乡居民医保',
+  '新农合',
+  '商业保险',
+  '公费医疗',
+  '自费',
+  '其他',
+];
 const STORAGE_KEY = 'his_managed_patients';
+
 const OUTPATIENT_KEY = 'his_outpatient_records';
+
+// 性别显示值（考虑自定义）
+const displayGender = (p: ManagedPatient): string => {
+  if (p.gender === '其他' && p.genderCustom?.trim()) return p.genderCustom;
+  return p.gender;
+};
 
 export default function PatientManagementPage() {
   // 患者列表数据
@@ -99,6 +127,9 @@ export default function PatientManagementPage() {
   // 查看详情弹窗
   const [viewOpen, setViewOpen] = useState(false);
   const [viewingPatient, setViewingPatient] = useState<ManagedPatient | null>(null);
+
+  // 性别自定义输入（编辑表单用）
+  const [genderCustomInput, setGenderCustomInput] = useState('');
 
   // 从 localStorage 加载本地管理患者
   const loadLocalPatients = () => {
@@ -278,6 +309,7 @@ export default function PatientManagementPage() {
       phone: '',
       status: 'admitted',
     });
+    setGenderCustomInput('');
     setFormOpen(true);
   };
 
@@ -285,6 +317,7 @@ export default function PatientManagementPage() {
   const handleEdit = (patient: ManagedPatient) => {
     setEditingPatient(patient);
     setFormData({ ...patient });
+    setGenderCustomInput(patient.genderCustom || '');
     setFormOpen(true);
   };
 
@@ -310,9 +343,18 @@ export default function PatientManagementPage() {
 
     if (editingPatient) {
       // 编辑模式：更新本地患者
+      const finalGender = formData.gender === '其他'
+        ? (genderCustomInput.trim() || '其他')
+        : formData.gender || '男';
       const updated = localPatients.map((p) =>
         p.patientId === editingPatient.patientId
-          ? { ...p, ...formData, patientId: p.patientId } as ManagedPatient
+          ? {
+              ...p,
+              ...formData,
+              patientId: p.patientId,
+              gender: finalGender,
+              genderCustom: formData.gender === '其他' ? genderCustomInput : undefined,
+            } as ManagedPatient
           : p
       );
       saveLocalPatients(updated);
@@ -320,11 +362,15 @@ export default function PatientManagementPage() {
     } else {
       // 新增模式：添加到本地患者
       const now = new Date().toISOString();
+      const finalGender = formData.gender === '其他'
+        ? (genderCustomInput.trim() || '其他')
+        : formData.gender || '男';
       const newPatient: ManagedPatient = {
         patientId: `local-${Date.now()}`,
         inpatientNo: formData.inpatientNo?.trim() || `ZY${Date.now().toString().slice(-8)}`,
         name: formData.name.trim(),
-        gender: formData.gender as '男' | '女',
+        gender: finalGender,
+        genderCustom: formData.gender === '其他' ? genderCustomInput : undefined,
         age: formData.age || '',
         idCard: formData.idCard?.trim() || undefined,
         phone: formData.phone.trim(),
@@ -341,6 +387,13 @@ export default function PatientManagementPage() {
         status: (formData.status as 'admitted' | 'discharged' | 'outpatient') || 'admitted',
         admissionDate: formData.status === 'admitted' ? now : formData.admissionDate,
         dischargeDate: formData.status === 'discharged' ? now : undefined,
+        medicalInsurance: formData.medicalInsurance || undefined,
+        attendingDoctor: formData.attendingDoctor?.trim() || undefined,
+        diagnosis: formData.diagnosis?.trim() || undefined,
+        allergyHistory: formData.allergyHistory?.trim() || undefined,
+        pastHistory: formData.pastHistory?.trim() || undefined,
+        presentIllness: formData.presentIllness?.trim() || undefined,
+        familyHistory: formData.familyHistory?.trim() || undefined,
         isLocal: true,
       };
       saveLocalPatients([newPatient, ...localPatients]);
@@ -515,7 +568,7 @@ export default function PatientManagementPage() {
                     >
                       <td className="py-3 px-3 font-mono text-blue-600">{p.inpatientNo}</td>
                       <td className="py-3 px-3 font-medium text-slate-800">{p.name}</td>
-                      <td className="py-3 px-3 text-slate-600">{p.gender}</td>
+                      <td className="py-3 px-3 text-slate-600">{displayGender(p)}</td>
                       <td className="py-3 px-3 text-slate-600">{p.age}岁</td>
                       <td className="py-3 px-3 text-slate-600 font-mono text-xs">
                         {p.idCard || '-'}
@@ -620,28 +673,30 @@ export default function PatientManagementPage() {
                 <Label>
                   性别 <span className="text-red-500">*</span>
                 </Label>
-                <div className="flex gap-6 h-9 items-center">
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-sm">
-                    <input
-                      type="radio"
-                      name="fm-gender"
-                      checked={formData.gender === '男'}
-                      onChange={() => updateForm('gender', '男')}
-                      className="text-blue-600"
-                    />
-                    男
-                  </label>
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-sm">
-                    <input
-                      type="radio"
-                      name="fm-gender"
-                      checked={formData.gender === '女'}
-                      onChange={() => updateForm('gender', '女')}
-                      className="text-blue-600"
-                    />
-                    女
-                  </label>
-                </div>
+                <Select
+                  value={formData.gender || ''}
+                  onValueChange={(v) => {
+                    updateForm('gender', v);
+                    if (v !== '其他') setGenderCustomInput('');
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="请选择性别" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {GENDER_OPTIONS.map((g) => (
+                      <SelectItem key={g} value={g}>{g}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {formData.gender === '其他' && (
+                  <Input
+                    value={genderCustomInput}
+                    onChange={(e) => setGenderCustomInput(e.target.value)}
+                    placeholder="请输入自定义性别描述"
+                    className="text-sm mt-1"
+                  />
+                )}
               </div>
               {/* 年龄 */}
               <div className="space-y-2">
@@ -698,15 +753,58 @@ export default function PatientManagementPage() {
                 </Select>
               </div>
               {/* 就诊科室 */}
-              <div className="space-y-2 col-span-2">
+              <div className="space-y-2">
                 <Label htmlFor="fm-dept">就诊科室</Label>
-                {/* 使用可搜索科室下拉组件，支持模糊搜索和分组展示 */}
                 <SearchableDeptSelect
                   value={formData.departmentId || ''}
                   onChange={(id) => updateForm('departmentId', id)}
                   placeholder="请选择就诊科室"
                   source={departments}
                 />
+              </div>
+              {/* 主治医生 */}
+              <div className="space-y-2">
+                <Label htmlFor="fm-doctor">主治医生</Label>
+                <Input
+                  id="fm-doctor"
+                  value={formData.attendingDoctor || ''}
+                  onChange={(e) => updateForm('attendingDoctor', e.target.value)}
+                  placeholder="请输入主治医生"
+                />
+              </div>
+              {/* 医保类型 */}
+              <div className="space-y-2">
+                <Label htmlFor="fm-insurance">医保类型</Label>
+                <Select
+                  value={formData.medicalInsurance || ''}
+                  onValueChange={(v) => updateForm('medicalInsurance', v)}
+                >
+                  <SelectTrigger id="fm-insurance">
+                    <SelectValue placeholder="请选择医保类型" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {INSURANCE_OPTIONS.map((i) => (
+                      <SelectItem key={i} value={i}>{i}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {/* 状态 */}
+              <div className="space-y-2">
+                <Label htmlFor="fm-status">状态</Label>
+                <Select
+                  value={formData.status || ''}
+                  onValueChange={(v) => updateForm('status', v)}
+                >
+                  <SelectTrigger id="fm-status">
+                    <SelectValue placeholder="请选择状态" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="admitted">在院</SelectItem>
+                    <SelectItem value="discharged">已出院</SelectItem>
+                    <SelectItem value="outpatient">门诊</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               {/* 住址 */}
               <div className="space-y-2 col-span-2">
@@ -737,6 +835,58 @@ export default function PatientManagementPage() {
                   onChange={(e) => updateForm('emergencyPhone', e.target.value)}
                   placeholder="请输入紧急联系人电话"
                 />
+              </div>
+            </div>
+
+            {/* 诊断与病史 */}
+            <div className="space-y-4 pt-3 border-t border-slate-100">
+              <h4 className="text-sm font-medium text-slate-700">诊断与病史</h4>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2 col-span-2">
+                  <Label>诊断</Label>
+                  <IcdSearchInput
+                    value={formData.diagnosis || ''}
+                    onChange={(v) => updateForm('diagnosis', v)}
+                    placeholder="搜索诊断名称或ICD编码"
+                    rows={2}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="fm-allergy">过敏史</Label>
+                  <Input
+                    id="fm-allergy"
+                    value={formData.allergyHistory || ''}
+                    onChange={(e) => updateForm('allergyHistory', e.target.value)}
+                    placeholder="如：青霉素过敏、海鲜过敏等"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="fm-past">既往史</Label>
+                  <Input
+                    id="fm-past"
+                    value={formData.pastHistory || ''}
+                    onChange={(e) => updateForm('pastHistory', e.target.value)}
+                    placeholder="如：高血压、糖尿病等"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="fm-present">现病史</Label>
+                  <Input
+                    id="fm-present"
+                    value={formData.presentIllness || ''}
+                    onChange={(e) => updateForm('presentIllness', e.target.value)}
+                    placeholder="请输入现病史"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="fm-family">家族史</Label>
+                  <Input
+                    id="fm-family"
+                    value={formData.familyHistory || ''}
+                    onChange={(e) => updateForm('familyHistory', e.target.value)}
+                    placeholder="请输入家族史"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -781,7 +931,7 @@ export default function PatientManagementPage() {
 
       {/* 查看详情弹窗 */}
       <Dialog open={viewOpen} onOpenChange={setViewOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <UserRound className="w-5 h-5 text-blue-600" />
@@ -789,7 +939,7 @@ export default function PatientManagementPage() {
             </DialogTitle>
           </DialogHeader>
           {viewingPatient && (
-            <div className="py-2 space-y-3 text-sm">
+            <div className="py-2 space-y-4 text-sm max-h-[70vh] overflow-y-auto">
               <div className="bg-blue-50 rounded-md px-4 py-3">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-slate-800">
@@ -801,28 +951,72 @@ export default function PatientManagementPage() {
                   住院号：{viewingPatient.inpatientNo}
                 </p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <DetailItem label="性别" value={viewingPatient.gender} />
-                <DetailItem label="年龄" value={`${viewingPatient.age}岁`} />
-                <DetailItem label="身份证号" value={viewingPatient.idCard} />
-                <DetailItem label="联系电话" value={viewingPatient.phone} />
-                <DetailItem label="院区" value={viewingPatient.campusName} />
-                <DetailItem label="就诊科室" value={viewingPatient.departmentName} />
-                <DetailItem label="紧急联系人" value={viewingPatient.emergencyContact} />
-                <DetailItem
-                  label="紧急联系电话"
-                  value={viewingPatient.emergencyPhone}
-                />
-                <DetailItem label="住址" value={viewingPatient.address} full />
-                <DetailItem
-                  label="入院日期"
-                  value={viewingPatient.admissionDate?.slice(0, 10)}
-                />
-                <DetailItem
-                  label="出院日期"
-                  value={viewingPatient.dischargeDate?.slice(0, 10)}
-                />
+
+              {/* 基本信息 */}
+              <div className="space-y-2">
+                <h4 className="text-sm font-medium text-slate-700 flex items-center gap-2">
+                  <span className="w-1 h-4 bg-blue-500 rounded-full" />
+                  基本信息
+                </h4>
+                <div className="grid grid-cols-2 gap-3 pl-3">
+                  <DetailItem label="性别" value={displayGender(viewingPatient)} />
+                  <DetailItem label="年龄" value={`${viewingPatient.age}岁`} />
+                  <DetailItem label="身份证号" value={viewingPatient.idCard} />
+                  <DetailItem label="联系电话" value={viewingPatient.phone} />
+                  <DetailItem label="医保类型" value={viewingPatient.medicalInsurance} />
+                  <DetailItem label="院区" value={viewingPatient.campusName} />
+                  <DetailItem label="住址" value={viewingPatient.address} full />
+                  <DetailItem label="紧急联系人" value={viewingPatient.emergencyContact} />
+                  <DetailItem label="紧急联系电话" value={viewingPatient.emergencyPhone} />
+                </div>
               </div>
+
+              {/* 就诊信息 */}
+              <div className="space-y-2">
+                <h4 className="text-sm font-medium text-slate-700 flex items-center gap-2">
+                  <span className="w-1 h-4 bg-emerald-500 rounded-full" />
+                  就诊信息
+                </h4>
+                <div className="grid grid-cols-2 gap-3 pl-3">
+                  <DetailItem label="就诊科室" value={viewingPatient.departmentName} />
+                  <DetailItem label="主治医生" value={viewingPatient.attendingDoctor} />
+                  <DetailItem
+                    label="入院日期"
+                    value={viewingPatient.admissionDate?.slice(0, 10)}
+                  />
+                  <DetailItem
+                    label="出院日期"
+                    value={viewingPatient.dischargeDate?.slice(0, 10)}
+                  />
+                </div>
+              </div>
+
+              {/* 诊断信息 */}
+              <div className="space-y-2">
+                <h4 className="text-sm font-medium text-slate-700 flex items-center gap-2">
+                  <span className="w-1 h-4 bg-amber-500 rounded-full" />
+                  诊断信息
+                </h4>
+                <div className="grid grid-cols-2 gap-3 pl-3">
+                  <DetailItem label="诊断" value={viewingPatient.diagnosis} full />
+                  <DetailItem label="过敏史" value={viewingPatient.allergyHistory} />
+                  <DetailItem label="既往史" value={viewingPatient.pastHistory} />
+                </div>
+              </div>
+
+              {/* 病史信息 */}
+              {(viewingPatient.presentIllness || viewingPatient.familyHistory) && (
+                <div className="space-y-2">
+                  <h4 className="text-sm font-medium text-slate-700 flex items-center gap-2">
+                    <span className="w-1 h-4 bg-rose-500 rounded-full" />
+                    病史信息
+                  </h4>
+                  <div className="grid grid-cols-2 gap-3 pl-3">
+                    <DetailItem label="现病史" value={viewingPatient.presentIllness} />
+                    <DetailItem label="家族史" value={viewingPatient.familyHistory} />
+                  </div>
+                </div>
+              )}
             </div>
           )}
           <DialogFooter>

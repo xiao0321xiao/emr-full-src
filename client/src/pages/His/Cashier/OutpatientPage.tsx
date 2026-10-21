@@ -139,6 +139,11 @@ export default function OutpatientPage() {
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
   const [itemTab, setItemTab] = useState('all');
   const [itemSearch, setItemSearch] = useState('');
+  const [customItemOpen, setCustomItemOpen] = useState(false);
+  const [customItemForm, setCustomItemForm] = useState({
+    name: '',
+    price: '',
+  });
 
   // 收费明细
   const [feeItems, setFeeItems] = useState<FeeLineItem[]>([]);
@@ -178,7 +183,8 @@ export default function OutpatientPage() {
       const kw = itemSearch.toLowerCase().trim();
       list = list.filter((i) =>
         i.name.toLowerCase().includes(kw) ||
-        i.pinyin.toLowerCase().includes(kw)
+        i.pinyin.toLowerCase().includes(kw) ||
+        i.categoryLabel.toLowerCase().includes(kw)
       );
     }
     return list.slice(0, 50);
@@ -253,6 +259,38 @@ export default function OutpatientPage() {
     };
     setFeeItems((prev) => [...prev, newItem]);
     setItemDialogOpen(false);
+  };
+
+  const openCustomItem = () => {
+    setCustomItemForm({
+      name: itemSearch.trim(),
+      price: '',
+    });
+    setCustomItemOpen(true);
+  };
+
+  const handleConfirmCustomItem = () => {
+    const name = customItemForm.name.trim();
+    if (!name) {
+      toast('请输入项目名称');
+      return;
+    }
+    const price = Number(customItemForm.price) || 0;
+    const newItem: FeeLineItem = {
+      id: `custom_item_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      itemKey: `custom_${Date.now()}`,
+      itemName: name,
+      category: 'custom',
+      categoryLabel: '自定义项目',
+      price,
+      unit: '次',
+      quantity: 1,
+      subtotal: price,
+    };
+    setFeeItems((prev) => [...prev, newItem]);
+    setCustomItemOpen(false);
+    setItemDialogOpen(false);
+    toast('已添加自定义收费项目');
   };
 
   const removeFeeItem = (id: string) => {
@@ -407,10 +445,6 @@ export default function OutpatientPage() {
                   items={patientOptions}
                   placeholder="搜索患者姓名/住院号"
                   allowCreate
-                  onCreate={(kw) => {
-                    setSelectedPatient(null);
-                    setPatientInput(kw);
-                  }}
                 />
               </div>
               <div className="space-y-1.5">
@@ -703,7 +737,13 @@ export default function OutpatientPage() {
           </Tabs>
           <div className="flex-1 overflow-y-auto -mx-6 px-6 mt-3">
             {filteredFeeItems.length === 0 ? (
-              <div className="text-center py-8 text-slate-400 text-sm">无匹配项目</div>
+              <div className="space-y-4 py-4">
+                <div className="text-center py-4 text-slate-400 text-sm">无匹配项目</div>
+                <Button variant="outline" className="w-full" onClick={openCustomItem}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  自定义添加项目
+                </Button>
+              </div>
             ) : (
               <div className="space-y-1">
                 {filteredFeeItems.map((item) => (
@@ -725,6 +765,50 @@ export default function OutpatientPage() {
               </div>
             )}
           </div>
+          {filteredFeeItems.length > 0 && (
+            <div className="pt-3 mt-3 border-t border-slate-100">
+              <Button variant="outline" className="w-full" onClick={openCustomItem}>
+                <Plus className="w-4 h-4 mr-2" />
+                自定义添加项目
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* 自定义收费项目弹窗 */}
+      <Dialog open={customItemOpen} onOpenChange={setCustomItemOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>自定义添加收费项目</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>项目名称 <span className="text-red-500">*</span></Label>
+              <Input
+                value={customItemForm.name}
+                onChange={(e) => setCustomItemForm((prev) => ({ ...prev, name: e.target.value }))}
+                placeholder="请输入项目名称"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>单价（元） <span className="text-red-500">*</span></Label>
+              <Input
+                type="number"
+                value={customItemForm.price}
+                onChange={(e) => setCustomItemForm((prev) => ({ ...prev, price: e.target.value }))}
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCustomItemOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleConfirmCustomItem} className="bg-blue-600 hover:bg-blue-700">
+              确认添加
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

@@ -1,0 +1,1 @@
+{"cases":[{"id":1,"priority":"p0","description":"登录HIS进入门诊工作站，4个统计卡初始为0，加一个待诊患者后待诊数字+1"},{"id":2,"priority":"p0","description":"加号新建患者后，在既往史/家族史区域查看，确认内容为空（无假数据）"},{"id":3,"priority":"p0","description":"辅助检查弹窗勾选血常规后，能在结果区填写数值/描述并保存"},{"id":4,"priority":"p1","description":"有辅助检查结果录入入口，能给已申请的检查项目录入结果"},{"id":5,"priority":"p0","description":"量表检查生成二维码任务，扫码内容是测评页URL，包含任务标识"}]}

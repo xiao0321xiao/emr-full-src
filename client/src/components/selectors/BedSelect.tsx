@@ -1,3 +1,4 @@
+import { useState, useMemo } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { BED_LIST, type BedItem } from '@client/src/data/beds';
 
@@ -5,22 +6,67 @@ interface BedSelectProps {
   value: string;
   onChange: (bed: BedItem) => void;
   department?: string;
+  onlyEmpty?: boolean;
   placeholder?: string;
   width?: string;
   disabled?: boolean;
+  allowCreate?: boolean;
+  onCreate?: (keyword: string) => void;
+  items?: BedItem[];
 }
 
 export function BedSelect({
   value,
   onChange,
   department,
+  onlyEmpty = false,
   placeholder = '请选择床位',
   width,
   disabled,
+  allowCreate = false,
+  onCreate,
+  items: itemsProp,
 }: BedSelectProps) {
-  const items = department
-    ? BED_LIST.filter((bed) => bed.department === department)
-    : BED_LIST;
+  const baseItems = itemsProp ?? BED_LIST;
+  const [customItems, setCustomItems] = useState<BedItem[]>([]);
+  const allItems = useMemo(
+    () => [...baseItems, ...customItems],
+    [baseItems, customItems]
+  );
+  let items = department
+    ? allItems.filter((bed) => bed.department === department)
+    : allItems;
+  // 完全匹配为空时尝试模糊匹配
+  if (department && items.length === 0) {
+    items = allItems.filter(
+      (bed) =>
+        bed.department.includes(department) ||
+        department.includes(bed.department)
+    );
+  }
+  // 只显示空床
+  if (onlyEmpty) {
+    items = items.filter((bed) => bed.status === 'empty');
+  }
+
+  const handleCreate = (keyword: string) => {
+    if (onCreate) {
+      onCreate(keyword);
+    } else {
+      const newBed: BedItem = {
+        id: `custom_bed_${Date.now()}`,
+        bedNo: keyword,
+        department: department || '自定义',
+        ward: '自定义',
+        roomNo: '',
+        bedType: 'general',
+        status: 'empty',
+        price: 0,
+      };
+      setCustomItems((prev) => [...prev, newBed]);
+      onChange(newBed);
+    }
+  };
 
   const statusMap: Record<string, { label: string; color: string }> = {
     empty: { label: '空床', color: 'text-green-600 bg-green-50' },
@@ -38,9 +84,12 @@ export function BedSelect({
       labelKey="bedNo"
       valueKey="id"
       placeholder={placeholder}
+      allowCreate={allowCreate}
+      onCreate={handleCreate}
       width={width}
       disabled={disabled}
       emptyText="无匹配床位"
+      createText={(kw) => `新建床位：${kw}`}
       renderItem={(item) => {
         const status = statusMap[item.status] || statusMap.empty;
         return (

@@ -5,6 +5,8 @@ import type { HisInpatient, HisDepartment, HisBed, TransferRequest } from '@shar
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
+import { BedSelect } from '@client/src/components/selectors';
+import type { BedItem } from '@client/src/data/beds';
 
 export default function TransferPage() {
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
@@ -82,6 +84,7 @@ export default function TransferPage() {
   useEffect(() => {
     if (!toDeptId) {
       setTargetBeds([]);
+      setToBedId('');
       return;
     }
     const load = async () => {
@@ -103,6 +106,27 @@ export default function TransferPage() {
     };
     void load();
   }, [toDeptId]);
+
+  const targetBedItems = useMemo<BedItem[]>(() => {
+    return targetBeds.map((b) => ({
+      id: b.id,
+      bedNo: b.bedNo,
+      department: b.deptName || '',
+      ward: b.ward || '',
+      roomNo: b.roomNo || '',
+      bedType: b.bedType,
+      status: b.status,
+      price: 0,
+    }));
+  }, [targetBeds]);
+
+  const targetDeptName = useMemo(() => {
+    return departments.find((d) => d.id === toDeptId)?.name || '';
+  }, [departments, toDeptId]);
+
+  const handleBedChange = (bed: BedItem) => {
+    setToBedId(bed.id);
+  };
 
   const handleDeptChange = (deptId: string, _deptName?: string) => {
     setToDeptId(deptId);
@@ -352,20 +376,15 @@ export default function TransferPage() {
                       加载中...
                     </div>
                   ) : (
-                    <select
-                      className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    <BedSelect
                       value={toBedId}
-                      onChange={(e) => setToBedId(e.target.value)}
+                      onChange={handleBedChange}
+                      department={targetDeptName}
+                      items={targetBedItems}
+                      onlyEmpty={true}
+                      placeholder="请选择床位"
                       disabled={!toDeptId}
-                    >
-                      <option value="">请选择床位</option>
-                      {targetBeds.map((bed) => (
-                        <option key={bed.id} value={bed.id}>
-                          {bed.bedNo}
-                          {bed.roomNo ? `（${bed.roomNo}室）` : ''}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   )}
                 </div>
               </div>

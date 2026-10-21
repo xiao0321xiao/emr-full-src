@@ -43,8 +43,8 @@ export default function DoctorManagementPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [name, setName] = useState('');
-  const [department, setDepartment] = useState('');
-  const [deptId, setDeptId] = useState('');
+  const [departmentIds, setDepartmentIds] = useState<string[]>([]);
+  const [departmentNames, setDepartmentNames] = useState<string[]>([]);
   const [title, setTitle] = useState('');
   const [level, setLevel] = useState('');
   const [specialty, setSpecialty] = useState('');
@@ -67,9 +67,9 @@ export default function DoctorManagementPage() {
     void fetchDepartments();
   }, [fetchDepartments]);
 
-  const handleDeptChange = (dept: HisDepartment) => {
-    setDeptId(dept.id);
-    setDepartment(dept.name);
+  const handleDeptChange = (depts: HisDepartment[]) => {
+    setDepartmentIds(depts.map((d) => d.id));
+    setDepartmentNames(depts.map((d) => d.name));
   };
 
   // 当 dialog 打开时刷新科室列表（用户可能刚在科室管理页新增了）
@@ -77,8 +77,8 @@ export default function DoctorManagementPage() {
     void fetchDepartments();
     setEditingId(null);
     setName('');
-    setDepartment('');
-    setDeptId('');
+    setDepartmentIds([]);
+    setDepartmentNames([]);
     setTitle('');
     setLevel('');
     setSpecialty('');
@@ -87,13 +87,18 @@ export default function DoctorManagementPage() {
     setDialogOpen(true);
   };
 
-  const openEdit = (doctor: { id: string; name: string; department: string; title: string; level?: string; specialty?: string; clinicHours?: string; signatureData?: string }) => {
+  const openEdit = (doctor: { id: string; name: string; department: string; departments?: string[]; title: string; level?: string; specialty?: string; clinicHours?: string; signatureData?: string }) => {
     void fetchDepartments();
     setEditingId(doctor.id);
     setName(doctor.name);
-    setDepartment(doctor.department);
-    const found = deptOptions.find((d) => d.name === doctor.department);
-    setDeptId(found?.id || '');
+    const deptNames = doctor.departments && doctor.departments.length > 0
+      ? doctor.departments
+      : [doctor.department];
+    setDepartmentNames(deptNames);
+    const ids = deptNames
+      .map((name) => deptOptions.find((d) => d.name === name)?.id)
+      .filter((id): id is string => !!id);
+    setDepartmentIds(ids);
     setTitle(doctor.title);
     setLevel(doctor.level || '');
     setSpecialty(doctor.specialty || '');
@@ -125,7 +130,7 @@ export default function DoctorManagementPage() {
       toast.error('请输入医生姓名');
       return;
     }
-    if (!department.trim()) {
+    if (departmentIds.length === 0) {
       toast.error('请选择科室');
       return;
     }
@@ -134,31 +139,26 @@ export default function DoctorManagementPage() {
       return;
     }
 
+    const trimmedNames = departmentNames.map((n) => n.trim()).filter((n) => n.length > 0);
+    const payload = {
+      name: name.trim(),
+      department: trimmedNames[0] || '',
+      departments: trimmedNames,
+      deptId: departmentIds[0] || undefined,
+      deptIds: departmentIds,
+      title: title.trim(),
+      level: level || undefined,
+      specialty: specialty.trim() || undefined,
+      clinicHours: clinicHours.trim() || undefined,
+      hasSignature: !!signaturePreview,
+      signatureData: signaturePreview || undefined,
+    };
+
     if (editingId) {
-      updateDoctor(editingId, {
-        name: name.trim(),
-        department: department.trim(),
-        deptId: deptId || undefined,
-        title: title.trim(),
-        level: level || undefined,
-        specialty: specialty.trim() || undefined,
-        clinicHours: clinicHours.trim() || undefined,
-        hasSignature: !!signaturePreview,
-        signatureData: signaturePreview || undefined,
-      });
+      updateDoctor(editingId, payload);
       toast.success('医生信息已更新');
     } else {
-      addDoctor({
-        name: name.trim(),
-        department: department.trim(),
-        deptId: deptId || undefined,
-        title: title.trim(),
-        level: level || undefined,
-        specialty: specialty.trim() || undefined,
-        clinicHours: clinicHours.trim() || undefined,
-        hasSignature: !!signaturePreview,
-        signatureData: signaturePreview || undefined,
-      });
+      addDoctor(payload);
       toast.success(`已添加医生：${name.trim()}`);
     }
     setDialogOpen(false);
@@ -223,9 +223,11 @@ export default function DoctorManagementPage() {
                       <TableCell className="font-medium text-slate-800">
                         {doctor.name}
                       </TableCell>
-                      <TableCell className="text-slate-600">
-                        {doctor.department}
-                      </TableCell>
+                       <TableCell className="text-slate-600">
+                         {doctor.departments && doctor.departments.length > 1
+                           ? doctor.departments.join('、')
+                           : doctor.department}
+                       </TableCell>
                        <TableCell className="text-slate-600">
                          {doctor.title}
                        </TableCell>
@@ -299,10 +301,11 @@ export default function DoctorManagementPage() {
             <div className="space-y-2">
               <Label>科室 <span className="text-red-500">*</span></Label>
               <DepartmentSelect
-                value={deptId}
+                value={departmentIds}
                 onChange={handleDeptChange}
                 departments={deptOptions}
                 placeholder="搜索并选择科室"
+                multiple={true}
               />
             </div>
             <div className="grid grid-cols-2 gap-4">

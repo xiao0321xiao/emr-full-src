@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   X,
   Search,
@@ -8,10 +8,10 @@ import {
   Send,
   Calculator,
   FlaskConical,
-  ImageIcon,
   ChevronDown,
   ChevronUp,
   FileText,
+  Check,
 } from 'lucide-react';
 import {
   Dialog,
@@ -36,8 +36,10 @@ import { Checkbox } from '@client/src/components/ui/checkbox';
 import { toast } from 'sonner';
 import {
   EXAM_ITEMS,
-  LAB_ITEMS,
-  IMAGING_ITEMS,
+  EXAM_CATEGORIES,
+  getExamItemsByCategory,
+  getExamCategories,
+  searchExamItems,
   type ExamItem,
 } from '@client/src/data/exam-items';
 
@@ -55,6 +57,18 @@ interface ExamRequestItem {
   diagnosis?: string;
 }
 
+interface ExamRequestRecord {
+  id: string;
+  patientId: string;
+  patientName: string;
+  department: string;
+  doctorName: string;
+  status: 'submitted' | 'draft';
+  items: ExamRequestItem[];
+  totalPrice: number;
+  createdAt: string;
+}
+
 interface ExamRequestModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -62,6 +76,8 @@ interface ExamRequestModalProps {
   patientId?: string;
   doctorName?: string;
   department?: string;
+  initialRecordId?: string;
+  mode?: 'create' | 'edit';
 }
 
 // 常见检验项目参考范围（mock）
@@ -118,16 +134,51 @@ export function ExamRequestModal({
   patientId = '',
   doctorName = '',
   department = '',
+  initialRecordId = '',
+  mode = 'create',
 }: ExamRequestModalProps) {
-  const [activeTab, setActiveTab] = useState<'lab' | 'imaging'>('lab');
+  const [activeCategory, setActiveCategory] = useState<string>('全部');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItems, setSelectedItems] = useState<ExamRequestItem[]>([]);
   const [resultSectionCollapsed, setResultSectionCollapsed] = useState(false);
+  const [currentRecordId, setCurrentRecordId] = useState<string>('');
 
-  // 根据当前tab和搜索过滤项目
+  useEffect(() => {
+    if (!open) {
+      setCurrentRecordId('');
+      return;
+    }
+    if (initialRecordId) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const list: ExamRequestRecord[] = raw ? JSON.parse(raw) : [];
+        const record = list.find((r) => r.id === initialRecordId);
+        if (record) {
+          setSelectedItems(record.items || []);
+          setCurrentRecordId(record.id);
+          setResultSectionCollapsed(false);
+        }
+      } catch {
+        // ignore
+      }
+    } else {
+      setSelectedItems([]);
+      setCurrentRecordId('');
+      setResultSectionCollapsed(false);
+    }
+    setSearchQuery('');
+    setActiveCategory('全部');
+  }, [open, initialRecordId]);
+
+  // 科室分类标签（全部 + 各科室）
+  const categoryTabs = useMemo(() => ['全部', ...getExamCategories()], []);
+
+  // 根据当前分类和搜索过滤项目
   const filteredItems = useMemo(() => {
-    const base = activeTab === 'lab' ? LAB_ITEMS : IMAGING_ITEMS;
     const kw = searchQuery.trim().toLowerCase();
+    const base = activeCategory === '全部'
+      ? EXAM_ITEMS
+      : getExamItemsByCategory(activeCategory);
     if (!kw) return base;
     return base.filter(
       (item) =>
@@ -135,17 +186,7 @@ export function ExamRequestModal({
         item.code.toLowerCase().includes(kw) ||
         item.category.toLowerCase().includes(kw)
     );
-  }, [activeTab, searchQuery]);
-
-  // 按类别分组
-  const groupedItems = useMemo(() => {
-    const groups: Record<string, ExamItem[]> = {};
-    for (const item of filteredItems) {
-      if (!groups[item.category]) groups[item.category] = [];
-      groups[item.category].push(item);
-    }
-    return groups;
-  }, [filteredItems]);
+  }, [activeCategory, searchQuery]);
 
   const totalPrice = useMemo(() => {
     return selectedItems.reduce((sum, reqItem) => sum + reqItem.item.price, 0);
@@ -195,26 +236,43 @@ export function ExamRequestModal({
       toast.error('请至少选择一个检查项目');
       return;
     }
-    const record = {
-      id: `exam_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      patientId,
-      patientName,
-      department,
-      doctorName,
-      status: submit ? 'submitted' : 'draft',
-      items: selectedItems,
-      totalPrice,
-      createdAt: new Date().toISOString(),
-    };
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      const list = raw ? JSON.parse(raw) : [];
-      list.push(record);
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-      toast.success(submit ? '检查申请已提交' : '草稿已保存');
-      if (submit) {
-        handleReset();
-        onOpenChange(false);
+      const list: ExamRequestRecord[] = raw ? JSON.parse(raw) : [];
+      if (mode === 'edit' && currentRecordId) {
+        const idx = list.findIndex((r) => r.id === currentRecordId);
+        if (idx >= 0) {
+          list[idx] = {
+            ...list[idx],
+            items: selectedItems,
+            totalPrice,
+            status: submit ? 'submitted' : list[idx].status,
+          };
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        toast.success(submit ? '检查结果已保存' : '草稿已保存');
+        if (submit) {
+          onOpenChange(false);
+        }
+      } else {
+        const record: ExamRequestRecord = {
+          id: `exam_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          patientId,
+          patientName,
+          department,
+          doctorName,
+          status: submit ? 'submitted' : 'draft',
+          items: selectedItems,
+          totalPrice,
+          createdAt: new Date().toISOString(),
+        };
+        list.push(record);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        toast.success(submit ? '检查申请已提交' : '草稿已保存');
+        if (submit) {
+          handleReset();
+          onOpenChange(false);
+        }
       }
     } catch {
       toast.error('保存失败');
@@ -224,19 +282,26 @@ export function ExamRequestModal({
   const handleReset = () => {
     setSelectedItems([]);
     setSearchQuery('');
-    setActiveTab('lab');
+    setActiveCategory('全部');
   };
 
   // 实验室项目列表
   const labSelected = selectedItems.filter((si) => si.item.type === 'lab');
   const imagingSelected = selectedItems.filter((si) => si.item.type === 'imaging');
+  const categoryItemCount = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const si of selectedItems) {
+      counts[si.item.category] = (counts[si.item.category] || 0) + 1;
+    }
+    return counts;
+  }, [selectedItems]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-5xl max-h-[90vh] flex flex-col p-0 gap-0">
+      <DialogContent className="sm:max-w-3xl max-h-[70vh] flex flex-col p-0 gap-0">
         <DialogHeader className="px-6 py-4 border-b border-slate-200">
           <DialogTitle className="text-lg flex items-center justify-between">
-            <span>辅助检查申请</span>
+            <span>{mode === 'edit' ? '检查结果录入' : '辅助检查申请'}</span>
             {patientName && (
               <Badge variant="secondary" className="bg-blue-50 text-blue-600 font-normal">
                 患者：{patientName}
@@ -253,38 +318,36 @@ export function ExamRequestModal({
               检查项目选择
             </div>
 
-            {/* Tab 切换 */}
-            <div className="flex gap-1 mb-3 border-b border-slate-200">
-              <button
-                type="button"
-                onClick={() => setActiveTab('lab')}
-                className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors flex items-center gap-1.5 ${
-                  activeTab === 'lab'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                <FlaskConical size={14} />
-                检验项目
-                <span className="text-xs bg-slate-100 px-1.5 rounded-full">
-                  {labSelected.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('imaging')}
-                className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors flex items-center gap-1.5 ${
-                  activeTab === 'imaging'
-                    ? 'border-blue-600 text-blue-600'
-                    : 'border-transparent text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                <ImageIcon size={14} />
-                影像检查
-                <span className="text-xs bg-slate-100 px-1.5 rounded-full">
-                  {imagingSelected.length}
-                </span>
-              </button>
+            {/* 科室分类标签栏 - 横向滚动 */}
+            <div className="flex gap-1 mb-3 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-thin">
+              {categoryTabs.map((cat) => {
+                const count = categoryItemCount[cat] || 0;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setActiveCategory(cat)}
+                    className={`flex-shrink-0 px-3 py-1.5 text-sm font-medium rounded-full transition-colors flex items-center gap-1.5 ${
+                      activeCategory === cat
+                        ? 'bg-blue-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    {cat}
+                    {count > 0 && (
+                      <span
+                        className={`text-xs px-1.5 rounded-full ${
+                          activeCategory === cat
+                            ? 'bg-white/20 text-white'
+                            : 'bg-blue-100 text-blue-600'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             {/* 搜索框 */}
@@ -293,54 +356,49 @@ export function ExamRequestModal({
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={`搜索${activeTab === 'lab' ? '检验' : '影像'}项目名称或编码...`}
+                placeholder={`搜索项目名称或编码...`}
                 className="pl-9"
               />
             </div>
 
-            {/* 项目列表 - 按类别分组 */}
+            {/* 项目列表 - 多选勾选 */}
             <div className="max-h-64 overflow-y-auto border border-slate-200 rounded-md">
-              {Object.entries(groupedItems).length === 0 ? (
+              {filteredItems.length === 0 ? (
                 <div className="text-center py-8 text-slate-400 text-sm">
                   无匹配项目
                 </div>
               ) : (
-                Object.entries(groupedItems).map(([category, items]) => (
-                  <div key={category}>
-                    <div className="bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 border-b border-slate-200 sticky top-0">
-                      {category}
-                    </div>
-                    {items.map((item) => {
-                      const selected = isItemSelected(item.id);
-                      return (
-                        <div
-                          key={item.id}
-                          className={`flex items-center gap-3 px-3 py-2 border-b border-slate-100 last:border-b-0 cursor-pointer transition-colors ${
-                            selected ? 'bg-blue-50' : 'hover:bg-slate-50'
-                          }`}
-                          onClick={() => toggleItem(item)}
-                        >
-                          <Checkbox
-                            checked={selected}
-                            onCheckedChange={() => toggleItem(item)}
-                            id={`exam-item-${item.id}`}
-                          />
-                          <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium text-slate-800">
-                              {item.name}
-                            </div>
-                            <div className="text-xs text-slate-500">
-                              {item.code} · {item.category}
-                            </div>
-                          </div>
-                          <div className="text-sm font-medium text-amber-600">
-                            ¥{item.price.toFixed(2)}
-                          </div>
+                filteredItems.map((item) => {
+                  const selected = isItemSelected(item.id);
+                  return (
+                    <div
+                      key={item.id}
+                      className={`flex items-center gap-3 px-3 py-2.5 border-b border-slate-100 last:border-b-0 cursor-pointer transition-colors ${
+                        selected ? 'bg-blue-50' : 'hover:bg-slate-50'
+                      }`}
+                      onClick={() => toggleItem(item)}
+                    >
+                      <div className={`flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center ${
+                        selected
+                          ? 'border-blue-500 bg-blue-500 text-white'
+                          : 'border-slate-300'
+                      }`}>
+                        {selected && <Check className="w-3.5 h-3.5" />}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium text-slate-800">
+                          {item.name}
                         </div>
-                      );
-                    })}
-                  </div>
-                ))
+                        <div className="text-xs text-slate-500">
+                          {item.code} · {item.category}
+                        </div>
+                      </div>
+                      <div className="text-sm font-medium text-amber-600 flex-shrink-0">
+                        ¥{item.price.toFixed(2)}
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </div>
 
@@ -588,7 +646,7 @@ export function ExamRequestModal({
             onClick={() => handleSave(true)}
           >
             <Send size={14} className="mr-1.5" />
-            提交申请
+            {mode === 'edit' ? '保存结果' : '提交申请'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -10,6 +10,7 @@ export interface SurgeryItem {
   system: string;       // 所属系统（如"消化系统"）
   grade: '一级' | '二级' | '三级' | '四级';  // 手术分级
   price?: number;       // 参考价格（元），可选
+  aliases?: string[];   // 别名/简称，用于搜索匹配
 }
 
 export const SURGERY_CATALOG: SurgeryItem[] = [
@@ -167,7 +168,7 @@ export const SURGERY_CATALOG: SurgeryItem[] = [
   { id: 'surg_0139', name: '气管成形术', icd9Code: '31.79', chapter: '呼吸系统手术', chapterCode: '30-34', system: '呼吸系统', grade: '四级', price: 40000 },
 
   // ==================== 第7章 心血管系统手术(35-39) ====================
-  { id: 'surg_0140', name: '冠状动脉旁路移植术(CABG)', icd9Code: '36.19', chapter: '心血管系统手术', chapterCode: '35-39', system: '心血管系统', grade: '四级', price: 80000 },
+  { id: 'surg_0140', name: '冠状动脉旁路移植术(CABG)', icd9Code: '36.19', chapter: '心血管系统手术', chapterCode: '35-39', system: '心血管系统', grade: '四级', price: 80000, aliases: ['冠脉搭桥', '冠脉搭桥术', 'CABG', '冠状动脉搭桥'] },
   { id: 'surg_0141', name: '心脏瓣膜置换术(主动脉瓣)', icd9Code: '35.21', chapter: '心血管系统手术', chapterCode: '35-39', system: '心血管系统', grade: '四级', price: 80000 },
   { id: 'surg_0142', name: '心脏瓣膜置换术(二尖瓣)', icd9Code: '35.23', chapter: '心血管系统手术', chapterCode: '35-39', system: '心血管系统', grade: '四级', price: 80000 },
   { id: 'surg_0143', name: '心脏瓣膜成形术', icd9Code: '35.12', chapter: '心血管系统手术', chapterCode: '35-39', system: '心血管系统', grade: '四级', price: 60000 },
@@ -253,13 +254,13 @@ export const SURGERY_CATALOG: SurgeryItem[] = [
   { id: 'surg_0217', name: '体外冲击波碎石术(ESWL)', icd9Code: '55.03', chapter: '泌尿系统手术', chapterCode: '55-59', system: '泌尿系统', grade: '二级', price: 2000 },
   { id: 'surg_0218', name: '输尿管镜碎石取石术', icd9Code: '56.0', chapter: '泌尿系统手术', chapterCode: '55-59', system: '泌尿系统', grade: '三级', price: 12000 },
   { id: 'surg_0219', name: '膀胱全切术', icd9Code: '57.79', chapter: '泌尿系统手术', chapterCode: '55-59', system: '泌尿系统', grade: '四级', price: 35000 },
-  { id: 'surg_0220', name: '经尿道前列腺电切术(TURP)', icd9Code: '60.29', chapter: '泌尿系统手术', chapterCode: '55-59', system: '男性生殖系统', grade: '三级', price: 12000 },
-  { id: 'surg_0221', name: '前列腺癌根治术', icd9Code: '60.5', chapter: '泌尿系统手术', chapterCode: '55-59', system: '男性生殖系统', grade: '四级', price: 30000 },
-  { id: 'surg_0222', name: '尿道下裂修补术', icd9Code: '58.45', chapter: '泌尿系统手术', chapterCode: '55-59', system: '男性生殖系统', grade: '三级', price: 15000 },
-  { id: 'surg_0223', name: '包皮环切术', icd9Code: '64.0', chapter: '泌尿系统手术', chapterCode: '55-59', system: '男性生殖系统', grade: '一级', price: 1000 },
-  { id: 'surg_0224', name: '精索静脉曲张高位结扎术', icd9Code: '63.1', chapter: '泌尿系统手术', chapterCode: '55-59', system: '男性生殖系统', grade: '二级', price: 5000 },
+  { id: 'surg_0220', name: '经尿道前列腺电切术(TURP)', icd9Code: '60.29', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '男性生殖系统', grade: '三级', price: 12000 },
+  { id: 'surg_0221', name: '前列腺癌根治术', icd9Code: '60.5', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '男性生殖系统', grade: '四级', price: 30000 },
+  { id: 'surg_0222', name: '尿道下裂修补术', icd9Code: '58.45', chapter: '泌尿系统手术', chapterCode: '55-59', system: '泌尿系统', grade: '三级', price: 15000 },
+  { id: 'surg_0223', name: '包皮环切术', icd9Code: '64.0', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '男性生殖系统', grade: '一级', price: 1000 },
+  { id: 'surg_0224', name: '精索静脉曲张高位结扎术', icd9Code: '63.1', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '男性生殖系统', grade: '二级', price: 5000 },
   { id: 'surg_0225', name: '肾囊肿去顶减压术', icd9Code: '55.21', chapter: '泌尿系统手术', chapterCode: '55-59', system: '泌尿系统', grade: '二级', price: 6000 },
-  { id: 'surg_0226', name: '肾上腺切除术', icd9Code: '07.22', chapter: '泌尿系统手术', chapterCode: '55-59', system: '内分泌系统', grade: '三级', price: 18000 },
+  { id: 'surg_0226', name: '肾上腺切除术', icd9Code: '07.22', chapter: '内分泌系统手术', chapterCode: '06-07', system: '内分泌系统', grade: '三级', price: 18000 },
   { id: 'surg_0227', name: '肾盂成形术', icd9Code: '55.86', chapter: '泌尿系统手术', chapterCode: '55-59', system: '泌尿系统', grade: '三级', price: 15000 },
   { id: 'surg_0228', name: '输尿管膀胱再植术', icd9Code: '56.56', chapter: '泌尿系统手术', chapterCode: '55-59', system: '泌尿系统', grade: '三级', price: 15000 },
   { id: 'surg_0229', name: '膀胱部分切除术', icd9Code: '57.6', chapter: '泌尿系统手术', chapterCode: '55-59', system: '泌尿系统', grade: '三级', price: 12000 },
@@ -277,6 +278,7 @@ export const SURGERY_CATALOG: SurgeryItem[] = [
 
   // ==================== 第11章 男性生殖器官手术(60-64) ====================
   { id: 'surg_0241', name: '阴茎延长术', icd9Code: '64.98', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '男性生殖系统', grade: '二级', price: 8000 },
+  { id: 'surg_0241b', name: '阴茎增长术', icd9Code: '64.98', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '男性生殖系统', grade: '二级', price: 8000 },
   { id: 'surg_0242', name: '阴茎增粗术', icd9Code: '64.99', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '男性生殖系统', grade: '二级', price: 12000 },
   { id: 'surg_0243', name: '阴茎再造术', icd9Code: '64.99', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '男性生殖系统', grade: '四级', price: 80000 },
   { id: 'surg_0244', name: '阴茎假体植入术', icd9Code: '64.95', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '男性生殖系统', grade: '四级', price: 100000 },
@@ -463,7 +465,9 @@ export function searchSurgeries(keyword: string): SurgeryItem[] {
       item.name.includes(keyword) ||
       item.icd9Code.toLowerCase().includes(lower) ||
       item.system.includes(keyword) ||
-      item.chapter.includes(keyword)
+      item.chapter.includes(keyword) ||
+      item.grade.includes(keyword) ||
+      item.aliases?.some((a: string) => a.includes(keyword))
   );
 }
 

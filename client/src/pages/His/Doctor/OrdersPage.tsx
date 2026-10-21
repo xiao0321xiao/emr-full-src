@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -16,6 +16,7 @@ import {
 import type { ExamItem } from '@client/src/data/exam-items';
 import { Pill, Stethoscope, Heart, Sparkles, X, Syringe } from 'lucide-react';
 import { SURGERY_CATALOG, type SurgeryItem } from '@client/src/data/surgery-catalog';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
 
 const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
 
@@ -192,6 +193,16 @@ export default function OrdersPage() {
   const [anesthesiaType, setAnesthesiaType] = useState('全身麻醉');
   const [surgeryGrade, setSurgeryGrade] = useState('');
 
+  const gradeBadgeClass = (grade: string): string => {
+    switch (grade) {
+      case '一级': return 'bg-slate-100 text-slate-600';
+      case '二级': return 'bg-green-100 text-green-700';
+      case '三级': return 'bg-blue-100 text-blue-700';
+      case '四级': return 'bg-red-100 text-red-700';
+      default: return 'bg-slate-100 text-slate-600';
+    }
+  };
+
   // 护理医嘱状态
   const [nursingLevel, setNursingLevel] = useState('一级护理');
   const [selectedNursingItems, setSelectedNursingItems] = useState<string[]>([]);
@@ -352,18 +363,15 @@ export default function OrdersPage() {
   };
 
   // 选择手术时自动带出等级
-  const handleSurgerySelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const id = e.target.value;
-    if (!id) {
+  const handleSurgeryItemSelect = (item: SurgeryItem | SurgeryItem[]) => {
+    const surgery = Array.isArray(item) ? item[0] ?? null : item;
+    if (!surgery) {
       setSelectedSurgery(null);
       setSurgeryGrade('');
       return;
     }
-    const item = SURGERY_CATALOG.find((s) => s.id === id);
-    if (item) {
-      setSelectedSurgery(item);
-      setSurgeryGrade(item.grade);
-    }
+    setSelectedSurgery(surgery);
+    setSurgeryGrade(surgery.grade);
   };
 
   // 切换护理项目多选
@@ -977,18 +985,30 @@ export default function OrdersPage() {
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
                           手术名称 <span className="text-red-500">*</span>
                         </label>
-                        <select
+                        <SearchableSelect<SurgeryItem>
+                          items={SURGERY_CATALOG}
                           value={selectedSurgery?.id || ''}
-                          onChange={handleSurgerySelect}
-                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
-                        >
-                          <option value="">请选择手术名称</option>
-                          {SURGERY_CATALOG.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}（{s.grade}）
-                            </option>
-                          ))}
-                        </select>
+                          onChange={handleSurgeryItemSelect}
+                          searchKeys={['name', 'icd9Code', 'chapter', 'grade', 'system']}
+                          labelKey="name"
+                          valueKey="id"
+                          placeholder="搜索手术名称/ICD编码/章节/分级，如：阑尾切除、47.09..."
+                          renderItem={(item, selected) => (
+                            <div className="flex flex-col gap-0.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-medium text-sm truncate">{item.name}</span>
+                                <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0 ${gradeBadgeClass(item.grade)}`}>
+                                  {item.grade}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 text-xs text-slate-500">
+                                <span className="font-mono">{item.icd9Code}</span>
+                                <span>·</span>
+                                <span className="truncate">{item.chapter}</span>
+                              </div>
+                            </div>
+                          )}
+                        />
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">

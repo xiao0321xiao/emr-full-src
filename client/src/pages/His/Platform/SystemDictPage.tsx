@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { BookOpen, Plus, Search, Settings, Edit2, Trash2 } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { BookOpen, Plus, Settings, Edit2, Trash2, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -16,7 +16,6 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
-  TabsContent,
 } from '@client/src/components/ui/tabs';
 import {
   Table,
@@ -28,188 +27,72 @@ import {
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
 import { toast } from 'sonner';
-
-interface DictItem {
-  id: string;
-  code: string;
-  name: string;
-  sort: number;
-  enabled: boolean;
-  remark?: string;
-}
-
-type DictData = Record<string, DictItem[]>;
-
-const STORAGE_KEY = 'his_system_dict';
-
-let _idSeq = 1000;
-const mk = (code: string, name: string, sort: number, enabled = true, remark?: string): DictItem => ({
-  id: `dict_${++_idSeq}`,
-  code,
-  name,
-  sort,
-  enabled,
-  remark,
-});
-
-const DEFAULT_DICT: DictData = {
-  gender: [
-    mk('male', '男', 1, true, '男性'),
-    mk('female', '女', 2, true, '女性'),
-    mk('unknown', '未知', 3, true, '性别不明'),
-  ],
-  title: [
-    mk('resident', '住院医师', 1),
-    mk('attending', '主治医师', 2),
-    mk('associate', '副主任医师', 3),
-    mk('chief', '主任医师', 4),
-  ],
-  deptType: [
-    mk('clinical', '临床科室', 1),
-    mk('medical_tech', '医技科室', 2),
-    mk('admin', '行政科室', 3),
-  ],
-  feeType: [
-    mk('registration', '挂号费', 1),
-    mk('examination', '检查费', 2),
-    mk('laboratory', '化验费', 3),
-    mk('medicine', '药品费', 4),
-    mk('treatment', '治疗费', 5),
-    mk('surgery', '手术费', 6),
-    mk('nursing', '护理费', 7),
-    mk('bed', '床位费', 8),
-  ],
-  orderType: [
-    mk('long-term', '长期医嘱', 1),
-    mk('temporary', '临时医嘱', 2),
-    mk('emergency', '紧急医嘱', 3),
-  ],
-  drugCategory: [
-    mk('western', '西药', 1),
-    mk('chinese', '中成药', 2),
-    mk('herb', '中草药', 3),
-    mk('antibiotic', '抗生素', 4),
-    mk('narcotic', '麻醉药品', 5),
-    mk('psychotropic', '精神药品', 6),
-  ],
-  examType: [
-    mk('radiology', '放射检查', 1),
-    mk('ultrasound', '超声检查', 2),
-    mk('ct', 'CT检查', 3),
-    mk('mri', 'MRI检查', 4),
-    mk('ecg', '心电图', 5),
-    mk('lab', '化验检查', 6),
-    mk('pathology', '病理检查', 7),
-  ],
-  bloodType: [
-    mk('A', 'A型', 1),
-    mk('B', 'B型', 2),
-    mk('AB', 'AB型', 3),
-    mk('O', 'O型', 4),
-    mk('unknown', '未知', 5),
-  ],
-  frequency: [
-    mk('qd', '每日一次', 1),
-    mk('bid', '每日两次', 2),
-    mk('tid', '每日三次', 3),
-    mk('qn', '每晚一次', 4),
-    mk('prn', '必要时', 5),
-    mk('st', '立即', 6),
-  ],
-  drugRoute: [
-    mk('po', '口服', 1),
-    mk('ivgtt', '静脉滴注', 2),
-    mk('iv', '静脉注射', 3),
-    mk('im', '肌肉注射', 4),
-    mk('ih', '皮下注射', 5),
-    mk('topical', '外用', 6),
-  ],
-};
+import {
+  listDictItems,
+  createDictItem,
+  updateDictItem,
+  deleteDictItem,
+} from '@client/src/api/his';
+import type { HisDictItem } from '@shared/api.interface';
 
 const dictCategories = [
-  { key: 'gender', name: '性别' },
   { key: 'title', name: '职称' },
-  { key: 'deptType', name: '科室类型' },
-  { key: 'feeType', name: '费用类型' },
-  { key: 'orderType', name: '医嘱类型' },
-  { key: 'drugCategory', name: '药品分类' },
-  { key: 'examType', name: '检查类型' },
-  { key: 'bloodType', name: '血型' },
-  { key: 'frequency', name: '用药频次' },
-  { key: 'drugRoute', name: '用药途径' },
+  { key: 'level', name: '护理级别' },
+  { key: 'role', name: '角色' },
+  { key: 'dept_type', name: '科室类型' },
 ];
 
-function loadDict(): DictData {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as DictData;
-      if (parsed && typeof parsed === 'object') return parsed;
-    }
-  } catch {
-    // ignore
-  }
-  return JSON.parse(JSON.stringify(DEFAULT_DICT));
-}
-
 export default function SystemDictPage() {
-  const [activeTab, setActiveTab] = useState('gender');
-  const [searchText, setSearchText] = useState('');
-  const [dictData, setDictData] = useState<DictData>({});
+  const [activeTab, setActiveTab] = useState('title');
+  const [items, setItems] = useState<HisDictItem[]>([]);
+  const [loading, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingCode, setEditingCode] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
-  const [sort, setSort] = useState('1');
-  const [enabled, setEnabled] = useState(true);
-  const [remark, setRemark] = useState('');
+  const [sortOrder, setSortOrder] = useState('1');
+  const [isActive, setIsActive] = useState(true);
 
-  useEffect(() => {
-    setDictData(loadDict());
+  const fetchItems = useCallback(async (category: string) => {
+    setLoading(true);
+    try {
+      const res = await listDictItems(category);
+      setItems(res.items);
+    } catch (err) {
+      toast.error('加载字典项失败');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const saveDict = (data: DictData) => {
-    setDictData(data);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // ignore
-    }
-  };
+  useEffect(() => {
+    void fetchItems(activeTab);
+  }, [activeTab, fetchItems]);
 
-  const items = dictData[activeTab] || [];
-  const filtered = items
-    .filter(
-      (item) =>
-        item.name.includes(searchText) ||
-        item.code.includes(searchText),
-    )
-    .sort((a, b) => a.sort - b.sort);
+  const sortedItems = [...items].sort((a, b) => a.sortOrder - b.sortOrder);
 
   const openCreate = () => {
-    setEditingCode(null);
+    setEditingId(null);
     setCode('');
     setName('');
-    setSort(String(items.length + 1));
-    setEnabled(true);
-    setRemark('');
+    setSortOrder(String(items.length + 1));
+    setIsActive(true);
     setDialogOpen(true);
   };
 
-  const openEdit = (item: DictItem) => {
-    setEditingCode(item.code);
+  const openEdit = (item: HisDictItem) => {
+    setEditingId(item.id);
     setCode(item.code);
     setName(item.name);
-    setSort(String(item.sort));
-    setEnabled(item.enabled);
-    setRemark(item.remark || '');
+    setSortOrder(String(item.sortOrder));
+    setIsActive(item.isActive);
     setDialogOpen(true);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!code.trim()) {
       toast.error('请输入字典编码');
       return;
@@ -219,46 +102,28 @@ export default function SystemDictPage() {
       return;
     }
 
-    const currentItems = dictData[activeTab] || [];
-
-    if (editingCode) {
-      // 编辑
-      if (code !== editingCode && currentItems.some((i) => i.code === code.trim())) {
-        toast.error('字典编码已存在');
-        return;
+    try {
+      if (editingId) {
+        await updateDictItem(editingId, {
+          name: name.trim(),
+          sortOrder: Number(sortOrder) || 1,
+          isActive,
+        });
+        toast.success('字典项已更新');
+      } else {
+        await createDictItem({
+          category: activeTab,
+          code: code.trim(),
+          name: name.trim(),
+          sortOrder: Number(sortOrder) || items.length + 1,
+        });
+        toast.success('字典项已添加');
       }
-      const updated = currentItems.map((item) =>
-        item.code === editingCode
-          ? {
-              ...item,
-              code: code.trim(),
-              name: name.trim(),
-              sort: Number(sort) || 1,
-              enabled,
-              remark: remark.trim() || undefined,
-            }
-          : item
-      );
-      saveDict({ ...dictData, [activeTab]: updated });
-      toast.success('字典项已更新');
-    } else {
-      // 新增
-      if (currentItems.some((i) => i.code === code.trim())) {
-        toast.error('字典编码已存在');
-        return;
-      }
-      const newItem: DictItem = {
-        id: `dict_${Date.now()}`,
-        code: code.trim(),
-        name: name.trim(),
-        sort: Number(sort) || currentItems.length + 1,
-        enabled,
-        remark: remark.trim() || undefined,
-      };
-      saveDict({ ...dictData, [activeTab]: [...currentItems, newItem] });
-      toast.success('字典项已添加');
+      setDialogOpen(false);
+      void fetchItems(activeTab);
+    } catch (err) {
+      toast.error(editingId ? '更新失败' : '添加失败');
     }
-    setDialogOpen(false);
   };
 
   const confirmDelete = (itemId: string) => {
@@ -266,14 +131,17 @@ export default function SystemDictPage() {
     setDeleteOpen(true);
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteTarget) return;
-    const currentItems = dictData[activeTab] || [];
-    const updated = currentItems.filter((item) => item.id !== deleteTarget);
-    saveDict({ ...dictData, [activeTab]: updated });
-    toast.success('字典项已删除');
-    setDeleteOpen(false);
-    setDeleteTarget(null);
+    try {
+      await deleteDictItem(deleteTarget);
+      toast.success('字典项已删除');
+      setDeleteOpen(false);
+      setDeleteTarget(null);
+      void fetchItems(activeTab);
+    } catch (err) {
+      toast.error('删除失败');
+    }
   };
 
   return (
@@ -299,103 +167,95 @@ export default function SystemDictPage() {
                 <TabsTrigger key={cat.key} value={cat.key}>{cat.name}</TabsTrigger>
               ))}
             </TabsList>
-
-            {dictCategories.map((cat) => (
-              <TabsContent key={cat.key} value={cat.key}>
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="relative flex-1 max-w-sm">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <Input
-                      className="pl-9"
-                      placeholder="搜索字典项..."
-                      value={searchText}
-                      onChange={(e) => setSearchText(e.target.value)}
-                    />
-                  </div>
-                  <Button size="sm" onClick={openCreate}>
-                    <Plus className="w-4 h-4 mr-1.5" />
-                    新增字典项
-                  </Button>
-                </div>
-
-                <div className="rounded-md border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-20">排序</TableHead>
-                        <TableHead className="w-40">字典编码</TableHead>
-                        <TableHead>字典名称</TableHead>
-                        <TableHead>备注</TableHead>
-                        <TableHead className="w-24">状态</TableHead>
-                        <TableHead className="w-40 text-right">操作</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filtered.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={6} className="text-center text-slate-400 py-12 text-sm">
-                            暂无字典项
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        filtered.map((item) => (
-                          <TableRow key={item.code}>
-                            <TableCell className="text-slate-500">{item.sort}</TableCell>
-                            <TableCell>
-                              <code className="bg-slate-100 px-2 py-0.5 rounded text-xs text-blue-600">
-                                {item.code}
-                              </code>
-                            </TableCell>
-                            <TableCell className="font-medium text-slate-700">{item.name}</TableCell>
-                            <TableCell className="text-slate-500">{item.remark || '-'}</TableCell>
-                            <TableCell>
-                               <Badge className={item.enabled ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}>
-                                 {item.enabled ? '启用' : '停用'}
-                               </Badge>
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <Button variant="ghost" size="sm" onClick={() => openEdit(item)}>
-                                <Edit2 className="w-3.5 h-3.5 mr-1" />
-                                编辑
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="text-red-500 hover:text-red-600 hover:bg-red-50"
-                                 onClick={() => confirmDelete(item.id)}
-                              >
-                                <Trash2 className="w-3.5 h-3.5 mr-1" />
-                                删除
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
-              </TabsContent>
-            ))}
           </Tabs>
+
+          <div className="flex items-center gap-3 mb-4">
+            <div className="flex-1" />
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="w-4 h-4 mr-1.5" />
+              添加字典项
+            </Button>
+          </div>
+
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-24">排序</TableHead>
+                  <TableHead className="w-48">编码</TableHead>
+                  <TableHead>名称</TableHead>
+                  <TableHead className="w-24">状态</TableHead>
+                  <TableHead className="w-40 text-right">操作</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center text-slate-400 py-12 text-sm">
+                      <Loader2 className="w-5 h-5 mx-auto animate-spin" />
+                      <div className="mt-2">加载中...</div>
+                    </TableCell>
+                  </TableRow>
+                ) : sortedItems.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center text-slate-400 py-12 text-sm">
+                      暂无字典项
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  sortedItems.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell className="text-slate-500">{item.sortOrder}</TableCell>
+                      <TableCell>
+                        <code className="bg-slate-100 px-2 py-0.5 rounded text-xs text-blue-600">
+                          {item.code}
+                        </code>
+                      </TableCell>
+                      <TableCell className="font-medium text-slate-700">{item.name}</TableCell>
+                      <TableCell>
+                         <Badge className={item.isActive ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}>
+                           {item.isActive ? '启用' : '停用'}
+                         </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" onClick={() => openEdit(item)}>
+                          <Edit2 className="w-3.5 h-3.5 mr-1" />
+                          编辑
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                           onClick={() => confirmDelete(item.id)}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 mr-1" />
+                          删除
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
       </Card>
 
-      {/* 新增/编辑字典项对话框 */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{editingCode ? '编辑字典项' : '新增字典项'}</DialogTitle>
+            <DialogTitle>{editingId ? '编辑字典项' : '添加字典项'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="dict-code">字典编码 <span className="text-red-500">*</span></Label>
+                <Label htmlFor="dict-code">编码 <span className="text-red-500">*</span></Label>
                 <Input
                   id="dict-code"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  placeholder="如：male"
-                  disabled={!!editingCode}
+                  placeholder="如：resident"
+                  disabled={!!editingId}
                 />
               </div>
               <div className="space-y-2">
@@ -403,14 +263,14 @@ export default function SystemDictPage() {
                 <Input
                   id="dict-sort"
                   type="number"
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value)}
+                  value={sortOrder}
+                  onChange={(e) => setSortOrder(e.target.value)}
                   min={1}
                 />
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="dict-name">字典名称 <span className="text-red-500">*</span></Label>
+              <Label htmlFor="dict-name">名称 <span className="text-red-500">*</span></Label>
               <Input
                 id="dict-name"
                 value={name}
@@ -418,22 +278,13 @@ export default function SystemDictPage() {
                 placeholder="请输入字典名称"
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="dict-remark">备注</Label>
-              <Input
-                id="dict-remark"
-                value={remark}
-                onChange={(e) => setRemark(e.target.value)}
-                placeholder="备注说明（可选）"
-              />
-            </div>
             <div className="flex items-center gap-2">
                <Checkbox
-                 id="dict-enabled"
-                 checked={enabled}
-                 onCheckedChange={(v) => setEnabled(!!v)}
+                 id="dict-active"
+                 checked={isActive}
+                 onCheckedChange={(v) => setIsActive(!!v)}
                />
-               <label htmlFor="dict-enabled" className="text-sm text-slate-700 cursor-pointer">
+               <label htmlFor="dict-active" className="text-sm text-slate-700 cursor-pointer">
                  启用该字典项
                </label>
             </div>
@@ -443,13 +294,12 @@ export default function SystemDictPage() {
               取消
             </Button>
             <Button onClick={handleSubmit}>
-              {editingCode ? '保存修改' : '新增'}
+              {editingId ? '保存修改' : '添加'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* 删除确认 */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>

@@ -68,6 +68,14 @@ export default function DispensePage() {
   // 药品选择弹窗
   const [drugDialogOpen, setDrugDialogOpen] = useState(false);
   const [drugSearch, setDrugSearch] = useState('');
+  const [customDrugOpen, setCustomDrugOpen] = useState(false);
+  const [customDrugForm, setCustomDrugForm] = useState({
+    name: '',
+    spec: '',
+    manufacturer: '',
+    price: '',
+    unit: '盒',
+  });
 
   // 快速发药表单
   const [form, setForm] = useState<{
@@ -284,6 +292,38 @@ export default function DispensePage() {
     setDrugDialogOpen(false);
   };
 
+  const openCustomDrug = () => {
+    setCustomDrugForm({
+      name: drugSearch.trim(),
+      spec: '自定义',
+      manufacturer: '自定义',
+      price: '0',
+      unit: '盒',
+    });
+    setCustomDrugOpen(true);
+  };
+
+  const handleConfirmCustomDrug = () => {
+    const name = customDrugForm.name.trim();
+    if (!name) {
+      toast('请输入药品名称');
+      return;
+    }
+    const price = Number(customDrugForm.price) || 0;
+    setForm((prev) => ({
+      ...prev,
+      drugName: name,
+      drugId: `custom_drug_${Date.now()}`,
+      drugSpec: customDrugForm.spec || '',
+      drugManufacturer: customDrugForm.manufacturer || '',
+      drugUnit: customDrugForm.unit || '盒',
+      drugPrice: price,
+    }));
+    setCustomDrugOpen(false);
+    setDrugDialogOpen(false);
+    toast('已添加自定义药品');
+  };
+
   const filteredDrugs = useMemo(() => {
     if (!drugSearch.trim()) return drugInventory.slice(0, 30);
     const kw = drugSearch.toLowerCase().trim();
@@ -390,9 +430,6 @@ export default function DispensePage() {
                 items={patientOptions}
                 placeholder="搜索患者姓名/住院号"
                 allowCreate
-                onCreate={(kw) => {
-                  setForm((prev) => ({ ...prev, patientName: kw, patientId: '' }));
-                }}
               />
             </div>
             <div className="space-y-1.5">
@@ -754,7 +791,17 @@ export default function DispensePage() {
             {loading ? (
               <div className="text-center py-8 text-slate-400 text-sm">加载中...</div>
             ) : filteredDrugs.length === 0 ? (
-              <div className="text-center py-8 text-slate-400 text-sm">无匹配药品</div>
+              <div className="space-y-4 py-4">
+                <div className="text-center py-4 text-slate-400 text-sm">无匹配药品</div>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={openCustomDrug}
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  自定义添加药品
+                </Button>
+              </div>
             ) : (
               <div className="space-y-1">
                 {filteredDrugs.map((drug) => (
@@ -784,6 +831,76 @@ export default function DispensePage() {
               </div>
             )}
           </div>
+          {filteredDrugs.length > 0 && (
+            <div className="pt-3 mt-3 border-t border-slate-100">
+              <Button variant="outline" className="w-full" onClick={openCustomDrug}>
+                <Plus className="w-4 h-4 mr-2" />
+                自定义添加药品
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* 自定义药品表单弹窗 */}
+      <Dialog open={customDrugOpen} onOpenChange={setCustomDrugOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>自定义添加药品</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>药品名称 <span className="text-red-500">*</span></Label>
+              <Input
+                value={customDrugForm.name}
+                onChange={(e) => setCustomDrugForm((prev) => ({ ...prev, name: e.target.value }))}
+                placeholder="请输入药品名称"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label>规格</Label>
+                <Input
+                  value={customDrugForm.spec}
+                  onChange={(e) => setCustomDrugForm((prev) => ({ ...prev, spec: e.target.value }))}
+                  placeholder="如：0.25g*24粒"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>单位</Label>
+                <Input
+                  value={customDrugForm.unit}
+                  onChange={(e) => setCustomDrugForm((prev) => ({ ...prev, unit: e.target.value }))}
+                  placeholder="如：盒"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>厂家</Label>
+              <Input
+                value={customDrugForm.manufacturer}
+                onChange={(e) => setCustomDrugForm((prev) => ({ ...prev, manufacturer: e.target.value }))}
+                placeholder="请输入生产厂家"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>单价（元）</Label>
+              <Input
+                type="number"
+                value={customDrugForm.price}
+                onChange={(e) => setCustomDrugForm((prev) => ({ ...prev, price: e.target.value }))}
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCustomDrugOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleConfirmCustomDrug} className="bg-blue-600 hover:bg-blue-700">
+              确认添加
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

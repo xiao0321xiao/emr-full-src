@@ -117,13 +117,29 @@ export function SearchableSelect<T extends object>({
     onChange(nextItems);
   };
 
+  const customSingleLabel = useMemo(() => {
+    if (multiple) return null;
+    if (selectedItems.length > 0) return null;
+    const singleValue = value as string;
+    return singleValue ? singleValue : null;
+  }, [value, selectedItems, multiple]);
+
+  const customMultiCount = useMemo(() => {
+    if (!multiple) return 0;
+    const valArr = value as string[];
+    const itemVals = new Set(items.map((it) => String(getVal(it, valueKey))));
+    return valArr.filter((v) => !itemVals.has(v)).length;
+  }, [value, items, multiple, valueKey]);
+
   const triggerLabel = useMemo(() => {
     if (multiple) {
-      if (selectedItems.length === 0) return null;
-      return `${selectedItems.length} 项已选`;
+      const total = selectedItems.length + customMultiCount;
+      if (total === 0) return null;
+      return `${total} 项已选`;
     }
-    return selectedItems[0] ? String(getVal(selectedItems[0], labelKey)) : null;
-  }, [selectedItems, multiple, labelKey]);
+    if (selectedItems[0]) return String(getVal(selectedItems[0], labelKey));
+    return customSingleLabel;
+  }, [selectedItems, customMultiCount, customSingleLabel, multiple, labelKey]);
 
   useEffect(() => {
     if (open && searchInputRef.current) {

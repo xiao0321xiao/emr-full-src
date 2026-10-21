@@ -104,6 +104,11 @@ export default function ExamModulePage({
   // 检查项目多选弹窗
   const [itemDialogOpen, setItemDialogOpen] = useState(false);
   const [itemSearch, setItemSearch] = useState('');
+  const [customItemOpen, setCustomItemOpen] = useState(false);
+  const [customItemForm, setCustomItemForm] = useState({
+    name: '',
+    price: '',
+  });
 
   const loadData = async () => {
     setLoading(true);
@@ -211,6 +216,31 @@ export default function ExamModulePage({
         examItemNames: [...prev.examItemNames, item.name],
       };
     });
+  };
+
+  const openCustomItem = () => {
+    setCustomItemForm({
+      name: itemSearch.trim(),
+      price: '',
+    });
+    setCustomItemOpen(true);
+  };
+
+  const handleConfirmCustomItem = () => {
+    const name = customItemForm.name.trim();
+    if (!name) {
+      toast('请输入项目名称');
+      return;
+    }
+    const price = Number(customItemForm.price) || 0;
+    const newId = `custom_exam_${Date.now()}`;
+    setCreateForm((prev) => ({
+      ...prev,
+      examItemIds: [...prev.examItemIds, newId],
+      examItemNames: [...prev.examItemNames, name],
+    }));
+    setCustomItemOpen(false);
+    toast('已添加自定义检查项目');
   };
 
   const handleCreateRequest = async () => {
@@ -568,9 +598,6 @@ export default function ExamModulePage({
                 items={patientOptions}
                 placeholder="搜索患者姓名/住院号"
                 allowCreate
-                onCreate={(kw) => {
-                  setCreateForm((prev) => ({ ...prev, patientName: kw, patientId: '' }));
-                }}
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -672,8 +699,14 @@ export default function ExamModulePage({
           </div>
           <div className="flex-1 overflow-y-auto -mx-6 px-6">
             {examItemsFiltered.length === 0 ? (
-              <div className="text-center py-8 text-slate-400 text-sm">
-                无匹配项目
+              <div className="space-y-4 py-4">
+                <div className="text-center py-4 text-slate-400 text-sm">
+                  无匹配项目
+                </div>
+                <Button variant="outline" className="w-full" onClick={openCustomItem}>
+                  <Plus className="w-4 h-4 mr-2" />
+                  自定义添加检查项目
+                </Button>
               </div>
             ) : (
               <div className="space-y-1">
@@ -715,6 +748,14 @@ export default function ExamModulePage({
               </div>
             )}
           </div>
+          {examItemsFiltered.length > 0 && (
+            <div className="pt-3 mt-3 border-t border-slate-100">
+              <Button variant="outline" className="w-full" onClick={openCustomItem}>
+                <Plus className="w-4 h-4 mr-2" />
+                自定义添加检查项目
+              </Button>
+            </div>
+          )}
           <DialogFooter className="mt-3 pt-3 border-t">
             <div className="flex-1 text-sm text-slate-500">
               已选择 <span className="font-medium text-blue-600">{createForm.examItemIds.length}</span> 项
@@ -724,6 +765,42 @@ export default function ExamModulePage({
             </Button>
             <Button onClick={() => setItemDialogOpen(false)} className="bg-blue-600 hover:bg-blue-700">
               确定
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 自定义检查项目弹窗 */}
+      <Dialog open={customItemOpen} onOpenChange={setCustomItemOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>自定义添加检查项目</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>项目名称 <span className="text-red-500">*</span></Label>
+              <Input
+                value={customItemForm.name}
+                onChange={(e) => setCustomItemForm((prev) => ({ ...prev, name: e.target.value }))}
+                placeholder="请输入项目名称"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>价格（元）</Label>
+              <Input
+                type="number"
+                value={customItemForm.price}
+                onChange={(e) => setCustomItemForm((prev) => ({ ...prev, price: e.target.value }))}
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCustomItemOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleConfirmCustomItem} className="bg-blue-600 hover:bg-blue-700">
+              确认添加
             </Button>
           </DialogFooter>
         </DialogContent>

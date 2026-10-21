@@ -1,3 +1,4 @@
+import { useState, useMemo } from 'react';
 import { User } from 'lucide-react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
@@ -24,9 +25,33 @@ export function PatientSelect({
   items,
 }: PatientSelectProps) {
   const patientList = items ?? PATIENT_LIST;
+  const [customItems, setCustomItems] = useState<Patient[]>([]);
+  const allItems = useMemo(
+    () => [...patientList, ...customItems],
+    [patientList, customItems]
+  );
+
+  const handleCreate = (keyword: string) => {
+    const newPatient: Patient = {
+      id: `custom_patient_${Date.now()}`,
+      name: keyword,
+      gender: '',
+      age: 0,
+      hospitalNo: 'CUSTOM',
+      department: '',
+      bedNo: '',
+      diagnosis: '',
+    };
+    setCustomItems((prev) => [...prev, newPatient]);
+    onChange(newPatient);
+    if (onCreate) {
+      onCreate(keyword);
+    }
+  };
+
   return (
     <SearchableSelect<Patient>
-      items={patientList}
+      items={allItems}
       value={value}
       onChange={(v) => onChange(v as Patient)}
       searchKeys={['name', 'hospitalNo', 'department']}
@@ -35,7 +60,7 @@ export function PatientSelect({
       subLabelKey="hospitalNo"
       placeholder={placeholder}
       allowCreate={allowCreate}
-      onCreate={onCreate}
+      onCreate={handleCreate}
       width={width}
       disabled={disabled}
       emptyText="无匹配患者"

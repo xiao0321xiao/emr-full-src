@@ -333,6 +333,7 @@ export default function HisLayout() {
     const newDoc = addDoctor({
       name: newDoctorName.trim(),
       department: newDoctorDepartment.trim() || '未分配',
+      departments: [newDoctorDepartment.trim() || '未分配'],
       title: newDoctorTitle.trim() || '医师',
       hasSignature: false,
     });

@@ -15,6 +15,37 @@ const HisAuthContext = createContext<HisAuthContextValue | null>(null);
 
 const TOKEN_KEY = 'his_token';
 const USER_KEY = 'his_user';
+const DATA_VERSION_KEY = 'his_data_version';
+const CURRENT_DATA_VERSION = '2';
+
+const HIS_DATA_KEYS = [
+  'his_outpatient_records',
+  'his_clinic_queue',
+  'his_current_dept',
+  'his_managed_patients',
+  'his_admission_certificates',
+  'his_inpatient_orders',
+  'his_emergency_patients',
+  'his_audit_logs',
+  'his_announcements',
+  'his_operation_logs',
+  'his_insurance_settlements',
+  'his_insurance_catalog',
+  'his_insurance_policy',
+  'his_inventory_orders',
+  'his_system_dict',
+  'his_departments_full',
+  'his_departments_extra',
+  'his_scale_tasks',
+  'his_outpatient_fee_detail',
+];
+
+function clearHisBusinessData(): void {
+  for (const key of HIS_DATA_KEYS) {
+    localStorage.removeItem(key);
+  }
+  localStorage.setItem(DATA_VERSION_KEY, CURRENT_DATA_VERSION);
+}
 
 export function HisAuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<HisUser | null>(null);
@@ -23,6 +54,10 @@ export function HisAuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
+      const savedVersion = localStorage.getItem(DATA_VERSION_KEY);
+      if (savedVersion !== CURRENT_DATA_VERSION) {
+        clearHisBusinessData();
+      }
       const savedToken = localStorage.getItem(TOKEN_KEY);
       const savedUser = localStorage.getItem(USER_KEY);
       if (savedToken) {
