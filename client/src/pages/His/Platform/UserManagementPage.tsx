@@ -56,6 +56,30 @@ import type {
 } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 
+class DebugErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; error: string }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: '' };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error: error.message };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-8 bg-red-50 border border-red-200 rounded-lg">
+          <h2 className="text-xl font-bold text-red-700 mb-2">页面渲染错误</h2>
+          <p className="text-red-600 font-mono text-sm">{this.state.error}</p>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const ROLE_OPTIONS: { value: HisUserRole; label: string }[] = [
   { value: 'admin', label: '管理员' },
   { value: 'doctor', label: '医生' },
@@ -368,7 +392,8 @@ export default function UserManagementPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <DebugErrorBoundary>
+      <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">账号管理</h1>
@@ -832,5 +857,6 @@ export default function UserManagementPage() {
         </DialogContent>
       </Dialog>
     </div>
+    </DebugErrorBoundary>
   );
 }
