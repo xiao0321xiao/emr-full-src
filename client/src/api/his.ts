@@ -40,9 +40,18 @@ import type {
    HisInventoryOrderListResponse,
    HisCreateInventoryOrderRequest,
    HisUpdateInventoryOrderRequest,
-   HisAdjustStockRequest,
-   HisResetBusinessDataResponse,
- } from '@shared/api.interface';
+    HisAdjustStockRequest,
+    HisResetBusinessDataResponse,
+    HisAnnouncementListResponse,
+    HisCreateAnnouncementRequest,
+    HisUpdateAnnouncementRequest,
+    Announcement,
+    HisAuditLogListResponse,
+    HisDictItem,
+    HisCreateDictItemRequest,
+    HisUpdateDictItemRequest,
+    HisSystemMetrics,
+  } from '@shared/api.interface';
 
 export async function listCampuses(): Promise<HisCampus[]> {
   const res = await axiosForBackend.get('/api/his/campuses');
@@ -366,6 +375,103 @@ export async function adjustDrugStock(
   data: HisAdjustStockRequest,
 ): Promise<HisDrugInventory> {
   const res = await axiosForBackend.post(`/api/his/drug-inventory/${id}/adjust-stock`, data);
+  return res.data;
+}
+
+// ========== 站内公告 ==========
+
+export async function listAnnouncements(params: {
+  page?: number;
+  pageSize?: number;
+} = {}): Promise<HisAnnouncementListResponse> {
+  const res = await axiosForBackend.get('/api/his/announcements', { params });
+  return res.data;
+}
+
+export async function createAnnouncement(
+  data: HisCreateAnnouncementRequest,
+): Promise<Announcement> {
+  const res = await axiosForBackend.post('/api/his/announcements', data);
+  return res.data;
+}
+
+export async function updateAnnouncement(
+  id: string,
+  data: HisUpdateAnnouncementRequest,
+): Promise<Announcement> {
+  const res = await axiosForBackend.patch(`/api/his/announcements/${id}`, data);
+  return res.data;
+}
+
+export async function deleteAnnouncement(id: string): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/announcements/${id}`);
+  return res.data;
+}
+
+// ========== 审计日志 ==========
+
+export async function listAuditLogs(params: {
+  page?: number;
+  pageSize?: number;
+} = {}): Promise<HisAuditLogListResponse> {
+  const res = await axiosForBackend.get('/api/his/audit-logs', { params });
+  return res.data;
+}
+
+export async function clearAuditLogs(): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete('/api/his/audit-logs');
+  return res.data;
+}
+
+export async function exportAuditLogs(): Promise<Blob> {
+  const res = await axiosForBackend.get('/api/his/audit-logs/export', {
+    responseType: 'blob',
+  });
+  return res.data;
+}
+
+// ========== 系统字典 ==========
+
+export async function listDictItems(category: string): Promise<{ items: HisDictItem[]; total: number }> {
+  const res = await axiosForBackend.get(`/api/his/dict/${category}`);
+  return res.data;
+}
+
+export async function createDictItem(
+  data: HisCreateDictItemRequest,
+): Promise<HisDictItem> {
+  const res = await axiosForBackend.post('/api/his/dict', data);
+  return res.data;
+}
+
+export async function updateDictItem(
+  id: string,
+  data: HisUpdateDictItemRequest,
+): Promise<HisDictItem> {
+  const res = await axiosForBackend.patch(`/api/his/dict/${id}`, data);
+  return res.data;
+}
+
+export async function deleteDictItem(id: string): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/dict/${id}`);
+  return res.data;
+}
+
+// ========== 系统监控 ==========
+
+export async function getSystemMetrics(): Promise<HisSystemMetrics> {
+  const res = await axiosForBackend.get('/api/his/ops/metrics');
+  return res.data;
+}
+
+export async function exportSystemLogs(params?: {
+  level?: string;
+  module?: string;
+}): Promise<Blob> {
+  const res = await axiosForBackend.get('/api/his/ops/logs/export', {
+    params,
+    responseType: 'blob',
+  });
   return res.data;
 }
 

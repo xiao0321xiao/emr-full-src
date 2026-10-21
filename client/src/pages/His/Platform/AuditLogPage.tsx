@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { FileText, Search, UserRound, Clock, Trash2, RefreshCw } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { FileText, Search, UserRound, Clock, Trash2, RefreshCw, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -27,92 +27,72 @@ import {
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
 import { toast } from 'sonner';
+import {
+  listAuditLogs,
+  clearAuditLogs,
+} from '@client/src/api/his';
+import type { HisAuditLog } from '@shared/api.interface';
 
-interface AuditLogItem {
-  id: string;
-  time: string;
-  operator: string;
-  module: string;
-  action: string;
-  ip: string;
-  result: 'success' | 'failed';
-  detail: string;
-}
-
-const STORAGE_KEY = 'his_audit_logs';
-
-const MODULE_OPTIONS = [
-  '住院管理', '护理系统', '药房系统', '收费系统',
-  '系统管理', '电子病历', '检验系统', '门诊系统',
-];
-
-const ACTION_OPTIONS = [
-  '入院登记', '医嘱执行', '药品出库', '门诊收费',
-  '用户登录', '病历修改', '报告发布', '处方开具',
-  '字典更新', '用户管理', '系统配置',
-];
-
-const RESULT_OPTIONS = ['success', 'failed'];
-
-function loadLogs(): AuditLogItem[] {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as AuditLogItem[];
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // ignore
-  }
-  return [];
-}
+const PAGE_SIZE = 10;
 
 export default function AuditLogPage() {
-  const [logs, setLogs] = useState<AuditLogItem[]>([]);
+  const [logs, setLogs] = useState<HisAuditLog[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [moduleFilter, setModuleFilter] = useState('');
   const [actionFilter, setActionFilter] = useState('');
-  const [resultFilter, setResultFilter] = useState('');
-  const [startTime, setStartTime] = useState('');
-  const [endTime, setEndTime] = useState('');
   const [resetOpen, setResetOpen] = useState(false);
 
-  useEffect(() => {
-    setLogs(loadLogs());
+  const fetchLogs = useCallback(async (p: number) => {
+    setLoading(true);
+    try {
+      const res = await listAuditLogs({ page: p, pageSize: PAGE_SIZE });
+      setLogs(res.items);
+      setTotal(res.total);
+      setPage(res.page);
+    } catch (err) {
+      toast.error('加载审计日志失败');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const saveLogs = (items: AuditLogItem[]) => {
-    setLogs(items);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      // ignore
-    }
-  };
+  useEffect(() => {
+    void fetchLogs(1);
+  }, [fetchLogs]);
 
   const filtered = logs.filter((log) => {
-    if (searchText && !log.operator.includes(searchText) && !log.detail.includes(searchText)) return false;
+    if (searchText && !log.username?.includes(searchText) && !log.detail?.includes(searchText)) return false;
     if (moduleFilter && log.module !== moduleFilter) return false;
     if (actionFilter && log.action !== actionFilter) return false;
-    if (resultFilter && log.result !== resultFilter) return false;
-    if (startTime && log.time < startTime) return false;
-    if (endTime && log.time > endTime + ' 23:59:59') return false;
     return true;
   });
 
-  const handleReset = () => {
-    saveLogs([]);
-    toast.success('审计日志已清空');
-    setResetOpen(false);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const handleReset = async () => {
+    try {
+      await clearAuditLogs();
+      toast.success('审计日志已清空');
+      setResetOpen(false);
+      void fetchLogs(1);
+    } catch (err) {
+      toast.error('清空失败');
+    }
   };
 
   const handleClearFilters = () => {
     setSearchText('');
     setModuleFilter('');
     setActionFilter('');
-    setResultFilter('');
-    setStartTime('');
-    setEndTime('');
+  };
+
+  const formatDate = (iso: string) => {
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   };
 
   return (
@@ -120,14 +100,14 @@ export default function AuditLogPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">操作审计日志</h1>
-          <p className="text-sm text-slate-500 mt-1">记录所有用户的系统操作行为，共 {filtered.length} 条</p>
+          <p className="text-sm text-slate-500 mt-1">记录所有用户的系统操作行为，共 {total} 条</p>
         </div>
         <Button
           variant="destructive"
           onClick={() => setResetOpen(true)}
         >
           <Trash2 className="w-4 h-4 mr-2" />
-          重置日志
+          清空日志
         </Button>
       </div>
 
@@ -154,9 +134,14 @@ export default function AuditLogPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">全部模块</SelectItem>
-                  {MODULE_OPTIONS.map((m) => (
-                    <SelectItem key={m} value={m}>{m}</SelectItem>
-                  ))}
+                  <SelectItem value="inpatient">住院管理</SelectItem>
+                  <SelectItem value="nursing">护理系统</SelectItem>
+                  <SelectItem value="pharmacy">药房系统</SelectItem>
+                  <SelectItem value="fee">收费系统</SelectItem>
+                  <SelectItem value="system">系统管理</SelectItem>
+                  <SelectItem value="emr">电子病历</SelectItem>
+                  <SelectItem value="exam">检验系统</SelectItem>
+                  <SelectItem value="outpatient">门诊系统</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -168,41 +153,17 @@ export default function AuditLogPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">全部操作</SelectItem>
-                  {ACTION_OPTIONS.map((a) => (
-                    <SelectItem key={a} value={a}>{a}</SelectItem>
-                  ))}
+                  <SelectItem value="admit">入院登记</SelectItem>
+                  <SelectItem value="execute">医嘱执行</SelectItem>
+                  <SelectItem value="dispense">药品出库</SelectItem>
+                  <SelectItem value="charge">门诊收费</SelectItem>
+                  <SelectItem value="login">用户登录</SelectItem>
+                  <SelectItem value="update">修改</SelectItem>
+                  <SelectItem value="create">创建</SelectItem>
+                  <SelectItem value="delete">删除</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-             <div className="w-32">
-               <label className="text-sm text-slate-600 mb-1 block">结果</label>
-               <Select value={resultFilter} onValueChange={setResultFilter}>
-                 <SelectTrigger>
-                   <SelectValue placeholder="全部结果" />
-                 </SelectTrigger>
-                 <SelectContent>
-                   <SelectItem value="">全部结果</SelectItem>
-                   <SelectItem value="success">成功</SelectItem>
-                   <SelectItem value="failed">失败</SelectItem>
-                 </SelectContent>
-               </Select>
-             </div>
-             <div className="w-44">
-               <label className="text-sm text-slate-600 mb-1 block">开始时间</label>
-               <Input
-                 type="date"
-                 value={startTime}
-                 onChange={(e) => setStartTime(e.target.value)}
-               />
-             </div>
-             <div className="w-44">
-               <label className="text-sm text-slate-600 mb-1 block">结束时间</label>
-               <Input
-                 type="date"
-                 value={endTime}
-                 onChange={(e) => setEndTime(e.target.value)}
-               />
-             </div>
              <Button variant="outline" onClick={handleClearFilters}>
                <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
                重置筛选
@@ -233,7 +194,14 @@ export default function AuditLogPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.length === 0 ? (
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center text-slate-400 py-12 text-sm">
+                      <Loader2 className="w-5 h-5 mx-auto animate-spin" />
+                      <div className="mt-2">加载中...</div>
+                    </TableCell>
+                  </TableRow>
+                ) : filtered.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-center text-slate-400 py-12 text-sm">
                       <FileText className="w-10 h-10 mx-auto mb-2 opacity-30" />
@@ -246,25 +214,25 @@ export default function AuditLogPage() {
                       <TableCell className="text-slate-600 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           <Clock className="w-3 h-3 text-slate-400" />
-                          {log.time}
+                          {formatDate(log.createdAt)}
                         </div>
                       </TableCell>
                        <TableCell>
                          <div className="flex items-center gap-1.5">
                            <UserRound className="w-3.5 h-3.5 text-slate-400" />
-                           <span className="text-slate-700 font-medium">{log.operator}</span>
+                           <span className="text-slate-700 font-medium">{log.username || '-'}</span>
                          </div>
                        </TableCell>
                       <TableCell className="text-slate-600">{log.module}</TableCell>
                       <TableCell className="text-slate-600">{log.action}</TableCell>
-                      <TableCell className="text-slate-500 font-mono text-xs">{log.ip}</TableCell>
+                      <TableCell className="text-slate-500 font-mono text-xs">{log.ip || '-'}</TableCell>
                       <TableCell>
-                        <Badge className={log.result === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}>
-                          {log.result === 'success' ? '成功' : '失败'}
+                        <Badge className="bg-green-100 text-green-700">
+                          成功
                         </Badge>
                       </TableCell>
                       <TableCell className="text-slate-600 max-w-[240px] truncate" title={log.detail}>
-                        {log.detail}
+                        {log.detail || '-'}
                       </TableCell>
                     </TableRow>
                   ))
@@ -272,14 +240,41 @@ export default function AuditLogPage() {
               </TableBody>
             </Table>
           </div>
+
+          {total > 0 && (
+            <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+              <div className="text-sm text-slate-500">
+                共 {total} 条，第 {page} / {totalPages} 页
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1 || loading}
+                  onClick={() => void fetchLogs(page - 1)}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  上一页
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= totalPages || loading}
+                  onClick={() => void fetchLogs(page + 1)}
+                >
+                  下一页
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* 重置确认对话框 */}
       <Dialog open={resetOpen} onOpenChange={setResetOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>确认重置</DialogTitle>
+            <DialogTitle>确认清空</DialogTitle>
           </DialogHeader>
           <div className="py-2 text-sm text-slate-600">
             确定要清空所有审计日志吗？此操作不可恢复。

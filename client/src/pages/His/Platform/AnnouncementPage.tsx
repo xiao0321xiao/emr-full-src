@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Bell, Plus, Calendar, UserRound, Edit2, Trash2, Pin, Eye, Send, Undo2 } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Bell, Plus, Calendar, Edit2, Trash2, Eye, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -14,13 +14,6 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from '@client/src/components/ui/select';
-import {
   Table,
   TableHeader,
   TableBody,
@@ -30,48 +23,17 @@ import {
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
 import { toast } from 'sonner';
-
-interface Announcement {
-  id: string;
-  title: string;
-  type: 'notice' | 'urgent' | 'system';
-  content: string;
-  publisher: string;
-  publishTime: string;
-  status: 'published' | 'draft';
-  pinned: boolean;
-  viewCount: number;
-}
-
-const STORAGE_KEY = 'his_announcements';
-
-const typeMap: Record<string, { label: string; className: string }> = {
-  system: { label: '系统通知', className: 'bg-blue-100 text-blue-700' },
-  urgent: { label: '紧急', className: 'bg-red-100 text-red-700' },
-  notice: { label: '公告', className: 'bg-amber-100 text-amber-700' },
-};
-
-function formatNow(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function loadAnnouncements(): Announcement[] {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as Announcement[];
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {
-    // ignore
-  }
-  return [];
-}
+import {
+  listAnnouncements,
+  createAnnouncement,
+  updateAnnouncement,
+  deleteAnnouncement,
+} from '@client/src/api/his';
+import type { Announcement } from '@shared/api.interface';
 
 export default function AnnouncementPage() {
   const [list, setList] = useState<Announcement[]>([]);
+  const [loading, setLoading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -80,100 +42,77 @@ export default function AnnouncementPage() {
   const [viewItem, setViewItem] = useState<Announcement | null>(null);
 
   const [title, setTitle] = useState('');
-  const [type, setType] = useState<'notice' | 'urgent' | 'system'>('notice');
   const [content, setContent] = useState('');
-  const [publisher, setPublisher] = useState('');
-  const [pinned, setPinned] = useState(false);
-  const [status, setStatus] = useState<'published' | 'draft'>('published');
+  const [isActive, setIsActive] = useState(true);
 
-  useEffect(() => {
-    setList(loadAnnouncements());
+  const fetchList = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await listAnnouncements({ page: 1, pageSize: 100 });
+      setList(res.items);
+    } catch (err) {
+      toast.error('加载公告列表失败');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const saveList = (items: Announcement[]) => {
-    setList(items);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      // ignore
-    }
-  };
+  useEffect(() => {
+    void fetchList();
+  }, [fetchList]);
 
   const openCreate = () => {
     setEditingId(null);
     setTitle('');
-    setType('notice');
     setContent('');
-    setPublisher('');
-    setPinned(false);
-    setStatus('published');
+    setIsActive(true);
     setDialogOpen(true);
   };
 
   const openView = (item: Announcement) => {
     setViewItem(item);
     setViewOpen(true);
-    // 增加浏览量
-    const updated = list.map((a) =>
-      a.id === item.id ? { ...a, viewCount: a.viewCount + 1 } : a
-    );
-    saveList(updated);
-  };
-
-  const togglePublish = (item: Announcement) => {
-    const newStatus: 'published' | 'draft' = item.status === 'published' ? 'draft' : 'published';
-    const updated = list.map((a) =>
-      a.id === item.id ? { ...a, status: newStatus, publishTime: newStatus === 'published' ? formatNow() : a.publishTime } : a
-    );
-    saveList(updated);
-    toast.success(newStatus === 'published' ? '公告已发布' : '公告已撤回');
   };
 
   const openEdit = (item: Announcement) => {
     setEditingId(item.id);
     setTitle(item.title);
-    setType(item.type);
     setContent(item.content);
-    setPublisher(item.publisher);
-    setPinned(item.pinned);
-    setStatus(item.status);
+    setIsActive(item.isActive);
     setDialogOpen(true);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!title.trim()) {
       toast.error('请输入公告标题');
       return;
     }
-    if (!publisher.trim()) {
-      toast.error('请输入发布人');
+    if (!content.trim()) {
+      toast.error('请输入公告内容');
       return;
     }
 
-    if (editingId) {
-      const updated = list.map((item) =>
-        item.id === editingId
-          ? { ...item, title: title.trim(), type, content, publisher: publisher.trim(), pinned, status }
-          : item
-      );
-      saveList(updated);
-      toast.success('公告已更新');
-    } else {
-      const newItem: Announcement = {
-        id: `ann_${Date.now()}`,
-        title: title.trim(),
-        type,
-        content,
-        publisher: publisher.trim(),
-        publishTime: formatNow(),
-        status,
-        pinned,
-        viewCount: 0,
-      };
-      saveList([newItem, ...list]);
-      toast.success('公告已发布');
+    try {
+      if (editingId) {
+        await updateAnnouncement(editingId, {
+          title: title.trim(),
+          content,
+          isActive,
+        });
+        toast.success('公告已更新');
+      } else {
+        await createAnnouncement({
+          title: title.trim(),
+          content,
+          isActive,
+        });
+        toast.success('公告已发布');
+      }
+      setDialogOpen(false);
+      void fetchList();
+    } catch (err) {
+      toast.error(editingId ? '更新失败' : '发布失败');
     }
-    setDialogOpen(false);
   };
 
   const confirmDelete = (id: string) => {
@@ -181,19 +120,33 @@ export default function AnnouncementPage() {
     setDeleteConfirmOpen(true);
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteTargetId) return;
-    const filtered = list.filter((item) => item.id !== deleteTargetId);
-    saveList(filtered);
-    toast.success('公告已删除');
-    setDeleteConfirmOpen(false);
-    setDeleteTargetId(null);
+    try {
+      await deleteAnnouncement(deleteTargetId);
+      toast.success('公告已删除');
+      setDeleteConfirmOpen(false);
+      setDeleteTargetId(null);
+      void fetchList();
+    } catch (err) {
+      toast.error('删除失败');
+    }
   };
 
-  const sortedList = [...list].sort((a, b) => {
-    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
-    return b.publishTime.localeCompare(a.publishTime);
-  });
+  const sortedList = [...list].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+
+  const formatDate = (iso: string) => {
+    const d = new Date(iso);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const truncate = (text: string, maxLen: number) => {
+    if (text.length <= maxLen) return text;
+    return text.slice(0, maxLen) + '...';
+  };
 
   return (
     <div className="space-y-4">
@@ -221,18 +174,23 @@ export default function AnnouncementPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-60">标题</TableHead>
-                  <TableHead className="w-24">类型</TableHead>
-                  <TableHead className="w-32">发布人</TableHead>
-                  <TableHead className="w-40">发布时间</TableHead>
-                  <TableHead className="w-20">状态</TableHead>
-                  <TableHead className="w-20">浏览量</TableHead>
+                  <TableHead>内容摘要</TableHead>
+                  <TableHead className="w-32">状态</TableHead>
+                  <TableHead className="w-44">创建时间</TableHead>
                   <TableHead className="w-48 text-right">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sortedList.length === 0 ? (
+                {loading ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center text-slate-400 py-12 text-sm">
+                    <TableCell colSpan={5} className="text-center text-slate-400 py-12 text-sm">
+                      <Loader2 className="w-5 h-5 mx-auto animate-spin" />
+                      <div className="mt-2">加载中...</div>
+                    </TableCell>
+                  </TableRow>
+                ) : sortedList.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center text-slate-400 py-12 text-sm">
                       暂无公告，点击右上角"发布公告"创建第一条
                     </TableCell>
                   </TableRow>
@@ -240,34 +198,22 @@ export default function AnnouncementPage() {
                   sortedList.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell className="font-medium text-slate-700">
-                        <div className="flex items-center gap-2">
-                          {item.pinned && <Pin className="w-3.5 h-3.5 text-red-500" />}
-                          <span>{item.title}</span>
-                        </div>
+                        {item.title}
+                      </TableCell>
+                      <TableCell className="text-slate-600">
+                        {truncate(item.content, 60)}
                       </TableCell>
                       <TableCell>
-                        <Badge className={typeMap[item.type].className}>
-                          {typeMap[item.type].label}
+                        <Badge className={item.isActive ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}>
+                          {item.isActive ? '已发布' : '草稿'}
                         </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1.5 text-slate-600">
-                          <UserRound className="w-3.5 h-3.5 text-slate-400" />
-                          {item.publisher}
-                        </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5 text-slate-600">
                           <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                          {item.publishTime}
+                          {formatDate(item.createdAt)}
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <Badge className={item.status === 'published' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}>
-                          {item.status === 'published' ? '已发布' : '草稿'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-slate-500">{item.viewCount}</TableCell>
                       <TableCell className="text-right">
                         <Button variant="ghost" size="sm" onClick={() => openView(item)}>
                           <Eye className="w-3.5 h-3.5 mr-1" />
@@ -276,18 +222,6 @@ export default function AnnouncementPage() {
                         <Button variant="ghost" size="sm" onClick={() => openEdit(item)}>
                           <Edit2 className="w-3.5 h-3.5 mr-1" />
                           编辑
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className={item.status === 'published' ? 'text-amber-600 hover:text-amber-700 hover:bg-amber-50' : 'text-green-600 hover:text-green-700 hover:bg-green-50'}
-                          onClick={() => togglePublish(item)}
-                        >
-                          {item.status === 'published' ? (
-                            <><Undo2 className="w-3.5 h-3.5 mr-1" />撤回</>
-                          ) : (
-                            <><Send className="w-3.5 h-3.5 mr-1" />发布</>
-                          )}
                         </Button>
                         <Button
                           variant="ghost"
@@ -308,7 +242,6 @@ export default function AnnouncementPage() {
         </CardContent>
       </Card>
 
-      {/* 新建/编辑公告对话框 */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -324,32 +257,8 @@ export default function AnnouncementPage() {
                 placeholder="请输入公告标题"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="ann-type">公告类型</Label>
-                <Select value={type} onValueChange={(v) => setType(v as 'notice' | 'urgent' | 'system')}>
-                  <SelectTrigger id="ann-type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="notice">公告</SelectItem>
-                    <SelectItem value="urgent">紧急</SelectItem>
-                    <SelectItem value="system">系统通知</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="ann-publisher">发布人 <span className="text-red-500">*</span></Label>
-                <Input
-                  id="ann-publisher"
-                  value={publisher}
-                  onChange={(e) => setPublisher(e.target.value)}
-                  placeholder="如：信息科"
-                />
-              </div>
-            </div>
             <div className="space-y-2">
-              <Label htmlFor="ann-content">公告内容</Label>
+              <Label htmlFor="ann-content">公告内容 <span className="text-red-500">*</span></Label>
               <Textarea
                 id="ann-content"
                 value={content}
@@ -358,19 +267,15 @@ export default function AnnouncementPage() {
                 rows={5}
               />
             </div>
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-2">
-                <Checkbox id="ann-pinned" checked={pinned} onCheckedChange={(v) => setPinned(!!v)} />
-                <label htmlFor="ann-pinned" className="text-sm text-slate-700 cursor-pointer">置顶公告</label>
-              </div>
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="ann-draft"
-                  checked={status === 'draft'}
-                  onCheckedChange={(v) => setStatus(v ? 'draft' : 'published')}
-                />
-                <label htmlFor="ann-draft" className="text-sm text-slate-700 cursor-pointer">存为草稿</label>
-              </div>
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="ann-active"
+                checked={isActive}
+                onCheckedChange={(v) => setIsActive(!!v)}
+              />
+              <label htmlFor="ann-active" className="text-sm text-slate-700 cursor-pointer">
+                立即发布（取消勾选则存为草稿）
+              </label>
             </div>
           </div>
           <DialogFooter>
@@ -384,7 +289,6 @@ export default function AnnouncementPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 查看公告对话框 */}
       <Dialog open={viewOpen} onOpenChange={setViewOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
@@ -393,15 +297,11 @@ export default function AnnouncementPage() {
           <div className="space-y-4 py-2">
             <div className="flex items-center gap-4 text-sm text-slate-500">
               <div className="flex items-center gap-1.5">
-                <UserRound className="w-3.5 h-3.5" />
-                {viewItem?.publisher}
-              </div>
-              <div className="flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5" />
-                {viewItem?.publishTime}
+                {viewItem ? formatDate(viewItem.createdAt) : ''}
               </div>
-              <Badge className={viewItem?.status === 'published' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}>
-                {viewItem?.status === 'published' ? '已发布' : '草稿'}
+              <Badge className={viewItem?.isActive ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}>
+                {viewItem?.isActive ? '已发布' : '草稿'}
               </Badge>
             </div>
             <div className="border-t border-slate-100 pt-4">
@@ -418,7 +318,6 @@ export default function AnnouncementPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 删除确认对话框 */}
       <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
