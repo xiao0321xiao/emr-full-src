@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { ChevronDown, Check, Building2 } from 'lucide-react';
+import { ChevronDown, Check, Building2, Plus } from 'lucide-react';
 import {
   Popover,
   PopoverContent,
@@ -51,6 +51,10 @@ export interface SearchableDeptSelectProps {
   showAllOption?: boolean;
   /** "全部科室"选项的显示文字 */
   allOptionLabel?: string;
+  /** 允许自定义新建科室 */
+  allowCreate?: boolean;
+  /** 新建科室回调，不传则内部创建并调用 onChange */
+  onCreate?: (keyword: string) => void;
 }
 
 /**
@@ -72,11 +76,15 @@ export function SearchableDeptSelect({
   source = 'clinical',
   showAllOption = false,
   allOptionLabel = '全部科室',
+  allowCreate = false,
+  onCreate,
 }: SearchableDeptSelectProps) {
   // 科室列表数据
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
+  const [customDepts, setCustomDepts] = useState<HisDepartment[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
+  const [searchValue, setSearchValue] = useState('');
 
   /**
    * 加载科室列表
@@ -93,15 +101,20 @@ export function SearchableDeptSelect({
         setLoading(true);
         const deptType = source === 'all' ? undefined : 'clinical';
          const list = await api.his.listDepartments(deptType);
-         setDepartments(mergeWithExtraDepts(list));
-      } catch (e: unknown) {
-        logger.error('加载科室列表失败', e);
-      } finally {
-        setLoading(false);
-      }
-    };
+          setDepartments(mergeWithExtraDepts(list));
+        } catch (e: unknown) {
+          logger.error('加载科室列表失败', e);
+        } finally {
+          setLoading(false);
+        }
+      };
     void load();
   }, [source]);
+
+  const allDepartments = useMemo(
+    () => [...departments, ...customDepts],
+    [departments, customDepts]
+  );
 
   /**
    * 按科室类型分组
@@ -109,29 +122,27 @@ export function SearchableDeptSelect({
    */
   const groupedDepts = useMemo(() => {
     const groups: Record<string, HisDepartment[]> = {};
-    for (const dept of departments) {
-      const typeKey = dept.deptType || 'clinical';
-      if (!groups[typeKey]) {
-        groups[typeKey] = [];
-      }
-      groups[typeKey].push(dept);
+    for (const dept of allDepartments) {
+      const key = dept.deptType || 'other';
+      if (!groups[key]) groups[key] = [];
+      groups[key].push(dept);
     }
     return groups;
-  }, [departments]);
+  }, [allDepartments]);
 
   /** 当前选中的科室名称 */
   const selectedName = useMemo(() => {
     if (!value) return '';
-    const found = departments.find((d) => d.id === value);
+    const found = allDepartments.find((d) => d.id === value);
     return found?.name || '';
-  }, [value, departments]);
+  }, [value, allDepartments]);
 
   /**
    * 处理科室选择
    * 选中后关闭弹窗并触发 onChange 回调
    */
   const handleSelect = (deptId: string) => {
-    const dept = departments.find((d) => d.id === deptId);
+    const dept = allDepartments.find((d) => d.id === deptId);
     onChange(deptId, dept?.name || '');
     setOpen(false);
   };
@@ -142,15 +153,34 @@ export function SearchableDeptSelect({
    * 匹配科室名称、科室编码、拼音首字母（简单匹配）
    */
   const searchFilter = (value: string, search: string): number => {
+    if (value.startsWith('create:')) return 1;
     if (!search) return 1;
-    const dept = departments.find((d) => d.id === value);
+    const dept = allDepartments.find((d) => d.id === value);
     if (!dept) return 0;
     const keyword = search.toLowerCase();
-    // 匹配科室名称
     if (dept.name.toLowerCase().includes(keyword)) return 1;
-    // 匹配科室编码
     if (dept.code?.toLowerCase().includes(keyword)) return 1;
     return 0;
+  };
+
+  const handleCreateDept = () => {
+    const kw = searchValue.trim();
+    if (!kw) return;
+    if (onCreate) {
+      onCreate(kw);
+      setOpen(false);
+    } else {
+      const newDept: HisDepartment = {
+        id: `custom_dept_${Date.now()}`,
+        name: kw,
+        code: 'CUSTOM',
+        deptType: 'clinical',
+        description: kw,
+      };
+      setCustomDepts((prev) => [...prev, newDept]);
+      onChange(newDept.id, newDept.name);
+      setOpen(false);
+    }
   };
 
   return (
@@ -190,6 +220,8 @@ export function SearchableDeptSelect({
           <CommandInput
             placeholder="搜索科室名称或编码..."
             className="h-9"
+            value={searchValue}
+            onValueChange={setSearchValue}
           />
           <CommandList className="max-h-64">
             {loading ? (
@@ -198,7 +230,22 @@ export function SearchableDeptSelect({
               </div>
             ) : (
               <>
-                <CommandEmpty>未找到匹配的科室</CommandEmpty>
+                {allowCreate && searchValue.trim() && (
+                  <CommandItem
+                    value={`create:${searchValue}`}
+                    onSelect={handleCreateDept}
+                    className="text-blue-600"
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    新建科室：{searchValue.trim()}
+                  </CommandItem>
+                )}
+                {!allowCreate && <CommandEmpty>未找到匹配的科室</CommandEmpty>}
+                {allowCreate && !searchValue.trim() && departments.length === 0 && customDepts.length === 0 && (
+                  <div className="py-6 text-center text-sm text-slate-400">
+                    未找到匹配的科室
+                  </div>
+                )}
 
                 {/* "全部科室"选项，用于筛选场景 */}
                 {showAllOption && (

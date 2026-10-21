@@ -1,3 +1,4 @@
+import { useState, useMemo } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { BED_LIST, type BedItem } from '@client/src/data/beds';
 
@@ -8,6 +9,9 @@ interface BedSelectProps {
   placeholder?: string;
   width?: string;
   disabled?: boolean;
+  allowCreate?: boolean;
+  onCreate?: (keyword: string) => void;
+  items?: BedItem[];
 }
 
 export function BedSelect({
@@ -17,10 +21,38 @@ export function BedSelect({
   placeholder = '请选择床位',
   width,
   disabled,
+  allowCreate = false,
+  onCreate,
+  items: itemsProp,
 }: BedSelectProps) {
+  const baseItems = itemsProp ?? BED_LIST;
+  const [customItems, setCustomItems] = useState<BedItem[]>([]);
+  const allItems = useMemo(
+    () => [...baseItems, ...customItems],
+    [baseItems, customItems]
+  );
   const items = department
-    ? BED_LIST.filter((bed) => bed.department === department)
-    : BED_LIST;
+    ? allItems.filter((bed) => bed.department === department)
+    : allItems;
+
+  const handleCreate = (keyword: string) => {
+    if (onCreate) {
+      onCreate(keyword);
+    } else {
+      const newBed: BedItem = {
+        id: `custom_bed_${Date.now()}`,
+        bedNo: keyword,
+        department: department || '自定义',
+        ward: '自定义',
+        roomNo: '',
+        bedType: 'general',
+        status: 'empty',
+        price: 0,
+      };
+      setCustomItems((prev) => [...prev, newBed]);
+      onChange(newBed);
+    }
+  };
 
   const statusMap: Record<string, { label: string; color: string }> = {
     empty: { label: '空床', color: 'text-green-600 bg-green-50' },
@@ -38,9 +70,12 @@ export function BedSelect({
       labelKey="bedNo"
       valueKey="id"
       placeholder={placeholder}
+      allowCreate={allowCreate}
+      onCreate={handleCreate}
       width={width}
       disabled={disabled}
       emptyText="无匹配床位"
+      createText={(kw) => `新建床位：${kw}`}
       renderItem={(item) => {
         const status = statusMap[item.status] || statusMap.empty;
         return (

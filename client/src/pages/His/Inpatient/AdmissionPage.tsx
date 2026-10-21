@@ -18,8 +18,10 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import { DoctorSelect } from '@client/src/components/selectors';
+import { DoctorSelect, PatientSelect, BedSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
+import type { BedItem } from '@client/src/data/beds';
+import type { Patient } from '@client/src/data/patients';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
@@ -78,8 +80,10 @@ export default function AdmissionPage() {
 
   const [selectedDeptId, setSelectedDeptId] = useState(deptIdParam || '');
   const [selectedBedId, setSelectedBedId] = useState(bedIdParam || '');
+  const [selectedBed, setSelectedBed] = useState<BedItem | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<ClinicRecord | null>(null);
   const [outpatientDeptId, setOutpatientDeptId] = useState('');
+  const [patientSearchValue, setPatientSearchValue] = useState('');
 
   const [diagnosis, setDiagnosis] = useState('');
   const [admissionReason, setAdmissionReason] = useState('');
@@ -159,6 +163,7 @@ export default function AdmissionPage() {
           setSelectedBedId('');
         } else if (!bedList.find((b) => b.id === bedIdParam)) {
           setSelectedBedId('');
+          setSelectedBed(null);
         }
       } catch (e: unknown) {
         logger.error('加载床位列表失败', e);
@@ -197,8 +202,121 @@ export default function AdmissionPage() {
       setDiagnosis(record.diagnoses.map((d) => d.displayName).join('、'));
     }
     setAdmissionReason(record.chiefComplaint || '');
-    // 手动选择患者时，清空住院证关联
+    if (record.department) {
+      const matchedDept = departments.find(
+        (d) => d.name === record.department || d.name.includes(record.department) || record.department.includes(d.name)
+      );
+      if (matchedDept) {
+        setSelectedDeptId(matchedDept.id);
+      }
+    }
     setActiveCertId(null);
+  };
+
+  const bedItems = useMemo<BedItem[]>(() => {
+    return beds.map((b) => ({
+      id: b.id,
+      bedNo: b.bedNo,
+      department: b.deptName || '',
+      ward: b.ward || '',
+      roomNo: b.roomNo || '',
+      bedType: b.bedType,
+      status: b.status,
+      price: 0,
+    }));
+  }, [beds]);
+
+  const allPatients = useMemo<Patient[]>(() => {
+    const fromRecords = clinicRecords.map((r) => ({
+      id: r.id,
+      name: r.patientName,
+      gender: r.gender || '男',
+      age: r.age ? Number(r.age) : 0,
+      department: r.department || '',
+      bedNo: '',
+      hospitalNo: r.recordNo,
+      diagnosis: r.diagnoses?.map((d) => d.displayName).join('、') || '',
+    }));
+    return fromRecords;
+  }, [clinicRecords]);
+
+  const handlePatientSelectChange = (patient: Patient) => {
+    const record = clinicRecords.find((r) => r.id === patient.id);
+    if (record) {
+      handleSelectPatient(record);
+      return;
+    }
+    const pseudoRecord: ClinicRecord = {
+      id: `patient_${patient.id}`,
+      recordNo: patient.id.startsWith('custom_') ? '自定义' : patient.id,
+      patientName: patient.name,
+      gender: '男',
+      age: '',
+      phone: '',
+      department: patient.department || '',
+      departments: patient.department ? [patient.department] : [],
+      visitDate: new Date().toISOString(),
+      chiefComplaint: '',
+      presentIllness: '',
+      pastHistory: '',
+      personalHistory: '',
+      familyHistory: '',
+      physicalExam: {
+        consciousness: [],
+        orientation: [],
+        perception: [],
+        thinking: [],
+        emotion: [],
+        cognition: [],
+        behavior: [],
+        general: '',
+        notes: '',
+      },
+      auxiliaryExam: '',
+      diagnoses: [],
+      treatmentPlan: [],
+      nonDrugTreatment: '',
+      healthEducation: '',
+      prescriptions: [],
+      doctorName: '',
+      userId: '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    setSelectedRecord(pseudoRecord);
+    if (patient.department) {
+      const matchedDept = departments.find(
+        (d) => d.name === patient.department || d.name.includes(patient.department) || patient.department.includes(d.name)
+      );
+      if (matchedDept) {
+        setSelectedDeptId(matchedDept.id);
+        if (patient.bedNo) {
+          const matchedBed = beds.find(
+            (b) => b.bedNo === patient.bedNo || b.bedNo.includes(patient.bedNo) || patient.bedNo.includes(b.bedNo)
+          );
+          if (matchedBed) {
+            setSelectedBedId(matchedBed.id);
+            setSelectedBed({
+              id: matchedBed.id,
+              bedNo: matchedBed.bedNo,
+              department: matchedBed.deptName || '',
+              ward: matchedBed.ward || '',
+              roomNo: matchedBed.roomNo || '',
+              bedType: matchedBed.bedType,
+              status: matchedBed.status,
+              price: 0,
+            });
+          }
+        }
+      }
+    }
+    setPatientSearchValue(patient.id);
+    setActiveCertId(null);
+  };
+
+  const handleBedChange = (bed: BedItem) => {
+    setSelectedBed(bed);
+    setSelectedBedId(bed.id);
   };
 
   /**
@@ -496,6 +614,16 @@ export default function AdmissionPage() {
           </h2>
 
           <div className="mb-4">
+            <label className="block text-sm text-slate-600 mb-1">搜索患者</label>
+            <PatientSelect
+              value={patientSearchValue}
+              onChange={handlePatientSelectChange}
+              items={allPatients}
+              placeholder="搜索患者姓名/病历号"
+            />
+          </div>
+
+          <div className="mb-4">
             <label className="block text-sm text-slate-600 mb-1">门诊科室</label>
             {/* 使用可搜索科室下拉组件替代原生 select */}
             <SearchableDeptSelect
@@ -503,6 +631,7 @@ export default function AdmissionPage() {
               onChange={(deptId) => setOutpatientDeptId(deptId)}
               placeholder="请选择科室"
               source={outpatientDepts}
+              allowCreate
             />
           </div>
 
@@ -617,25 +746,20 @@ export default function AdmissionPage() {
                   onChange={(deptId) => setSelectedDeptId(deptId)}
                   placeholder="请选择科室"
                   source={departments}
+                  allowCreate
                 />
               </div>
               <div>
                 <label className="block text-sm text-slate-600 mb-1">床位</label>
-                <select
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
+                <BedSelect
                   value={selectedBedId}
-                  onChange={(e) => setSelectedBedId(e.target.value)}
+                  onChange={handleBedChange}
+                  department={departments.find((d) => d.id === selectedDeptId)?.name}
+                  items={bedItems}
+                  placeholder="请选择床位"
+                  allowCreate
                   disabled={!selectedDeptId}
-                >
-                  <option value="">请选择床位</option>
-                  {beds.map((bed) => (
-                    <option key={bed.id} value={bed.id}>
-                      {bed.bedNo}
-                      {bed.roomNo ? `（${bed.roomNo}室）` : ''}
-                      {bed.bedType === 'vip' ? ' VIP' : bed.bedType === 'icu' ? ' ICU' : ''}
-                    </option>
-                  ))}
-                </select>
+                />
                </div>
                <div>
                  <label className="block text-sm text-slate-600 mb-1">入院途径</label>

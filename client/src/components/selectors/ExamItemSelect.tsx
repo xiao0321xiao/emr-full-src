@@ -1,3 +1,4 @@
+import { useState, useMemo } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { EXAM_ITEMS, type ExamItem } from '@client/src/data/exam-items';
 
@@ -8,6 +9,8 @@ interface ExamItemSelectProps {
   placeholder?: string;
   width?: string;
   disabled?: boolean;
+  allowCreate?: boolean;
+  onCreate?: (keyword: string) => void;
 }
 
 export function ExamItemSelect({
@@ -17,12 +20,37 @@ export function ExamItemSelect({
   placeholder = '请选择检查/检验项目',
   width,
   disabled,
+  allowCreate = false,
+  onCreate,
 }: ExamItemSelectProps) {
-  const items = typeFilter
+  const baseItems = typeFilter
     ? EXAM_ITEMS.filter((item) => item.type === typeFilter)
     : EXAM_ITEMS;
+  const [customItems, setCustomItems] = useState<ExamItem[]>([]);
+  const items = useMemo(
+    () => [...baseItems, ...customItems],
+    [baseItems, customItems]
+  );
 
-  // Group by category for display in renderItem
+  const handleCreate = (keyword: string) => {
+    if (onCreate) {
+      onCreate(keyword);
+    } else {
+      const newItem: ExamItem = {
+        id: `custom_exam_${Date.now()}`,
+        name: keyword,
+        code: 'CUSTOM',
+        category: '自定义',
+        type: typeFilter || 'lab',
+        price: 0,
+        unit: '项',
+      };
+      setCustomItems((prev) => [...prev, newItem]);
+      const currentItems = items.filter((it) => value.includes(it.id));
+      onChange([...currentItems, newItem]);
+    }
+  };
+
   return (
     <SearchableSelect<ExamItem>
       items={items}
@@ -33,9 +61,12 @@ export function ExamItemSelect({
       valueKey="id"
       multiple
       placeholder={placeholder}
+      allowCreate={allowCreate}
+      onCreate={handleCreate}
       width={width}
       disabled={disabled}
       emptyText="无匹配项目"
+      createText={(kw) => `新建项目：${kw}`}
       renderItem={(item, selected) => (
         <div className="flex items-center justify-between gap-2">
           <div className="flex-1 min-w-0">

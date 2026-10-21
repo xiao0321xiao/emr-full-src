@@ -1,3 +1,4 @@
+import { useState, useMemo } from 'react';
 import { Pill } from 'lucide-react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { DRUG_LIST, type DrugItem } from '@client/src/data/drug-database';
@@ -8,6 +9,8 @@ interface DrugSelectProps {
   placeholder?: string;
   width?: string;
   disabled?: boolean;
+  allowCreate?: boolean;
+  onCreate?: (keyword: string) => void;
 }
 
 export function DrugSelect({
@@ -16,19 +19,51 @@ export function DrugSelect({
   placeholder = '请选择药品',
   width,
   disabled,
+  allowCreate = false,
+  onCreate,
 }: DrugSelectProps) {
+  const [customItems, setCustomItems] = useState<DrugItem[]>([]);
+  const items = useMemo(
+    () => [...DRUG_LIST, ...customItems],
+    [customItems]
+  );
+
+  const handleCreate = (keyword: string) => {
+    if (onCreate) {
+      onCreate(keyword);
+    } else {
+      const newDrug: DrugItem = {
+        id: `custom_drug_${Date.now()}`,
+        genericName: keyword,
+        brandName: '',
+        spec: '自定义',
+        manufacturer: '自定义',
+        price: 0,
+        unit: '盒',
+        defaultUsage: '口服',
+        defaultFrequency: '每日3次(TID)',
+        defaultDosage: '遵医嘱',
+      };
+      setCustomItems((prev) => [...prev, newDrug]);
+      onChange(newDrug);
+    }
+  };
+
   return (
     <SearchableSelect<DrugItem>
-      items={DRUG_LIST}
+      items={items}
       value={value}
       onChange={(v) => onChange(v as DrugItem)}
       searchKeys={['genericName', 'brandName', 'manufacturer']}
       labelKey="genericName"
       valueKey="id"
       placeholder={placeholder}
+      allowCreate={allowCreate}
+      onCreate={handleCreate}
       width={width}
       disabled={disabled}
       emptyText="无匹配药品"
+      createText={(kw) => `新建药品：${kw}`}
       renderItem={(item) => (
         <div className="flex items-start gap-2">
           <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
