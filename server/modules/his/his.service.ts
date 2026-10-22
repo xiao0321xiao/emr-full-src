@@ -641,7 +641,7 @@ export class HisService implements OnModuleInit {
     return {
       id: row.id,
       username: row.username,
-      employeeNo: row.employeeNo ?? '',
+      employeeNo: row.empNo ?? '',
       realName: row.realName ?? '',
       gender: row.gender ?? '',
       age: row.age ?? '',
@@ -1359,7 +1359,7 @@ export class HisService implements OnModuleInit {
     const [user] = await this.db
       .select()
       .from(appUsers)
-      .where(or(eq(appUsers.username, username), eq((appUsers as any).employeeNo, username)))
+      .where(or(eq(appUsers.username, username), eq(appUsers.empNo, username)))
       .limit(1);
 
     if (!user || !verifyPassword(password, user.passwordHash)) {
@@ -1428,7 +1428,7 @@ export class HisService implements OnModuleInit {
     const [user] = await this.db
       .select()
       .from(appUsers)
-      .where(or(eq(appUsers.username, username), eq((appUsers as any).employeeNo, username)))
+      .where(or(eq(appUsers.username, username), eq(appUsers.empNo, username)))
       .limit(1);
     if (!user) {
       throw new UnauthorizedException('用户不存在');
@@ -1489,7 +1489,7 @@ export class HisService implements OnModuleInit {
       .values({
         username: dto.username,
         passwordHash,
-        employeeNo: (dto as any).employeeNo,
+        empNo: (dto as any).employeeNo,
         realName: dto.realName,
         gender: dto.gender,
         age: dto.age,
@@ -1542,7 +1542,7 @@ export class HisService implements OnModuleInit {
     if (!existing) throw new NotFoundException('用户不存在');
 
     const patch: any = {};
-    if (dto.employeeNo !== undefined) patch.employeeNo = dto.employeeNo;
+    if (dto.employeeNo !== undefined) patch.empNo = dto.employeeNo;
     if (dto.realName !== undefined) patch.realName = dto.realName;
     if (dto.gender !== undefined) patch.gender = dto.gender;
     if (dto.age !== undefined) patch.age = dto.age;
