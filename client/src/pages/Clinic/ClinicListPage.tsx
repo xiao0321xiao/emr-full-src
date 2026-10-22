@@ -49,6 +49,14 @@ const ClinicListPage = () => {
   const [batchDeleting, setBatchDeleting] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [syncingSelected, setSyncingSelected] = useState(false);
+  const [uploadedToAdminIds, setUploadedToAdminIds] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem(SYNCED_IDS_KEY);
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch {
+      return new Set();
+    }
+  });
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadForm, setUploadForm] = useState({
@@ -507,8 +515,15 @@ const ClinicListPage = () => {
         const allSynced = new Set([...syncedIds, ...newlySynced]);
         localStorage.setItem(SYNCED_IDS_KEY, JSON.stringify([...allSynced]));
       }
+      if (newlySynced.length > 0) {
+        setUploadedToAdminIds((prev) => {
+          const next = new Set(prev);
+          for (const id of newlySynced) next.add(id);
+          return next;
+        });
+      }
       if (failCount === 0) {
-        toast.success(`一键同步成功，共上传 ${successCount} 条病历`);
+        toast.success(`已上传到后台，共 ${successCount} 条病历`);
       } else {
         toast.warning(`同步完成：成功 ${successCount} 条，失败 ${failCount} 条`);
       }
@@ -712,10 +727,15 @@ const ClinicListPage = () => {
       if (newlySynced.length > 0) {
         const allSynced = new Set([...syncedIds, ...newlySynced]);
         localStorage.setItem(SYNCED_IDS_KEY, JSON.stringify([...allSynced]));
+        setUploadedToAdminIds((prev) => {
+          const next = new Set(prev);
+          for (const id of newlySynced) next.add(id);
+          return next;
+        });
       }
 
       if (failCount === 0) {
-        toast.success(`同步成功，共上传 ${successCount} 条病历`);
+        toast.success(`已上传到后台，共 ${successCount} 条病历`);
       } else {
         toast.warning(`同步完成：成功 ${successCount} 条，失败 ${failCount} 条`);
       }
@@ -867,52 +887,52 @@ const ClinicListPage = () => {
           </div>
 
           {/* 批量操作栏 */}
-                <div
-                 className="mb-3 bg-white border border-[#bee3f8] rounded-[2px] px-4 py-3 flex items-center justify-between"
-               >
-                 <label className="flex items-center gap-2 cursor-pointer text-sm text-[#4a5568]">
-                   <input
-                     type="checkbox"
-                     checked={selectedIds.size === records.length && records.length > 0}
-                     onChange={toggleSelectAll}
-                     disabled={records.length === 0}
-                     className="w-4 h-4 accent-[#3182ce] rounded disabled:opacity-50 disabled:cursor-not-allowed"
-                   />
-                   <span>
-                     全选
-                     {selectedIds.size > 0 && (
-                       <span className="text-[#3182ce] ml-1">
-                         （已选 {selectedIds.size} 条）
-                       </span>
-                     )}
-                   </span>
-                 </label>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setUploadOpen(true)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors hover:opacity-90"
-                      style={{ backgroundColor: '#38a169' }}
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      手动上传病历
-                    </button>
+                 <div
+                  className="mb-3 bg-white border border-[#bee3f8] rounded-[2px] px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
+                >
+                  <label className="flex items-center gap-2 cursor-pointer text-sm text-[#4a5568] shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.size === records.length && records.length > 0}
+                      onChange={toggleSelectAll}
+                      disabled={records.length === 0}
+                      className="w-4 h-4 accent-[#3182ce] rounded disabled:opacity-50 disabled:cursor-not-allowed"
+                    />
+                    <span>
+                      全选
+                      {selectedIds.size > 0 && (
+                        <span className="text-[#3182ce] ml-1">
+                          （已选 {selectedIds.size} 条）
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end">
                      <button
                        onClick={handleSyncSelected}
                        disabled={syncingSelected || selectedIds.size === 0}
-                       className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed font-medium"
-                       style={{ backgroundColor: syncingSelected ? '#9ae6b4' : selectedIds.size > 0 ? '#38a169' : '#cbd5e0' }}
+                       className="flex items-center gap-1.5 px-4 py-2 text-sm text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed font-bold"
+                       style={{ backgroundColor: syncingSelected ? '#90cdf4' : selectedIds.size > 0 ? '#3182ce' : '#cbd5e0' }}
                      >
                        {syncingSelected ? (
                          <>
-                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                           同步中...
+                           <Loader2 className="w-4 h-4 animate-spin" />
+                           上传中...
                          </>
                        ) : (
                          <>
-                           <Upload className="w-3.5 h-3.5" />
-                           一键同步选中
+                           <Upload className="w-4 h-4" />
+                           一键上传到管理员后台
                          </>
                        )}
+                     </button>
+                     <button
+                       onClick={() => setUploadOpen(true)}
+                       className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-[2px] transition-colors hover:bg-gray-50"
+                       style={{ backgroundColor: '#fff', color: '#4a5568', border: '1px solid #cbd5e0' }}
+                     >
+                       <Plus className="w-3.5 h-3.5" />
+                       手动录入新病历
                      </button>
                      <button
                       onClick={handleSyncToBackend}
@@ -987,12 +1007,17 @@ const ClinicListPage = () => {
                                本地
                              </span>
                            )}
-                           {(record as MergedRecord & { _isUploaded?: boolean })._isUploaded && (
-                             <span className="ml-1 text-[10px] font-normal text-[#38a169] bg-[#f0fff4] border border-[#9ae6b4] px-1.5 py-0.5 rounded-sm align-middle">
-                               手动上传
-                             </span>
-                           )}
-                        </p>
+                            {(record as MergedRecord & { _isUploaded?: boolean })._isUploaded && (
+                              <span className="ml-1 text-[10px] font-normal text-[#38a169] bg-[#f0fff4] border border-[#9ae6b4] px-1.5 py-0.5 rounded-sm align-middle">
+                                手动上传
+                              </span>
+                            )}
+                            {uploadedToAdminIds.has(record.id) && (
+                              <span className="ml-1 text-[10px] font-normal text-[#38a169] bg-[#f0fff4] border border-[#9ae6b4] px-1.5 py-0.5 rounded-sm align-middle">
+                                已上传
+                              </span>
+                            )}
+                         </p>
                         <p className="text-xs text-[#718096] mt-0.5">
                           {record.visitDate} · {getDepartmentDisplay(record.department, record.departments)}
                         </p>
@@ -1131,7 +1156,7 @@ const ClinicListPage = () => {
              }}
              onClick={(e) => e.stopPropagation()}
            >
-             <h3 className="text-lg font-bold text-gray-800 mb-3">手动上传病历</h3>
+              <h3 className="text-lg font-bold text-gray-800 mb-3">手动录入新病历</h3>
              <p className="text-xs text-[#718096] mb-4">
                上传的病历将同步至医生工作站和管理员后台，供您的主治医生查阅。
              </p>

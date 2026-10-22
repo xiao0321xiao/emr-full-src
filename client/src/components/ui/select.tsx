@@ -7,6 +7,20 @@ import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 const EMPTY_SENTINEL = "__dont__use__this__empty__value__"
 
+const SearchableSelectContext = React.createContext<{
+  search: string;
+  setSearch: (s: string) => void;
+  visibleCount: number;
+  registerItem: (id: string, visible: boolean) => void;
+  unregisterItem: (id: string) => void;
+}>({
+  search: "",
+  setSearch: () => {},
+  visibleCount: 0,
+  registerItem: () => {},
+  unregisterItem: () => {},
+});
+
 function Select({
   value,
   defaultValue,
@@ -80,6 +94,49 @@ function SelectContent({
   align = "center",
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
+  const [search, setSearch] = React.useState("");
+  const [visibleCount, setVisibleCount] = React.useState(0);
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const itemsRef = React.useRef<Map<string, boolean>>(new Map());
+
+  const recalculateVisibleCount = React.useCallback(() => {
+    let count = 0;
+    itemsRef.current.forEach((visible) => {
+      if (visible) count += 1;
+    });
+    setVisibleCount(count);
+  }, []);
+
+  const registerItem = React.useCallback(
+    (id: string, visible: boolean) => {
+      itemsRef.current.set(id, visible);
+      recalculateVisibleCount();
+    },
+    [recalculateVisibleCount]
+  );
+
+  const unregisterItem = React.useCallback(
+    (id: string) => {
+      itemsRef.current.delete(id);
+      recalculateVisibleCount();
+    },
+    [recalculateVisibleCount]
+  );
+
+  const contextValue = React.useMemo(
+    () => ({ search, setSearch, visibleCount, registerItem, unregisterItem }),
+    [search, visibleCount, registerItem, unregisterItem]
+  );
+
+  const handleCloseAutoFocus = () => {
+    setSearch("");
+  };
+
+  // Focus search input each time the dropdown opens (content mounts)
+  React.useLayoutEffect(() => {
+    searchInputRef.current?.focus();
+  }, []);
+
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
@@ -92,8 +149,24 @@ function SelectContent({
         )}
         position={position}
         align={align}
+        onCloseAutoFocus={handleCloseAutoFocus}
         {...props}
       >
+        <div className="sticky top-0 z-10 bg-popover border-b border-border">
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="搜索..."
+            className="w-full px-3 py-2 text-sm bg-popover outline-none placeholder:text-muted-foreground"
+            onMouseDown={(e) => {
+              // Prevent Radix from closing the select when clicking the input
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          />
+        </div>
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
           className={cn(
@@ -102,7 +175,14 @@ function SelectContent({
               "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1"
           )}
         >
-          {children}
+          <SearchableSelectContext.Provider value={contextValue}>
+            {children}
+            {search && visibleCount === 0 && (
+              <div className="px-2 py-6 text-center text-sm text-muted-foreground">
+                无匹配项
+              </div>
+            )}
+          </SearchableSelectContext.Provider>
         </SelectPrimitive.Viewport>
         <SelectScrollDownButton />
       </SelectPrimitive.Content>
@@ -142,6 +222,25 @@ function SelectItem({
   value,
   ...props
 }: SelectItemProps) {
+  const { search, registerItem, unregisterItem } = React.useContext(
+    SearchableSelectContext
+  );
+  const itemId = React.useId();
+
+  const searchLower = search.toLowerCase();
+  const valueLower = value.toLowerCase();
+  const matches =
+    searchLower === "" || valueLower.includes(searchLower);
+
+  React.useEffect(() => {
+    registerItem(itemId, matches);
+    return () => unregisterItem(itemId);
+  }, [itemId, matches, registerItem, unregisterItem]);
+
+  if (!matches) {
+    return null;
+  }
+
   return (
     <SelectPrimitive.Item
       data-slot="select-item"

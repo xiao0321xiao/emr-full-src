@@ -1,0 +1,1 @@
+{"cases":[{"id":1,"priority":"p0","description":"打开 EMR 医嘱执行页(/hospital/emr/orders/execution)，点击病区筛选下拉，预期顶部出现搜索输入框"},{"id":2,"priority":"p0","description":"在病区筛选下拉搜索框输入'内科'，预期列表只显示含'内科'的病区选项"},{"id":3,"priority":"p0","description":"打开我的病历页(/clinic/my-records)，预期列表上方有'一键上传到管理员后台'按钮且有复选框"},{"id":4,"priority":"p1","description":"在我的病历页勾选一条记录后点击'一键上传到管理员后台'，预期不弹出编辑表单，直接提示上传成功"}]}
