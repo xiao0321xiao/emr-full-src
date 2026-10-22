@@ -762,7 +762,6 @@ const ClinicRecordPage = () => {
             ${qrSvgString}
             <div class="treatment-qr-text">扫码查看完整测评报告</div>
           </div>
-          <div style="clear:both;"></div>
         `;
       }
     }
@@ -1009,7 +1008,7 @@ const ClinicRecordPage = () => {
       margin-left: 4px;
     }
     .signature-img {
-      height: 28px;
+      height: 130px;
       vertical-align: bottom;
       margin-bottom: -2px;
     }
@@ -1041,7 +1040,7 @@ const ClinicRecordPage = () => {
       text-align: right;
     }
     /* 避免孤行 */
-    p, div {
+    p {
       orphans: 2;
       widows: 2;
     }
@@ -1050,7 +1049,8 @@ const ClinicRecordPage = () => {
     }
     /* 心理测评二维码：诊疗意见左下角 */
     .treatment-qr {
-      float: left;
+      display: inline-block;
+      vertical-align: top;
       text-align: center;
       margin-right: 16px;
       margin-top: 8px;
@@ -1650,7 +1650,7 @@ const ClinicRecordPage = () => {
                            src={signatureImg}
                            alt="医师签名"
                            style={{
-                             height: '24px',
+                             height: '130px',
                              verticalAlign: 'bottom',
                              marginBottom: '-2px',
                            }}
