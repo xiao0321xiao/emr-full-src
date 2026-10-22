@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import React from 'react';
 import {
   ImageIcon,
   Search,
@@ -41,6 +42,83 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
+
+// 检查部位列表
+interface BodyPartItem {
+  id: string;
+  name: string;
+}
+
+const BODY_PARTS: BodyPartItem[] = [
+  { id: 'bp-chest', name: '胸部' },
+  { id: 'bp-head', name: '头颅' },
+  { id: 'bp-abdomen', name: '腹部' },
+  { id: 'bp-pelvis', name: '盆腔' },
+  { id: 'bp-spine', name: '脊柱' },
+  { id: 'bp-neck', name: '颈部' },
+  { id: 'bp-shoulder', name: '肩关节' },
+  { id: 'bp-elbow', name: '肘关节' },
+  { id: 'bp-wrist', name: '腕关节' },
+  { id: 'bp-hand', name: '手部' },
+  { id: 'bp-hip', name: '髋关节' },
+  { id: 'bp-knee', name: '膝关节' },
+  { id: 'bp-ankle', name: '踝关节' },
+  { id: 'bp-foot', name: '足部' },
+  { id: 'bp-chest-abdomen', name: '胸腹部' },
+  { id: 'bp-whole-body', name: '全身' },
+];
+
+function BodyPartSelect({
+  value,
+  onChange,
+  customItems = [],
+  allowCreate = false,
+  onCreate,
+  placeholder = '请选择检查部位',
+}: {
+  value: string;
+  onChange: (item: BodyPartItem) => void;
+  customItems?: BodyPartItem[];
+  allowCreate?: boolean;
+  onCreate?: (keyword: string) => void;
+  placeholder?: string;
+}) {
+  const allItems: BodyPartItem[] = [...BODY_PARTS, ...customItems];
+  const SelectComp = SearchableSelect as unknown as React.FC<{
+    items: BodyPartItem[];
+    value: string;
+    onChange: (v: BodyPartItem | BodyPartItem[]) => void;
+    searchKeys: (keyof BodyPartItem)[];
+    labelKey: keyof BodyPartItem;
+    valueKey: keyof BodyPartItem;
+    placeholder?: string;
+    allowCreate?: boolean;
+    onCreate?: (keyword: string) => void;
+    createText?: (kw: string) => string;
+    emptyText?: string;
+  }>;
+
+  const handleChange = (v: BodyPartItem | BodyPartItem[]) => {
+    onChange(v as BodyPartItem);
+  };
+
+  return (
+    <SelectComp
+      items={allItems}
+      value={value}
+      onChange={handleChange}
+      searchKeys={['name']}
+      labelKey="name"
+      valueKey="id"
+      placeholder={placeholder}
+      allowCreate={allowCreate}
+      onCreate={onCreate}
+      createText={(kw) => `添加自定义部位：${kw}`}
+      emptyText="无匹配部位"
+    />
+  );
+}
 
 interface Study {
   id: string;
@@ -72,6 +150,16 @@ export default function StudyListPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [currentStudy, setCurrentStudy] = useState<Study | null>(null);
   const [editForm, setEditForm] = useState<Partial<Study>>({});
+  const [customBodyParts, setCustomBodyParts] = useState<BodyPartItem[]>([]);
+
+  const handleCreateBodyPart = (keyword: string) => {
+    const name = keyword.trim();
+    if (!name) return;
+    const newPart: BodyPartItem = { id: `custom-bp-${Date.now()}`, name };
+    setCustomBodyParts((prev) => [...prev, newPart]);
+    setEditForm((prev) => ({ ...prev, bodyPart: name }));
+    toast.success(`已添加自定义部位：${name}`);
+  };
 
   const isWithinDateRange = (examDate: string, range: string): boolean => {
     if (range === 'all') return true;
@@ -482,9 +570,13 @@ export default function StudyListPage() {
             </div>
             <div className="space-y-2">
               <Label>检查部位</Label>
-              <Input
+              <BodyPartSelect
                 value={editForm.bodyPart || ''}
-                onChange={(e) => setEditForm({ ...editForm, bodyPart: e.target.value })}
+                onChange={(item) => setEditForm((prev) => ({ ...prev, bodyPart: item.name }))}
+                customItems={customBodyParts}
+                allowCreate
+                onCreate={handleCreateBodyPart}
+                placeholder="搜索或选择检查部位"
               />
             </div>
             <div className="space-y-2 col-span-2">

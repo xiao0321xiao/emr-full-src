@@ -1,18 +1,20 @@
-import { useState } from 'react';
-import { Package, Search, Plus, Eye, Edit, Trash2, Download, AlertTriangle, CheckCircle, Box, Layers } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import {
+  Package,
+  Search,
+  Plus,
+  ClipboardCheck,
+  Filter,
+  Download,
+  Eye,
+  Edit2,
+  AlertTriangle,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
-import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@client/src/components/ui/table';
+import { Input } from '@client/src/components/ui/input';
 import {
   Select,
   SelectTrigger,
@@ -21,210 +23,408 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@client/src/components/ui/alert-dialog';
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from '@client/src/components/ui/dialog';
+import { Label } from '@client/src/components/ui/label';
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@client/src/components/ui/table';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
 
-const MOCK_MATERIALS = [
-  { id: 'MAT001', name: '一次性注射器 5ml', spec: '5ml×100支/盒', category: '耗材', unit: '盒', stock: 850, minStock: 200, price: 45.00, supplier: '国药集团', status: 'normal' },
-  { id: 'MAT002', name: '一次性口罩', spec: '50只/盒', category: '耗材', unit: '盒', stock: 3200, minStock: 500, price: 28.00, supplier: '3M中国', status: 'normal' },
-  { id: 'MAT003', name: '医用手套 M号', spec: '100只/盒', category: '耗材', unit: '盒', stock: 150, minStock: 300, price: 35.00, supplier: '英科医疗', status: 'low' },
-  { id: 'MAT004', name: '碘伏消毒液', spec: '500ml/瓶', category: '消毒用品', unit: '瓶', stock: 280, minStock: 100, price: 15.00, supplier: '利尔康', status: 'normal' },
-  { id: 'MAT005', name: '医用纱布', spec: '100片/包', category: '敷料', unit: '包', stock: 95, minStock: 150, price: 22.00, supplier: '振德医疗', status: 'low' },
-  { id: 'MAT006', name: '一次性输液器', spec: '25套/盒', category: '耗材', unit: '盒', stock: 420, minStock: 100, price: 52.00, supplier: '威高集团', status: 'normal' },
-  { id: 'MAT007', name: '医用棉签', spec: '50支/包×20包', category: '敷料', unit: '箱', stock: 180, minStock: 50, price: 65.00, supplier: '振德医疗', status: 'normal' },
-  { id: 'MAT008', name: '一次性手术衣', spec: '50件/箱', category: '手术用品', unit: '箱', stock: 0, minStock: 30, price: 280.00, supplier: '奥美医疗', status: 'outofstock' },
-  { id: 'MAT009', name: '医用垃圾袋', spec: '100只/卷', category: '后勤物资', unit: '卷', stock: 560, minStock: 100, price: 38.00, supplier: '得力医疗', status: 'normal' },
-  { id: 'MAT010', name: '酒精棉球', spec: '100粒/瓶', category: '消毒用品', unit: '瓶', stock: 45, minStock: 80, price: 18.00, supplier: '利尔康', status: 'low' },
-  { id: 'MAT011', name: '心电电极片', spec: '50片/包', category: '检查用品', unit: '包', stock: 320, minStock: 100, price: 85.00, supplier: '理邦仪器', status: 'normal' },
-  { id: 'MAT012', name: '一次性手套 L号', spec: '100只/盒', category: '耗材', unit: '盒', stock: 220, minStock: 300, price: 35.00, supplier: '英科医疗', status: 'low' },
+interface InventoryItem {
+  id: string;
+  code: string;
+  name: string;
+  spec: string;
+  unit: string;
+  category: string;
+  warehouse: string;
+  stock: number;
+  safety: number;
+  price: number;
+  supplier: string;
+}
+
+const INITIAL_ITEMS: InventoryItem[] = [];
+
+const CATEGORIES = ['医用耗材', '医疗器械', '消毒用品', '办公用品', '后勤物资', '其他'];
+const WAREHOUSES = ['中心库', '一号库', '二号库', '耗材库', '器械库'];
+
+const SEED_MATERIALS = [
+  { id: 's1', name: '一次性注射器' },
+  { id: 's2', name: '无菌手套' },
+  { id: 's3', name: '医用纱布' },
+  { id: 's4', name: '留置针' },
+  { id: 's5', name: '医用口罩' },
+  { id: 's6', name: '引流袋' },
+  { id: 's7', name: '医用棉签' },
+  { id: 's8', name: '碘伏消毒液' },
+  { id: 's9', name: '医用酒精' },
+  { id: 's10', name: '一次性手术衣' },
 ];
 
-export default function HrpMaterialInventoryPage() {
-  const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [materials, setMaterials] = useState(MOCK_MATERIALS);
-  const [deleteTarget, setDeleteTarget] = useState<typeof MOCK_MATERIALS[0] | null>(null);
+function getStatus(stock: number, safety: number): string {
+  if (stock === 0) return '紧缺';
+  if (stock < safety * 0.3) return '紧缺';
+  if (stock < safety) return '不足';
+  if (stock > safety * 5) return '超储';
+  return '正常';
+}
 
-  const filtered = materials.filter((m) => {
-    const matchKw = m.name.includes(search) || m.id.includes(search) || m.supplier.includes(search);
-    const matchCategory = categoryFilter === 'all' || m.category === categoryFilter;
-    const matchStatus = statusFilter === 'all' || m.status === statusFilter;
-    return matchKw && matchCategory && matchStatus;
+function getStatusBadge(status: string) {
+  switch (status) {
+    case '正常':
+      return <Badge className="text-xs bg-emerald-500">{status}</Badge>;
+    case '不足':
+      return <Badge className="text-xs bg-amber-500">{status}</Badge>;
+    case '紧缺':
+      return <Badge className="text-xs bg-red-500">{status}</Badge>;
+    case '超储':
+      return <Badge className="text-xs bg-blue-500">{status}</Badge>;
+    default:
+      return <Badge variant="outline" className="text-xs">{status}</Badge>;
+  }
+}
+
+export default function HrpMaterialInventoryPage() {
+  const [items, setItems] = useState<InventoryItem[]>(INITIAL_ITEMS);
+  const [searchText, setSearchText] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [warehouseFilter, setWarehouseFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('all');
+
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showDetailDialog, setShowDetailDialog] = useState<InventoryItem | null>(null);
+  const [showStocktakeDialog, setShowStocktakeDialog] = useState(false);
+  const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+
+  const [formData, setFormData] = useState({
+    code: '',
+    name: '',
+    spec: '',
+    unit: '个',
+    category: '医用耗材',
+    warehouse: '中心库',
+    stock: '',
+    safety: '10',
+    price: '',
+    supplier: '',
   });
 
-  const getStatusBadge = (status: string) => {
-    const map: Record<string, { label: string; className: string }> = {
-      normal: { label: '正常', className: 'bg-emerald-100 text-emerald-700' },
-      low: { label: '库存低', className: 'bg-amber-100 text-amber-700' },
-      outofstock: { label: '缺货', className: 'bg-red-100 text-red-700' },
-    };
-    const cfg = map[status] || map.normal;
-    return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
+  const materialOptions = useMemo(() => {
+    const fromStock = items.map((m) => ({ id: m.id, name: m.name }));
+    const all = [...fromStock, ...SEED_MATERIALS];
+    const seen = new Set<string>();
+    return all.filter((item) => {
+      if (seen.has(item.name)) return false;
+      seen.add(item.name);
+      return true;
+    });
+  }, [items]);
+
+  const MaterialNameSelect = SearchableSelect as unknown as React.FC<{
+    items: { id: string; name: string }[];
+    value: string;
+    onChange: (v: { id: string; name: string } | { id: string; name: string }[]) => void;
+    searchKeys: string[];
+    labelKey: string;
+    valueKey: string;
+    placeholder?: string;
+    allowCreate?: boolean;
+    onCreate?: (keyword: string) => void;
+  }>;
+
+  const filtered = items.filter((item) => {
+    if (searchText && !item.name.includes(searchText) && !item.code.includes(searchText)) return false;
+    if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
+    if (warehouseFilter !== 'all' && item.warehouse !== warehouseFilter) return false;
+    const status = getStatus(item.stock, item.safety);
+    if (statusFilter !== 'all' && status !== statusFilter) return false;
+    return true;
+  });
+
+  const lowStockCount = items.filter((m) => {
+    const s = getStatus(m.stock, m.safety);
+    return s === '不足' || s === '紧缺';
+  }).length;
+  const totalValue = items.reduce((sum, m) => sum + m.stock * m.price, 0);
+
+  const openAdd = () => {
+    setEditingItem(null);
+    setFormData({
+      code: `M${String(items.length + 1).padStart(4, '0')}`,
+      name: '',
+      spec: '',
+      unit: '个',
+      category: '医用耗材',
+      warehouse: '中心库',
+      stock: '',
+      safety: '10',
+      price: '',
+      supplier: '',
+    });
+    setShowEditDialog(true);
   };
 
-  const handleView = (m: typeof MOCK_MATERIALS[0]) => toast.info(`查看 ${m.name} 库存详情`);
-  const handleEdit = (m: typeof MOCK_MATERIALS[0]) => toast.success(`编辑 ${m.name} 库存信息`);
-  const handleAdd = () => toast.success('打开新增物资');
-  const handleExport = () => toast.success('物资库存已导出');
-  const handleCheck = () => toast.success('库存盘点已启动');
+  const openEdit = (item: InventoryItem) => {
+    setEditingItem(item);
+    setFormData({
+      code: item.code,
+      name: item.name,
+      spec: item.spec,
+      unit: item.unit,
+      category: item.category,
+      warehouse: item.warehouse,
+      stock: String(item.stock),
+      safety: String(item.safety),
+      price: String(item.price),
+      supplier: item.supplier,
+    });
+    setShowEditDialog(true);
+  };
 
-  const confirmDelete = () => {
-    if (deleteTarget) {
-      setMaterials((prev) => prev.filter((m) => m.id !== deleteTarget.id));
-      toast.success(`已删除物资 ${deleteTarget.name}`);
-      setDeleteTarget(null);
+  const handleSubmit = () => {
+    if (!formData.name.trim()) {
+      toast.error('请输入物资名称');
+      return;
     }
+    const stock = Number(formData.stock) || 0;
+    const safety = Number(formData.safety) || 0;
+    const price = Number(formData.price) || 0;
+
+    if (editingItem) {
+      setItems((prev) =>
+        prev.map((m) =>
+          m.id === editingItem.id
+            ? { ...m, ...formData, stock, safety, price }
+            : m
+        )
+      );
+      toast.success('物资信息已更新');
+    } else {
+      const newItem: InventoryItem = {
+        id: `mat-${Date.now()}`,
+        ...formData,
+        stock,
+        safety,
+        price,
+      };
+      setItems((prev) => [...prev, newItem]);
+      toast.success('物资已添加');
+    }
+    setShowEditDialog(false);
   };
 
-  const categories = Array.from(new Set(materials.map((m) => m.category)));
-  const lowCount = materials.filter((m) => m.status === 'low').length;
-  const outCount = materials.filter((m) => m.status === 'outofstock').length;
-  const totalValue = materials.reduce((s, m) => s + m.price * m.stock, 0);
+  const handleExport = () => {
+    if (filtered.length === 0) {
+      toast.warning('暂无数据可导出');
+      return;
+    }
+    const headers = ['物资编码', '名称', '规格', '单位', '分类', '仓库', '库存', '安全库存', '单价', '金额', '状态', '供应商'];
+    const rows = filtered.map((m) => [
+      m.code, m.name, m.spec, m.unit, m.category, m.warehouse,
+      m.stock, m.safety, m.price, m.stock * m.price, getStatus(m.stock, m.safety), m.supplier,
+    ]);
+    const csv = [headers, ...rows].map((r) => r.join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `物资库存_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success('已导出 CSV');
+  };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-amber-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
             <Package className="w-5 h-5 text-white" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-800">物资库存</h1>
-            <p className="text-sm text-slate-500">医院物资库存管理</p>
+            <p className="text-sm text-slate-500">HRP 物资库存管理</p>
           </div>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={handleCheck}>
-            <Layers className="w-4 h-4 mr-1" /> 库存盘点
-          </Button>
+        <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={handleExport}>
-            <Download className="w-4 h-4 mr-1" /> 导出
+            <Download className="w-4 h-4 mr-1" />
+            导出
           </Button>
-          <Button size="sm" onClick={handleAdd}>
-            <Plus className="w-4 h-4 mr-1" /> 新增物资
+          <Button variant="outline" size="sm" onClick={() => setShowStocktakeDialog(true)}>
+            <ClipboardCheck className="w-4 h-4 mr-1" />
+            盘点
+          </Button>
+          <Button size="sm" onClick={openAdd}>
+            <Plus className="w-4 h-4 mr-1" />
+            新增物资
           </Button>
         </div>
       </div>
 
+      {/* 统计卡片 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card>
+        <Card className="overflow-hidden">
           <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-amber-100 flex items-center justify-center"><Box className="w-4 h-4 text-amber-600" /></div>
-              <div><div className="text-xl font-bold text-slate-800">{materials.length}</div><div className="text-xs text-slate-500">物资种类</div></div>
-            </div>
+            <div className="text-sm text-slate-500 mb-1">物资种类</div>
+            <div className="text-2xl font-bold text-slate-800">{items.length}</div>
+            <div className="text-xs text-slate-400 mt-1">在库物资</div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="overflow-hidden">
           <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-emerald-100 flex items-center justify-center"><CheckCircle className="w-4 h-4 text-emerald-600" /></div>
-              <div><div className="text-xl font-bold text-emerald-600">{(totalValue / 10000).toFixed(1)}万</div><div className="text-xs text-slate-500">库存总值</div></div>
-            </div>
+            <div className="text-sm text-slate-500 mb-1">库存总金额</div>
+            <div className="text-2xl font-bold text-slate-800">¥{(totalValue / 10000).toFixed(1)}万</div>
+            <div className="text-xs text-slate-400 mt-1">库存估值</div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="overflow-hidden">
           <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-amber-100 flex items-center justify-center"><AlertTriangle className="w-4 h-4 text-amber-600" /></div>
-              <div><div className="text-xl font-bold text-amber-600">{lowCount}</div><div className="text-xs text-slate-500">库存预警</div></div>
-            </div>
+            <div className="text-sm text-slate-500 mb-1">库存预警</div>
+            <div className="text-2xl font-bold text-amber-600">{lowStockCount}</div>
+            <div className="text-xs text-slate-400 mt-1">低于安全库存</div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="overflow-hidden">
           <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-red-100 flex items-center justify-center"><AlertTriangle className="w-4 h-4 text-red-600" /></div>
-              <div><div className="text-xl font-bold text-red-600">{outCount}</div><div className="text-xs text-slate-500">缺货</div></div>
+            <div className="text-sm text-slate-500 mb-1">仓库数量</div>
+            <div className="text-2xl font-bold text-blue-600">
+              {new Set(items.map((i) => i.warehouse)).size}
             </div>
+            <div className="text-xs text-slate-400 mt-1">在用仓库</div>
           </CardContent>
         </Card>
       </div>
 
+      {/* 筛选栏 */}
       <Card className="overflow-hidden">
-        <CardContent className="p-3 flex items-center gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-[200px] max-w-md">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input placeholder="搜索物资名称/编号/供应商" className="pl-8 text-sm h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <CardContent className="p-4 flex items-center gap-4 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-slate-400" />
+            <span className="text-sm text-slate-600">分类：</span>
+            <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+              <SelectTrigger className="h-8 w-32 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部</SelectItem>
+                {CATEGORIES.map((c) => (
+                  <SelectItem key={c} value={c}>{c}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-28 h-9 text-sm"><SelectValue placeholder="分类" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部分类</SelectItem>
-              {categories.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-28 h-9 text-sm"><SelectValue placeholder="状态" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部状态</SelectItem>
-              <SelectItem value="normal">正常</SelectItem>
-              <SelectItem value="low">库存低</SelectItem>
-              <SelectItem value="outofstock">缺货</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-slate-600">仓库：</span>
+            <Select value={warehouseFilter} onValueChange={setWarehouseFilter}>
+              <SelectTrigger className="h-8 w-28 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部</SelectItem>
+                {WAREHOUSES.map((w) => (
+                  <SelectItem key={w} value={w}>{w}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-slate-600">状态：</span>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="h-8 w-24 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部</SelectItem>
+                <SelectItem value="正常">正常</SelectItem>
+                <SelectItem value="不足">不足</SelectItem>
+                <SelectItem value="紧缺">紧缺</SelectItem>
+                <SelectItem value="超储">超储</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center gap-2 ml-auto">
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
+              <Input
+                className="h-8 w-56 text-sm pl-8"
+                placeholder="搜索物资名称/编码..."
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+              />
+            </div>
+          </div>
         </CardContent>
       </Card>
 
+      {/* 列表 */}
       <Card className="overflow-hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200">
-          <CardTitle className="text-base font-medium">
-            物资列表
-            <Badge variant="secondary" className="ml-2 text-xs">共 {filtered.length} 种</Badge>
+          <CardTitle className="text-base font-medium flex items-center gap-2">
+            <Package className="w-4 h-4 text-blue-600" />
+            库存明细
+            <Badge variant="secondary" className="ml-auto text-xs">
+              共 {filtered.length} 条
+            </Badge>
           </CardTitle>
         </CardHeader>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow className="bg-slate-50">
-                <TableHead>编号</TableHead>
-                <TableHead>物资名称</TableHead>
+                <TableHead>物资编码</TableHead>
+                <TableHead>名称</TableHead>
                 <TableHead>规格</TableHead>
                 <TableHead>分类</TableHead>
-                <TableHead>单位</TableHead>
-                <TableHead>当前库存</TableHead>
-                <TableHead>最低库存</TableHead>
-                <TableHead>单价(元)</TableHead>
-                <TableHead>供应商</TableHead>
-                <TableHead>状态</TableHead>
+                <TableHead>仓库</TableHead>
+                <TableHead className="text-center">单位</TableHead>
+                <TableHead className="text-right">库存</TableHead>
+                <TableHead className="text-right">安全库存</TableHead>
+                <TableHead className="text-right">单价</TableHead>
+                <TableHead className="text-center">状态</TableHead>
                 <TableHead className="text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((m) => (
-                <TableRow key={m.id} className="hover:bg-slate-50">
-                  <TableCell className="font-mono text-xs text-slate-600">{m.id}</TableCell>
-                  <TableCell className="text-sm font-medium text-slate-800">{m.name}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{m.spec}</TableCell>
-                  <TableCell><Badge variant="outline" className="text-xs">{m.category}</Badge></TableCell>
-                  <TableCell className="text-sm text-slate-600">{m.unit}</TableCell>
-                  <TableCell className={`text-sm font-medium ${m.stock === 0 ? 'text-red-600' : m.stock < m.minStock ? 'text-amber-600' : 'text-slate-700'}`}>
-                    {m.stock} {m.unit}
+              {filtered.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={11} className="text-center py-10 text-slate-400">
+                    <Package className="w-10 h-10 mx-auto mb-2 opacity-30" />
+                    暂无物资数据，点击「新增物资」添加
                   </TableCell>
-                  <TableCell className="text-sm text-slate-500">{m.minStock}</TableCell>
-                  <TableCell className="text-sm text-slate-700">¥{m.price.toFixed(2)}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{m.supplier}</TableCell>
-                  <TableCell>{getStatusBadge(m.status)}</TableCell>
+                </TableRow>
+              )}
+              {filtered.map((item) => (
+                <TableRow key={item.id} className="hover:bg-slate-50">
+                  <TableCell className="font-mono text-xs text-slate-500">{item.code}</TableCell>
+                  <TableCell className="font-medium text-slate-800">{item.name}</TableCell>
+                  <TableCell className="text-sm text-slate-600">{item.spec || '-'}</TableCell>
+                  <TableCell className="text-sm text-slate-600">{item.category}</TableCell>
+                  <TableCell className="text-sm text-slate-600">{item.warehouse}</TableCell>
+                  <TableCell className="text-center text-sm text-slate-600">{item.unit}</TableCell>
+                  <TableCell className="text-right font-medium">{item.stock}</TableCell>
+                  <TableCell className="text-right text-slate-500">{item.safety}</TableCell>
+                  <TableCell className="text-right text-slate-600">¥{item.price.toFixed(2)}</TableCell>
+                  <TableCell className="text-center">{getStatusBadge(getStatus(item.stock, item.safety))}</TableCell>
                   <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleView(m)} aria-label="查看">
-                        <Eye size={14} className="text-blue-600" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(m)} aria-label="编辑">
-                        <Edit size={14} className="text-amber-600" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setDeleteTarget(m)} aria-label="删除">
-                        <Trash2 size={14} className="text-red-500" />
-                      </Button>
-                    </div>
+                    <Button variant="ghost" size="sm" className="h-7 text-xs text-blue-600" onClick={() => setShowDetailDialog(item)}>
+                      <Eye className="w-3 h-3 mr-1" />查看
+                    </Button>
+                    <Button variant="ghost" size="sm" className="h-7 text-xs text-slate-600" onClick={() => openEdit(item)}>
+                      <Edit2 className="w-3 h-3 mr-1" />编辑
+                    </Button>
                   </TableCell>
                 </TableRow>
               ))}
@@ -233,20 +433,209 @@ export default function HrpMaterialInventoryPage() {
         </div>
       </Card>
 
-      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>确认删除物资</AlertDialogTitle>
-            <AlertDialogDescription>
-              确定要删除物资 <span className="font-medium text-slate-800">{deleteTarget?.name}</span> 吗？此操作不可撤销。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete} className="bg-red-600 hover:bg-red-700">确认删除</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* 新增/编辑弹窗 */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingItem ? '编辑物资' : '新增物资'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">物资编码</Label>
+                <Input className="h-9 text-sm" value={formData.code} onChange={(e) => setFormData({ ...formData, code: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">分类</Label>
+                <Select value={formData.category} onValueChange={(v) => setFormData({ ...formData, category: v })}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CATEGORIES.map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">物资名称</Label>
+              <MaterialNameSelect
+                items={materialOptions}
+                value={editingItem?.id || ''}
+                onChange={(v) => {
+                  const item = v as { id: string; name: string };
+                  setFormData((prev) => ({ ...prev, name: item.name }));
+                }}
+                searchKeys={['name']}
+                labelKey="name"
+                valueKey="id"
+                placeholder="搜索或输入物资名称"
+                allowCreate
+                onCreate={(kw) => setFormData((prev) => ({ ...prev, name: kw }))}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">规格</Label>
+                <Input className="h-9 text-sm" placeholder="规格型号" value={formData.spec} onChange={(e) => setFormData({ ...formData, spec: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">单位</Label>
+                <Input className="h-9 text-sm" placeholder="个/盒/支" value={formData.unit} onChange={(e) => setFormData({ ...formData, unit: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">仓库</Label>
+                <Select value={formData.warehouse} onValueChange={(v) => setFormData({ ...formData, warehouse: v })}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {WAREHOUSES.map((w) => (
+                      <SelectItem key={w} value={w}>{w}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">库存数量</Label>
+                <Input className="h-9 text-sm" type="number" value={formData.stock} onChange={(e) => setFormData({ ...formData, stock: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">安全库存</Label>
+                <Input className="h-9 text-sm" type="number" value={formData.safety} onChange={(e) => setFormData({ ...formData, safety: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">单价(元)</Label>
+                <Input className="h-9 text-sm" type="number" value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })} />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">供应商</Label>
+              <Input className="h-9 text-sm" placeholder="供应商名称" value={formData.supplier} onChange={(e) => setFormData({ ...formData, supplier: e.target.value })} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowEditDialog(false)}>取消</Button>
+            <Button onClick={handleSubmit}>{editingItem ? '保存修改' : '确认添加'}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 详情弹窗 */}
+      <Dialog open={!!showDetailDialog} onOpenChange={(o) => !o && setShowDetailDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>物资详情</DialogTitle>
+          </DialogHeader>
+          {showDetailDialog && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">物资编码</div>
+                  <div className="text-sm font-mono">{showDetailDialog.code}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">分类</div>
+                  <div className="text-sm">{showDetailDialog.category}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">物资名称</div>
+                  <div className="text-sm font-medium">{showDetailDialog.name}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">规格</div>
+                  <div className="text-sm">{showDetailDialog.spec || '-'}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">仓库</div>
+                  <div className="text-sm">{showDetailDialog.warehouse}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">单位</div>
+                  <div className="text-sm">{showDetailDialog.unit}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">当前库存</div>
+                  <div className="text-sm font-bold">{showDetailDialog.stock} {showDetailDialog.unit}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">安全库存</div>
+                  <div className="text-sm">{showDetailDialog.safety} {showDetailDialog.unit}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">单价</div>
+                  <div className="text-sm">¥{showDetailDialog.price.toFixed(2)}</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">状态</div>
+                  {getStatusBadge(getStatus(showDetailDialog.stock, showDetailDialog.safety))}
+                </div>
+                {showDetailDialog.supplier && (
+                  <div className="col-span-2">
+                    <div className="text-xs text-slate-400 mb-1">供应商</div>
+                    <div className="text-sm">{showDetailDialog.supplier}</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDetailDialog(null)}>关闭</Button>
+            <Button onClick={() => {
+              const m = showDetailDialog;
+              setShowDetailDialog(null);
+              if (m) openEdit(m);
+            }}>
+              <Edit2 className="w-4 h-4 mr-1" />
+              编辑
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 盘点弹窗 */}
+      <Dialog open={showStocktakeDialog} onOpenChange={setShowStocktakeDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>库存盘点</DialogTitle>
+            <DialogDescription>
+              共 {items.length} 种物资，库存总金额 ¥{totalValue.toLocaleString()}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <div className="flex justify-between text-sm">
+              <span className="text-slate-500">物资种类</span>
+              <span className="font-medium">{items.length} 种</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-slate-500">正常</span>
+              <span className="font-medium text-emerald-600">{items.filter((m) => getStatus(m.stock, m.safety) === '正常').length}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-slate-500">不足/紧缺</span>
+              <span className="font-medium text-amber-600">{lowStockCount}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-slate-500">超储</span>
+              <span className="font-medium text-blue-600">{items.filter((m) => getStatus(m.stock, m.safety) === '超储').length}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-slate-500">盘点时间</span>
+              <span className="font-medium">{new Date().toLocaleString('zh-CN')}</span>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowStocktakeDialog(false)}>取消</Button>
+            <Button onClick={() => { toast.success('盘点完成'); setShowStocktakeDialog(false); }}>
+              确认盘点
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { HeartPulse, Search, Eye, Edit, Download, Activity, AlertTriangle, CheckCircle, Clock } from 'lucide-react';
+import { HeartPulse, Search, Eye, Edit, Download, Activity, Clock, AlertTriangle, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -20,6 +20,18 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { exportToCsv } from '@client/src/utils/csv-export';
 
 interface PacuRecord {
   id: string;
@@ -32,18 +44,56 @@ interface PacuRecord {
   outTime: string;
   stay: string;
   score: number;
-  status: string;
   anesthetist: string;
+  status: string;
+  note: string;
 }
 
-const MOCK_PACU: PacuRecord[] = [];
+const MOCK_RECORDS: PacuRecord[] = [];
+
+interface FormData {
+  patient: string;
+  gender: string;
+  age: string;
+  surgery: string;
+  room: string;
+  inTime: string;
+  outTime: string;
+  stay: string;
+  score: string;
+  anesthetist: string;
+  status: string;
+  note: string;
+}
+
+const emptyForm: FormData = {
+  patient: '',
+  gender: '男',
+  age: '',
+  surgery: '',
+  room: 'PACU-01',
+  inTime: '',
+  outTime: '',
+  stay: '',
+  score: '9',
+  anesthetist: '',
+  status: 'observing',
+  note: '',
+};
+
+const PACU_ROOMS = ['PACU-01', 'PACU-02', 'PACU-03', 'PACU-04', 'PACU-05', 'PACU-06'];
 
 export default function PacuPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [records, setRecords] = useState(MOCK_PACU);
+  const [records, setRecords] = useState<PacuRecord[]>(MOCK_RECORDS);
+  const [showViewDialog, setShowViewDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [viewItem, setViewItem] = useState<PacuRecord | null>(null);
+  const [editItem, setEditItem] = useState<PacuRecord | null>(null);
+  const [formData, setFormData] = useState<FormData>(emptyForm);
 
-  const filtered = records.filter((r) => {
+  const filtered = records.filter((r: PacuRecord) => {
     const matchKw = r.patient.includes(search) || r.id.includes(search);
     const matchStatus = statusFilter === 'all' || r.status === statusFilter;
     return matchKw && matchStatus;
@@ -65,18 +115,89 @@ export default function PacuPage() {
     return 'text-red-600 font-medium';
   };
 
-  const handleView = (r: typeof MOCK_PACU[0]) => toast.info(`查看 ${r.patient} PACU 复苏记录`);
-  const handleEdit = (r: typeof MOCK_PACU[0]) => {
-    if (r.status === 'discharged') {
-      toast.warning('已转出的记录不可编辑');
-    } else {
-      toast.success(`编辑 ${r.patient} PACU 记录`);
-    }
+  const resetForm = () => setFormData(emptyForm);
+
+  const handleView = (r: PacuRecord) => { setViewItem(r); setShowViewDialog(true); };
+  const handleEdit = (r: PacuRecord) => {
+    setEditItem(r);
+    setFormData({
+      patient: r.patient,
+      gender: r.gender,
+      age: String(r.age),
+      surgery: r.surgery,
+      room: r.room,
+      inTime: r.inTime,
+      outTime: r.outTime,
+      stay: r.stay,
+      score: String(r.score),
+      anesthetist: r.anesthetist,
+      status: r.status,
+      note: r.note,
+    });
+    setShowEditDialog(true);
   };
-  const handleExport = () => toast.success('PACU 记录已导出');
-  const handleDischarge = (r: typeof MOCK_PACU[0]) => {
-    setRecords((prev) => prev.map((item) => (item.id === r.id ? { ...item, status: 'discharged', outTime: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) } : item)));
-    toast.success(`${r.patient} 已转出 PACU`);
+
+  const handleDischarge = (r: PacuRecord) => {
+    setRecords((prev) => prev.map((item) =>
+      item.id === r.id
+        ? { ...item, status: 'discharged', outTime: new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }) }
+        : item,
+    ));
+    toast.success(`${r.patient} 已从PACU转出`);
+  };
+
+  const validateForm = (): boolean => {
+    if (!formData.patient.trim()) { toast.error('请输入患者姓名'); return false; }
+    return true;
+  };
+
+  const handleSubmitEdit = () => {
+    if (!validateForm() || !editItem) return;
+    setRecords((prev) => prev.map((item) =>
+      item.id === editItem.id
+        ? {
+            ...item,
+            patient: formData.patient,
+            gender: formData.gender,
+            age: Number(formData.age) || 0,
+            surgery: formData.surgery,
+            room: formData.room,
+            inTime: formData.inTime,
+            outTime: formData.outTime,
+            stay: formData.stay,
+            score: Number(formData.score) || 0,
+            anesthetist: formData.anesthetist,
+            status: formData.status,
+            note: formData.note,
+          }
+        : item,
+    ));
+    setShowEditDialog(false);
+    setEditItem(null);
+    resetForm();
+    toast.success('PACU记录已更新');
+  };
+
+  const handleExport = () => {
+    exportToCsv(
+      filtered as unknown as Record<string, unknown>[],
+      [
+        { key: 'id', label: '记录号' },
+        { key: 'patient', label: '患者' },
+        { key: 'gender', label: '性别' },
+        { key: 'age', label: '年龄' },
+        { key: 'surgery', label: '手术名称' },
+        { key: 'room', label: '复苏床位' },
+        { key: 'inTime', label: '入室时间' },
+        { key: 'outTime', label: '出室时间' },
+        { key: 'stay', label: '停留时间' },
+        { key: 'score', label: 'Aldrete评分' },
+        { key: 'anesthetist', label: '麻醉医师' },
+        { key: 'status', label: '状态' },
+      ],
+      `PACU复苏记录_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    toast.success(`已导出 ${filtered.length} 条PACU记录`);
   };
 
   const stats = {
@@ -85,6 +206,124 @@ export default function PacuPage() {
     critical: records.filter((r) => r.status === 'critical').length,
     discharged: records.filter((r) => r.status === 'discharged').length,
   };
+
+  const renderForm = () => (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label className="text-xs">患者姓名</Label>
+          <PatientSelect
+            value={formData.patient}
+            onChange={(p) => setFormData({ ...formData, patient: p.name })}
+            placeholder="搜索或输入患者姓名"
+            allowCreate
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">性别</Label>
+          <Select value={formData.gender} onValueChange={(v) => setFormData({ ...formData, gender: v })}>
+            <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="男">男</SelectItem>
+              <SelectItem value="女">女</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">年龄</Label>
+          <Input
+            className="h-9 text-sm"
+            value={formData.age}
+            onChange={(e) => setFormData({ ...formData, age: e.target.value })}
+            placeholder="请输入年龄"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">手术名称</Label>
+          <Input
+            className="h-9 text-sm"
+            value={formData.surgery}
+            onChange={(e) => setFormData({ ...formData, surgery: e.target.value })}
+            placeholder="请输入手术名称"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">复苏床位</Label>
+          <Select value={formData.room} onValueChange={(v) => setFormData({ ...formData, room: v })}>
+            <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {PACU_ROOMS.map((r) => (<SelectItem key={r} value={r}>{r}</SelectItem>))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">麻醉医师</Label>
+          <DoctorSelect
+            value={formData.anesthetist}
+            onChange={(d) => setFormData({ ...formData, anesthetist: d.name })}
+            placeholder="搜索或输入麻醉医师姓名"
+            allowCreate
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">入室时间</Label>
+          <Input
+            type="time"
+            className="h-9 text-sm"
+            value={formData.inTime}
+            onChange={(e) => setFormData({ ...formData, inTime: e.target.value })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">出室时间</Label>
+          <Input
+            type="time"
+            className="h-9 text-sm"
+            value={formData.outTime}
+            onChange={(e) => setFormData({ ...formData, outTime: e.target.value })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">停留时间</Label>
+          <Input
+            className="h-9 text-sm"
+            value={formData.stay}
+            onChange={(e) => setFormData({ ...formData, stay: e.target.value })}
+            placeholder="如：45min"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">Aldrete评分</Label>
+          <Input
+            className="h-9 text-sm"
+            value={formData.score}
+            onChange={(e) => setFormData({ ...formData, score: e.target.value })}
+            placeholder="0-10"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">状态</Label>
+          <Select value={formData.status} onValueChange={(v) => setFormData({ ...formData, status: v })}>
+            <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="observing">观察中</SelectItem>
+              <SelectItem value="critical">危重</SelectItem>
+              <SelectItem value="discharged">已转出</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="space-y-1">
+        <Label className="text-xs">观察记录</Label>
+        <Textarea
+          className="min-h-[80px] text-sm"
+          value={formData.note}
+          onChange={(e) => setFormData({ ...formData, note: e.target.value })}
+          placeholder="请输入观察记录..."
+        />
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-4">
@@ -184,40 +423,120 @@ export default function PacuPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((r) => (
-                <TableRow key={r.id} className="hover:bg-slate-50">
-                  <TableCell className="font-mono text-xs text-slate-600">{r.id}</TableCell>
-                  <TableCell className="text-sm font-medium text-slate-800">{r.patient}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.gender} / {r.age}岁</TableCell>
-                  <TableCell className="text-sm text-slate-700">{r.surgery}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.room}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.inTime}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.outTime || '-'}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.stay}</TableCell>
-                  <TableCell className={getScoreColor(r.score)}>{r.score}分</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.anesthetist}</TableCell>
-                  <TableCell>{getStatusBadge(r.status)}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleView(r)} aria-label="查看">
-                        <Eye size={14} className="text-blue-600" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(r)} aria-label="编辑">
-                        <Edit size={14} className="text-amber-600" />
-                      </Button>
-                      {r.status !== 'discharged' && (
-                        <Button variant="ghost" size="sm" className="h-7 text-xs text-emerald-600" onClick={() => handleDischarge(r)}>
-                          转出
-                        </Button>
-                      )}
-                    </div>
+              {filtered.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={12} className="py-8 text-center text-slate-400">
+                    暂无PACU复苏记录
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                filtered.map((r: PacuRecord) => (
+                  <TableRow key={r.id} className="hover:bg-slate-50">
+                    <TableCell className="font-mono text-xs text-slate-600">{r.id}</TableCell>
+                    <TableCell className="text-sm font-medium text-slate-800">{r.patient}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.gender} / {r.age}岁</TableCell>
+                    <TableCell className="text-sm text-slate-700">{r.surgery}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.room}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.inTime}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.outTime || '-'}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.stay || '-'}</TableCell>
+                    <TableCell className={getScoreColor(r.score)}>{r.score}分</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.anesthetist || '-'}</TableCell>
+                    <TableCell>{getStatusBadge(r.status)}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleView(r)} aria-label="查看">
+                          <Eye size={14} className="text-blue-600" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(r)} aria-label="编辑">
+                          <Edit size={14} className="text-amber-600" />
+                        </Button>
+                        {r.status !== 'discharged' && (
+                          <Button variant="ghost" size="sm" className="h-7 text-xs text-emerald-600" onClick={() => handleDischarge(r)}>
+                            转出
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </div>
       </Card>
+
+      {/* 查看 */}
+      <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>PACU记录详情</DialogTitle></DialogHeader>
+          {viewItem && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">记录号</div>
+                  <div className="font-mono text-slate-800">{viewItem.id}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">状态</div>
+                  {getStatusBadge(viewItem.status)}
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">患者</div>
+                  <div className="font-medium text-slate-800">{viewItem.patient}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">性别 / 年龄</div>
+                  <div className="text-slate-800">{viewItem.gender} / {viewItem.age}岁</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">手术名称</div>
+                  <div className="text-slate-800">{viewItem.surgery}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">复苏床位</div>
+                  <div className="text-slate-800">{viewItem.room}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">入室时间</div>
+                  <div className="text-slate-800">{viewItem.inTime}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">出室时间</div>
+                  <div className="text-slate-800">{viewItem.outTime || '-'}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">Aldrete评分</div>
+                  <div className={getScoreColor(viewItem.score)}>{viewItem.score}分</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">麻醉医师</div>
+                  <div className="text-slate-800">{viewItem.anesthetist || '-'}</div>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs text-slate-400">观察记录</div>
+                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.note || '无'}</div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 编辑 */}
+      <Dialog open={showEditDialog} onOpenChange={(o) => { setShowEditDialog(o); if (!o) setEditItem(null); }}>
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>编辑PACU记录</DialogTitle></DialogHeader>
+          {renderForm()}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowEditDialog(false); setEditItem(null); }}>取消</Button>
+            <Button onClick={handleSubmitEdit}>保存修改</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

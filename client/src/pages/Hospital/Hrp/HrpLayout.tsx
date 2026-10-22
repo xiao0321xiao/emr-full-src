@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Activity,
 } from 'lucide-react';
+import CurrentUserSwitcher from '@client/src/components/CurrentUserSwitcher';
 
 interface MenuItem {
   key: string;
@@ -54,11 +55,25 @@ const menuItems: MenuItem[] = [
     key: 'material',
     label: '物资管理',
     icon: <Package size={18} />,
-    children: [
-      { key: 'mat-inventory', label: '物资库存', path: '/hospital/hrp/material/inventory' },
-      { key: 'mat-purchase', label: '采购管理', path: '/hospital/hrp/material/purchase' },
-      { key: 'mat-warehouse', label: '出入库', path: '/hospital/hrp/material/warehouse' },
-    ],
+    path: '/hospital/hrp/material',
+  },
+  {
+    key: 'inventory',
+    label: '物资库存',
+    icon: <Package size={18} />,
+    path: '/hospital/hrp/inventory',
+  },
+  {
+    key: 'purchase',
+    label: '采购管理',
+    icon: <Activity size={18} />,
+    path: '/hospital/hrp/purchase',
+  },
+  {
+    key: 'warehouse',
+    label: '出入库管理',
+    icon: <Activity size={18} />,
+    path: '/hospital/hrp/warehouse',
   },
   {
     key: 'equipment',
@@ -149,8 +164,13 @@ export default function HrpLayout() {
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
           <span className="text-sm text-slate-500">当前位置：HRP 医院资源规划系统</span>
           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
-            <span>行政后勤</span>
-            <span>管理员：系统管理员</span>
+            <span className="text-slate-500">行政后勤</span>
+            <CurrentUserSwitcher
+              roleLabel="管理员"
+              storageKey="hrp_current_staff"
+              defaultName="乐可"
+              source="doctor"
+            />
           </div>
         </header>
         <main className="flex-1 overflow-auto p-4"><Outlet /></main>

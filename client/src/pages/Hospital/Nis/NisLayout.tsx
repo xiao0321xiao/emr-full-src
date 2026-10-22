@@ -16,6 +16,7 @@ import {
   BarChart3,
   ShieldCheck,
 } from 'lucide-react';
+import CurrentUserSwitcher from '@client/src/components/CurrentUserSwitcher';
 
 interface MenuItem {
   key: string;
@@ -153,8 +154,13 @@ export default function NisLayout() {
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
           <span className="text-sm text-slate-500">当前位置：NIS 护理信息系统</span>
           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
-            <span>责任护士：张护士</span>
-            <span>病区：心内科一病区</span>
+            <CurrentUserSwitcher
+              roleLabel="责任护士"
+              storageKey="nis_current_staff"
+              defaultName="张护士"
+              extraInfo="病区：心内科一病区"
+              source="nurse"
+            />
           </div>
         </header>
         <main className="flex-1 overflow-auto p-4"><Outlet /></main>

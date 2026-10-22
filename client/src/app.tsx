@@ -148,6 +148,11 @@ import AnesthesiaPage from './pages/Hospital/Or/AnesthesiaPage';
 import BillingPage from './pages/Hospital/Or/BillingPage';
 import ConsumablesPage from './pages/Hospital/Or/ConsumablesPage';
 import RoomsPage from './pages/Hospital/Or/RoomsPage';
+import SurgeryRequestPage from './pages/Hospital/Or/SurgeryRequestPage';
+import PreopVisitPage from './pages/Hospital/Or/PreopVisitPage';
+import SurgeryRecordPage from './pages/Hospital/Or/SurgeryRecordPage';
+import PacuPage from './pages/Hospital/Or/PacuPage';
+import OrStatisticsPage from './pages/Hospital/Or/OrStatisticsPage';
 import IcuLayout from './pages/Hospital/Icu/IcuLayout';
 import IcuDashboardPage from './pages/Hospital/Icu/IcuDashboardPage';
 import MonitorPage from './pages/Hospital/Icu/MonitorPage';
@@ -169,6 +174,9 @@ import FinancePage from './pages/Hospital/Hrp/FinancePage';
 import MaterialPage from './pages/Hospital/Hrp/MaterialPage';
 import HrpEquipmentPage from './pages/Hospital/Hrp/HrpEquipmentPage';
 import HrpCostPage from './pages/Hospital/Hrp/HrpCostPage';
+import HrpMaterialInventoryPage from './pages/Hospital/Hrp/HrpMaterialInventoryPage';
+import HrpPurchasePage from './pages/Hospital/Hrp/HrpPurchasePage';
+import HrpWarehousePage from './pages/Hospital/Hrp/HrpWarehousePage';
 import InsuranceLayout from './pages/Hospital/Insurance/InsuranceLayout';
 import InsuranceDashboardPage from './pages/Hospital/Insurance/InsuranceDashboardPage';
 import SettlementPage from './pages/Hospital/Insurance/SettlementPage';
@@ -387,6 +395,11 @@ const RoutesComponent = () => {
             <Route path="billing" element={<BillingPage />} />
             <Route path="consumables" element={<ConsumablesPage />} />
             <Route path="rooms" element={<RoomsPage />} />
+            <Route path="surgery-request" element={<SurgeryRequestPage />} />
+            <Route path="preop-visit" element={<PreopVisitPage />} />
+            <Route path="surgery-record" element={<SurgeryRecordPage />} />
+            <Route path="pacu" element={<PacuPage />} />
+            <Route path="statistics" element={<OrStatisticsPage />} />
           </Route>
           <Route path="icu" element={<IcuLayout />}>
             <Route index element={<IcuDashboardPage />} />
@@ -412,6 +425,9 @@ const RoutesComponent = () => {
             <Route path="hr" element={<HrPage />} />
             <Route path="finance" element={<FinancePage />} />
             <Route path="material" element={<MaterialPage />} />
+            <Route path="inventory" element={<HrpMaterialInventoryPage />} />
+            <Route path="purchase" element={<HrpPurchasePage />} />
+            <Route path="warehouse" element={<HrpWarehousePage />} />
             <Route path="equipment" element={<HrpEquipmentPage />} />
             <Route path="cost" element={<HrpCostPage />} />
           </Route>

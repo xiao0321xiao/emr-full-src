@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import React from 'react';
 import {
   FileText,
   Search,
@@ -53,12 +54,16 @@ import { Checkbox } from '@client/src/components/ui/checkbox';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { Patient } from '@client/src/data/patients';
 import type { HisDepartment } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
+interface BodyPartItem {
+  id: string;
+  name: string;
+}
 
-// 检查部位列表
-const BODY_PARTS = [
+const BODY_PARTS: BodyPartItem[] = [
   { id: 'bp-chest', name: '胸部' },
   { id: 'bp-head', name: '头颅' },
   { id: 'bp-abdomen', name: '腹部' },
@@ -104,6 +109,59 @@ interface Report {
 
 const INITIAL_REPORTS: Report[] = [];
 
+interface BodyPartSelectProps {
+  value: string;
+  onChange: (item: BodyPartItem) => void;
+  customItems?: BodyPartItem[];
+  allowCreate?: boolean;
+  onCreate?: (keyword: string) => void;
+  placeholder?: string;
+}
+
+function BodyPartSelect({
+  value,
+  onChange,
+  customItems = [],
+  allowCreate = false,
+  onCreate,
+  placeholder = '请选择检查部位',
+}: BodyPartSelectProps) {
+  const allItems: BodyPartItem[] = [...BODY_PARTS, ...customItems];
+  const SelectComp = SearchableSelect as unknown as React.FC<{
+    items: BodyPartItem[];
+    value: string;
+    onChange: (v: BodyPartItem | BodyPartItem[]) => void;
+    searchKeys: (keyof BodyPartItem)[];
+    labelKey: keyof BodyPartItem;
+    valueKey: keyof BodyPartItem;
+    placeholder?: string;
+    allowCreate?: boolean;
+    onCreate?: (keyword: string) => void;
+    createText?: (kw: string) => string;
+    emptyText?: string;
+  }>;
+
+  const handleChange = (v: BodyPartItem | BodyPartItem[]) => {
+    onChange(v as BodyPartItem);
+  };
+
+  return (
+    <SelectComp
+      items={allItems}
+      value={value}
+      onChange={handleChange}
+      searchKeys={['name']}
+      labelKey="name"
+      valueKey="id"
+      placeholder={placeholder}
+      allowCreate={allowCreate}
+      onCreate={onCreate}
+      createText={(kw) => `添加自定义部位：${kw}`}
+      emptyText="无匹配部位"
+    />
+  );
+}
+
 export default function ReportPage() {
   const [reports, setReports] = useState<Report[]>(INITIAL_REPORTS);
   const [searchKeyword, setSearchKeyword] = useState('');
@@ -125,17 +183,15 @@ export default function ReportPage() {
   const [newDept, setNewDept] = useState<HisDepartment | null>(null);
   const [newModality, setNewModality] = useState('CT');
   const [newBodyPartId, setNewBodyPartId] = useState('');
-  const [customBodyParts, setCustomBodyParts] = useState<{ id: string; name: string }[]>([]);
-  const [customBodyPartInput, setCustomBodyPartInput] = useState('');
+  const [customBodyParts, setCustomBodyParts] = useState<BodyPartItem[]>([]);
   const [newDoctor, setNewDoctor] = useState<Doctor | null>(null);
 
-  const handleAddCustomBodyPart = () => {
-    const name = customBodyPartInput.trim();
+  const handleCreateBodyPart = (keyword: string) => {
+    const name = keyword.trim();
     if (!name) return;
-    const newPart = { id: `custom-bp-${Date.now()}`, name };
+    const newPart: BodyPartItem = { id: `custom-bp-${Date.now()}`, name };
     setCustomBodyParts((prev) => [...prev, newPart]);
     setNewBodyPartId(newPart.id);
-    setCustomBodyPartInput('');
     toast.success(`已添加自定义部位：${name}`);
   };
 
@@ -838,37 +894,14 @@ export default function ReportPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>检查部位</Label>
-                <Select value={newBodyPartId} onValueChange={setNewBodyPartId}>
-                  <SelectTrigger className="h-9">
-                    <SelectValue placeholder="请选择检查部位" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {BODY_PARTS.map((bp) => (
-                      <SelectItem key={bp.id} value={bp.id}>{bp.name}</SelectItem>
-                    ))}
-                    {customBodyParts.map((bp) => (
-                      <SelectItem key={bp.id} value={bp.id}>{bp.name}（自定义）</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <div className="flex items-center gap-1 mt-1">
-                  <Input
-                    size={1}
-                    className="h-7 text-xs"
-                    placeholder="或输入自定义部位"
-                    value={customBodyPartInput}
-                    onChange={(e) => setCustomBodyPartInput(e.target.value)}
-                  />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 px-2 text-xs"
-                    onClick={handleAddCustomBodyPart}
-                    disabled={!customBodyPartInput.trim()}
-                  >
-                    添加
-                  </Button>
-                </div>
+                <BodyPartSelect
+                  value={newBodyPartId}
+                  onChange={(item) => setNewBodyPartId(item.id)}
+                  customItems={customBodyParts}
+                  allowCreate
+                  onCreate={handleCreateBodyPart}
+                  placeholder="搜索或选择检查部位"
+                />
               </div>
               <div className="space-y-1.5">
                 <Label>申请医生</Label>
