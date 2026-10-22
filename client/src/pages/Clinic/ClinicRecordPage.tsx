@@ -189,6 +189,7 @@ const ClinicRecordPage = () => {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [pages, setPages] = useState<number[][]>([]);
+  const [signed, setSigned] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [errorType, setErrorType] = useState<ErrorType | null>(null);
@@ -839,6 +840,8 @@ const ClinicRecordPage = () => {
       </div>
     </div>`;
 
+    const signatureAbsUrl = new URL(signatureImg, window.location.href).href;
+
     const dedupAuxExam = (text: string): string => {
       if (!text) return text;
       const lines = text.split('\n').filter((l) => l.trim());
@@ -869,6 +872,7 @@ const ClinicRecordPage = () => {
     @page {
       size: A4 portrait;
       margin: 18mm 18mm 20mm 18mm;
+      counter-increment: page;
     }
     * {
       box-sizing: border-box;
@@ -876,10 +880,11 @@ const ClinicRecordPage = () => {
     body {
       font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
       font-size: 12pt;
-      line-height: 1.7;
+      line-height: 1.5;
       color: #1a202c;
       margin: 0;
       padding: 0;
+      counter-reset: page 0;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -946,7 +951,7 @@ const ClinicRecordPage = () => {
     }
     /* section */
     .section {
-      margin-bottom: 10px;
+      margin-bottom: 12px;
       break-inside: auto;
       page-break-inside: auto;
     }
@@ -958,7 +963,7 @@ const ClinicRecordPage = () => {
     .section-body {
       font-size: 12pt;
       color: #1a202c;
-      line-height: 1.7;
+      line-height: 1.5;
     }
     .indent-text {
       text-indent: 2em;
@@ -1003,6 +1008,11 @@ const ClinicRecordPage = () => {
       padding-top: 20px;
       margin-left: 4px;
     }
+    .signature-img {
+      height: 28px;
+      vertical-align: bottom;
+      margin-bottom: -2px;
+    }
     /* 页脚：三栏布局，左空 / 中间页码 / 右边打印时间 */
     .footer {
       position: fixed;
@@ -1024,7 +1034,7 @@ const ClinicRecordPage = () => {
       text-align: center;
     }
     .footer-center::before {
-      content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
+      content: "第 " counter(page) " 页 / 共 " attr(data-total) " 页";
     }
     .footer-right {
       width: 33%;
@@ -1032,8 +1042,8 @@ const ClinicRecordPage = () => {
     }
     /* 避免孤行 */
     p, div {
-      orphans: 3;
-      widows: 3;
+      orphans: 2;
+      widows: 2;
     }
     .whitespace-pre-wrap {
       white-space: pre-wrap;
@@ -1045,15 +1055,6 @@ const ClinicRecordPage = () => {
       margin-right: 16px;
       margin-top: 8px;
       margin-bottom: 4px;
-    }
-    /* 量表免责声明 */
-    .scale-disclaimer {
-      font-size: 10pt;
-      color: #999;
-      text-align: center;
-      margin-top: 20px;
-      padding-top: 10px;
-      border-top: 1px solid #e2e8f0;
     }
     .treatment-qr svg {
       width: 80px;
@@ -1117,11 +1118,9 @@ const ClinicRecordPage = () => {
   ${prescriptionHtml}
 
    <div class="signature-block">
-     <span>医师签名：</span><span class="signature-line"></span>
-   </div>
-
-   <div class="scale-disclaimer">
-     本测评结果仅供参考，不作为诊断依据。如有疑问请咨询专业医师。
+     <span>医师签名：</span>${signed
+       ? `<img src="${signatureAbsUrl}" class="signature-img" alt="医师签名"/>`
+       : `<span class="signature-line"></span>`}
    </div>
 
    <div class="footer">
@@ -1137,10 +1136,29 @@ const ClinicRecordPage = () => {
     printWin.document.write(htmlContent);
     printWin.document.close();
 
+    // 计算总页数并注入页脚
+    const updateTotalPages = (): void => {
+      if (printWin.closed) return;
+      try {
+        const doc = printWin.document;
+        const bodyEl = doc.body;
+        if (!bodyEl) return;
+        const pageHeightPx = CONTENT_HEIGHT_PX;
+        const total = Math.max(1, Math.ceil(bodyEl.scrollHeight / pageHeightPx));
+        const footerCenters = doc.querySelectorAll('.footer-center');
+        footerCenters.forEach((el) => {
+          el.setAttribute('data-total', String(total));
+        });
+      } catch (e) {
+        logger.warn('计算打印总页数失败', e);
+      }
+    };
+
     // 等待内容和字体加载后打印
     const tryPrint = (): void => {
       if (printWin.closed) return;
       try {
+        updateTotalPages();
         printWin.focus();
         printWin.print();
       } catch (e) {
@@ -1542,15 +1560,21 @@ const ClinicRecordPage = () => {
              </span>
            </div>
            <div className="flex flex-col items-end gap-1">
-             <div className="flex items-center gap-2">
-               <button
-                 onClick={handlePrint}
-                 className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
-               >
-                 <Printer className="w-4 h-4" />
-                 打印
-               </button>
-               <button
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setSigned((s) => !s)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
+                >
+                  {signed ? '取消签名' : '电子签名'}
+                </button>
+                <button
+                  onClick={handlePrint}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
+                >
+                  <Printer className="w-4 h-4" />
+                  打印
+                </button>
+                <button
                  onClick={handleExportImage}
                  disabled={exporting}
                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#3182ce] border border-white/20 rounded-[2px] hover:bg-[#2a6bb0] transition-colors disabled:opacity-60"
@@ -1600,29 +1624,49 @@ const ClinicRecordPage = () => {
                     </div>
                   ))}
                   {/* 医师签名：只在最后一页，预留足够签名空间 */}
-                  {isLastPage && (
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'flex-end',
-                        marginTop: '30px',
-                        paddingTop: '20px',
-                        marginBottom: '20px',
-                      }}
-                    >
-                      <span
-                        style={{
-                          lineHeight: '44px',
-                          letterSpacing: '0.1em',
-                          fontSize: '14px',
-                          color: '#1a202c',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
-                      </span>
-                    </div>
-                  )}
+                   {isLastPage && (
+                     <div
+                       style={{
+                         display: 'flex',
+                         justifyContent: 'flex-end',
+                         alignItems: 'flex-end',
+                         marginTop: '30px',
+                         paddingTop: '20px',
+                         marginBottom: '20px',
+                       }}
+                     >
+                       <span
+                         style={{
+                           fontSize: '14px',
+                           color: '#1a202c',
+                           whiteSpace: 'nowrap',
+                           marginRight: '4px',
+                         }}
+                       >
+                         医师签名：
+                       </span>
+                       {signed ? (
+                         <Image
+                           src={signatureImg}
+                           alt="医师签名"
+                           style={{
+                             height: '24px',
+                             verticalAlign: 'bottom',
+                             marginBottom: '-2px',
+                           }}
+                         />
+                       ) : (
+                         <span
+                           style={{
+                             display: 'inline-block',
+                             borderBottom: '1px solid #333',
+                             minWidth: '120px',
+                             paddingTop: '20px',
+                           }}
+                         />
+                       )}
+                     </div>
+                   )}
                 </div>
 
                 {/* 页脚：页码 + 打印时间 */}
@@ -1701,27 +1745,47 @@ const ClinicRecordPage = () => {
               </div>
             ))}
           </div>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              marginTop: '30px',
-              paddingTop: '20px',
-            }}
-          >
-             <span
-               style={{
-                 lineHeight: '44px',
-                 letterSpacing: '0.1em',
-                 fontSize: '14px',
-                 color: '#1a202c',
-                 whiteSpace: 'nowrap',
-               }}
-             >
-               医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
-             </span>
-          </div>
-        </div>
+           <div
+             style={{
+               display: 'flex',
+               justifyContent: 'flex-end',
+               alignItems: 'flex-end',
+               marginTop: '30px',
+               paddingTop: '20px',
+             }}
+           >
+              <span
+                style={{
+                  fontSize: '14px',
+                  color: '#1a202c',
+                  whiteSpace: 'nowrap',
+                  marginRight: '4px',
+                }}
+              >
+                医师签名：
+              </span>
+              {signed ? (
+                <Image
+                  src={signatureImg}
+                  alt="医师签名"
+                  style={{
+                    height: '24px',
+                    verticalAlign: 'bottom',
+                    marginBottom: '-2px',
+                  }}
+                />
+              ) : (
+                <span
+                  style={{
+                    display: 'inline-block',
+                    borderBottom: '1px solid #333',
+                    minWidth: '120px',
+                    paddingTop: '20px',
+                  }}
+                />
+              )}
+           </div>
+         </div>
 
         {/* 离屏测量容器：宽度 = A4 内容区宽度（174mm） */}
        <div
