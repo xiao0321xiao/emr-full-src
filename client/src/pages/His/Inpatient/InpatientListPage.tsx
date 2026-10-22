@@ -8,6 +8,10 @@ import {
   Plus,
    Trash2,
    LogOut,
+   User,
+   Stethoscope,
+   FileText,
+   ClipboardList,
  } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -61,6 +65,10 @@ export default function InpatientListPage() {
   const [deletingLoading, setDeletingLoading] = useState(false);
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
+
+  // 患者详情弹窗
+  const [detailDialogOpen, setDetailDialogOpen] = useState(false);
+  const [detailPatient, setDetailPatient] = useState<HisInpatient | null>(null);
 
   // 添加患者弹窗
   const [addDialogOpen, setAddDialogOpen] = useState(false);
@@ -445,12 +453,14 @@ export default function InpatientListPage() {
                       <td className="py-3 px-3 text-slate-600">
                         {ip.gender === 'male' ? '男' : ip.gender === 'female' ? '女' : '-'}
                       </td>
-                      <td className="py-3 px-3 text-slate-600">{ip.age}岁</td>
+                       <td className="py-3 px-3 text-slate-600">
+                         {ip.age && ip.age !== '0' ? `${ip.age}岁` : '-'}
+                       </td>
                       <td className="py-3 px-3 text-slate-600">{ip.currentDeptName}</td>
                       <td className="py-3 px-3 text-slate-600">{ip.bedNo || '-'}</td>
-                      <td className="py-3 px-3 text-slate-600 max-w-[160px] truncate">
-                        {ip.diagnosis || '-'}
-                      </td>
+                       <td className="py-3 px-3 text-slate-600 max-w-[240px] leading-relaxed whitespace-normal break-words">
+                         {ip.diagnosis || '-'}
+                       </td>
                       <td className="py-3 px-3 text-slate-600 flex items-center gap-1">
                         <CalendarDays className="w-3 h-3" />
                         {ip.admissionDate?.toString().slice(0, 10) || '-'}
@@ -458,14 +468,18 @@ export default function InpatientListPage() {
                       <td className="py-3 px-3">{getStatusBadge(ip.status)}</td>
                       <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => navigate(`/his/doctor/orders?inpatientId=${ip.id}`)}
-                          >
-                            <Eye className="w-3 h-3 mr-1" />
-                            查看
-                          </Button>
+                           <Button
+                             size="sm"
+                             variant="outline"
+                             onClick={() => {
+                               setDetailPatient(ip);
+                               setDetailDialogOpen(true);
+                             }}
+                             aria-label={`查看 ${ip.patientName} 的患者档案`}
+                           >
+                             <Eye className="w-3 h-3 mr-1" />
+                             查看
+                           </Button>
                           {ip.status === 'admitted' && (
                             <Button
                               size="sm"
@@ -524,7 +538,112 @@ export default function InpatientListPage() {
         </CardContent>
       </Card>
 
-      {/* 删除确认对话框 */}
+       {/* 患者详情弹窗 */}
+       <Dialog open={detailDialogOpen} onOpenChange={setDetailDialogOpen}>
+         <DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col gap-0 p-0">
+           <DialogHeader className="px-6 py-4 border-b border-slate-200">
+             <DialogTitle className="text-lg">
+               患者档案 - {detailPatient?.patientName || ''}
+             </DialogTitle>
+           </DialogHeader>
+           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-5">
+             {detailPatient && (
+               <>
+                 {/* 基本信息 */}
+                 <div>
+                   <h3 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                     <User className="w-4 h-4 text-blue-600" />
+                     基本信息
+                   </h3>
+                   <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-lg text-sm">
+                     <div>
+                       <div className="text-slate-500 text-xs mb-1">姓名</div>
+                       <div className="font-medium text-slate-800">{detailPatient.patientName}</div>
+                     </div>
+                     <div>
+                       <div className="text-slate-500 text-xs mb-1">性别 / 年龄</div>
+                       <div className="text-slate-700">
+                         {detailPatient.gender === 'male' ? '男' : detailPatient.gender === 'female' ? '女' : '-'}
+                         {' / '}
+                         {detailPatient.age && detailPatient.age !== '0' ? `${detailPatient.age}岁` : '-'}
+                       </div>
+                     </div>
+                     <div>
+                       <div className="text-slate-500 text-xs mb-1">住院号</div>
+                       <div className="text-slate-700 font-mono">{detailPatient.inpatientNo || '-'}</div>
+                     </div>
+                     <div>
+                       <div className="text-slate-500 text-xs mb-1">状态</div>
+                       <div>{getStatusBadge(detailPatient.status)}</div>
+                     </div>
+                     <div>
+                       <div className="text-slate-500 text-xs mb-1">科室</div>
+                       <div className="text-slate-700">{detailPatient.currentDeptName || '-'}</div>
+                     </div>
+                     <div>
+                       <div className="text-slate-500 text-xs mb-1">床号</div>
+                       <div className="text-slate-700">{detailPatient.bedNo ? `${detailPatient.bedNo}床` : '-'}</div>
+                     </div>
+                     <div>
+                       <div className="text-slate-500 text-xs mb-1">入院日期</div>
+                       <div className="text-slate-700">
+                         {detailPatient.admissionDate?.toString().slice(0, 10) || '-'}
+                       </div>
+                     </div>
+                     <div>
+                       <div className="text-slate-500 text-xs mb-1">出院日期</div>
+                       <div className="text-slate-700">
+                         {detailPatient.dischargeDate?.toString().slice(0, 10) || '-'}
+                       </div>
+                     </div>
+                   </div>
+                 </div>
+
+                 {/* 诊断 */}
+                 <div>
+                   <h3 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                     <Stethoscope className="w-4 h-4 text-emerald-600" />
+                     诊断
+                   </h3>
+                   <div className="bg-slate-50 p-4 rounded-lg text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
+                     {detailPatient.diagnosis || '暂无诊断信息'}
+                   </div>
+                 </div>
+
+                 {/* 病史摘要 */}
+                 <div>
+                   <h3 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                     <FileText className="w-4 h-4 text-blue-600" />
+                     病史摘要
+                   </h3>
+                   <div className="bg-slate-50 p-4 rounded-lg text-sm text-slate-600 leading-relaxed">
+                     {(detailPatient as { chiefComplaint?: string })?.chiefComplaint || '暂无病史摘要'}
+                   </div>
+                 </div>
+
+                 {/* 当前医嘱概览 */}
+                 <div>
+                   <h3 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                     <ClipboardList className="w-4 h-4 text-amber-600" />
+                     当前医嘱概览
+                   </h3>
+                   <div className="bg-slate-50 p-4 rounded-lg text-sm text-slate-600">
+                     <div className="text-xs text-slate-400 mb-2">主治医生：{(detailPatient as { attendingDoctor?: string })?.attendingDoctor || '-'}</div>
+                     <div className="text-slate-500 text-sm">暂无长期医嘱记录</div>
+                   </div>
+                 </div>
+               </>
+             )}
+           </div>
+           <DialogFooter className="px-6 py-3 border-t border-slate-200">
+             <Button variant="outline" onClick={() => setDetailDialogOpen(false)}>
+               关闭
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* 删除确认对话框 */}
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

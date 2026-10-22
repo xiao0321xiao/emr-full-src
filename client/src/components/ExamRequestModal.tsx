@@ -771,7 +771,7 @@ export function ExamRequestModal({
                                 </Select>
                               </div>
                             )}
-                            <div className="space-y-2">
+                             <div className="space-y-1.5">
                               <div>
                                 <Label className="text-xs text-slate-500 mb-1 block">影像所见</Label>
                                 <Textarea
@@ -939,7 +939,7 @@ export function ExamRequestModal({
                                 </Select>
                               </div>
                             )}
-                            <div className="space-y-2">
+                             <div className="space-y-1.5">
                               <div>
                                 <Label className="text-xs text-slate-500 mb-1 block">得分</Label>
                                 <Input

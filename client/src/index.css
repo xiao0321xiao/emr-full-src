@@ -401,4 +401,51 @@
   #report-content .print-page-indicator {
     display: none !important;
   }
+
+  /* ========== HIS 病历文书打印样式 ========== */
+  #print-content {
+    background: #fff !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    color: #1a202c !important;
+    font-size: 12pt;
+    line-height: 1.6;
+  }
+
+  #print-content input,
+  #print-content textarea,
+  #print-content select {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: #1a202c !important;
+    padding: 2px 0 !important;
+  }
+
+  /* 各区块不跨页断开 */
+  #print-content .section-card,
+  #print-content [class*="SectionCard"],
+  #print-content .space-y-4 > div,
+  #print-content .space-y-5 > div {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* 打印时去掉卡片阴影和边框 */
+  #print-content .shadow-sm,
+  #print-content .shadow-md,
+  #print-content .shadow-lg {
+    box-shadow: none !important;
+  }
+
+  #print-content .border,
+  #print-content .border-b {
+    border-color: #cbd5e0 !important;
+  }
 }

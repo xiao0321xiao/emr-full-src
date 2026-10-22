@@ -76,7 +76,8 @@ export default function ConsentCriticalPage() {
   const handleSave = () => { toast.success('通知书已保存'); };
   const handleSubmit = () => { toast.success('通知书已送达并签字'); };
 
-  const handleDoctorSelect = (name: string) => {
+  const handleDoctorSelect = (doctor: { name: string }) => {
+    const name = doctor.name;
     setDoctorName(name);
     setDoctorSigned(true);
   };

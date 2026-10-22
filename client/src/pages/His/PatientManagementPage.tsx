@@ -894,8 +894,8 @@ export default function PatientManagementPage() {
             {/* 诊断与病史 */}
             <div className="space-y-4 pt-3 border-t border-slate-100">
               <h4 className="text-sm font-medium text-slate-700">诊断与病史</h4>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2 col-span-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5 col-span-2">
                   <Label>诊断</Label>
                   <IcdSearchInput
                     value={formData.diagnosis || ''}
@@ -904,7 +904,7 @@ export default function PatientManagementPage() {
                     rows={2}
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label htmlFor="fm-allergy">过敏史</Label>
                   <Input
                     id="fm-allergy"
@@ -913,7 +913,7 @@ export default function PatientManagementPage() {
                     placeholder="如：青霉素过敏、海鲜过敏等"
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label htmlFor="fm-past">既往史</Label>
                   <Input
                     id="fm-past"
@@ -922,7 +922,7 @@ export default function PatientManagementPage() {
                     placeholder="如：高血压、糖尿病等"
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label htmlFor="fm-present">现病史</Label>
                   <Input
                     id="fm-present"
@@ -931,7 +931,7 @@ export default function PatientManagementPage() {
                     placeholder="请输入现病史"
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <Label htmlFor="fm-family">家族史</Label>
                   <Input
                     id="fm-family"
@@ -1064,7 +1064,7 @@ export default function PatientManagementPage() {
 
               {/* 病史信息 */}
               {(viewingPatient.presentIllness || viewingPatient.familyHistory) && (
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <h4 className="text-sm font-medium text-slate-700 flex items-center gap-2">
                     <span className="w-1 h-4 bg-rose-500 rounded-full" />
                     病史信息

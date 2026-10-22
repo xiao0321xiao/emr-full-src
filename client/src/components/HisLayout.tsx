@@ -369,7 +369,7 @@ export default function HisLayout() {
 
   return (
     <div className="flex h-screen bg-slate-100 overflow-hidden">
-      <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0">
+      <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0 print:hidden">
         <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
           <Building2 size={22} className="text-blue-400 mr-2" />
           <span className="font-bold text-lg">HIS 住院系统</span>
@@ -441,7 +441,7 @@ export default function HisLayout() {
       </aside>
 
       <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
+        <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0 print:hidden">
           <div className="flex items-center">
             <MapPin size={14} className="text-blue-600 mr-1.5" />
             <span className="text-sm text-slate-500 mr-1">当前院区：</span>
@@ -496,7 +496,7 @@ export default function HisLayout() {
             </Button>
           </div>
         </header>
-        <main className="flex-1 overflow-auto p-4"><Outlet /></main>
+        <main className="flex-1 overflow-auto p-4 print:overflow-visible print:p-0"><Outlet /></main>
       </div>
 
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>

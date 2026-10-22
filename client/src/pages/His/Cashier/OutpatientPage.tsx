@@ -44,6 +44,12 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { FEE_ITEMS, FEE_CATEGORIES, type FeeItem } from '@client/src/data/fee-items';
+import {
+  DRUG_SPEC_LIST,
+  searchDrugSpecs,
+  type DrugSpecItem,
+  formatDrugDisplayName,
+} from '@client/src/data/drugs';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
@@ -176,7 +182,7 @@ export default function OutpatientPage() {
 
   const filteredFeeItems = useMemo(() => {
     let list = FEE_ITEMS;
-    if (itemTab !== 'all') {
+    if (itemTab !== 'all' && itemTab !== 'drug') {
       list = list.filter((i) => i.category === itemTab);
     }
     if (itemSearch.trim()) {
@@ -188,6 +194,15 @@ export default function OutpatientPage() {
       );
     }
     return list.slice(0, 50);
+  }, [itemTab, itemSearch]);
+
+  // 药品费搜索结果
+  const filteredDrugItems = useMemo(() => {
+    if (itemTab !== 'drug' && itemTab !== 'all') return [];
+    if (!itemSearch.trim()) {
+      return itemTab === 'drug' ? DRUG_SPEC_LIST.slice(0, 50) : [];
+    }
+    return searchDrugSpecs(itemSearch);
   }, [itemTab, itemSearch]);
 
   const totalAmount = useMemo(() => {
@@ -258,7 +273,27 @@ export default function OutpatientPage() {
       subtotal: item.price,
     };
     setFeeItems((prev) => [...prev, newItem]);
-    setItemDialogOpen(false);
+    // 弹窗保持打开，允许继续添加
+    setItemSearch('');
+  };
+
+  // 从药品库添加药品费项目
+  const addDrugFeeItem = (drug: DrugSpecItem) => {
+    const newItem: FeeLineItem = {
+      id: `drug_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      itemKey: drug.id,
+      itemName: formatDrugDisplayName(drug),
+      category: 'drug',
+      categoryLabel: '药品费',
+      price: drug.price,
+      unit: drug.unit,
+      quantity: 1,
+      subtotal: drug.price,
+    };
+    setFeeItems((prev) => [...prev, newItem]);
+    // 弹窗保持打开，清空搜索继续添加
+    setItemSearch('');
+    toast(`已添加：${drug.genericName}（${drug.brandName}）`);
   };
 
   const openCustomItem = () => {
@@ -289,7 +324,7 @@ export default function OutpatientPage() {
     };
     setFeeItems((prev) => [...prev, newItem]);
     setCustomItemOpen(false);
-    setItemDialogOpen(false);
+    setItemSearch('');
     toast('已添加自定义收费项目');
   };
 
@@ -532,15 +567,15 @@ export default function OutpatientPage() {
                         <TableCell className="text-sm font-medium text-slate-800">{item.itemName}</TableCell>
                         <TableCell className="text-sm text-right">¥{item.price.toFixed(2)}</TableCell>
                         <TableCell className="text-sm text-center text-slate-500">{item.unit}</TableCell>
-                        <TableCell className="text-center">
-                          <input
-                            type="number"
-                            min={1}
-                            value={item.quantity}
-                            onChange={(e) => updateQuantity(item.id, Math.max(1, Number(e.target.value) || 1))}
-                            className="w-16 px-2 py-1 border border-slate-300 rounded text-center text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                          />
-                        </TableCell>
+                         <TableCell className="text-center">
+                           <Input
+                             type="number"
+                             min={1}
+                             value={item.quantity}
+                             onChange={(e) => updateQuantity(item.id, Math.max(1, Number(e.target.value) || 1))}
+                             className="h-8 text-sm text-center w-16 mx-auto"
+                           />
+                         </TableCell>
                         <TableCell className="text-sm text-right font-semibold text-[#e53e3e]">
                           ¥{item.subtotal.toFixed(2)}
                         </TableCell>
@@ -574,9 +609,9 @@ export default function OutpatientPage() {
 
           {/* 支付方式和收费员 */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>支付方式</Label>
-              <div className="flex gap-2 flex-wrap">
+            <div className="space-y-1.5">
+               <Label>支付方式</Label>
+               <div className="flex gap-2 flex-wrap">
                 {PAYMENT_METHODS.map((m) => (
                   <label
                     key={m.value}
@@ -599,8 +634,8 @@ export default function OutpatientPage() {
                 ))}
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="cashierName">收费员</Label>
+            <div className="space-y-1.5">
+               <Label htmlFor="cashierName">收费员</Label>
               <Input
                 id="cashierName"
                 value={cashierName}
@@ -713,15 +748,20 @@ export default function OutpatientPage() {
 
       {/* 添加项目弹窗 */}
       <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle>选择收费项目</DialogTitle>
+            <DialogTitle className="flex items-center justify-between">
+              <span>选择收费项目</span>
+              <Badge variant="secondary" className="text-xs font-normal">
+                已选 {feeItems.length} 项 / ¥{totalAmount.toFixed(2)}
+              </Badge>
+            </DialogTitle>
           </DialogHeader>
           <div className="relative mb-3">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
               className="pl-9"
-              placeholder="搜索项目名称/拼音/分类..."
+              placeholder={itemTab === 'drug' ? '搜索药品（通用名/商品名/规格/厂家）...' : '搜索项目名称/拼音/分类...'}
               value={itemSearch}
               onChange={(e) => setItemSearch(e.target.value)}
               autoFocus
@@ -730,13 +770,79 @@ export default function OutpatientPage() {
           <Tabs value={itemTab} onValueChange={setItemTab}>
             <TabsList className="flex-wrap h-auto">
               <TabsTrigger value="all">全部</TabsTrigger>
+              <TabsTrigger value="drug">药品费</TabsTrigger>
               {FEE_CATEGORIES.map((c) => (
                 <TabsTrigger key={c.value} value={c.value}>{c.label}</TabsTrigger>
               ))}
             </TabsList>
           </Tabs>
           <div className="flex-1 overflow-y-auto -mx-6 px-6 mt-3">
-            {filteredFeeItems.length === 0 ? (
+            {/* 药品费列表 */}
+            {itemTab === 'drug' && filteredDrugItems.length > 0 && (
+              <div className="space-y-1">
+                {filteredDrugItems.map((drug) => (
+                  <div
+                    key={drug.id}
+                    className="flex items-center justify-between p-2 hover:bg-blue-50 rounded-md cursor-pointer transition-colors group"
+                    onClick={() => addDrugFeeItem(drug)}
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium text-slate-800 truncate">
+                        {drug.genericName}
+                        {drug.brandName && drug.brandName !== drug.genericName && (
+                          <span className="text-slate-500 font-normal">（{drug.brandName}）</span>
+                        )}
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
+                        <span>{drug.dosageForm}</span>
+                        <span className="text-slate-300">|</span>
+                        <span>{drug.spec}</span>
+                        <span className="text-slate-300">|</span>
+                        <span>{drug.manufacturer}</span>
+                      </div>
+                    </div>
+                    <div className="text-right flex items-center gap-2 flex-shrink-0">
+                      <div>
+                        <div className="text-sm text-blue-600 font-semibold">¥{drug.price.toFixed(2)}</div>
+                        <div className="text-[11px] text-slate-400">/{drug.unit}</div>
+                      </div>
+                      <Button size="sm" variant="default" className="h-7 text-xs opacity-0 group-hover:opacity-100 transition-opacity bg-blue-600 hover:bg-blue-700">
+                        <Plus className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* 全部 tab 时同时显示药品和非药品结果 */}
+            {itemTab === 'all' && itemSearch.trim() && filteredDrugItems.length > 0 && (
+              <div className="mb-3">
+                <div className="text-xs font-medium text-slate-500 mb-1.5 px-1">药品</div>
+                <div className="space-y-1">
+                  {filteredDrugItems.slice(0, 10).map((drug) => (
+                    <div
+                      key={drug.id}
+                      className="flex items-center justify-between p-2 hover:bg-blue-50 rounded-md cursor-pointer transition-colors group"
+                      onClick={() => addDrugFeeItem(drug)}
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium text-slate-800 truncate">
+                          {drug.genericName}（{drug.brandName}）
+                        </div>
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          {drug.dosageForm} {drug.spec} · {drug.manufacturer}
+                        </div>
+                      </div>
+                      <div className="text-sm text-blue-600 font-semibold">¥{drug.price.toFixed(2)}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 非药品收费项目列表 */}
+            {(itemTab !== 'drug') && filteredFeeItems.length === 0 && (!itemSearch.trim() || itemTab !== 'all' || filteredDrugItems.length === 0) ? (
               <div className="space-y-4 py-4">
                 <div className="text-center py-4 text-slate-400 text-sm">无匹配项目</div>
                 <Button variant="outline" className="w-full" onClick={openCustomItem}>
@@ -744,35 +850,49 @@ export default function OutpatientPage() {
                   自定义添加项目
                 </Button>
               </div>
-            ) : (
+            ) : itemTab !== 'drug' && filteredFeeItems.length > 0 ? (
               <div className="space-y-1">
+                {itemTab === 'all' && itemSearch.trim() && filteredDrugItems.length > 0 && (
+                  <div className="text-xs font-medium text-slate-500 mb-1.5 mt-3 px-1">其他收费项目</div>
+                )}
                 {filteredFeeItems.map((item) => (
                   <div
                     key={item.key}
-                    className="flex items-center justify-between p-2 hover:bg-blue-50 rounded-md cursor-pointer transition-colors"
+                    className="flex items-center justify-between p-2 hover:bg-blue-50 rounded-md cursor-pointer transition-colors group"
                     onClick={() => addFeeItem(item)}
                   >
                     <div className="flex items-center gap-2">
                       <Badge variant="secondary" className="text-xs">{item.categoryLabel}</Badge>
                       <span className="text-sm font-medium text-slate-800">{item.name}</span>
                     </div>
-                    <div className="text-right">
-                      <span className="text-sm text-blue-600 font-semibold">¥{item.price.toFixed(2)}</span>
-                      <span className="text-xs text-slate-400 ml-1">/{item.unit}</span>
+                    <div className="flex items-center gap-2">
+                      <div className="text-right">
+                        <span className="text-sm text-blue-600 font-semibold">¥{item.price.toFixed(2)}</span>
+                        <span className="text-xs text-slate-400 ml-1">/{item.unit}</span>
+                      </div>
+                      <Button size="sm" variant="default" className="h-7 text-xs opacity-0 group-hover:opacity-100 transition-opacity bg-blue-600 hover:bg-blue-700">
+                        <Plus className="w-3.5 h-3.5" />
+                      </Button>
                     </div>
                   </div>
                 ))}
               </div>
-            )}
+            ) : null}
           </div>
-          {filteredFeeItems.length > 0 && (
-            <div className="pt-3 mt-3 border-t border-slate-100">
-              <Button variant="outline" className="w-full" onClick={openCustomItem}>
-                <Plus className="w-4 h-4 mr-2" />
-                自定义添加项目
-              </Button>
-            </div>
-          )}
+
+          {/* 底部操作区 */}
+          <div className="pt-3 mt-3 border-t border-slate-100 flex items-center gap-2">
+            <Button variant="outline" className="flex-1" onClick={openCustomItem}>
+              <Plus className="w-4 h-4 mr-2" />
+              自定义
+            </Button>
+            <Button
+              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
+              onClick={() => setItemDialogOpen(false)}
+            >
+              完成
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

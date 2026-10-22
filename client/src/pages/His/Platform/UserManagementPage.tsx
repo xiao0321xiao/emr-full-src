@@ -82,17 +82,20 @@ class DebugErrorBoundary extends React.Component<
   }
 }
 
-const ROLE_OPTIONS: { value: HisUserRole; label: string }[] = [
+// 注：therapist 为前端扩展角色，后端 HisUserRole 未包含时会透传字符串
+const ROLE_OPTIONS: { value: HisUserRole | 'therapist'; label: string }[] = [
   { value: 'admin', label: '管理员' },
   { value: 'doctor', label: '医生' },
   { value: 'nurse', label: '护士' },
   { value: 'pharmacist', label: '药师' },
+  { value: 'therapist', label: '治疗师' },
 ];
 
 const TITLE_OPTIONS: Record<string, string[]> = {
   doctor: ['住院医师', '主治医师', '副主任医师', '主任医师'],
   nurse: ['护士', '护师', '主管护师', '副主任护师', '主任护师'],
   pharmacist: ['药师', '主管药师', '副主任药师', '主任药师'],
+  therapist: ['心理治疗师', '初级心理治疗师', '中级心理治疗师', '高级心理治疗师', '副主任心理治疗师', '主任心理治疗师'],
   admin: ['系统管理员', '高级管理员'],
 };
 
@@ -101,9 +104,10 @@ const ALL_TITLE_OPTIONS = [
   '主任医师', '副主任医师', '主治医师', '住院医师',
   '主任护师', '副主任护师', '主管护师', '护师', '护士',
   '主任药师', '主管药师', '药师',
+  '主任心理治疗师', '副主任心理治疗师', '高级心理治疗师', '中级心理治疗师', '心理治疗师', '初级心理治疗师',
 ];
 
-function getTitleOptions(roles: HisUserRole[]): string[] {
+function getTitleOptions(roles: (HisUserRole | 'therapist')[]): string[] {
   const set = new Set<string>();
   for (const r of roles) {
     const arr = TITLE_OPTIONS[r];
@@ -129,13 +133,14 @@ const roleMap: Record<string, { label: string; className: string }> = {
   doctor: { label: '医生', className: 'bg-blue-100 text-blue-700' },
   nurse: { label: '护士', className: 'bg-pink-100 text-pink-700' },
   pharmacist: { label: '药师', className: 'bg-emerald-100 text-emerald-700' },
+  therapist: { label: '治疗师', className: 'bg-violet-100 text-violet-700' },
 };
 
 interface FormState {
   username: string;
   password: string;
   realName: string;
-  roles: HisUserRole[];
+  roles: (HisUserRole | 'therapist')[];
   departmentId: string | undefined;
   titles: string[];
   level: string;
@@ -150,7 +155,7 @@ const initialForm: FormState = {
   username: '',
   password: '',
   realName: '',
-  roles: ['doctor'],
+  roles: ['doctor' as HisUserRole],
   departmentId: undefined,
   titles: [],
   level: 'junior',
@@ -253,7 +258,7 @@ function UserManagementPage() {
       username: user.username,
       password: '',
       realName: user.realName,
-      roles: user.roles,
+      roles: user.roles as (HisUserRole | 'therapist')[],
       departmentId: user.departmentId || undefined,
       titles: parseTitles(user.title),
       level: user.level || 'junior',
@@ -266,7 +271,7 @@ function UserManagementPage() {
     setDialogOpen(true);
   };
 
-  const handleRoleToggle = (roleValue: HisUserRole) => {
+  const handleRoleToggle = (roleValue: HisUserRole | 'therapist') => {
     setForm((f) => {
       const exists = f.roles.includes(roleValue);
       const next = exists
@@ -308,7 +313,7 @@ function UserManagementPage() {
         if (editingId) {
         const patchData: HisUpdateUserRequest = {
           realName: form.realName.trim(),
-          roles: form.roles,
+          roles: form.roles as HisUserRole[],
           gender: form.gender,
           departmentId: form.departmentId || undefined,
           department: deptOptions.find((d) => d.id === form.departmentId)?.name,
@@ -328,7 +333,7 @@ function UserManagementPage() {
           username: form.username.trim(),
           password: form.password,
           realName: form.realName.trim(),
-          roles: form.roles,
+          roles: form.roles as HisUserRole[],
           gender: form.gender,
           departmentId: form.departmentId || undefined,
           department: deptOptions.find((d) => d.id === form.departmentId)?.name,

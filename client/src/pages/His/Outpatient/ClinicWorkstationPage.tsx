@@ -23,6 +23,7 @@ import {
   ClipboardList,
   QrCode,
   ListChecks,
+  Printer,
 } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -63,11 +64,16 @@ import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import {
   USAGE_OPTIONS,
   FREQUENCY_OPTIONS,
-  extractDoseUnit,
-  type DrugItem,
 } from '@client/src/data/drug-database';
+import {
+  type DrugSpecItem,
+  extractDoseUnitFromSpec,
+  formatDrugDisplayName,
+} from '@client/src/data/drugs';
 import { DrugSelect, PatientSelect, DepartmentSelect } from '@client/src/components/selectors';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { HisDepartment } from '@shared/api.interface';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { ExamRequestModal } from '@client/src/components/ExamRequestModal';
 import { usePatients } from '@client/src/hooks/usePatients';
 import {
@@ -75,6 +81,11 @@ import {
   searchSurgeries,
   type SurgeryItem,
 } from '@client/src/data/surgery-catalog';
+import {
+  SURGERY_LIBRARY,
+  searchSurgeries as searchSurgeryLibrary,
+} from '@client/src/data/surgery-library';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { scales } from '@client/src/data/scales';
 import {
   ANESTHESIA_OPTIONS,
@@ -95,23 +106,7 @@ interface Patient {
 
 const mockPatients: Patient[] = [];
 
-const CLINIC_DEPARTMENTS: HisDepartment[] = [
-  { id: 'dept-general', code: 'GEN', name: '全科医学科', deptType: 'clinical' },
-  { id: 'dept-internal', code: 'INT', name: '内科', deptType: 'clinical' },
-  { id: 'dept-surgery', code: 'SUR', name: '外科', deptType: 'clinical' },
-  { id: 'dept-ortho', code: 'ORT', name: '骨科', deptType: 'clinical' },
-  { id: 'dept-obgyn', code: 'OBG', name: '妇产科', deptType: 'clinical' },
-  { id: 'dept-pediatrics', code: 'PED', name: '儿科', deptType: 'clinical' },
-  { id: 'dept-neurology', code: 'NEU', name: '神经科', deptType: 'clinical' },
-  { id: 'dept-cardio', code: 'CAR', name: '心血管科', deptType: 'clinical' },
-  { id: 'dept-respiratory', code: 'RES', name: '呼吸科', deptType: 'clinical' },
-  { id: 'dept-gastro', code: 'GAS', name: '消化科', deptType: 'clinical' },
-  { id: 'dept-psychiatry', code: 'PSY', name: '精神科', deptType: 'clinical' },
-  { id: 'dept-psychology', code: 'PSYP', name: '精神心理科', deptType: 'clinical' },
-  { id: 'dept-clin-psych', code: 'CPS', name: '临床心理科', deptType: 'clinical' },
-  { id: 'dept-psychosomatic', code: 'PSM', name: '心身医学科', deptType: 'clinical' },
-  { id: 'dept-mental-health', code: 'MHC', name: '精神卫生中心', deptType: 'clinical' },
-];
+const CLINIC_DEPARTMENTS: HisDepartment[] = EXTRA_DEPARTMENTS;
 
 const DEPT_NAME_BY_ID: Record<string, string> = CLINIC_DEPARTMENTS.reduce(
   (acc, d) => ({ ...acc, [d.id]: d.name }),
@@ -193,6 +188,7 @@ interface PrescriptionItem {
   drugId: string;
   genericName: string;
   brandName: string;
+  dosageForm: string;
   spec: string;
   manufacturer: string;
   usage: string;
@@ -256,6 +252,15 @@ interface RehabItem {
   course: string;
 }
 
+// 其他治疗条目
+interface OtherTreatmentItem {
+  id: string;
+  project: string;
+  frequency: string;
+  course: string;
+  price?: number;
+}
+
 // 医嘱条目（长期/临时共用）
 interface MedicalOrderItem {
   id: string;
@@ -268,10 +273,19 @@ interface MedicalOrderItem {
 // 心理治疗方式选项
 const PSYCHOTHERAPY_METHODS = [
   '认知行为治疗',
-  '精神分析',
+  '精神分析治疗',
   '家庭治疗',
   '团体治疗',
   '沙盘治疗',
+  '绘画治疗',
+  '音乐治疗',
+  '催眠治疗',
+  '森田治疗',
+  '正念治疗',
+  '无抽搐电休克治疗（MECT）',
+  '重复经颅磁刺激治疗（rTMS）',
+  '经颅直流电刺激（tDCS）',
+  '脑电生物反馈治疗',
 ];
 
 // 康复项目选项
@@ -330,7 +344,7 @@ interface OutpatientRecord {
     surgery: string;
     psychology: string;
     rehab: string;
-    other: string;
+    other: string | OtherTreatmentItem[];
   };
   prescriptions: PrescriptionItem[];
   doctorName: string;
@@ -575,6 +589,9 @@ export default function ClinicWorkstationPage() {
   // 康复治疗列表
   const [rehabList, setRehabList] = useState<RehabItem[]>([]);
 
+  // 其他治疗列表
+  const [otherTreatmentList, setOtherTreatmentList] = useState<OtherTreatmentItem[]>([]);
+
   // 医嘱：长期医嘱 + 临时医嘱
   const [longTermOrders, setLongTermOrders] = useState<MedicalOrderItem[]>([]);
   const [tempOrders, setTempOrders] = useState<MedicalOrderItem[]>([]);
@@ -600,9 +617,9 @@ export default function ClinicWorkstationPage() {
 
   // 量表任务弹窗
   const [scaleModalOpen, setScaleModalOpen] = useState(false);
-  const [selectedScaleKey, setSelectedScaleKey] = useState('');
+  const [selectedScaleKeys, setSelectedScaleKeys] = useState<string[]>([]);
   const [scalePatientName, setScalePatientName] = useState('');
-  const [generatedScaleTask, setGeneratedScaleTask] = useState<ScaleTask | null>(null);
+  const [generatedScaleTasks, setGeneratedScaleTasks] = useState<ScaleTask[]>([]);
 
   // 检查结果录入弹窗
   const [examResultListOpen, setExamResultListOpen] = useState(false);
@@ -610,10 +627,61 @@ export default function ClinicWorkstationPage() {
 
   // 可用量表列表（门诊常用）
   const availableScales = useMemo(() => {
-    const keys = ['scl90', 'sds', 'sas', 'phq9', 'gad7', 'epds', 'hcl32', 'mdq', 'brms', 'pcl5'];
+    const keys = [
+      'scl90', 'sds', 'sas', 'phq9', 'gad7', 'epds', 'hcl32', 'mdq',
+      'brms', 'pcl5', 'mssmhs', 'ssi', 'epq', 'iq', 'raven',
+      'hrsd', 'hama', 'panss', 'ymrs', 'adl', 'tess', 'saps',
+      'psqi', 'ybocs', 'bdi2', 'bai',
+    ];
     return keys
       .filter((k) => scales[k])
-      .map((k) => ({ key: k, name: scales[k].name }));
+      .map((k) => ({ key: k, name: scales[k].name, total: scales[k].total }));
+  }, []);
+
+  // 量表价格表
+  const getScalePrice = (key: string): number => {
+    const priceMap: Record<string, number> = {
+      scl90: 80, sds: 40, sas: 40, brms: 50, saps: 60,
+      mdq: 30, ssi: 40, hcl32: 40, epq: 60, iq: 120, raven: 80,
+      panss: 80, ymrs: 60, hrsd: 50, hama: 50, phq9: 30, gad7: 30,
+      epds: 35, pcl5: 50, mssmhs: 50, tess: 50, adl: 40,
+      psqi: 40, ybocs: 50, bdi2: 50, bai: 50,
+    };
+    return priceMap[key] ?? 50;
+  };
+
+  // 心理治疗师选项（从医护人员列表筛选）
+  const therapistOptions = useMemo(() => {
+    return DEFAULT_DOCTORS
+      .filter((d) => {
+        const depts = d.departments || [d.department];
+        const title = d.title || '';
+        return depts.some((dept: string) =>
+          dept.includes('心理') || dept.includes('精神') || dept.includes('心身')
+        ) || title.includes('心理治疗') || title.includes('治疗师');
+      })
+      .map((d) => ({
+        id: d.id,
+        name: d.name,
+        title: d.title,
+        label: `${d.name}（${d.title}）`,
+      }));
+  }, []);
+
+  // 其他治疗项目选项（从手术/治疗库筛选：中医科+精神科/心理科）
+  const otherTreatmentOptions = useMemo(() => {
+    return SURGERY_LIBRARY.filter((s) =>
+      s.dept === '中医科' ||
+      s.dept === '精神科/心理科' ||
+      s.dept === '精神科/神经调控' ||
+      s.dept === '康复科'
+    ).map((s) => ({
+      id: s.id,
+      name: s.name,
+      dept: s.dept,
+      price: s.price,
+      label: s.name,
+    }));
   }, []);
 
   const deptPatients = patients.filter((p) => p.department === currentDept);
@@ -727,7 +795,9 @@ export default function ClinicWorkstationPage() {
          surgery: treatSurgery,
          psychology: treatPsychology,
          rehab: treatRehab,
-         other: treatOther,
+          other: otherTreatmentList.length > 0
+            ? otherTreatmentList
+            : treatOther,
        },
       prescriptions,
       doctorName: profile.name || '乐可',
@@ -745,53 +815,52 @@ export default function ClinicWorkstationPage() {
     return record;
   };
 
-  // 医师签名：点击按钮后显示签名图片
-  const handleSign = (type: 'consult' | 'admission' | 'transfer') => {
-    const hasSig = profile.name === '乐可';
-    if (!hasSig) {
-      toast.error('请先上传电子签名');
-      return;
-    }
-    if (type === 'consult') setConsultSigned(true);
-    else if (type === 'admission') setAdmissionSigned(true);
-    else setTransferSigned(true);
-    toast.success('签名成功');
-  };
+  // 医师签名：点击按钮后弹出医生选择，选中医后显示签名
+  const [signedDoctor, setSignedDoctor] = useState<{
+    consult: string;
+    admission: string;
+    transfer: string;
+  }>({
+    consult: '',
+    admission: '',
+    transfer: '',
+  });
 
-  // 生成量表任务
+  // 生成量表任务（支持多选）
   const handleGenerateScaleTask = () => {
-    if (!selectedScaleKey) {
-      toast.error('请选择量表');
+    if (selectedScaleKeys.length === 0) {
+      toast.error('请选择至少一个量表');
       return;
     }
     if (!scalePatientName.trim()) {
       toast.error('请填写受检者姓名');
       return;
     }
-    const scale = scales[selectedScaleKey];
-    const taskId = `scale_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-    const taskPath = `/assessment/${selectedScaleKey}?taskId=${taskId}`;
-    const fullUrl = resolveAppUrl(taskPath);
-    const task: ScaleTask = {
-      id: taskId,
-      scaleKey: selectedScaleKey,
-      scaleName: scale.name,
-      patientName: scalePatientName.trim(),
-      createdAt: new Date().toISOString(),
-      qrCodeUrl: fullUrl,
-      testUrl: fullUrl,
-    };
+    const tasks: ScaleTask[] = selectedScaleKeys.map((key) => {
+      const scale = scales[key];
+      const taskId = `scale_${Date.now()}_${key}_${Math.random().toString(36).slice(2, 7)}`;
+      const taskPath = `/assessment/${key}?taskId=${taskId}`;
+      const fullUrl = resolveAppUrl(taskPath);
+      return {
+        id: taskId,
+        scaleKey: key,
+        scaleName: scale.name,
+        patientName: scalePatientName.trim(),
+        createdAt: new Date().toISOString(),
+        qrCodeUrl: fullUrl,
+        testUrl: fullUrl,
+      };
+    });
     // 存 localStorage
     try {
       const raw = localStorage.getItem('his_scale_tasks');
-      const tasks: ScaleTask[] = raw ? JSON.parse(raw) : [];
-      tasks.unshift(task);
-      localStorage.setItem('his_scale_tasks', JSON.stringify(tasks));
+      const existing: ScaleTask[] = raw ? JSON.parse(raw) : [];
+      localStorage.setItem('his_scale_tasks', JSON.stringify([...tasks, ...existing]));
     } catch {
       // ignore
     }
-    setGeneratedScaleTask(task);
-    toast.success('量表任务已生成');
+    setGeneratedScaleTasks(tasks);
+    toast.success(`已生成 ${tasks.length} 个量表任务`);
   };
 
   const openAdmissionDialog = (patient: Patient) => {
@@ -1125,6 +1194,32 @@ export default function ClinicWorkstationPage() {
     setRehabList((prev) => prev.filter((r) => r.id !== id));
   };
 
+  // ========== 其他治疗操作 ==========
+  const addOtherTreatment = (project?: string, price?: number) => {
+    const newItem: OtherTreatmentItem = {
+      id: `other_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      project: project || '中医针灸',
+      frequency: '每日1次',
+      course: '2周',
+      price,
+    };
+    setOtherTreatmentList((prev) => [...prev, newItem]);
+  };
+
+  const updateOtherTreatment = (
+    id: string,
+    field: keyof OtherTreatmentItem,
+    value: string | number | undefined,
+  ) => {
+    setOtherTreatmentList((prev) =>
+      prev.map((o) => (o.id === id ? { ...o, [field]: value } : o)),
+    );
+  };
+
+  const removeOtherTreatment = (id: string) => {
+    setOtherTreatmentList((prev) => prev.filter((o) => o.id !== id));
+  };
+
   // ========== 医嘱操作 ==========
   // 添加一条新医嘱（长期或临时，根据当前选中的 orderTab 决定）
   const addMedicalOrder = () => {
@@ -1163,17 +1258,18 @@ export default function ClinicWorkstationPage() {
   // ========== 处方操作 ==========
   // 药品搜索与添加：从搜索结果中选中药品后，以药品默认用法/频次/用量初始化处方条目
   // 医生可后续在列表中调整用法、用量、天数、数量等参数
-  const addDrugToPrescription = (drug: DrugItem) => {
+  const addDrugToPrescription = (drug: DrugSpecItem) => {
     const newItem: PrescriptionItem = {
       id: `presc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       drugId: drug.id,
       genericName: drug.genericName,
       brandName: drug.brandName,
+      dosageForm: drug.dosageForm,
       spec: drug.spec,
       manufacturer: drug.manufacturer,
       usage: drug.defaultUsage,
       dosage: drug.defaultDosage,
-      dosageUnit: extractDoseUnit(drug.spec),
+      dosageUnit: extractDoseUnitFromSpec(drug.spec),
       frequency: drug.defaultFrequency,
       days: 7,
       quantity: 1,
@@ -1460,12 +1556,12 @@ export default function ClinicWorkstationPage() {
                        <span className="text-xs opacity-80">转科住院治疗</span>
                      </Button>
                      <Button
-                       onClick={() => {
-                         setScalePatientName(selectedPatient?.name || '');
-                         setSelectedScaleKey('');
-                         setGeneratedScaleTask(null);
-                         setScaleModalOpen(true);
-                       }}
+                        onClick={() => {
+                          setScalePatientName(selectedPatient?.name || '');
+                          setSelectedScaleKeys([]);
+                          setGeneratedScaleTasks([]);
+                          setScaleModalOpen(true);
+                        }}
                        className="h-20 flex-col gap-1.5 bg-purple-600 hover:bg-purple-700"
                        disabled={!selectedPatient}
                      >
@@ -1758,17 +1854,19 @@ export default function ClinicWorkstationPage() {
 
              {/* 医师签名 */}
              <div className="pt-2 flex justify-end min-h-[50px]">
-               {admissionSigned ? (
-                 <DoctorSignature doctorName={profile.name} showImage />
+               {admissionSigned && signedDoctor.admission ? (
+                 <DoctorSignature doctorName={signedDoctor.admission} showImage label="医师签名" />
                ) : (
-                 <Button
-                   type="button"
-                   variant="outline"
-                   size="sm"
-                   onClick={() => handleSign('admission')}
-                 >
-                   医师签名
-                 </Button>
+                 <DoctorSignature
+                   buttonMode
+                   label="医师签名"
+                   doctorName={signedDoctor.admission || undefined}
+                   onSelect={(doc) => {
+                     setSignedDoctor((prev) => ({ ...prev, admission: doc.name }));
+                     setAdmissionSigned(true);
+                     toast.success('签名成功');
+                   }}
+                 />
                )}
              </div>
            </div>
@@ -1787,11 +1885,21 @@ export default function ClinicWorkstationPage() {
       {/* ============ 门诊接诊完整病历弹窗 ============ */}
       <Dialog open={consultOpen} onOpenChange={setConsultOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-lg text-center">门诊病历书写</DialogTitle>
-          </DialogHeader>
+          <DialogHeader className="flex flex-row items-center justify-between">
+             <DialogTitle className="text-lg text-center w-full" style={{ marginLeft: '80px' }}>门诊病历书写</DialogTitle>
+             <Button
+               variant="outline"
+               size="sm"
+               onClick={() => window.print()}
+               className="print:hidden"
+               aria-label="打印门诊病历"
+             >
+               <Printer size={14} className="mr-1.5" />
+               打印
+             </Button>
+           </DialogHeader>
 
-          <div className="space-y-5 py-2">
+           <div id="print-content" className="space-y-5 py-2">
             {/* ===== 1. 患者基本信息 ===== */}
             <div>
               <SectionTitle icon={<UserRound size={14} />} title="患者基本信息" />
@@ -2425,13 +2533,25 @@ export default function ClinicWorkstationPage() {
                               />
                             </div>
                             <div className="col-span-4">
-                              <Input
+                              <SearchableSelect<{ id: string; name: string; title: string; label: string }>
+                                items={therapistOptions}
                                 value={item.therapist}
-                                onChange={(e) =>
-                                  updatePsychotherapy(item.id, 'therapist', e.target.value)
-                                }
-                                placeholder="治疗师"
-                                className="h-7 text-xs"
+                                onChange={(v) => {
+                                  const val = Array.isArray(v) ? v[0] : v;
+                                  if (val && typeof val === 'object') {
+                                    updatePsychotherapy(item.id, 'therapist', val.label);
+                                  }
+                                }}
+                                onCreate={(keyword: string) => {
+                                  updatePsychotherapy(item.id, 'therapist', keyword);
+                                }}
+                                searchKeys={['label', 'name', 'title']}
+                                labelKey="label"
+                                valueKey="label"
+                                subLabelKey="title"
+                                placeholder="选择治疗师"
+                                emptyText="无匹配治疗师"
+                                allowCreate
                               />
                             </div>
                             <div className="col-span-1 flex justify-end">
@@ -2551,12 +2671,124 @@ export default function ClinicWorkstationPage() {
 
                 {/* 其他治疗 */}
                 {treatTab === 'other' && (
-                  <Textarea
-                    value={treatOther}
-                    onChange={(e) => setTreatOther(e.target.value)}
-                    placeholder="其他治疗方案，如生活方式干预、营养支持、中医治疗等"
-                    rows={4}
-                  />
+                  <div className="space-y-3">
+                    {/* 项目选择器 */}
+                    <div>
+                      <Label className="text-xs text-slate-500 mb-1.5 block">添加治疗项目</Label>
+                      <SearchableSelect<{ id: string; name: string; dept: string; price: number; label: string }>
+                        items={otherTreatmentOptions}
+                        value=""
+                        onChange={(v) => {
+                          const val = Array.isArray(v) ? v[0] : v;
+                          if (val && typeof val === 'object') {
+                            addOtherTreatment(val.name, val.price);
+                          }
+                        }}
+                        onCreate={(keyword: string) => {
+                          addOtherTreatment(keyword);
+                        }}
+                        searchKeys={['label', 'name', 'dept']}
+                        labelKey="label"
+                        valueKey="id"
+                        subLabelKey="dept"
+                        placeholder="搜索治疗项目（中医/精神科/康复科），支持自定义输入"
+                        emptyText="无匹配项目"
+                        allowCreate
+                      />
+                    </div>
+
+                    {/* 已选项目列表 */}
+                    {otherTreatmentList.length > 0 && (
+                      <div className="space-y-2">
+                        {otherTreatmentList.map((item) => (
+                          <div
+                            key={item.id}
+                            className="border border-slate-200 rounded-md p-2 grid grid-cols-12 gap-2 items-center bg-slate-50/50"
+                          >
+                            <div className="col-span-4">
+                              <Input
+                                value={item.project}
+                                onChange={(e) =>
+                                  updateOtherTreatment(item.id, 'project', e.target.value)
+                                }
+                                placeholder="项目名称"
+                                className="h-7 text-xs"
+                              />
+                            </div>
+                            <div className="col-span-2">
+                              <Input
+                                value={item.frequency}
+                                onChange={(e) =>
+                                  updateOtherTreatment(item.id, 'frequency', e.target.value)
+                                }
+                                placeholder="频次"
+                                className="h-7 text-xs"
+                              />
+                            </div>
+                            <div className="col-span-2">
+                              <Input
+                                value={item.course}
+                                onChange={(e) =>
+                                  updateOtherTreatment(item.id, 'course', e.target.value)
+                                }
+                                placeholder="疗程"
+                                className="h-7 text-xs"
+                              />
+                            </div>
+                            <div className="col-span-3">
+                              <Input
+                                value={item.price ?? ''}
+                                onChange={(e) =>
+                                  updateOtherTreatment(
+                                    item.id,
+                                    'price',
+                                    e.target.value ? Number(e.target.value) : undefined,
+                                  )
+                                }
+                                placeholder="价格(元)"
+                                className="h-7 text-xs"
+                                type="number"
+                              />
+                            </div>
+                            <div className="col-span-1 flex justify-end">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6 text-slate-400 hover:text-red-500"
+                                onClick={() => removeOtherTreatment(item.id)}
+                                aria-label="删除其他治疗"
+                              >
+                                <Trash2 size={13} />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {otherTreatmentList.length > 0 && (
+                      <div className="flex items-center justify-between text-xs px-1 pt-1 border-t border-slate-100">
+                        <span className="text-slate-500">
+                          共 {otherTreatmentList.length} 项
+                        </span>
+                        <span className="text-amber-600 font-medium">
+                          预估费用：¥
+                          {otherTreatmentList.reduce(
+                            (sum: number, it: OtherTreatmentItem) => sum + (it.price || 0),
+                            0,
+                          )}
+                        </span>
+                      </div>
+                    )}
+
+                    <Textarea
+                      value={treatOther}
+                      onChange={(e) => setTreatOther(e.target.value)}
+                      placeholder="其他治疗补充说明、注意事项（如生活方式干预、营养支持等）"
+                      rows={2}
+                    />
+                  </div>
                 )}
               </div>
             </div>
@@ -2582,34 +2814,36 @@ export default function ClinicWorkstationPage() {
                        <table className="w-full text-xs">
                          <thead>
                            <tr className="bg-slate-50 text-slate-600 font-medium">
-                             <th className="px-2 py-2 text-left w-10 align-top">序号</th>
-                             <th className="px-2 py-2 text-left min-w-[200px] align-top">药品名称</th>
-                             <th className="px-2 py-2 text-left w-24 align-top">用法</th>
-                             <th className="px-2 py-2 text-left w-28 align-top">每次剂量</th>
-                             <th className="px-2 py-2 text-left w-32 align-top">频次</th>
-                             <th className="px-2 py-2 text-left w-16 align-top">天数</th>
-                             <th className="px-2 py-2 text-left w-20 align-top">数量</th>
-                             <th className="px-2 py-2 text-left w-20 align-top">金额</th>
-                             <th className="px-2 py-2 text-center w-12 align-top">操作</th>
+                              <th className="px-2 py-2 text-center w-10 align-middle">序号</th>
+                              <th className="px-2 py-2 text-left min-w-[220px] align-middle">药品名称</th>
+                              <th className="px-2 py-2 text-left w-24 align-middle">用法</th>
+                              <th className="px-2 py-2 text-right w-32 align-middle">每次剂量</th>
+                              <th className="px-2 py-2 text-left w-40 align-middle">频次</th>
+                              <th className="px-2 py-2 text-right w-20 align-middle">天数</th>
+                              <th className="px-2 py-2 text-right w-20 align-middle">数量</th>
+                              <th className="px-2 py-2 text-right w-24 align-middle">金额</th>
+                              <th className="px-2 py-2 text-center w-12 align-middle">操作</th>
                            </tr>
                          </thead>
                          <tbody className="divide-y divide-slate-200">
                            {prescriptions.map((item, idx) => (
-                             <tr key={item.id} className="hover:bg-slate-50/70 align-top">
-                               <td className="px-2 py-2 text-slate-500 align-top">{idx + 1}</td>
-                               <td className="px-2 py-2 align-top">
-                                 <div className="font-medium text-slate-800 text-sm leading-tight">{item.genericName}</div>
-                                 <div className="text-xs text-slate-500 leading-tight mt-1">{item.brandName}</div>
-                                 <div className="text-[11px] text-slate-400 leading-tight mt-1">{item.spec} · {item.manufacturer}</div>
-                               </td>
-                               <td className="px-2 py-2 align-top">
-                                 <Select
-                                   value={item.usage}
-                                   onValueChange={(v) => updatePrescription(item.id, 'usage', v)}
-                                 >
-                                   <SelectTrigger className="h-7 text-xs border-slate-300">
-                                     <SelectValue />
-                                   </SelectTrigger>
+                            <tr key={item.id} className="hover:bg-slate-50/70">
+                                <td className="px-2 py-2 text-center text-slate-500 align-middle">{idx + 1}</td>
+                                <td className="px-2 py-2 align-middle">
+                                  <div className="font-medium text-slate-800 text-sm leading-tight">{item.genericName}</div>
+                                  {item.brandName && item.brandName !== item.genericName && (
+                                    <div className="text-xs text-slate-500 leading-tight mt-1">（{item.brandName}）</div>
+                                  )}
+                                  <div className="text-[11px] text-slate-400 leading-tight mt-1">{item.dosageForm} {item.spec} · {item.manufacturer}</div>
+                                </td>
+                                <td className="px-2 py-2 align-middle">
+                                  <Select
+                                    value={item.usage}
+                                    onValueChange={(v) => updatePrescription(item.id, 'usage', v)}
+                                  >
+                                    <SelectTrigger className="h-8 text-xs border-slate-300">
+                                      <SelectValue />
+                                    </SelectTrigger>
                                    <SelectContent>
                                      {USAGE_OPTIONS.map((u) => (
                                        <SelectItem key={u} value={u} className="text-xs">
@@ -2619,28 +2853,28 @@ export default function ClinicWorkstationPage() {
                                    </SelectContent>
                                  </Select>
                                </td>
-                               <td className="px-2 py-2 align-top">
-                                 <div className="flex items-center gap-1">
-                                   <Input
-                                     value={item.dosage}
-                                     onChange={(e) =>
-                                       updatePrescription(item.id, 'dosage', e.target.value)
-                                     }
-                                     className="h-7 text-xs flex-1 min-w-0 border-slate-300"
-                                   />
-                                   {item.dosageUnit && (
-                                     <span className="text-xs text-slate-500 flex-shrink-0 w-8">{item.dosageUnit}</span>
-                                   )}
-                                 </div>
-                               </td>
-                               <td className="px-2 py-2 align-top">
-                                 <Select
-                                   value={item.frequency}
-                                   onValueChange={(v) =>
-                                     updatePrescription(item.id, 'frequency', v)
-                                   }
-                                 >
-                                   <SelectTrigger className="h-7 text-xs border-slate-300">
+                                <td className="px-2 py-2 align-middle">
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Input
+                                      value={item.dosage}
+                                      onChange={(e) =>
+                                        updatePrescription(item.id, 'dosage', e.target.value)
+                                      }
+                                      className="h-8 text-xs text-right w-20 border-slate-300"
+                                    />
+                                    {item.dosageUnit && (
+                                      <span className="text-xs text-slate-500 flex-shrink-0 w-7 text-left">{item.dosageUnit}</span>
+                                    )}
+                                  </div>
+                                </td>
+                                <td className="px-2 py-2 align-middle">
+                                  <Select
+                                    value={item.frequency}
+                                    onValueChange={(v) =>
+                                      updatePrescription(item.id, 'frequency', v)
+                                    }
+                                  >
+                                    <SelectTrigger className="h-8 text-xs border-slate-300">
                                      <SelectValue />
                                    </SelectTrigger>
                                    <SelectContent>
@@ -2652,49 +2886,49 @@ export default function ClinicWorkstationPage() {
                                    </SelectContent>
                                  </Select>
                                </td>
-                               <td className="px-2 py-2 align-top">
-                                 <div className="flex items-center gap-1">
-                                   <Input
-                                     type="number"
-                                     value={item.days}
-                                     onChange={(e) =>
-                                       updatePrescription(
-                                         item.id,
-                                         'days',
-                                         parseInt(e.target.value) || 0
-                                       )
-                                     }
-                                     className="h-7 text-xs w-14 border-slate-300"
-                                     min={1}
-                                   />
-                                   <span className="text-xs text-slate-500 flex-shrink-0">天</span>
-                                 </div>
-                               </td>
-                               <td className="px-2 py-2 align-top">
-                                 <div className="flex items-center gap-1">
-                                   <Input
-                                     type="number"
-                                     value={item.quantity}
-                                     onChange={(e) =>
-                                       updatePrescription(
-                                         item.id,
-                                         'quantity',
-                                         parseInt(e.target.value) || 0
-                                       )
-                                     }
-                                     className="h-7 text-xs w-14 border-slate-300"
-                                     min={1}
-                                   />
-                                   <span className="text-xs text-slate-500 flex-shrink-0">{item.unit}</span>
-                                 </div>
-                               </td>
-                               <td className="px-2 py-2 text-emerald-600 font-medium align-top">¥{(item.price * item.quantity).toFixed(2)}</td>
-                               <td className="px-2 py-2 text-center align-top">
+                                <td className="px-2 py-2 align-middle">
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Input
+                                      type="number"
+                                      value={item.days}
+                                      onChange={(e) =>
+                                        updatePrescription(
+                                          item.id,
+                                          'days',
+                                          parseInt(e.target.value) || 0
+                                        )
+                                      }
+                                      className="h-8 text-xs text-right w-14 border-slate-300"
+                                      min={1}
+                                    />
+                                    <span className="text-xs text-slate-500 flex-shrink-0">天</span>
+                                  </div>
+                                </td>
+                                <td className="px-2 py-2 align-middle">
+                                  <div className="flex items-center justify-end gap-1">
+                                    <Input
+                                      type="number"
+                                      value={item.quantity}
+                                      onChange={(e) =>
+                                        updatePrescription(
+                                          item.id,
+                                          'quantity',
+                                          parseInt(e.target.value) || 0
+                                        )
+                                      }
+                                      className="h-8 text-xs text-right w-14 border-slate-300"
+                                      min={1}
+                                    />
+                                    <span className="text-xs text-slate-500 flex-shrink-0">{item.unit}</span>
+                                  </div>
+                                </td>
+                                <td className="px-2 py-2 text-right text-emerald-600 font-medium align-middle">¥{(item.price * item.quantity).toFixed(2)}</td>
+                                <td className="px-2 py-2 text-center align-middle">
                                  <Button
                                    type="button"
                                    variant="ghost"
                                    size="icon"
-                                   className="h-7 w-7 text-slate-400 hover:text-red-500"
+                                   className="h-8 w-8 text-slate-400 hover:text-red-500"
                                    onClick={() => removePrescription(item.id)}
                                    aria-label="删除药品"
                                  >
@@ -2973,23 +3207,25 @@ export default function ClinicWorkstationPage() {
 
              {/* ===== 14. 医师签名 ===== */}
              <div className="pt-3 flex justify-end items-center gap-3 border-t border-slate-200 min-h-[60px]">
-               {consultSigned ? (
-                 <DoctorSignature doctorName={profile.name} showImage label="医师签名" />
+               {consultSigned && signedDoctor.consult ? (
+                 <DoctorSignature doctorName={signedDoctor.consult} showImage label="医师签名" />
                ) : (
-                 <Button
-                   type="button"
-                   variant="outline"
-                   size="sm"
-                   onClick={() => handleSign('consult')}
-                 >
-                   医师签名
-                 </Button>
+                 <DoctorSignature
+                   buttonMode
+                   label="医师签名"
+                   doctorName={signedDoctor.consult || undefined}
+                   onSelect={(doc) => {
+                     setSignedDoctor((prev) => ({ ...prev, consult: doc.name }));
+                     setConsultSigned(true);
+                     toast.success('签名成功');
+                   }}
+                 />
                )}
              </div>
-          </div>
+           </div>
 
-          {/* ===== 14. 底部操作按钮 ===== */}
-          <DialogFooter className="gap-2">
+           {/* ===== 底部操作按钮 ===== */}
+           <DialogFooter className="gap-2 print:hidden">
             <Button variant="outline" onClick={() => setConsultOpen(false)}>
               取消
             </Button>
@@ -3113,13 +3349,13 @@ export default function ClinicWorkstationPage() {
 
       {/* 量表检查任务弹窗 */}
       <Dialog open={scaleModalOpen} onOpenChange={setScaleModalOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="text-lg text-center">心理量表检查</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
-            {!generatedScaleTask ? (
+            {generatedScaleTasks.length === 0 ? (
               <>
                 <div className="space-y-1.5">
                   <Label className="text-sm font-medium text-slate-700">受检者姓名</Label>
@@ -3130,51 +3366,109 @@ export default function ClinicWorkstationPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-sm font-medium text-slate-700">选择量表</Label>
-                  <div className="grid grid-cols-2 gap-2 max-h-60 overflow-y-auto border border-slate-200 rounded-md p-2">
-                    {availableScales.map((s) => (
-                      <button
-                        key={s.key}
-                        type="button"
-                        onClick={() => setSelectedScaleKey(s.key)}
-                        className={`px-3 py-2 text-left text-xs rounded-md border transition-colors ${
-                          selectedScaleKey === s.key
-                            ? 'bg-blue-50 border-blue-400 text-blue-700'
-                            : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
-                        }`}
-                      >
-                        <div className="font-medium truncate">{s.name}</div>
-                      </button>
-                    ))}
+                  <div className="flex items-center justify-between">
+                    <Label className="text-sm font-medium text-slate-700">选择量表（可多选）</Label>
+                    <span className="text-xs text-slate-500">
+                      已选 {selectedScaleKeys.length} 项
+                    </span>
                   </div>
+                  <div className="grid grid-cols-1 gap-1.5 max-h-72 overflow-y-auto border border-slate-200 rounded-md p-2">
+                    {availableScales.map((s) => {
+                      const checked = selectedScaleKeys.includes(s.key);
+                      const price = getScalePrice(s.key);
+                      return (
+                        <button
+                          key={s.key}
+                          type="button"
+                          onClick={() => {
+                            setSelectedScaleKeys((prev) =>
+                              checked
+                                ? prev.filter((k) => k !== s.key)
+                                : [...prev, s.key]
+                            );
+                          }}
+                          className={`flex items-center gap-2 px-3 py-2 text-left text-xs rounded-md border transition-colors ${
+                            checked
+                              ? 'bg-purple-50 border-purple-400 text-purple-700'
+                              : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
+                          }`}
+                        >
+                          <div
+                            className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
+                              checked ? 'bg-purple-500 border-purple-500' : 'border-slate-300'
+                            }`}
+                          >
+                            {checked && (
+                              <svg
+                                className="w-3 h-3 text-white"
+                                viewBox="0 0 20 20"
+                                fill="currentColor"
+                              >
+                                <path
+                                  fillRule="evenodd"
+                                  d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                  clipRule="evenodd"
+                                />
+                              </svg>
+                            )}
+                          </div>
+                          <span className="font-medium flex-1 truncate">{s.name}</span>
+                          <span className="text-slate-400 text-xs">{s.total}题</span>
+                          <span className="text-amber-600 font-medium text-xs whitespace-nowrap">
+                            ¥{price}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {selectedScaleKeys.length > 0 && (
+                    <div className="flex items-center justify-between text-sm px-1 pt-1 border-t border-slate-100">
+                      <span className="text-slate-500">合计费用</span>
+                      <span className="font-bold text-amber-600 text-base">
+                        ¥{selectedScaleKeys.reduce((sum, k) => sum + getScalePrice(k), 0)}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </>
             ) : (
-              <div className="text-center space-y-4 py-4">
-                <div className="inline-flex flex-col items-center">
-                  <div className="p-3 bg-white border-2 border-slate-200 rounded-lg">
-                    <QRCodeCanvas
-                      value={generatedScaleTask.testUrl}
-                      size={160}
-                      includeMargin
-                    />
+              <div className="space-y-4 py-2">
+                <div className="text-center">
+                  <div className="text-sm font-medium text-slate-700 mb-1">
+                    已生成 {generatedScaleTasks.length} 个测评任务
                   </div>
-                  <p className="text-xs text-slate-500 mt-2">扫码答题</p>
+                  <div className="text-xs text-slate-500">
+                    受检者：{generatedScaleTasks[0]?.patientName}
+                  </div>
                 </div>
-                <div className="text-sm text-slate-600 space-y-1">
-                  <div>量表：{generatedScaleTask.scaleName}</div>
-                  <div>受检者：{generatedScaleTask.patientName}</div>
-                  <div className="text-xs text-slate-400 break-all">
-                    测评链接：{' '}
-                    <UniversalLink
-                      to={generatedScaleTask.testUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 hover:underline"
+                <div className="grid grid-cols-2 gap-3 max-h-96 overflow-y-auto">
+                  {generatedScaleTasks.map((task) => (
+                    <div
+                      key={task.id}
+                      className="border border-slate-200 rounded-lg p-3 flex flex-col items-center bg-white"
                     >
-                      {generatedScaleTask.testUrl}
-                    </UniversalLink>
-                  </div>
+                      <div className="p-2 bg-white border border-slate-200 rounded-md">
+                        <QRCodeCanvas
+                          value={task.testUrl}
+                          size={100}
+                          includeMargin
+                        />
+                      </div>
+                      <div className="text-xs font-medium text-slate-700 mt-2 text-center line-clamp-2">
+                        {task.scaleName}
+                      </div>
+                      <div className="text-xs text-slate-400 mt-0.5 break-all w-full text-center">
+                        <UniversalLink
+                          to={task.testUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-blue-500 hover:underline"
+                        >
+                          答题链接
+                        </UniversalLink>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
@@ -3184,10 +3478,19 @@ export default function ClinicWorkstationPage() {
             <Button variant="outline" onClick={() => setScaleModalOpen(false)}>
               关闭
             </Button>
-            {!generatedScaleTask && (
+            {generatedScaleTasks.length === 0 ? (
               <Button onClick={handleGenerateScaleTask} className="bg-purple-600 hover:bg-purple-700">
                 <QrCode size={14} className="mr-1.5" />
-                生成测评任务
+                生成测评任务（{selectedScaleKeys.length}项）
+              </Button>
+            ) : (
+              <Button
+                onClick={() => {
+                  setGeneratedScaleTasks([]);
+                }}
+                className="bg-purple-600 hover:bg-purple-700"
+              >
+                返回重选
               </Button>
             )}
           </DialogFooter>
@@ -3274,17 +3577,19 @@ export default function ClinicWorkstationPage() {
 
              {/* 医师签名 */}
              <div className="pt-2 flex justify-end min-h-[50px]">
-               {transferSigned ? (
-                 <DoctorSignature doctorName={profile.name} showImage />
+               {transferSigned && signedDoctor.transfer ? (
+                 <DoctorSignature doctorName={signedDoctor.transfer} showImage />
                ) : (
-                 <Button
-                   type="button"
-                   variant="outline"
-                   size="sm"
-                   onClick={() => handleSign('transfer')}
-                 >
-                   医师签名
-                 </Button>
+                 <DoctorSignature
+                   buttonMode
+                   label="医师签名"
+                   doctorName={signedDoctor.transfer || undefined}
+                   onSelect={(doc) => {
+                     setSignedDoctor((prev) => ({ ...prev, transfer: doc.name }));
+                     setTransferSigned(true);
+                     toast.success('签名成功');
+                   }}
+                 />
                )}
              </div>
            </div>
