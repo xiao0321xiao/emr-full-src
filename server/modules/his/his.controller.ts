@@ -93,6 +93,7 @@ import type {
   HisAdmissionRequest,
   HisAdmissionRequestListResponse,
   CreateHisAdmissionRequestRequest,
+  ExamItemListResponse,
 } from '@shared/api.interface';
 
 // ========== DTO ==========
@@ -448,6 +449,22 @@ export class HisController {
   ) {
     await this.hisService.dispenseDrug(id, pharmacistName || '药师');
     return { success: true };
+  }
+
+  // 获取检查检验项目列表，支持按分类筛选和关键词搜索
+  @Get('exam-items')
+  async listExamItems(
+    @Query('category') category?: string,
+    @Query('keyword') keyword?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ): Promise<ExamItemListResponse> {
+    return this.hisService.listExamItems({
+      category,
+      keyword,
+      page: page ? parseInt(page, 10) : 1,
+      pageSize: pageSize ? parseInt(pageSize, 10) : 50,
+    });
   }
 
   // 查询检查申请单列表，可按类型、状态、患者过滤
@@ -1000,6 +1017,18 @@ export class HisController {
     const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
     await this.hisService.getCurrentUser(token);
     await this.hisService.updateClinicRecord(id, dto);
+    return { success: true };
+  }
+
+  // 删除门诊病历
+  @Delete('clinic-records/:id')
+  async deleteClinicRecord(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<{ success: boolean }> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    await this.hisService.deleteClinicRecord(id);
     return { success: true };
   }
 

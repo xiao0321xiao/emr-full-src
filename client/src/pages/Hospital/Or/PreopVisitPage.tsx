@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { Stethoscope, Plus, Search, Eye, Edit, Download, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -32,9 +32,35 @@ import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
+import { SURGERY_CATALOG, type SurgeryItem } from '@client/src/data/surgery-catalog';
 import { exportToCsv } from '@client/src/utils/csv-export';
+import type { Patient } from '@client/src/data/patients';
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { User } from 'lucide-react';
+
+interface DiagnosisItem {
+  key: string;
+  name: string;
+  code: string;
+}
+
+interface SurgeryRequestSource {
+  id: string;
+  patient: string;
+  gender: string;
+  age: number;
+  dept: string;
+  bedNo: string;
+  hospitalNo: string;
+  surgery: string;
+  level: string;
+  diagnosis: DiagnosisItem[];
+  anesthesiaType: string;
+  doctor: string;
+  status: string;
+}
 
 interface PreopVisit {
   id: string;
@@ -42,7 +68,11 @@ interface PreopVisit {
   gender: string;
   age: number;
   dept: string;
+  bedNo: string;
+  hospitalNo: string;
   surgery: string;
+  surgeryLevel: string;
+  diagnosis: string;
   asa: string;
   risk: string;
   date: string;
@@ -60,7 +90,11 @@ interface FormData {
   gender: string;
   age: string;
   dept: string;
+  bedNo: string;
+  hospitalNo: string;
   surgery: string;
+  surgeryLevel: string;
+  diagnosis: string;
   asa: string;
   risk: string;
   date: string;
@@ -76,7 +110,11 @@ const emptyForm: FormData = {
   gender: '男',
   age: '',
   dept: '普通外科',
+  bedNo: '',
+  hospitalNo: '',
   surgery: '',
+  surgeryLevel: '',
+  diagnosis: '',
   asa: 'ASA I级',
   risk: 'low',
   date: new Date().toISOString().split('T')[0],
@@ -97,6 +135,95 @@ export default function PreopVisitPage() {
   const [viewItem, setViewItem] = useState<PreopVisit | null>(null);
   const [editItem, setEditItem] = useState<PreopVisit | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
+  const [apiPatients, setApiPatients] = useState<Patient[]>([]);
+  const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
+  const [patientSearch, setPatientSearch] = useState('');
+
+  const surgeryOptions = SURGERY_CATALOG.map((item: SurgeryItem) => {
+    const aliasPart = item.aliases && item.aliases.length > 0
+      ? ` · 别名:${item.aliases.join('、')}`
+      : '';
+    return {
+      value: item.name,
+      label: `${item.name} · ${item.grade} · ${item.system} (ICD-9: ${item.icd9Code}${aliasPart})`,
+    };
+  });
+
+  useEffect(() => {
+    const loadPatients = async () => {
+      try {
+        const res = await axiosForBackend.get('/api/his/patients/search?keyword=&page=1&pageSize=50');
+        const data = res.data as { items?: Array<Record<string, unknown>> };
+        if (data && Array.isArray(data.items)) {
+          const mapped: Patient[] = data.items.map((item: Record<string, unknown>) => ({
+            id: String(item.patientNo ?? ''),
+            name: String(item.name ?? ''),
+            gender: String(item.gender ?? ''),
+            age: Number(item.age) || 0,
+            hospitalNo: String(item.patientNo ?? ''),
+            department: '',
+            bedNo: '',
+            diagnosis: '',
+          }));
+          setApiPatients(mapped);
+        }
+      } catch {
+        // 静默失败，不影响使用
+      }
+    };
+    void loadPatients();
+  }, []);
+
+  // 读取已批准的手术申请作为患者来源
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem('or_surgery_requests');
+      if (raw) {
+        const all = JSON.parse(raw) as SurgeryRequestSource[];
+        const approved = all.filter((r) => r.status === 'approved');
+        setApprovedRequests(approved);
+      }
+    } catch {
+      // 忽略解析错误
+    }
+  }, [showAddDialog]);
+
+  const patientOptions = approvedRequests.map((r) => ({
+    id: r.id,
+    name: r.patient,
+    gender: r.gender,
+    age: r.age,
+    hospitalNo: r.hospitalNo || '',
+    department: r.dept,
+    bedNo: r.bedNo || '',
+    diagnosis: Array.isArray(r.diagnosis) ? r.diagnosis.map((d) => d.name).join('、') : '',
+    surgery: r.surgery,
+    level: r.level,
+    anesthesiaType: r.anesthesiaType,
+    doctor: r.doctor,
+  }));
+
+  const handleSelectRequestPatient = (item: Patient & { surgery?: string; level?: string; anesthesiaType?: string; doctor?: string }) => {
+    // 选中手术申请患者时，自动带出信息
+    setFormData({
+      ...formData,
+      patient: item.name,
+      gender: item.gender || formData.gender,
+      age: item.age ? String(item.age) : formData.age,
+      dept: item.department || formData.dept,
+      bedNo: item.bedNo || '',
+      hospitalNo: item.hospitalNo || '',
+      surgery: item.surgery || formData.surgery,
+      surgeryLevel: item.level || '',
+      diagnosis: item.diagnosis || '',
+      anesthesiaType: item.anesthesiaType || formData.anesthesiaType,
+    });
+  };
+
+  const handleCreateCustomPatient = (keyword: string) => {
+    setFormData({ ...formData, patient: keyword });
+    setPatientSearch('');
+  };
 
   const filtered = visits.filter((v: PreopVisit) => {
     const matchKw = v.patient.includes(search) || v.id.includes(search) || v.surgery.includes(search);
@@ -142,7 +269,11 @@ export default function PreopVisitPage() {
       gender: v.gender,
       age: String(v.age),
       dept: v.dept,
+      bedNo: v.bedNo || '',
+      hospitalNo: v.hospitalNo || '',
       surgery: v.surgery,
+      surgeryLevel: v.surgeryLevel || '',
+      diagnosis: v.diagnosis || '',
       asa: v.asa,
       risk: v.risk,
       date: v.date,
@@ -175,7 +306,11 @@ export default function PreopVisitPage() {
       gender: formData.gender,
       age: Number(formData.age) || 0,
       dept: formData.dept,
+      bedNo: formData.bedNo,
+      hospitalNo: formData.hospitalNo,
       surgery: formData.surgery,
+      surgeryLevel: formData.surgeryLevel,
+      diagnosis: formData.diagnosis,
       asa: formData.asa,
       risk: formData.risk,
       date: formData.date,
@@ -198,19 +333,23 @@ export default function PreopVisitPage() {
         item.id === editItem.id
           ? {
               ...item,
-              patient: formData.patient,
-              gender: formData.gender,
-              age: Number(formData.age) || 0,
-              dept: formData.dept,
-              surgery: formData.surgery,
-              asa: formData.asa,
-              risk: formData.risk,
-              date: formData.date,
-              anesthetist: formData.anesthetist,
-              status: formData.status,
-              anesthesiaType: formData.anesthesiaType,
-              evaluation: formData.evaluation,
-              advice: formData.advice,
+          patient: formData.patient,
+          gender: formData.gender,
+          age: Number(formData.age) || 0,
+          dept: formData.dept,
+          bedNo: formData.bedNo,
+          hospitalNo: formData.hospitalNo,
+          surgery: formData.surgery,
+          surgeryLevel: formData.surgeryLevel,
+          diagnosis: formData.diagnosis,
+          asa: formData.asa,
+          risk: formData.risk,
+          date: formData.date,
+          anesthetist: formData.anesthetist,
+          status: formData.status,
+          anesthesiaType: formData.anesthesiaType,
+          evaluation: formData.evaluation,
+          advice: formData.advice,
             }
           : item,
       ),
@@ -253,13 +392,46 @@ export default function PreopVisitPage() {
   const renderForm = () => (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <Label className="text-xs">患者姓名</Label>
-          <PatientSelect
+        <div className="space-y-1 col-span-2">
+          <Label className="text-xs">选择患者（从已批准手术申请中选择）</Label>
+          <SearchableSelect<Patient & { surgery?: string; level?: string; anesthesiaType?: string; doctor?: string }>
+            items={patientOptions}
             value={formData.patient}
-            onChange={(p) => setFormData({ ...formData, patient: p.name })}
-            placeholder="搜索或输入患者姓名"
+            onChange={(v) => {
+              const item = Array.isArray(v) ? v[0] : v;
+              if (item) handleSelectRequestPatient(item);
+            }}
+            searchKeys={['name', 'hospitalNo', 'department', 'surgery']}
+            labelKey="name"
+            valueKey="id"
+            subLabelKey="hospitalNo"
+            placeholder="搜索患者姓名/住院号/科室/手术名称"
+            emptyText={approvedRequests.length === 0 ? '暂无已批准的手术申请' : '无匹配患者'}
             allowCreate
+            onCreate={handleCreateCustomPatient}
+            createText={(kw) => `手动输入患者：${kw}`}
+            onSearch={setPatientSearch}
+            renderItem={(item) => (
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                  <User className="w-4 h-4 text-blue-600" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium">
+                    {item.name}
+                    <span className="text-xs text-slate-400 ml-2">
+                      {item.gender} · {item.age}岁
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-500 truncate">
+                    {item.department} · {item.bedNo || '-'}床 · {item.hospitalNo || '-'}
+                  </div>
+                  <div className="text-xs text-blue-600 truncate mt-0.5">
+                    拟施：{item.surgery || '未填写'} {item.level ? `(${item.level})` : ''}
+                  </div>
+                </div>
+              </div>
+            )}
           />
         </div>
         <div className="space-y-1">
@@ -293,16 +465,46 @@ export default function PreopVisitPage() {
             size="default"
           />
         </div>
+        <div className="space-y-1">
+          <Label className="text-xs">床号</Label>
+          <Input
+            className="h-9 text-sm"
+            value={formData.bedNo}
+            onChange={(e) => setFormData({ ...formData, bedNo: e.target.value })}
+            placeholder="如：12床"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">住院号</Label>
+          <Input
+            className="h-9 text-sm"
+            value={formData.hospitalNo}
+            onChange={(e) => setFormData({ ...formData, hospitalNo: e.target.value })}
+            placeholder="住院号"
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
+        <div className="space-y-1 col-span-2">
           <Label className="text-xs">手术名称</Label>
+          <ComboboxSelect
+            value={formData.surgery}
+            onChange={(v) => setFormData({ ...formData, surgery: v })}
+            options={surgeryOptions}
+            placeholder="请输入或选择手术名称"
+            searchPlaceholder="搜索手术名称/别名/ICD编码"
+            allowCustom
+            size="default"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">手术级别</Label>
           <Input
             className="h-9 text-sm"
-            value={formData.surgery}
-            onChange={(e) => setFormData({ ...formData, surgery: e.target.value })}
-            placeholder="请输入手术名称"
+            value={formData.surgeryLevel}
+            onChange={(e) => setFormData({ ...formData, surgeryLevel: e.target.value })}
+            placeholder="如：三级"
           />
         </div>
         <div className="space-y-1">
@@ -315,6 +517,15 @@ export default function PreopVisitPage() {
             searchPlaceholder="搜索麻醉方式"
             allowCustom
             size="default"
+          />
+        </div>
+        <div className="space-y-1 col-span-2">
+          <Label className="text-xs">术前诊断</Label>
+          <Textarea
+            className="min-h-[50px] text-sm"
+            value={formData.diagnosis}
+            onChange={(e) => setFormData({ ...formData, diagnosis: e.target.value })}
+            placeholder="术前诊断（从手术申请自动带出，可修改）"
           />
         </div>
         <div className="space-y-1">
@@ -549,6 +760,10 @@ export default function PreopVisitPage() {
                   <div className="text-slate-800">{viewItem.anesthesiaType}</div>
                 </div>
                 <div className="space-y-1">
+                  <div className="text-xs text-slate-400">手术级别</div>
+                  <div className="text-slate-800">{viewItem.surgeryLevel || '-'}</div>
+                </div>
+                <div className="space-y-1">
                   <div className="text-xs text-slate-400">ASA分级</div>
                   <Badge variant="outline" className="text-xs">{viewItem.asa}</Badge>
                 </div>
@@ -556,6 +771,10 @@ export default function PreopVisitPage() {
                   <div className="text-xs text-slate-400">风险等级</div>
                   {getRiskBadge(viewItem.risk)}
                 </div>
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs text-slate-400">术前诊断</div>
+                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.diagnosis || '无'}</div>
               </div>
               <div className="space-y-1">
                 <div className="text-xs text-slate-400">麻醉评估</div>

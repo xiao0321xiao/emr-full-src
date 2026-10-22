@@ -41,6 +41,14 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 
+function formatCurrency(value: number): string {
+  if (isNaN(value) || !isFinite(value)) return '0.00';
+  return value.toLocaleString('zh-CN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 const CATEGORIES = [
   '抗精神病药', '抗抑郁药', '心境稳定剂', '抗焦虑药',
   '抗生素', '心血管', '消化系统', '呼吸系统',
@@ -367,7 +375,7 @@ export default function DrugCatalogPage() {
                     <TableCell><Badge variant="outline" className="text-xs">{d.category}</Badge></TableCell>
                     <TableCell className="text-sm text-slate-600">{d.manufacturer}</TableCell>
                     <TableCell className="text-sm text-slate-600">{d.defaultUsage}</TableCell>
-                    <TableCell className="text-sm text-slate-700 text-right">¥{d.price.toFixed(2)}/{d.unit}</TableCell>
+                    <TableCell className="text-sm text-slate-700 text-right whitespace-nowrap tabular-nums">¥{formatCurrency(d.price)}/{d.unit}</TableCell>
                     <TableCell className={`text-sm text-right ${d.stock === 0 ? 'text-red-600 font-medium' : 'text-slate-600'}`}>{d.stock}</TableCell>
                     <TableCell>{getStatusBadge(d.status, d.otc)}</TableCell>
                     <TableCell className="text-right">
@@ -449,7 +457,7 @@ export default function DrugCatalogPage() {
                 </div>
                 <div className="flex justify-between border-b border-slate-100 pb-2">
                   <span className="text-slate-500">单价</span>
-                  <span className="text-amber-600 font-medium">¥{viewDrug.price.toFixed(2)}/{viewDrug.unit}</span>
+                  <span className="text-amber-600 font-medium whitespace-nowrap tabular-nums">¥{formatCurrency(viewDrug.price)}/{viewDrug.unit}</span>
                 </div>
                 <div className="flex justify-between border-b border-slate-100 pb-2">
                   <span className="text-slate-500">库存</span>

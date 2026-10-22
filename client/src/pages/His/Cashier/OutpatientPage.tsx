@@ -65,6 +65,14 @@ import type { Doctor } from '@client/src/data/doctors';
 import * as hisApi from '@client/src/api/his';
 import type { PatientSearchItem } from '@shared/api.interface';
 
+function formatCurrency(value: number): string {
+  if (isNaN(value) || !isFinite(value)) return '0.00';
+  return value.toLocaleString('zh-CN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 interface FeeLineItem {
   id: string;
   itemKey: string;
@@ -558,7 +566,7 @@ export default function OutpatientPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>性别 / 年龄</Label>
-                <div className="h-10 px-3 flex items-center text-sm text-slate-700 bg-white border border-slate-200 rounded-md">
+                <div className="h-9 px-3 flex items-center text-sm text-slate-700 bg-white border border-slate-200 rounded-md">
                   {selectedPatient
                     ? `${selectedPatient.gender} / ${selectedPatient.age}岁`
                     : <span className="text-slate-400">选择患者后自动带出</span>}
@@ -566,7 +574,7 @@ export default function OutpatientPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>科室 / 床号</Label>
-                <div className="h-10 px-3 flex items-center text-sm text-slate-700 bg-white border border-slate-200 rounded-md">
+                <div className="h-9 px-3 flex items-center text-sm text-slate-700 bg-white border border-slate-200 rounded-md">
                   {selectedPatient ? (
                     <span>
                       {selectedPatient.department}
@@ -639,7 +647,7 @@ export default function OutpatientPage() {
                           </span>
                         </TableCell>
                         <TableCell className="text-sm font-medium text-slate-800">{item.itemName}</TableCell>
-                        <TableCell className="text-sm text-right">¥{item.price.toFixed(2)}</TableCell>
+                        <TableCell className="text-sm text-right whitespace-nowrap tabular-nums">¥{formatCurrency(item.price)}</TableCell>
                         <TableCell className="text-sm text-center text-slate-500">{item.unit}</TableCell>
                          <TableCell className="text-center">
                            <Input
@@ -651,7 +659,7 @@ export default function OutpatientPage() {
                            />
                          </TableCell>
                         <TableCell className="text-sm text-right font-semibold text-[#e53e3e]">
-                          ¥{item.subtotal.toFixed(2)}
+                          ¥{formatCurrency(item.subtotal)}
                         </TableCell>
                         <TableCell className="text-center">
                           <button
@@ -669,7 +677,7 @@ export default function OutpatientPage() {
                 </Table>
                 <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end">
                   <span className="text-sm text-slate-600">合计金额：</span>
-                  <span className="text-xl font-bold text-[#e53e3e] ml-2">¥{totalAmount.toFixed(2)}</span>
+                  <span className="text-xl font-bold text-[#e53e3e] ml-2 tabular-nums whitespace-nowrap">¥{formatCurrency(totalAmount)}</span>
                 </div>
               </div>
             )}
@@ -745,7 +753,7 @@ export default function OutpatientPage() {
               <div className="flex items-center gap-2">
                 <span className="text-slate-500">今日总金额：</span>
                 <span className="text-xl font-bold text-[#e53e3e]">
-                  ¥{totalRecordAmount.toFixed(2)}
+                  ¥{formatCurrency(totalRecordAmount)}
                 </span>
               </div>
             </div>
@@ -788,7 +796,7 @@ export default function OutpatientPage() {
                     </TableCell>
                     <TableCell>{record.itemName}</TableCell>
                     <TableCell className="text-right font-semibold text-[#e53e3e]">
-                      ¥{record.amount.toFixed(2)}
+                      ¥{formatCurrency(record.amount)}
                     </TableCell>
                     <TableCell>{getPaymentLabel(record.paymentMethod)}</TableCell>
                      <TableCell>{record.cashierName || '-'}</TableCell>
@@ -1051,7 +1059,7 @@ export default function OutpatientPage() {
                     {detailRecord.items.map((item) => (
                       <TableRow key={item.id}>
                         <TableCell className="text-sm">{item.itemName}</TableCell>
-                        <TableCell className="text-sm text-right">¥{item.price.toFixed(2)}</TableCell>
+                        <TableCell className="text-sm text-right whitespace-nowrap tabular-nums">¥{formatCurrency(item.price)}</TableCell>
                         <TableCell className="text-sm text-center">{item.quantity}</TableCell>
                         <TableCell className="text-sm text-right font-medium">¥{item.subtotal.toFixed(2)}</TableCell>
                       </TableRow>
@@ -1060,7 +1068,7 @@ export default function OutpatientPage() {
                 </Table>
                 <div className="px-4 py-3 bg-slate-50 border-t flex justify-between items-center">
                   <span className="text-sm text-slate-600">合计</span>
-                  <span className="text-lg font-bold text-red-500">¥{detailRecord.totalAmount.toFixed(2)}</span>
+                  <span className="text-lg font-bold text-red-500 tabular-nums whitespace-nowrap">¥{formatCurrency(detailRecord.totalAmount)}</span>
                 </div>
               </div>
             </div>

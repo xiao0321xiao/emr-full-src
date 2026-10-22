@@ -33,8 +33,11 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
+import { showConfirm } from '@lark-apaas/client-toolkit';
+import { Image } from '@client/src/components/ui/image';
 
 interface PrescriptionDrug {
   id: string;
@@ -63,6 +66,7 @@ export default function EmrPrescriptionPage() {
     { id: '3', name: '硝苯地平控释片', brandName: '拜新同', spec: '30mg · 7片/盒', dosageForm: '控释片', manufacturer: '拜耳医药', dosage: '30mg', usage: '口服', frequency: '每日一次', days: 14, quantity: 2, unit: '盒', price: 32.8 },
   ]);
   const [showResults, setShowResults] = useState(false);
+  const [doctorSigned, setDoctorSigned] = useState(false);
 
   // 规格厂家选择弹窗
   const [specDialogOpen, setSpecDialogOpen] = useState(false);
@@ -149,9 +153,23 @@ export default function EmrPrescriptionPage() {
     window.print();
   };
 
+  const handleDoctorSign = async () => {
+    if (await showConfirm('确认签署处方吗？')) {
+      setDoctorSigned(true);
+      toast.success('签名成功');
+    }
+  };
+
+  const handleDoctorRevoke = async () => {
+    if (await showConfirm('确认撤销签名吗？')) {
+      setDoctorSigned(false);
+      toast.info('已撤销签名');
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-emerald-600 flex items-center justify-center">
             <Pill className="w-5 h-5 text-white" />
@@ -175,7 +193,22 @@ export default function EmrPrescriptionPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-print-content>
+        {/* 打印抬头 */}
+        <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800 col-span-full">
+          <div className="flex items-center gap-3">
+            <Image src={hospitalLogo} alt="医院logo" className="w-12 h-12" />
+            <div>
+              <div className="text-xl font-bold text-slate-900">奶龙国第一人民医院</div>
+              <div className="text-xs text-slate-600">The First People's Hospital of Nailong Kingdom</div>
+            </div>
+          </div>
+          <div className="text-right text-xs text-slate-600">
+            <div>姓名：王建国 &nbsp; 性别：男 &nbsp; 年龄：62岁</div>
+            <div>科室：心内科 &nbsp; 处方类型：门诊处方</div>
+            <div>开具日期：{new Date().toLocaleDateString('zh-CN')}</div>
+          </div>
+        </div>
         {/* 左侧：药品搜索 + 处方列表 */}
         <div className="lg:col-span-2 space-y-4">
           {/* 药品搜索 */}
@@ -523,11 +556,55 @@ export default function EmrPrescriptionPage() {
 
           <Card>
             <CardContent className="py-3 px-4 flex justify-end">
-              <DoctorSignature doctorName="乐可" showImage />
+              {doctorSigned ? (
+                <div className="flex flex-col items-end">
+                  <DoctorSignature doctorName="乐可" showImage />
+                  <button
+                    type="button"
+                    onClick={handleDoctorRevoke}
+                    className="text-xs text-slate-500 hover:text-red-500 mt-1 print:hidden"
+                  >
+                    取消签名
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleDoctorSign}
+                  className="text-sm text-blue-600 hover:text-blue-700 underline underline-offset-2 py-2"
+                >
+                  点击签名
+                </button>
+              )}
             </CardContent>
           </Card>
         </div>
-      </div>
-    </div>
-  );
-}
+       </div>
+
+       <style>{`
+         @media print {
+           [data-print-content] {
+             display: block !important;
+             visibility: visible !important;
+             width: 100% !important;
+             max-width: none !important;
+             margin: 0 !important;
+           }
+           [data-print-content] img {
+             -webkit-print-color-adjust: exact;
+             print-color-adjust: exact;
+           }
+           [data-print-content] > div {
+             break-inside: avoid;
+             page-break-inside: avoid;
+           }
+           body { overflow: visible !important; }
+           .overflow-hidden, .card { overflow: visible !important; }
+           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+           @page { margin: 10mm; size: A4 portrait; }
+           section { break-inside: avoid; page-break-inside: avoid; }
+         }
+       `}</style>
+     </div>
+   );
+ }

@@ -48,10 +48,17 @@ const statusClass: Record<StockStatus, string> = {
 };
 
 function formatCurrency(value: number): string {
+  if (isNaN(value) || !isFinite(value)) return '0.00';
   return value.toLocaleString('zh-CN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+}
+
+function formatQuantity(value: number): string {
+  if (isNaN(value) || !isFinite(value)) return '0';
+  if (Number.isInteger(value)) return value.toLocaleString('zh-CN');
+  return value.toLocaleString('zh-CN', { maximumFractionDigits: 1 });
 }
 
 function isNearExpiry(expiryDate?: string): boolean {
@@ -101,7 +108,10 @@ export default function InventoryPage() {
     if (keyword.trim()) {
       const kw = keyword.trim().toLowerCase();
       result = result.filter((item: HisDrugInventory) =>
-        item.drugName.toLowerCase().includes(kw)
+        item.drugName.toLowerCase().includes(kw) ||
+        item.manufacturer?.toLowerCase().includes(kw) ||
+        item.specLabel?.toLowerCase().includes(kw) ||
+        item.category?.toLowerCase().includes(kw)
       );
     }
     if (lowStockOnly) {
@@ -225,8 +235,8 @@ export default function InventoryPage() {
             <Pill size={24} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 truncate">
-              {stats.total}
+            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 whitespace-nowrap">
+              {formatQuantity(stats.total)}
             </div>
             <div className="text-sm text-slate-500 truncate">药品总数（品种）</div>
           </div>
@@ -237,7 +247,7 @@ export default function InventoryPage() {
             <DollarSign size={24} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 truncate">
+            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 whitespace-nowrap">
               ¥{formatCurrency(stats.totalValue)}
             </div>
             <div className="text-sm text-slate-500 truncate">库存总金额</div>
@@ -249,8 +259,8 @@ export default function InventoryPage() {
             <AlertTriangle size={24} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 truncate">
-              {stats.lowStockCount}
+            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 whitespace-nowrap">
+              {formatQuantity(stats.lowStockCount)}
             </div>
             <div className="text-sm text-slate-500 truncate">低库存品种数</div>
           </div>
@@ -261,8 +271,8 @@ export default function InventoryPage() {
             <TrendingDown size={24} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 truncate">
-              {stats.nearExpiryCount}
+            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 whitespace-nowrap">
+              {formatQuantity(stats.nearExpiryCount)}
             </div>
             <div className="text-sm text-slate-500 truncate">近效期品种数</div>
           </div>
@@ -317,48 +327,51 @@ export default function InventoryPage() {
       <div className="bg-white rounded-lg shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200">
-                <th className="px-4 py-3 text-left font-semibold text-slate-700">
-                  药品名称
-                </th>
-                <th className="px-4 py-3 text-left font-semibold text-slate-700">
-                  规格
-                </th>
-                <th className="px-4 py-3 text-left font-semibold text-slate-700">
-                  单位
-                </th>
-                <th className="px-4 py-3 text-right font-semibold text-slate-700">
-                  库存数量
-                </th>
-                <th className="px-4 py-3 text-right font-semibold text-slate-700">
-                  单价(元)
-                </th>
-                <th className="px-4 py-3 text-right font-semibold text-slate-700">
-                  库存金额
-                </th>
-                <th className="px-4 py-3 text-left font-semibold text-slate-700">
-                  批号
-                </th>
-                <th className="px-4 py-3 text-left font-semibold text-slate-700">
-                  有效期
-                </th>
-                <th className="px-4 py-3 text-center font-semibold text-slate-700">
-                  库存状态
-                </th>
-                 <th className="px-4 py-3 text-right font-semibold text-slate-700">
-                   低库存阈值
-                 </th>
-                 <th className="px-4 py-3 text-center font-semibold text-slate-700 w-24">
-                   操作
-                 </th>
-              </tr>
-            </thead>
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  <th className="px-4 py-3 text-left font-semibold text-slate-700">
+                    药品名称
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-slate-700 whitespace-nowrap">
+                    分类
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-slate-700">
+                    规格
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-slate-700 whitespace-nowrap">
+                    单位
+                  </th>
+                  <th className="px-4 py-3 text-right font-semibold text-slate-700 whitespace-nowrap min-w-[110px]">
+                    库存数量
+                  </th>
+                  <th className="px-4 py-3 text-right font-semibold text-slate-700 whitespace-nowrap min-w-[110px]">
+                    单价(元)
+                  </th>
+                  <th className="px-4 py-3 text-right font-semibold text-slate-700 whitespace-nowrap min-w-[130px]">
+                    库存金额
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-slate-700">
+                    批号
+                  </th>
+                  <th className="px-4 py-3 text-left font-semibold text-slate-700 whitespace-nowrap">
+                    有效期
+                  </th>
+                  <th className="px-4 py-3 text-center font-semibold text-slate-700 whitespace-nowrap">
+                    库存状态
+                  </th>
+                   <th className="px-4 py-3 text-right font-semibold text-slate-700 whitespace-nowrap min-w-[110px]">
+                     低库存阈值
+                   </th>
+                   <th className="px-4 py-3 text-center font-semibold text-slate-700 w-28 whitespace-nowrap">
+                     操作
+                   </th>
+                </tr>
+              </thead>
             <tbody>
               {loading && (
                 <tr>
                   <td
-                    colSpan={10}
+                    colSpan={12}
                     className="px-4 py-8 text-center text-slate-500"
                   >
                     加载中...
@@ -368,7 +381,7 @@ export default function InventoryPage() {
               {!loading && filteredItems.length === 0 && (
                 <tr>
                   <td
-                    colSpan={10}
+                    colSpan={12}
                     className="px-4 py-8 text-center text-slate-500"
                   >
                     暂无数据
@@ -389,20 +402,25 @@ export default function InventoryPage() {
                       <td className="px-4 py-3 font-medium text-slate-800">
                         {item.drugName}
                       </td>
+                      <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
+                        <span className="inline-block px-2 py-0.5 rounded text-xs bg-blue-50 text-blue-700">
+                          {item.category || '-'}
+                        </span>
+                      </td>
                       <td className="px-4 py-3 text-slate-600">
                         {item.specLabel || '-'}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
+                      <td className="px-4 py-3 text-slate-600 whitespace-nowrap">
                         {item.unit}
                       </td>
-                      <td className="px-4 py-3 text-right font-medium text-slate-800">
-                        {item.quantity.toLocaleString()}
+                      <td className="px-4 py-3 text-right font-medium text-slate-800 tabular-nums whitespace-nowrap">
+                        {formatQuantity(item.quantity)}
                       </td>
-                      <td className="px-4 py-3 text-right text-slate-600">
-                        {item.unitPrice.toFixed(2)}
+                      <td className="px-4 py-3 text-right text-slate-600 tabular-nums whitespace-nowrap">
+                        {formatCurrency(item.unitPrice)}
                       </td>
-                      <td className="px-4 py-3 text-right font-medium text-slate-800">
-                        {formatCurrency(item.quantity * item.unitPrice)}
+                      <td className="px-4 py-3 text-right font-medium text-slate-800 tabular-nums whitespace-nowrap">
+                        ¥{formatCurrency(item.quantity * item.unitPrice)}
                       </td>
                       <td className="px-4 py-3 text-slate-600">
                         {item.batchNo || '-'}
@@ -417,8 +435,8 @@ export default function InventoryPage() {
                           {statusLabel[status]}
                         </span>
                       </td>
-                       <td className="px-4 py-3 text-right text-slate-600">
-                         {item.lowStockThreshold.toLocaleString()}
+                        <td className="px-4 py-3 text-right text-slate-600 tabular-nums whitespace-nowrap">
+                         {formatQuantity(item.lowStockThreshold)}
                        </td>
                         <td className="px-4 py-3 text-center">
                           <div className="flex items-center justify-center gap-1">

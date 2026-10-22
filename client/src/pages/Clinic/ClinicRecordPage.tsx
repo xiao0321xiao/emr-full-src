@@ -16,7 +16,7 @@ import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, d
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
-import hospitalLogo from '@client/src/assets/hospital-logo.png';
+import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
 import signatureImg from '@client/src/assets/signature.png';
 import { Image } from '@client/src/components/ui/image';
 import { QRCodeSVG } from 'qrcode.react';
@@ -951,8 +951,8 @@ const ClinicRecordPage = () => {
     /* section */
     .section {
       margin-bottom: 12px;
-      break-inside: auto;
-      page-break-inside: auto;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
     .section-label {
       font-weight: normal;
@@ -1417,11 +1417,11 @@ const ClinicRecordPage = () => {
         <div className="flex items-start justify-between">
           {/* 左侧：医院logo + 名称 */}
           <div className="flex items-center gap-3">
-            <Image
-              src={hospitalLogo}
-              alt="医院logo"
-              style={{ height: '90px', width: 'auto' }}
-            />
+             <Image
+               src={hospitalLogo}
+               alt="医院logo"
+               style={{ height: '44px', width: 'auto' }}
+             />
             <div>
               <h1
                 className="font-bold tracking-wide leading-tight"

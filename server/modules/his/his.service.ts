@@ -39,6 +39,8 @@ import {
   hisAdmissionRequests,
 } from '@server/database/schema';
 import { DRUG_SEEDS } from '@server/data/drug-seeds';
+import { EXAM_ITEM_SEEDS, EXAM_CATEGORIES } from '@server/data/exam-item-seeds';
+import type { ExamItem, ExamItemListResponse } from '@shared/api.interface';
 import type {
   CreateHisInpatientRequest,
   DischargeRequest,
@@ -136,6 +138,23 @@ const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 function toNum(v: unknown): number {
   return v === null || v === undefined || v === '' ? 0 : Number(v);
 }
+
+function inferDrugCategory(drugKey: string, drugName: string): string {
+  if (drugKey.startsWith('drug_psy_')) return '精神科';
+  if (drugKey.startsWith('drug_abx_') || /阿莫西林|头孢|左氧|莫西|阿奇|罗红|克林|甲硝唑|万古|美罗|亚胺|青霉素/.test(drugName)) return '抗生素';
+  if (drugKey.startsWith('drug_anti_') || /氨氯|硝苯|缬沙坦|厄贝|氯沙坦|依那|贝那|美托|比索|氢氯|吲达|特拉/.test(drugName)) return '降压药';
+  if (drugKey.startsWith('drug_diab_') || /二甲双胍|格列|阿卡波|西格列|达格列|恩格列|利拉鲁|胰岛素|门冬|甘精/.test(drugName)) return '降糖药';
+  if (drugKey.startsWith('drug_neuro_') || /阿司匹林|氯吡格雷|阿托伐|瑞舒伐|辛伐|硝酸|华法林|利伐沙班|地高辛/.test(drugName)) return '心血管';
+  if (drugKey.startsWith('drug_dig_') || /奥美拉唑|泮托|雷贝|多潘|莫沙必利|铝碳酸|甘草酸|谷胱甘肽|熊去氧|乳果糖/.test(drugName)) return '消化系统';
+  if (/维生素|叶酸|甲钴胺|碳酸钙|葡萄糖酸钙|蛋白粉/.test(drugName)) return '维生素/营养';
+  if (/氯化钠|葡萄糖|林格|甘露醇|脂肪乳|氨基酸/.test(drugName)) return '输液/溶媒';
+  if (/肾上腺素|多巴胺|阿托品|利多卡因|胺碘酮|纳洛酮|呋塞米|地塞米松|甲泼尼龙/.test(drugName)) return '急救药';
+  if (/板蓝根|连花清瘟|藿香正气|逍遥丸|六味地黄|金匮肾气|补中益气|归脾丸|血府逐瘀|朱砂安神/.test(drugName)) return '中成药';
+  if (drugKey.startsWith('drug_resp_')) return '呼吸系统';
+  if (drugKey.startsWith('drug_uro_')) return '泌尿系统';
+  if (drugName.includes('布洛芬') || drugName.includes('对乙酰')) return '解热镇痛';
+  return '其他';
+}
 function toStr(v: unknown): string {
   return v === null || v === undefined ? '' : String(v);
 }
@@ -168,6 +187,7 @@ interface InMemoryStore {
   stocktakes: HisStocktake[];
   auditLogs: HisAuditLog[];
   dictItems: HisDictItem[];
+  examItems: ExamItem[];
   insuranceSettlements: HisInsuranceSettlement[];
   insuranceDrugs: HisInsuranceDrugItem[];
   insurancePolicies: HisInsurancePolicy[];
@@ -187,6 +207,7 @@ export class HisService implements OnModuleInit {
     stocktakes: [],
     auditLogs: [],
     dictItems: [],
+    examItems: [],
     insuranceSettlements: [],
     insuranceDrugs: [],
     insurancePolicies: [],
@@ -250,6 +271,8 @@ export class HisService implements OnModuleInit {
 
     // 预置系统字典
     this.seedDictItems();
+    // 预置检查检验项目
+    this.seedExamItems();
     // 预置医保政策
     this.seedInsurancePolicies();
     // 预置药品库存
@@ -431,6 +454,40 @@ export class HisService implements OnModuleInit {
     for (const p of policies) {
       this.store.insurancePolicies.push({ ...p, id: genId() });
     }
+  }
+
+  private seedExamItems(): void {
+    if (this.store.examItems.length > 0) return;
+    this.store.examItems = [...EXAM_ITEM_SEEDS];
+    this.logger.log(`HIS 检查检验项目已预置：${EXAM_ITEM_SEEDS.length} 项`);
+  }
+
+  async listExamItems(params: {
+    category?: string;
+    keyword?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<ExamItemListResponse> {
+    const { category, keyword, page = 1, pageSize = 50 } = params;
+    const kw = (keyword || '').trim().toLowerCase();
+
+    let filtered: ExamItem[] = this.store.examItems.filter((item: ExamItem) => {
+      if (category && item.category !== category) return false;
+      if (kw) {
+        const matchName = item.name.toLowerCase().includes(kw);
+        const matchCode = item.code.toLowerCase().includes(kw);
+        const matchSub = (item.subCategory || '').toLowerCase().includes(kw);
+        if (!matchName && !matchCode && !matchSub) return false;
+      }
+      return true;
+    });
+
+    const total = filtered.length;
+    const start = (page - 1) * pageSize;
+    const items = filtered.slice(start, start + pageSize);
+    const categories = [...EXAM_CATEGORIES];
+
+    return { items, total, categories };
   }
 
   private async seedDrugInventory(): Promise<void> {
@@ -1083,7 +1140,11 @@ export class HisService implements OnModuleInit {
       : await this.db.select().from(hisDrugInventory).orderBy(hisDrugInventory.drugName);
     let list = rows.map((row) => {
       const r = row as any;
-      return { ...r, unitPrice: toNum(r.unitPrice) } as HisDrugInventory;
+      return {
+        ...r,
+        unitPrice: toNum(r.unitPrice),
+        category: inferDrugCategory(r.drugKey, r.drugName),
+      } as HisDrugInventory;
     });
     if (lowStockOnly) list = list.filter((d) => d.quantity <= d.lowStockThreshold);
     return list;
@@ -2976,6 +3037,17 @@ export class HisService implements OnModuleInit {
       })
       .returning({ id: clinicRecords.id, recordNo: clinicRecords.recordNo });
     return { id: result.id, recordNo: result.recordNo };
+  }
+
+  // 删除门诊病历
+  async deleteClinicRecord(id: string): Promise<void> {
+    const result = await this.db
+      .delete(clinicRecords)
+      .where(eq(clinicRecords.id, id))
+      .returning({ id: clinicRecords.id });
+    if (result.length === 0) {
+      throw new NotFoundException('病历记录不存在');
+    }
   }
 
   // 全局患者搜索

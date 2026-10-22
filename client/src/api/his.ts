@@ -56,6 +56,7 @@ import type {
     HisAdmissionRequestListResponse,
     PatientSearchItem,
     PatientSearchResponse,
+    ExamItemListResponse,
   } from '@shared/api.interface';
 
 export async function listCampuses(): Promise<HisCampus[]> {
@@ -165,6 +166,10 @@ export async function createProgressNote(data: CreateHisProgressNoteRequest): Pr
   return res.data;
 }
 
+export async function deleteProgressNote(id: string): Promise<void> {
+  await axiosForBackend.delete(`/api/his/progress-notes/${id}`);
+}
+
 export async function listVitalSigns(inpatientId: string, date?: string): Promise<HisVitalSign[]> {
   const res = await axiosForBackend.get('/api/his/vital-signs', { params: { inpatientId, date } });
   return res.data;
@@ -202,6 +207,16 @@ export async function createDispense(data: CreatePharmacyDispenseRequest): Promi
 
 export async function dispenseDrug(id: string, pharmacistName: string): Promise<void> {
   await axiosForBackend.post(`/api/his/dispenses/${id}/dispense`, { pharmacistName });
+}
+
+export async function listExamItems(params?: {
+  category?: string;
+  keyword?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<ExamItemListResponse> {
+  const res = await axiosForBackend.get('/api/his/exam-items', { params });
+  return res.data;
 }
 
 export async function listExamRequests(params?: {

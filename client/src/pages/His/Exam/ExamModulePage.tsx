@@ -632,7 +632,7 @@ export default function ExamModulePage({
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label>患者姓名</Label>
+              <Label className="text-sm font-medium text-slate-700">患者姓名</Label>
               <PatientSelect
                 value={createForm.patientId}
                 onChange={handlePatientChange}
@@ -641,9 +641,9 @@ export default function ExamModulePage({
                 allowCreate
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label>科室</Label>
+            <div className="grid grid-cols-2 gap-3 items-start">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">科室</Label>
                 <Input
                   value={createForm.department}
                   readOnly
@@ -651,8 +651,8 @@ export default function ExamModulePage({
                   placeholder="选择患者后自动带出"
                 />
               </div>
-              <div className="space-y-1">
-                <Label>床号</Label>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">床号</Label>
                 <Input
                   value={createForm.bedNo}
                   readOnly
@@ -663,11 +663,11 @@ export default function ExamModulePage({
             </div>
 
             <div className="space-y-1.5">
-              <Label>检查项目 <span className="text-red-500">*</span></Label>
+              <Label className="text-sm font-medium text-slate-700">检查项目 <span className="text-red-500">*</span></Label>
               <button
                 type="button"
                 onClick={() => setItemDialogOpen(true)}
-                className="w-full min-h-[40px] px-3 text-left border border-slate-300 rounded-md text-sm bg-white hover:border-blue-400 transition-colors flex items-center justify-between"
+                className="w-full min-h-9 px-3 text-left border border-slate-300 rounded-md text-sm bg-white hover:border-blue-400 transition-colors flex items-center justify-between"
               >
                 {createForm.examItemNames.length > 0 ? (
                   <div className="flex flex-wrap gap-1 py-1">
@@ -687,7 +687,7 @@ export default function ExamModulePage({
             </div>
 
             <div className="space-y-1.5">
-              <Label>临床诊断</Label>
+              <Label className="text-sm font-medium text-slate-700">临床诊断</Label>
               <IcdSearchInput
                 value={createForm.clinicalIndication}
                 onChange={(val) => setCreateForm((prev) => ({ ...prev, clinicalIndication: val }))}
@@ -698,7 +698,7 @@ export default function ExamModulePage({
             </div>
 
             <div className="space-y-1.5">
-              <Label>申请医生</Label>
+              <Label className="text-sm font-medium text-slate-700">申请医生</Label>
               <DoctorSelect
                 value={createForm.orderingDoctorId}
                 onChange={handleDoctorChange}

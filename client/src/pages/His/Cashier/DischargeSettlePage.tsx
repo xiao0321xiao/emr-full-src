@@ -31,6 +31,14 @@ import {
 import { Search, CalendarDays, Pill, Stethoscope, Microscope, FlaskConical, BedDouble, DollarSign, Wallet, ArrowUpRight, ArrowDownRight, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 
+function formatCurrency(value: number): string {
+  if (isNaN(value) || !isFinite(value)) return '0.00';
+  return value.toLocaleString('zh-CN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 const PAYMENT_METHODS = [
   { value: 'cash', label: '现金' },
   { value: 'insurance', label: '医保' },
@@ -178,11 +186,11 @@ export default function DischargeSettlePage() {
 
   const statCards = [
     { label: '总住院天数', value: `${costSummary.days} 天`, icon: CalendarDays, color: 'text-[#3182ce] bg-blue-50' },
-    { label: '床位费合计', value: `¥${costSummary.bed.toFixed(2)}`, icon: BedDouble, color: 'text-[#3182ce] bg-blue-50' },
-    { label: '药费合计', value: `¥${costSummary.drug.toFixed(2)}`, icon: Pill, color: 'text-[#38a169] bg-green-50' },
-    { label: '治疗费合计', value: `¥${costSummary.treatment.toFixed(2)}`, icon: Stethoscope, color: 'text-[#805ad5] bg-purple-50' },
-    { label: '检查费合计', value: `¥${costSummary.exam.toFixed(2)}`, icon: Microscope, color: 'text-[#dd6b20] bg-orange-50' },
-    { label: '化验费合计', value: `¥${costSummary.lab.toFixed(2)}`, icon: FlaskConical, color: 'text-[#d69e2e] bg-yellow-50' },
+    { label: '床位费合计', value: `¥${formatCurrency(costSummary.bed)}`, icon: BedDouble, color: 'text-[#3182ce] bg-blue-50' },
+    { label: '药费合计', value: `¥${formatCurrency(costSummary.drug)}`, icon: Pill, color: 'text-[#38a169] bg-green-50' },
+    { label: '治疗费合计', value: `¥${formatCurrency(costSummary.treatment)}`, icon: Stethoscope, color: 'text-[#805ad5] bg-purple-50' },
+    { label: '检查费合计', value: `¥${formatCurrency(costSummary.exam)}`, icon: Microscope, color: 'text-[#dd6b20] bg-orange-50' },
+    { label: '化验费合计', value: `¥${formatCurrency(costSummary.lab)}`, icon: FlaskConical, color: 'text-[#d69e2e] bg-yellow-50' },
   ];
 
   return (
@@ -291,7 +299,7 @@ export default function DischargeSettlePage() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div className="p-5 bg-[#1e3a8a] text-white rounded-lg">
                       <div className="text-sm opacity-80 mb-1">总费用</div>
-                      <div className="text-3xl font-bold">¥{costSummary.total.toFixed(2)}</div>
+                      <div className="text-3xl font-bold tabular-nums whitespace-nowrap">¥{formatCurrency(costSummary.total)}</div>
                     </div>
                     <div className="p-5 bg-[#3182ce] text-white rounded-lg">
                       <div className="flex items-center gap-2 text-sm opacity-80 mb-1">
@@ -299,7 +307,7 @@ export default function DischargeSettlePage() {
                         已交押金
                       </div>
                       <div className="text-3xl font-bold">
-                        ¥{costSummary.depositBalance.toFixed(2)}
+                        ¥{formatCurrency(costSummary.depositBalance)}
                       </div>
                     </div>
                     <div
@@ -316,7 +324,7 @@ export default function DischargeSettlePage() {
                         {costSummary.diff >= 0 ? '应补金额' : '应退金额'}
                       </div>
                       <div className="text-3xl font-bold">
-                        ¥{Math.abs(costSummary.diff).toFixed(2)}
+                        ¥{formatCurrency(Math.abs(costSummary.diff))}
                       </div>
                     </div>
                   </div>
@@ -419,7 +427,7 @@ export default function DischargeSettlePage() {
                 <div className="bg-slate-50 rounded-lg p-4 space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-slate-500">总费用</span>
-                    <span className="font-medium">¥{costSummary.total.toFixed(2)}</span>
+                    <span className="font-medium tabular-nums whitespace-nowrap">¥{formatCurrency(costSummary.total)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">已交押金</span>

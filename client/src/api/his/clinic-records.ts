@@ -53,3 +53,12 @@ export async function createClinicRecord(
   });
   return res.data;
 }
+
+export async function deleteClinicRecord(
+  id: string,
+): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/clinic-records/${id}`, {
+    headers: getAuthHeaders(),
+  });
+  return res.data;
+}
