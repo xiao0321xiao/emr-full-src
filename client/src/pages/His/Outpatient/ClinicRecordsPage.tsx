@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Search,
   ChevronLeft,
@@ -38,6 +39,7 @@ import {
   getClinicRecord,
   updateClinicRecord,
 } from '@client/src/api/his/clinic-records';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import type {
   ClinicRecord,
   UpdateClinicRecordRequest,
@@ -72,6 +74,9 @@ const getDiagnosisDisplay = (record: ClinicRecord): string => {
 };
 
 export default function ClinicRecordsPage() {
+  const navigate = useNavigate();
+  const { isAuthenticated, loading: authLoading } = useHisAuth();
+
   const [records, setRecords] = useState<ClinicRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -102,15 +107,31 @@ export default function ClinicRecordsPage() {
       setTotal(result.total);
     } catch (err: unknown) {
       logger.error('加载门诊病历列表失败', err);
+      const status =
+        (err as { response?: { status?: number } })?.response?.status ?? 0;
+      if (status === 401) {
+        toast.error('登录已过期，请重新登录');
+        navigate('/his/login', { replace: true });
+        return;
+      }
       toast.error('加载失败，请稍后重试');
     } finally {
       setLoading(false);
     }
   }, [page, keyword, department]);
 
+  // 未登录时跳转到登录页
   useEffect(() => {
+    if (authLoading) return;
+    if (!isAuthenticated) {
+      navigate('/his/login', { replace: true });
+    }
+  }, [isAuthenticated, authLoading, navigate]);
+
+  useEffect(() => {
+    if (authLoading || !isAuthenticated) return;
     fetchRecords();
-  }, [fetchRecords]);
+  }, [fetchRecords, authLoading, isAuthenticated]);
 
   const handleSearch = () => {
     setKeyword(searchInput);
@@ -157,6 +178,13 @@ export default function ClinicRecordsPage() {
       });
     } catch (err: unknown) {
       logger.error('加载病历详情失败', err);
+      const status =
+        (err as { response?: { status?: number } })?.response?.status ?? 0;
+      if (status === 401) {
+        toast.error('登录已过期，请重新登录');
+        navigate('/his/login', { replace: true });
+        return;
+      }
       toast.error('加载病历详情失败');
     } finally {
       setDetailLoading(false);
@@ -202,6 +230,13 @@ export default function ClinicRecordsPage() {
       fetchRecords();
     } catch (err: unknown) {
       logger.error('保存病历失败', err);
+      const status =
+        (err as { response?: { status?: number } })?.response?.status ?? 0;
+      if (status === 401) {
+        toast.error('登录已过期，请重新登录');
+        navigate('/his/login', { replace: true });
+        return;
+      }
       const msg =
         (err as { response?: { data?: { error?: { message?: string } } } })
           ?.response?.data?.error?.message || '保存失败，请稍后重试';

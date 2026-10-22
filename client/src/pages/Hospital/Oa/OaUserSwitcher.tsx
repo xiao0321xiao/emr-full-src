@@ -121,6 +121,7 @@ export function OaUserSwitcher({
     const customUser: HisUser = {
       id: `custom_${Date.now()}`,
       username: kw,
+      employeeNo: '',
       realName: kw,
       roles: [],
       isActive: true,

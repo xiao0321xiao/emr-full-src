@@ -20,6 +20,7 @@ import hospitalLogo from '@client/src/assets/hospital-logo.png';
 import signatureImg from '@client/src/assets/signature.png';
 import { Image } from '@client/src/components/ui/image';
 import { QRCodeSVG } from 'qrcode.react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -97,10 +98,7 @@ const splitTextByLength = (text: string, max: number): string[] => {
  * 第 1 页扣除抬头高度，最后一页为医师签名预留空间
  */
 const paginateSections = (heights: number[], headerHeight: number): number[][] => {
-  const firstPageCapacity = Math.max(
-    CONTENT_HEIGHT_PX - headerHeight - HEADER_GAP_PX,
-    CONTENT_HEIGHT_PX * 0.5,
-  );
+  const firstPageCapacity = CONTENT_HEIGHT_PX - headerHeight - HEADER_GAP_PX;
 
   const result: number[][] = [];
   let currentPage: number[] = [];
@@ -120,6 +118,27 @@ const paginateSections = (heights: number[], headerHeight: number): number[][] =
   }
   if (currentPage.length > 0) result.push(currentPage);
   if (result.length === 0) result.push([]);
+
+  // 末页预留签名高度：若内容 + 签名溢出，将末段移到新的末页
+  if (result.length > 0 && heights.length > 0) {
+    const ensureLastPageFits = (): void => {
+      const lastPageIdx = result.length - 1;
+      const lastPage = result[lastPageIdx];
+      const lastCapacity = lastPageIdx === 0
+        ? firstPageCapacity
+        : CONTENT_HEIGHT_PX;
+      let used = 0;
+      for (let i = 0; i < lastPage.length; i += 1) {
+        used += heights[lastPage[i]] + SECTION_GAP_PX;
+      }
+      if (used + SIGNATURE_HEIGHT_PX > lastCapacity && lastPage.length > 1) {
+        const lastSectionIdx = lastPage.pop()!;
+        result.push([lastSectionIdx]);
+        ensureLastPageFits();
+      }
+    };
+    ensureLastPageFits();
+  }
 
   return result;
 };
@@ -706,11 +725,54 @@ const ClinicRecordPage = () => {
         `<div class="whitespace-pre-wrap">${record.healthEducation}</div>`,
       );
     }
-    const treatmentHtml = treatmentItems.length > 0
+
+    // 心理测评 + 二维码
+    const psychItem = record.treatmentPlan.find(
+      (t) => t.key === 'psychological-assessment',
+    );
+    let psychAssessmentHtml = '';
+    let qrCodeHtml = '';
+    if (psychItem?.details) {
+      const details = psychItem.details;
+      psychAssessmentHtml = `<div>心理测评：${details}</div>`;
+
+      // 识别量表
+      const scaleKeys: string[] = [];
+      PSYCHOLOGICAL_ASSESSMENT_SCALES.forEach((s) => {
+        if (details.includes(s.name) || details.includes(s.key) || details.includes(s.englishAbbr)) {
+          const scaleKey = s.key.toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (!scaleKeys.includes(scaleKey)) scaleKeys.push(scaleKey);
+        }
+      });
+
+      // 生成二维码 SVG 字符串
+      if (scaleKeys.length > 0) {
+        const batchUrl = resolveAppUrl(`/clinic/assessment-task?scales=${scaleKeys.join(',')}`);
+        const qrSvgString = renderToStaticMarkup(
+          <QRCodeSVG
+            value={batchUrl}
+            size={80}
+            level="M"
+            includeMargin={false}
+          />,
+        );
+        qrCodeHtml = `
+          <div class="treatment-qr">
+            ${qrSvgString}
+            <div class="treatment-qr-text">扫码完成心理测评</div>
+          </div>
+        `;
+      }
+    }
+
+    const hasTreatmentContent = treatmentItems.length > 0 || psychAssessmentHtml;
+    const treatmentHtml = hasTreatmentContent
       ? `<div class="section">
            <div class="section-label">诊 疗 意 见：</div>
            <div class="section-body indent-list">
+             ${qrCodeHtml}
              ${treatmentItems.join('')}
+             ${psychAssessmentHtml}
            </div>
          </div>`
       : '';
@@ -822,39 +884,63 @@ const ClinicRecordPage = () => {
     }
     /* 抬头 */
     .record-header {
-      text-align: center;
-      margin-bottom: 16px;
-      padding-bottom: 10px;
-      border-bottom: 2px solid #333;
+      margin-bottom: 10px;
+    }
+    .header-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+    .hospital-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .hospital-logo {
+      width: 60px;
+      height: 60px;
+      flex-shrink: 0;
     }
     .hospital-name {
       font-size: 18pt;
       font-weight: bold;
-      color: #1a202c;
-      margin-bottom: 4px;
+      color: #1a365d;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .hospital-en {
+      font-size: 9pt;
+      color: #4a5568;
+      letter-spacing: 0.05em;
+      font-family: Georgia, serif;
+      margin-top: 4px;
+    }
+    .header-right-spacer {
+      width: 96px;
+      flex-shrink: 0;
     }
     .record-title {
-      font-size: 15pt;
+      text-align: center;
+      font-size: 20pt;
       font-weight: bold;
       letter-spacing: 0.3em;
       color: #1a202c;
-      margin-bottom: 8px;
-    }
-    .record-meta {
-      font-size: 11pt;
-      color: #2d3748;
+      margin-top: 12px;
     }
     /* 患者信息 */
-    .patient-info {
+    .patient-row {
       display: flex;
-      flex-wrap: wrap;
-      gap: 6px 32px;
+      justify-content: space-between;
+      align-items: center;
       font-size: 11pt;
-      margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid #aaa;
+      padding: 6px 0;
+      border-top: 1px solid #2d3748;
+      border-bottom: 1px solid #2d3748;
     }
-    .patient-info span {
+    .patient-row.second {
+      border-top: none;
+    }
+    .patient-row span {
       white-space: nowrap;
     }
     /* section */
@@ -916,13 +1002,32 @@ const ClinicRecordPage = () => {
       padding-top: 20px;
       margin-left: 4px;
     }
-    /* 页脚 */
+    /* 页脚：三栏布局，左空 / 中间页码 / 右边打印时间 */
     .footer {
       position: fixed;
-      bottom: 10mm;
+      bottom: 8mm;
+      left: 18mm;
       right: 18mm;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       font-size: 10pt;
       color: #666;
+    }
+    .footer-left {
+      width: 33%;
+      visibility: hidden;
+    }
+    .footer-center {
+      width: 34%;
+      text-align: center;
+    }
+    .footer-center::before {
+      content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
+    }
+    .footer-right {
+      width: 33%;
+      text-align: right;
     }
     /* 避免孤行 */
     p, div {
@@ -932,21 +1037,61 @@ const ClinicRecordPage = () => {
     .whitespace-pre-wrap {
       white-space: pre-wrap;
     }
+    /* 心理测评二维码 */
+    .treatment-qr {
+      float: right;
+      text-align: center;
+      margin-left: 16px;
+      margin-bottom: 8px;
+    }
+    .treatment-qr svg {
+      width: 80px;
+      height: 80px;
+      display: block;
+    }
+    .treatment-qr-text {
+      font-size: 10pt;
+      color: #4a5568;
+      margin-top: 4px;
+    }
   </style>
 </head>
 <body>
   <div class="record-header">
-    <div class="hospital-name">奶龙国第一人民医院</div>
-    <div class="record-title">门 诊 病 历</div>
-    <div class="record-meta">病历号：${record.recordNo}  就诊日期：${visitDateStr}</div>
+    <div class="header-top">
+      <div class="hospital-left">
+        <svg class="hospital-logo" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="50" cy="60" rx="40" ry="32" fill="#68d391"/>
+          <ellipse cx="50" cy="68" rx="32" ry="24" fill="#48bb78"/>
+          <ellipse cx="32" cy="28" rx="12" ry="16" fill="#68d391"/>
+          <ellipse cx="68" cy="28" rx="12" ry="16" fill="#68d391"/>
+          <ellipse cx="32" cy="28" rx="7" ry="10" fill="#fff"/>
+          <ellipse cx="68" cy="28" rx="7" ry="10" fill="#fff"/>
+          <circle cx="32" cy="30" r="4" fill="#1a202c"/>
+          <circle cx="68" cy="30" r="4" fill="#1a202c"/>
+          <path d="M38 58 Q50 70 62 58" stroke="#276749" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <ellipse cx="26" cy="62" rx="6" ry="4" fill="#feb2b2" opacity="0.6"/>
+          <ellipse cx="74" cy="62" rx="6" ry="4" fill="#feb2b2" opacity="0.6"/>
+        </svg>
+        <div>
+          <div class="hospital-name">奶龙国第一人民医院</div>
+          <div class="hospital-en">Nailong First People&apos;s Hospital</div>
+        </div>
+      </div>
+      <div class="header-right-spacer"></div>
+    </div>
+    <div class="record-title">门（急）诊病历</div>
   </div>
 
-  <div class="patient-info">
+  <div class="patient-row">
     <span>姓名：${record.patientName || '____________'}</span>
-    <span>性别：${record.gender || '____'}</span>
     <span>年龄：${record.age ? record.age + '岁' : '________'}</span>
-    <span>科室：${getDepartmentDisplay(record.department, record.departments)}门诊</span>
-    ${record.phone ? `<span>电话：${record.phone}</span>` : ''}
+    <span>性别：${record.gender || '____'}</span>
+    <span>登记号：${record.recordNo}</span>
+  </div>
+  <div class="patient-row second">
+    <span>就诊科室：${getDepartmentDisplay(record.department, record.departments)}门诊</span>
+    <span>就诊日期：${visitDateStr}</span>
   </div>
 
   ${textSection('主　　诉：', record.chiefComplaint, true)}
@@ -964,7 +1109,11 @@ const ClinicRecordPage = () => {
     <span>医师签名：</span><span class="signature-line"></span>
   </div>
 
-  <div class="footer">打印时间：${printTimeStr}</div>
+  <div class="footer">
+    <div class="footer-left"></div>
+    <div class="footer-center"></div>
+    <div class="footer-right">打印时间：${printTimeStr}</div>
+  </div>
 </body>
 </html>
     `;

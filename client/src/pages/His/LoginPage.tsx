@@ -13,7 +13,7 @@ export default function LoginPage() {
   const { login, isAuthenticated } = useHisAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [username, setUsername] = useState('');
+  const [employeeNo, setEmployeeNo] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -36,8 +36,8 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
 
-    if (!username.trim()) {
-      setError('请输入用户名');
+    if (!employeeNo.trim()) {
+      setError('请输入工号');
       return;
     }
     if (!password) {
@@ -47,12 +47,12 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      const success = await login(username.trim(), password);
+      const success = await login(employeeNo.trim(), password);
       if (success) {
         toast.success('登录成功');
         navigate(from, { replace: true });
       } else {
-        setError('用户名或密码错误');
+        setError('工号或密码错误');
       }
     } catch (err: unknown) {
       const msg =
@@ -246,10 +246,10 @@ export default function LoginPage() {
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                 <Input
-                  id="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="请输入用户名"
+                  id="employeeNo"
+                  value={employeeNo}
+                  onChange={(e) => setEmployeeNo(e.target.value)}
+                  placeholder="请输入工号"
                   autoComplete="username"
                   autoFocus
                   className="pl-10 h-11 bg-slate-50 border-slate-200 focus:bg-white"
@@ -326,7 +326,7 @@ export default function LoginPage() {
 
               <div className="text-center text-xs text-slate-400 pt-3 border-t border-slate-100">
                 <p>
-                  初始账号：<span className="font-mono text-blue-600">LEKE</span> / 密码：
+                  初始工号：<span className="font-mono text-blue-600">0001</span> / 密码：
                   <span className="font-mono text-blue-600">010321</span>
                 </p>
               </div>

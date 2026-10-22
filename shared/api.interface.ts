@@ -917,6 +917,7 @@ export type HisUserRole = 'admin' | 'doctor' | 'nurse' | 'pharmacist';
 export interface HisUser {
   id: string;
   username: string;
+  employeeNo: string;
   realName: string;
   gender?: string;
   age?: string;
@@ -946,6 +947,7 @@ export interface HisLoginResponse {
 export interface HisCreateUserRequest {
   username: string;
   password: string;
+  employeeNo?: string;
   realName: string;
   roles: HisUserRole[];
   gender?: string;
@@ -959,6 +961,7 @@ export interface HisCreateUserRequest {
 }
 
 export interface HisUpdateUserRequest {
+  employeeNo?: string;
   realName?: string;
   password?: string;
   roles?: HisUserRole[];
