@@ -26,6 +26,14 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+} from '@client/src/components/ui/dialog';
 
 interface OutpatientEmrRecord {
   id: string;
@@ -140,11 +148,42 @@ function buildInitialAuxChecks(): AuxCheckItem[] {
   return items;
 }
 
+interface NewEmrFormData {
+  patientName: string;
+  gender: string;
+  age: string;
+  dept: string;
+  visitDate: string;
+  chiefComplaint: string;
+  presentIllness: string;
+  pastHistory: string;
+  diagnosis: string;
+  treatmentPlan: string;
+  prescription: string;
+}
+
+const EMPTY_NEW_FORM: NewEmrFormData = {
+  patientName: '',
+  gender: '男',
+  age: '',
+  dept: '全科医学科',
+  visitDate: new Date().toISOString().slice(0, 10),
+  chiefComplaint: '',
+  presentIllness: '',
+  pastHistory: '',
+  diagnosis: '',
+  treatmentPlan: '',
+  prescription: '',
+};
+
 export default function OutpatientEmrPage() {
   const [selectedId, setSelectedId] = useState<string | null>('OP001');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [emrList, setEmrList] = useState<OutpatientEmrRecord[]>(INITIAL_OUTPATIENT_EMR);
+
+  const [showNewDialog, setShowNewDialog] = useState(false);
+  const [newFormData, setNewFormData] = useState<NewEmrFormData>(EMPTY_NEW_FORM);
 
   const [formData, setFormData] = useState<EmrFormData>({
     chiefComplaint: '反复头晕头痛3年，加重1周',
@@ -253,7 +292,60 @@ export default function OutpatientEmrPage() {
     items: auxChecks.filter((item) => item.category === cat.category),
   }));
 
+  const handleNewFieldChange = (field: keyof NewEmrFormData, value: string) => {
+    setNewFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleCreateEmr = () => {
+    if (!newFormData.patientName.trim()) {
+      toast.error('请输入患者姓名');
+      return;
+    }
+    if (!newFormData.chiefComplaint.trim()) {
+      toast.error('请填写主诉');
+      return;
+    }
+    if (!newFormData.diagnosis.trim()) {
+      toast.error('请填写诊断');
+      return;
+    }
+    const ageNum = parseInt(newFormData.age, 10);
+    if (Number.isNaN(ageNum) || ageNum <= 0 || ageNum > 150) {
+      toast.error('请输入有效的年龄');
+      return;
+    }
+    const newId = `OP${String(emrList.length + 1).padStart(3, '0')}`;
+    const newRecord: OutpatientEmrRecord = {
+      id: newId,
+      patientName: newFormData.patientName.trim(),
+      patientId: `P${Date.now().toString().slice(-6)}`,
+      gender: newFormData.gender,
+      age: ageNum,
+      visitDate: newFormData.visitDate,
+      dept: newFormData.dept,
+      diagnosis: newFormData.diagnosis.trim(),
+      status: 'in-progress',
+      doctor: '乐可',
+    };
+    setEmrList((prev) => [newRecord, ...prev]);
+    setSelectedId(newId);
+    setFormData({
+      chiefComplaint: newFormData.chiefComplaint,
+      presentIllness: newFormData.presentIllness,
+      pastHistory: newFormData.pastHistory,
+      personalHistory: '',
+      familyHistory: '',
+      physicalExam: '',
+      diagnosis: newFormData.diagnosis,
+      treatmentPlan: newFormData.treatmentPlan,
+    });
+    setShowNewDialog(false);
+    setNewFormData(EMPTY_NEW_FORM);
+    toast.success('新建成功');
+  };
+
   return (
+    <>
     <div className="h-[calc(100vh-6rem)] flex gap-4">
       {/* 左侧病历列表 */}
       <Card className="w-80 flex-shrink-0 flex flex-col overflow-hidden">
@@ -263,7 +355,7 @@ export default function OutpatientEmrPage() {
               <FileText className="w-4 h-4 text-blue-600" />
               门诊病历列表
             </CardTitle>
-            <Button size="sm" className="text-xs">
+            <Button size="sm" className="text-xs" onClick={() => setShowNewDialog(true)}>
               <Plus className="w-3 h-3 mr-1" />
               新建
             </Button>
@@ -579,5 +671,180 @@ export default function OutpatientEmrPage() {
         )}
       </Card>
     </div>
+
+    {/* 新建门诊病历弹窗 */}
+    <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-base font-medium flex items-center gap-2">
+            <Plus className="w-4 h-4 text-blue-600" />
+            新建门诊病历
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-5">
+          {/* 患者信息 */}
+          <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/50">
+            <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+              <User className="w-4 h-4 text-blue-600" />
+              患者信息
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              <div>
+                <label className="text-xs text-slate-600 mb-1 block">姓名 <span className="text-red-500">*</span></label>
+                <Input
+                  placeholder="请输入患者姓名"
+                  className="h-9 text-sm"
+                  value={newFormData.patientName}
+                  onChange={(e) => handleNewFieldChange('patientName', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-xs text-slate-600 mb-1 block">性别</label>
+                <Select value={newFormData.gender} onValueChange={(v) => handleNewFieldChange('gender', v)}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="男">男</SelectItem>
+                    <SelectItem value="女">女</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-xs text-slate-600 mb-1 block">年龄 <span className="text-red-500">*</span></label>
+                <Input
+                  type="number"
+                  placeholder="年龄"
+                  className="h-9 text-sm"
+                  value={newFormData.age}
+                  onChange={(e) => handleNewFieldChange('age', e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-xs text-slate-600 mb-1 block">科室</label>
+                <Select value={newFormData.dept} onValueChange={(v) => handleNewFieldChange('dept', v)}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="全科医学科">全科医学科</SelectItem>
+                    <SelectItem value="心内科">心内科</SelectItem>
+                    <SelectItem value="呼吸内科">呼吸内科</SelectItem>
+                    <SelectItem value="消化内科">消化内科</SelectItem>
+                    <SelectItem value="神经内科">神经内科</SelectItem>
+                    <SelectItem value="内分泌科">内分泌科</SelectItem>
+                    <SelectItem value="外科">外科</SelectItem>
+                    <SelectItem value="妇产科">妇产科</SelectItem>
+                    <SelectItem value="儿科">儿科</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-xs text-slate-600 mb-1 block">就诊日期</label>
+                <Input
+                  type="date"
+                  className="h-9 text-sm"
+                  value={newFormData.visitDate}
+                  onChange={(e) => handleNewFieldChange('visitDate', e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* 主诉 */}
+          <div>
+            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
+              主诉 <span className="text-red-500 font-normal">*</span>
+            </h3>
+            <Textarea
+              value={newFormData.chiefComplaint}
+              onChange={(e) => handleNewFieldChange('chiefComplaint', e.target.value)}
+              className="min-h-[60px] text-sm"
+              placeholder="请输入主诉..."
+            />
+          </div>
+
+          {/* 现病史 */}
+          <div>
+            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
+              现病史
+            </h3>
+            <Textarea
+              value={newFormData.presentIllness}
+              onChange={(e) => handleNewFieldChange('presentIllness', e.target.value)}
+              className="min-h-[100px] text-sm"
+              placeholder="请输入现病史..."
+            />
+          </div>
+
+          {/* 既往史 */}
+          <div>
+            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-blue-500 pl-2">
+              既往史
+            </h3>
+            <Textarea
+              value={newFormData.pastHistory}
+              onChange={(e) => handleNewFieldChange('pastHistory', e.target.value)}
+              className="min-h-[80px] text-sm"
+              placeholder="请输入既往史..."
+            />
+          </div>
+
+          {/* 诊断 */}
+          <div>
+            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-red-500 pl-2">
+              诊断 <span className="text-red-500 font-normal">*</span>
+            </h3>
+            <IcdSearchInput
+              value={newFormData.diagnosis}
+              onChange={(val) => handleNewFieldChange('diagnosis', val)}
+              rows={3}
+              icdVersion="all"
+              placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
+            />
+          </div>
+
+          {/* 诊疗意见 */}
+          <div>
+            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-emerald-500 pl-2">
+              诊疗意见
+            </h3>
+            <Textarea
+              value={newFormData.treatmentPlan}
+              onChange={(e) => handleNewFieldChange('treatmentPlan', e.target.value)}
+              className="min-h-[100px] text-sm whitespace-pre-wrap"
+              placeholder="请输入诊疗意见..."
+            />
+          </div>
+
+          {/* 处方 */}
+          <div>
+            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-amber-500 pl-2">
+              处方（可选）
+            </h3>
+            <Textarea
+              value={newFormData.prescription}
+              onChange={(e) => handleNewFieldChange('prescription', e.target.value)}
+              className="min-h-[80px] text-sm whitespace-pre-wrap"
+              placeholder="请输入处方内容，如：
+苯磺酸氨氯地平片 5mg qd po
+阿托伐他汀钙片 20mg qn po"
+            />
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 pt-2">
+          <DialogClose asChild>
+            <Button variant="outline" size="sm">取消</Button>
+          </DialogClose>
+          <Button size="sm" onClick={handleCreateEmr}>
+            <Check className="w-4 h-4 mr-1" />
+            保存
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }
