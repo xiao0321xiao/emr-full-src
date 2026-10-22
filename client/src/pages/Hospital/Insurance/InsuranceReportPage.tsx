@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   FileBarChart,
   TrendingUp,
@@ -10,6 +10,7 @@ import {
   Download,
   PieChart,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
@@ -28,44 +29,125 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
-
-const MONTHLY_DATA = [
-  { month: '1月', settlement: 1250000, insurancePay: 850000, selfPay: 400000, count: 1280 },
-  { month: '2月', settlement: 1080000, insurancePay: 735000, selfPay: 345000, count: 1120 },
-  { month: '3月', settlement: 1380000, insurancePay: 945000, selfPay: 435000, count: 1420 },
-  { month: '4月', settlement: 1420000, insurancePay: 972000, selfPay: 448000, count: 1450 },
-  { month: '5月', settlement: 1580000, insurancePay: 1080000, selfPay: 500000, count: 1620 },
-  { month: '6月', settlement: 1650000, insurancePay: 1130000, selfPay: 520000, count: 1680 },
-  { month: '7月', settlement: 1720000, insurancePay: 1175000, selfPay: 545000, count: 1750 },
-  { month: '8月', settlement: 1680000, insurancePay: 1150000, selfPay: 530000, count: 1720 },
-  { month: '9月', settlement: 1820000, insurancePay: 1245000, selfPay: 575000, count: 1850 },
-  { month: '10月', settlement: 1950000, insurancePay: 1335000, selfPay: 615000, count: 1980 },
-];
-
-const DEPT_SETTLEMENT = [
-  { dept: '内科', count: 3850, amount: 4580000, insurance: 3210000, self: 1370000, ratio: 70.1 },
-  { dept: '外科', count: 2420, amount: 5860000, insurance: 3980000, self: 1880000, ratio: 67.9 },
-  { dept: '妇产科', count: 1850, amount: 1680000, insurance: 1260000, self: 420000, ratio: 75.0 },
-  { dept: '儿科', count: 2180, amount: 980000, insurance: 780000, self: 200000, ratio: 79.6 },
-  { dept: '骨科', count: 1560, amount: 3250000, insurance: 2180000, self: 1070000, ratio: 67.1 },
-  { dept: '肿瘤科', count: 890, amount: 4120000, insurance: 2850000, self: 1270000, ratio: 69.2 },
-  { dept: '心血管内科', count: 1420, amount: 3580000, insurance: 2480000, self: 1100000, ratio: 69.3 },
-  { dept: '神经内科', count: 1180, amount: 2150000, insurance: 1520000, self: 630000, ratio: 70.7 },
-];
+import { useInsuranceStorage, exportToCSV } from './storage';
+import type { Settlement } from './storage';
 
 export default function InsuranceReportPage() {
+  const [settlements] = useInsuranceStorage<Settlement[]>('settlements', []);
   const [period, setPeriod] = useState('本年');
   const [reportType, setReportType] = useState('月度趋势');
 
-  const totalSettlement = MONTHLY_DATA.reduce((s, m) => s + m.settlement, 0);
-  const totalInsurance = MONTHLY_DATA.reduce((s, m) => s + m.insurancePay, 0);
-  const totalSelf = MONTHLY_DATA.reduce((s, m) => s + m.selfPay, 0);
-  const totalCount = MONTHLY_DATA.reduce((s, m) => s + m.count, 0);
-  const avgRatio = ((totalInsurance / totalSettlement) * 100).toFixed(1);
+  // 根据时间段过滤
+  const filteredSettlements = useMemo(() => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.getMonth();
+    const quarter = Math.floor(month / 3);
+
+    return settlements.filter((s) => {
+      const d = new Date(s.date);
+      if (period === '本月') {
+        return d.getFullYear() === year && d.getMonth() === month;
+      }
+      if (period === '本季度') {
+        return d.getFullYear() === year && Math.floor(d.getMonth() / 3) === quarter;
+      }
+      return d.getFullYear() === year;
+    });
+  }, [settlements, period]);
+
+  // 月度趋势数据
+  const monthlyData = useMemo(() => {
+    const months: { month: string; settlement: number; insurancePay: number; selfPay: number; count: number }[] = [];
+    const now = new Date();
+    const year = now.getFullYear();
+    const monthCount = period === '本月' ? 1 : period === '本季度' ? 3 : 12;
+
+    for (let i = monthCount - 1; i >= 0; i -= 1) {
+      const m = new Date(year, now.getMonth() - i, 1);
+      const monthStr = `${m.getMonth() + 1}月`;
+      const monthKey = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`;
+      const monthSettles = filteredSettlements.filter((s) => s.date.startsWith(monthKey));
+      months.push({
+        month: monthStr,
+        settlement: monthSettles.reduce((s, x) => s + x.totalFee, 0),
+        insurancePay: monthSettles.reduce((s, x) => s + x.insurancePay, 0),
+        selfPay: monthSettles.reduce((s, x) => s + x.personalPay, 0),
+        count: monthSettles.length,
+      });
+    }
+    return months;
+  }, [filteredSettlements, period]);
+
+  // 科室统计
+  const deptSettlement = useMemo(() => {
+    const map: Record<string, { count: number; amount: number; insurance: number; self: number }> = {};
+    for (const s of filteredSettlements) {
+      if (!map[s.department]) {
+        map[s.department] = { count: 0, amount: 0, insurance: 0, self: 0 };
+      }
+      map[s.department].count += 1;
+      map[s.department].amount += s.totalFee;
+      map[s.department].insurance += s.insurancePay;
+      map[s.department].self += s.personalPay;
+    }
+    return Object.entries(map)
+      .map(([dept, data]) => ({
+        dept,
+        count: data.count,
+        amount: data.amount,
+        insurance: data.insurance,
+        self: data.self,
+        ratio: data.amount > 0 ? (data.insurance / data.amount) * 100 : 0,
+      }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [filteredSettlements]);
+
+  const totalSettlement = monthlyData.reduce((s, m) => s + m.settlement, 0);
+  const totalInsurance = monthlyData.reduce((s, m) => s + m.insurancePay, 0);
+  const totalSelf = monthlyData.reduce((s, m) => s + m.selfPay, 0);
+  const totalCount = monthlyData.reduce((s, m) => s + m.count, 0);
+  const avgRatio = totalSettlement > 0 ? ((totalInsurance / totalSettlement) * 100).toFixed(1) : '0.0';
 
   const formatMoney = (num: number) => {
     if (num >= 10000) return `¥${(num / 10000).toFixed(1)}万`;
     return `¥${num.toLocaleString()}`;
+  };
+
+  const handleExport = () => {
+    if (reportType === '月度趋势') {
+      if (monthlyData.every((m) => m.count === 0)) {
+        toast.warning('暂无数据可导出');
+        return;
+      }
+      const headers = ['月份', '结算人次', '结算总金额', '医保支付', '个人自付', '报销比例'];
+      const rows = monthlyData.map((m) => [
+        m.month,
+        m.count,
+        m.settlement.toFixed(2),
+        m.insurancePay.toFixed(2),
+        m.selfPay.toFixed(2),
+        m.settlement > 0 ? ((m.insurancePay / m.settlement) * 100).toFixed(1) + '%' : '0%',
+      ]);
+      exportToCSV(`医保月度趋势_${period}.csv`, headers, rows);
+    } else {
+      if (deptSettlement.length === 0) {
+        toast.warning('暂无数据可导出');
+        return;
+      }
+      const headers = ['排名', '科室', '结算人次', '结算金额', '医保支付', '个人自付', '报销比例'];
+      const rows = deptSettlement.map((d, idx) => [
+        idx + 1,
+        d.dept,
+        d.count,
+        d.amount.toFixed(2),
+        d.insurance.toFixed(2),
+        d.self.toFixed(2),
+        d.ratio.toFixed(1) + '%',
+      ]);
+      exportToCSV(`科室医保统计_${period}.csv`, headers, rows);
+    }
+    toast.success('导出成功');
   };
 
   return (
@@ -89,7 +171,7 @@ export default function InsuranceReportPage() {
               <SelectItem value="本年">本年</SelectItem>
             </SelectContent>
           </Select>
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="w-4 h-4 mr-1" />
             导出报表
           </Button>
@@ -105,9 +187,7 @@ export default function InsuranceReportPage() {
               结算总金额
             </div>
             <div className="text-2xl font-bold text-emerald-600 mt-1">{formatMoney(totalSettlement)}</div>
-            <div className="text-xs text-emerald-500 mt-1 flex items-center gap-1">
-              <TrendingUp className="w-3 h-3" /> 同比 +8.5%
-            </div>
+            <div className="text-xs text-slate-400 mt-1">{period}累计</div>
           </CardContent>
         </Card>
         <Card className="overflow-hidden border-l-4 border-l-blue-500">
@@ -127,9 +207,7 @@ export default function InsuranceReportPage() {
               结算人次
             </div>
             <div className="text-2xl font-bold text-amber-600 mt-1">{totalCount.toLocaleString()}</div>
-            <div className="text-xs text-emerald-500 mt-1 flex items-center gap-1">
-              <TrendingUp className="w-3 h-3" /> 同比 +6.2%
-            </div>
+            <div className="text-xs text-slate-400 mt-1">{period}累计</div>
           </CardContent>
         </Card>
         <Card className="overflow-hidden border-l-4 border-l-purple-500">
@@ -139,10 +217,10 @@ export default function InsuranceReportPage() {
               次均费用
             </div>
             <div className="text-2xl font-bold text-purple-600 mt-1">
-              ¥{(totalSettlement / totalCount).toFixed(0)}
+              ¥{totalCount > 0 ? (totalSettlement / totalCount).toFixed(0) : '0'}
             </div>
-            <div className="text-xs text-emerald-500 mt-1 flex items-center gap-1">
-              <TrendingDown className="w-3 h-3" /> 同比 -2.1%
+            <div className="text-xs text-slate-400 mt-1">
+              {totalCount > 0 ? '实际平均' : '暂无数据'}
             </div>
           </CardContent>
         </Card>
@@ -174,44 +252,50 @@ export default function InsuranceReportPage() {
               月度医保结算趋势
             </CardTitle>
           </CardHeader>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50">
-                  <TableHead>月份</TableHead>
-                  <TableHead className="text-right">结算人次</TableHead>
-                  <TableHead className="text-right">结算总金额</TableHead>
-                  <TableHead className="text-right">医保支付</TableHead>
-                  <TableHead className="text-right">个人自付</TableHead>
-                  <TableHead className="text-right">报销比例</TableHead>
-                  <TableHead className="text-right">环比</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {MONTHLY_DATA.map((m, idx) => {
-                  const ratio = ((m.insurancePay / m.settlement) * 100).toFixed(1);
-                  const prev = idx > 0 ? MONTHLY_DATA[idx - 1].settlement : m.settlement;
-                  const growth = (((m.settlement - prev) / prev) * 100).toFixed(1);
-                  const growthPositive = Number(growth) >= 0;
-                  return (
-                    <TableRow key={m.month} className="hover:bg-slate-50">
-                      <TableCell className="font-medium text-slate-700">{m.month}</TableCell>
-                      <TableCell className="text-right font-mono text-sm text-slate-600">{m.count.toLocaleString()}</TableCell>
-                      <TableCell className="text-right font-mono text-sm text-slate-700">{formatMoney(m.settlement)}</TableCell>
-                      <TableCell className="text-right font-mono text-sm text-blue-600">{formatMoney(m.insurancePay)}</TableCell>
-                      <TableCell className="text-right font-mono text-sm text-amber-600">{formatMoney(m.selfPay)}</TableCell>
-                      <TableCell className="text-right text-sm">{ratio}%</TableCell>
-                      <TableCell className="text-right">
-                        <span className={`text-sm ${growthPositive ? 'text-emerald-600' : 'text-red-500'}`}>
-                          {growthPositive ? '+' : ''}{growth}%
-                        </span>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
+          {monthlyData.every((m) => m.count === 0) ? (
+            <div className="py-16 text-center text-slate-400 text-sm">
+              {period}暂无结算数据
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50">
+                    <TableHead>月份</TableHead>
+                    <TableHead className="text-right">结算人次</TableHead>
+                    <TableHead className="text-right">结算总金额</TableHead>
+                    <TableHead className="text-right">医保支付</TableHead>
+                    <TableHead className="text-right">个人自付</TableHead>
+                    <TableHead className="text-right">报销比例</TableHead>
+                    <TableHead className="text-right">环比</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {monthlyData.map((m, idx) => {
+                    const ratio = m.settlement > 0 ? ((m.insurancePay / m.settlement) * 100).toFixed(1) : '0';
+                    const prev = idx > 0 ? monthlyData[idx - 1].settlement : m.settlement;
+                    const growth = prev > 0 ? (((m.settlement - prev) / prev) * 100).toFixed(1) : '0';
+                    const growthPositive = Number(growth) >= 0;
+                    return (
+                      <TableRow key={m.month} className="hover:bg-slate-50">
+                        <TableCell className="font-medium text-slate-700">{m.month}</TableCell>
+                        <TableCell className="text-right font-mono text-sm text-slate-600">{m.count.toLocaleString()}</TableCell>
+                        <TableCell className="text-right font-mono text-sm text-slate-700">{formatMoney(m.settlement)}</TableCell>
+                        <TableCell className="text-right font-mono text-sm text-blue-600">{formatMoney(m.insurancePay)}</TableCell>
+                        <TableCell className="text-right font-mono text-sm text-amber-600">{formatMoney(m.selfPay)}</TableCell>
+                        <TableCell className="text-right text-sm">{ratio}%</TableCell>
+                        <TableCell className="text-right">
+                          <span className={`text-sm ${growthPositive ? 'text-emerald-600' : 'text-red-500'}`}>
+                            {idx > 0 ? (growthPositive ? '+' : '') + growth + '%' : '-'}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </Card>
       ) : (
         <Card className="overflow-hidden">
@@ -221,36 +305,42 @@ export default function InsuranceReportPage() {
               科室医保结算排行
             </CardTitle>
           </CardHeader>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50">
-                  <TableHead>排名</TableHead>
-                  <TableHead>科室</TableHead>
-                  <TableHead className="text-right">结算人次</TableHead>
-                  <TableHead className="text-right">结算金额</TableHead>
-                  <TableHead className="text-right">医保支付</TableHead>
-                  <TableHead className="text-right">个人自付</TableHead>
-                  <TableHead className="text-right">报销比例</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {DEPT_SETTLEMENT.map((dept, idx) => (
-                  <TableRow key={dept.dept} className="hover:bg-slate-50">
-                    <TableCell className="font-medium text-slate-700">{idx + 1}</TableCell>
-                    <TableCell className="font-medium text-slate-800">{dept.dept}</TableCell>
-                    <TableCell className="text-right font-mono text-sm text-slate-600">{dept.count.toLocaleString()}</TableCell>
-                    <TableCell className="text-right font-mono text-sm text-slate-700">{formatMoney(dept.amount)}</TableCell>
-                    <TableCell className="text-right font-mono text-sm text-blue-600">{formatMoney(dept.insurance)}</TableCell>
-                    <TableCell className="text-right font-mono text-sm text-amber-600">{formatMoney(dept.self)}</TableCell>
-                    <TableCell className="text-right">
-                      <Badge variant="outline" className="text-xs">{dept.ratio}%</Badge>
-                    </TableCell>
+          {deptSettlement.length === 0 ? (
+            <div className="py-16 text-center text-slate-400 text-sm">
+              {period}暂无科室结算数据
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50">
+                    <TableHead>排名</TableHead>
+                    <TableHead>科室</TableHead>
+                    <TableHead className="text-right">结算人次</TableHead>
+                    <TableHead className="text-right">结算金额</TableHead>
+                    <TableHead className="text-right">医保支付</TableHead>
+                    <TableHead className="text-right">个人自付</TableHead>
+                    <TableHead className="text-right">报销比例</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                </TableHeader>
+                <TableBody>
+                  {deptSettlement.map((dept, idx) => (
+                    <TableRow key={dept.dept} className="hover:bg-slate-50">
+                      <TableCell className="font-medium text-slate-700">{idx + 1}</TableCell>
+                      <TableCell className="font-medium text-slate-800">{dept.dept}</TableCell>
+                      <TableCell className="text-right font-mono text-sm text-slate-600">{dept.count.toLocaleString()}</TableCell>
+                      <TableCell className="text-right font-mono text-sm text-slate-700">{formatMoney(dept.amount)}</TableCell>
+                      <TableCell className="text-right font-mono text-sm text-blue-600">{formatMoney(dept.insurance)}</TableCell>
+                      <TableCell className="text-right font-mono text-sm text-amber-600">{formatMoney(dept.self)}</TableCell>
+                      <TableCell className="text-right">
+                        <Badge variant="outline" className="text-xs">{dept.ratio.toFixed(1)}%</Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </Card>
       )}
     </div>

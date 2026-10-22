@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import { HeartPulse, Search, Eye, Edit, Download, Activity, Clock, AlertTriangle, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -86,7 +87,7 @@ const PACU_ROOMS = ['PACU-01', 'PACU-02', 'PACU-03', 'PACU-04', 'PACU-05', 'PACU
 export default function PacuPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [records, setRecords] = useState<PacuRecord[]>(MOCK_RECORDS);
+  const [records, setRecords] = useLocalStorage<PacuRecord[]>('or_pacu_records', MOCK_RECORDS);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [viewItem, setViewItem] = useState<PacuRecord | null>(null);

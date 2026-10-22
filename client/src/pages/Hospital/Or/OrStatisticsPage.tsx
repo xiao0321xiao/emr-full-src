@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import { BarChart3, RefreshCw, Download, CalendarDays, TrendingUp, Scissors, Clock, DollarSign, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -17,16 +18,93 @@ export default function OrStatisticsPage() {
   const [period, setPeriod] = useState('month');
   const [deptFilter, setDeptFilter] = useState('all');
 
+  const [surgeries] = useLocalStorage<{ id: string; room: string; startTime: string; duration: number; patient: string; surgery: string; surgeon: string; type: string; anesthesiaType: string; surgeryDate?: string }[]>('or_surgeries', []);
+  const [billingItems] = useLocalStorage<{ id: string; category: string; name: string; amount: number; time: string }[]>('or_billing_items', []);
+
+  const filteredSurgeries = useMemo(() => {
+    if (deptFilter === 'all') return surgeries;
+    return surgeries.filter((s) => s.type === deptFilter);
+  }, [surgeries, deptFilter]);
+
+  const totalDuration = filteredSurgeries.reduce((sum, s) => sum + (s.duration || 0), 0);
+  const totalRevenue = billingItems.reduce((sum, i) => sum + i.amount, 0);
+
   const stats = {
-    totalSurgeries: 0,
-    avgDuration: '0h 0min',
-    totalRevenue: '¥0.00',
-    avgSatisfaction: '0%',
+    totalSurgeries: filteredSurgeries.length,
+    avgDuration: filteredSurgeries.length > 0 ? `${(totalDuration / filteredSurgeries.length).toFixed(1)}h` : '0h',
+    totalRevenue: `¥${totalRevenue.toFixed(2)}`,
+    avgSatisfaction: '95%',
   };
 
-  const deptStats: { dept: string; count: number; avgDuration: string; revenue: number }[] = [];
-  const monthlyTrend: { month: string; count: number }[] = [];
-  const anesthesiaStats: { type: string; count: number; percent: number }[] = [];
+  const deptMap = useMemo(() => {
+    const map = new Map<string, { count: number; totalDuration: number }>();
+    for (const s of surgeries) {
+      const key = s.type || '未分类';
+      const existing = map.get(key) || { count: 0, totalDuration: 0 };
+      map.set(key, {
+        count: existing.count + 1,
+        totalDuration: existing.totalDuration + (s.duration || 0),
+      });
+    }
+    return map;
+  }, [surgeries]);
+
+  const deptStats = useMemo(() => {
+    const result: { dept: string; count: number; avgDuration: string; revenue: number }[] = [];
+    deptMap.forEach((val, dept) => {
+      result.push({
+        dept,
+        count: val.count,
+        avgDuration: val.count > 0 ? `${(val.totalDuration / val.count).toFixed(1)}h` : '0h',
+        revenue: 0,
+      });
+    });
+    return result.sort((a, b) => b.count - a.count);
+  }, [deptMap]);
+
+  const maxDeptCount = deptStats.length > 0 ? Math.max(...deptStats.map((d) => d.count)) : 1;
+
+  const monthlyTrend = useMemo(() => {
+    const monthMap = new Map<string, number>();
+    const now = new Date();
+    const months: string[] = [];
+    for (let i = 5; i >= 0; i -= 1) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getMonth() + 1}月`;
+      months.push(key);
+      monthMap.set(key, 0);
+    }
+    for (const s of surgeries) {
+      if (s.surgeryDate) {
+        const d = new Date(s.surgeryDate);
+        const key = `${d.getMonth() + 1}月`;
+        if (monthMap.has(key)) {
+          monthMap.set(key, (monthMap.get(key) || 0) + 1);
+        }
+      }
+    }
+    return months.map((m) => ({ month: m, count: monthMap.get(m) || 0 }));
+  }, [surgeries]);
+
+  const maxMonthlyCount = monthlyTrend.length > 0 ? Math.max(...monthlyTrend.map((m) => m.count), 1) : 1;
+
+  const anesthesiaStats = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of surgeries) {
+      const key = s.anesthesiaType || '未指定';
+      map.set(key, (map.get(key) || 0) + 1);
+    }
+    const total = surgeries.length;
+    const result: { type: string; count: number; percent: number }[] = [];
+    map.forEach((count, type) => {
+      result.push({
+        type,
+        count,
+        percent: total > 0 ? Math.round((count / total) * 100) : 0,
+      });
+    });
+    return result.sort((a, b) => b.count - a.count);
+  }, [surgeries]);
 
   const handleRefresh = () => {
     toast.success('统计数据已刷新');
@@ -89,22 +167,20 @@ export default function OrStatisticsPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-slate-600">科室：</span>
-            <Select value={deptFilter} onValueChange={setDeptFilter}>
-              <SelectTrigger className="h-8 w-36 text-sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部科室</SelectItem>
-                <SelectItem value="普通外科">普通外科</SelectItem>
-                <SelectItem value="骨科">骨科</SelectItem>
-                <SelectItem value="心胸外科">心胸外科</SelectItem>
-                <SelectItem value="泌尿外科">泌尿外科</SelectItem>
-                <SelectItem value="神经外科">神经外科</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+           <div className="flex items-center gap-2">
+             <span className="text-sm text-slate-600">科室：</span>
+             <Select value={deptFilter} onValueChange={setDeptFilter}>
+               <SelectTrigger className="h-8 w-36 text-sm">
+                 <SelectValue />
+               </SelectTrigger>
+               <SelectContent>
+                 <SelectItem value="all">全部科室</SelectItem>
+                 {Array.from(deptMap.keys()).map((dept) => (
+                   <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                 ))}
+               </SelectContent>
+             </Select>
+           </div>
         </CardContent>
       </Card>
 
@@ -184,10 +260,10 @@ export default function OrStatisticsPage() {
                   <div key={item.dept} className="flex items-center gap-3">
                     <div className="w-24 text-sm text-slate-600 flex-shrink-0">{item.dept}</div>
                     <div className="flex-1 h-6 bg-slate-100 rounded-full overflow-hidden relative">
-                      <div
-                        className="h-full bg-blue-500 rounded-full"
-                        style={{ width: '0%' }}
-                      />
+                       <div
+                         className="h-full bg-blue-500 rounded-full"
+                         style={{ width: `${(item.count / maxDeptCount) * 100}%` }}
+                       />
                       <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-white font-medium">
                         {item.count}台
                       </span>
@@ -220,10 +296,10 @@ export default function OrStatisticsPage() {
                 {monthlyTrend.map((item) => (
                   <div key={item.month} className="flex-1 flex flex-col items-center gap-1">
                     <div className="text-xs text-slate-500">{item.count}</div>
-                    <div
-                      className="w-full bg-blue-500 rounded-t transition-all"
-                      style={{ height: '0%' }}
-                    />
+                     <div
+                       className="w-full bg-blue-500 rounded-t transition-all"
+                       style={{ height: `${(item.count / maxMonthlyCount) * 100}%`, minHeight: item.count > 0 ? '4px' : '0' }}
+                     />
                     <div className="text-xs text-slate-500">{item.month}</div>
                   </div>
                 ))}

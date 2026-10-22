@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import { Receipt, Plus, Search, Download, Trash2, Calculator, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -39,7 +40,7 @@ interface BillingItem {
 const BILLING_ITEMS: BillingItem[] = [];
 
 export default function BillingPage() {
-  const [items, setItems] = useState<BillingItem[]>(BILLING_ITEMS);
+  const [items, setItems] = useLocalStorage<BillingItem[]>('or_billing_items', BILLING_ITEMS);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [showAddDialog, setShowAddDialog] = useState(false);

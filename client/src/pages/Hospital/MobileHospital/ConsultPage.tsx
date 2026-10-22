@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Search,
   User,
@@ -12,35 +12,175 @@ import {
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import { Badge } from '@client/src/components/ui/badge';
+import * as api from '@client/src/api/his';
+import type { HisUser } from '@shared/api.interface';
 
-const consults = [
-  { id: 1, doctor: '张明华', title: '主任医师', dept: '心血管内科', type: '图文', patient: '我自己', lastMsg: '好的，按这个剂量服用一周后复查', time: '10:30', status: '进行中', unread: 2 },
-  { id: 2, doctor: '李医生', title: '副主任医师', dept: '呼吸内科', type: '电话', patient: '父亲', lastMsg: '检查结果已收到，建议...', time: '昨天', status: '进行中', unread: 1 },
-  { id: 3, doctor: '王医生', title: '主治医师', dept: '消化内科', type: '视频', patient: '我自己', lastMsg: '好的，我知道了', time: '2天前', status: '已完成', unread: 0 },
-  { id: 4, doctor: '赵医生', title: '主任医师', dept: '骨科', type: '图文', patient: '母亲', lastMsg: '康复训练指导已发送', time: '3天前', status: '已完成', unread: 0 },
-];
+interface ConsultRecord {
+  id: string;
+  doctorId: string;
+  doctorName: string;
+  doctorTitle: string;
+  dept: string;
+  type: '图文' | '电话' | '视频';
+  patient: string;
+  lastMsg: string;
+  time: string;
+  status: '进行中' | '已完成';
+  unread: number;
+}
 
-const messages = [
-  { id: 1, type: 'doctor', content: '您好，请问有什么可以帮您？', time: '10:00' },
-  { id: 2, type: 'patient', content: '医生您好，我最近经常感觉胸闷，特别是活动后比较明显，休息一下能缓解。', time: '10:02' },
-  { id: 3, type: 'patient', content: '之前有高血压病史，一直在吃药控制。', time: '10:02' },
-  { id: 4, type: 'doctor', content: '您好，胸闷的情况持续多久了？每次持续大约多长时间？有没有胸痛、心慌的感觉？', time: '10:05' },
-  { id: 5, type: 'patient', content: '大概有一周左右了，每次几分钟就好了，没有胸痛，有时候有点心慌。', time: '10:08' },
-  { id: 6, type: 'doctor', content: '好的，根据您的描述，考虑可能是冠心病心绞痛的表现。建议您：\n1. 尽快到医院做心电图检查\n2. 避免剧烈运动和情绪激动\n3. 身边常备硝酸甘油\n4. 控制好血压', time: '10:10' },
-  { id: 7, type: 'patient', content: '好的医生，我明天就去做检查，硝酸甘油我家里有的。', time: '10:12' },
-  { id: 8, type: 'doctor', content: '好的，按这个剂量服用一周后复查，有问题随时联系我。', time: '10:30' },
+interface ChatMessage {
+  id: string;
+  type: 'doctor' | 'patient';
+  content: string;
+  time: string;
+}
+
+function initConsultRecords(doctors: HisUser[]): ConsultRecord[] {
+  const types: ConsultRecord['type'][] = ['图文', '电话', '视频'];
+  const patients = ['我自己', '父亲', '母亲', '家人'];
+  return doctors.slice(0, 6).map((doc, i) => ({
+    id: `consult-${doc.id}`,
+    doctorId: doc.id,
+    doctorName: doc.realName,
+    doctorTitle: doc.title || '医师',
+    dept: doc.department || '临床科室',
+    type: types[i % 3],
+    patient: patients[i % 4],
+    lastMsg: i % 2 === 0
+      ? '好的，按这个剂量服用一周后复查'
+      : '检查结果已收到，建议进一步检查',
+    time: i === 0 ? '10:30' : i === 1 ? '昨天' : `${i}天前`,
+    status: i < 2 ? '进行中' : '已完成',
+    unread: i < 2 ? 2 - i : 0,
+  }));
+}
+
+const defaultMessages: ChatMessage[] = [
+  { id: '1', type: 'doctor', content: '您好，请问有什么可以帮您？', time: '10:00' },
+  { id: '2', type: 'patient', content: '医生您好，我最近经常感觉胸闷，特别是活动后比较明显，休息一下能缓解。', time: '10:02' },
+  { id: '3', type: 'patient', content: '之前有高血压病史，一直在吃药控制。', time: '10:02' },
+  { id: '4', type: 'doctor', content: '您好，胸闷的情况持续多久了？每次持续大约多长时间？有没有胸痛、心慌的感觉？', time: '10:05' },
+  { id: '5', type: 'patient', content: '大概有一周左右了，每次几分钟就好了，没有胸痛，有时候有点心慌。', time: '10:08' },
+  { id: '6', type: 'doctor', content: '好的，根据您的描述，考虑可能是心脏方面的问题。建议您：\n1. 尽快到医院做心电图检查\n2. 避免剧烈运动和情绪激动\n3. 身边常备急救药物\n4. 控制好血压', time: '10:10' },
+  { id: '7', type: 'patient', content: '好的医生，我明天就去做检查。', time: '10:12' },
 ];
 
 export default function ConsultPage() {
-  const [activeTab, setActiveTab] = useState('ongoing');
+  const [activeTab, setActiveTab] = useState('doctors');
   const [showChat, setShowChat] = useState(false);
-  const [currentConsult, setCurrentConsult] = useState<typeof consults[0] | null>(null);
+  const [currentConsult, setCurrentConsult] = useState<ConsultRecord | null>(null);
+  const [currentDoctor, setCurrentDoctor] = useState<HisUser | null>(null);
   const [inputValue, setInputValue] = useState('');
+  const [messages, setMessages] = useState<ChatMessage[]>(defaultMessages);
+  const [doctors, setDoctors] = useState<HisUser[]>([]);
+  const [consults, setConsults] = useState<ConsultRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const handleOpenChat = (consult: typeof consults[0]) => {
+  useEffect(() => {
+    let cancelled = false;
+    api.listUsers({ role: 'doctor' })
+      .then((res) => {
+        if (cancelled) return;
+        const docList = res.items.filter((u) => u.isActive);
+        setDoctors(docList);
+        // Load consults from localStorage or generate from doctors
+        try {
+          const saved = JSON.parse(localStorage.getItem('mh_consults') || 'null');
+          if (saved && saved.length > 0) {
+            setConsults(saved);
+          } else {
+            const records = initConsultRecords(docList);
+            setConsults(records);
+          }
+        } catch {
+          setConsults(initConsultRecords(docList));
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const saveConsults = (records: ConsultRecord[]) => {
+    setConsults(records);
+    try {
+      localStorage.setItem('mh_consults', JSON.stringify(records));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleOpenChatFromList = (consult: ConsultRecord) => {
     setCurrentConsult(consult);
+    setCurrentDoctor(null);
+    setShowChat(true);
+    // Mark as read
+    const updated = consults.map((c) =>
+      c.id === consult.id ? { ...c, unread: 0 } : c
+    );
+    saveConsults(updated);
+  };
+
+  const handleStartConsult = (doctor: HisUser) => {
+    setCurrentDoctor(doctor);
+    setCurrentConsult({
+      id: `consult-new-${doctor.id}`,
+      doctorId: doctor.id,
+      doctorName: doctor.realName,
+      doctorTitle: doctor.title || '医师',
+      dept: doctor.department || '临床科室',
+      type: '图文',
+      patient: '我自己',
+      lastMsg: '医生已接诊，请描述您的症状',
+      time: '刚刚',
+      status: '进行中',
+      unread: 1,
+    });
+    setMessages([
+      { id: '1', type: 'doctor', content: `您好，我是${doctor.realName}医生，请问有什么可以帮您？`, time: '刚刚' },
+    ]);
     setShowChat(true);
   };
+
+  const handleSendMessage = () => {
+    if (!inputValue.trim()) return;
+    const now = new Date();
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const newMsg: ChatMessage = {
+      id: `msg-${Date.now()}`,
+      type: 'patient',
+      content: inputValue.trim(),
+      time: timeStr,
+    };
+    const updated = [...messages, newMsg];
+    setMessages(updated);
+    setInputValue('');
+
+    // Simulate doctor reply
+    setTimeout(() => {
+      const replyMsg: ChatMessage = {
+        id: `msg-${Date.now()}-reply`,
+        type: 'doctor',
+        content: '好的，我已收到您的问题，正在为您分析，请稍候。建议您先注意休息，避免劳累。',
+        time: `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`,
+      };
+      setMessages((prev) => [...prev, replyMsg]);
+    }, 1200);
+  };
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages, showChat]);
 
   const getTypeColor = (type: string) => {
     const map: Record<string, string> = {
@@ -52,7 +192,11 @@ export default function ConsultPage() {
   };
 
   // 聊天界面
-  if (showChat && currentConsult) {
+  if (showChat && (currentConsult || currentDoctor)) {
+    const displayName = currentConsult?.doctorName || currentDoctor?.realName || '医生';
+    const displayTitle = currentConsult?.doctorTitle || currentDoctor?.title || '';
+    const displayDept = currentConsult?.dept || currentDoctor?.department || '';
+
     return (
       <div className="h-full flex flex-col bg-slate-50">
         {/* 顶部栏 */}
@@ -64,8 +208,8 @@ export default function ConsultPage() {
             <User className="w-4 h-4 text-blue-600" />
           </div>
           <div className="flex-1">
-            <p className="text-sm font-medium text-slate-800">{currentConsult.doctor}</p>
-            <p className="text-xs text-slate-500">{currentConsult.dept} · {currentConsult.title}</p>
+            <p className="text-sm font-medium text-slate-800">{displayName}</p>
+            <p className="text-xs text-slate-500">{displayDept} · {displayTitle}</p>
           </div>
           <button className="text-slate-400">
             <Phone size={18} />
@@ -98,6 +242,7 @@ export default function ConsultPage() {
               </div>
             </div>
           ))}
+          <div ref={messagesEndRef} />
         </div>
 
         {/* 输入区 */}
@@ -109,12 +254,18 @@ export default function ConsultPage() {
             <textarea
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSendMessage();
+                }
+              }}
               placeholder="输入消息..."
               className="w-full min-h-[36px] max-h-24 px-3 py-2 bg-slate-100 rounded-xl text-sm outline-none resize-none"
               rows={1}
             />
           </div>
-          <button className="p-2 bg-blue-600 text-white rounded-full">
+          <button onClick={handleSendMessage} className="p-2 bg-blue-600 text-white rounded-full">
             <Send size={16} />
           </button>
         </div>
@@ -136,67 +287,161 @@ export default function ConsultPage() {
         </div>
       </div>
 
-      {/* Tab */}
-      <div className="bg-white px-3 flex-shrink-0">
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col">
+        {/* Tab */}
+        <div className="bg-white px-3 flex-shrink-0 border-b border-slate-200">
           <TabsList className="w-full">
+            <TabsTrigger value="doctors" className="flex-1">找医生</TabsTrigger>
             <TabsTrigger value="ongoing" className="flex-1">
               进行中
-              <Badge variant="destructive" className="ml-1 text-[10px]">2</Badge>
+              {consults.filter((c) => c.status === '进行中').length > 0 && (
+                <Badge variant="destructive" className="ml-1 text-[10px]">
+                  {consults.filter((c) => c.status === '进行中').length}
+                </Badge>
+              )}
             </TabsTrigger>
             <TabsTrigger value="done" className="flex-1">已完成</TabsTrigger>
           </TabsList>
-        </Tabs>
-      </div>
+        </div>
 
-      {/* 问诊列表 */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
-        {consults
-          .filter((c) => activeTab === 'ongoing' ? c.status === '进行中' : c.status === '已完成')
-          .map((consult) => (
-            <div
-              key={consult.id}
-              onClick={() => handleOpenChat(consult)}
-              className="bg-white rounded-xl p-3 flex gap-3 active:bg-slate-50"
-            >
-              <div className="relative">
-                <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
-                  <User className="w-6 h-6 text-blue-600" />
-                </div>
-                <div className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full ${getTypeColor(consult.type)} flex items-center justify-center`}>
-                  <MessageCircle size={8} className="text-white" />
-                </div>
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-medium text-slate-800">{consult.doctor}</span>
-                    <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-600 border-blue-200">
-                      {consult.type}
-                    </Badge>
+        {/* 内容区 */}
+        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+          {loading ? (
+            <div className="text-center py-10 text-slate-400 text-sm">加载中...</div>
+          ) : (
+            <>
+              <TabsContent value="doctors" className="p-0 m-0 space-y-3 h-full">
+              {doctors.length === 0 ? (
+                <div className="text-center py-10 text-slate-400 text-sm">暂无医生数据</div>
+              ) : (
+                doctors.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="bg-white rounded-xl p-3 flex gap-3"
+                  >
+                    <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                      <User className="w-6 h-6 text-blue-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-slate-800">{doc.realName}</span>
+                        {doc.title && (
+                          <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-600 border-blue-200">
+                            {doc.title}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-0.5">{doc.department || '临床科室'}</p>
+                      {doc.level && (
+                        <p className="text-xs text-slate-400 mt-0.5 truncate">擅长：{doc.level}</p>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => handleStartConsult(doc)}
+                      className="self-center px-3 py-1.5 bg-blue-600 text-white text-xs rounded-full flex items-center gap-1 flex-shrink-0"
+                    >
+                      <MessageCircle size={12} />
+                      问诊
+                    </button>
                   </div>
-                  <span className="text-xs text-slate-400 flex items-center gap-1">
-                    <Clock size={10} />
-                    {consult.time}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">{consult.dept} · {consult.title}</p>
-                <div className="flex items-center justify-between mt-1">
-                  <p className="text-xs text-slate-400 truncate flex-1">{consult.lastMsg}</p>
-                  {consult.unread > 0 && (
-                    <Badge variant="destructive" className="text-[10px] ml-2">{consult.unread}</Badge>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
+                ))
+              )}
+            </TabsContent>
 
-        {activeTab === 'ongoing' && consults.filter((c) => c.status === '进行中').length === 0 && (
-          <div className="text-center py-10 text-slate-400 text-sm">
-            暂无进行中的问诊
-          </div>
+            <TabsContent value="ongoing" className="p-0 m-0 space-y-3">
+              {consults.filter((c) => c.status === '进行中').length === 0 ? (
+                <div className="text-center py-10 text-slate-400 text-sm">
+                  暂无进行中的问诊
+                </div>
+              ) : (
+                consults
+                  .filter((c) => c.status === '进行中')
+                  .map((consult) => (
+                    <div
+                      key={consult.id}
+                      onClick={() => handleOpenChatFromList(consult)}
+                      className="bg-white rounded-xl p-3 flex gap-3 active:bg-slate-50"
+                    >
+                      <div className="relative">
+                        <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
+                          <User className="w-6 h-6 text-blue-600" />
+                        </div>
+                        <div className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full ${getTypeColor(consult.type)} flex items-center justify-center`}>
+                          <MessageCircle size={8} className="text-white" />
+                        </div>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-medium text-slate-800">{consult.doctorName}</span>
+                            <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-600 border-blue-200">
+                              {consult.type}
+                            </Badge>
+                          </div>
+                          <span className="text-xs text-slate-400 flex items-center gap-1">
+                            <Clock size={10} />
+                            {consult.time}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">{consult.dept} · {consult.doctorTitle}</p>
+                        <div className="flex items-center justify-between mt-1">
+                          <p className="text-xs text-slate-400 truncate flex-1">{consult.lastMsg}</p>
+                          {consult.unread > 0 && (
+                            <Badge variant="destructive" className="text-[10px] ml-2">{consult.unread}</Badge>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+              )}
+            </TabsContent>
+
+            <TabsContent value="done" className="p-0 m-0 space-y-3">
+              {consults.filter((c) => c.status === '已完成').length === 0 ? (
+                <div className="text-center py-10 text-slate-400 text-sm">
+                  暂无已完成的问诊
+                </div>
+              ) : (
+                consults
+                  .filter((c) => c.status === '已完成')
+                  .map((consult) => (
+                    <div
+                      key={consult.id}
+                      onClick={() => handleOpenChatFromList(consult)}
+                      className="bg-white rounded-xl p-3 flex gap-3 active:bg-slate-50 opacity-80"
+                    >
+                      <div className="relative">
+                        <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center">
+                          <User className="w-6 h-6 text-slate-400" />
+                        </div>
+                        <div className={`absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full ${getTypeColor(consult.type)} flex items-center justify-center opacity-70`}>
+                          <MessageCircle size={8} className="text-white" />
+                        </div>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-medium text-slate-800">{consult.doctorName}</span>
+                            <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-500 border-slate-200">
+                              {consult.type}
+                            </Badge>
+                          </div>
+                          <span className="text-xs text-slate-400 flex items-center gap-1">
+                            <Clock size={10} />
+                            {consult.time}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">{consult.dept} · {consult.doctorTitle}</p>
+                        <p className="text-xs text-slate-400 mt-1 truncate">{consult.lastMsg}</p>
+                      </div>
+                    </div>
+                  ))
+              )}
+            </TabsContent>
+          </>
         )}
-      </div>
+        </div>
+      </Tabs>
     </div>
   );
 }

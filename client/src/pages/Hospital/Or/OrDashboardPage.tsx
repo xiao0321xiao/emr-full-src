@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import {
   LayoutDashboard,
   Scissors,
@@ -38,6 +38,32 @@ interface TodaySurgery {
 const OR_ROOMS: OrRoom[] = [];
 const TODAY_SURGERIES: TodaySurgery[] = [];
 
+function toDashboardSurgery(s: { id: string; room: string; startTime: string; duration: number; patient: string; surgery: string; surgeon: string; type: string; anesthesiaType: string }): TodaySurgery {
+  return {
+    id: s.id,
+    time: s.startTime,
+    room: s.room,
+    patient: s.patient,
+    surgery: s.surgery,
+    surgeon: s.surgeon,
+    status: 'pending',
+    duration: `${s.duration}h`,
+    type: s.type,
+  };
+}
+
+function toDashboardRoom(r: { id: string; code: string; name: string; status: string }): OrRoom {
+  return {
+    id: r.code || r.id,
+    status: (r.status === '使用中' ? 'active' : r.status === '清洁中' ? 'cleaning' : r.status === '维护中' ? 'preparing' : 'idle') as OrRoom['status'],
+    surgery: '',
+    surgeon: '',
+    patient: '',
+    startTime: '',
+    expectedEnd: '',
+  };
+}
+
 interface StatCardProps {
   icon: React.ReactNode;
   value: number | string;
@@ -65,8 +91,11 @@ function StatCard({ icon, value, label, iconBg, iconColor }: StatCardProps) {
 }
 
 export default function OrDashboardPage() {
-  const [rooms] = useState<OrRoom[]>(OR_ROOMS);
-  const [surgeries] = useState<TodaySurgery[]>(TODAY_SURGERIES);
+  const [storedSurgeries] = useLocalStorage<{ id: string; room: string; startTime: string; duration: number; patient: string; surgery: string; surgeon: string; type: string; anesthesiaType: string; surgeryDate?: string }[]>('or_surgeries', []);
+  const [storedRooms] = useLocalStorage<{ id: string; code: string; name: string; status: string }[]>('or_rooms', []);
+
+  const rooms = storedRooms.map(toDashboardRoom);
+  const surgeries = storedSurgeries.map(toDashboardSurgery);
 
   const activeCount = rooms.filter((r) => r.status === 'active').length;
   const completedCount = surgeries.filter((s) => s.status === 'completed').length;

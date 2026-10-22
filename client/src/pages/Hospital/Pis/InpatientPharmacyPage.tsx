@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Pill, Search, Eye, Edit, Trash2, Download, Package, CheckCircle, Clock, Printer, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -42,13 +42,23 @@ interface WardDispense {
   dispatcher: string;
 }
 
-const MOCK_WARDS: WardDispense[] = [];
+const STORAGE_KEY = 'pis_inpatient_wards';
 
 export default function InpatientPharmacyPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [wards, setWards] = useState(MOCK_WARDS);
-  const [deleteTarget, setDeleteTarget] = useState<typeof MOCK_WARDS[0] | null>(null);
+  const [wards, setWards] = useState<WardDispense[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw) as WardDispense[];
+    } catch { /* ignore */ }
+    return [];
+  });
+  const [deleteTarget, setDeleteTarget] = useState<WardDispense | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(wards));
+  }, [wards]);
 
   const filtered = wards.filter((w) => {
     const matchKw = w.ward.includes(search) || w.wardNo.includes(search);
@@ -67,12 +77,21 @@ export default function InpatientPharmacyPage() {
     return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
-  const handleView = (w: typeof MOCK_WARDS[0]) => toast.info(`查看 ${w.ward} 摆药明细`);
-  const handleStart = (w: typeof MOCK_WARDS[0]) => {
-    setWards((prev) => prev.map((x) => x.id === w.id ? { ...x, status: 'dispensing', dispatcher: '李药师' } : x));
+  const handleView = (w: WardDispense) => toast.info(`查看 ${w.ward} 摆药明细`);
+  const [currentUser, setCurrentUser] = useState('');
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('pis_current_staff');
+      if (raw) setCurrentUser(JSON.parse(raw).name || '');
+    } catch { /* ignore */ }
+  }, []);
+
+  const handleStart = (w: WardDispense) => {
+    setWards((prev) => prev.map((x) => x.id === w.id ? { ...x, status: 'dispensing', dispatcher: currentUser || '药师' } : x));
     toast.success(`开始 ${w.ward} 摆药`);
   };
-  const handlePrint = (w: typeof MOCK_WARDS[0]) => {
+  const handlePrint = (w: WardDispense) => {
     toast.success(`${w.ward} 摆药单已打印`);
   };
   const handleExport = () => toast.success('住院摆药记录已导出');

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -14,28 +14,8 @@ import {
   Smartphone,
   Landmark,
 } from 'lucide-react';
-
-const departments = [
-  { name: '内科', icon: '🫀', color: 'bg-blue-100 text-blue-700' },
-  { name: '外科', icon: '🩺', color: 'bg-emerald-100 text-emerald-700' },
-  { name: '妇产科', icon: '🤰', color: 'bg-pink-100 text-pink-700' },
-  { name: '儿科', icon: '👶', color: 'bg-amber-100 text-amber-700' },
-  { name: '骨科', icon: '🦴', color: 'bg-purple-100 text-purple-700' },
-  { name: '眼科', icon: '👁️', color: 'bg-cyan-100 text-cyan-700' },
-  { name: '耳鼻喉', icon: '👂', color: 'bg-orange-100 text-orange-700' },
-  { name: '皮肤科', icon: '🧴', color: 'bg-rose-100 text-rose-700' },
-  { name: '口腔科', icon: '🦷', color: 'bg-indigo-100 text-indigo-700' },
-  { name: '中医科', icon: '🌿', color: 'bg-green-100 text-green-700' },
-  { name: '神经内科', icon: '🧠', color: 'bg-violet-100 text-violet-700' },
-  { name: '心血管内科', icon: '❤️', color: 'bg-red-100 text-red-700' },
-];
-
-const doctors = [
-  { id: 1, name: '李主任', title: '主任医师', dept: '心内科', fee: 50, morning: 15, afternoon: 10, rating: 4.9 },
-  { id: 2, name: '王医生', title: '副主任医师', dept: '心内科', fee: 35, morning: 20, afternoon: 20, rating: 4.8 },
-  { id: 3, name: '张医生', title: '主治医师', dept: '心内科', fee: 20, morning: 25, afternoon: 25, rating: 4.7 },
-  { id: 4, name: '赵主任', title: '主任医师', dept: '心内科', fee: 50, morning: 12, afternoon: 0, rating: 4.9 },
-];
+import * as api from '@client/src/api/his';
+import type { HisDepartment, HisUser } from '@shared/api.interface';
 
 const steps = [
   { id: 1, label: '选择类型' },
@@ -46,18 +26,124 @@ const steps = [
   { id: 6, label: '完成' },
 ];
 
+const timeSlots = ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '14:00', '14:30', '15:00', '15:30', '16:00'];
+
+function getDeptIcon(name: string): string {
+  const map: Record<string, string> = {
+    '内科': '🫀',
+    '外科': '🩺',
+    '妇产科': '🤰',
+    '儿科': '👶',
+    '骨科': '🦴',
+    '眼科': '👁️',
+    '耳鼻喉': '👂',
+    '皮肤科': '🧴',
+    '口腔科': '🦷',
+    '中医科': '🌿',
+    '神经内科': '🧠',
+    '心血管内科': '❤️',
+    '呼吸内科': '🫁',
+    '消化内科': '🟢',
+    '内分泌科': '💊',
+    '肾内科': '🫘',
+    '血液科': '🔴',
+    '肿瘤科': '🎗️',
+    '神经外科': '🧠',
+    '心胸外科': '❤️',
+    '肝胆外科': '🫀',
+    '胃肠外科': '🟢',
+    '泌尿外科': '💧',
+    '烧伤整形科': '✨',
+    '放射科': '🩻',
+    '检验科': '🧪',
+    '超声科': '📡',
+    '病理科': '🔬',
+    '药剂科': '💊',
+    '急诊科': '🚑',
+    '重症医学科': '🏥',
+  };
+  return map[name] || '🏥';
+}
+
+function getDeptColor(name: string): string {
+  const palette = [
+    'bg-blue-100 text-blue-700',
+    'bg-emerald-100 text-emerald-700',
+    'bg-pink-100 text-pink-700',
+    'bg-amber-100 text-amber-700',
+    'bg-purple-100 text-purple-700',
+    'bg-cyan-100 text-cyan-700',
+    'bg-orange-100 text-orange-700',
+    'bg-rose-100 text-rose-700',
+    'bg-indigo-100 text-indigo-700',
+    'bg-green-100 text-green-700',
+    'bg-violet-100 text-violet-700',
+    'bg-red-100 text-red-700',
+  ];
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return palette[Math.abs(hash) % palette.length];
+}
+
+function getDoctorFee(title?: string): number {
+  if (!title) return 20;
+  if (title.includes('主任')) return 50;
+  if (title.includes('副主任')) return 35;
+  if (title.includes('主治')) return 20;
+  return 15;
+}
+
 export default function KioskRegPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [regType, setRegType] = useState<'appointment' | 'today' | null>(null);
-  const [selectedDept, setSelectedDept] = useState<string | null>(null);
-  const [selectedDoctor, setSelectedDoctor] = useState<typeof doctors[0] | null>(null);
-  const [selectedPeriod, setSelectedPeriod] = useState<'morning' | 'afternoon' | null>(null);
+  const [selectedDept, setSelectedDept] = useState<HisDepartment | null>(null);
+  const [selectedDoctor, setSelectedDoctor] = useState<HisUser | null>(null);
+  const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [payMethod, setPayMethod] = useState<string | null>(null);
+
+  const [departments, setDepartments] = useState<HisDepartment[]>([]);
+  const [doctors, setDoctors] = useState<HisUser[]>([]);
+  const [loadingDepts, setLoadingDepts] = useState(true);
+  const [loadingDoctors, setLoadingDoctors] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.listDepartments()
+      .then((data) => {
+        if (!cancelled) {
+          setDepartments(data.filter((d) => d.deptType === 'clinical'));
+          setLoadingDepts(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadingDepts(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedDept) return;
+    setLoadingDoctors(true);
+    let cancelled = false;
+    api.listUsers({ role: 'doctor', departmentId: selectedDept.id })
+      .then((res) => {
+        if (!cancelled) {
+          setDoctors(res.items.filter((u) => u.isActive));
+          setLoadingDoctors(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadingDoctors(false);
+      });
+    return () => { cancelled = true; };
+  }, [selectedDept]);
 
   const goBack = () => {
     if (step > 1) setStep(step - 1);
-    else navigate('/kiosk');
+    else navigate('/hospital/kiosk');
   };
 
   const handleTypeSelect = (type: 'appointment' | 'today') => {
@@ -65,14 +151,16 @@ export default function KioskRegPage() {
     setStep(2);
   };
 
-  const handleDeptSelect = (name: string) => {
-    setSelectedDept(name);
+  const handleDeptSelect = (dept: HisDepartment) => {
+    setSelectedDept(dept);
+    setSelectedDoctor(null);
+    setSelectedTime(null);
     setStep(3);
   };
 
-  const handleDoctorSelect = (doc: typeof doctors[0], period: 'morning' | 'afternoon') => {
+  const handleDoctorSelect = (doc: HisUser, time: string) => {
     setSelectedDoctor(doc);
-    setSelectedPeriod(period);
+    setSelectedTime(time);
     setStep(4);
   };
 
@@ -82,8 +170,34 @@ export default function KioskRegPage() {
 
   const handlePay = (method: string) => {
     setPayMethod(method);
+    // Save to localStorage
+    if (selectedDoctor && selectedDept && selectedTime && regType) {
+      const record = {
+        id: `REG-${Date.now()}`,
+        doctorId: selectedDoctor.id,
+        doctorName: selectedDoctor.realName,
+        doctorTitle: selectedDoctor.title,
+        deptId: selectedDept.id,
+        deptName: selectedDept.name,
+        time: selectedTime,
+        regType,
+        fee: getDoctorFee(selectedDoctor.title),
+        payMethod: method,
+        createdAt: new Date().toISOString(),
+        status: 'success',
+      };
+      try {
+        const existing = JSON.parse(localStorage.getItem('kiosk_registrations') || '[]');
+        existing.push(record);
+        localStorage.setItem('kiosk_registrations', JSON.stringify(existing));
+      } catch {
+        // ignore
+      }
+    }
     setTimeout(() => setStep(6), 1500);
   };
+
+  const fee = selectedDoctor ? getDoctorFee(selectedDoctor.title) : 0;
 
   return (
     <div className="h-full flex flex-col bg-white">
@@ -95,7 +209,6 @@ export default function KioskRegPage() {
           </button>
           <span className="font-bold">自助挂号</span>
         </div>
-        {/* 步骤指示器 */}
         <div className="flex items-center justify-between px-1">
           {steps.map((s, i) => (
             <div key={s.id} className="flex items-center">
@@ -176,80 +289,87 @@ export default function KioskRegPage() {
           <div className="p-4">
             <h2 className="text-lg font-bold text-slate-800 mb-1">请选择科室</h2>
             <p className="text-sm text-slate-500 mb-4">点击选择您要挂号的科室</p>
-            <div className="grid grid-cols-3 gap-3">
-              {departments.map((dept) => (
-                <button
-                  key={dept.name}
-                  onClick={() => handleDeptSelect(dept.name)}
-                  className={`flex flex-col items-center p-3 rounded-2xl border-2 active:scale-95 transition-transform ${dept.color} border-transparent hover:border-current`}
-                >
-                  <div className="text-3xl mb-1">{dept.icon}</div>
-                  <span className="text-sm font-bold">{dept.name}</span>
-                </button>
-              ))}
-            </div>
+            {loadingDepts ? (
+              <div className="text-center py-10 text-slate-400 text-sm">加载中...</div>
+            ) : departments.length === 0 ? (
+              <div className="text-center py-10 text-slate-400 text-sm">暂无科室数据</div>
+            ) : (
+              <div className="grid grid-cols-3 gap-3">
+                {departments.map((dept) => {
+                  const colorClass = getDeptColor(dept.name);
+                  return (
+                    <button
+                      key={dept.id}
+                      onClick={() => handleDeptSelect(dept)}
+                      className={`flex flex-col items-center p-3 rounded-2xl border-2 active:scale-95 transition-transform ${colorClass} border-transparent hover:border-current`}
+                    >
+                      <div className="text-3xl mb-1">{getDeptIcon(dept.name)}</div>
+                      <span className="text-sm font-bold">{dept.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
-        {/* Step 3: 选择医生 */}
+        {/* Step 3: 选择医生和时段 */}
         {step === 3 && (
           <div className="p-4">
-            <h2 className="text-lg font-bold text-slate-800 mb-1">请选择医生</h2>
+            <h2 className="text-lg font-bold text-slate-800 mb-1">请选择医生与时段</h2>
             <p className="text-sm text-slate-500 mb-4">
-              当前科室：<span className="text-blue-600 font-medium">{selectedDept}</span>
+              当前科室：<span className="text-blue-600 font-medium">{selectedDept?.name}</span>
             </p>
-            <div className="space-y-3">
-              {doctors.map((doc) => (
-                <div key={doc.id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-                  <div className="flex items-start gap-3 mb-3">
-                    <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                      <User size={24} className="text-blue-600" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-base font-bold text-slate-800">{doc.name}</span>
-                        <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">{doc.title}</span>
+            {loadingDoctors ? (
+              <div className="text-center py-10 text-slate-400 text-sm">加载中...</div>
+            ) : doctors.length === 0 ? (
+              <div className="text-center py-10 text-slate-400 text-sm">该科室暂无医生</div>
+            ) : (
+              <div className="space-y-3">
+                {doctors.map((doc) => (
+                  <div key={doc.id} className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+                    <div className="flex items-start gap-3 mb-3">
+                      <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                        <User size={24} className="text-blue-600" />
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">{doc.dept}</p>
-                      <p className="text-sm text-amber-500 mt-0.5">★ {doc.rating}</p>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-base font-bold text-slate-800">{doc.realName}</span>
+                          {doc.title && (
+                            <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">{doc.title}</span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">{doc.department || selectedDept?.name}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-lg font-bold text-blue-600">¥{getDoctorFee(doc.title)}</p>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <p className="text-lg font-bold text-blue-600">¥{doc.fee}</p>
+                    <p className="text-xs text-slate-500 mb-2 font-medium">选择时段</p>
+                    <div className="grid grid-cols-4 gap-2">
+                      {timeSlots.slice(0, 8).map((t) => {
+                        const isMorning = parseInt(t, 10) < 12;
+                        const available = isMorning ? (timeSlots.indexOf(t) % 3 !== 0) : (timeSlots.indexOf(t) % 2 !== 0);
+                        return (
+                          <button
+                            key={t}
+                            onClick={() => available && handleDoctorSelect(doc, t)}
+                            disabled={!available}
+                            className={`py-2 rounded-lg text-xs font-medium ${
+                              available
+                                ? 'bg-blue-50 text-blue-700 border border-blue-200 active:bg-blue-100'
+                                : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                            }`}
+                          >
+                            {t}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      onClick={() => handleDoctorSelect(doc, 'morning')}
-                      disabled={doc.morning === 0}
-                      className={`py-2 px-3 rounded-xl text-sm font-medium flex items-center justify-between ${
-                        doc.morning > 0
-                          ? 'bg-blue-50 text-blue-700 border border-blue-200 active:bg-blue-100'
-                          : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                      }`}
-                    >
-                      <span>上午</span>
-                      <span className="text-xs">
-                        {doc.morning > 0 ? `余${doc.morning}号` : '已满'}
-                      </span>
-                    </button>
-                    <button
-                      onClick={() => handleDoctorSelect(doc, 'afternoon')}
-                      disabled={doc.afternoon === 0}
-                      className={`py-2 px-3 rounded-xl text-sm font-medium flex items-center justify-between ${
-                        doc.afternoon > 0
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 active:bg-emerald-100'
-                          : 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                      }`}
-                    >
-                      <span>下午</span>
-                      <span className="text-xs">
-                        {doc.afternoon > 0 ? `余${doc.afternoon}号` : '已满'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -257,7 +377,7 @@ export default function KioskRegPage() {
         {step === 4 && selectedDoctor && (
           <div className="p-4">
             <h2 className="text-lg font-bold text-slate-800 mb-4">确认挂号信息</h2>
-            
+
             <div className="bg-blue-50 rounded-2xl p-4 mb-4">
               <h3 className="text-sm font-bold text-blue-700 mb-3 flex items-center gap-2">
                 <User size={16} /> 患者信息
@@ -265,15 +385,11 @@ export default function KioskRegPage() {
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-slate-500">姓名</span>
-                  <span className="text-slate-800 font-medium">张三</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">性别/年龄</span>
-                  <span className="text-slate-800">男 / 35岁</span>
+                  <span className="text-slate-800 font-medium">就诊卡用户</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">就诊卡号</span>
-                  <span className="text-slate-800 font-mono text-xs">1234567890</span>
+                  <span className="text-slate-800 font-mono text-xs">CARD-{selectedDept?.code || '0000'}</span>
                 </div>
               </div>
             </div>
@@ -285,15 +401,19 @@ export default function KioskRegPage() {
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-slate-500">科室</span>
-                  <span className="text-slate-800 font-medium">{selectedDoctor.dept}</span>
+                  <span className="text-slate-800 font-medium">{selectedDept?.name}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">医生</span>
-                  <span className="text-slate-800 font-medium">{selectedDoctor.name} ({selectedDoctor.title})</span>
+                  <span className="text-slate-800 font-medium">
+                    {selectedDoctor.realName} {selectedDoctor.title ? `(${selectedDoctor.title})` : ''}
+                  </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">就诊日期</span>
-                  <span className="text-slate-800">2026-01-15 {selectedPeriod === 'morning' ? '上午' : '下午'}</span>
+                  <span className="text-slate-500">就诊时间</span>
+                  <span className="text-slate-800">
+                    {regType === 'appointment' ? '预约' : '当日'} · {selectedTime}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">挂号类型</span>
@@ -302,10 +422,10 @@ export default function KioskRegPage() {
               </div>
             </div>
 
-            <div className="bg-amber-50 rounded-2xl p-4 mb-4 border border-amber-200">
+            <div className="bg-gradient-to-r from-amber-50 to-orange-50 rounded-2xl p-4 border border-amber-200 mb-4">
               <div className="flex justify-between items-center">
-                <span className="text-sm text-amber-700">挂号费</span>
-                <span className="text-2xl font-bold text-amber-600">¥{selectedDoctor.fee}.00</span>
+                <span className="text-base text-amber-700 font-medium">挂号费</span>
+                <span className="text-3xl font-bold text-red-500">¥{fee.toFixed(2)}</span>
               </div>
             </div>
 
@@ -318,13 +438,13 @@ export default function KioskRegPage() {
           </div>
         )}
 
-        {/* Step 5: 支付界面 */}
-        {step === 5 && selectedDoctor && (
+        {/* Step 5: 支付方式 */}
+        {step === 5 && (
           <div className="p-4">
-            <h2 className="text-lg font-bold text-slate-800 mb-2">选择支付方式</h2>
-            <div className="text-center mb-4">
+            <h2 className="text-lg font-bold text-slate-800 mb-2 text-center">选择支付方式</h2>
+            <div className="text-center mb-6">
               <p className="text-sm text-slate-500">应付金额</p>
-              <p className="text-4xl font-bold text-red-500">¥{selectedDoctor.fee}.00</p>
+              <p className="text-4xl font-bold text-red-500">¥{fee.toFixed(2)}</p>
             </div>
 
             <div className="space-y-3">
@@ -337,9 +457,8 @@ export default function KioskRegPage() {
                 </div>
                 <div className="flex-1 text-left">
                   <p className="font-bold text-green-700">微信支付</p>
-                  <p className="text-xs text-green-600">使用微信扫描二维码支付</p>
+                  <p className="text-xs text-green-600">微信扫码支付</p>
                 </div>
-                <ChevronRight size={20} className="text-green-400" />
               </button>
 
               <button
@@ -351,9 +470,21 @@ export default function KioskRegPage() {
                 </div>
                 <div className="flex-1 text-left">
                   <p className="font-bold text-blue-700">支付宝</p>
-                  <p className="text-xs text-blue-600">使用支付宝扫描二维码支付</p>
+                  <p className="text-xs text-blue-600">支付宝扫码支付</p>
                 </div>
-                <ChevronRight size={20} className="text-blue-400" />
+              </button>
+
+              <button
+                onClick={() => handlePay('medical')}
+                className="w-full flex items-center gap-4 p-4 rounded-2xl border-2 border-cyan-200 bg-cyan-50 active:scale-98 transition-transform"
+              >
+                <div className="w-12 h-12 rounded-xl bg-cyan-500 flex items-center justify-center">
+                  <CreditCard size={24} className="text-white" />
+                </div>
+                <div className="flex-1 text-left">
+                  <p className="font-bold text-cyan-700">医保支付</p>
+                  <p className="text-xs text-cyan-600">插入社保卡结算</p>
+                </div>
               </button>
 
               <button
@@ -361,88 +492,61 @@ export default function KioskRegPage() {
                 className="w-full flex items-center gap-4 p-4 rounded-2xl border-2 border-purple-200 bg-purple-50 active:scale-98 transition-transform"
               >
                 <div className="w-12 h-12 rounded-xl bg-purple-500 flex items-center justify-center">
-                  <CreditCard size={24} className="text-white" />
-                </div>
-                <div className="flex-1 text-left">
-                  <p className="font-bold text-purple-700">银行卡</p>
-                  <p className="text-xs text-purple-600">插入银行卡完成支付</p>
-                </div>
-                <ChevronRight size={20} className="text-purple-400" />
-              </button>
-
-              <button
-                onClick={() => handlePay('social')}
-                className="w-full flex items-center gap-4 p-4 rounded-2xl border-2 border-cyan-200 bg-cyan-50 active:scale-98 transition-transform"
-              >
-                <div className="w-12 h-12 rounded-xl bg-cyan-500 flex items-center justify-center">
                   <Landmark size={24} className="text-white" />
                 </div>
                 <div className="flex-1 text-left">
-                  <p className="font-bold text-cyan-700">社保卡</p>
-                  <p className="text-xs text-cyan-600">使用社保卡支付（医保结算）</p>
+                  <p className="font-bold text-purple-700">银行卡</p>
+                  <p className="text-xs text-purple-600">插入银行卡支付</p>
                 </div>
-                <ChevronRight size={20} className="text-cyan-400" />
               </button>
             </div>
-
-            {payMethod && (
-              <div className="mt-6 text-center">
-                <div className="w-32 h-32 mx-auto bg-white border-2 border-slate-200 rounded-xl flex items-center justify-center mb-3">
-                  <QrCode size={80} className="text-slate-700" />
-                </div>
-                <p className="text-sm text-slate-600">正在生成支付二维码...</p>
-                <p className="text-xs text-slate-400 mt-1">请使用{payMethod === 'wechat' ? '微信' : payMethod === 'alipay' ? '支付宝' : payMethod === 'bank' ? '银行卡' : '社保卡'}完成支付</p>
-              </div>
-            )}
           </div>
         )}
 
         {/* Step 6: 完成 */}
-        {step === 6 && selectedDoctor && (
+        {step === 6 && (
           <div className="p-6 text-center">
             <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-emerald-100 flex items-center justify-center">
               <CheckCircle size={48} className="text-emerald-500" />
             </div>
             <h2 className="text-2xl font-bold text-slate-800 mb-1">挂号成功</h2>
-            <p className="text-sm text-slate-500 mb-6">请按时前往科室候诊</p>
+            <p className="text-sm text-slate-500 mb-6">请按时前往科室就诊</p>
 
             <div className="bg-white rounded-2xl border-2 border-dashed border-emerald-200 p-4 mb-6 text-left">
               <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">挂号凭条</h3>
-              <div className="space-y-1.5 text-sm border-t border-dashed border-slate-200 pt-3">
+              <div className="border-t border-dashed border-slate-200 pt-3 space-y-1.5 text-sm">
                 <div className="flex justify-between">
                   <span className="text-slate-500">挂号单号</span>
-                  <span className="text-slate-800 font-mono text-xs">GH2026011500123</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">患者</span>
-                  <span className="text-slate-800">张三</span>
+                  <span className="text-slate-800 font-mono text-xs">
+                    GH{Date.now().toString().slice(-10)}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">科室</span>
-                  <span className="text-slate-800">{selectedDoctor.dept}</span>
+                  <span className="text-slate-800">{selectedDept?.name}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">医生</span>
-                  <span className="text-slate-800">{selectedDoctor.name}</span>
+                  <span className="text-slate-800">{selectedDoctor?.realName}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">就诊时间</span>
-                  <span className="text-slate-800">2026-01-15 {selectedPeriod === 'morning' ? '上午' : '下午'}</span>
+                  <span className="text-slate-800">{selectedTime}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">挂号费</span>
-                  <span className="text-red-500 font-bold">¥{selectedDoctor.fee}.00</span>
+                <div className="flex justify-between pt-1 border-t border-slate-100">
+                  <span className="text-slate-500">支付金额</span>
+                  <span className="text-red-500 font-bold text-base">¥{fee.toFixed(2)}</span>
                 </div>
               </div>
             </div>
 
             <div className="space-y-3">
               <button className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2 active:scale-98 shadow-lg">
-                <Printer size={20} />
+                <Printer size={18} />
                 打印凭条
               </button>
               <button
-                onClick={() => { setStep(1); setRegType(null); setSelectedDept(null); setSelectedDoctor(null); setSelectedPeriod(null); setPayMethod(null); }}
+                onClick={() => navigate('/hospital/kiosk')}
                 className="w-full bg-slate-100 text-slate-700 font-bold py-3.5 rounded-2xl active:scale-98"
               >
                 返回首页

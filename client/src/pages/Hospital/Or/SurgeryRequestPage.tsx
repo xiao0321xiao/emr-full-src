@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import { ClipboardList, Plus, Search, Eye, Edit, Trash2, Download, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -92,7 +93,7 @@ export default function SurgeryRequestPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [levelFilter, setLevelFilter] = useState('all');
-  const [requests, setRequests] = useState<SurgeryRequest[]>(MOCK_REQUESTS);
+  const [requests, setRequests] = useLocalStorage<SurgeryRequest[]>('or_surgery_requests', MOCK_REQUESTS);
   const [deleteTarget, setDeleteTarget] = useState<SurgeryRequest | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);

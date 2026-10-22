@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import {
   Plus,
   Search,
@@ -77,7 +78,7 @@ const LEVEL_OPTIONS = ['百级', '千级', '万级', '十万级'];
 const TYPE_OPTIONS = ['洁净手术室', '介入手术室', '门诊手术室', '感染手术室'];
 
 export default function RoomsPage() {
-  const [rooms, setRooms] = useState<OperationRoom[]>(INITIAL_ROOMS);
+  const [rooms, setRooms] = useLocalStorage<OperationRoom[]>('or_rooms', INITIAL_ROOMS);
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 

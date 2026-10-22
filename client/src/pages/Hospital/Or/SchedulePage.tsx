@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import {
   CalendarDays,
   Plus,
@@ -11,7 +12,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Button } from '@client/src/components/ui/button';
 import {
-  SURGERY_DEPARTMENTS,
   ANESTHESIA_TYPES,
   INCISION_GRADES,
   HEALING_GRADES,
@@ -40,6 +40,7 @@ import {
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 
 const ROOMS = ['OR-01', 'OR-02', 'OR-03', 'OR-04', 'OR-05', 'OR-06', 'OR-07', 'OR-08'];
 
@@ -58,10 +59,11 @@ interface Surgery {
   surgeon: string;
   type: string;
   anesthesiaType: string;
+  surgeryDate: string;
 }
 
 export default function SchedulePage() {
-  const [surgeries, setSurgeries] = useState<Surgery[]>([]);
+  const [surgeries, setSurgeries] = useLocalStorage<Surgery[]>('or_surgeries', []);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState('all');
   const [surgerySearch, setSurgerySearch] = useState('');
@@ -71,7 +73,7 @@ export default function SchedulePage() {
     gender: '男',
     age: '',
     surgeryName: '',
-    surgeryType: '普通外科',
+    surgeryType: '',
     surgeon: '',
     assistant: '',
     anesthesiaType: '全身麻醉（气管插管全麻）',
@@ -142,7 +144,7 @@ export default function SchedulePage() {
       gender: '男',
       age: '',
       surgeryName: '',
-      surgeryType: '普通外科',
+       surgeryType: '',
       surgeon: '',
       assistant: '',
       anesthesiaType: '全身麻醉（气管插管全麻）',
@@ -180,9 +182,10 @@ export default function SchedulePage() {
       patient: formData.patientName,
       surgery: formData.surgeryName,
       surgeon: formData.surgeon,
-      type: formData.surgeryType,
-      anesthesiaType: formData.anesthesiaType,
-    };
+       type: formData.surgeryType,
+       anesthesiaType: formData.anesthesiaType,
+       surgeryDate: formData.surgeryDate,
+     };
     setSurgeries((prev) => [...prev, newSurgery]);
     setShowAddDialog(false);
     resetForm();
@@ -408,21 +411,18 @@ export default function SchedulePage() {
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs">手术科室</Label>
-                <ComboboxSelect
-                  value={formData.surgeryType}
-                  onChange={(v) => {
-                    setFormData({ ...formData, surgeryType: v });
-                    setSurgerySearch('');
-                  }}
-                  options={SURGERY_DEPARTMENTS.map((t) => ({ value: t, label: t }))}
-                  placeholder="请选择手术科室"
-                  searchPlaceholder="搜索手术科室"
-                  allowCustom
-                  size="default"
-                />
-              </div>
+               <div className="space-y-1">
+                 <Label className="text-xs">手术科室</Label>
+                 <DepartmentSelect
+                   value={formData.surgeryType}
+                   onChange={(d) => {
+                     setFormData({ ...formData, surgeryType: d.name });
+                     setSurgerySearch('');
+                   }}
+                   placeholder="请选择手术科室"
+                   allowCreate
+                 />
+               </div>
               <div className="space-y-1 relative">
                 <Label className="text-xs">手术名称（可搜索）</Label>
                 <Input
@@ -489,15 +489,15 @@ export default function SchedulePage() {
                   allowCreate
                 />
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs">助手</Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={formData.assistant}
-                  onChange={(e) => setFormData({ ...formData, assistant: e.target.value })}
-                  placeholder="请输入助手姓名"
-                />
-              </div>
+               <div className="space-y-1">
+                 <Label className="text-xs">助手</Label>
+                 <DoctorSelect
+                   value={formData.assistant}
+                   onChange={(d) => setFormData({ ...formData, assistant: d.name })}
+                   placeholder="搜索或输入助手姓名"
+                   allowCreate
+                 />
+               </div>
               <div className="space-y-1">
                 <Label className="text-xs">预约时间</Label>
                 <Select value={formData.appointmentTime} onValueChange={(v) => setFormData({ ...formData, appointmentTime: v })}>

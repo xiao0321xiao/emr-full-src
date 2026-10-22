@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { Search, X, Plus, UserCircle2, ChevronDown } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { toast } from 'sonner';
-import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
+import { listUsers } from '@client/src/api/his';
+import type { HisUser } from '@shared/api.interface';
 import { cn } from '@/lib/utils';
 
 interface CurrentStaff {
@@ -13,42 +14,21 @@ interface CurrentStaff {
 }
 
 interface CurrentUserSwitcherProps {
-  /** 角色标签，如 "主治医师"、"责任护士"、"影像医师" 等 */
   roleLabel: string;
-  /** localStorage 存储的 key，不同子系统独立 */
   storageKey: string;
-  /** 默认人员姓名（用于找不到 localStorage 或匹配失败时的初始回退） */
   defaultName?: string;
-  /** 额外显示在右侧的科室/病区信息，不参与切换 */
   extraInfo?: string;
-  /** 人员列表来源：doctor 或 nurse，默认 doctor */
   source?: 'doctor' | 'nurse';
   className?: string;
 }
 
-// 静态护士数据（与 NurseSelect 保持一致的子集）
-const DEFAULT_NURSES: CurrentStaff[] = [
-  { id: 'nurse_001', name: '张护士', department: '内科', title: '主管护师' },
-  { id: 'nurse_002', name: '李护士', department: '内科', title: '护师' },
-  { id: 'nurse_003', name: '王护士', department: '外科', title: '主管护师' },
-  { id: 'nurse_004', name: '赵护士', department: '外科', title: '护士' },
-  { id: 'nurse_005', name: '刘护士', department: '儿科', title: '护师' },
-  { id: 'nurse_006', name: '陈护士', department: '妇产科', title: '主管护师' },
-  { id: 'nurse_007', name: '杨护士', department: '急诊科', title: '护师' },
-  { id: 'nurse_008', name: '黄护士', department: '内科', title: '护士' },
-  { id: 'nurse_009', name: '周护士', department: '手术室', title: '主管护师' },
-  { id: 'nurse_010', name: '吴护士', department: 'ICU', title: '护师' },
-  { id: 'nurse_012', name: '孙护士', department: '心内科', title: '主管护师' },
-];
-
-function getStaffList(source: 'doctor' | 'nurse'): CurrentStaff[] {
-  if (source === 'nurse') return DEFAULT_NURSES;
-  return DEFAULT_DOCTORS.map((d: Doctor) => ({
-    id: d.id,
-    name: d.name,
-    department: d.department,
-    title: d.title,
-  }));
+function hisUserToStaff(user: HisUser): CurrentStaff {
+  return {
+    id: user.id,
+    name: user.realName,
+    department: user.department || '未分配',
+    title: user.title || '医师',
+  };
 }
 
 function loadFromStorage(key: string): CurrentStaff | null {
@@ -80,32 +60,43 @@ export function CurrentUserSwitcher({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [currentStaff, setCurrentStaff] = useState<CurrentStaff | null>(null);
+  const [serverStaff, setServerStaff] = useState<CurrentStaff[]>([]);
   const [customStaff, setCustomStaff] = useState<CurrentStaff[]>([]);
+  const [loading, setLoading] = useState(true);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // 初始化：从 localStorage 读取，没有则用默认姓名匹配，再没有用列表第一个
   useEffect(() => {
-    const list = getStaffList(source);
-    const saved = loadFromStorage(storageKey);
-    if (saved) {
-      // 校验 saved 是否仍在列表或自定义列表中（不在则视为有效自定义人员）
-      setCurrentStaff(saved);
-    } else if (defaultName) {
-      const matched =
-        list.find((s) => s.name === defaultName) ||
-        list.find((s) => s.name.includes(defaultName.replace(/[医师护士主管]/g, '')));
-      if (matched) {
-        setCurrentStaff(matched);
-      } else {
-        setCurrentStaff(list[0] ?? null);
+    let mounted = true;
+    const load = async () => {
+      try {
+        setLoading(true);
+        const res = await listUsers({ role: source });
+        const users: HisUser[] = res.items || [];
+        const active = users.filter((u: HisUser) => u.isActive);
+        const staffList = active.map(hisUserToStaff);
+        if (mounted) {
+          setServerStaff(staffList);
+          const saved = loadFromStorage(storageKey);
+          if (saved) {
+            setCurrentStaff(saved);
+          } else if (defaultName) {
+            const matched = staffList.find((s) => s.name === defaultName);
+            if (matched) setCurrentStaff(matched);
+          }
+        }
+      } catch {
+        setServerStaff([]);
+      } finally {
+        if (mounted) setLoading(false);
       }
-    } else {
-      setCurrentStaff(list[0] ?? null);
-    }
+    };
+    load();
+    return () => {
+      mounted = false;
+    };
   }, [storageKey, defaultName, source]);
 
-  // 点击外部关闭
   useEffect(() => {
     if (!open) return;
     const handleClick = (e: MouseEvent) => {
@@ -123,7 +114,7 @@ export function CurrentUserSwitcher({
     }
   }, [open]);
 
-  const allStaff: CurrentStaff[] = [...getStaffList(source), ...customStaff];
+  const allStaff: CurrentStaff[] = [...serverStaff, ...customStaff];
 
   const filtered = allStaff.filter((item) => {
     const kw = search.trim().toLowerCase();
@@ -162,6 +153,8 @@ export function CurrentUserSwitcher({
     toast.success(`已切换为 ${roleLabel}：${kw}`);
   };
 
+  const displayName = loading ? '加载中...' : currentStaff?.name || '未选择';
+
   return (
     <div className="relative" ref={containerRef}>
       <button
@@ -177,7 +170,7 @@ export function CurrentUserSwitcher({
       >
         <UserCircle2 size={16} className="text-slate-400" />
         <span>
-          {roleLabel}：{currentStaff?.name || '未选择'}
+          {roleLabel}：{displayName}
         </span>
         <ChevronDown size={14} className={cn('transition-transform', open && 'rotate-180')} />
       </button>
@@ -208,7 +201,9 @@ export function CurrentUserSwitcher({
             )}
           </div>
           <div className="max-h-72 overflow-y-auto py-1">
-            {filtered.length === 0 && !showCreate ? (
+            {loading ? (
+              <div className="py-6 text-center text-sm text-slate-400">加载中...</div>
+            ) : filtered.length === 0 && !showCreate ? (
               <div className="py-6 text-center text-sm text-slate-400">无匹配人员</div>
             ) : (
               <>

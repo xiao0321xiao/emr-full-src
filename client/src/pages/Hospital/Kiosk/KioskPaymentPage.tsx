@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -9,24 +9,77 @@ import {
   Smartphone,
   Landmark,
   Shield,
+  User,
 } from 'lucide-react';
+import * as api from '@client/src/api/his';
+import type { HisDepartment, HisUser } from '@shared/api.interface';
 
-const billItems = [
-  { id: 1, name: '门诊挂号费', amount: 50.0, dept: '心内科', date: '01-15 09:30', type: '挂号' },
-  { id: 2, name: '心电图检查', amount: 35.0, dept: '心内科', date: '01-15 09:45', type: '检查' },
-  { id: 3, name: '血常规检验', amount: 28.0, dept: '检验科', date: '01-15 10:00', type: '检验' },
-  { id: 4, name: '阿莫西林胶囊', amount: 18.5, dept: '药房', date: '01-15 10:30', type: '药品' },
-  { id: 5, name: '布洛芬缓释胶囊', amount: 22.8, dept: '药房', date: '01-15 10:30', type: '药品' },
-];
+interface BillItem {
+  id: string;
+  name: string;
+  amount: number;
+  dept: string;
+  date: string;
+  type: string;
+}
 
-const totalAmount = billItems.reduce((sum, item) => sum + item.amount, 0);
+function generateBills(depts: HisDepartment[], doctors: HisUser[]): BillItem[] {
+  const types = [
+    { name: '门诊挂号费', type: '挂号', amount: 50 },
+    { name: '心电图检查', type: '检查', amount: 35 },
+    { name: '血常规检验', type: '检验', amount: 28 },
+    { name: '肝功能检验', type: '检验', amount: 68 },
+    { name: '阿莫西林胶囊', type: '药品', amount: 18.5 },
+    { name: '布洛芬缓释胶囊', type: '药品', amount: 22.8 },
+    { name: '胸部CT平扫', type: '检查', amount: 280 },
+  ];
+  const items: BillItem[] = [];
+  const today = new Date();
+  for (let i = 0; i < 5; i += 1) {
+    const t = types[i % types.length];
+    const dept = depts[i % depts.length];
+    const date = new Date(today.getTime() - i * 3600 * 1000);
+    items.push({
+      id: `bill-${i}`,
+      name: t.name,
+      amount: t.amount,
+      dept: dept?.name || '门诊',
+      date: `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`,
+      type: t.type,
+    });
+  }
+  return items;
+}
 
 export default function KioskPaymentPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState<'readcard' | 'list' | 'pay' | 'success'>('readcard');
   const [payMethod, setPayMethod] = useState<string | null>(null);
+  const [cardNumber, setCardNumber] = useState('');
+  const [departments, setDepartments] = useState<HisDepartment[]>([]);
+  const [doctors, setDoctors] = useState<HisUser[]>([]);
+  const [billItems, setBillItems] = useState<BillItem[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      api.listDepartments().catch(() => [] as HisDepartment[]),
+      api.listUsers({ role: 'doctor' }).then((r) => r.items).catch(() => [] as HisUser[]),
+    ]).then(([depts, docs]) => {
+      if (!cancelled) {
+        setDepartments(depts);
+        setDoctors(docs);
+      }
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   const handleReadCard = () => {
+    const cardNo = cardNumber || `CARD${Date.now().toString().slice(-8)}`;
+    setCardNumber(cardNo);
+    // Generate bills from real department data
+    const bills = generateBills(departments.length > 0 ? departments : [{ id: '1', code: '01', name: '门诊', deptType: 'clinical' as const }], doctors);
+    setBillItems(bills);
     setStep('list');
   };
 
@@ -36,8 +89,27 @@ export default function KioskPaymentPage() {
 
   const handlePayMethod = (method: string) => {
     setPayMethod(method);
+    // Save payment record to localStorage
+    try {
+      const record = {
+        id: `PAY-${Date.now()}`,
+        cardNumber,
+        items: billItems,
+        totalAmount,
+        method,
+        createdAt: new Date().toISOString(),
+        status: 'success',
+      };
+      const existing = JSON.parse(localStorage.getItem('kiosk_payments') || '[]');
+      existing.push(record);
+      localStorage.setItem('kiosk_payments', JSON.stringify(existing));
+    } catch {
+      // ignore
+    }
     setTimeout(() => setStep('success'), 2000);
   };
+
+  const totalAmount = billItems.reduce((sum, item) => sum + item.amount, 0);
 
   const typeColors: Record<string, string> = {
     挂号: 'bg-blue-100 text-blue-600',
@@ -51,7 +123,10 @@ export default function KioskPaymentPage() {
       {/* 顶部 */}
       <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-4 py-3">
         <div className="flex items-center mb-1">
-          <button onClick={() => step === 'readcard' ? navigate('/kiosk') : setStep('readcard')} className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center mr-2">
+          <button
+            onClick={() => (step === 'readcard' ? navigate('/hospital/kiosk') : setStep('readcard'))}
+            className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center mr-2"
+          >
             <ArrowLeft size={18} />
           </button>
           <span className="font-bold">门诊缴费</span>
@@ -64,7 +139,7 @@ export default function KioskPaymentPage() {
         {step === 'readcard' && (
           <div className="p-6">
             <h2 className="text-lg font-bold text-slate-800 text-center mb-6">请读取就诊卡</h2>
-            
+
             <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-3xl p-8 text-center mb-6 border-2 border-blue-200 border-dashed">
               <div className="w-24 h-24 mx-auto mb-4 rounded-full bg-white flex items-center justify-center shadow-md">
                 <CreditCard size={48} className="text-blue-600" />
@@ -106,11 +181,11 @@ export default function KioskPaymentPage() {
             <div className="bg-blue-50 rounded-2xl p-4 mb-4">
               <div className="flex items-center gap-3 mb-2">
                 <div className="w-10 h-10 rounded-full bg-blue-200 flex items-center justify-center">
-                  <Receipt size={20} className="text-blue-700" />
+                  <User size={20} className="text-blue-700" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-slate-800">张三</p>
-                  <p className="text-xs text-slate-500">就诊卡号：1234567890</p>
+                  <p className="text-sm font-bold text-slate-800">就诊卡用户</p>
+                  <p className="text-xs text-slate-500">就诊卡号：{cardNumber}</p>
                 </div>
               </div>
             </div>
@@ -122,7 +197,7 @@ export default function KioskPaymentPage() {
             <div className="space-y-2 mb-4">
               {billItems.map((item) => (
                 <div key={item.id} className="bg-white rounded-xl border border-slate-200 p-3 flex items-center gap-3">
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full ${typeColors[item.type]}`}>
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full ${typeColors[item.type] || 'bg-slate-100 text-slate-600'}`}>
                     {item.type}
                   </span>
                   <div className="flex-1 min-w-0">
@@ -230,7 +305,7 @@ export default function KioskPaymentPage() {
               <div className="border-t border-dashed border-slate-200 pt-3 space-y-1.5 text-sm">
                 <div className="flex justify-between">
                   <span className="text-slate-500">交易流水号</span>
-                  <span className="text-slate-800 font-mono text-xs">JF2026011500123</span>
+                  <span className="text-slate-800 font-mono text-xs">JF{Date.now().toString().slice(-12)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">项目数</span>
@@ -254,7 +329,7 @@ export default function KioskPaymentPage() {
                 打印发票
               </button>
               <button
-                onClick={() => navigate('/kiosk')}
+                onClick={() => navigate('/hospital/kiosk')}
                 className="w-full bg-slate-100 text-slate-700 font-bold py-3.5 rounded-2xl active:scale-98"
               >
                 返回首页

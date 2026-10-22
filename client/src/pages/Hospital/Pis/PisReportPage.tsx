@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { BarChart3, Search, Download, FileText, TrendingUp, Pill, Calendar, DollarSign } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -32,12 +32,16 @@ interface PisReport {
   status: string;
 }
 
-const MOCK_REPORTS: PisReport[] = [];
-
 export default function PisReportPage() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
-  const [reports] = useState(MOCK_REPORTS);
+  const [reports] = useState<PisReport[]>(() => {
+    try {
+      const raw = localStorage.getItem('pis_reports');
+      if (raw) return JSON.parse(raw) as PisReport[];
+    } catch { /* ignore */ }
+    return [];
+  });
 
   const filtered = reports.filter((r) => {
     const matchKw = r.name.includes(search) || r.id.includes(search);
@@ -55,12 +59,30 @@ export default function PisReportPage() {
     return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
-  const handleView = (r: typeof MOCK_REPORTS[0]) => toast.info(`查看报表 ${r.name}`);
-  const handleDownload = (r: typeof MOCK_REPORTS[0]) => {
+  const handleView = (r: PisReport) => toast.info(`查看报表 ${r.name}`);
+  const handleDownload = (r: PisReport) => {
     toast.success(`报表 ${r.name} 已开始下载`);
   };
   const handleGenerate = () => toast.success('自定义报表生成中...');
   const handleExport = () => toast.success('报表数据已导出');
+
+  const stats = useMemo(() => {
+    let totalPrescriptions = 0;
+    let totalAmount = 0;
+    try {
+      const p = localStorage.getItem('pis_prescriptions');
+      if (p) {
+        const prescriptions = JSON.parse(p);
+        totalPrescriptions = prescriptions.length;
+        totalAmount = prescriptions.reduce((sum: number, r: any) => sum + (r.amount || 0), 0);
+      }
+    } catch { /* ignore */ }
+    return {
+      totalPrescriptions,
+      totalAmount,
+      reportCount: reports.length,
+    };
+  }, [reports.length]);
 
   const types = Array.from(new Set(reports.map((r) => r.type)));
 
@@ -91,7 +113,7 @@ export default function PisReportPage() {
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-blue-100 flex items-center justify-center"><FileText className="w-4 h-4 text-blue-600" /></div>
-              <div><div className="text-xl font-bold text-slate-800">{reports.length}</div><div className="text-xs text-slate-500">报表总数</div></div>
+              <div><div className="text-xl font-bold text-slate-800">{stats.reportCount}</div><div className="text-xs text-slate-500">报表总数</div></div>
             </div>
           </CardContent>
         </Card>
@@ -99,7 +121,7 @@ export default function PisReportPage() {
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-emerald-100 flex items-center justify-center"><Pill className="w-4 h-4 text-emerald-600" /></div>
-              <div><div className="text-xl font-bold text-emerald-600">21,540</div><div className="text-xs text-slate-500">本月处方量</div></div>
+              <div><div className="text-xl font-bold text-emerald-600">{stats.totalPrescriptions}</div><div className="text-xs text-slate-500">累计处方量</div></div>
             </div>
           </CardContent>
         </Card>
@@ -107,7 +129,7 @@ export default function PisReportPage() {
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-amber-100 flex items-center justify-center"><DollarSign className="w-4 h-4 text-amber-600" /></div>
-              <div><div className="text-xl font-bold text-amber-600">113.8万</div><div className="text-xs text-slate-500">销售金额</div></div>
+              <div><div className="text-xl font-bold text-amber-600">¥{stats.totalAmount.toFixed(0)}</div><div className="text-xs text-slate-500">处方总金额</div></div>
             </div>
           </CardContent>
         </Card>
@@ -115,7 +137,7 @@ export default function PisReportPage() {
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-purple-100 flex items-center justify-center"><TrendingUp className="w-4 h-4 text-purple-600" /></div>
-              <div><div className="text-xl font-bold text-purple-600">+12.5%</div><div className="text-xs text-slate-500">同比增长</div></div>
+              <div><div className="text-xl font-bold text-purple-600">{reports.filter(r => r.status === 'done').length}</div><div className="text-xs text-slate-500">已生成报表</div></div>
             </div>
           </CardContent>
         </Card>

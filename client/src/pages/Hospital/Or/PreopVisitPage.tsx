@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import { Stethoscope, Plus, Search, Eye, Edit, Download, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -89,7 +90,7 @@ const emptyForm: FormData = {
 export default function PreopVisitPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [visits, setVisits] = useState<PreopVisit[]>(MOCK_VISITS);
+  const [visits, setVisits] = useLocalStorage<PreopVisit[]>('or_preop_visits', MOCK_VISITS);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);

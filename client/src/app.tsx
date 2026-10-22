@@ -204,6 +204,8 @@ import AppointmentSchedulePage from './pages/Hospital/Appointment/SchedulePage';
 import RecordsPage from './pages/Hospital/Appointment/RecordsPage';
 import DoctorsPage from './pages/Hospital/Appointment/DoctorsPage';
 import AppointmentStatsPage from './pages/Hospital/Appointment/AppointmentStatsPage';
+import AppointmentPatientsPage from './pages/Hospital/Appointment/PatientsPage';
+import AppointmentNoShowPage from './pages/Hospital/Appointment/NoShowPage';
 import KioskLayout from './pages/Hospital/Kiosk/KioskLayout';
 import KioskHomePage from './pages/Hospital/Kiosk/KioskHomePage';
 import KioskRegPage from './pages/Hospital/Kiosk/KioskRegPage';
@@ -465,6 +467,8 @@ const RoutesComponent = () => {
             <Route path="records" element={<RecordsPage />} />
             <Route path="doctors" element={<DoctorsPage />} />
             <Route path="stats" element={<AppointmentStatsPage />} />
+            <Route path="patients" element={<AppointmentPatientsPage />} />
+            <Route path="no-show" element={<AppointmentNoShowPage />} />
           </Route>
           <Route path="kiosk" element={<KioskLayout />}>
             <Route index element={<KioskHomePage />} />

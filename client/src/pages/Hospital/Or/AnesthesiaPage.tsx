@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import {
   Activity,
   Pill,
@@ -79,9 +80,9 @@ const VITAL_RECORDS: VitalRecord[] = [];
 const DRUG_RECORDS: DrugRecord[] = [];
 
 export default function AnesthesiaPage() {
-  const [patient, setPatient] = useState<PatientInfo | null>(PATIENT_INFO);
-  const [vitalRecords, setVitalRecords] = useState<VitalRecord[]>(VITAL_RECORDS);
-  const [drugRecords, setDrugRecords] = useState<DrugRecord[]>(DRUG_RECORDS);
+  const [patient, setPatient] = useLocalStorage<PatientInfo | null>('or_anesthesia_patient', PATIENT_INFO);
+  const [vitalRecords, setVitalRecords] = useLocalStorage<VitalRecord[]>('or_anesthesia_vitals', VITAL_RECORDS);
+  const [drugRecords, setDrugRecords] = useLocalStorage<DrugRecord[]>('or_anesthesia_drugs', DRUG_RECORDS);
   const [showAddVitalDialog, setShowAddVitalDialog] = useState(false);
   const [showAddDrugDialog, setShowAddDrugDialog] = useState(false);
   const [showSelectPatientDialog, setShowSelectPatientDialog] = useState(false);

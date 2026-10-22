@@ -127,7 +127,6 @@ export default function PisLayout() {
             <CurrentUserSwitcher
               roleLabel="药师"
               storageKey="pis_current_staff"
-              defaultName="乐可"
               source="doctor"
             />
           </div>

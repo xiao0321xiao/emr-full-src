@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { BookOpen, Search, Plus, Eye, Edit, Trash2, Download, Pill, AlertTriangle, CheckCircle, Package, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -62,13 +62,23 @@ function toDrugRow(drug: DrugSpecItem): DrugRow {
   };
 }
 
+const STORAGE_KEY = 'pis_drug_catalog_custom';
+
 export default function DrugCatalogPage() {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [drugs, setDrugs] = useState<DrugRow[]>(() =>
-    DRUG_SPEC_LIST.map((d: DrugSpecItem) => toDrugRow(d))
-  );
+  const [drugs, setDrugs] = useState<DrugRow[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw) as DrugRow[];
+    } catch { /* ignore */ }
+    return DRUG_SPEC_LIST.map((d: DrugSpecItem) => toDrugRow(d));
+  });
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(drugs));
+  }, [drugs]);
   const [deleteTarget, setDeleteTarget] = useState<DrugRow | null>(null);
 
   // View dialog

@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import {
   Package,
   Plus,
@@ -126,9 +127,9 @@ export default function ConsumablesPage() {
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  const [consumables, setConsumables] = useState<Consumable[]>(CONSUMABLES);
-  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>(PURCHASE_ORDERS);
-  const [outboundRecords, setOutboundRecords] = useState<OutboundRecord[]>([]);
+  const [consumables, setConsumables] = useLocalStorage<Consumable[]>('or_consumables', CONSUMABLES);
+  const [purchaseOrders, setPurchaseOrders] = useLocalStorage<PurchaseOrder[]>('or_purchase_orders', PURCHASE_ORDERS);
+  const [outboundRecords, setOutboundRecords] = useLocalStorage<OutboundRecord[]>('or_outbound_records', []);
 
   // 耗材名称候选列表（种子 + 已入库的耗材名称）
   const materialNameOptions = useMemo(() => {

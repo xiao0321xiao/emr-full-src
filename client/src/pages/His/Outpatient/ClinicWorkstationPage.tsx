@@ -85,12 +85,12 @@ import {
   SURGERY_LIBRARY,
   searchSurgeries as searchSurgeryLibrary,
 } from '@client/src/data/surgery-library';
-import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { scales } from '@client/src/data/scales';
 import {
   ANESTHESIA_OPTIONS,
   type AnesthesiaOption,
 } from '@client/src/data/anesthesia-options';
+import * as api from '@client/src/api';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 interface Patient {
@@ -650,22 +650,38 @@ export default function ClinicWorkstationPage() {
     return priceMap[key] ?? 50;
   };
 
-  // 心理治疗师选项（从医护人员列表筛选）
-  const therapistOptions = useMemo(() => {
-    return DEFAULT_DOCTORS
-      .filter((d) => {
-        const depts = d.departments || [d.department];
-        const title = d.title || '';
-        return depts.some((dept: string) =>
-          dept.includes('心理') || dept.includes('精神') || dept.includes('心身')
-        ) || title.includes('心理治疗') || title.includes('治疗师');
-      })
-      .map((d) => ({
-        id: d.id,
-        name: d.name,
-        title: d.title,
-        label: `${d.name}（${d.title}）`,
-      }));
+  // 心理治疗师选项（从后端用户列表筛选）
+  const [therapistOptions, setTherapistOptions] = useState<{ id: string; name: string; title: string; label: string }[]>([]);
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await api.his.listUsers({ role: 'doctor' });
+        const users = res.items || [];
+        const opts = users
+          .filter((u) => u.isActive)
+          .filter((u) => {
+            const dept = u.department || '';
+            const title = u.title || '';
+            return (
+              dept.includes('心理') ||
+              dept.includes('精神') ||
+              dept.includes('心身') ||
+              title.includes('心理治疗') ||
+              title.includes('治疗师')
+            );
+          })
+          .map((u) => ({
+            id: u.id,
+            name: u.realName,
+            title: u.title || '',
+            label: `${u.realName}（${u.title || '医师'}）`,
+          }));
+        setTherapistOptions(opts);
+      } catch {
+        setTherapistOptions([]);
+      }
+    };
+    load();
   }, []);
 
   // 其他治疗项目选项（从手术/治疗库筛选：中医科+精神科/心理科）

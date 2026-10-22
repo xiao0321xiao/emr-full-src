@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   ShieldAlert,
   Search,
@@ -61,11 +61,11 @@ interface PisSpecialPatient {
   prescriptionNo: string;
 }
 
-const mockPatients: PisSpecialPatient[] = [];
+const DRUGS_STORAGE_KEY = 'pis_special_drugs';
+const RECORDS_STORAGE_KEY = 'pis_special_records';
+const PATIENTS_STORAGE_KEY = 'pis_special_patients';
 
-const mockRecords: UsageRecord[] = [];
-
-const mockDrugs: SpecialDrug[] = [
+const MOCK_DRUGS: SpecialDrug[] = [
   { code: 'MA001', name: '吗啡注射液', spec: '10mg/1ml', category: '麻醉药品', stock: 50, unit: '支', status: '正常', todayUsed: 5 },
   { code: 'MA002', name: '芬太尼注射液', spec: '0.1mg/2ml', category: '麻醉药品', stock: 30, unit: '支', status: '正常', todayUsed: 8 },
   { code: 'MA003', name: '哌替啶注射液', spec: '100mg/2ml', category: '麻醉药品', stock: 20, unit: '支', status: '预警', todayUsed: 3 },
@@ -93,8 +93,33 @@ export default function SpecialPage() {
   const [category, setCategory] = useState('全部');
   const [keyword, setKeyword] = useState('');
   const [selectedDrug, setSelectedDrug] = useState<SpecialDrug | null>(null);
+  const [drugs, setDrugs] = useState<SpecialDrug[]>(() => {
+    try {
+      const raw = localStorage.getItem(DRUGS_STORAGE_KEY);
+      if (raw) return JSON.parse(raw) as SpecialDrug[];
+    } catch { /* ignore */ }
+    return MOCK_DRUGS;
+  });
+  const [records, setRecords] = useState<UsageRecord[]>(() => {
+    try {
+      const raw = localStorage.getItem(RECORDS_STORAGE_KEY);
+      if (raw) return JSON.parse(raw) as UsageRecord[];
+    } catch { /* ignore */ }
+    return [];
+  });
+  const [patients, setPatients] = useState<PisSpecialPatient[]>(() => {
+    try {
+      const raw = localStorage.getItem(PATIENTS_STORAGE_KEY);
+      if (raw) return JSON.parse(raw) as PisSpecialPatient[];
+    } catch { /* ignore */ }
+    return [];
+  });
 
-  const filtered = mockDrugs.filter((drug) => {
+  useEffect(() => { localStorage.setItem(DRUGS_STORAGE_KEY, JSON.stringify(drugs)); }, [drugs]);
+  useEffect(() => { localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(records)); }, [records]);
+  useEffect(() => { localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(patients)); }, [patients]);
+
+  const filtered = drugs.filter((drug) => {
     if (category !== '全部' && drug.category !== category) return false;
     if (keyword && !drug.name.includes(keyword) && !drug.code.includes(keyword)) return false;
     return true;
@@ -228,7 +253,7 @@ export default function SpecialPage() {
             <button className="text-xs text-blue-600 hover:underline">全部</button>
           </div>
           <div className="divide-y divide-slate-50 max-h-[450px] overflow-y-auto">
-            {mockRecords.map((record) => (
+            {records.map((record) => (
               <div key={record.id} className="p-3 hover:bg-slate-50">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-sm font-medium text-slate-700">{record.drugName}</span>

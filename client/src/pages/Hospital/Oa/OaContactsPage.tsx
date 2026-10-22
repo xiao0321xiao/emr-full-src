@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Phone,
   Mail,
@@ -7,6 +7,7 @@ import {
   Users,
   UserCircle,
   ChevronRight,
+  X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -26,31 +27,21 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
-import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@client/src/components/ui/dialog';
+import { listUsers } from '@client/src/api/his';
+import type { HisUser, HisUserRole } from '@shared/api.interface';
 
-const DEPARTMENTS = [
-  { name: '内科', count: 28, phone: '010-12345678-1001', location: '门诊楼3层', head: '张主任' },
-  { name: '外科', count: 25, phone: '010-12345678-1002', location: '门诊楼4层', head: '李主任' },
-  { name: '儿科', count: 18, phone: '010-12345678-1003', location: '门诊楼2层', head: '王主任' },
-  { name: '妇产科', count: 22, phone: '010-12345678-1004', location: '住院楼5层', head: '赵主任' },
-  { name: '骨科', count: 16, phone: '010-12345678-1005', location: '门诊楼5层', head: '孙主任' },
-  { name: 'ICU', count: 20, phone: '010-12345678-1006', location: '住院楼3层', head: '周主任' },
-  { name: '急诊科', count: 24, phone: '010-12345678-1007', location: '急诊楼1层', head: '吴主任' },
-  { name: '眼科', count: 12, phone: '010-12345678-1008', location: '门诊楼6层', head: '郑主任' },
-  { name: '耳鼻喉科', count: 10, phone: '010-12345678-1009', location: '门诊楼6层', head: '冯主任' },
-  { name: '皮肤科', count: 8, phone: '010-12345678-1010', location: '门诊楼2层', head: '陈主任' },
-];
-
-const EMPLOYEES = [
-  { name: '张医生', dept: '内科', title: '主任医师', phone: '13800138001', ext: '1001', email: 'zhang.yisheng@hospital.com' },
-  { name: '李医生', dept: '外科', title: '副主任医师', phone: '13800138002', ext: '1002', email: 'li.yisheng@hospital.com' },
-  { name: '王医生', dept: '儿科', title: '主治医师', phone: '13800138003', ext: '1003', email: 'wang.yisheng@hospital.com' },
-  { name: '赵护士', dept: '妇产科', title: '主管护师', phone: '13800138004', ext: '1004', email: 'zhao.hushi@hospital.com' },
-  { name: '孙医生', dept: '骨科', title: '副主任医师', phone: '13800138005', ext: '1005', email: 'sun.yisheng@hospital.com' },
-  { name: '周护士', dept: 'ICU', title: '护士长', phone: '13800138006', ext: '1006', email: 'zhou.hushi@hospital.com' },
-  { name: '吴医生', dept: '急诊科', title: '主治医师', phone: '13800138007', ext: '1007', email: 'wu.yisheng@hospital.com' },
-  { name: '郑医生', dept: '眼科', title: '主任医师', phone: '13800138008', ext: '1008', email: 'zheng.yisheng@hospital.com' },
-];
+const ROLE_LABELS: Record<HisUserRole, string> = {
+  admin: '管理员',
+  doctor: '医生',
+  nurse: '护士',
+  pharmacist: '药师',
+};
 
 const PHONE_BOOK = [
   { name: '总机', number: '010-12345678', category: '总机' },
@@ -67,23 +58,72 @@ const PHONE_BOOK = [
   { name: '后勤部', number: '010-12345689', category: '行政' },
 ];
 
+interface DeptGroup {
+  name: string;
+  count: number;
+  members: HisUser[];
+}
+
 export default function OaContactsPage() {
   const [searchKeyword, setSearchKeyword] = useState('');
   const [activeTab, setActiveTab] = useState('department');
+  const [users, setUsers] = useState<HisUser[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedDept, setSelectedDept] = useState<DeptGroup | null>(null);
+  const [selectedUser, setSelectedUser] = useState<HisUser | null>(null);
+  const [showUserDetail, setShowUserDetail] = useState(false);
 
-  const filteredDepts = DEPARTMENTS.filter(
-    (d) => !searchKeyword || d.name.includes(searchKeyword) || d.head.includes(searchKeyword)
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const res = await listUsers();
+        setUsers(res.items);
+      } catch {
+        // 失败则保持空
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchUsers();
+  }, []);
+
+  // 按科室分组
+  const deptGroups: DeptGroup[] = (() => {
+    const map = new Map<string, HisUser[]>();
+    for (const u of users) {
+      const dept = u.department || '未分配';
+      if (!map.has(dept)) map.set(dept, []);
+      map.get(dept)!.push(u);
+    }
+    return Array.from(map.entries())
+      .map(([name, members]) => ({ name, count: members.length, members }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  })();
+
+  const filteredDepts = deptGroups.filter(
+    (d) => !searchKeyword || d.name.includes(searchKeyword),
   );
 
-  const filteredEmployees = EMPLOYEES.filter(
-    (e) => !searchKeyword || e.name.includes(searchKeyword) || e.dept.includes(searchKeyword)
+  const filteredEmployees = users.filter(
+    (e) =>
+      !searchKeyword ||
+      e.realName.includes(searchKeyword) ||
+      (e.department && e.department.includes(searchKeyword)),
   );
 
   const filteredPhoneBook = PHONE_BOOK.filter(
-    (p) => !searchKeyword || p.name.includes(searchKeyword) || p.number.includes(searchKeyword)
+    (p) => !searchKeyword || p.name.includes(searchKeyword) || p.number.includes(searchKeyword),
   );
 
-  const totalEmployees = DEPARTMENTS.reduce((s, d) => s + d.count, 0);
+  const handleViewUser = (user: HisUser) => {
+    setSelectedUser(user);
+    setShowUserDetail(true);
+  };
+
+  const getPrimaryRole = (roles: HisUserRole[]): string => {
+    if (roles.length === 0) return '员工';
+    return ROLE_LABELS[roles[0]] || roles[0];
+  };
 
   return (
     <div className="space-y-4">
@@ -93,7 +133,7 @@ export default function OaContactsPage() {
         </div>
         <div>
           <h1 className="text-xl font-bold text-slate-800">通讯录</h1>
-          <p className="text-sm text-slate-500">科室电话 · 员工联系方式 · 常用号码</p>
+          <p className="text-sm text-slate-500">科室分组 · 员工联系方式 · 常用号码</p>
         </div>
       </div>
 
@@ -105,8 +145,8 @@ export default function OaContactsPage() {
               <Building2 className="w-4 h-4 text-blue-500" />
               科室数量
             </div>
-            <div className="text-2xl font-bold text-blue-600 mt-1">{DEPARTMENTS.length}</div>
-            <div className="text-xs text-slate-400 mt-1">临床科室</div>
+            <div className="text-2xl font-bold text-blue-600 mt-1">{deptGroups.length}</div>
+            <div className="text-xs text-slate-400 mt-1">临床与行政科室</div>
           </CardContent>
         </Card>
         <Card className="overflow-hidden">
@@ -115,8 +155,8 @@ export default function OaContactsPage() {
               <Users className="w-4 h-4 text-emerald-500" />
               员工总数
             </div>
-            <div className="text-2xl font-bold text-emerald-600 mt-1">{totalEmployees}</div>
-            <div className="text-xs text-slate-400 mt-1">医务人员</div>
+            <div className="text-2xl font-bold text-emerald-600 mt-1">{users.length}</div>
+            <div className="text-xs text-slate-400 mt-1">全体人员</div>
           </CardContent>
         </Card>
         <Card className="overflow-hidden">
@@ -169,72 +209,108 @@ export default function OaContactsPage() {
           </CardHeader>
 
           <TabsContent value="department" className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-50">
-                    <TableHead>科室名称</TableHead>
-                    <TableHead className="text-center">人数</TableHead>
-                    <TableHead>科室主任</TableHead>
-                    <TableHead>联系电话</TableHead>
-                    <TableHead>位置</TableHead>
-                    <TableHead className="text-right">操作</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredDepts.map((dept) => (
-                    <TableRow key={dept.name} className="hover:bg-slate-50">
-                      <TableCell className="font-medium text-slate-800">{dept.name}</TableCell>
-                      <TableCell className="text-center">
-                        <Badge variant="secondary" className="text-xs">{dept.count} 人</Badge>
-                      </TableCell>
-                      <TableCell className="text-sm text-slate-600">{dept.head}</TableCell>
-                      <TableCell className="font-mono text-sm text-blue-600">{dept.phone}</TableCell>
-                      <TableCell className="text-sm text-slate-500">{dept.location}</TableCell>
-                      <TableCell className="text-right">
-                        <button className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-0.5 ml-auto">
-                          查看成员 <ChevronRight className="w-3 h-3" />
-                        </button>
-                      </TableCell>
+            {loading ? (
+              <div className="py-16 text-center text-sm text-slate-400">
+                <Users className="w-8 h-8 mx-auto mb-2 text-slate-300 animate-pulse" />
+                加载中...
+              </div>
+            ) : filteredDepts.length === 0 ? (
+              <div className="py-16 text-center text-sm text-slate-400">
+                <Building2 className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+                暂无科室数据
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50">
+                      <TableHead>科室名称</TableHead>
+                      <TableHead className="text-center">人数</TableHead>
+                      <TableHead>科室主任</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredDepts.map((dept) => (
+                      <TableRow
+                        key={dept.name}
+                        className="hover:bg-slate-50 cursor-pointer"
+                        onClick={() => setSelectedDept(dept)}
+                      >
+                        <TableCell className="font-medium text-slate-800">{dept.name}</TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="secondary" className="text-xs">{dept.count} 人</Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-slate-600">
+                          {dept.members.find((m) => m.title?.includes('主任') || m.title?.includes('护士长'))?.realName || '-'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <button className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-0.5 ml-auto">
+                            查看成员 <ChevronRight className="w-3 h-3" />
+                          </button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="employee" className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-slate-50">
-                    <TableHead>姓名</TableHead>
-                    <TableHead>科室</TableHead>
-                    <TableHead>职称</TableHead>
-                    <TableHead>手机号</TableHead>
-                    <TableHead>分机号</TableHead>
-                    <TableHead>邮箱</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredEmployees.map((emp) => (
-                    <TableRow key={emp.phone} className="hover:bg-slate-50">
-                      <TableCell className="font-medium text-slate-800">{emp.name}</TableCell>
-                      <TableCell className="text-sm text-slate-600">{emp.dept}</TableCell>
-                      <TableCell className="text-sm text-slate-600">{emp.title}</TableCell>
-                      <TableCell className="font-mono text-sm text-blue-600">{emp.phone}</TableCell>
-                      <TableCell className="font-mono text-sm text-slate-600">{emp.ext}</TableCell>
-                      <TableCell>
-                        <UniversalLink to={`mailto:${emp.email}`} className="text-sm text-blue-600 hover:text-blue-700">
-                          <Mail className="w-3 h-3 inline mr-1" />
-                          {emp.email}
-                        </UniversalLink>
-                      </TableCell>
+            {loading ? (
+              <div className="py-16 text-center text-sm text-slate-400">
+                <Users className="w-8 h-8 mx-auto mb-2 text-slate-300 animate-pulse" />
+                加载中...
+              </div>
+            ) : filteredEmployees.length === 0 ? (
+              <div className="py-16 text-center text-sm text-slate-400">
+                <Users className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+                暂无员工数据
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50">
+                      <TableHead>姓名</TableHead>
+                      <TableHead>科室</TableHead>
+                      <TableHead>职称</TableHead>
+                      <TableHead>角色</TableHead>
+                      <TableHead>手机号</TableHead>
+                      <TableHead>邮箱</TableHead>
+                      <TableHead className="text-right">操作</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredEmployees.map((emp) => (
+                      <TableRow key={emp.id} className="hover:bg-slate-50">
+                        <TableCell className="font-medium text-slate-800">{emp.realName}</TableCell>
+                        <TableCell className="text-sm text-slate-600">{emp.department || '-'}</TableCell>
+                        <TableCell className="text-sm text-slate-600">{emp.title || '-'}</TableCell>
+                        <TableCell>
+                          {emp.roles.map((r) => (
+                            <Badge key={r} variant="outline" className="text-xs mr-1">
+                              {ROLE_LABELS[r] || r}
+                            </Badge>
+                          ))}
+                        </TableCell>
+                        <TableCell className="font-mono text-sm text-blue-600">{emp.phone || '-'}</TableCell>
+                        <TableCell className="text-sm text-slate-600">{emp.email || '-'}</TableCell>
+                        <TableCell className="text-right">
+                          <button
+                            className="text-sm text-blue-600 hover:text-blue-700"
+                            onClick={() => handleViewUser(emp)}
+                          >
+                            详情
+                          </button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="phonebook" className="p-0">
@@ -260,6 +336,107 @@ export default function OaContactsPage() {
           </TabsContent>
         </Tabs>
       </Card>
+
+      {/* 科室成员弹窗 */}
+      <Dialog open={!!selectedDept} onOpenChange={(open) => !open && setSelectedDept(null)}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>{selectedDept?.name} - 成员列表</span>
+              <button onClick={() => setSelectedDept(null)} className="text-slate-400 hover:text-slate-600">
+                <X size={18} />
+              </button>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto">
+            {selectedDept?.members.length === 0 ? (
+              <div className="py-12 text-center text-sm text-slate-400">暂无成员</div>
+            ) : (
+              <div className="space-y-2">
+                {selectedDept?.members.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-center gap-3 p-3 hover:bg-slate-50 rounded-lg cursor-pointer"
+                    onClick={() => {
+                      setSelectedUser(m);
+                      setShowUserDetail(true);
+                      setSelectedDept(null);
+                    }}
+                  >
+                    <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                      <UserCircle className="w-6 h-6 text-blue-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium text-slate-800">{m.realName}</div>
+                      <div className="text-xs text-slate-500">
+                        {m.title || getPrimaryRole(m.roles)}
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 成员详情弹窗 */}
+      <Dialog open={showUserDetail} onOpenChange={setShowUserDetail}>
+        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>人员详情</span>
+              <button onClick={() => setShowUserDetail(false)} className="text-slate-400 hover:text-slate-600">
+                <X size={18} />
+              </button>
+            </DialogTitle>
+          </DialogHeader>
+          {selectedUser && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center">
+                  <UserCircle className="w-10 h-10 text-blue-600" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-slate-800">{selectedUser.realName}</h3>
+                  <p className="text-sm text-slate-500">{selectedUser.title || '员工'}</p>
+                  <div className="flex gap-1 mt-1">
+                    {selectedUser.roles.map((r) => (
+                      <Badge key={r} variant="outline" className="text-xs">
+                        {ROLE_LABELS[r] || r}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3 text-sm border-t border-slate-200 pt-4">
+                <div className="flex items-center gap-3">
+                  <Building2 className="w-4 h-4 text-slate-400" />
+                  <span className="text-slate-500 w-16">所属科室</span>
+                  <span className="text-slate-700">{selectedUser.department || '未分配'}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Phone className="w-4 h-4 text-slate-400" />
+                  <span className="text-slate-500 w-16">联系电话</span>
+                  <span className="text-slate-700">{selectedUser.phone || '-'}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Mail className="w-4 h-4 text-slate-400" />
+                  <span className="text-slate-500 w-16">邮箱</span>
+                  <span className="text-slate-700">{selectedUser.email || '-'}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <UserCircle className="w-4 h-4 text-slate-400" />
+                  <span className="text-slate-500 w-16">用户名</span>
+                  <span className="text-slate-700">{selectedUser.username}</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

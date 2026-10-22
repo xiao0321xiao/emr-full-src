@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText,
@@ -14,8 +15,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { toast } from 'sonner';
+import { loadOaData, type OaDocument, type OaApproval, type OaNotice } from './utils/storage';
 
-// OA 快捷入口配置
 const quickEntries = [
   { icon: FileText, label: '公文流转', color: 'bg-blue-500', path: '/hospital/oa/document' },
   { icon: CheckSquare, label: '审批中心', color: 'bg-emerald-500', path: '/hospital/oa/approval' },
@@ -33,18 +34,54 @@ export default function OaDashboardPage() {
   const dateStr = `${today.getFullYear()}年${today.getMonth() + 1}月${today.getDate()}日`;
   const weekDay = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][today.getDay()];
 
-  // 初始统计全部为 0
+  const [docCount, setDocCount] = useState(0);
+  const [pendingCount, setPendingCount] = useState(0);
+  const [noticeCount, setNoticeCount] = useState(0);
+  const [recentNotices, setRecentNotices] = useState<OaNotice[]>([]);
+  const [myPending, setMyPending] = useState<OaApproval[]>([]);
+
+  // 获取当前登录用户（从 localStorage）
+  const getCurrentUserId = (): string => {
+    try {
+      const raw = localStorage.getItem('oa_current_user');
+      if (raw) {
+        const u = JSON.parse(raw) as { id: string; name: string };
+        return u.id;
+      }
+    } catch {
+      // ignore
+    }
+    return '';
+  };
+
+  useEffect(() => {
+    const docs = loadOaData<OaDocument[]>('documents', []);
+    const approvals = loadOaData<OaApproval[]>('approvals', []);
+    const notices = loadOaData<OaNotice[]>('notices', []);
+
+    setDocCount(docs.length);
+    setNoticeCount(notices.length);
+
+    const currentUserId = getCurrentUserId();
+    const pending = approvals.filter(
+      (a) => a.status === 'pending' && a.approverId === currentUserId,
+    );
+    setPendingCount(pending.length);
+    setMyPending(pending.slice(0, 5));
+
+    // 最新公告：置顶优先，按时间倒序，最多5条
+    const sorted = [...notices].sort((a, b) => {
+      if (a.top !== b.top) return a.top ? -1 : 1;
+      return b.publishTime.localeCompare(a.publishTime);
+    });
+    setRecentNotices(sorted.slice(0, 5));
+  }, []);
+
   const stats = [
-    { label: '公文数', count: 0, icon: FileText, color: 'bg-blue-500' },
-    { label: '待审批', count: 0, icon: CheckSquare, color: 'bg-amber-500' },
-    { label: '公告数', count: 0, icon: Bell, color: 'bg-red-500' },
+    { label: '公文数', count: docCount, icon: FileText, color: 'bg-blue-500' },
+    { label: '待审批', count: pendingCount, icon: CheckSquare, color: 'bg-amber-500' },
+    { label: '公告数', count: noticeCount, icon: Bell, color: 'bg-red-500' },
   ];
-
-  // 待办事项：初始空数组
-  const todoItems: { id: number; title: string; type: string; initiator: string; time: string; urgent: boolean }[] = [];
-
-  // 公告通知：初始空数组
-  const notices: { id: number; title: string; dept: string; time: string; top: boolean }[] = [];
 
   const handleQuickEntryClick = (path: string, label: string) => {
     if (path) {
@@ -52,6 +89,24 @@ export default function OaDashboardPage() {
     } else {
       toast.info(`${label}功能开发中`);
     }
+  };
+
+  const getTypeBadge = (type: string) => {
+    const colors: Record<string, string> = {
+      审批: 'bg-blue-50 text-blue-700 border-blue-200',
+      采购: 'bg-purple-50 text-purple-700 border-purple-200',
+      请假: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      报销: 'bg-amber-50 text-amber-700 border-amber-200',
+      用印: 'bg-pink-50 text-pink-700 border-pink-200',
+    };
+    return (
+      <Badge
+        variant="outline"
+        className={`text-[10px] border ${colors[type] || 'bg-slate-50 text-slate-700 border-slate-200'}`}
+      >
+        {type}
+      </Badge>
+    );
   };
 
   return (
@@ -68,7 +123,7 @@ export default function OaDashboardPage() {
               <p className="text-3xl font-bold">
                 {String(today.getHours()).padStart(2, '0')}:{String(today.getMinutes()).padStart(2, '0')}
               </p>
-              <p className="text-blue-100 text-sm">晴 22°C</p>
+              <p className="text-blue-100 text-sm">工作日</p>
             </div>
           </div>
         </CardContent>
@@ -137,31 +192,29 @@ export default function OaDashboardPage() {
               </button>
             </CardHeader>
             <CardContent className="p-0">
-              {todoItems.length === 0 ? (
+              {myPending.length === 0 ? (
                 <div className="py-12 text-center text-sm text-slate-400">
                   <CheckSquare className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                   暂无待办事项
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">
-                  {todoItems.map((item) => (
+                  {myPending.map((item) => (
                     <div
                       key={item.id}
                       className="px-4 py-3 hover:bg-slate-50 cursor-pointer flex items-center"
-                      onClick={() => toast.info(`查看：${item.title}`)}
+                      onClick={() => navigate('/hospital/oa/approval')}
                     >
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="text-[10px] text-blue-600 border-blue-300">
-                            {item.type}
-                          </Badge>
+                          {getTypeBadge(item.type)}
                           {item.urgent && (
                             <Badge variant="destructive" className="text-[10px]">紧急</Badge>
                           )}
                           <span className="text-sm text-slate-700">{item.title}</span>
                         </div>
                         <div className="text-xs text-slate-400 mt-1">
-                          发起人：{item.initiator} · {item.time}
+                          发起人：{item.applicantName} · {item.applyTime}
                         </div>
                       </div>
                       <ChevronRight className="w-4 h-4 text-slate-400" />
@@ -185,15 +238,19 @@ export default function OaDashboardPage() {
             </button>
           </CardHeader>
           <CardContent className="p-0">
-            {notices.length === 0 ? (
+            {recentNotices.length === 0 ? (
               <div className="py-12 text-center text-sm text-slate-400">
                 <Bell className="w-8 h-8 mx-auto mb-2 text-slate-300" />
                 暂无公告通知
               </div>
             ) : (
               <div className="divide-y divide-slate-100">
-                {notices.map((notice) => (
-                  <div key={notice.id} className="px-3 py-2.5 hover:bg-slate-50 cursor-pointer">
+                {recentNotices.map((notice) => (
+                  <div
+                    key={notice.id}
+                    className="px-3 py-2.5 hover:bg-slate-50 cursor-pointer"
+                    onClick={() => navigate('/hospital/oa/notice')}
+                  >
                     <div className="flex items-start gap-2">
                       {notice.top && <Pin size={12} className="text-red-500 mt-0.5 flex-shrink-0" />}
                       <div className="flex-1 min-w-0">
@@ -202,7 +259,7 @@ export default function OaDashboardPage() {
                         </p>
                         <div className="flex items-center justify-between mt-1 text-xs text-slate-400">
                           <span>{notice.dept}</span>
-                          <span>{notice.time}</span>
+                          <span>{notice.publishTime.slice(0, 10)}</span>
                         </div>
                       </div>
                     </div>

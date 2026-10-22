@@ -20,7 +20,6 @@ import {
 } from '@client/src/components/ui/select';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
 import {
   Dialog,
   DialogContent,
@@ -452,38 +451,30 @@ export default function PatientManagementPage() {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  // 医生下拉选项（优先localStorage，其次doctors.ts内置数据）
-  const doctorOptions: { name: string; value: string }[] = useMemo(() => {
-    const options: { name: string; value: string }[] = [];
-    const seen = new Set<string>();
+  // 医生下拉选项（从后端接口加载真实医生）
+  const [doctorOptions, setDoctorOptions] = useState<{ name: string; value: string }[]>([]);
+  const [doctorsLoading, setDoctorsLoading] = useState(true);
 
-    // 从 localStorage 的医生列表读取（如果有）
-    try {
-      const raw = localStorage.getItem('his_doctor_list');
-      if (raw) {
-        const list: Doctor[] = JSON.parse(raw);
-        for (const d of list) {
-          const name = d.name.trim();
-          if (name && !seen.has(name)) {
-            seen.add(name);
-            options.push({ name: `${d.title ? d.title + ' ' : ''}${name}（${d.department}）`, value: name });
-          }
-        }
+  useEffect(() => {
+    const loadDoctors = async () => {
+      try {
+        setDoctorsLoading(true);
+        const res = await api.his.listUsers({ role: 'doctor' });
+        const users = res.items || [];
+        const options = users
+          .filter((u) => u.isActive)
+          .map((u) => ({
+            name: `${u.title ? u.title + ' ' : ''}${u.realName}（${u.department || '未分配'}）`,
+            value: u.realName,
+          }));
+        setDoctorOptions(options);
+      } catch {
+        setDoctorOptions([]);
+      } finally {
+        setDoctorsLoading(false);
       }
-    } catch {
-      // ignore
-    }
-
-    // 内置 mock 医生列表
-    for (const d of DEFAULT_DOCTORS) {
-      const name = d.name.trim();
-      if (name && !seen.has(name)) {
-        seen.add(name);
-        options.push({ name: `${d.title ? d.title + ' ' : ''}${name}（${d.department}）`, value: name });
-      }
-    }
-
-    return options;
+    };
+    loadDoctors();
   }, []);
 
   return (

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   BarChart3,
   TrendingUp,
@@ -27,49 +27,103 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
-
-const DEPT_APPOINTMENTS = [
-  { dept: '内科', total: 1280, completed: 1150, cancelled: 80, noShow: 50, rate: 89.8, avgDuration: 15 },
-  { dept: '外科', total: 980, completed: 900, cancelled: 50, noShow: 30, rate: 91.8, avgDuration: 20 },
-  { dept: '儿科', total: 1560, completed: 1420, cancelled: 90, noShow: 50, rate: 91.0, avgDuration: 12 },
-  { dept: '妇产科', total: 820, completed: 760, cancelled: 40, noShow: 20, rate: 92.7, avgDuration: 25 },
-  { dept: '骨科', total: 680, completed: 620, cancelled: 40, noShow: 20, rate: 91.2, avgDuration: 18 },
-  { dept: '眼科', total: 540, completed: 500, cancelled: 25, noShow: 15, rate: 92.6, avgDuration: 15 },
-  { dept: '皮肤科', total: 720, completed: 680, cancelled: 25, noShow: 15, rate: 94.4, avgDuration: 10 },
-  { dept: '耳鼻喉科', total: 480, completed: 440, cancelled: 25, noShow: 15, rate: 91.7, avgDuration: 15 },
-];
-
-const DOCTOR_RANKING = [
-  { name: '张医生', dept: '内科', title: '主任医师', appointments: 280, avgRating: 4.9, satisfaction: 98 },
-  { name: '李医生', dept: '外科', title: '副主任医师', appointments: 245, avgRating: 4.8, satisfaction: 96 },
-  { name: '王医生', dept: '儿科', title: '主治医师', appointments: 320, avgRating: 4.9, satisfaction: 97 },
-  { name: '赵医生', dept: '妇产科', title: '主任医师', appointments: 180, avgRating: 4.7, satisfaction: 95 },
-  { name: '孙医生', dept: '骨科', title: '副主任医师', appointments: 195, avgRating: 4.8, satisfaction: 96 },
-  { name: '周医生', dept: '眼科', title: '主治医师', appointments: 160, avgRating: 4.6, satisfaction: 94 },
-  { name: '吴医生', dept: '皮肤科', title: '副主任医师', appointments: 210, avgRating: 4.9, satisfaction: 98 },
-  { name: '郑医生', dept: '耳鼻喉科', title: '主任医师', appointments: 150, avgRating: 4.7, satisfaction: 95 },
-];
-
-const WEEKLY_TREND = [
-  { day: '周一', count: 420 },
-  { day: '周二', count: 380 },
-  { day: '周三', count: 450 },
-  { day: '周四', count: 390 },
-  { day: '周五', count: 520 },
-  { day: '周六', count: 280 },
-  { day: '周日', count: 150 },
-];
+import { useSchedules, useAppointments } from './storage';
 
 export default function AppointmentStatsPage() {
-  const [period, setPeriod] = useState('本月');
+  const { schedules } = useSchedules();
+  const { appointments } = useAppointments();
   const [viewMode, setViewMode] = useState('科室统计');
 
-  const totalAppointments = DEPT_APPOINTMENTS.reduce((s, d) => s + d.total, 0);
-  const totalCompleted = DEPT_APPOINTMENTS.reduce((s, d) => s + d.completed, 0);
-  const totalCancelled = DEPT_APPOINTMENTS.reduce((s, d) => s + d.cancelled, 0);
-  const completionRate = ((totalCompleted / totalAppointments) * 100).toFixed(1);
-  const maxDeptTotal = Math.max(...DEPT_APPOINTMENTS.map((d) => d.total));
-  const maxWeekly = Math.max(...WEEKLY_TREND.map((d) => d.count));
+  // 科室统计
+  const deptStats = useMemo(() => {
+    const map = new Map<string, { total: number; completed: number; cancelled: number; noShow: number }>();
+    for (const s of schedules) {
+      if (!map.has(s.dept)) {
+        map.set(s.dept, { total: 0, completed: 0, cancelled: 0, noShow: 0 });
+      }
+      map.get(s.dept)!.total += s.total;
+    }
+    for (const a of appointments) {
+      if (!map.has(a.dept)) {
+        map.set(a.dept, { total: 0, completed: 0, cancelled: 0, noShow: 0 });
+      }
+      const d = map.get(a.dept)!;
+      if (a.status === '已就诊') d.completed += 1;
+      else if (a.status === '已取消') d.cancelled += 1;
+      else if (a.status === '爽约') d.noShow += 1;
+    }
+    const arr = Array.from(map.entries()).map(([dept, data]) => ({
+      dept,
+      total: data.total,
+      completed: data.completed,
+      cancelled: data.cancelled,
+      noShow: data.noShow,
+      rate: data.completed > 0 && data.total > 0
+        ? ((data.completed / Math.max(data.total, 1)) * 100).toFixed(1)
+        : '0.0',
+    }));
+    return arr.sort((a, b) => b.total - a.total);
+  }, [schedules, appointments]);
+
+  // 医生预约量排行
+  const doctorRanking = useMemo(() => {
+    const map = new Map<string, { name: string; dept: string; title: string; appointments: number }>();
+    for (const a of appointments) {
+      if (a.status === '已取消') continue;
+      const key = a.doctorName;
+      if (!map.has(key)) {
+        map.set(key, { name: key, dept: a.dept, title: a.doctorTitle || '', appointments: 0 });
+      }
+      map.get(key)!.appointments += 1;
+    }
+    return Array.from(map.values()).sort((a, b) => b.appointments - a.appointments);
+  }, [appointments]);
+
+  // 周预约量分布（按最近7天）
+  const weeklyTrend = useMemo(() => {
+    const days: { day: string; count: number; date: string }[] = [];
+    const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const dateStr = d.toISOString().slice(0, 10);
+      const count = appointments.filter(
+        (a) => a.date === dateStr && a.status !== '已取消'
+      ).length;
+      days.push({
+        day: weekdays[d.getDay()],
+        count,
+        date: dateStr,
+      });
+    }
+    return days;
+  }, [appointments]);
+
+  const totalAppointments = appointments.filter((a) => a.status !== '已取消').length;
+  const totalCompleted = appointments.filter((a) => a.status === '已就诊').length;
+  const totalCancelled = appointments.filter((a) => a.status === '已取消').length;
+  const totalNoShow = appointments.filter((a) => a.status === '爽约').length;
+  const completionRate = totalAppointments > 0
+    ? ((totalCompleted / totalAppointments) * 100).toFixed(1)
+    : '0.0';
+  const maxDeptTotal = Math.max(...deptStats.map((d) => d.total), 1);
+  const maxWeekly = Math.max(...weeklyTrend.map((d) => d.count), 1);
+
+  const handleExport = () => {
+    const headers = ['科室', '总号源', '已就诊', '已取消', '爽约', '完成率(%)'];
+    const rows = deptStats.map((d) => [d.dept, d.total, d.completed, d.cancelled, d.noShow, d.rate]);
+    const csv = [headers, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `预约统计_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="space-y-4">
@@ -82,17 +136,7 @@ export default function AppointmentStatsPage() {
           <p className="text-sm text-slate-500">预约量统计 · 科室排名 · 医生工作量</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Select value={period} onValueChange={setPeriod}>
-            <SelectTrigger className="h-9 w-32 text-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="本月">本月</SelectItem>
-              <SelectItem value="本季度">本季度</SelectItem>
-              <SelectItem value="本年">本年</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="w-4 h-4 mr-1" />
             导出报表
           </Button>
@@ -107,9 +151,9 @@ export default function AppointmentStatsPage() {
               <Calendar className="w-4 h-4 text-cyan-500" />
               预约总量
             </div>
-            <div className="text-2xl font-bold text-cyan-600 mt-1">{totalAppointments.toLocaleString()}</div>
-            <div className="text-xs text-emerald-500 mt-1 flex items-center gap-1">
-              <TrendingUp className="w-3 h-3" /> 同比 +12.5%
+            <div className="text-2xl font-bold text-cyan-600 mt-1">{totalAppointments}</div>
+            <div className="text-xs text-slate-400 mt-1">
+              总号源 {schedules.reduce((s, x) => s + x.total, 0)}
             </div>
           </CardContent>
         </Card>
@@ -119,7 +163,7 @@ export default function AppointmentStatsPage() {
               <Stethoscope className="w-4 h-4 text-emerald-500" />
               已完成就诊
             </div>
-            <div className="text-2xl font-bold text-emerald-600 mt-1">{totalCompleted.toLocaleString()}</div>
+            <div className="text-2xl font-bold text-emerald-600 mt-1">{totalCompleted}</div>
             <div className="text-xs text-slate-400 mt-1">完成率 {completionRate}%</div>
           </CardContent>
         </Card>
@@ -131,19 +175,19 @@ export default function AppointmentStatsPage() {
             </div>
             <div className="text-2xl font-bold text-amber-600 mt-1">{totalCancelled}</div>
             <div className="text-xs text-slate-400 mt-1">
-              取消率 {((totalCancelled / totalAppointments) * 100).toFixed(1)}%
+              取消率 {totalAppointments > 0 ? ((totalCancelled / (totalAppointments + totalCancelled)) * 100).toFixed(1) : '0.0'}%
             </div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-l-4 border-l-purple-500">
+        <Card className="overflow-hidden border-l-4 border-l-red-500">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
-              <Clock className="w-4 h-4 text-purple-500" />
-              平均候诊时长
+              <Clock className="w-4 h-4 text-red-500" />
+              爽约次数
             </div>
-            <div className="text-2xl font-bold text-purple-600 mt-1">18 分钟</div>
-            <div className="text-xs text-emerald-500 mt-1 flex items-center gap-1">
-              <TrendingUp className="w-3 h-3 rotate-180" /> 缩短 3 分钟
+            <div className="text-2xl font-bold text-red-600 mt-1">{totalNoShow}</div>
+            <div className="text-xs text-slate-400 mt-1">
+              爽约率 {totalAppointments > 0 ? ((totalNoShow / totalAppointments) * 100).toFixed(1) : '0.0'}%
             </div>
           </CardContent>
         </Card>
@@ -154,19 +198,20 @@ export default function AppointmentStatsPage() {
         <CardHeader className="py-3 px-4 border-b border-slate-200">
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <PieChart className="w-4 h-4 text-cyan-600" />
-            周内预约量分布
+            近7日预约量分布
           </CardTitle>
         </CardHeader>
         <CardContent className="p-4">
           <div className="flex items-end justify-between gap-2 h-40">
-            {WEEKLY_TREND.map((day) => (
-              <div key={day.day} className="flex-1 flex flex-col items-center gap-2">
+            {weeklyTrend.map((day) => (
+              <div key={day.date} className="flex-1 flex flex-col items-center gap-2">
                 <div className="text-xs text-slate-500">{day.count}</div>
                 <div
-                  className="w-full bg-cyan-500 rounded-t transition-all duration-500"
+                  className="w-full bg-cyan-500 rounded-t transition-all duration-500 min-h-[2px]"
                   style={{ height: `${(day.count / maxWeekly) * 100}%` }}
                 />
                 <div className="text-xs text-slate-600 font-medium">{day.day}</div>
+                <div className="text-[10px] text-slate-400">{day.date.slice(5)}</div>
               </div>
             ))}
           </div>
@@ -196,31 +241,35 @@ export default function AppointmentStatsPage() {
           <CardHeader className="py-3 px-4 border-b border-slate-200">
             <CardTitle className="text-base font-medium flex items-center gap-2">
               <BarChart3 className="w-4 h-4 text-cyan-600" />
-              各科室预约量统计
+              各科室号源统计
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4">
-            <div className="space-y-3">
-              {DEPT_APPOINTMENTS.map((item) => (
-                <div key={item.dept} className="flex items-center gap-3">
-                  <div className="w-20 text-sm text-slate-600">{item.dept}</div>
-                  <div className="flex-1 h-8 bg-slate-100 rounded overflow-hidden relative">
-                    <div
-                      className="h-full bg-cyan-500 rounded transition-all duration-500"
-                      style={{ width: `${(item.total / maxDeptTotal) * 100}%` }}
-                    />
-                    <div className="absolute inset-0 flex items-center px-2 text-xs font-medium text-white">
-                      {item.total} 人次
+            {deptStats.length === 0 ? (
+              <p className="text-sm text-slate-400 text-center py-8">暂无数据</p>
+            ) : (
+              <div className="space-y-3">
+                {deptStats.map((item) => (
+                  <div key={item.dept} className="flex items-center gap-3">
+                    <div className="w-20 text-sm text-slate-600">{item.dept}</div>
+                    <div className="flex-1 h-8 bg-slate-100 rounded overflow-hidden relative">
+                      <div
+                        className="h-full bg-cyan-500 rounded transition-all duration-500"
+                        style={{ width: `${(item.total / maxDeptTotal) * 100}%` }}
+                      />
+                      <div className="absolute inset-0 flex items-center px-2 text-xs font-medium text-white">
+                        {item.total} 号源
+                      </div>
+                    </div>
+                    <div className="w-24 text-right">
+                      <Badge variant="outline" className="text-xs">
+                        完成 {item.completed}
+                      </Badge>
                     </div>
                   </div>
-                  <div className="w-20 text-right">
-                    <Badge variant="outline" className="text-xs">
-                      完成率 {item.rate}%
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       ) : (
@@ -240,34 +289,36 @@ export default function AppointmentStatsPage() {
                   <TableHead>科室</TableHead>
                   <TableHead>职称</TableHead>
                   <TableHead className="text-right">预约量</TableHead>
-                  <TableHead className="text-right">平均评分</TableHead>
-                  <TableHead className="text-right">满意度</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {DOCTOR_RANKING.map((doc, idx) => (
-                  <TableRow key={doc.name} className="hover:bg-slate-50">
-                    <TableCell className="text-center">
-                      <span
-                        className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
-                          idx < 3 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        {idx + 1}
-                      </span>
-                    </TableCell>
-                    <TableCell className="font-medium text-slate-800">{doc.name}</TableCell>
-                    <TableCell className="text-sm text-slate-600">{doc.dept}</TableCell>
-                    <TableCell className="text-sm text-slate-600">{doc.title}</TableCell>
-                    <TableCell className="text-right font-mono text-sm text-slate-700">{doc.appointments}</TableCell>
-                    <TableCell className="text-right text-sm">
-                      <span className="text-amber-500">★</span> {doc.avgRating}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Badge variant="outline" className="text-xs">{doc.satisfaction}%</Badge>
+                {doctorRanking.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center py-8 text-slate-400">
+                      暂无预约数据
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : (
+                  doctorRanking.map((doc, idx) => (
+                    <TableRow key={doc.name} className="hover:bg-slate-50">
+                      <TableCell className="text-center">
+                        <span
+                          className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
+                            idx < 3 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                      </TableCell>
+                      <TableCell className="font-medium text-slate-800">{doc.name}</TableCell>
+                      <TableCell className="text-sm text-slate-600">{doc.dept}</TableCell>
+                      <TableCell className="text-sm text-slate-600">{doc.title || '-'}</TableCell>
+                      <TableCell className="text-right font-mono text-sm text-slate-700">
+                        {doc.appointments}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </div>
