@@ -61,7 +61,7 @@ export default function BedBoardPage() {
     (async () => {
       try {
         const [bedList, ipRes] = await Promise.all([
-          api.his.listBeds(deptId),
+          api.his.listBeds({ deptId, pageSize: 500 }).then(r => r.items),
           api.his.listInpatients({ page: 1, pageSize: 200, deptId, status: 'admitted' }),
         ]);
         if (mounted) {

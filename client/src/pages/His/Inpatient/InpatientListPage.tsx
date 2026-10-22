@@ -162,7 +162,8 @@ export default function InpatientListPage() {
     }
     const load = async () => {
       try {
-        const bedList: HisBed[] = await api.his.listBeds(newDeptId, 'empty');
+        const bedRes = await api.his.listBeds({ deptId: newDeptId, status: 'empty', pageSize: 500 });
+        const bedList: HisBed[] = bedRes.items;
         setNewBeds(bedList);
       } catch (e: unknown) {
         logger.error('加载床位失败', e);

@@ -2,7 +2,7 @@
 // 用于床位选择、床位分配等场景
 
 export type BedStatus = 'empty' | 'occupied' | 'cleaning' | 'maintenance';
-export type BedType = 'general' | 'icu' | 'vip' | 'isolation';
+export type BedType = 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
 
 export interface BedItem {
   id: string;

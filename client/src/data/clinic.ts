@@ -847,6 +847,7 @@ export const BEHAVIOR_OPTIONS = [
 ];
 
 const STORAGE_KEY = 'clinic_records';
+const UPLOADED_STORAGE_KEY = 'clinic_uploaded_records';
 const PENDING_KEY = 'clinic_pending_registration';
 
 export function generateRecordNo(): string {
@@ -904,12 +905,73 @@ export function getRecordById(id: string): ClinicRecord | undefined {
   return records.find((r) => r.id === id);
 }
 
+/**
+ * 从手动上传记录（clinic_uploaded_records）中删除指定 id 的记录
+ */
+export function deleteUploadedRecord(id: string): void {
+  try {
+    const raw = localStorage.getItem(UPLOADED_STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw) as Array<{ id: string }>;
+    if (!Array.isArray(data)) return;
+    const remaining = data.filter((r) => r.id !== id);
+    if (remaining.length === 0) {
+      localStorage.removeItem(UPLOADED_STORAGE_KEY);
+    } else {
+      localStorage.setItem(UPLOADED_STORAGE_KEY, JSON.stringify(remaining));
+    }
+  } catch (e) {
+    logger.error('删除上传病历失败', String(e));
+  }
+}
+
+/**
+ * 统一删除本地病历：同时从 clinic_records 和 clinic_uploaded_records 两个 key 中清除
+ * 保证删除后刷新页面不会再出现
+ */
 export function deleteRecord(id: string): void {
+  // 1. 删除 clinic_records 中的记录
   const records = getAllRecords().filter((r) => r.id !== id);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
   } catch (e) {
     logger.error('删除病历失败', String(e));
+  }
+  // 2. 同步删除 clinic_uploaded_records 中的记录（如果存在）
+  deleteUploadedRecord(id);
+}
+
+/**
+ * 批量删除本地病历：同时从 clinic_records 和 clinic_uploaded_records 两个 key 中清除
+ */
+export function batchDeleteRecords(ids: string[]): void {
+  if (!ids || ids.length === 0) return;
+  const idSet = new Set(ids);
+
+  // 1. 删除 clinic_records 中的记录
+  const records = getAllRecords().filter((r) => !idSet.has(r.id));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  } catch (e) {
+    logger.error('批量删除病历失败', String(e));
+  }
+
+  // 2. 同步删除 clinic_uploaded_records 中的记录
+  try {
+    const raw = localStorage.getItem(UPLOADED_STORAGE_KEY);
+    if (raw) {
+      const data = JSON.parse(raw) as Array<{ id: string }>;
+      if (Array.isArray(data)) {
+        const remaining = data.filter((r) => !idSet.has(r.id));
+        if (remaining.length === 0) {
+          localStorage.removeItem(UPLOADED_STORAGE_KEY);
+        } else {
+          localStorage.setItem(UPLOADED_STORAGE_KEY, JSON.stringify(remaining));
+        }
+      }
+    }
+  } catch (e) {
+    logger.error('批量删除上传病历失败', String(e));
   }
 }
 

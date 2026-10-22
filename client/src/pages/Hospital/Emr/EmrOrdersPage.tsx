@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { toast } from 'sonner';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 import {
   Pill,
   Plus,
@@ -55,9 +57,71 @@ interface OrderItem {
   stopTime?: string;
 }
 
-const MOCK_LONG_TERM_ORDERS: OrderItem[] = [];
+const INITIAL_LONG_TERM_ORDERS: OrderItem[] = [
+  {
+    id: 'lt-1',
+    type: '药品',
+    name: '阿司匹林肠溶片',
+    specification: '100mg',
+    dosage: '100mg',
+    frequency: '每日一次',
+    route: '口服',
+    startTime: '2026-10-20 08:00',
+    status: 'ongoing',
+    doctor: '张医生',
+  },
+  {
+    id: 'lt-2',
+    type: '药品',
+    name: '硝苯地平控释片',
+    specification: '30mg',
+    dosage: '30mg',
+    frequency: '每日一次',
+    route: '口服',
+    startTime: '2026-10-20 08:00',
+    status: 'ongoing',
+    doctor: '张医生',
+  },
+  {
+    id: 'lt-3',
+    type: '护理',
+    name: '二级护理',
+    specification: '-',
+    dosage: '-',
+    frequency: '每日一次',
+    route: '-',
+    startTime: '2026-10-20 08:00',
+    status: 'ongoing',
+    doctor: '李医生',
+  },
+];
 
-const MOCK_TEMP_ORDERS: OrderItem[] = [];
+const INITIAL_TEMP_ORDERS: OrderItem[] = [
+  {
+    id: 'tmp-1',
+    type: '检验',
+    name: '血常规',
+    specification: '-',
+    dosage: '-',
+    frequency: '一次',
+    route: '-',
+    execTime: '2026-10-22 09:00',
+    status: 'completed',
+    doctor: '王医生',
+  },
+  {
+    id: 'tmp-2',
+    type: '检查',
+    name: '心电图',
+    specification: '-',
+    dosage: '-',
+    frequency: '一次',
+    route: '-',
+    execTime: '2026-10-23 10:00',
+    status: 'pending',
+    doctor: '张医生',
+  },
+];
 
 const ORDER_CATEGORIES = [
   { key: 'drug', label: '药品', icon: <Pill className="w-4 h-4" /> },
@@ -74,6 +138,42 @@ export default function EmrOrdersPage() {
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(PATIENT_LIST[0]);
   const [searchDrug, setSearchDrug] = useState('');
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
+  const [longTermOrders, setLongTermOrders] = useState<OrderItem[]>(INITIAL_LONG_TERM_ORDERS);
+  const [tempOrders, setTempOrders] = useState<OrderItem[]>(INITIAL_TEMP_ORDERS);
+
+  const currentOrders = activeTab === 'long-term' ? longTermOrders : tempOrders;
+  const setCurrentOrders = activeTab === 'long-term' ? setLongTermOrders : setTempOrders;
+
+  const handleVoidOrder = async (order: OrderItem) => {
+    const isLongTerm = activeTab === 'long-term';
+    const actionLabel = isLongTerm ? '停嘱' : '作废';
+    if (!(await showConfirm(`确定要${actionLabel}「${order.name}」吗？`))) return;
+
+    const newStatus = isLongTerm ? 'stopped' : 'cancelled';
+    setCurrentOrders((prev) =>
+      prev.map((o) => (o.id === order.id ? { ...o, status: newStatus } : o))
+    );
+    setSelectedOrders((prev) => prev.filter((id) => id !== order.id));
+    toast(`医嘱已${actionLabel}`);
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedOrders.length === 0) {
+      toast('请先选择要作废的医嘱');
+      return;
+    }
+    if (!(await showConfirm(`确定要作废选中的 ${selectedOrders.length} 条医嘱吗？`))) return;
+
+    const isLongTerm = activeTab === 'long-term';
+    const newStatus = isLongTerm ? 'stopped' : 'cancelled';
+    setCurrentOrders((prev) =>
+      prev.map((o) =>
+        selectedOrders.includes(o.id) ? { ...o, status: newStatus } : o
+      )
+    );
+    setSelectedOrders([]);
+    toast(`已批量作废 ${selectedOrders.length} 条医嘱`);
+  };
 
   const toggleOrder = (id: string) => {
     setSelectedOrders((prev) =>
@@ -87,9 +187,11 @@ export default function EmrOrdersPage() {
         return <Badge variant="default" className="text-xs bg-emerald-500">执行中</Badge>;
       case 'completed':
         return <Badge variant="outline" className="text-xs text-slate-600">已完成</Badge>;
-      case 'stopped':
-        return <Badge variant="secondary" className="text-xs">已停止</Badge>;
-      case 'pending':
+       case 'stopped':
+         return <Badge variant="secondary" className="text-xs">已停止</Badge>;
+       case 'cancelled':
+         return <Badge variant="secondary" className="text-xs">已作废</Badge>;
+       case 'pending':
         return <Badge variant="outline" className="text-xs text-amber-600 border-amber-300">待执行</Badge>;
       default:
         return null;
@@ -199,10 +301,10 @@ export default function EmrOrdersPage() {
               <Button size="sm" variant="outline">
                 模板引用
               </Button>
-              <Button size="sm" variant="outline">
-                <Trash2 className="w-4 h-4 mr-1" />
-                批量删除
-              </Button>
+               <Button size="sm" variant="outline" onClick={handleBatchDelete}>
+                 <Trash2 className="w-4 h-4 mr-1" />
+                 批量删除
+               </Button>
               <Button size="sm" variant="outline">
                 <Save className="w-4 h-4 mr-1" />
                 保存草稿
@@ -226,7 +328,7 @@ export default function EmrOrdersPage() {
                 >
                   <Clock className="w-4 h-4 mr-1" />
                   长期医嘱
-                  <Badge variant="secondary" className="ml-1 text-xs">{MOCK_LONG_TERM_ORDERS.length}</Badge>
+                   <Badge variant="secondary" className="ml-1 text-xs">{longTermOrders.length}</Badge>
                 </TabsTrigger>
                 <TabsTrigger
                   value="temp"
@@ -234,7 +336,7 @@ export default function EmrOrdersPage() {
                 >
                   <AlertTriangle className="w-4 h-4 mr-1" />
                   临时医嘱
-                  <Badge variant="secondary" className="ml-1 text-xs">{MOCK_TEMP_ORDERS.length}</Badge>
+                   <Badge variant="secondary" className="ml-1 text-xs">{tempOrders.length}</Badge>
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -267,16 +369,16 @@ export default function EmrOrdersPage() {
                   <TableHeader>
                     <TableRow className="bg-slate-50">
                       <TableHead className="w-10">
-                        <Checkbox
-                          checked={selectedOrders.length === MOCK_LONG_TERM_ORDERS.length}
-                          onCheckedChange={() => {
-                            if (selectedOrders.length === MOCK_LONG_TERM_ORDERS.length) {
-                              setSelectedOrders([]);
-                            } else {
-                              setSelectedOrders(MOCK_LONG_TERM_ORDERS.map((o) => o.id));
-                            }
-                          }}
-                        />
+                         <Checkbox
+                           checked={selectedOrders.length === longTermOrders.length && longTermOrders.length > 0}
+                           onCheckedChange={() => {
+                             if (selectedOrders.length === longTermOrders.length) {
+                               setSelectedOrders([]);
+                             } else {
+                               setSelectedOrders(longTermOrders.map((o) => o.id));
+                             }
+                           }}
+                         />
                       </TableHead>
                       <TableHead>类型</TableHead>
                       <TableHead>医嘱名称</TableHead>
@@ -291,7 +393,7 @@ export default function EmrOrdersPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {MOCK_LONG_TERM_ORDERS.map((order) => (
+                     {longTermOrders.map((order) => (
                       <TableRow key={order.id} className="hover:bg-slate-50">
                         <TableCell>
                           <Checkbox
@@ -310,8 +412,14 @@ export default function EmrOrdersPage() {
                         <TableCell className="text-sm text-slate-600">{order.doctor}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
-                            <Button size="sm" variant="ghost" className="text-xs h-7 px-2">修改</Button>
-                            <Button size="sm" variant="ghost" className="text-xs h-7 px-2 text-red-500">停嘱</Button>
+                             <Button size="sm" variant="ghost" className="text-xs h-7 px-2">修改</Button>
+                             <Button
+                               size="sm"
+                               variant="ghost"
+                               className="text-xs h-7 px-2 text-red-500"
+                               onClick={() => handleVoidOrder(order)}
+                               disabled={order.status === 'stopped'}
+                             >停嘱</Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -327,16 +435,16 @@ export default function EmrOrdersPage() {
                   <TableHeader>
                     <TableRow className="bg-slate-50">
                       <TableHead className="w-10">
-                        <Checkbox
-                          checked={selectedOrders.length === MOCK_TEMP_ORDERS.length}
-                          onCheckedChange={() => {
-                            if (selectedOrders.length === MOCK_TEMP_ORDERS.length) {
-                              setSelectedOrders([]);
-                            } else {
-                              setSelectedOrders(MOCK_TEMP_ORDERS.map((o) => o.id));
-                            }
-                          }}
-                        />
+                         <Checkbox
+                           checked={selectedOrders.length === tempOrders.length && tempOrders.length > 0}
+                           onCheckedChange={() => {
+                             if (selectedOrders.length === tempOrders.length) {
+                               setSelectedOrders([]);
+                             } else {
+                               setSelectedOrders(tempOrders.map((o) => o.id));
+                             }
+                           }}
+                         />
                       </TableHead>
                       <TableHead>类型</TableHead>
                       <TableHead>医嘱名称</TableHead>
@@ -351,7 +459,7 @@ export default function EmrOrdersPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {MOCK_TEMP_ORDERS.map((order) => (
+                     {tempOrders.map((order) => (
                       <TableRow key={order.id} className="hover:bg-slate-50">
                         <TableCell>
                           <Checkbox
@@ -370,8 +478,14 @@ export default function EmrOrdersPage() {
                         <TableCell className="text-sm text-slate-600">{order.doctor}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
-                            <Button size="sm" variant="ghost" className="text-xs h-7 px-2">查看</Button>
-                            <Button size="sm" variant="ghost" className="text-xs h-7 px-2 text-red-500">作废</Button>
+                             <Button size="sm" variant="ghost" className="text-xs h-7 px-2">查看</Button>
+                             <Button
+                               size="sm"
+                               variant="ghost"
+                               className="text-xs h-7 px-2 text-red-500"
+                               onClick={() => handleVoidOrder(order)}
+                               disabled={order.status === 'cancelled' || order.status === 'stopped'}
+                             >作废</Button>
                           </div>
                         </TableCell>
                       </TableRow>

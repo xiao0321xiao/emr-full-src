@@ -62,8 +62,11 @@ import type {
   CreateDepositRequest,
   HisDepartment,
   HisCampus,
-  HisBed,
-  HisInpatient,
+   HisBed,
+   HisBedListResponse,
+   HisCreateBedRequest,
+   HisUpdateBedRequest,
+   HisInpatient,
   HisInpatientListResponse,
   HisOrder,
   HisProgressNote,
@@ -730,25 +733,160 @@ export class HisService implements OnModuleInit {
     return rows as unknown as HisDepartment[];
   }
 
-  // 获取床位列表，可按科室 deptId 和状态 status 过滤
-  async listBeds(deptId?: string, status?: string): Promise<HisBed[]> {
+  // 分页查询床位列表，支持科室、状态、关键词筛选
+  async listBeds(params: {
+    page: number;
+    pageSize: number;
+    deptId?: string;
+    status?: string;
+    keyword?: string;
+  }): Promise<HisBedListResponse> {
+    const page = Math.max(1, params.page);
+    const pageSize = Math.min(Math.max(1, params.pageSize), 100);
+    const offset = (page - 1) * pageSize;
+
     const conditions = [];
-    if (deptId) conditions.push(eq(hisBeds.deptId, deptId));
-    if (status) conditions.push(eq(hisBeds.status, status));
+    if (params.deptId) conditions.push(eq(hisBeds.deptId, params.deptId));
+    if (params.status) conditions.push(eq(hisBeds.status, params.status));
+    if (params.keyword) {
+      const kw = `%${params.keyword}%`;
+      conditions.push(or(
+        ilike(hisBeds.bedNo, kw),
+        ilike(hisBeds.roomNo, kw),
+        ilike(hisBeds.ward, kw),
+      ));
+    }
     const where = conditions.length > 0 ? and(...conditions) : undefined;
-    const rows = await this.db
+
+    const baseQuery = this.db
       .select({
         bed: hisBeds,
         deptName: hisDepartments.name,
       })
       .from(hisBeds)
       .leftJoin(hisDepartments, eq(hisBeds.deptId, hisDepartments.id))
-      .where(where)
-      .orderBy(hisBeds.bedNo);
-    return rows.map((row) => ({
+      .where(where);
+
+    const [rows, totalResult] = await Promise.all([
+      baseQuery
+        .orderBy(hisBeds.bedNo)
+        .limit(pageSize)
+        .offset(offset),
+      this.db
+        .select({ count: count() })
+        .from(hisBeds)
+        .where(where),
+    ]);
+
+    const total = totalResult[0]?.count ?? 0;
+    const items = rows.map((row) => ({
       ...(row.bed as unknown as HisBed),
       deptName: row.deptName ?? '',
     }));
+
+    return { items, total, page, pageSize };
+  }
+
+  // 新增床位
+  async createBed(dto: HisCreateBedRequest): Promise<HisBed> {
+    if (!dto.deptId) throw new BadRequestException('科室不能为空');
+    if (!dto.bedNo?.trim()) throw new BadRequestException('床号不能为空');
+
+    // 校验 (deptId, bedNo) 唯一性
+    const [existing] = await this.db
+      .select()
+      .from(hisBeds)
+      .where(and(
+        eq(hisBeds.deptId, dto.deptId),
+        eq(hisBeds.bedNo, dto.bedNo.trim()),
+      ))
+      .limit(1);
+    if (existing) {
+      throw new ConflictException('该科室下已存在相同床号');
+    }
+
+    const inserted = await this.db
+      .insert(hisBeds)
+      .values({
+        deptId: dto.deptId,
+        bedNo: dto.bedNo.trim(),
+        ward: dto.ward?.trim() || null,
+        roomNo: dto.roomNo?.trim() || null,
+        bedType: dto.bedType || 'general',
+        status: dto.status || 'empty',
+      })
+      .returning();
+
+    const bed = inserted[0] as unknown as HisBed;
+    const [deptRow] = await this.db
+      .select({ name: hisDepartments.name })
+      .from(hisDepartments)
+      .where(eq(hisDepartments.id, bed.deptId))
+      .limit(1);
+    return { ...bed, deptName: deptRow?.name ?? '' };
+  }
+
+  // 更新床位信息
+  async updateBed(id: string, dto: HisUpdateBedRequest): Promise<HisBed> {
+    const [existing] = await this.db
+      .select()
+      .from(hisBeds)
+      .where(eq(hisBeds.id, id))
+      .limit(1);
+    if (!existing) throw new NotFoundException('床位不存在');
+
+    // 如果改了 deptId 或 bedNo，校验唯一性
+    const deptId = dto.deptId ?? existing.deptId;
+    const bedNo = dto.bedNo !== undefined ? dto.bedNo.trim() : existing.bedNo;
+    if (dto.deptId !== undefined || dto.bedNo !== undefined) {
+      const [dup] = await this.db
+        .select()
+        .from(hisBeds)
+        .where(and(
+          eq(hisBeds.deptId, deptId),
+          eq(hisBeds.bedNo, bedNo),
+        ))
+        .limit(1);
+      if (dup && dup.id !== id) {
+        throw new ConflictException('该科室下已存在相同床号');
+      }
+    }
+
+    const patch: Partial<typeof hisBeds.$inferInsert> = {};
+    if (dto.deptId !== undefined) patch.deptId = dto.deptId;
+    if (dto.bedNo !== undefined) patch.bedNo = dto.bedNo.trim();
+    if (dto.ward !== undefined) patch.ward = dto.ward.trim() || null;
+    if (dto.roomNo !== undefined) patch.roomNo = dto.roomNo.trim() || null;
+    if (dto.bedType !== undefined) patch.bedType = dto.bedType;
+    if (dto.status !== undefined) patch.status = dto.status;
+
+    if (Object.keys(patch).length === 0) {
+      throw new BadRequestException('未提供可更新字段');
+    }
+
+    const updated = await this.db
+      .update(hisBeds)
+      .set(patch)
+      .where(eq(hisBeds.id, id))
+      .returning();
+
+    if (updated.length === 0) throw new NotFoundException('床位不存在');
+    const bed = updated[0] as unknown as HisBed;
+    const [deptRow] = await this.db
+      .select({ name: hisDepartments.name })
+      .from(hisDepartments)
+      .where(eq(hisDepartments.id, bed.deptId))
+      .limit(1);
+    return { ...bed, deptName: deptRow?.name ?? '' };
+  }
+
+  // 删除床位
+  async deleteBed(id: string): Promise<void> {
+    const deleted = await this.db
+      .delete(hisBeds)
+      .where(eq(hisBeds.id, id))
+      .returning({ id: hisBeds.id });
+    if (deleted.length === 0) throw new NotFoundException('床位不存在');
   }
 
   // 分页查询住院患者列表，支持姓名模糊、科室、状态筛选

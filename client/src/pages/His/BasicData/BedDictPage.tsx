@@ -1,225 +1,272 @@
-import { useState, useMemo } from 'react';
-import { BedDouble, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  BedDouble,
+  Plus,
+  Search,
+  Edit2,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+} from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
 import {
   Select,
-  SelectContent,
-  SelectItem,
   SelectTrigger,
   SelectValue,
+  SelectContent,
+  SelectItem,
 } from '@client/src/components/ui/select';
-import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '@client/src/components/ui/dropdown-menu';
+import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import * as hisApi from '@client/src/api/his';
+import type { HisBed, HisDepartment } from '@shared/api.interface';
 
-interface BedInfo {
-  id: string;
-  bedNo: string;
-  ward: string;
-  room: string;
-  type: string;
-  price: number;
-  status: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
-  patientName?: string;
-  patientId?: string;
-}
-
-// 科室/病区配置：每科室 1000 张床，每间房 4 张
-const WARDS = [
-  { name: '内一科', prefix: 'NYK', type: '普通间', price: 50 },
-  { name: '内二科', prefix: 'NEK2', type: '普通间', price: 50 },
-  { name: '内三科', prefix: 'NEK3', type: '普通间', price: 50 },
-  { name: '呼吸内科', prefix: 'HX', type: '普通间', price: 55 },
-  { name: '消化内科', prefix: 'XH', type: '普通间', price: 55 },
-  { name: '心血管内科', prefix: 'XXG', type: '普通间', price: 60 },
-  { name: '神经内科', prefix: 'SJ', type: '普通间', price: 60 },
-  { name: '肾内科', prefix: 'SN', type: '普通间', price: 55 },
-  { name: '内分泌科', prefix: 'NFM', type: '普通间', price: 55 },
-  { name: '血液科', prefix: 'XY', type: '普通间', price: 60 },
-  { name: '肿瘤科', prefix: 'ZL', type: '普通间', price: 60 },
-  { name: '感染科', prefix: 'GR', type: '普通间', price: 55 },
-  { name: '老年病科', prefix: 'LB', type: '普通间', price: 60 },
-  { name: '普外科', prefix: 'PWK', type: '普通间', price: 50 },
-  { name: '骨科', prefix: 'GK', type: '普通间', price: 50 },
-  { name: '神经外科', prefix: 'SJW', type: '普通间', price: 60 },
-  { name: '心胸外科', prefix: 'XXW', type: '普通间', price: 60 },
-  { name: '泌尿外科', prefix: 'MNW', type: '普通间', price: 55 },
-  { name: '妇产科', prefix: 'FC', type: '普通间', price: 60 },
-  { name: '儿科', prefix: 'EK', type: '普通间', price: 60 },
-  { name: '眼科', prefix: 'YK', type: '普通间', price: 55 },
-  { name: '耳鼻喉科', prefix: 'EBH', type: '普通间', price: 55 },
-  { name: '口腔科', prefix: 'KQ', type: '普通间', price: 50 },
-  { name: '皮肤科', prefix: 'PF', type: '普通间', price: 50 },
-  { name: '精神科', prefix: 'JSK', type: '普通间', price: 60 },
-  { name: '心理科', prefix: 'XLK', type: '普通间', price: 60 },
-  { name: '中医科', prefix: 'ZY', type: '普通间', price: 50 },
-  { name: '康复科', prefix: 'KF', type: '普通间', price: 50 },
-  { name: '急诊科', prefix: 'JZ', type: '普通间', price: 55 },
-  { name: 'ICU', prefix: 'ICU', type: 'ICU', price: 800 },
-];
-
-const BEDS_PER_WARD = 1000;
-const BEDS_PER_ROOM = 4;
-const PAGE_SIZE = 50;
-
-function generateBeds(): BedInfo[] {
-  const beds: BedInfo[] = [];
-  let idCounter = 1;
-  WARDS.forEach((ward) => {
-    const rooms = Math.ceil(BEDS_PER_WARD / BEDS_PER_ROOM);
-    let bedCount = 0;
-    for (let r = 1; r <= rooms && bedCount < BEDS_PER_WARD; r++) {
-      const roomNo = String(r).padStart(3, '0');
-      for (let b = 1; b <= BEDS_PER_ROOM && bedCount < BEDS_PER_WARD; b++) {
-        bedCount++;
-        const rand = Math.random();
-        let status: BedInfo['status'] = 'empty';
-        if (rand < 0.65) status = 'occupied';
-        else if (rand < 0.7) status = 'cleaning';
-        else if (rand < 0.72) status = 'maintenance';
-        beds.push({
-          id: String(idCounter++),
-          bedNo: `${ward.prefix}-${roomNo}-${b}`,
-          ward: ward.name,
-          room: roomNo,
-          type: ward.type,
-          price: ward.price,
-          status,
-        });
-      }
-    }
-  });
-  return beds;
-}
-
-const bedData: BedInfo[] = generateBeds();
-
-const statusMap: Record<string, { label: string; bg: string; dot: string }> = {
-  empty: {
-    label: '空床',
-    bg: 'bg-green-100 text-green-700 border-green-200',
-    dot: 'bg-green-500',
-  },
-  occupied: {
-    label: '在床',
-    bg: 'bg-blue-100 text-blue-700 border-blue-200',
-    dot: 'bg-blue-500',
-  },
-  cleaning: {
-    label: '清扫中',
-    bg: 'bg-amber-100 text-amber-700 border-amber-200',
-    dot: 'bg-amber-500',
-  },
-  maintenance: {
-    label: '维修中',
-    bg: 'bg-slate-100 text-slate-500 border-slate-200',
-    dot: 'bg-slate-400',
-  },
+const STATUS_MAP: Record<string, { label: string; className: string }> = {
+  empty: { label: '空床', className: 'bg-green-100 text-green-700 border-green-200' },
+  occupied: { label: '在床', className: 'bg-blue-100 text-blue-700 border-blue-200' },
+  cleaning: { label: '清洁中', className: 'bg-amber-100 text-amber-700 border-amber-200' },
+  maintenance: { label: '维修', className: 'bg-red-100 text-red-700 border-red-200' },
 };
 
-const wards = WARDS.map((w) => w.name);
+const BED_TYPE_MAP: Record<string, string> = {
+  general: '普通',
+  icu: '重症',
+  vip: 'VIP',
+  isolation: '隔离',
+  single: '单人',
+  double: '双人',
+};
+
+const PAGE_SIZE = 20;
+
+interface BedFormData {
+  deptId: string;
+  bedNo: string;
+  ward: string;
+  roomNo: string;
+  bedType: string;
+  status: string;
+}
+
+const EMPTY_FORM: BedFormData = {
+  deptId: '',
+  bedNo: '',
+  ward: '',
+  roomNo: '',
+  bedType: 'general',
+  status: 'empty',
+};
 
 export default function BedDictPage() {
-  const [ward, setWard] = useState('');
-  const [status, setStatus] = useState('');
-  const [searchText, setSearchText] = useState('');
+  const [depts, setDepts] = useState<HisDepartment[]>([]);
+  const [items, setItems] = useState<HisBed[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+
   const [page, setPage] = useState(1);
+  const [deptId, setDeptId] = useState('');
+  const [status, setStatus] = useState('');
+  const [keyword, setKeyword] = useState('');
 
-  const filtered = useMemo(() => {
-    return bedData.filter((b) => {
-      if (ward && b.ward !== ward) return false;
-      if (status && b.status !== status) return false;
-      if (
-        searchText &&
-        !b.bedNo.toLowerCase().includes(searchText.toLowerCase()) &&
-        !(b.patientName || '').includes(searchText)
-      )
-        return false;
-      return true;
-    });
-  }, [ward, status, searchText]);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [form, setForm] = useState<BedFormData>(EMPTY_FORM);
+  const [submitting, setSubmitting] = useState(false);
 
-  // 按科室分组
-  const groupedByWard = useMemo(() => {
-    const acc: Record<string, BedInfo[]> = {};
-    filtered.forEach((bed) => {
-      if (!acc[bed.ward]) acc[bed.ward] = [];
-      acc[bed.ward].push(bed);
-    });
-    return acc;
-  }, [filtered]);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageStart = (currentPage - 1) * PAGE_SIZE;
-  const pageEnd = pageStart + PAGE_SIZE;
-  const pagedBeds = filtered.slice(pageStart, pageEnd);
+  // 加载科室列表
+  useEffect(() => {
+    hisApi.listDepartments()
+      .then((data) => setDepts(data as unknown as HisDepartment[]))
+      .catch((err: Error) => {
+        logger.error('加载科室列表失败', err);
+      });
+  }, []);
 
-  const total = bedData.length;
-  const occupied = bedData.filter((b) => b.status === 'occupied').length;
-  const empty = bedData.filter((b) => b.status === 'empty').length;
-  const cleaning = bedData.filter((b) => b.status === 'cleaning').length;
+  // 加载床位列表
+  const loadBeds = useCallback(() => {
+    setLoading(true);
+    hisApi.listBeds({
+      page,
+      pageSize: PAGE_SIZE,
+      deptId: deptId || undefined,
+      status: status || undefined,
+      keyword: keyword || undefined,
+    })
+      .then((res) => {
+        setItems(res.items);
+        setTotal(res.total);
+      })
+      .catch((err: Error) => {
+        logger.error('加载床位列表失败', err);
+        toast.error('加载床位列表失败');
+      })
+      .finally(() => setLoading(false));
+  }, [page, deptId, status, keyword]);
 
-  const handlePrevPage = () => {
-    setPage((p) => Math.max(1, p - 1));
+  useEffect(() => {
+    loadBeds();
+  }, [loadBeds]);
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const handleSearch = (val: string) => {
+    setKeyword(val);
+    setPage(1);
   };
 
-  const handleNextPage = () => {
-    setPage((p) => Math.min(totalPages, p + 1));
+  const handleDeptChange = (val: string) => {
+    setDeptId(val);
+    setPage(1);
   };
 
-  // 按房间分组（用于当前页展示）
-  const groupedByRoom = useMemo(() => {
-    const acc: Record<string, { room: string; ward: string; beds: BedInfo[] }> = {};
-    pagedBeds.forEach((bed) => {
-      const key = `${bed.ward}-${bed.room}`;
-      if (!acc[key]) {
-        acc[key] = { room: bed.room, ward: bed.ward, beds: [] };
+  const handleStatusChange = (val: string) => {
+    setStatus(val);
+    setPage(1);
+  };
+
+  const openCreateDialog = () => {
+    setEditingId(null);
+    setForm({ ...EMPTY_FORM, deptId: deptId || '' });
+    setDialogOpen(true);
+  };
+
+  const openEditDialog = (bed: HisBed) => {
+    setEditingId(bed.id);
+    setForm({
+      deptId: bed.deptId,
+      bedNo: bed.bedNo,
+      ward: bed.ward || '',
+      roomNo: bed.roomNo || '',
+      bedType: bed.bedType,
+      status: bed.status,
+    });
+    setDialogOpen(true);
+  };
+
+  const handleSubmit = async () => {
+    if (!form.deptId) {
+      toast.error('请选择科室');
+      return;
+    }
+    if (!form.bedNo.trim()) {
+      toast.error('床号不能为空');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        deptId: form.deptId,
+        bedNo: form.bedNo.trim(),
+        ward: form.ward.trim() || undefined,
+        roomNo: form.roomNo.trim() || undefined,
+        bedType: form.bedType,
+        status: form.status,
+      };
+      if (editingId) {
+        await hisApi.updateBed(editingId, payload);
+        toast.success('更新成功');
+      } else {
+        await hisApi.createBed(payload);
+        toast.success('新增成功');
       }
-      acc[key].beds.push(bed);
-    });
-    return Object.values(acc);
-  }, [pagedBeds]);
+      setDialogOpen(false);
+      loadBeds();
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { error?: { message?: string } } } };
+      const msg = error.response?.data?.error?.message || '操作失败';
+      toast.error(msg);
+      logger.error('床位操作失败', err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    try {
+      await hisApi.deleteBed(id);
+      toast.success('删除成功');
+      setDeleteConfirmId(null);
+      // 如果删完当前页变空，回退一页
+      if (items.length === 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        loadBeds();
+      }
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { error?: { message?: string } } } };
+      const msg = error.response?.data?.error?.message || '删除失败';
+      toast.error(msg);
+      logger.error('删除床位失败', err);
+    }
+  };
+
+  const handleQuickStatusChange = async (bed: HisBed, newStatus: string) => {
+    if (bed.status === 'occupied') {
+      toast.error('在床状态不能手动切换，请先办理出院');
+      return;
+    }
+    try {
+      await hisApi.updateBed(bed.id, { status: newStatus });
+      toast.success('状态已更新');
+      loadBeds();
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { error?: { message?: string } } } };
+      const msg = error.response?.data?.error?.message || '更新失败';
+      toast.error(msg);
+      logger.error('更新床位状态失败', err);
+    }
+  };
+
+  const getDeptName = (id: string): string => {
+    return depts.find((d) => d.id === id)?.name || '';
+  };
 
   return (
     <div className="space-y-4">
+      {/* 顶栏 */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">床位字典</h1>
           <p className="text-sm text-slate-500 mt-1">
-            共 {WARDS.length} 个科室，{total} 张床位
+            共 {total} 张床位
           </p>
         </div>
+        <Button onClick={openCreateDialog}>
+          <Plus className="w-4 h-4 mr-2" />
+          新增床位
+        </Button>
       </div>
 
-      <div className="grid grid-cols-4 gap-3">
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-sm text-slate-500">床位总数</div>
-            <div className="text-2xl font-bold text-slate-800 mt-1">{total}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-sm text-slate-500">在床</div>
-            <div className="text-2xl font-bold text-blue-600 mt-1">{occupied}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-sm text-slate-500">空床</div>
-            <div className="text-2xl font-bold text-green-600 mt-1">{empty}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="text-sm text-slate-500">清扫/维修</div>
-            <div className="text-2xl font-bold text-amber-600 mt-1">{cleaning}</div>
-          </CardContent>
-        </Card>
-      </div>
-
+      {/* 筛选栏 */}
       <Card>
         <CardContent className="p-4">
           <div className="flex flex-wrap items-end gap-3">
@@ -227,40 +274,28 @@ export default function BedDictPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
                 className="pl-9"
-                placeholder="搜索床号..."
-                value={searchText}
-                onChange={(e) => {
-                  setSearchText(e.target.value);
-                  setPage(1);
-                }}
+                placeholder="搜索床号 / 房间 / 病区..."
+                value={keyword}
+                onChange={(e) => handleSearch(e.target.value)}
               />
             </div>
-            <div className="w-40">
-              <ComboboxSelect
-                value={ward}
-                onChange={(v) => {
-                  setWard(v);
-                  setPage(1);
-                }}
-                options={[
-                  { value: '', label: '全部科室' },
-                  ...wards.map((w: string) => ({ value: w, label: w })),
-                ]}
-                placeholder="全部科室"
-                searchPlaceholder="搜索科室"
-                allowCustom={false}
-                size="sm"
-                ariaLabel="科室筛选"
-              />
+            <div className="w-48">
+              <Select value={deptId} onValueChange={handleDeptChange}>
+                <SelectTrigger>
+                  <SelectValue placeholder="全部科室" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">全部科室</SelectItem>
+                  {depts.map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      {d.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <div className="w-40">
-              <Select
-                value={status}
-                onValueChange={(v) => {
-                  setStatus(v);
-                  setPage(1);
-                }}
-              >
+            <div className="w-36">
+              <Select value={status} onValueChange={handleStatusChange}>
                 <SelectTrigger>
                   <SelectValue placeholder="全部状态" />
                 </SelectTrigger>
@@ -268,8 +303,8 @@ export default function BedDictPage() {
                   <SelectItem value="">全部状态</SelectItem>
                   <SelectItem value="empty">空床</SelectItem>
                   <SelectItem value="occupied">在床</SelectItem>
-                  <SelectItem value="cleaning">清扫中</SelectItem>
-                  <SelectItem value="maintenance">维修中</SelectItem>
+                  <SelectItem value="cleaning">清洁中</SelectItem>
+                  <SelectItem value="maintenance">维修</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -277,153 +312,280 @@ export default function BedDictPage() {
         </CardContent>
       </Card>
 
-      {/* 分页信息 */}
-      <div className="flex items-center justify-between text-sm text-slate-500">
-        <div>
-          共 <span className="font-medium text-slate-700">{filtered.length}</span> 张床位，
-          当前第 <span className="font-medium text-slate-700">{currentPage}</span> /{' '}
-          {totalPages} 页
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handlePrevPage}
-            disabled={currentPage === 1}
-          >
-            <ChevronLeft className="w-4 h-4" />
-            上一页
-          </Button>
-          <span className="text-xs text-slate-400 w-24 text-center">
-            {pageStart + 1} - {Math.min(pageEnd, filtered.length)}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleNextPage}
-            disabled={currentPage === totalPages}
-          >
-            下一页
-            <ChevronRight className="w-4 h-4" />
-          </Button>
-        </div>
-      </div>
-
-      {/* 按科室 + 房间分组展示床位卡片 */}
-      {ward ? (
-        // 单个科室：按房间分组
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <BedDouble className="w-4 h-4 text-blue-600" />
-              {ward}
-              <Badge className="ml-2 bg-slate-100 text-slate-600">
-                {filtered.length}张床位
-              </Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="pt-0 space-y-4">
-            {groupedByRoom.map((group) => (
-              <div key={`${group.ward}-${group.room}`}>
-                <div className="text-xs text-slate-500 mb-2 font-medium">
-                  {group.room}室（{group.beds.length}床）
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2">
-                  {group.beds.map((bed) => (
-                    <div
-                      key={bed.id}
-                      className={`p-2 rounded-lg border cursor-pointer transition-all hover:shadow ${statusMap[bed.status].bg}`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-semibold text-sm truncate">
-                          {bed.bedNo}
-                        </span>
-                        <span
-                          className={`w-2 h-2 rounded-full flex-shrink-0 ${statusMap[bed.status].dot}`}
-                        ></span>
-                      </div>
-                      <div className="text-xs opacity-80">{bed.type}</div>
-                      <div className="text-xs font-medium mt-1 truncate">
-                        {bed.patientName || statusMap[bed.status].label}
-                      </div>
-                    </div>
+      {/* 表格区 */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-medium flex items-center gap-2">
+            <BedDouble className="w-4 h-4 text-blue-600" />
+            床位列表
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {loading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-6 h-6 text-blue-600 animate-spin" />
+            </div>
+          ) : items.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-slate-400">
+              <BedDouble className="w-12 h-12 mb-3 opacity-30" />
+              <p>暂无床位，点击右上角新增</p>
+            </div>
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>床号</TableHead>
+                    <TableHead>科室</TableHead>
+                    <TableHead>病区</TableHead>
+                    <TableHead>房间</TableHead>
+                    <TableHead>床位类型</TableHead>
+                    <TableHead>状态</TableHead>
+                    <TableHead>绑定患者</TableHead>
+                    <TableHead className="text-right w-48">操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((bed) => (
+                    <TableRow key={bed.id}>
+                      <TableCell className="font-medium">{bed.bedNo}</TableCell>
+                      <TableCell>{bed.deptName || getDeptName(bed.deptId)}</TableCell>
+                      <TableCell>{bed.ward || '-'}</TableCell>
+                      <TableCell>{bed.roomNo || '-'}</TableCell>
+                      <TableCell>{BED_TYPE_MAP[bed.bedType] || bed.bedType}</TableCell>
+                      <TableCell>
+                        <Badge
+                          variant="outline"
+                          className={STATUS_MAP[bed.status]?.className}
+                        >
+                          {STATUS_MAP[bed.status]?.label || bed.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>{bed.patientName || '-'}</TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">
+                                切换状态
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                disabled={bed.status === 'empty'}
+                                onClick={() => handleQuickStatusChange(bed, 'empty')}
+                              >
+                                空床
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                disabled
+                                className="text-slate-400 cursor-not-allowed"
+                              >
+                                在床（由入院控制）
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                disabled={bed.status === 'cleaning' || bed.status === 'occupied'}
+                                onClick={() => handleQuickStatusChange(bed, 'cleaning')}
+                              >
+                                清洁中
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                disabled={bed.status === 'maintenance' || bed.status === 'occupied'}
+                                onClick={() => handleQuickStatusChange(bed, 'maintenance')}
+                              >
+                                维修
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-slate-600 hover:text-blue-600"
+                            onClick={() => openEditDialog(bed)}
+                            aria-label={`编辑床位 ${bed.bedNo}`}
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-slate-600 hover:text-red-600"
+                            onClick={() => setDeleteConfirmId(bed.id)}
+                            aria-label={`删除床位 ${bed.bedNo}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
                   ))}
+                </TableBody>
+              </Table>
+
+              {/* 分页 */}
+              <div className="flex items-center justify-between pt-4 mt-2 border-t">
+                <div className="text-sm text-slate-500">
+                  共 <span className="font-medium text-slate-700">{total}</span> 条，
+                  第 <span className="font-medium text-slate-700">{page}</span> /{' '}
+                  {totalPages} 页
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page === 1}
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    上一页
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={page === totalPages}
+                  >
+                    下一页
+                    <ChevronRight className="w-4 h-4" />
+                  </Button>
                 </div>
               </div>
-            ))}
-          </CardContent>
-        </Card>
-      ) : (
-        // 多个科室：每个科室只显示概览
-        Object.entries(groupedByWard).map(([wardName, beds]) => (
-          <Card key={wardName}>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base font-medium flex items-center gap-2">
-                <BedDouble className="w-4 h-4 text-blue-600" />
-                {wardName}
-                <Badge className="ml-2 bg-slate-100 text-slate-600">
-                  {beds.length}张床位
-                </Badge>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-0">
-              <div className="grid grid-cols-2 md:grid-cols-6 lg:grid-cols-10 gap-2">
-                {beds.slice(0, 20).map((bed) => (
-                  <div
-                    key={bed.id}
-                    className={`p-2 rounded-lg border cursor-pointer transition-all hover:shadow ${statusMap[bed.status].bg}`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-xs truncate">
-                        {bed.bedNo}
-                      </span>
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${statusMap[bed.status].dot}`}
-                      ></span>
-                    </div>
-                  </div>
-                ))}
-                {beds.length > 20 && (
-                  <div
-                    className="p-2 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-xs text-slate-400 cursor-pointer hover:border-blue-300 hover:text-blue-500"
-                    onClick={() => {
-                      setWard(wardName);
-                      setPage(1);
-                    }}
-                  >
-                    +{beds.length - 20} 更多
-                  </div>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-        ))
-      )}
+            </>
+          )}
+        </CardContent>
+      </Card>
 
-      {/* 底部分页 */}
-      <div className="flex items-center justify-end gap-2 pt-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handlePrevPage}
-          disabled={currentPage === 1}
-        >
-          <ChevronLeft className="w-4 h-4" />
-          上一页
-        </Button>
-        <span className="text-sm text-slate-500">
-          第 {currentPage} / {totalPages} 页
-        </span>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleNextPage}
-          disabled={currentPage === totalPages}
-        >
-          下一页
-          <ChevronRight className="w-4 h-4" />
-        </Button>
-      </div>
+      {/* 新增/编辑弹窗 */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editingId ? '编辑床位' : '新增床位'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>
+                科室 <span className="text-red-500">*</span>
+              </Label>
+              <Select
+                value={form.deptId}
+                onValueChange={(v) => setForm({ ...form, deptId: v })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="请选择科室" />
+                </SelectTrigger>
+                <SelectContent>
+                  {depts.map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      {d.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>
+                床号 <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                value={form.bedNo}
+                onChange={(e) => setForm({ ...form, bedNo: e.target.value })}
+                placeholder="如：001-1"
+                maxLength={20}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>病区</Label>
+                <Input
+                  value={form.ward}
+                  onChange={(e) => setForm({ ...form, ward: e.target.value })}
+                  placeholder="如：内科一病区"
+                  maxLength={50}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>房间号</Label>
+                <Input
+                  value={form.roomNo}
+                  onChange={(e) => setForm({ ...form, roomNo: e.target.value })}
+                  placeholder="如：301"
+                  maxLength={20}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>床位类型</Label>
+                <Select
+                  value={form.bedType}
+                  onValueChange={(v) => setForm({ ...form, bedType: v })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择类型" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="general">普通</SelectItem>
+                    <SelectItem value="icu">重症</SelectItem>
+                    <SelectItem value="isolation">隔离</SelectItem>
+                    <SelectItem value="single">单人</SelectItem>
+                    <SelectItem value="double">双人</SelectItem>
+                    <SelectItem value="vip">VIP</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>状态</Label>
+                <Select
+                  value={form.status}
+                  onValueChange={(v) => setForm({ ...form, status: v })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="选择状态" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="empty">空床</SelectItem>
+                    <SelectItem value="cleaning">清洁中</SelectItem>
+                    <SelectItem value="maintenance">维修</SelectItem>
+                    <SelectItem value="occupied">在床</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleSubmit} disabled={submitting}>
+              {submitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {editingId ? '保存' : '新增'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 删除确认弹窗 */}
+      <Dialog open={deleteConfirmId !== null} onOpenChange={(o) => !o && setDeleteConfirmId(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>确认删除</DialogTitle>
+          </DialogHeader>
+          <div className="py-2 text-sm text-slate-600">
+            确定要删除该床位吗？删除后无法恢复。
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteConfirmId(null)}>
+              取消
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => deleteConfirmId && handleDelete(deleteConfirmId)}
+            >
+              确认删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

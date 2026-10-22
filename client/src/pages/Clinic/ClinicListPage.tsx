@@ -24,6 +24,7 @@ import type { ClinicRecord, CreateClinicRecordRequest } from '@shared/api.interf
 import {
   getAllRecords as getLocalRecords,
   deleteRecord as deleteLocalRecord,
+  batchDeleteRecords as batchDeleteLocalRecords,
   getDepartmentDisplay,
   cleanupOrphanServerRecords,
   type ClinicRecord as LocalClinicRecord,
@@ -312,14 +313,12 @@ const ClinicListPage = () => {
         return !rec?._isLocal;
       });
 
-      for (const id of localIds) {
-        deleteLocalRecord(id);
-      }
+      // 本地记录（含手动上传记录）统一从两个 localStorage key 中删除
+      batchDeleteLocalRecords(localIds);
       if (serverIds.length > 0) {
         await batchDeleteClinicRecords(serverIds);
-        for (const id of serverIds) {
-          deleteLocalRecord(id);
-        }
+        // 云端记录删除后，同步清理本地缓存中的同名副本（如有）
+        batchDeleteLocalRecords(serverIds);
       }
 
       setBatchDeleteOpen(false);

@@ -37,19 +37,16 @@ const PAGE_PADDING_TOP_MM = 18;
 const PAGE_PADDING_BOTTOM_MM = 20;
 const PAGE_PADDING_SIDE_MM = 18;
 
-/** 正文内容区尺寸 */
+/** 正文内容区尺寸（仅用于宽度参考，高度由内容自适应） */
 const CONTENT_WIDTH_PX = (PAGE_WIDTH_MM - PAGE_PADDING_SIDE_MM * 2) * MM_TO_PX;
-const CONTENT_HEIGHT_PX = (PAGE_HEIGHT_MM - PAGE_PADDING_TOP_MM - PAGE_PADDING_BOTTOM_MM) * MM_TO_PX;
 
-const BODY_FONT_SIZE_PX = 14;
-const BODY_LINE_HEIGHT = 1.8;
+const BODY_FONT_SIZE_PX = 13;
+const BODY_LINE_HEIGHT = 1.6;
 
 /** 段落块之间的间距 */
-const SECTION_GAP_PX = 8;
+const SECTION_GAP_PX = 4;
 /** 抬头与正文之间的间距 */
-const HEADER_GAP_PX = 10;
-/** 末页医师签名区占位高度（含签名图130px + 上边距30px） */
-const SIGNATURE_HEIGHT_PX = 160;
+const HEADER_GAP_PX = 6;
 
 const RECORD_TEXT_STYLE: CSSProperties = {
   fontFamily: '"SimSun", "宋体", "SimHei", Georgia, serif',
@@ -58,90 +55,14 @@ const RECORD_TEXT_STYLE: CSSProperties = {
   fontSize: `${BODY_FONT_SIZE_PX}px`,
 };
 
-/**
- * 单个段落块可分页时的最大字符数估算（超长段落按行高估算拆分）
- */
-const MAX_SECTION_CHARS = ((): number => {
-  const linesPerPage = Math.max(
-    1,
-    Math.floor(CONTENT_HEIGHT_PX / (BODY_FONT_SIZE_PX * BODY_LINE_HEIGHT)) - 2,
-  );
-  const charsPerLine = Math.max(
-    20,
-    Math.floor(CONTENT_WIDTH_PX / BODY_FONT_SIZE_PX) - 6,
-  );
-  return linesPerPage * charsPerLine;
-})();
+
 
 interface RecordSection {
   key: string;
   node: ReactNode;
 }
 
-/** 按长度拆分长文本，优先在换行处截断 */
-const splitTextByLength = (text: string, max: number): string[] => {
-  if (text.length <= max) return [text];
-  const chunks: string[] = [];
-  let rest = text;
-  while (rest.length > max) {
-    let cut = rest.lastIndexOf('\n', max);
-    if (cut < max * 0.5) cut = max;
-    chunks.push(rest.slice(0, cut));
-    rest = rest.slice(cut).replace(/^\n+/, '');
-  }
-  if (rest.length > 0) chunks.push(rest);
-  return chunks.length > 0 ? chunks : [''];
-};
 
-/**
- * 贪心分页：按段落块高度分配到各页
- * 第 1 页扣除抬头高度，最后一页为医师签名预留空间
- */
-const paginateSections = (heights: number[], headerHeight: number): number[][] => {
-  const firstPageCapacity = CONTENT_HEIGHT_PX - headerHeight - HEADER_GAP_PX;
-
-  const result: number[][] = [];
-  let currentPage: number[] = [];
-  let usedHeight = 0;
-  let capacity = firstPageCapacity;
-
-  for (let i = 0; i < heights.length; i += 1) {
-    const height = heights[i];
-    if (currentPage.length > 0 && usedHeight + height + SECTION_GAP_PX > capacity) {
-      result.push(currentPage);
-      currentPage = [];
-      usedHeight = 0;
-      capacity = CONTENT_HEIGHT_PX;
-    }
-    currentPage.push(i);
-    usedHeight += height + SECTION_GAP_PX;
-  }
-  if (currentPage.length > 0) result.push(currentPage);
-  if (result.length === 0) result.push([]);
-
-  // 末页预留签名高度：若内容 + 签名溢出，将末段移到新的末页
-  if (result.length > 0 && heights.length > 0) {
-    const ensureLastPageFits = (): void => {
-      const lastPageIdx = result.length - 1;
-      const lastPage = result[lastPageIdx];
-      const lastCapacity = lastPageIdx === 0
-        ? firstPageCapacity
-        : CONTENT_HEIGHT_PX;
-      let used = 0;
-      for (let i = 0; i < lastPage.length; i += 1) {
-        used += heights[lastPage[i]] + SECTION_GAP_PX;
-      }
-      if (used + SIGNATURE_HEIGHT_PX > lastCapacity && lastPage.length > 1) {
-        const lastSectionIdx = lastPage.pop()!;
-        result.push([lastSectionIdx]);
-        ensureLastPageFits();
-      }
-    };
-    ensureLastPageFits();
-  }
-
-  return result;
-};
 
 // 格式化就诊日期为"YYYY年MM月DD日 HH时MM分"
 const formatVisitDate = (dateStr: string): string => {
@@ -180,15 +101,13 @@ const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?
 const ClinicRecordPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  // 屏幕端多页卡片容器（用于展示）
+  // 屏幕端病历卡片容器（用于展示）
   const recordRef = useRef<HTMLDivElement>(null);
   // 打印/导出专用流式容器（连续内容，无分页卡片）
   const printRef = useRef<HTMLDivElement>(null);
-  const measureRef = useRef<HTMLDivElement>(null);
   const [record, setRecord] = useState<ClinicRecord | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  const [pages, setPages] = useState<number[][]>([]);
   const [signed, setSigned] = useState(false);
 
   const [loading, setLoading] = useState(true);
@@ -386,27 +305,21 @@ const ClinicRecordPage = () => {
       text: string,
       labelOnOwnLine: boolean,
     ): void => {
-      const chunks = splitTextByLength(text, MAX_SECTION_CHARS);
-      chunks.forEach((chunk: string, idx: number) => {
-        const isFirst = idx === 0;
-        list.push({
-          key: isFirst ? key : `${key}-${idx}`,
-          node: labelOnOwnLine ? (
-            <div>
-              {isFirst && (
-                <p>
-                  <span className="inline-block">{label}</span>
-                </p>
-              )}
-              <p className="pl-10 whitespace-pre-wrap indent-8">{chunk}</p>
-            </div>
-          ) : (
-            <p className="whitespace-pre-wrap">
-              {isFirst && <span className="inline-block">{label}</span>}
-              {chunk}
+      list.push({
+        key,
+        node: labelOnOwnLine ? (
+          <div className="record-section">
+            <p>
+              <span className="inline-block">{label}</span>
             </p>
-          ),
-        });
+            <p className="pl-10 whitespace-pre-wrap indent-8">{text}</p>
+          </div>
+        ) : (
+          <p className="record-section whitespace-pre-wrap">
+            <span className="inline-block">{label}</span>
+            {text}
+          </p>
+        ),
       });
     };
 
@@ -624,47 +537,6 @@ const ClinicRecordPage = () => {
     return list;
   }, [record]);
 
-  // 离线测量段落块高度 → 计算分页
-  useEffect(() => {
-    if (!record || sections.length === 0) {
-      setPages([]);
-      return;
-    }
-
-    let cancelled = false;
-
-    const measure = (): void => {
-      if (cancelled) return;
-      const container = measureRef.current;
-      if (!container) return;
-      const headerEl = container.querySelector<HTMLElement>('[data-measure-header]');
-      const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 0;
-      const sectionEls = Array.from(
-        container.querySelectorAll<HTMLElement>('[data-measure-section]'),
-      );
-      if (sectionEls.length !== sections.length) return;
-      const heights = sectionEls.map((el) => el.getBoundingClientRect().height);
-      setPages(paginateSections(heights, headerHeight));
-    };
-
-    measure();
-
-    const timer = window.setTimeout(measure, 300);
-
-    if (typeof document !== 'undefined' && document.fonts) {
-      document.fonts.ready
-        .then(() => {
-          measure();
-        })
-        .catch(() => undefined);
-    }
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [record, sections]);
-
   // 打印病历：打开独立打印窗口，完全不受原页面 CSS 影响
   const handlePrint = () => {
     if (!record) return;
@@ -873,24 +745,26 @@ const ClinicRecordPage = () => {
   <style>
     @page {
       size: A4 portrait;
-      margin: 14mm 16mm 16mm 16mm;
+      margin: 12mm 14mm 12mm 14mm;
     }
     * {
       box-sizing: border-box;
     }
     body {
       font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
-      font-size: 11pt;
-      line-height: 1.45;
+      font-size: 10.5pt;
+      line-height: 1.35;
       color: #1a202c;
       margin: 0;
-      padding: 0 0 10mm 0;
+      padding: 0;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
     /* 抬头 */
     .record-header {
-      margin-bottom: 6px;
+      margin-bottom: 4px;
+      break-after: avoid;
+      page-break-after: avoid;
     }
     .header-top {
       display: flex;
@@ -900,48 +774,49 @@ const ClinicRecordPage = () => {
     .hospital-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
     .hospital-logo {
-      height: 48px;
-      width: 48px;
+      height: 40px;
+      width: 40px;
       flex-shrink: 0;
       border-radius: 50%;
       object-fit: cover;
     }
     .hospital-name {
-      font-size: 18pt;
+      font-size: 15pt;
       font-weight: bold;
       color: #1a365d;
       line-height: 1.2;
       margin: 0;
     }
     .hospital-en {
-      font-size: 9pt;
+      font-size: 8pt;
       color: #4a5568;
       letter-spacing: 0.05em;
       font-family: Georgia, serif;
-      margin-top: 4px;
+      margin-top: 3px;
     }
     .header-right-spacer {
-      width: 96px;
+      width: 80px;
       flex-shrink: 0;
     }
     .record-title {
       text-align: center;
-      font-size: 18pt;
+      font-size: 15pt;
       font-weight: bold;
       letter-spacing: 0.3em;
       color: #1a202c;
-      margin-top: 6px;
+      margin-top: 4px;
     }
     /* 患者信息 */
     .patient-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 10.5pt;
-      padding: 4px 0;
+      font-size: 10pt;
+      line-height: 1.3;
+      padding: 3px 0;
       border-top: 1px solid #2d3748;
       border-bottom: 1px solid #2d3748;
     }
@@ -951,11 +826,11 @@ const ClinicRecordPage = () => {
     .patient-row span {
       white-space: nowrap;
     }
-    /* section — 允许跨页拆分，让内容自然流式排列 */
+    /* section — 单个 section 不跨页拆分 */
     .section {
-      margin-bottom: 6px;
-      break-inside: auto;
-      page-break-inside: auto;
+      margin-bottom: 4px;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
     .section-label {
       font-weight: normal;
@@ -964,9 +839,9 @@ const ClinicRecordPage = () => {
       margin-bottom: 1px;
     }
     .section-body {
-      font-size: 11pt;
+      font-size: 10.5pt;
       color: #1a202c;
-      line-height: 1.45;
+      line-height: 1.35;
     }
     .indent-text {
       text-indent: 2em;
@@ -974,7 +849,7 @@ const ClinicRecordPage = () => {
     .indent-list {
       padding-left: 2em;
     }
-    /* 列表条目内不拆分（单行条目，避免序号和名称拆到两页） */
+    /* 列表条目内不拆分 */
     .indent-list > div {
       padding: 1px 0;
       break-inside: avoid;
@@ -983,15 +858,17 @@ const ClinicRecordPage = () => {
     /* 处方 */
     .rx-label {
       font-weight: bold;
-      font-size: 13pt;
-      margin: 4px 0 2px 0;
+      font-size: 12pt;
+      margin: 3px 0 1px 0;
       font-family: Georgia, serif;
     }
     .prescription-list {
       padding-left: 1.5em;
     }
     .rx-item {
-      margin-bottom: 3px;
+      margin-bottom: 2px;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
     .rx-usage {
       padding-left: 2em;
@@ -999,8 +876,8 @@ const ClinicRecordPage = () => {
     /* 签名 */
     .signature-block {
       text-align: right;
-      margin-top: 14px;
-      margin-bottom: 10px;
+      margin-top: 10px;
+      margin-bottom: 6px;
       line-height: 1;
       break-inside: avoid;
       page-break-inside: avoid;
@@ -1011,27 +888,27 @@ const ClinicRecordPage = () => {
     .signature-line {
       display: inline-block;
       border-bottom: 1px solid #333;
-      min-width: 130px;
-      padding-top: 16px;
+      min-width: 110px;
+      padding-top: 14px;
       margin-left: 4px;
       vertical-align: middle;
     }
     .signature-img {
-      height: 64px;
+      height: 52px;
       width: auto;
       vertical-align: middle;
       margin-left: 4px;
     }
-    /* 页脚：三栏布局，左空 / 中间页码 / 右边打印时间 */
+    /* 页脚：页码 + 打印时间 */
     .footer {
       position: fixed;
-      bottom: 6mm;
-      left: 16mm;
-      right: 16mm;
+      bottom: 4mm;
+      left: 14mm;
+      right: 14mm;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 9pt;
+      font-size: 8.5pt;
       color: #666;
     }
     .footer-left {
@@ -1053,6 +930,7 @@ const ClinicRecordPage = () => {
     p {
       orphans: 2;
       widows: 2;
+      margin: 0;
     }
     .whitespace-pre-wrap {
       white-space: pre-wrap;
@@ -1062,19 +940,19 @@ const ClinicRecordPage = () => {
       display: inline-block;
       vertical-align: top;
       text-align: center;
-      margin-right: 16px;
-      margin-top: 8px;
-      margin-bottom: 4px;
+      margin-right: 12px;
+      margin-top: 4px;
+      margin-bottom: 2px;
     }
     .treatment-qr svg {
-      width: 80px;
-      height: 80px;
+      width: 64px;
+      height: 64px;
       display: block;
     }
     .treatment-qr-text {
-      font-size: 10pt;
+      font-size: 9pt;
       color: #4a5568;
-      margin-top: 4px;
+      margin-top: 2px;
     }
   </style>
 </head>
@@ -1387,11 +1265,10 @@ const ClinicRecordPage = () => {
    }
 
    const visitDateFormatted = formatVisitDate(record.visitDate);
-  const printTimeFormatted = formatPrintTime();
 
-  // 抬头 + 患者信息（只出现在第 1 页）
+  // 抬头 + 患者信息
   const headerNode = (
-    <div data-measure-header>
+    <div>
       <div className="relative">
         <div className="flex items-start justify-between">
           {/* 左侧：医院logo + 名称 */}
@@ -1478,25 +1355,17 @@ const ClinicRecordPage = () => {
     </div>
   );
 
-  // 分页尚未完成时，先整体渲染一页，避免闪空
-  const pageSectionIndices: number[][] = pages.length > 0
-    ? pages
-    : [sections.map((_section: RecordSection, idx: number) => idx)];
-
-  const totalPages = pageSectionIndices.length;
-
   const pageStyle: CSSProperties = {
     ...RECORD_TEXT_STYLE,
     position: 'relative',
     width: `${PAGE_WIDTH_MM}mm`,
-    height: `${PAGE_HEIGHT_MM}mm`,
+    minHeight: `${PAGE_HEIGHT_MM}mm`,
     padding: `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
     boxSizing: 'border-box',
     backgroundColor: '#ffffff',
     display: 'flex',
     flexDirection: 'column',
     maxWidth: '100%',
-    overflow: 'hidden',
   };
 
   return (
@@ -1570,126 +1439,98 @@ const ClinicRecordPage = () => {
         </div>
       </div>
 
-      {/* A4 病历单（多页）- 屏幕端展示，打印时隐藏 */}
+      {/* A4 病历单（流式单页）- 屏幕端展示，打印时隐藏 */}
        <main className="py-6 md:py-8 px-4 print:hidden">
          <div
            ref={recordRef}
            className="record-pages-container mx-auto flex flex-col items-center"
-           style={{ gap: '16px', width: `${PAGE_WIDTH_MM}mm`, maxWidth: '100%' }}
+           style={{ width: `${PAGE_WIDTH_MM}mm`, maxWidth: '100%' }}
          >
-          {pageSectionIndices.map((sectionIndices, pageIdx) => {
-            const isLastPage = pageIdx === totalPages - 1;
-            return (
-              <div
-                key={pageIdx}
-                 className="a4-page bg-white shadow-md print:shadow-none border border-[#bee3f8] print:border-0"
-                style={pageStyle}
-              >
-                {pageIdx === 0 && headerNode}
+           <div
+             className="a4-page bg-white shadow-md print:shadow-none border border-[#bee3f8] print:border-0"
+             style={pageStyle}
+           >
+             {headerNode}
 
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: `${SECTION_GAP_PX}px`,
-                    marginTop: pageIdx === 0 ? `${HEADER_GAP_PX}px` : 0,
-                  }}
-                >
-                  {sectionIndices.map((idx) => (
-                    <div
-                      key={sections[idx].key}
-                      className="record-section"
-                    >
-                      {sections[idx].node}
-                    </div>
-                  ))}
-                  {/* 医师签名：只在最后一页，预留足够签名空间 */}
-                   {isLastPage && (
-                     <div
-                       style={{
-                         display: 'flex',
-                         justifyContent: 'flex-end',
-                         alignItems: 'flex-end',
-                         marginTop: '30px',
-                         paddingTop: '20px',
-                         marginBottom: '20px',
-                       }}
-                     >
-                       <span
-                         style={{
-                           fontSize: '14px',
-                           color: '#1a202c',
-                           whiteSpace: 'nowrap',
-                           marginRight: '4px',
-                         }}
-                       >
-                         医师签名：
-                       </span>
-                        {signed ? (
-                          <Image
-                            src={getDoctorSignature('乐可')}
-                            alt="医师签名"
-                            style={{
-                              height: '130px',
-                              verticalAlign: 'bottom',
-                             marginBottom: '-2px',
-                           }}
-                         />
-                       ) : (
-                         <span
-                           style={{
-                             display: 'inline-block',
-                             borderBottom: '1px solid #333',
-                             minWidth: '120px',
-                             paddingTop: '20px',
-                           }}
-                         />
-                       )}
-                     </div>
-                   )}
-                </div>
-
-                {/* 页脚：页码 + 打印时间 */}
-                <div
-                  className="page-footer"
-                  style={{
-                    position: 'absolute',
-                    left: `${PAGE_PADDING_SIDE_MM}mm`,
-                    right: `${PAGE_PADDING_SIDE_MM}mm`,
-                    bottom: '6mm',
-                    display: 'grid',
-                    gridTemplateColumns: '1fr auto 1fr',
-                    alignItems: 'end',
-                    fontSize: '12px',
-                    color: '#4a5568',
-                  }}
-                >
-                  <span></span>
-                  <span>第 {pageIdx + 1} 页 / 共 {totalPages} 页</span>
-                  <span style={{ textAlign: 'right' }}>
-                    打印时间：{printTimeFormatted}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-         {/* 底部说明 */}
-         <div className="max-w-[210mm] mx-auto mt-4 text-center text-xs text-[#a0aec0]">
-           <p>
-             本病历由「模拟门诊」生成。
-             <Link
-               to="/clinic"
-                className="text-[#3182ce] hover:underline ml-1"
+             <div
+               style={{
+                 display: 'flex',
+                 flexDirection: 'column',
+                 gap: `${SECTION_GAP_PX}px`,
+                 marginTop: `${HEADER_GAP_PX}px`,
+               }}
              >
-               再体验一次 →
-             </Link>
-           </p>
+               {sections.map((section) => (
+                 <div
+                   key={section.key}
+                   className="record-section"
+                   style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+                 >
+                   {section.node}
+                 </div>
+               ))}
+               {/* 医师签名：在内容末尾 */}
+                 <div
+                   style={{
+                     display: 'flex',
+                     justifyContent: 'flex-end',
+                     alignItems: 'flex-end',
+                     marginTop: '24px',
+                     paddingTop: '16px',
+                     marginBottom: '16px',
+                     breakInside: 'avoid',
+                     pageBreakInside: 'avoid',
+                   }}
+                 >
+                   <span
+                     style={{
+                       fontSize: '13px',
+                       color: '#1a202c',
+                       whiteSpace: 'nowrap',
+                       marginRight: '4px',
+                     }}
+                   >
+                     医师签名：
+                   </span>
+                    {signed ? (
+                      <Image
+                        src={getDoctorSignature('乐可')}
+                        alt="医师签名"
+                        style={{
+                          height: '110px',
+                          verticalAlign: 'bottom',
+                         marginBottom: '-2px',
+                        }}
+                      />
+                    ) : (
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          borderBottom: '1px solid #333',
+                          minWidth: '110px',
+                          paddingTop: '18px',
+                        }}
+                      />
+                    )}
+                 </div>
+             </div>
+           </div>
          </div>
-       </main>
 
-       {/* 离屏测量容器：宽度 = A4 内容区宽度（174mm），同时也作为导出图片的流式容器 */}
+          {/* 底部说明 */}
+          <div className="max-w-[210mm] mx-auto mt-4 text-center text-xs text-[#a0aec0]">
+            <p>
+              本病历由「模拟门诊」生成。
+              <Link
+                to="/clinic"
+                 className="text-[#3182ce] hover:underline ml-1"
+              >
+                再体验一次 →
+              </Link>
+            </p>
+          </div>
+        </main>
+
        {/* 打印/导出专用流式容器：屏幕端隐藏，供 html-to-image 导出长图使用 */}
         <div
           ref={printRef}
@@ -1765,48 +1606,9 @@ const ClinicRecordPage = () => {
                 />
               )}
            </div>
-         </div>
-
-        {/* 离屏测量容器：宽度 = A4 内容区宽度（174mm） */}
-       <div
-         aria-hidden="true"
-         style={{
-           position: 'absolute',
-           top: 0,
-           left: 0,
-           width: 0,
-           height: 0,
-           overflow: 'hidden',
-         }}
-       >
-         <div
-           ref={measureRef}
-           style={{
-             ...RECORD_TEXT_STYLE,
-             width: `${CONTENT_WIDTH_PX}px`,
-             visibility: 'hidden',
-             pointerEvents: 'none',
-           }}
-         >
-           {headerNode}
-           <div
-             style={{
-               display: 'flex',
-               flexDirection: 'column',
-               gap: `${SECTION_GAP_PX}px`,
-               marginTop: `${HEADER_GAP_PX}px`,
-             }}
-           >
-             {sections.map((section) => (
-               <div key={`measure-${section.key}`} data-measure-section>
-                 {section.node}
-               </div>
-             ))}
-           </div>
-         </div>
-       </div>
-     </div>
-     </ErrorBoundary>
+          </div>
+      </div>
+      </ErrorBoundary>
   );
 };
 

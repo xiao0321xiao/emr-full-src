@@ -209,11 +209,13 @@ export default function InventoryPage() {
     if (!(await showConfirm(`确定要删除药品「${item.drugName}」吗？此操作不可撤销。`))) return;
     try {
       await hisApi.deleteDrugInventory(item.id);
-    } catch {
-      // API 可能没实现，继续前端删
+      setItems((prev) => prev.filter((i) => i.id !== item.id));
+      toast.success('已删除');
+    } catch (error) {
+      logger.error('删除药品库存失败', error);
+      const message = (error as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
+      toast.error(message || '删除失败，请重试');
     }
-    setItems((prev) => prev.filter((i) => i.id !== item.id));
-    toast('已删除');
   };
 
   return (
