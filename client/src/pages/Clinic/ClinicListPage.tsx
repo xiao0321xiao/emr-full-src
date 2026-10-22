@@ -456,8 +456,9 @@ const ClinicListPage = () => {
           await createClinicRecord(payload);
           successCount += 1;
           newlySynced.push(String(rec.id));
-        } catch {
+        } catch (err: unknown) {
           failCount += 1;
+          logger.error('同步病历到HIS失败', err, rec.id);
         }
       }
 

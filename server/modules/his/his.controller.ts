@@ -13,6 +13,7 @@ import {
   HttpStatus,
   BadRequestException,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   IsString,
@@ -1009,7 +1010,11 @@ export class HisController {
     @Body() dto: CreateClinicRecordDto,
   ): Promise<{ id: string; recordNo: string; success: true }> {
     const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
-    await this.hisService.getCurrentUser(token);
+    if (token) {
+      await this.hisService.getCurrentUser(token);
+    } else if (!req.userContext?.userId) {
+      throw new UnauthorizedException('未登录');
+    }
     const result = await this.hisService.createClinicRecord(dto);
     return { id: result.id, recordNo: result.recordNo, success: true };
   }

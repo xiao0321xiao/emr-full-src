@@ -24,6 +24,7 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSelect, NurseSelect } from '@client/src/components/selectors';
+import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import type { Doctor } from '@client/src/data/doctors';
 import {
   searchSurgeries,
@@ -181,6 +182,7 @@ export default function RecordHomePage() {
     residentDoctor: '',
     chargeNurse: '',
   });
+  const [showSignature, setShowSignature] = useState(false);
 
   const fetchInpatients = useCallback(async () => {
     setLoadingList(true);
@@ -760,6 +762,27 @@ export default function RecordHomePage() {
                     />
                   </div>
                 </div>
+                <div className="mt-3 flex items-center gap-3">
+                  <label className="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={showSignature}
+                      onChange={(e) => setShowSignature(e.target.checked)}
+                      className="rounded"
+                    />
+                    显示电子签名
+                  </label>
+                </div>
+                {showSignature && (
+                  <div className="mt-3 flex flex-wrap gap-6">
+                    {signatures.attendingDoctor && (
+                      <DoctorSignature doctorName={signatures.attendingDoctor} showImage label="主治医师" />
+                    )}
+                    {signatures.residentDoctor && (
+                      <DoctorSignature doctorName={signatures.residentDoctor} showImage label="住院医师" />
+                    )}
+                  </div>
+                )}
               </SectionCard>
             </>
           )}
