@@ -139,6 +139,7 @@ const roleMap: Record<string, { label: string; className: string }> = {
 interface FormState {
   username: string;
   password: string;
+  employeeNo: string;
   realName: string;
   roles: (HisUserRole | 'therapist')[];
   departmentId: string | undefined;
@@ -154,6 +155,7 @@ interface FormState {
 const initialForm: FormState = {
   username: '',
   password: '',
+  employeeNo: '',
   realName: '',
   roles: ['doctor' as HisUserRole],
   departmentId: undefined,
@@ -231,6 +233,7 @@ function UserManagementPage() {
   const filtered = list.filter(
     (u) =>
       u.username.toLowerCase().includes(searchText.toLowerCase()) ||
+      (u.employeeNo || '').toLowerCase().includes(searchText.toLowerCase()) ||
       u.realName.includes(searchText) ||
       (u.department || '').includes(searchText),
   );
@@ -257,6 +260,7 @@ function UserManagementPage() {
     setForm({
       username: user.username,
       password: '',
+      employeeNo: user.employeeNo || '',
       realName: user.realName,
       roles: user.roles as (HisUserRole | 'therapist')[],
       departmentId: user.departmentId || undefined,
@@ -312,6 +316,7 @@ function UserManagementPage() {
     try {
         if (editingId) {
         const patchData: HisUpdateUserRequest = {
+          employeeNo: form.employeeNo.trim() || undefined,
           realName: form.realName.trim(),
           roles: form.roles as HisUserRole[],
           gender: form.gender,
@@ -332,6 +337,7 @@ function UserManagementPage() {
         const createData: HisCreateUserRequest = {
           username: form.username.trim(),
           password: form.password,
+          employeeNo: form.employeeNo.trim() || undefined,
           realName: form.realName.trim(),
           roles: form.roles as HisUserRole[],
           gender: form.gender,
@@ -477,7 +483,7 @@ function UserManagementPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
                 className="pl-9"
-                placeholder="搜索用户名/姓名/科室..."
+                placeholder="搜索用户名/工号/姓名/科室..."
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
               />
@@ -513,8 +519,9 @@ function UserManagementPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>用户名</TableHead>
-                  <TableHead>姓名</TableHead>
+                 <TableHead>用户名</TableHead>
+                   <TableHead>工号</TableHead>
+                   <TableHead>姓名</TableHead>
                   <TableHead>角色</TableHead>
                   <TableHead>科室</TableHead>
                   <TableHead>职称</TableHead>
@@ -526,30 +533,31 @@ function UserManagementPage() {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center text-slate-400 py-12 text-sm">
+                      <TableCell colSpan={9} className="text-center text-slate-400 py-12 text-sm">
                       加载中...
                     </TableCell>
                   </TableRow>
                 ) : filtered.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center text-slate-400 py-12 text-sm">
+                    <TableCell colSpan={9} className="text-center text-slate-400 py-12 text-sm">
                       暂无用户数据
                     </TableCell>
                   </TableRow>
                 ) : (
                   filtered.map((user) => (
                     <TableRow key={user.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
-                            <UserRound className="w-4 h-4 text-blue-600" />
-                          </div>
-                          <span className="font-medium text-slate-700 font-mono text-sm">
-                            {user.username}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-slate-600">{user.realName}</TableCell>
+                       <TableCell>
+                         <div className="flex items-center gap-2">
+                           <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
+                             <UserRound className="w-4 h-4 text-blue-600" />
+                           </div>
+                           <span className="font-medium text-slate-700 font-mono text-sm">
+                             {user.username}
+                           </span>
+                         </div>
+                       </TableCell>
+                       <TableCell className="text-slate-600 font-mono text-sm">{user.employeeNo || '-'}</TableCell>
+                       <TableCell className="text-slate-600">{user.realName}</TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
                           {user.roles.length > 0 ? (
@@ -656,21 +664,32 @@ function UserManagementPage() {
           </DialogHeader>
           <div className="space-y-4 py-2 max-h-[70vh] overflow-y-auto">
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="user-username">
-                  用户名 <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="user-username"
-                  value={form.username}
-                  onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))}
-                  placeholder="登录用户名"
-                  disabled={!!editingId}
-                />
-              </div>
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="user-password">
+               <div className="space-y-2">
+                 <Label htmlFor="user-username">
+                   用户名 <span className="text-red-500">*</span>
+                 </Label>
+                 <Input
+                   id="user-username"
+                   value={form.username}
+                   onChange={(e) => setForm((f) => ({ ...f, username: e.target.value }))}
+                   placeholder="登录用户名"
+                   disabled={!!editingId}
+                 />
+               </div>
+               <div className="space-y-2">
+                 <Label htmlFor="user-employeeNo">工号</Label>
+                 <Input
+                   id="user-employeeNo"
+                   value={form.employeeNo}
+                   onChange={(e) => setForm((f) => ({ ...f, employeeNo: e.target.value }))}
+                   placeholder="请输入工号"
+                 />
+               </div>
+             </div>
+             <div className="grid grid-cols-2 gap-4">
+               <div className="space-y-2">
+                 <div className="flex items-center gap-2">
+                   <Label htmlFor="user-password">
                     {editingId ? '密码' : '密码'}
                     {!editingId && <span className="text-red-500">*</span>}
                   </Label>

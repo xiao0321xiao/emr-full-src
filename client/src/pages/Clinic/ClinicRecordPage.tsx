@@ -20,6 +20,7 @@ import hospitalLogo from '@client/src/assets/hospital-logo.png';
 import signatureImg from '@client/src/assets/signature.png';
 import { Image } from '@client/src/components/ui/image';
 import { QRCodeSVG } from 'qrcode.react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -724,11 +725,54 @@ const ClinicRecordPage = () => {
         `<div class="whitespace-pre-wrap">${record.healthEducation}</div>`,
       );
     }
-    const treatmentHtml = treatmentItems.length > 0
+
+    // 心理测评 + 二维码
+    const psychItem = record.treatmentPlan.find(
+      (t) => t.key === 'psychological-assessment',
+    );
+    let psychAssessmentHtml = '';
+    let qrCodeHtml = '';
+    if (psychItem?.details) {
+      const details = psychItem.details;
+      psychAssessmentHtml = `<div>心理测评：${details}</div>`;
+
+      // 识别量表
+      const scaleKeys: string[] = [];
+      PSYCHOLOGICAL_ASSESSMENT_SCALES.forEach((s) => {
+        if (details.includes(s.name) || details.includes(s.key) || details.includes(s.englishAbbr)) {
+          const scaleKey = s.key.toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (!scaleKeys.includes(scaleKey)) scaleKeys.push(scaleKey);
+        }
+      });
+
+      // 生成二维码 SVG 字符串
+      if (scaleKeys.length > 0) {
+        const batchUrl = resolveAppUrl(`/clinic/assessment-task?scales=${scaleKeys.join(',')}`);
+        const qrSvgString = renderToStaticMarkup(
+          <QRCodeSVG
+            value={batchUrl}
+            size={80}
+            level="M"
+            includeMargin={false}
+          />,
+        );
+        qrCodeHtml = `
+          <div class="treatment-qr">
+            ${qrSvgString}
+            <div class="treatment-qr-text">扫码完成心理测评</div>
+          </div>
+        `;
+      }
+    }
+
+    const hasTreatmentContent = treatmentItems.length > 0 || psychAssessmentHtml;
+    const treatmentHtml = hasTreatmentContent
       ? `<div class="section">
            <div class="section-label">诊 疗 意 见：</div>
            <div class="section-body indent-list">
+             ${qrCodeHtml}
              ${treatmentItems.join('')}
+             ${psychAssessmentHtml}
            </div>
          </div>`
       : '';
@@ -992,6 +1036,23 @@ const ClinicRecordPage = () => {
     }
     .whitespace-pre-wrap {
       white-space: pre-wrap;
+    }
+    /* 心理测评二维码 */
+    .treatment-qr {
+      float: right;
+      text-align: center;
+      margin-left: 16px;
+      margin-bottom: 8px;
+    }
+    .treatment-qr svg {
+      width: 80px;
+      height: 80px;
+      display: block;
+    }
+    .treatment-qr-text {
+      font-size: 10pt;
+      color: #4a5568;
+      margin-top: 4px;
     }
   </style>
 </head>

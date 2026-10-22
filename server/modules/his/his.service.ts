@@ -9,7 +9,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, ilike, count, sql, inArray } from 'drizzle-orm';
+import { eq, desc, and, or, ilike, count, sql, inArray } from 'drizzle-orm';
 import { randomBytes, pbkdf2Sync } from 'crypto';
 import {
   hisDepartments,
@@ -259,6 +259,7 @@ export class HisService implements OnModuleInit {
         .values({
           username: 'LEKE',
           passwordHash,
+          employeeNo: '0001',
           realName: '系统管理员',
           email: 'leke@hospital.local',
           role: ['admin'],
@@ -282,9 +283,10 @@ export class HisService implements OnModuleInit {
       .values({
         username: 'LEKE',
         passwordHash,
+        employeeNo: '0001',
         realName: '系统管理员',
         email: 'leke@hospital.local',
-      })
+      } as any)
       .returning({ id: appUsers.id, username: appUsers.username });
     const row = rows[0];
     if (!row) return null;
@@ -312,6 +314,7 @@ export class HisService implements OnModuleInit {
       { name: 'level', definition: 'VARCHAR(20)' },
       { name: 'signature_url', definition: 'VARCHAR(500)' },
       { name: 'is_active', definition: 'BOOLEAN DEFAULT TRUE' },
+      { name: 'employee_no', definition: 'VARCHAR(20)' },
     ];
 
     const colResult = await this.db.execute(sql`
@@ -630,6 +633,7 @@ export class HisService implements OnModuleInit {
     return {
       id: row.id,
       username: row.username,
+      employeeNo: row.employeeNo ?? '',
       realName: row.realName ?? '',
       gender: row.gender ?? '',
       age: row.age ?? '',
@@ -1347,7 +1351,7 @@ export class HisService implements OnModuleInit {
     const [user] = await this.db
       .select()
       .from(appUsers)
-      .where(eq(appUsers.username, username))
+      .where(or(eq(appUsers.username, username), eq((appUsers as any).employeeNo, username)))
       .limit(1);
 
     if (!user || !verifyPassword(password, user.passwordHash)) {
@@ -1416,7 +1420,7 @@ export class HisService implements OnModuleInit {
     const [user] = await this.db
       .select()
       .from(appUsers)
-      .where(eq(appUsers.username, username))
+      .where(or(eq(appUsers.username, username), eq((appUsers as any).employeeNo, username)))
       .limit(1);
     if (!user) {
       throw new UnauthorizedException('用户不存在');
@@ -1477,12 +1481,13 @@ export class HisService implements OnModuleInit {
       .values({
         username: dto.username,
         passwordHash,
+        employeeNo: (dto as any).employeeNo,
         realName: dto.realName,
         gender: dto.gender,
         age: dto.age,
         phone: dto.phone,
         email: dto.email,
-      })
+      } as any)
       .returning();
 
     if (!row) throw new BadRequestException('创建用户失败');
@@ -1529,6 +1534,7 @@ export class HisService implements OnModuleInit {
     if (!existing) throw new NotFoundException('用户不存在');
 
     const patch: any = {};
+    if (dto.employeeNo !== undefined) patch.employeeNo = dto.employeeNo;
     if (dto.realName !== undefined) patch.realName = dto.realName;
     if (dto.gender !== undefined) patch.gender = dto.gender;
     if (dto.age !== undefined) patch.age = dto.age;

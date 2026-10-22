@@ -152,14 +152,19 @@ const ClinicConsultPage = () => {
   const [comboDraft, setComboDraft] = useState<DiagnosisItem | null>(null);
   const [comboEditIndex, setComboEditIndex] = useState<number | null>(null);
 
-  // 辅助检查：已勾选项目 + 其他文本 + 弹窗状态 + 弹窗内草稿（确认后才同步到主状态）
+  // 辅助检查：已勾选项目 + 其他文本 + 两个弹窗（开具检查 / 查看结果）+ 弹窗内草稿
   // 采用 draft 模式是为了支持"取消"操作不污染已保存数据
   const [auxExamChecked, setAuxExamChecked] = useState<AuxExamChecked>({});
   const [auxExamOther, setAuxExamOther] = useState('');
-  const [auxExamDialogOpen, setAuxExamDialogOpen] = useState(false);
+  const [auxPrescribeDialogOpen, setAuxPrescribeDialogOpen] = useState(false);
+  const [auxResultDialogOpen, setAuxResultDialogOpen] = useState(false);
+  // 开具检查弹窗草稿：勾选的项目 + 自定义名称
   const [auxExamDraft, setAuxExamDraft] = useState<AuxExamChecked>({});
-  const [auxExamDraftOther, setAuxExamDraftOther] = useState('');
+  const [auxExamDraftCustomNames, setAuxExamDraftCustomNames] = useState<Record<string, string>>({});
   const [auxExamSearch, setAuxExamSearch] = useState('');
+  // 查看结果弹窗草稿：结果值 + 其他文本
+  const [auxResultDraft, setAuxResultDraft] = useState<AuxExamChecked>({});
+  const [auxResultDraftOther, setAuxResultDraftOther] = useState('');
 
   // 药物选择弹窗：控制显隐、当前 Tab（精神科/全科）、搜索关键词、展开的分类
   const [drugDialogOpen, setDrugDialogOpen] = useState(false);
@@ -203,9 +208,8 @@ const ClinicConsultPage = () => {
   const [customDrugDuration, setCustomDrugDuration] = useState('');
   const [customDrugQuantity, setCustomDrugQuantity] = useState('1');
 
-  // 辅助检查自定义项
+  // 辅助检查自定义项（开具弹窗用）
   const [auxExamCustomName, setAuxExamCustomName] = useState('');
-  const [auxExamCustomResult, setAuxExamCustomResult] = useState('');
 
   // 心理测评二级弹窗
   const [assessmentDialogOpen, setAssessmentDialogOpen] = useState(false);
@@ -511,12 +515,20 @@ const ClinicConsultPage = () => {
     openComboModal(item.diseaseKey, item, index);
   };
 
-  // 辅助检查
-  const openAuxExamDialog = () => {
+  // 辅助检查 —— 开具检查弹窗
+  const openAuxPrescribeDialog = () => {
     setAuxExamDraft({ ...auxExamChecked });
-    setAuxExamDraftOther(auxExamOther);
     setAuxExamDraftCustomNames({ ...customExamNames });
-    setAuxExamDialogOpen(true);
+    setAuxExamCustomName('');
+    setAuxExamSearch('');
+    setAuxPrescribeDialogOpen(true);
+  };
+
+  // 辅助检查 —— 查看结果弹窗
+  const openAuxResultDialog = () => {
+    setAuxResultDraft({ ...auxExamChecked });
+    setAuxResultDraftOther(auxExamOther);
+    setAuxResultDialogOpen(true);
   };
 
   const toggleDraftAuxExamItem = (itemKey: string) => {
@@ -603,50 +615,49 @@ const ClinicConsultPage = () => {
     });
   };
 
-  const confirmAuxExamDialog = () => {
+  const confirmAuxPrescribeDialog = () => {
     setAuxExamChecked(auxExamDraft);
-    setAuxExamOther(auxExamDraftOther);
-    syncAuxExamToRecord(auxExamDraft, auxExamDraftOther);
-    setAuxExamDialogOpen(false);
+    setCustomExamNames(auxExamDraftCustomNames);
+    // 开具后同步：新勾选项 result 为空 → 显示为【待查】
+    syncAuxExamToRecordWithCustom(auxExamDraft, auxExamOther, auxExamDraftCustomNames);
+    setAuxPrescribeDialogOpen(false);
   };
 
-  const syncAuxExamToRecord = (checked: AuxExamChecked, other: string) => {
-    const parts: string[] = [];
-    for (const cat of AUXILIARY_EXAM_CATEGORIES) {
-      for (const item of cat.items) {
-        const state = checked[item.key];
-        if (state?.checked) {
-          const result = state.result.trim() || item.defaultResult || '未填写';
-          let line = `${item.name}：${result}`;
-          const appParts: string[] = [];
-          if (state.examSite?.trim()) appParts.push(`申请部位：${state.examSite.trim()}`);
-          if (state.clinicalPurpose?.trim()) appParts.push(`目的：${state.clinicalPurpose.trim()}`);
-          if (appParts.length > 0) {
-            line += `\n[${appParts.join(' | ')}]`;
-          }
-          parts.push(line);
-        }
-      }
-    }
-    // 自定义检查项
-    for (const [key, state] of Object.entries(checked)) {
-      if (key.startsWith('custom-exam-') && state.checked) {
-        const name = customExamNames[key] || '自定义检查';
-        const result = state.result.trim() || '未填写';
-        let line = `${name}：${result}`;
-        const appParts: string[] = [];
-        if (state.examSite?.trim()) appParts.push(`申请部位：${state.examSite.trim()}`);
-        if (state.clinicalPurpose?.trim()) appParts.push(`目的：${state.clinicalPurpose.trim()}`);
-        if (appParts.length > 0) {
-          line += `\n[${appParts.join(' | ')}]`;
-        }
-        parts.push(line);
-      }
-    }
-    if (other.trim()) {
-      parts.push(`其他：${other.trim()}`);
-    }
-    updateField('auxiliaryExam', parts.join('\n'));
+  const confirmAuxResultDialog = () => {
+    setAuxExamChecked(auxResultDraft);
+    setAuxExamOther(auxResultDraftOther);
+    syncAuxExamToRecordWithCustom(auxResultDraft, auxResultDraftOther, customExamNames);
+    setAuxResultDialogOpen(false);
+  };
+
+  const updateResultDraftResult = (itemKey: string, result: string) => {
+    setAuxResultDraft((prev) => {
+      const next = { ...prev };
+      const existing = prev[itemKey];
+      next[itemKey] = {
+        checked: existing?.checked ?? true,
+        result,
+        examSite: existing?.examSite ?? '',
+        clinicalPurpose: existing?.clinicalPurpose ?? '',
+        clinicalDiagnosis: existing?.clinicalDiagnosis ?? '',
+      };
+      return next;
+    });
+  };
+
+  const updateResultDraftPreset = (itemKey: string, preset: string) => {
+    setAuxResultDraft((prev) => {
+      const next = { ...prev };
+      const existing = prev[itemKey];
+      next[itemKey] = {
+        checked: existing?.checked ?? true,
+        result: preset,
+        examSite: existing?.examSite ?? '',
+        clinicalPurpose: existing?.clinicalPurpose ?? '',
+        clinicalDiagnosis: existing?.clinicalDiagnosis ?? '',
+      };
+      return next;
+    });
   };
 
   const removeAuxExamItem = (key: string) => {
@@ -657,13 +668,15 @@ const ClinicConsultPage = () => {
       const nextNames = { ...customExamNames };
       delete nextNames[key];
       setCustomExamNames(nextNames);
+      syncAuxExamToRecordWithCustom(next, auxExamOther, nextNames);
+    } else {
+      syncAuxExamToRecordWithCustom(next, auxExamOther, customExamNames);
     }
-    syncAuxExamToRecord(next, auxExamOther);
   };
 
   const removeAuxExamOther = () => {
     setAuxExamOther('');
-    syncAuxExamToRecord(auxExamChecked, '');
+    syncAuxExamToRecordWithCustom(auxExamChecked, '', customExamNames);
   };
 
   // 已选检查项（用于 chip 展示）
@@ -1114,7 +1127,7 @@ const ClinicConsultPage = () => {
       ...prev,
       [customKey]: {
         checked: true,
-        result: auxExamCustomResult.trim(),
+        result: '',
         examSite: '',
         clinicalPurpose: '',
         clinicalDiagnosis:
@@ -1128,21 +1141,10 @@ const ClinicConsultPage = () => {
       [customKey]: customName,
     }));
     setAuxExamCustomName('');
-    setAuxExamCustomResult('');
   };
 
   // 自定义检查项名称映射
   const [customExamNames, setCustomExamNames] = useState<Record<string, string>>({});
-  const [auxExamDraftCustomNames, setAuxExamDraftCustomNames] = useState<Record<string, string>>({});
-
-  // 同步自定义检查项名称到主状态（在 confirmAuxExamDialog 后需要把新 custom 项同步上去）
-  const confirmAuxExamDialogWithCustom = () => {
-    setAuxExamChecked(auxExamDraft);
-    setAuxExamOther(auxExamDraftOther);
-    setCustomExamNames(auxExamDraftCustomNames);
-    syncAuxExamToRecordWithCustom(auxExamDraft, auxExamDraftOther, auxExamDraftCustomNames);
-    setAuxExamDialogOpen(false);
-  };
 
   const syncAuxExamToRecordWithCustom = (
     checked: AuxExamChecked,
@@ -1154,8 +1156,13 @@ const ClinicConsultPage = () => {
       for (const item of cat.items) {
         const state = checked[item.key];
         if (state?.checked) {
-          const result = state.result.trim() || item.defaultResult || '未填写';
-          let line = `${item.name}：${result}`;
+          const result = state.result.trim();
+          let line: string;
+          if (result) {
+            line = `${item.name}：${result}`;
+          } else {
+            line = `【待查】${item.name}`;
+          }
           const appParts: string[] = [];
           if (state.examSite?.trim()) appParts.push(`申请部位：${state.examSite.trim()}`);
           if (state.clinicalPurpose?.trim()) appParts.push(`目的：${state.clinicalPurpose.trim()}`);
@@ -1170,8 +1177,13 @@ const ClinicConsultPage = () => {
     for (const [key, state] of Object.entries(checked)) {
       if (key.startsWith('custom-exam-') && state.checked) {
         const name = customNames[key] || '自定义检查';
-        const result = state.result.trim() || '未填写';
-        let line = `${name}：${result}`;
+        const result = state.result.trim();
+        let line: string;
+        if (result) {
+          line = `${name}：${result}`;
+        } else {
+          line = `【待查】${name}`;
+        }
         const appParts: string[] = [];
         if (state.examSite?.trim()) appParts.push(`申请部位：${state.examSite.trim()}`);
         if (state.clinicalPurpose?.trim()) appParts.push(`目的：${state.clinicalPurpose.trim()}`);
@@ -1847,15 +1859,25 @@ const ClinicConsultPage = () => {
             <p className="mb-1" style={labelStyle}>
               辅 助 检 查：
             </p>
-            <div className="pl-10 space-y-2">
-              <button
-                type="button"
-                onClick={openAuxExamDialog}
-                className="px-3 py-1.5 text-sm border border-[#3182ce] text-[#3182ce] bg-white rounded-[2px] hover:bg-[#ebf4ff] transition-colors"
-                style={{ fontFamily: '"SimSun", "宋体", serif' }}
-              >
-                选择辅助检查项目
-              </button>
+             <div className="pl-10 space-y-2">
+               <div className="flex gap-2">
+                 <button
+                   type="button"
+                   onClick={openAuxPrescribeDialog}
+                   className="px-3 py-1.5 text-sm bg-[#3182ce] text-white rounded-[2px] hover:bg-[#2c5282] transition-colors"
+                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                 >
+                   开具检查
+                 </button>
+                 <button
+                   type="button"
+                   onClick={openAuxResultDialog}
+                   className="px-3 py-1.5 text-sm border border-[#3182ce] text-[#3182ce] bg-white rounded-[2px] hover:bg-[#ebf4ff] transition-colors"
+                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                 >
+                   查看结果
+                 </button>
+               </div>
                {(selectedAuxExamItemsWithCustom.length > 0 || auxExamOther.trim()) && (
                  <div className="space-y-1.5">
                    {selectedAuxExamItemsWithCustom.map((item) => {
@@ -1968,125 +1990,120 @@ const ClinicConsultPage = () => {
             </div>
           </div>
 
-          {/* 辅助检查弹窗 */}
-          <Dialog open={auxExamDialogOpen} onOpenChange={setAuxExamDialogOpen}>
-            <DialogContent
-              className="max-w-3xl max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
-              showCloseButton={false}
-            >
-               <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white">
-                 <DialogTitle
-                   className="text-base text-white"
-                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                 >
-                   辅助检查项目选择
-                 </DialogTitle>
-               </DialogHeader>
-               <div className="flex-1 overflow-y-auto px-5 py-3 flex flex-col">
-                 {/* 搜索框 */}
-                 <div className="mb-3 flex-shrink-0">
-                   <input
-                     type="text"
-                     value={auxExamSearch}
-                     onChange={(e) => setAuxExamSearch(e.target.value)}
-                     placeholder="搜索检查项目（如血常规、心电图、头颅MRI）"
-                     className="w-full px-3 py-2 text-sm border border-[#cbd5e0] rounded focus:outline-none focus:border-[#3182ce]"
-                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                   />
-                 </div>
+          {/* 开具检查弹窗 */}
+           <Dialog open={auxPrescribeDialogOpen} onOpenChange={setAuxPrescribeDialogOpen}>
+             <DialogContent
+               className="max-w-3xl max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
+               showCloseButton={false}
+             >
+                <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white">
+                  <DialogTitle
+                    className="text-base text-white"
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  >
+                    开具辅助检查
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="flex-1 overflow-y-auto px-5 py-3 flex flex-col">
+                  {/* 搜索框 */}
+                  <div className="mb-3 flex-shrink-0">
+                    <input
+                      type="text"
+                      value={auxExamSearch}
+                      onChange={(e) => setAuxExamSearch(e.target.value)}
+                      placeholder="搜索检查项目（如血常规、心电图、头颅MRI）"
+                      className="w-full px-3 py-2 text-sm border border-[#cbd5e0] rounded focus:outline-none focus:border-[#3182ce]"
+                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                    />
+                  </div>
 
-                 {/* 已选项目固定显示 */}
-                 {selectedAuxDraftItems.length > 0 && (
-                   <div className="mb-3 px-3 py-2 bg-[#ebf8ff] border border-[#bee3f8] rounded text-xs flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                     <span className="text-[#2c5282] font-medium">已选：</span>
-                     <span className="text-[#1a202c]">
-                       {selectedAuxDraftItems.map((s) => s.name).join('、')}
-                     </span>
-                   </div>
-                 )}
+                  {/* 已选项目固定显示 */}
+                  {selectedAuxDraftItems.length > 0 && (
+                    <div className="mb-3 px-3 py-2 bg-[#ebf8ff] border border-[#bee3f8] rounded text-xs flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                      <span className="text-[#2c5282] font-medium">已选：</span>
+                      <span className="text-[#1a202c]">
+                        {selectedAuxDraftItems.map((s) => s.name).join('、')}
+                      </span>
+                    </div>
+                  )}
 
-                 {auxExamSearch.trim() ? (
-                   // 搜索模式：跨大类平铺结果
-                   <div className="flex-1 overflow-y-auto -mx-1 px-1">
-                     {(() => {
-                       const q = auxExamSearch.trim().toLowerCase();
-                       const matches: { item: AuxExamItem; categoryName: string }[] = [];
-                       for (const cat of AUXILIARY_EXAM_CATEGORIES) {
-                         for (const item of cat.items) {
-                           if (
-                             item.name.toLowerCase().includes(q) ||
-                             item.key.toLowerCase().includes(q) ||
-                             cat.name.toLowerCase().includes(q)
-                           ) {
-                             matches.push({ item, categoryName: cat.name });
-                           }
-                         }
-                       }
-                       if (matches.length === 0) {
-                         return (
-                           <p className="text-center text-[#718096] text-xs py-6" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                             未找到匹配的检查项目
-                           </p>
-                         );
-                       }
-                       return (
-                         <div className="space-y-1.5">
-                           {matches.map(({ item, categoryName }) => {
-                             const state = auxExamDraft[item.key];
-                             const checked = state?.checked ?? false;
-                             const result = state?.result ?? '';
-                             return (
-                               <div
-                                 key={item.key}
-                                 className="flex items-center gap-2 px-2 py-1.5 border border-[#edf2f7] rounded-[2px] hover:bg-[#f7fafc]"
-                               >
-                                 <input
-                                   type="checkbox"
-                                   checked={checked}
-                                   onChange={() => toggleDraftAuxExamItem(item.key)}
-                                   className="w-4 h-4 accent-[#3182ce] flex-shrink-0 cursor-pointer"
-                                 />
-                                 <div className="flex-1 min-w-0">
-                                   <div className="text-xs text-[#1a202c] truncate" style={{ fontFamily: '"SimSun", "宋体", serif' }} title={item.name}>
-                                     {item.name}
-                                   </div>
-                                   <div className="text-[10px] text-[#a0aec0]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                     {categoryName}
-                                   </div>
-                                 </div>
-                               </div>
-                             );
-                           })}
-                         </div>
-                       );
-                     })()}
-                   </div>
-                 ) : (
-                   // 普通模式：分类 tab
-                   <Tabs defaultValue={AUXILIARY_EXAM_CATEGORIES[0]?.key ?? 'lab'} className="flex-1 flex flex-col">
-                     <TabsList className="mb-3 bg-[#f7fafc] p-0 rounded-[2px] border border-[#e2e8f0] flex-shrink-0">
-                       {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
-                         <TabsTrigger
-                           key={cat.key}
-                           value={cat.key}
-                           className="data-[state=active]:bg-[#3182ce] data-[state=active]:text-white data-[state=active]:border-[#3182ce] px-3 py-1 text-xs rounded-none border-0"
-                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                         >
-                           {cat.name}
-                         </TabsTrigger>
-                       ))}
-                     </TabsList>
-                     <div className="flex-1 overflow-y-auto">
-                       {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
-                         <TabsContent key={cat.key} value={cat.key} className="mt-0 h-full">
+                  {auxExamSearch.trim() ? (
+                    // 搜索模式：跨大类平铺结果
+                    <div className="flex-1 overflow-y-auto -mx-1 px-1">
+                      {(() => {
+                        const q = auxExamSearch.trim().toLowerCase();
+                        const matches: { item: AuxExamItem; categoryName: string }[] = [];
+                        for (const cat of AUXILIARY_EXAM_CATEGORIES) {
+                          for (const item of cat.items) {
+                            if (
+                              item.name.toLowerCase().includes(q) ||
+                              item.key.toLowerCase().includes(q) ||
+                              cat.name.toLowerCase().includes(q)
+                            ) {
+                              matches.push({ item, categoryName: cat.name });
+                            }
+                          }
+                        }
+                        if (matches.length === 0) {
+                          return (
+                            <p className="text-center text-[#718096] text-xs py-6" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                              未找到匹配的检查项目
+                            </p>
+                          );
+                        }
+                        return (
+                          <div className="space-y-1.5">
+                            {matches.map(({ item, categoryName }) => {
+                              const state = auxExamDraft[item.key];
+                              const checked = state?.checked ?? false;
+                              return (
+                                <div
+                                  key={item.key}
+                                  className="flex items-center gap-2 px-2 py-1.5 border border-[#edf2f7] rounded-[2px] hover:bg-[#f7fafc]"
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleDraftAuxExamItem(item.key)}
+                                    className="w-4 h-4 accent-[#3182ce] flex-shrink-0 cursor-pointer"
+                                  />
+                                  <div className="flex-1 min-w-0">
+                                    <div className="text-xs text-[#1a202c] truncate" style={{ fontFamily: '"SimSun", "宋体", serif' }} title={item.name}>
+                                      {item.name}
+                                    </div>
+                                    <div className="text-[10px] text-[#a0aec0]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                      {categoryName}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  ) : (
+                    // 普通模式：分类 tab
+                    <Tabs defaultValue={AUXILIARY_EXAM_CATEGORIES[0]?.key ?? 'lab'} className="flex-1 flex flex-col">
+                      <TabsList className="mb-3 bg-[#f7fafc] p-0 rounded-[2px] border border-[#e2e8f0] flex-shrink-0">
+                        {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
+                          <TabsTrigger
+                            key={cat.key}
+                            value={cat.key}
+                            className="data-[state=active]:bg-[#3182ce] data-[state=active]:text-white data-[state=active]:border-[#3182ce] px-3 py-1 text-xs rounded-none border-0"
+                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                          >
+                            {cat.name}
+                          </TabsTrigger>
+                        ))}
+                      </TabsList>
+                      <div className="flex-1 overflow-y-auto">
+                        {AUXILIARY_EXAM_CATEGORIES.map((cat) => (
+                          <TabsContent key={cat.key} value={cat.key} className="mt-0 h-full">
                            <div className="space-y-1.5">
                               {cat.items.map((item: AuxExamItem) => {
                                 const state = auxExamDraft[item.key];
                                 const checked = state?.checked ?? false;
-                                const result = state?.result ?? '';
-                                const examSite = state?.examSite ?? '';
-                                const clinicalPurpose = state?.clinicalPurpose ?? '';
-                                const clinicalDiagnosis = state?.clinicalDiagnosis ?? '';
                                 return (
                                   <div
                                     key={item.key}
@@ -2106,178 +2123,78 @@ const ClinicConsultPage = () => {
                                     >
                                       {item.name}
                                     </span>
-                                    <ComboboxSelect
-                                      value={result}
-                                      onChange={(val) =>
-                                        updateDraftAuxExamPreset(item.key, val)
-                                      }
-                                      disabled={!checked}
-                                      options={item.presetResults.map((pr) => ({
-                                        value: pr,
-                                        label: pr || '-- 请选择结果 --',
-                                      }))}
-                                      placeholder="-- 请选择结果 --"
-                                      searchPlaceholder="搜索结果..."
-                                      allowCustom={true}
-                                      size="sm"
-                                      className="w-44"
-                                    />
-                                    <input
-                                      type="text"
-                                      value={result}
-                                      onChange={(e) =>
-                                        updateDraftAuxExamResult(item.key, e.target.value)
-                                      }
-                                      disabled={!checked}
-                                      placeholder="手动输入结果（覆盖预设）"
-                                      className={`flex-1 px-2 py-1 text-xs border rounded-[2px] focus:outline-none bg-white ${
-                                        checked
-                                          ? 'border-[#cbd5e0] focus:border-[#3182ce] text-[#1a202c]'
-                                          : 'border-[#e2e8f0] bg-[#f7fafc] text-[#cbd5e0] cursor-not-allowed'
-                                      }`}
-                                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                    />
+                                    <div className="flex-1 text-[10px] text-[#a0aec0]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                      {item.defaultResult ? `默认结果：${item.defaultResult}` : ' '}
                                     </div>
-                                    {checked && (
-                                      <div className="mt-1.5 pt-1.5 border-t border-[#e2e8f0] grid grid-cols-3 gap-1.5">
-                                        <div>
-                                          <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                            检查部位
-                                          </label>
-                                          <input
-                                            type="text"
-                                            value={examSite}
-                                            onChange={(e) =>
-                                              updateDraftAuxExamField(item.key, 'examSite', e.target.value)
-                                            }
-                                            placeholder="如：胸部、腹部"
-                                            className="w-full px-1.5 py-0.5 text-[10px] border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
-                                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                          />
-                                        </div>
-                                        <div>
-                                          <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                            临床目的
-                                          </label>
-                                          <input
-                                            type="text"
-                                            value={clinicalPurpose}
-                                            onChange={(e) =>
-                                              updateDraftAuxExamField(item.key, 'clinicalPurpose', e.target.value)
-                                            }
-                                            placeholder="如：排查感染"
-                                            className="w-full px-1.5 py-0.5 text-[10px] border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
-                                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                          />
-                                        </div>
-                                        <div>
-                                          <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                            临床诊断
-                                          </label>
-                                          <input
-                                            type="text"
-                                            value={clinicalDiagnosis}
-                                            onChange={(e) =>
-                                              updateDraftAuxExamField(item.key, 'clinicalDiagnosis', e.target.value)
-                                            }
-                                            placeholder="临床诊断"
-                                            className="w-full px-1.5 py-0.5 text-[10px] border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
-                                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                          />
-                                        </div>
-                                      </div>
-                                    )}
+                                    </div>
                                   </div>
                                 );
                               })}
                            </div>
-                         </TabsContent>
-                       ))}
-                     </div>
-                   </Tabs>
-                 )}
-                <div className="mt-4">
-                  <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                    其他：
-                  </label>
-                  <textarea
-                    value={auxExamDraftOther}
-                    onChange={(e) => setAuxExamDraftOther(e.target.value)}
-                    rows={2}
-                    className={textareaClass}
-                    placeholder="其他辅助检查结果..."
-                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                  />
-                </div>
-
-                {/* 自定义检查项 */}
-                <div className="mt-4 border-t border-dashed border-[#e2e8f0] pt-3">
-                  <label className="text-xs text-[#4a5568] block mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                    自定义检查项：
-                  </label>
-                  <div className="flex flex-col gap-2">
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={auxExamCustomName}
-                        onChange={(e) => setAuxExamCustomName(e.target.value)}
-                        placeholder="检查项目名 *"
-                        className={`${inputClass} w-48 flex-shrink-0 px-3 py-2`}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                      />
-                      <input
-                        type="text"
-                        value={auxExamCustomResult}
-                        onChange={(e) => setAuxExamCustomResult(e.target.value)}
-                        placeholder="检查结果"
-                        className={`${inputClass} flex-1 px-3 py-2`}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                      />
-                      <button
-                        type="button"
-                        onClick={addCustomExamItem}
-                        className="px-4 py-2 text-sm bg-[#3182ce] text-white rounded-[2px] hover:bg-[#2c5282] transition-colors flex-shrink-0"
-                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                      >
-                        添加
-                      </button>
-                    </div>
-                  </div>
-                  {/* 已添加的自定义项 */}
-                  {Object.entries(auxExamDraft).filter(([k]) => k.startsWith('custom-exam-')).length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {Object.entries(auxExamDraft)
-                        .filter(([k]) => k.startsWith('custom-exam-') && auxExamDraft[k]?.checked)
-                        .map(([key, state]) => (
-                          <span
-                            key={key}
-                            className="px-2 py-0.5 text-xs bg-[#f0fff4] text-[#38a169] border border-[#c6f6d5] rounded-[2px] inline-flex items-center gap-1"
-                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                          >
-                            <span>
-                              {auxExamDraftCustomNames[key] || '自定义检查'}：{(state as { result: string }).result || '未填写'}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setAuxExamDraft((prev) => {
-                                  const next = { ...prev };
-                                  delete next[key];
-                                  return next;
-                                });
-                                setAuxExamDraftCustomNames((prev) => {
-                                  const next = { ...prev };
-                                  delete next[key];
-                                  return next;
-                                });
-                              }}
-                              className="text-[#38a169]/60 hover:text-[#c53030] flex-shrink-0"
-                              aria-label="删除自定义检查项"
-                            >
-                              <X className="w-3 h-3" />
-                            </button>
-                          </span>
+                          </TabsContent>
                         ))}
+                      </div>
+                    </Tabs>
+                  )}
+
+                 {/* 自定义检查项 */}
+                 <div className="mt-4 border-t border-dashed border-[#e2e8f0] pt-3">
+                   <label className="text-xs text-[#4a5568] block mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                     自定义检查项：
+                   </label>
+                   <div className="flex gap-2">
+                     <input
+                       type="text"
+                       value={auxExamCustomName}
+                       onChange={(e) => setAuxExamCustomName(e.target.value)}
+                       placeholder="检查项目名 *"
+                       className={`${inputClass} w-48 flex-shrink-0 px-3 py-2`}
+                       style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
+                     />
+                     <button
+                       type="button"
+                       onClick={addCustomExamItem}
+                       className="px-4 py-2 text-sm bg-[#3182ce] text-white rounded-[2px] hover:bg-[#2c5282] transition-colors flex-shrink-0"
+                       style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                     >
+                       添加
+                     </button>
+                   </div>
+                   {/* 已添加的自定义项 */}
+                   {Object.entries(auxExamDraft).filter(([k]) => k.startsWith('custom-exam-')).length > 0 && (
+                     <div className="flex flex-wrap gap-1 mt-2">
+                       {Object.entries(auxExamDraft)
+                         .filter(([k]) => k.startsWith('custom-exam-') && auxExamDraft[k]?.checked)
+                         .map(([key]) => (
+                           <span
+                             key={key}
+                             className="px-2 py-0.5 text-xs bg-[#f0fff4] text-[#38a169] border border-[#c6f6d5] rounded-[2px] inline-flex items-center gap-1"
+                             style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                           >
+                             <span>
+                               【待查】{auxExamDraftCustomNames[key] || '自定义检查'}
+                             </span>
+                             <button
+                               type="button"
+                               onClick={() => {
+                                 setAuxExamDraft((prev) => {
+                                   const next = { ...prev };
+                                   delete next[key];
+                                   return next;
+                                 });
+                                 setAuxExamDraftCustomNames((prev) => {
+                                   const next = { ...prev };
+                                   delete next[key];
+                                   return next;
+                                 });
+                               }}
+                               className="text-[#38a169]/60 hover:text-[#c53030] flex-shrink-0"
+                               aria-label="删除自定义检查项"
+                             >
+                               <X className="w-3 h-3" />
+                             </button>
+                           </span>
+                         ))}
                     </div>
                   )}
                 </div>
@@ -2285,7 +2202,7 @@ const ClinicConsultPage = () => {
               <DialogFooter className="px-5 py-3 border-t border-[#bee3f8] bg-[#f7fafc]">
                 <button
                   type="button"
-                  onClick={() => setAuxExamDialogOpen(false)}
+                  onClick={() => setAuxPrescribeDialogOpen(false)}
                   className="px-4 py-1.5 text-sm border border-[#cbd5e0] text-[#4a5568] bg-white rounded-[2px] hover:bg-[#f7fafc] transition-colors"
                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
                 >
@@ -2293,11 +2210,126 @@ const ClinicConsultPage = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={confirmAuxExamDialogWithCustom}
+                  onClick={confirmAuxPrescribeDialog}
                   className="px-4 py-1.5 text-sm bg-[#3182ce] text-white rounded-[2px] hover:bg-[#2c5282] transition-colors"
                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
                 >
-                  确定
+                  确认开具
+                </button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          {/* 查看结果弹窗 */}
+           <Dialog open={auxResultDialogOpen} onOpenChange={setAuxResultDialogOpen}>
+             <DialogContent
+               className="max-w-3xl max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
+               showCloseButton={false}
+             >
+                <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white">
+                  <DialogTitle
+                    className="text-base text-white"
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  >
+                    辅助检查结果
+                  </DialogTitle>
+                </DialogHeader>
+                <div className="flex-1 overflow-y-auto px-5 py-3 flex flex-col">
+                  {selectedAuxExamItemsWithCustom.length === 0 && !auxExamOther.trim() ? (
+                    <p className="text-center text-[#718096] text-xs py-8" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                      暂无已开具的检查项目
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {selectedAuxExamItemsWithCustom.map((item) => {
+                        const state = auxResultDraft[item.key];
+                        const result = state?.result ?? '';
+                        const pending = !result.trim();
+                        // 查找预设结果用于快速填充
+                        const presets: string[] = (() => {
+                          for (const cat of AUXILIARY_EXAM_CATEGORIES) {
+                            const found = cat.items.find((it) => it.key === item.key);
+                            if (found) return found.presetResults;
+                          }
+                          return [];
+                        })();
+                        return (
+                          <div
+                            key={item.key}
+                            className="px-3 py-2 border border-[#edf2f7] rounded-[2px] bg-white"
+                          >
+                            <div className="flex items-center gap-2 mb-1.5">
+                              <span
+                                className={`text-xs font-medium ${pending ? 'text-[#dd6b20]' : 'text-[#1a202c]'}`}
+                                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                              >
+                                {pending ? '【待查】' : ''}{item.name}
+                              </span>
+                            </div>
+                            {presets.length > 0 && (
+                              <div className="mb-1.5">
+                                <ComboboxSelect
+                                  value={result}
+                                  onChange={(val) =>
+                                    updateResultDraftPreset(item.key, val)
+                                  }
+                                  options={presets.map((pr) => ({
+                                    value: pr,
+                                    label: pr || '-- 选择预设结果 --',
+                                  }))}
+                                  placeholder="-- 选择预设结果 --"
+                                  searchPlaceholder="搜索结果..."
+                                  allowCustom={true}
+                                  size="sm"
+                                  className="w-full"
+                                />
+                              </div>
+                            )}
+                            <input
+                              type="text"
+                              value={result}
+                              onChange={(e) =>
+                                updateResultDraftResult(item.key, e.target.value)
+                              }
+                              placeholder="手动输入检查结果"
+                              className={`${inputClass} text-xs`}
+                              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                            />
+                          </div>
+                        );
+                      })}
+                      <div className="mt-3">
+                        <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                          其他：
+                        </label>
+                        <textarea
+                          value={auxResultDraftOther}
+                          onChange={(e) => setAuxResultDraftOther(e.target.value)}
+                          rows={2}
+                          className={textareaClass}
+                          placeholder="其他辅助检查结果..."
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              <DialogFooter className="px-5 py-3 border-t border-[#bee3f8] bg-[#f7fafc]">
+                <button
+                  type="button"
+                  onClick={() => setAuxResultDialogOpen(false)}
+                  className="px-4 py-1.5 text-sm border border-[#cbd5e0] text-[#4a5568] bg-white rounded-[2px] hover:bg-[#f7fafc] transition-colors"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmAuxResultDialog}
+                  className="px-4 py-1.5 text-sm bg-[#3182ce] text-white rounded-[2px] hover:bg-[#2c5282] transition-colors"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                >
+                  保存
                 </button>
               </DialogFooter>
             </DialogContent>
