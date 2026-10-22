@@ -25,6 +25,7 @@ import { DoctorSelect, PatientSelect, BedSelect } from '@client/src/components/s
 import type { Doctor } from '@client/src/data/doctors';
 import type { BedItem } from '@client/src/data/beds';
 import { GENDER_OPTIONS, type Patient } from '@client/src/data/patients';
+import { SEED_PATIENTS } from '@client/src/hooks/usePatientSearch';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
@@ -42,7 +43,7 @@ import {
   TabsContent,
 } from '@client/src/components/ui/tabs';
 import { Input } from '@client/src/components/ui/input';
-import type { HisAdmissionRequest } from '@shared/api.interface';
+import type { HisAdmissionRequest, HisInpatient } from '@shared/api.interface';
 
 const ADMISSION_SOURCE_OPTIONS = [
   '门诊',
@@ -102,6 +103,7 @@ export default function AdmissionPage() {
   const [outpatientDepts, setOutpatientDepts] = useState<HisDepartment[]>([]);
   const [clinicRecords, setClinicRecords] = useState<ClinicRecord[]>([]);
   const [recordsLoading, setRecordsLoading] = useState(false);
+  const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
 
   const [selectedDeptId, setSelectedDeptId] = useState(deptIdParam || '');
   const [selectedBedId, setSelectedBedId] = useState(bedIdParam || '');
@@ -109,6 +111,7 @@ export default function AdmissionPage() {
   const [selectedRecord, setSelectedRecord] = useState<ClinicRecord | null>(null);
   const [outpatientDeptId, setOutpatientDeptId] = useState('');
   const [patientSearchValue, setPatientSearchValue] = useState('');
+  const [includeInpatients, setIncludeInpatients] = useState(true);
 
   const [diagnosis, setDiagnosis] = useState('');
   const [admissionReason, setAdmissionReason] = useState('');
@@ -218,11 +221,21 @@ export default function AdmissionPage() {
     }
   };
 
-  // 页面加载时读取待入院住院证 + 后端入院申请 + 转住院待入院
+  // 页面加载时读取待入院住院证 + 后端入院申请 + 转住院待入院 + 在院患者
   useEffect(() => {
     loadPendingCertificates();
     loadPendingTransfers();
     void loadAdmissionRequests();
+    // 加载在院患者（用于患者搜索包含在院选项）
+    const loadInpatients = async () => {
+      try {
+        const res = await hisApi.listInpatients({ page: 1, pageSize: 100, status: 'admitted' }).catch(() => ({ items: [], total: 0 }));
+        setInpatients(res.items || []);
+      } catch (e: unknown) {
+        logger.error('加载在院患者失败', e);
+      }
+    };
+    void loadInpatients();
   }, []);
 
   // 搜索关键词变化时重新加载
@@ -345,37 +358,66 @@ export default function AdmissionPage() {
   const allPatients = useMemo<Patient[]>(() => {
     const fromRecords = clinicRecords.map((r) => ({
       id: r.id,
+      patientNo: r.recordNo,
       name: r.patientName,
-      gender: r.gender || '男',
+      gender: (r.gender as '男' | '女' | '其他') || '男',
       age: r.age ? Number(r.age) : 0,
+      phone: r.phone || '',
+      idCard: '',
+      address: '',
       department: r.department || '',
       bedNo: '',
-      hospitalNo: r.recordNo,
+      patientType: '门诊' as const,
       diagnosis: r.diagnoses?.map((d) => d.displayName).join('、') || '',
     }));
     // 加入转住院待入院患者
     const fromTransfers = pendingTransfers.map((r) => ({
       id: `transfer_${r.patientId}`,
+      patientNo: `ZZY${r.patientId.slice(-6).toUpperCase()}`,
       name: r.patientName,
-      gender: r.gender as '男' | '女',
+      gender: (r.gender as '男' | '女' | '其他') || '男',
       age: r.age,
+      phone: '',
+      idCard: '',
+      address: '',
       department: r.fromDepartment,
       bedNo: '',
-      hospitalNo: `ZZY${r.patientId.slice(-6).toUpperCase()}`,
+      patientType: '门诊' as const,
       diagnosis: r.diagnosis,
     }));
-    // 去重（按姓名+性别+年龄）
+    // 种子患者（保证能搜到李仁杰等）
     const seen = new Set<string>();
     const result: Patient[] = [];
-    for (const p of [...fromTransfers, ...fromRecords]) {
-      const key = `${p.name}_${p.gender}_${p.age}`;
-      if (!seen.has(key)) {
-        seen.add(key);
+    const addUnique = (p: Patient) => {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
         result.push(p);
       }
+    };
+    SEED_PATIENTS.forEach(addUnique);
+    // 在院患者（可选包含）
+    if (includeInpatients) {
+      inpatients.forEach((ip) => {
+        addUnique({
+          id: ip.id,
+          patientNo: ip.inpatientNo || ip.id,
+          name: ip.patientName,
+          gender: (ip.gender as '男' | '女' | '其他') || '男',
+          age: ip.age ? Number(ip.age) : 0,
+          phone: '',
+          idCard: '',
+          address: '',
+          department: ip.currentDeptName || ip.admittingDeptName || '',
+          bedNo: ip.bedNo || '',
+          patientType: '住院' as const,
+          diagnosis: ip.diagnosis || '',
+        });
+      });
     }
+    fromTransfers.forEach(addUnique);
+    fromRecords.forEach(addUnique);
     return result;
-  }, [clinicRecords, pendingTransfers]);
+  }, [clinicRecords, pendingTransfers, inpatients, includeInpatients]);
 
   const handlePatientSelectChange = (patient: Patient) => {
     const record = clinicRecords.find((r) => r.id === patient.id);
@@ -1043,7 +1085,18 @@ export default function AdmissionPage() {
           </h2>
 
           <div className="mb-4">
-            <label className="block text-sm text-slate-600 mb-1">搜索患者</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-sm text-slate-600">搜索患者</label>
+              <label className="text-xs text-slate-500 flex items-center gap-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={includeInpatients}
+                  onChange={(e) => setIncludeInpatients(e.target.checked)}
+                  className="w-3 h-3"
+                />
+                包含在院患者
+              </label>
+            </div>
             <PatientSelect
               value={patientSearchValue}
               onChange={handlePatientSelectChange}

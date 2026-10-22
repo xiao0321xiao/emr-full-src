@@ -37,11 +37,15 @@ export function PatientSelect({
     const newPatient: Patient = {
       id: `custom_patient_${Date.now()}`,
       name: keyword,
-      gender: '',
+      gender: '男',
       age: 0,
-      hospitalNo: 'CUSTOM',
+      patientNo: 'CUSTOM',
+      phone: '',
+      idCard: '',
+      address: '',
       department: '',
       bedNo: '',
+      patientType: '门诊',
       diagnosis: '',
     };
     setCustomItems((prev) => [...prev, newPatient]);
@@ -56,10 +60,10 @@ export function PatientSelect({
       items={allItems}
       value={value}
       onChange={(v) => onChange(v as Patient)}
-      searchKeys={['name', 'hospitalNo', 'department']}
+      searchKeys={['name', 'patientNo', 'department']}
       labelKey="name"
       valueKey="id"
-      subLabelKey="hospitalNo"
+      subLabelKey="patientNo"
       placeholder={placeholder}
       allowCreate={allowCreate}
       onCreate={handleCreate}
@@ -80,7 +84,7 @@ export function PatientSelect({
               </span>
             </div>
             <div className="text-xs text-slate-500 truncate">
-              {item.department} · {item.bedNo} · {item.hospitalNo}
+              {item.department} · {item.bedNo} · {item.patientNo}
             </div>
           </div>
         </div>

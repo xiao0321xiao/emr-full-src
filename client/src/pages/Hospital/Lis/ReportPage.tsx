@@ -309,7 +309,7 @@ export default function ReportPage() {
     const newReport: Report = {
       id: newId,
       patientName,
-      patientId: newPatient?.hospitalNo || `P${Math.floor(Math.random() * 900 + 100)}`,
+      patientId: newPatient?.patientNo || `P${Math.floor(Math.random() * 900 + 100)}`,
       gender: newGender,
       age: newPatient?.age || 30,
       dept: deptName,

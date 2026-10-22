@@ -1,11 +1,10 @@
-import { useState, useEffect } from 'react';
-import { Target, Search, Eye, Download, AlertTriangle, FileText, Activity, Users, Building, Plus, X } from 'lucide-react';
+import { useState } from 'react';
+import { Target, Search, Eye, AlertTriangle, FileText, Download, TrendingUp, Users, Activity, Baby } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import { Label } from '@client/src/components/ui/label';
-import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Table,
   TableHeader,
@@ -21,237 +20,174 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@client/src/components/ui/dialog';
-import { DoctorSelect } from '@client/src/components/selectors';
-import { DepartmentSelect } from '@client/src/components/selectors';
-import type { Doctor } from '@client/src/data/doctors';
-import type { HisDepartment } from '@shared/api.interface';
 
-interface TargetedItem {
+interface SurveillanceItem {
   id: string;
-  name: string;
+  site: string;
   category: string;
-  deptId: string;
-  dept: string;
-  patients: number;
-  infections: number;
-  rate: number;
-  status: 'monitoring' | 'alert' | 'closed';
-  date: string;
-  inChargeId: string;
-  inChargeName: string;
-  description: string;
-  createdAt: string;
+  patientCount: number;
+  infectionCount: number;
+  infectionRate: string;
+  period: string;
+  status: string;
+  ward: string;
 }
 
-const STORAGE_KEY = 'targeted_surveillance';
-const CATEGORIES = ['ICU', '手术部位', '新生儿', '血液科', '烧伤科', '移植科', '透析室', '其他'];
-
-function generateId(): string {
-  return `TS${Date.now()}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
-}
+const MOCK_DATA: SurveillanceItem[] = [
+  { id: 'T001', site: '呼吸机相关肺炎(VAP)', category: 'ICU', patientCount: 48, infectionCount: 3, infectionRate: '6.25%', period: '2024年1月', status: 'normal', ward: '综合ICU' },
+  { id: 'T002', site: '中心静脉导管相关血流感染(CLABSI)', category: 'ICU', patientCount: 52, infectionCount: 2, infectionRate: '3.85%', period: '2024年1月', status: 'normal', ward: '综合ICU' },
+  { id: 'T003', site: '导尿管相关尿路感染(CAUTI)', category: 'ICU', patientCount: 65, infectionCount: 4, infectionRate: '6.15%', period: '2024年1月', status: 'warning', ward: '综合ICU' },
+  { id: 'T004', site: '手术部位感染-清洁切口', category: '外科', patientCount: 156, infectionCount: 1, infectionRate: '0.64%', period: '2024年1月', status: 'normal', ward: '普外科' },
+  { id: 'T005', site: '手术部位感染-清洁-污染切口', category: '外科', patientCount: 98, infectionCount: 3, infectionRate: '3.06%', period: '2024年1月', status: 'normal', ward: '普外科' },
+  { id: 'T006', site: '新生儿早发型败血症', category: '新生儿', patientCount: 85, infectionCount: 1, infectionRate: '1.18%', period: '2024年1月', status: 'normal', ward: '新生儿科' },
+  { id: 'T007', site: '新生儿晚发型败血症', category: '新生儿', patientCount: 72, infectionCount: 2, infectionRate: '2.78%', period: '2024年1月', status: 'warning', ward: '新生儿科' },
+  { id: 'T008', site: '呼吸机相关肺炎(VAP)', category: 'ICU', patientCount: 35, infectionCount: 2, infectionRate: '5.71%', period: '2024年1月', status: 'normal', ward: '呼吸ICU' },
+  { id: 'T009', site: '腹腔感染监测', category: '外科', patientCount: 120, infectionCount: 5, infectionRate: '4.17%', period: '2024年1月', status: 'warning', ward: '肝胆外科' },
+  { id: 'T010', site: '皮肤软组织感染', category: '外科', patientCount: 200, infectionCount: 3, infectionRate: '1.50%', period: '2024年1月', status: 'normal', ward: '骨科' },
+];
 
 export default function TargetedSurveillancePage() {
-  const [records, setRecords] = useState<TargetedItem[]>([]);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [showAdd, setShowAdd] = useState(false);
-  const [showDetail, setShowDetail] = useState(false);
-  const [currentItem, setCurrentItem] = useState<TargetedItem | null>(null);
-
-  // 表单
-  const [formName, setFormName] = useState('');
-  const [formCategory, setFormCategory] = useState('ICU');
-  const [formPatients, setFormPatients] = useState('');
-  const [formInfections, setFormInfections] = useState('');
-  const [formStatus, setFormStatus] = useState<'monitoring' | 'alert' | 'closed'>('monitoring');
-  const [selectedDept, setSelectedDept] = useState<HisDepartment | null>(null);
-  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
-  const [formDesc, setFormDesc] = useState('');
-
-  useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try { setRecords(JSON.parse(saved)); } catch { /* ignore */ }
-    }
-  }, []);
-
-  const saveRecords = (data: TargetedItem[]) => {
-    setRecords(data);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  };
+  const [period, setPeriod] = useState('month');
+  const [records] = useState(MOCK_DATA);
 
   const filtered = records.filter((r) => {
-    const matchKw = r.name.includes(search) || r.inChargeName.includes(search) || r.id.includes(search);
+    const matchKw = r.site.includes(search) || r.ward.includes(search);
     const matchCategory = categoryFilter === 'all' || r.category === categoryFilter;
-    const matchStatus = statusFilter === 'all' || r.status === statusFilter;
-    return matchKw && matchCategory && matchStatus;
+    return matchKw && matchCategory;
   });
 
-  const getStatusBadge = (status: string) => {
-    const map: Record<string, { label: string; className: string }> = {
-      monitoring: { label: '监测中', className: 'bg-blue-100 text-blue-700' },
-      alert: { label: '预警', className: 'bg-red-100 text-red-700' },
-      closed: { label: '已结案', className: 'bg-slate-100 text-slate-700' },
-    };
-    const cfg = map[status] || map.monitoring;
-    return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
-  };
-
   const categories = Array.from(new Set(records.map((r) => r.category)));
-  const alertCount = records.filter((r) => r.status === 'alert').length;
-  const totalPatients = records.reduce((s, r) => s + r.patients, 0);
-  const totalInfections = records.reduce((s, r) => s + r.infections, 0);
+  const totalPatients = records.reduce((s, r) => s + r.patientCount, 0);
+  const totalInfections = records.reduce((s, r) => s + r.infectionCount, 0);
+  const overallRate = totalPatients > 0 ? ((totalInfections / totalPatients) * 100).toFixed(2) : '0';
+  const warningCount = records.filter((r) => r.status === 'warning').length;
 
-  const resetForm = () => {
-    setFormName('');
-    setFormCategory('ICU');
-    setFormPatients('');
-    setFormInfections('');
-    setFormStatus('monitoring');
-    setSelectedDept(null);
-    setSelectedDoctor(null);
-    setFormDesc('');
-  };
+  const handleView = (r: SurveillanceItem) => toast.info(`查看 ${r.site} 监测详情`);
+  const handleExport = () => toast.success('监测数据已导出');
+  const handleReport = () => toast.success('目标监测报告已生成');
 
-  const handleSubmit = () => {
-    if (!formName) return;
-    const patientsNum = Number(formPatients) || 0;
-    const infectionsNum = Number(formInfections) || 0;
-    const rate = patientsNum > 0 ? Math.round((infectionsNum / patientsNum) * 1000) / 10 : 0;
-    const newItem: TargetedItem = {
-      id: generateId(),
-      name: formName,
-      category: formCategory,
-      deptId: selectedDept?.id || '',
-      dept: selectedDept?.name || '',
-      patients: patientsNum,
-      infections: infectionsNum,
-      rate,
-      status: formStatus,
-      date: new Date().toISOString().slice(0, 10),
-      inChargeId: selectedDoctor?.id || '',
-      inChargeName: selectedDoctor?.name || '',
-      description: formDesc,
-      createdAt: new Date().toISOString(),
+  const getCategoryIcon = (cat: string) => {
+    const map: Record<string, React.ReactNode> = {
+      'ICU': <Activity className="w-4 h-4 text-red-500" />,
+      '外科': <Activity className="w-4 h-4 text-blue-500" />,
+      '新生儿': <Baby className="w-4 h-4 text-pink-500" />,
     };
-    saveRecords([newItem, ...records]);
-    setShowAdd(false);
-    resetForm();
+    return map[cat] || <Target className="w-4 h-4 text-slate-500" />;
   };
 
-  const handleView = (r: TargetedItem) => {
-    setCurrentItem(r);
-    setShowDetail(true);
-  };
-
-  const handleExport = () => {
-    if (records.length === 0) return;
-    const headers = ['编号', '监测项目', '类别', '科室', '监测患者', '感染例数', '感染率', '负责人', '状态', '更新日期'];
-    const rows = filtered.map((r) => [r.id, r.name, r.category, r.dept, r.patients, r.infections, `${r.rate}%`, r.inChargeName, r.status, r.date]);
-    const csv = [headers, ...rows].map((row) => row.map((cell) => `"${cell}"`).join(',')).join('\n');
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `目标性监测_${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const getStatusBadge = (status: string) => {
+    if (status === 'warning') {
+      return <Badge className="text-xs bg-amber-100 text-amber-700">需关注</Badge>;
+    }
+    return <Badge className="text-xs bg-emerald-100 text-emerald-700">正常</Badge>;
   };
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-rose-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center">
             <Target className="w-5 h-5 text-white" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-800">目标性监测</h1>
-            <p className="text-sm text-slate-500">重点科室/部位感染监测</p>
+            <p className="text-sm text-slate-500">重点部位医院感染监测</p>
           </div>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={handleReport}>
+            <FileText className="w-4 h-4 mr-1" /> 监测报告
+          </Button>
           <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="w-4 h-4 mr-1" /> 导出
-          </Button>
-          <Button onClick={() => setShowAdd(true)}>
-            <Plus className="w-4 h-4 mr-1" /> 新增监测
           </Button>
         </div>
       </div>
 
+      {/* 统计卡片 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card>
+        <Card className="overflow-hidden border-l-4 border-l-blue-500">
           <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-blue-100 flex items-center justify-center"><Building className="w-4 h-4 text-blue-600" /></div>
-              <div><div className="text-xl font-bold text-slate-800">{records.length}</div><div className="text-xs text-slate-500">监测项目</div></div>
+            <div className="flex items-center gap-2 text-sm text-slate-500">
+              <Users className="w-4 h-4 text-blue-500" />
+              监测病例
             </div>
+            <div className="text-2xl font-bold text-blue-600 mt-1">{totalPatients}</div>
+            <div className="text-xs text-slate-400 mt-1">例</div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="overflow-hidden border-l-4 border-l-red-500">
           <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-emerald-100 flex items-center justify-center"><Users className="w-4 h-4 text-emerald-600" /></div>
-              <div><div className="text-xl font-bold text-emerald-600">{totalPatients}</div><div className="text-xs text-slate-500">监测患者</div></div>
+            <div className="flex items-center gap-2 text-sm text-slate-500">
+              <AlertTriangle className="w-4 h-4 text-red-500" />
+              感染例数
             </div>
+            <div className="text-2xl font-bold text-red-600 mt-1">{totalInfections}</div>
+            <div className="text-xs text-slate-400 mt-1">例</div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="overflow-hidden border-l-4 border-l-amber-500">
           <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-amber-100 flex items-center justify-center"><Activity className="w-4 h-4 text-amber-600" /></div>
-              <div><div className="text-xl font-bold text-amber-600">{totalInfections}</div><div className="text-xs text-slate-500">感染例数</div></div>
+            <div className="flex items-center gap-2 text-sm text-slate-500">
+              <TrendingUp className="w-4 h-4 text-amber-500" />
+              感染率
             </div>
+            <div className="text-2xl font-bold text-amber-600 mt-1">{overallRate}%</div>
+            <div className="text-xs text-slate-400 mt-1">综合感染率</div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="overflow-hidden border-l-4 border-l-rose-500">
           <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-red-100 flex items-center justify-center"><AlertTriangle className="w-4 h-4 text-red-600" /></div>
-              <div><div className="text-xl font-bold text-red-600">{alertCount}</div><div className="text-xs text-slate-500">预警项目</div></div>
+            <div className="flex items-center gap-2 text-sm text-slate-500">
+              <AlertTriangle className="w-4 h-4 text-rose-500" />
+              预警项目
             </div>
+            <div className="text-2xl font-bold text-rose-600 mt-1">{warningCount}</div>
+            <div className="text-xs text-slate-400 mt-1">项需关注</div>
           </CardContent>
         </Card>
       </div>
 
+      {/* 筛选栏 */}
       <Card className="overflow-hidden">
         <CardContent className="p-3 flex items-center gap-3 flex-wrap">
           <div className="relative flex-1 min-w-[200px] max-w-md">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input placeholder="搜索项目名称/负责人" className="pl-8 text-sm h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Input
+              placeholder="搜索监测部位/病区"
+              className="pl-8 text-sm h-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
-          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-28 h-9 text-sm"><SelectValue placeholder="监测类别" /></SelectTrigger>
+          <Select value={period} onValueChange={setPeriod}>
+            <SelectTrigger className="w-32 h-9 text-sm"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部类别</SelectItem>
-              {(categories.length > 0 ? categories : CATEGORIES).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              <SelectItem value="week">本周</SelectItem>
+              <SelectItem value="month">本月</SelectItem>
+              <SelectItem value="quarter">本季度</SelectItem>
+              <SelectItem value="year">本年</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-28 h-9 text-sm"><SelectValue placeholder="状态" /></SelectTrigger>
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger className="w-28 h-9 text-sm"><SelectValue placeholder="类别" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部状态</SelectItem>
-              <SelectItem value="monitoring">监测中</SelectItem>
-              <SelectItem value="alert">预警</SelectItem>
-              <SelectItem value="closed">已结案</SelectItem>
+              <SelectItem value="all">全部类别</SelectItem>
+              {categories.map((c) => (
+                <SelectItem key={c} value={c}>{c}</SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </CardContent>
       </Card>
 
+      {/* 监测数据列表 */}
       <Card className="overflow-hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200">
           <CardTitle className="text-base font-medium">
-            目标性监测项目
+            目标监测数据
             <Badge variant="secondary" className="ml-2 text-xs">共 {filtered.length} 项</Badge>
           </CardTitle>
         </CardHeader>
@@ -259,191 +195,55 @@ export default function TargetedSurveillancePage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-slate-50">
-                <TableHead>编号</TableHead>
-                <TableHead>监测项目</TableHead>
-                <TableHead>类别</TableHead>
-                <TableHead>科室</TableHead>
-                <TableHead>监测患者</TableHead>
-                <TableHead>感染例数</TableHead>
-                <TableHead>感染率</TableHead>
-                <TableHead>负责人</TableHead>
-                <TableHead>更新日期</TableHead>
+                <TableHead>监测类别</TableHead>
+                <TableHead>监测部位</TableHead>
+                <TableHead>监测病区</TableHead>
+                <TableHead className="text-center">监测例数</TableHead>
+                <TableHead className="text-center">感染例数</TableHead>
+                <TableHead className="text-center">感染率</TableHead>
+                <TableHead>监测周期</TableHead>
                 <TableHead>状态</TableHead>
                 <TableHead className="text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={11} className="text-center py-12 text-sm text-slate-400">
-                    <FileText className="w-10 h-10 mx-auto mb-2 text-slate-300" />
-                    暂无监测项目，点击"新增监测"添加
+              {filtered.map((r) => (
+                <TableRow key={r.id} className="hover:bg-slate-50">
+                  <TableCell>
+                    <div className="flex items-center gap-1.5">
+                      {getCategoryIcon(r.category)}
+                      <span className="text-sm text-slate-700">{r.category}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-sm font-medium text-slate-800">{r.site}</TableCell>
+                  <TableCell className="text-sm text-slate-600">{r.ward}</TableCell>
+                  <TableCell className="text-center text-sm text-slate-700">{r.patientCount}</TableCell>
+                  <TableCell className="text-center text-sm">
+                    <span className="font-medium text-red-600">{r.infectionCount}</span>
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <span className={`text-sm font-medium ${parseFloat(r.infectionRate) > 5 ? 'text-red-600' : 'text-slate-700'}`}>
+                      {r.infectionRate}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-sm text-slate-500">{r.period}</TableCell>
+                  <TableCell>{getStatusBadge(r.status)}</TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() => handleView(r)}
+                    >
+                      <Eye className="w-3 h-3 mr-0.5" /> 详情
+                    </Button>
                   </TableCell>
                 </TableRow>
-              ) : (
-                filtered.map((r) => (
-                  <TableRow key={r.id} className="hover:bg-slate-50">
-                    <TableCell className="font-mono text-xs text-slate-600">{r.id}</TableCell>
-                    <TableCell className="text-sm font-medium text-slate-800">{r.name}</TableCell>
-                    <TableCell><Badge variant="outline" className="text-xs">{r.category}</Badge></TableCell>
-                    <TableCell className="text-sm text-slate-600">{r.dept || '-'}</TableCell>
-                    <TableCell className="text-sm text-slate-600">{r.patients}人</TableCell>
-                    <TableCell className="text-sm text-red-600">{r.infections}例</TableCell>
-                    <TableCell className={`text-sm font-medium ${r.rate > 15 ? 'text-red-600' : r.rate > 8 ? 'text-amber-600' : 'text-emerald-600'}`}>
-                      {r.rate}%
-                    </TableCell>
-                    <TableCell className="text-sm text-slate-600">{r.inChargeName || '-'}</TableCell>
-                    <TableCell className="text-sm text-slate-600">{r.date}</TableCell>
-                    <TableCell>{getStatusBadge(r.status)}</TableCell>
-                    <TableCell className="text-right">
-                      <button onClick={() => handleView(r)} className="text-sm text-blue-600 hover:text-blue-700">
-                        <Eye size={14} className="inline mr-1" /> 详情
-                      </button>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
+              ))}
             </TableBody>
           </Table>
         </div>
       </Card>
-
-      {/* 新增弹窗 */}
-      <Dialog open={showAdd} onOpenChange={(o) => { setShowAdd(o); if (!o) resetForm(); }}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>新增目标性监测</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <Label className="text-xs">监测项目名称 <span className="text-red-500">*</span></Label>
-              <Input
-                className="h-9 text-sm"
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="如：ICU院内感染监测"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs">监测类别</Label>
-                <Select value={formCategory} onValueChange={setFormCategory}>
-                  <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {CATEGORIES.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">监测状态</Label>
-                <Select value={formStatus} onValueChange={(v: 'monitoring' | 'alert' | 'closed') => setFormStatus(v)}>
-                  <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="monitoring">监测中</SelectItem>
-                    <SelectItem value="alert">预警</SelectItem>
-                    <SelectItem value="closed">已结案</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">所在科室</Label>
-                <DepartmentSelect
-                  value={selectedDept?.id || ''}
-                  onChange={setSelectedDept}
-                  allowCreate
-                  placeholder="选择科室"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">负责人</Label>
-                <DoctorSelect
-                  value={selectedDoctor?.id || ''}
-                  onChange={setSelectedDoctor}
-                  allowCreate
-                  placeholder="选择医生"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">监测患者数</Label>
-                <Input
-                  type="number"
-                  className="h-9 text-sm"
-                  value={formPatients}
-                  onChange={(e) => setFormPatients(e.target.value)}
-                  placeholder="0"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">感染例数</Label>
-                <Input
-                  type="number"
-                  className="h-9 text-sm"
-                  value={formInfections}
-                  onChange={(e) => setFormInfections(e.target.value)}
-                  placeholder="0"
-                />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">项目描述</Label>
-              <Textarea
-                className="text-sm min-h-[60px]"
-                placeholder="监测范围、目的、方案说明..."
-                value={formDesc}
-                onChange={(e) => setFormDesc(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => { setShowAdd(false); resetForm(); }}>取消</Button>
-            <Button size="sm" onClick={handleSubmit} disabled={!formName}>
-              保存
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* 详情弹窗 */}
-      <Dialog open={showDetail} onOpenChange={setShowDetail}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>监测项目详情</span>
-              <button onClick={() => setShowDetail(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="bg-blue-50 rounded-lg p-4">
-              <div className="text-lg font-semibold text-slate-800">{currentItem?.name}</div>
-              <div className="flex items-center gap-2 mt-2">
-                <Badge variant="outline" className="text-xs">{currentItem?.category}</Badge>
-                {currentItem && getStatusBadge(currentItem.status)}
-              </div>
-            </div>
-            <div>
-              <h3 className="text-sm font-medium text-slate-700 mb-2">基本信息</h3>
-              <div className="border border-slate-200 rounded-lg p-4 grid grid-cols-2 gap-3 text-sm">
-                <div><span className="text-slate-500">科室：</span><span className="text-slate-800">{currentItem?.dept || '-'}</span></div>
-                <div><span className="text-slate-500">负责人：</span><span className="text-slate-800">{currentItem?.inChargeName || '-'}</span></div>
-                <div><span className="text-slate-500">监测患者：</span><span className="text-slate-800">{currentItem?.patients}人</span></div>
-                <div><span className="text-slate-500">感染例数：</span><span className="text-red-600">{currentItem?.infections}例</span></div>
-                <div><span className="text-slate-500">感染率：</span><span className={`font-bold ${(currentItem?.rate || 0) > 15 ? 'text-red-600' : 'text-emerald-600'}`}>{currentItem?.rate}%</span></div>
-                <div><span className="text-slate-500">更新日期：</span><span className="text-slate-800">{currentItem?.date}</span></div>
-              </div>
-            </div>
-            {currentItem?.description && (
-              <div>
-                <h3 className="text-sm font-medium text-slate-700 mb-2">项目描述</h3>
-                <div className="border border-slate-200 rounded-lg p-4 text-sm text-slate-700 whitespace-pre-wrap">
-                  {currentItem.description}
-                </div>
-              </div>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

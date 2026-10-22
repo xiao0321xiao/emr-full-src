@@ -34,10 +34,14 @@ export function usePatients() {
       name: data.name,
       gender: data.gender || '男',
       age: data.age || 0,
-      hospitalNo: data.hospitalNo || `MZ${Date.now().toString().slice(-8)}`,
+      patientNo: data.patientNo || `MZ${Date.now().toString().slice(-8)}`,
       department: data.department || '',
       bedNo: data.bedNo || '',
       diagnosis: data.diagnosis || '',
+      phone: data.phone || '',
+      idCard: data.idCard || '',
+      address: data.address || '',
+      patientType: data.patientType || '门诊',
     };
     setPatients((prev) => [...prev, newPatient]);
     return newPatient;

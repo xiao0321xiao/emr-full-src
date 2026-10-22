@@ -257,7 +257,7 @@ export default function SpecimenPage() {
       return;
     }
     const patientName = regPatient?.name || regPatientId;
-    const patientId = regPatient?.hospitalNo || regPatientId || `P${Date.now().toString().slice(-6)}`;
+    const patientId = regPatient?.patientNo || regPatientId || `P${Date.now().toString().slice(-6)}`;
     const deptName = regDept?.name || '未填写';
     const itemNames = regItems.length > 0 ? regItems.map((i) => i.name).join('、') : '未填写';
     const doctorName = regDoctor?.name || '';
@@ -733,7 +733,7 @@ export default function SpecimenPage() {
               <Label>患者姓名 <span className="text-red-500">*</span></Label>
               <PatientSelect
                 value={regPatient?.id || ''}
-                onChange={(p) => { setRegPatient(p); setRegPatientId(p.hospitalNo); }}
+                onChange={(p) => { setRegPatient(p); setRegPatientId(p.patientNo); }}
                 allowCreate
                 placeholder="搜索或输入患者姓名"
               />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Shield, Search, Plus, AlertTriangle, Download, Inbox, Bug } from 'lucide-react';
+import { Shield, Search, Plus, AlertTriangle, Download, Inbox, Bug, BarChart3 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -28,6 +28,7 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { NurseSelect } from '@client/src/components/selectors';
 import type { NurseItem } from '@client/src/components/selectors';
 import { useIcuStorage } from './hooks/useIcuStorage';
@@ -67,8 +68,89 @@ const PATHOGENS = [
   '未明确',
 ];
 
+const SEED_CASES: InfectionCase[] = [
+  {
+    id: 'INF001',
+    date: '2024-01-20',
+    patientName: '王建国',
+    bed: 'ICU-01',
+    type: '呼吸机相关肺炎(VAP)',
+    pathogen: '鲍曼不动杆菌',
+    risk: '高',
+    reporterId: 'n001',
+    reporterName: '张护士',
+    status: 'active',
+    measure: '已调整抗生素，加强气道护理，接触隔离',
+  },
+  {
+    id: 'INF002',
+    date: '2024-01-19',
+    patientName: '张秀兰',
+    bed: 'ICU-03',
+    type: '导尿管相关尿路感染(CAUTI)',
+    pathogen: '大肠埃希菌',
+    risk: '中',
+    reporterId: 'n002',
+    reporterName: '李护士',
+    status: 'active',
+    measure: '已拔除导尿管，更换为间歇性导尿，送检尿培养',
+  },
+  {
+    id: 'INF003',
+    date: '2024-01-18',
+    patientName: '李仁杰',
+    bed: 'ICU-02',
+    type: '中心静脉导管相关血流感染(CLABSI)',
+    pathogen: '耐甲氧西林金黄色葡萄球菌(MRSA)',
+    risk: '高',
+    reporterId: 'n003',
+    reporterName: '王护士',
+    status: 'resolved',
+    measure: '拔除中心静脉导管，导管尖端培养阳性，已予万古霉素治疗',
+  },
+  {
+    id: 'INF004',
+    date: '2024-01-17',
+    patientName: '陈明远',
+    bed: 'ICU-07',
+    type: '多重耐药菌感染',
+    pathogen: '铜绿假单胞菌',
+    risk: '中',
+    reporterId: 'n001',
+    reporterName: '张护士',
+    status: 'active',
+    measure: '多重耐药接触隔离，根据药敏调整抗生素方案',
+  },
+  {
+    id: 'INF005',
+    date: '2024-01-15',
+    patientName: '赵志强',
+    bed: 'ICU-05',
+    type: '手术部位感染',
+    pathogen: '未明确',
+    risk: '低',
+    reporterId: 'n002',
+    reporterName: '李护士',
+    status: 'resolved',
+    measure: '手术切口浅表感染，加强换药，已愈合',
+  },
+  {
+    id: 'INF006',
+    date: '2024-01-14',
+    patientName: '周雪梅',
+    bed: 'ICU-08',
+    type: '压力性损伤感染',
+    pathogen: '屎肠球菌',
+    risk: '中',
+    reporterId: 'n003',
+    reporterName: '王护士',
+    status: 'reported',
+    measure: '骶尾部III期压疮合并感染，已清创，负压治疗中',
+  },
+];
+
 export default function IcuInfectionPage() {
-  const [cases, setCases] = useIcuStorage<InfectionCase[]>('icu_infections', []);
+  const [cases, setCases] = useIcuStorage<InfectionCase[]>('icu_infections', SEED_CASES);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [riskFilter, setRiskFilter] = useState('all');
@@ -93,6 +175,12 @@ export default function IcuInfectionPage() {
     return matchKw && matchType && matchRisk;
   });
 
+  // 感染统计
+  const typeStats = INFECTION_TYPES.map((type) => {
+    const count = cases.filter((c) => c.type === type).length;
+    return { type, count };
+  }).filter((s) => s.count > 0);
+
   const getRiskBadge = (risk: string) => {
     const map: Record<string, { label: string; className: string }> = {
       高: { label: '高风险', className: 'bg-red-100 text-red-700' },
@@ -114,6 +202,10 @@ export default function IcuInfectionPage() {
   };
 
   const handleExport = () => toast.success('院感统计已导出');
+
+  const handleReporterChange = (nurse: NurseItem) => {
+    setForm((f) => ({ ...f, reporterId: nurse.id, reporterName: nurse.name }));
+  };
 
   const handleSubmit = () => {
     if (!form.patientName || !form.bed) {
@@ -159,14 +251,14 @@ export default function IcuInfectionPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-emerald-600 flex items-center justify-center">
             <Shield className="w-5 h-5 text-white" />
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-800">ICU 院感监测</h1>
-            <p className="text-sm text-slate-500">感染监测 · 病例上报</p>
+            <p className="text-sm text-slate-500">感染监测 · 病例上报 · 统计分析</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -179,6 +271,7 @@ export default function IcuInfectionPage() {
         </div>
       </div>
 
+      {/* 统计卡片 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card>
           <CardContent className="p-4">
@@ -207,13 +300,64 @@ export default function IcuInfectionPage() {
         <Card>
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-purple-100 flex items-center justify-center"><Bug className="w-4 h-4 text-purple-600" /></div>
+              <div className="w-9 h-9 rounded-lg bg-purple-100 flex items-center justify-center"><BarChart3 className="w-4 h-4 text-purple-600" /></div>
               <div><div className="text-xl font-bold text-slate-800">{stats.types}</div><div className="text-xs text-slate-500">感染类型</div></div>
             </div>
           </CardContent>
         </Card>
       </div>
 
+      {/* 感染类型统计表 */}
+      <Card className="overflow-hidden">
+        <CardHeader className="py-3 px-4 border-b border-slate-200">
+          <CardTitle className="text-base font-medium flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-emerald-500" />
+            院内感染类型统计
+          </CardTitle>
+        </CardHeader>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-slate-50">
+                <TableHead>感染类型</TableHead>
+                <TableHead className="text-center">感染例数</TableHead>
+                <TableHead className="text-center">构成比</TableHead>
+                <TableHead className="w-1/2">分布</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {typeStats.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="text-center py-8 text-slate-400">
+                    暂无感染数据
+                  </TableCell>
+                </TableRow>
+              ) : (
+                typeStats.map((s) => {
+                  const pct = stats.total > 0 ? ((s.count / stats.total) * 100).toFixed(1) : '0';
+                  return (
+                    <TableRow key={s.type}>
+                      <TableCell className="text-sm text-slate-700 font-medium">{s.type}</TableCell>
+                      <TableCell className="text-center text-sm font-bold text-slate-800">{s.count}</TableCell>
+                      <TableCell className="text-center text-sm text-slate-600">{pct}%</TableCell>
+                      <TableCell>
+                        <div className="w-full bg-slate-100 rounded-full h-4 overflow-hidden">
+                          <div
+                            className="bg-emerald-500 h-full rounded-full transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </Card>
+
+      {/* 筛选栏 */}
       <Card className="overflow-hidden">
         <CardContent className="p-3 flex items-center gap-3 flex-wrap">
           <div className="relative flex-1 min-w-[200px] max-w-md">
@@ -241,6 +385,7 @@ export default function IcuInfectionPage() {
         </CardContent>
       </Card>
 
+      {/* 病例列表 */}
       <Card className="overflow-hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200">
           <CardTitle className="text-base font-medium">
@@ -298,43 +443,59 @@ export default function IcuInfectionPage() {
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs">上报日期</Label>
-                <Input className="h-9 text-sm" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+                <Label className="text-sm">发生日期</Label>
+                <Input
+                  type="date"
+                  value={form.date}
+                  onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+                  className="h-9 text-sm"
+                />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">床号</Label>
-                <Input className="h-9 text-sm" value={form.bed} onChange={(e) => setForm({ ...form, bed: e.target.value })} />
+                <Label className="text-sm">床号</Label>
+                <Input
+                  value={form.bed}
+                  onChange={(e) => setForm((f) => ({ ...f, bed: e.target.value }))}
+                  placeholder="如 ICU-01"
+                  className="h-9 text-sm"
+                />
               </div>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">患者姓名</Label>
-              <Input className="h-9 text-sm" value={form.patientName} onChange={(e) => setForm({ ...form, patientName: e.target.value })} />
+              <Label className="text-sm">患者姓名</Label>
+              <Input
+                value={form.patientName}
+                onChange={(e) => setForm((f) => ({ ...f, patientName: e.target.value }))}
+                className="h-9 text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-sm">感染类型</Label>
+                <Select value={form.type} onValueChange={(v) => setForm((f) => ({ ...f, type: v }))}>
+                  <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {INFECTION_TYPES.map((t) => (
+                      <SelectItem key={t} value={t}>{t}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-sm">病原菌</Label>
+                <Select value={form.pathogen} onValueChange={(v) => setForm((f) => ({ ...f, pathogen: v }))}>
+                  <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {PATHOGENS.map((p) => (
+                      <SelectItem key={p} value={p}>{p}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">感染类型</Label>
-              <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v })}>
-                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {INFECTION_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>{t}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">病原菌</Label>
-              <Select value={form.pathogen} onValueChange={(v) => setForm({ ...form, pathogen: v })}>
-                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {PATHOGENS.map((p) => (
-                    <SelectItem key={p} value={p}>{p}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">风险等级</Label>
-              <Select value={form.risk} onValueChange={(v) => setForm({ ...form, risk: v })}>
+              <Label className="text-sm">风险等级</Label>
+              <Select value={form.risk} onValueChange={(v) => setForm((f) => ({ ...f, risk: v }))}>
                 <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="高">高风险</SelectItem>
@@ -344,29 +505,27 @@ export default function IcuInfectionPage() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">上报护士</Label>
+              <Label className="text-sm">上报护士</Label>
               <NurseSelect
                 value={form.reporterId}
-                onChange={(nurse: NurseItem) => {
-                  setForm({ ...form, reporterId: nurse.id, reporterName: nurse.name });
-                }}
+                onChange={handleReporterChange}
                 placeholder="请选择上报护士"
-                allowCreate={true}
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">防控措施</Label>
-              <textarea
-                className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"
-                placeholder="请输入已采取的防控措施..."
+              <Label className="text-sm">处置措施</Label>
+              <Textarea
+                rows={3}
                 value={form.measure}
-                onChange={(e) => setForm({ ...form, measure: e.target.value })}
+                onChange={(e) => setForm((f) => ({ ...f, measure: e.target.value }))}
+                placeholder="已采取的感染控制措施..."
+                className="text-sm"
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
-            <Button onClick={handleSubmit}>上报</Button>
+            <Button variant="outline" size="sm" onClick={() => setShowAddDialog(false)}>取消</Button>
+            <Button size="sm" onClick={handleSubmit}>确认上报</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

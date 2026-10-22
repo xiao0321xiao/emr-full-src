@@ -18,6 +18,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import { PATIENT_LIST } from '@client/src/data/patients';
 
 interface PatientRecord {
   id: string;
@@ -32,11 +33,18 @@ interface PatientRecord {
   status: string;
 }
 
-const MOCK_RESULTS: PatientRecord[] = [
-  { id: '1', name: '王建国', gender: '男', age: 62, mrn: 'ZY202401001', department: '心内科', diagnosis: '冠心病 不稳定型心绞痛', emrType: '住院病历', visitDate: '2024-01-10', status: '已完成' },
-  { id: '2', name: '王建国', gender: '男', age: 62, mrn: 'MZ202400101', department: '心内科', diagnosis: '胸痛待查', emrType: '门诊病历', visitDate: '2024-01-05', status: '已完成' },
-  { id: '3', name: '王建国', gender: '男', age: 60, mrn: 'MZ202308562', department: '内分泌科', diagnosis: '2型糖尿病', emrType: '门诊病历', visitDate: '2023-12-20', status: '已完成' },
-];
+const MOCK_RESULTS: PatientRecord[] = PATIENT_LIST.slice(0, 10).map((p) => ({
+  id: p.id,
+  name: p.name,
+  gender: p.gender,
+  age: p.age,
+  mrn: p.patientNo,
+  department: p.department,
+  diagnosis: p.diagnosis,
+  emrType: p.patientType === '住院' ? '住院病历' : '门诊病历',
+  visitDate: p.admissionDate || '2024-01-15',
+  status: '已完成',
+}));
 
 export default function EmrSearchPatientPage() {
   const [keyword, setKeyword] = useState('');
@@ -50,11 +58,15 @@ export default function EmrSearchPatientPage() {
       return;
     }
     setHasSearched(true);
-    if (keyword.includes('王') || keyword.includes('建国') || keyword.includes('ZY202401001')) {
-      setResults(MOCK_RESULTS);
-    } else {
-      setResults([]);
-    }
+    const kw = keyword.trim().toLowerCase();
+    const filtered = MOCK_RESULTS.filter(
+      (r) =>
+        r.name.toLowerCase().includes(kw) ||
+        r.mrn.toLowerCase().includes(kw) ||
+        r.department.toLowerCase().includes(kw) ||
+        r.diagnosis.toLowerCase().includes(kw),
+    );
+    setResults(filtered);
   };
 
   const handleView = (record: PatientRecord) => {

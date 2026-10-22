@@ -16,8 +16,8 @@ import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, d
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
-import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
-import signatureImg from '@client/src/assets/signature.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -48,8 +48,8 @@ const BODY_LINE_HEIGHT = 1.8;
 const SECTION_GAP_PX = 8;
 /** 抬头与正文之间的间距 */
 const HEADER_GAP_PX = 10;
-/** 末页医师签名区占位高度 */
-const SIGNATURE_HEIGHT_PX = 60;
+/** 末页医师签名区占位高度（含签名图130px + 上边距30px） */
+const SIGNATURE_HEIGHT_PX = 160;
 
 const RECORD_TEXT_STYLE: CSSProperties = {
   fontFamily: '"SimSun", "宋体", "SimHei", Georgia, serif',
@@ -839,7 +839,10 @@ const ClinicRecordPage = () => {
       </div>
     </div>`;
 
-    const signatureAbsUrl = new URL(signatureImg, window.location.href).href;
+    // 目前 ClinicRecord 无医生字段，默认使用乐可签名
+    const doctorName = '乐可';
+    const signatureUrl = getDoctorSignature(doctorName);
+    const signatureAbsUrl = new URL(signatureUrl, window.location.href).href;
 
     const dedupAuxExam = (text: string): string => {
       if (!text) return text;
@@ -902,8 +905,8 @@ const ClinicRecordPage = () => {
       gap: 12px;
     }
     .hospital-logo {
-      width: 60px;
-      height: 60px;
+      height: 48px;
+      width: auto;
       flex-shrink: 0;
     }
     .hospital-name {
@@ -994,8 +997,10 @@ const ClinicRecordPage = () => {
     .signature-block {
       text-align: right;
       margin-top: 30px;
-      margin-bottom: 60px;
+      margin-bottom: 20px;
       line-height: 1;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
     .signature-block > span {
       vertical-align: middle;
@@ -1013,6 +1018,11 @@ const ClinicRecordPage = () => {
       width: auto;
       vertical-align: middle;
       margin-left: 4px;
+    }
+    /* 确保末页签名和打印时间不重叠：给 body 底部留足打印时间空间 */
+    body {
+      padding-bottom: 15mm;
+      box-sizing: border-box;
     }
     /* 页脚：三栏布局，左空 / 中间页码 / 右边打印时间 */
     .footer {
@@ -1074,19 +1084,7 @@ const ClinicRecordPage = () => {
   <div class="record-header">
     <div class="header-top">
       <div class="hospital-left">
-        <svg class="hospital-logo" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-          <ellipse cx="50" cy="60" rx="40" ry="32" fill="#68d391"/>
-          <ellipse cx="50" cy="68" rx="32" ry="24" fill="#48bb78"/>
-          <ellipse cx="32" cy="28" rx="12" ry="16" fill="#68d391"/>
-          <ellipse cx="68" cy="28" rx="12" ry="16" fill="#68d391"/>
-          <ellipse cx="32" cy="28" rx="7" ry="10" fill="#fff"/>
-          <ellipse cx="68" cy="28" rx="7" ry="10" fill="#fff"/>
-          <circle cx="32" cy="30" r="4" fill="#1a202c"/>
-          <circle cx="68" cy="30" r="4" fill="#1a202c"/>
-          <path d="M38 58 Q50 70 62 58" stroke="#276749" stroke-width="3" fill="none" stroke-linecap="round"/>
-          <ellipse cx="26" cy="62" rx="6" ry="4" fill="#feb2b2" opacity="0.6"/>
-          <ellipse cx="74" cy="62" rx="6" ry="4" fill="#feb2b2" opacity="0.6"/>
-        </svg>
+        <img src="${hospitalEmblem}" class="hospital-logo" alt="医院院徽" />
         <div>
           <div class="hospital-name">奶龙国第一人民医院</div>
           <div class="hospital-en">Nailong First People&apos;s Hospital</div>
@@ -1420,9 +1418,9 @@ const ClinicRecordPage = () => {
           {/* 左侧：医院logo + 名称 */}
           <div className="flex items-center gap-3">
              <Image
-               src={hospitalLogo}
-               alt="医院logo"
-               style={{ height: '44px', width: 'auto' }}
+               src={hospitalEmblem}
+               alt="医院院徽"
+               style={{ height: '48px', width: 'auto' }}
              />
             <div>
               <h1
@@ -1647,13 +1645,13 @@ const ClinicRecordPage = () => {
                        >
                          医师签名：
                        </span>
-                       {signed ? (
-                         <Image
-                           src={signatureImg}
-                           alt="医师签名"
-                           style={{
-                             height: '130px',
-                             verticalAlign: 'bottom',
+                        {signed ? (
+                          <Image
+                            src={getDoctorSignature('乐可')}
+                            alt="医师签名"
+                            style={{
+                              height: '130px',
+                              verticalAlign: 'bottom',
                              marginBottom: '-2px',
                            }}
                          />
@@ -1768,7 +1766,7 @@ const ClinicRecordPage = () => {
               </span>
               {signed ? (
                 <Image
-                  src={signatureImg}
+                  src={getDoctorSignature('乐可')}
                   alt="医师签名"
                   style={{
                     height: '24px',

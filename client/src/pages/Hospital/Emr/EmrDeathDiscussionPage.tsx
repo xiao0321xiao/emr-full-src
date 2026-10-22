@@ -1,0 +1,485 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import {
+  MessageSquare,
+  Plus,
+  Save,
+  Printer,
+  Users,
+  Calendar,
+  FileText,
+  ArrowLeft,
+  CheckCircle,
+  Edit3,
+  Eye,
+  Trash2,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Badge } from '@client/src/components/ui/badge';
+import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { PatientSelector } from '@client/src/components/PatientSelector';
+import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { Image } from '@client/src/components/ui/image';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+
+interface DiscussionRecord {
+  id: string;
+  date: string;
+  location: string;
+  chairman: string;
+  attendees: string;
+  caseSummary: string;
+  opinions: string;
+  deathCause: string;
+  conclusion: string;
+  signed: boolean;
+}
+
+const INITIAL_RECORDS: DiscussionRecord[] = [
+  {
+    id: 'DD-20240125-001',
+    date: '2024-01-25 15:00',
+    location: '心内科示教室',
+    chairman: '王德明',
+    attendees: '李建华、张丽芳、陈志强、吴晓燕、赵文博',
+    caseSummary: '患者王建国，男，62岁，因"冠心病 急性心肌梗死"于2024-01-10入院。2024-01-16行冠脉造影+PCI术，术后恢复可。2024-01-23患者突发胸闷、呼吸困难，考虑急性左心衰，经抢救无效于2024-01-23 22:15宣告临床死亡。',
+    opinions: '1. 王德明主任：患者为老年男性，有高血压、糖尿病等多种基础疾病，冠脉病变较重，三支病变，虽已行PCI治疗，但术后仍存在心功能不全风险。\n2. 李建华副主任：患者死亡前出现急性左心衰表现，考虑与大面积心梗后心肌重构、心功能恶化有关。\n3. 张丽芳主治医师：患者术后活动量逐渐增加，可能诱发心衰发作。需总结术后康复指导是否充分。',
+    deathCause: '直接死因：急性左心衰竭\n主要死因：冠心病 急性心肌梗死后 心功能IV级\n辅助死因：高血压病3级、2型糖尿病',
+    conclusion: '患者因冠心病急性心肌梗死后并发急性左心衰竭，经抢救无效死亡。诊断明确，治疗方案符合诊疗规范，死亡为疾病自然转归。建议：1. 加强心梗术后患者心功能评估；2. 优化术后康复指导，避免过度活动；3. 加强出院随访。',
+    signed: true,
+  },
+];
+
+export default function EmrDeathDiscussionPage() {
+  const navigate = useNavigate();
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(PATIENT_LIST[0].id);
+  const [patientName, setPatientName] = useState(PATIENT_LIST[0].name);
+  const [records, setRecords] = useState<DiscussionRecord[]>(INITIAL_RECORDS);
+  const [showNew, setShowNew] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const [date, setDate] = useState('');
+  const [location, setLocation] = useState('');
+  const [chairman, setChairman] = useState('');
+  const [attendees, setAttendees] = useState('');
+  const [caseSummary, setCaseSummary] = useState('');
+  const [opinions, setOpinions] = useState('');
+  const [deathCause, setDeathCause] = useState('');
+  const [conclusion, setConclusion] = useState('');
+
+  const resetForm = () => {
+    setDate('');
+    setLocation('');
+    setChairman('');
+    setAttendees('');
+    setCaseSummary('');
+    setOpinions('');
+    setDeathCause('');
+    setConclusion('');
+  };
+
+  const handlePatientChange = (patient: Patient) => {
+    setSelectedPatientId(patient.id);
+    setPatientName(patient.name);
+    setRecords([]);
+    setShowNew(false);
+    setEditingId(null);
+    resetForm();
+  };
+
+  const handleNew = () => {
+    resetForm();
+    setDate(new Date().toLocaleString('zh-CN', { hour12: false }));
+    setShowNew(true);
+    setEditingId(null);
+  };
+
+  const handleEdit = (record: DiscussionRecord) => {
+    setDate(record.date);
+    setLocation(record.location);
+    setChairman(record.chairman);
+    setAttendees(record.attendees);
+    setCaseSummary(record.caseSummary);
+    setOpinions(record.opinions);
+    setDeathCause(record.deathCause);
+    setConclusion(record.conclusion);
+    setEditingId(record.id);
+    setShowNew(true);
+  };
+
+  const handleSave = () => {
+    if (!caseSummary.trim()) {
+      toast.error('请填写病例摘要');
+      return;
+    }
+    if (editingId) {
+      setRecords((prev) =>
+        prev.map((r) =>
+          r.id === editingId
+            ? { ...r, date, location, chairman, attendees, caseSummary, opinions, deathCause, conclusion }
+            : r
+        )
+      );
+      toast.success('死亡讨论记录已更新');
+    } else {
+      const newRecord: DiscussionRecord = {
+        id: `DD-${Date.now()}`,
+        date: date || new Date().toLocaleString('zh-CN', { hour12: false }),
+        location,
+        chairman: chairman || '王德明',
+        attendees,
+        caseSummary,
+        opinions,
+        deathCause,
+        conclusion,
+        signed: false,
+      };
+      setRecords((prev) => [newRecord, ...prev]);
+      toast.success('死亡讨论记录已保存');
+    }
+    setShowNew(false);
+    setEditingId(null);
+    resetForm();
+  };
+
+  const handleDelete = (id: string) => {
+    setRecords((prev) => prev.filter((r) => r.id !== id));
+    toast.success('已删除');
+  };
+
+  const handlePrint = () => {
+    toast.info('正在准备打印...');
+    window.print();
+  };
+
+  return (
+    <div className="space-y-4 pb-8">
+      <div className="flex items-center justify-between print:hidden">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => navigate('/hospital')}>
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+          <div className="w-10 h-10 rounded-lg bg-slate-600 flex items-center justify-center">
+            <MessageSquare className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-slate-800">死亡病例讨论记录</h2>
+            <p className="text-sm text-slate-500">患者：{patientName} · 共 {records.length} 条</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handlePrint}>
+            <Printer className="w-4 h-4 mr-1" />
+            打印
+          </Button>
+          <Button variant="default" onClick={handleNew}>
+            <Plus className="w-4 h-4 mr-1" />
+            新增讨论
+          </Button>
+        </div>
+      </div>
+
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden">
+        <PatientSelector
+          selectedPatientId={selectedPatientId}
+          onSelect={handlePatientChange}
+        />
+      </div>
+
+      {showNew && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">
+              {editingId ? '编辑死亡病例讨论' : '新增死亡病例讨论'}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-1 block">讨论时间</label>
+                <Input value={date} onChange={(e) => setDate(e.target.value)} placeholder="请输入讨论时间" />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-1 block">讨论地点</label>
+                <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="请输入讨论地点" />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-1 block">主持人</label>
+                <Input value={chairman} onChange={(e) => setChairman(e.target.value)} placeholder="请输入主持人姓名" />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-slate-700 mb-1 block">参加人员</label>
+                <Input value={attendees} onChange={(e) => setAttendees(e.target.value)} placeholder="多人用逗号分隔" />
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-slate-700 mb-1 block">病例摘要</label>
+              <Textarea
+                value={caseSummary}
+                onChange={(e) => setCaseSummary(e.target.value)}
+                className="min-h-[100px]"
+                placeholder="请填写病例摘要，包括病史、诊疗经过、死亡时间等"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-slate-700 mb-1 block">讨论意见</label>
+              <Textarea
+                value={opinions}
+                onChange={(e) => setOpinions(e.target.value)}
+                className="min-h-[120px]"
+                placeholder="请填写各位医师的讨论意见"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-slate-700 mb-1 block">死亡原因分析</label>
+              <Textarea
+                value={deathCause}
+                onChange={(e) => setDeathCause(e.target.value)}
+                className="min-h-[80px]"
+                placeholder="请填写直接死因、主要死因、辅助死因"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-slate-700 mb-1 block">总结</label>
+              <Textarea
+                value={conclusion}
+                onChange={(e) => setConclusion(e.target.value)}
+                className="min-h-[100px]"
+                placeholder="请填写讨论总结与改进措施"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => { setShowNew(false); setEditingId(null); }}>
+                取消
+              </Button>
+              <Button variant="default" onClick={handleSave}>
+                <Save className="w-4 h-4 mr-1" />
+                保存
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {records.length === 0 ? (
+        <Card>
+          <CardContent className="py-16 text-center text-slate-400">
+            <FileText className="w-12 h-12 mx-auto mb-3 opacity-50" />
+            <p>暂无死亡病例讨论记录</p>
+            <p className="text-sm mt-1">点击"新增讨论"开始记录</p>
+          </CardContent>
+        </Card>
+      ) : (
+        records.map((record) => (
+          <Card key={record.id} className="overflow-hidden">
+            <CardHeader className="pb-2 bg-slate-50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-slate-600" />
+                    {record.date}
+                  </CardTitle>
+                  <Badge variant="outline" className="bg-white">
+                    {record.location}
+                  </Badge>
+                  {record.signed && (
+                    <Badge variant="default" className="bg-emerald-500">已签字</Badge>
+                  )}
+                </div>
+                <div className="flex items-center gap-1 print:hidden">
+                  <Button variant="ghost" size="sm" onClick={() => handleEdit(record)}>
+                    <Edit3 className="w-3.5 h-3.5 mr-1" />
+                    编辑
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => handleDelete(record.id)}>
+                    <Trash2 className="w-3.5 h-3.5 mr-1 text-red-500" />
+                    删除
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-4 space-y-4">
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <span className="text-slate-500">主持人：</span>
+                  <span className="font-medium">{record.chairman}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">参加人员：</span>
+                  <span className="font-medium">{record.attendees}</span>
+                </div>
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-slate-700 mb-1 flex items-center gap-1">
+                  <Users className="w-3.5 h-3.5" />病例摘要
+                </h4>
+                <pre className="text-sm text-slate-600 whitespace-pre-wrap font-sans leading-relaxed bg-slate-50 p-3 rounded">
+                  {record.caseSummary}
+                </pre>
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-slate-700 mb-1 flex items-center gap-1">
+                  <MessageSquare className="w-3.5 h-3.5" />讨论意见
+                </h4>
+                <pre className="text-sm text-slate-600 whitespace-pre-wrap font-sans leading-relaxed bg-slate-50 p-3 rounded">
+                  {record.opinions}
+                </pre>
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-red-600 mb-1">死亡原因</h4>
+                <pre className="text-sm text-red-700 whitespace-pre-wrap font-sans leading-relaxed bg-red-50 p-3 rounded">
+                  {record.deathCause}
+                </pre>
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-slate-700 mb-1 flex items-center gap-1">
+                  <CheckCircle className="w-3.5 h-3.5" />总结
+                </h4>
+                <pre className="text-sm text-slate-600 whitespace-pre-wrap font-sans leading-relaxed bg-blue-50/30 p-3 rounded">
+                  {record.conclusion}
+                </pre>
+              </div>
+              <div className="flex justify-end pt-2 border-t border-slate-100">
+                <DoctorSignature doctorName={record.chairman} showImage={record.signed} label="主持人签字" />
+              </div>
+            </CardContent>
+          </Card>
+        ))
+      )}
+
+      {/* 打印专用DOM */}
+      <div id="print-content" className="hidden">
+        <div className="print-page">
+          <div className="print-header">
+            <div className="flex items-center gap-3">
+              <Image src={hospitalEmblem} alt="医院院徽" className="print-logo" />
+              <div>
+                <div className="print-hospital-name">奶龙国第一人民医院</div>
+                <div className="print-hospital-en">The First People's Hospital of Nailong Kingdom</div>
+              </div>
+            </div>
+            <div className="print-patient-info">
+              <div>患者：{patientName}</div>
+              <div>共 {records.length} 条死亡讨论记录</div>
+            </div>
+          </div>
+          <h1 className="print-title">死亡病例讨论记录</h1>
+          <div className="print-body">
+            {records.length === 0 ? (
+              <p className="print-empty">暂无死亡病例讨论记录</p>
+            ) : (
+              records.map((record, idx) => (
+                <div key={record.id} className="print-note-item" style={{ marginBottom: idx < records.length - 1 ? '28px' : 0, paddingBottom: idx < records.length - 1 ? '20px' : 0, borderBottom: idx < records.length - 1 ? '1px dashed #cbd5e1' : 'none' }}>
+                  <div className="print-meta-grid">
+                    <div><span style={{ color: '#64748b' }}>讨论时间：</span>{record.date}</div>
+                    <div><span style={{ color: '#64748b' }}>讨论地点：</span>{record.location}</div>
+                    <div><span style={{ color: '#64748b' }}>主持人：</span>{record.chairman}</div>
+                    <div><span style={{ color: '#64748b' }}>参加人员：</span>{record.attendees}</div>
+                  </div>
+                  <div className="print-section">
+                    <div className="print-section-title">病例摘要</div>
+                    <pre className="print-pre">{record.caseSummary}</pre>
+                  </div>
+                  <div className="print-section">
+                    <div className="print-section-title">讨论意见</div>
+                    <pre className="print-pre">{record.opinions}</pre>
+                  </div>
+                  <div className="print-section">
+                    <div className="print-section-title">死亡原因</div>
+                    <pre className="print-pre">{record.deathCause}</pre>
+                  </div>
+                  <div className="print-section">
+                    <div className="print-section-title">总结</div>
+                    <pre className="print-pre">{record.conclusion}</pre>
+                  </div>
+                  {record.signed && (
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}>
+                      <Image
+                        src={getDoctorSignature(record.chairman)}
+                        alt="主持人签名"
+                        className="h-8 object-contain"
+                        style={{ transform: 'rotate(-6deg)' }}
+                      />
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+          <div className="print-signature-block">
+            <div className="print-signature-row">
+              <div className="print-signature-label">日期：</div>
+              <div className="print-signature-value">{new Date().toLocaleDateString('zh-CN')}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #print-content, #print-content * { visibility: visible !important; }
+          #print-content {
+            display: block !important; position: absolute !important;
+            left: 0 !important; top: 0 !important; width: 100% !important;
+            padding: 0 !important; margin: 0 !important;
+          }
+          .print-page {
+            width: 100%; min-height: 100vh; background: #fff !important;
+            padding: 15mm; box-sizing: border-box;
+            font-family: "SimSun", "宋体", "SimHei", Georgia, serif; color: #1a202c;
+          }
+          .print-header {
+            display: flex !important; align-items: center !important; justify-content: space-between !important;
+            padding-bottom: 12px !important; margin-bottom: 20px !important;
+            border-bottom: 2px solid #334155 !important;
+          }
+          .print-logo { width: 48px !important; height: 48px !important; object-fit: contain !important; }
+          .print-hospital-name { font-size: 20px !important; font-weight: bold !important; color: #1a365d !important; line-height: 1.2 !important; }
+          .print-hospital-en { font-size: 10px !important; color: #64748b !important; letter-spacing: 0.05em !important; margin-top: 2px !important; font-family: Georgia, serif !important; }
+          .print-patient-info { text-align: right !important; font-size: 12px !important; color: #475569 !important; line-height: 1.8 !important; }
+          .print-title {
+            text-align: center !important; font-size: 22px !important; font-weight: bold !important;
+            color: #1e293b !important; margin: 10px 0 24px 0 !important; letter-spacing: 0.2em !important;
+          }
+          .print-body { font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; }
+          .print-section { margin-bottom: 16px; }
+          .print-section-title { font-weight: bold; color: #1e293b; margin-bottom: 8px; font-size: 15px; }
+          .print-pre {
+            white-space: pre-wrap !important; word-wrap: break-word !important;
+            font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
+            font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; margin: 0 !important;
+          }
+          .print-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin-bottom: 20px; font-size: 13px; }
+          .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
+          .print-signature-block {
+            margin-top: 40px !important; padding-top: 16px !important;
+            display: flex !important; justify-content: flex-end !important; gap: 40px !important;
+          }
+          .print-signature-row {
+            display: flex !important; align-items: flex-end !important;
+            gap: 8px !important; margin-bottom: 8px !important;
+          }
+          .print-signature-label { font-size: 14px !important; color: #475569 !important; white-space: nowrap !important; }
+          .print-signature-img {
+            min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
+            padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
+          }
+          .print-signature-value {
+            min-width: 120px !important; border-bottom: 1px solid #94a3b8 !important;
+            padding-bottom: 4px !important; font-size: 14px !important; text-align: right !important;
+          }
+          body { overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          @page { size: A4 portrait !important; margin: 0 !important; }
+          img { max-width: 100% !important; }
+        }
+      `}</style>
+    </div>
+  );
+}

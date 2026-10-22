@@ -16,9 +16,12 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 const MOCK_DISCHARGE_SUMMARY = `患者王建国，男，62岁，因"反复胸痛3年，加重3天"于2024年01月10日入院，于2024年01月20日出院，住院10天。
 
@@ -81,6 +84,7 @@ export default function EmrDischargeSummaryPage() {
   const [content, setContent] = useState(MOCK_DISCHARGE_SUMMARY);
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [doctorSigned, setDoctorSigned] = useState(false);
+  const [patient, setPatient] = useState<Patient | null>(PATIENT_LIST[0]);
 
   const handleSave = () => {
     toast.success('出院小结已保存');
@@ -95,8 +99,12 @@ export default function EmrDischargeSummaryPage() {
 
   const handlePrint = () => {
     toast.info('正在准备打印...');
-    window.print();
+    setTimeout(() => {
+      window.print();
+    }, 100);
   };
+
+  const printDate = new Date().toLocaleDateString('zh-CN');
 
   const handleDoctorSign = async () => {
     if (await showConfirm('确认签署出院小结吗？')) {
@@ -123,8 +131,8 @@ export default function EmrDischargeSummaryPage() {
               </div>
               <div>
                 <div className="font-bold text-slate-800 text-lg">
-                  王建国
-                  <span className="text-sm font-normal text-slate-500 ml-2">男 · 62岁 · 心内科</span>
+                  {patient?.name || '未选择'}
+                  <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'}</span>
                 </div>
                 <div className="text-sm text-slate-500 flex items-center gap-3">
                   <span><Calendar className="w-3 h-3 inline mr-1" />入院：2024-01-10</span>
@@ -134,6 +142,13 @@ export default function EmrDischargeSummaryPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <div className="w-56">
+                <PatientSelect
+                  value={patient?.id}
+                  onChange={setPatient}
+                  placeholder="选择患者"
+                />
+              </div>
               <Badge variant="outline" className="bg-emerald-100 text-emerald-700 border-0">
                 出院小结
               </Badge>
@@ -180,16 +195,16 @@ export default function EmrDischargeSummaryPage() {
             {/* 打印抬头 */}
             <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
               <div className="flex items-center gap-3">
-                <Image src={hospitalLogo} alt="医院logo" className="w-12 h-12" />
+                <Image src={hospitalEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', objectFit: 'contain' }} />
                 <div>
                   <div className="text-xl font-bold text-slate-900">奶龙国第一人民医院</div>
                   <div className="text-xs text-slate-600">The First People's Hospital of Nailong Kingdom</div>
                 </div>
               </div>
-              <div className="text-right text-xs text-slate-600">
-                <div>姓名：王建国 &nbsp; 性别：男 &nbsp; 年龄：62岁</div>
-                <div>科室：心内科 &nbsp; 入院：2024-01-10 &nbsp; 出院：2024-01-20</div>
-                <div>住院号：ZY202401001 &nbsp; 住院天数：10天</div>
+                <div className="text-right text-xs text-slate-600">
+                  <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
+                  <div>科室：{patient?.department || ''} &nbsp; 入院：{patient?.admissionDate || '-'} &nbsp; 出院：-</div>
+                  <div>住院号：{patient?.patientNo || ''} &nbsp; 住院天数：-天</div>
               </div>
             </div>
             <h2 className="text-xl font-bold text-center text-slate-800 mb-6">出 院 小 结</h2>
@@ -233,21 +248,178 @@ export default function EmrDischargeSummaryPage() {
         </CardContent>
       </Card>
 
+      {/* 打印专用DOM */}
+      <div id="print-content" className="hidden">
+        <div className="print-page">
+          <div className="print-header">
+            <div className="flex items-center gap-3">
+              <Image src={hospitalEmblem} alt="医院院徽" className="print-logo" />
+              <div>
+                <div className="print-hospital-name">奶龙国第一人民医院</div>
+                <div className="print-hospital-en">The First People's Hospital of Nailong Kingdom</div>
+              </div>
+            </div>
+            <div className="print-patient-info">
+              <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
+                <div>科室：{patient?.department || ''} &nbsp; 床号：{patient?.bedNo || ''} &nbsp; 住院号：{patient?.patientNo || ''}</div>
+            </div>
+          </div>
+          <h1 className="print-title">出 院 小 结</h1>
+          <div className="print-body">
+            <pre className="print-pre">{content}</pre>
+          </div>
+          <div className="print-signature-block">
+            <div className="print-signature-row">
+              <div className="print-signature-label">医师签名：</div>
+              <div className="print-signature-img">
+                <Image
+                  src={getDoctorSignature('乐可')}
+                  alt="医师签名"
+                  className="h-10 object-contain"
+                  style={{ transform: 'rotate(-6deg)' }}
+                />
+              </div>
+            </div>
+            <div className="print-signature-row">
+              <div className="print-signature-label">日期：</div>
+              <div className="print-signature-value">{printDate}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <style>{`
         @media print {
-          [data-print-content] {
-            display: block !important;
+          body * {
+            visibility: hidden !important;
+          }
+          #print-content,
+          #print-content * {
             visibility: visible !important;
           }
-          [data-print-content] img {
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
+          #print-content {
+            display: block !important;
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
           }
-          body { overflow: visible !important; }
-          .overflow-hidden, .card { overflow: visible !important; }
-          * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          @page { margin: 10mm; }
-          section { break-inside: avoid; page-break-inside: avoid; }
+          .print-page {
+            width: 100%;
+            min-height: 100vh;
+            background: #fff !important;
+            padding: 20mm 18mm;
+            box-sizing: border-box;
+            font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
+            color: #1a202c;
+          }
+          .print-header {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            padding-bottom: 12px !important;
+            margin-bottom: 20px !important;
+            border-bottom: 2px solid #334155 !important;
+          }
+          .print-logo {
+            width: 48px !important;
+            height: 48px !important;
+            object-fit: contain !important;
+          }
+          .print-hospital-name {
+            font-size: 20px !important;
+            font-weight: bold !important;
+            color: #1a365d !important;
+            line-height: 1.2 !important;
+          }
+          .print-hospital-en {
+            font-size: 10px !important;
+            color: #64748b !important;
+            letter-spacing: 0.05em !important;
+            margin-top: 2px !important;
+            font-family: Georgia, serif !important;
+          }
+          .print-patient-info {
+            text-align: right !important;
+            font-size: 12px !important;
+            color: #475569 !important;
+            line-height: 1.8 !important;
+          }
+          .print-title {
+            text-align: center !important;
+            font-size: 22px !important;
+            font-weight: bold !important;
+            color: #1e293b !important;
+            margin: 10px 0 24px 0 !important;
+            letter-spacing: 0.2em !important;
+          }
+          .print-body {
+            font-size: 14px !important;
+            line-height: 1.8 !important;
+            color: #1a202c !important;
+          }
+          .print-pre {
+            white-space: pre-wrap !important;
+            word-wrap: break-word !important;
+            font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
+            font-size: 14px !important;
+            line-height: 1.8 !important;
+            color: #1a202c !important;
+            margin: 0 !important;
+          }
+          .print-signature-block {
+            margin-top: 40px !important;
+            padding-top: 16px !important;
+            display: flex !important;
+            justify-content: flex-end !important;
+            gap: 40px !important;
+          }
+          .print-signature-row {
+            display: flex !important;
+            align-items: flex-end !important;
+            gap: 8px !important;
+            margin-bottom: 8px !important;
+          }
+          .print-signature-label {
+            font-size: 14px !important;
+            color: #475569 !important;
+            white-space: nowrap !important;
+          }
+          .print-signature-img {
+            min-width: 100px !important;
+            border-bottom: 1px solid #94a3b8 !important;
+            padding-bottom: 4px !important;
+            display: flex !important;
+            justify-content: flex-end !important;
+          }
+          .print-signature-value {
+            min-width: 120px !important;
+            border-bottom: 1px solid #94a3b8 !important;
+            padding-bottom: 4px !important;
+            font-size: 14px !important;
+            text-align: right !important;
+          }
+          body {
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          @page {
+            size: A4 portrait !important;
+            margin: 0 !important;
+          }
+          img {
+            max-width: 100% !important;
+          }
         }
       `}</style>
     </div>

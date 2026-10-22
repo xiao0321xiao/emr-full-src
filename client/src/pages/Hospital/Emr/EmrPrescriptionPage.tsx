@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   Pill,
@@ -33,11 +33,14 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { Image } from '@client/src/components/ui/image';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 import { showConfirm } from '@lark-apaas/client-toolkit';
-import { Image } from '@client/src/components/ui/image';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 interface PrescriptionDrug {
   id: string;
@@ -60,13 +63,27 @@ const GENERIC_NAMES = Array.from(new Set(DRUG_SPEC_LIST.map((d) => d.genericName
 
 export default function EmrPrescriptionPage() {
   const [search, setSearch] = useState('');
-  const [drugs, setDrugs] = useState<PrescriptionDrug[]>([
-    { id: '1', name: '阿司匹林肠溶片', brandName: '拜阿司匹灵', spec: '100mg · 30片/盒', dosageForm: '肠溶片', manufacturer: '拜耳医药', dosage: '100mg', usage: '口服', frequency: '每日一次', days: 30, quantity: 1, unit: '盒', price: 18.5 },
-    { id: '2', name: '阿托伐他汀钙片', brandName: '立普妥', spec: '40mg · 7片/盒', dosageForm: '片剂', manufacturer: '辉瑞制药', dosage: '40mg', usage: '口服', frequency: '每晚一次', days: 14, quantity: 2, unit: '盒', price: 56.0 },
-    { id: '3', name: '硝苯地平控释片', brandName: '拜新同', spec: '30mg · 7片/盒', dosageForm: '控释片', manufacturer: '拜耳医药', dosage: '30mg', usage: '口服', frequency: '每日一次', days: 14, quantity: 2, unit: '盒', price: 32.8 },
-  ]);
+  const [drugs, setDrugs] = useState<PrescriptionDrug[]>(() => {
+    if (typeof window === 'undefined') return [
+      { id: '1', name: '阿司匹林肠溶片', brandName: '拜阿司匹灵', spec: '100mg · 30片/盒', dosageForm: '肠溶片', manufacturer: '拜耳医药', dosage: '100mg', usage: '口服', frequency: '每日一次', days: 30, quantity: 1, unit: '盒', price: 18.5 },
+      { id: '2', name: '阿托伐他汀钙片', brandName: '立普妥', spec: '40mg · 7片/盒', dosageForm: '片剂', manufacturer: '辉瑞制药', dosage: '40mg', usage: '口服', frequency: '每晚一次', days: 14, quantity: 2, unit: '盒', price: 56.0 },
+      { id: '3', name: '硝苯地平控释片', brandName: '拜新同', spec: '30mg · 7片/盒', dosageForm: '控释片', manufacturer: '拜耳医药', dosage: '30mg', usage: '口服', frequency: '每日一次', days: 14, quantity: 2, unit: '盒', price: 32.8 },
+    ];
+    try {
+      const saved = localStorage.getItem('emr_prescription_drugs');
+      if (saved) return JSON.parse(saved);
+    } catch { /* ignore */ }
+    return [
+      { id: '1', name: '阿司匹林肠溶片', brandName: '拜阿司匹灵', spec: '100mg · 30片/盒', dosageForm: '肠溶片', manufacturer: '拜耳医药', dosage: '100mg', usage: '口服', frequency: '每日一次', days: 30, quantity: 1, unit: '盒', price: 18.5 },
+      { id: '2', name: '阿托伐他汀钙片', brandName: '立普妥', spec: '40mg · 7片/盒', dosageForm: '片剂', manufacturer: '辉瑞制药', dosage: '40mg', usage: '口服', frequency: '每晚一次', days: 14, quantity: 2, unit: '盒', price: 56.0 },
+      { id: '3', name: '硝苯地平控释片', brandName: '拜新同', spec: '30mg · 7片/盒', dosageForm: '控释片', manufacturer: '拜耳医药', dosage: '30mg', usage: '口服', frequency: '每日一次', days: 14, quantity: 2, unit: '盒', price: 32.8 },
+    ];
+  });
   const [showResults, setShowResults] = useState(false);
   const [doctorSigned, setDoctorSigned] = useState(false);
+  const [patient, setPatient] = useState<Patient | null>(
+    PATIENT_LIST.find((p) => p.patientType === '门诊') ?? PATIENT_LIST[0],
+  );
 
   // 规格厂家选择弹窗
   const [specDialogOpen, setSpecDialogOpen] = useState(false);
@@ -98,6 +115,25 @@ export default function EmrPrescriptionPage() {
   }, [specItems, specSearch]);
 
   const totalPrice = drugs.reduce((sum, d) => sum + d.price * d.quantity, 0);
+
+  // localStorage 持久化
+  useEffect(() => {
+    try {
+      localStorage.setItem('emr_prescription_drugs', JSON.stringify(drugs));
+    } catch { /* ignore */ }
+  }, [drugs]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('emr_prescription_doctor_signed', String(doctorSigned));
+    } catch { /* ignore */ }
+  }, [doctorSigned]);
+
+  useEffect(() => {
+    try {
+      if (patient) localStorage.setItem('emr_prescription_patient', JSON.stringify(patient));
+    } catch { /* ignore */ }
+  }, [patient]);
 
   // 点击通用名 → 打开规格选择弹窗
   const handleSelectGeneric = (genericName: string) => {
@@ -148,9 +184,13 @@ export default function EmrPrescriptionPage() {
     toast.success('处方已开具并发送到药房');
   };
 
+  const printDate = new Date().toLocaleDateString('zh-CN');
+
   const handlePrint = () => {
-    toast.info('正在准备打印处方...');
-    window.print();
+    toast.info('正在准备打印...');
+    setTimeout(() => {
+      window.print();
+    }, 100);
   };
 
   const handleDoctorSign = async () => {
@@ -169,19 +209,26 @@ export default function EmrPrescriptionPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between print:hidden">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-emerald-600 flex items-center justify-center">
+      <div className="flex items-center justify-between gap-4 print:hidden">
+        <div className="flex items-center gap-3 flex-1 min-w-0">
+          <div className="w-10 h-10 rounded-lg bg-emerald-600 flex items-center justify-center shrink-0">
             <Pill className="w-5 h-5 text-white" />
           </div>
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">处方开具</h2>
             <p className="text-sm text-slate-500">
-              王建国 · 男 · 62岁 · 心内科 · 门诊处方
+              {patient?.name || '未选择'} · {patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'} · {patient?.patientType || '门诊'}处方
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="w-64">
+            <PatientSelect
+              value={patient?.id}
+              onChange={setPatient}
+              placeholder="选择患者"
+            />
+          </div>
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印处方
@@ -197,15 +244,15 @@ export default function EmrPrescriptionPage() {
         {/* 打印抬头 */}
         <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800 col-span-full">
           <div className="flex items-center gap-3">
-            <Image src={hospitalLogo} alt="医院logo" className="w-12 h-12" />
+            <Image src={hospitalEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', objectFit: 'contain' }} />
             <div>
               <div className="text-xl font-bold text-slate-900">奶龙国第一人民医院</div>
               <div className="text-xs text-slate-600">The First People's Hospital of Nailong Kingdom</div>
             </div>
           </div>
           <div className="text-right text-xs text-slate-600">
-            <div>姓名：王建国 &nbsp; 性别：男 &nbsp; 年龄：62岁</div>
-            <div>科室：心内科 &nbsp; 处方类型：门诊处方</div>
+            <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
+            <div>科室：{patient?.department || ''} &nbsp; 处方类型：{patient?.patientType || '门诊'}处方</div>
             <div>开具日期：{new Date().toLocaleDateString('zh-CN')}</div>
           </div>
         </div>
@@ -581,30 +628,262 @@ export default function EmrPrescriptionPage() {
         </div>
        </div>
 
-       <style>{`
-         @media print {
-           [data-print-content] {
-             display: block !important;
-             visibility: visible !important;
-             width: 100% !important;
-             max-width: none !important;
-             margin: 0 !important;
-           }
-           [data-print-content] img {
-             -webkit-print-color-adjust: exact;
-             print-color-adjust: exact;
-           }
-           [data-print-content] > div {
-             break-inside: avoid;
-             page-break-inside: avoid;
-           }
-           body { overflow: visible !important; }
-           .overflow-hidden, .card { overflow: visible !important; }
-           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-           @page { margin: 10mm; size: A4 portrait; }
-           section { break-inside: avoid; page-break-inside: avoid; }
-         }
-       `}</style>
+      {/* 打印专用DOM */}
+      <div id="print-content" className="hidden">
+        <div className="print-page">
+          {/* 医院抬头 */}
+          <div className="print-header">
+            <div className="flex items-center gap-3">
+              <Image src={hospitalEmblem} alt="医院院徽" className="print-logo" />
+              <div>
+                <div className="print-hospital-name">奶龙国第一人民医院</div>
+                <div className="print-hospital-en">The First People's Hospital of Nailong Kingdom</div>
+              </div>
+            </div>
+            <div className="print-prescription-no">
+              处方编号：RX{new Date().getFullYear()}{String(new Date().getMonth()+1).padStart(2,'0')}0001
+            </div>
+          </div>
+
+          {/* 处方标题 */}
+          <h1 className="print-title">门 诊 处 方 笺</h1>
+
+          {/* 患者信息 */}
+          <div className="print-patient-row">
+            <span>姓名：王建国</span>
+            <span>性别：男</span>
+            <span>年龄：62岁</span>
+            <span>科室：心内科</span>
+            <span>床号：3F-302-01</span>
+            <span>住院号：ZY202401001</span>
+          </div>
+          <div className="print-patient-row">
+            <span>诊断：冠心病 不稳定型心绞痛</span>
+            <span>开具日期：{printDate}</span>
+          </div>
+
+          {/* 药品表格 */}
+          <table className="print-drug-table">
+            <thead>
+              <tr>
+                <th style={{ width: '8%' }}>序号</th>
+                <th style={{ width: '30%' }}>药品名称</th>
+                <th style={{ width: '18%' }}>规格</th>
+                <th style={{ width: '10%' }}>数量</th>
+                <th style={{ width: '34%' }}>用法用量</th>
+              </tr>
+            </thead>
+            <tbody>
+              {drugs.map((item: PrescriptionDrug, index: number) => (
+                <tr key={item.id}>
+                  <td style={{ textAlign: 'center' }}>{index + 1}</td>
+                  <td>{item.name}</td>
+                  <td>{item.spec}</td>
+                  <td style={{ textAlign: 'center' }}>{item.quantity}</td>
+                  <td>{item.usage} {item.frequency}</td>
+                </tr>
+              ))}
+              {drugs.length === 0 && (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '20px', color: '#94a3b8' }}>
+                    暂无药品
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+
+          {/* 医嘱说明 */}
+          <div className="print-remark">
+            <strong>医嘱：</strong>以上药品请按说明书或医嘱服用，如有不适请及时就诊。
+          </div>
+
+          {/* 签名区 */}
+          <div className="print-signature-row-bottom">
+            <div className="print-sig-item">
+              <div className="print-sig-label">医师签名</div>
+              <div className="print-sig-line">
+                <Image
+                  src={getDoctorSignature('乐可')}
+                  alt="医师签名"
+                  className="h-8 object-contain mx-auto"
+                  style={{ transform: 'rotate(-6deg)' }}
+                />
+              </div>
+            </div>
+            <div className="print-sig-item">
+              <div className="print-sig-label">药师审核</div>
+              <div className="print-sig-line">
+                <Image
+                  src={getDoctorSignature('张药师')}
+                  alt="药师签名"
+                  className="h-8 object-contain mx-auto"
+                  style={{ transform: 'rotate(-4deg)' }}
+                />
+              </div>
+            </div>
+            <div className="print-sig-item">
+              <div className="print-sig-label">调配</div>
+              <div className="print-sig-line">
+                <span style={{ color: '#94a3b8', fontSize: '12px' }}>（药房）</span>
+              </div>
+            </div>
+            <div className="print-sig-item">
+              <div className="print-sig-label">核对发药</div>
+              <div className="print-sig-line">
+                <span style={{ color: '#94a3b8', fontSize: '12px' }}>（药房）</span>
+              </div>
+            </div>
+            <div className="print-sig-item">
+              <div className="print-sig-label">日期</div>
+              <div className="print-sig-line" style={{ fontSize: '12px' }}>{printDate}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <style>{`
+        @media print {
+          body * {
+            visibility: hidden !important;
+          }
+          #print-content,
+          #print-content * {
+            visibility: visible !important;
+          }
+          #print-content {
+            display: block !important;
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
+          }
+          .print-page {
+            width: 100%;
+            min-height: 100vh;
+            background: #fff !important;
+            padding: 18mm 16mm;
+            box-sizing: border-box;
+            font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
+            color: #1a202c;
+          }
+          .print-header {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            padding-bottom: 10px !important;
+            margin-bottom: 16px !important;
+            border-bottom: 2px solid #334155 !important;
+          }
+          .print-logo {
+            width: 44px !important;
+            height: 44px !important;
+            object-fit: contain !important;
+          }
+          .print-hospital-name {
+            font-size: 18px !important;
+            font-weight: bold !important;
+            color: #1a365d !important;
+            line-height: 1.2 !important;
+          }
+          .print-hospital-en {
+            font-size: 9px !important;
+            color: #64748b !important;
+            letter-spacing: 0.05em !important;
+            margin-top: 2px !important;
+            font-family: Georgia, serif !important;
+          }
+          .print-prescription-no {
+            font-size: 12px !important;
+            color: #475569 !important;
+            text-align: right !important;
+          }
+          .print-title {
+            text-align: center !important;
+            font-size: 20px !important;
+            font-weight: bold !important;
+            color: #1e293b !important;
+            margin: 4px 0 16px 0 !important;
+            letter-spacing: 0.3em !important;
+          }
+          .print-patient-row {
+            font-size: 13px !important;
+            line-height: 2 !important;
+            display: flex !important;
+            flex-wrap: wrap !important;
+            gap: 20px !important;
+            color: #334155 !important;
+          }
+          .print-drug-table {
+            width: 100% !important;
+            border-collapse: collapse !important;
+            margin: 16px 0 !important;
+            font-size: 13px !important;
+          }
+          .print-drug-table th,
+          .print-drug-table td {
+            border: 1px solid #94a3b8 !important;
+            padding: 8px 10px !important;
+            text-align: left !important;
+            vertical-align: middle !important;
+          }
+          .print-drug-table th {
+            background: #f1f5f9 !important;
+            font-weight: bold !important;
+            text-align: center !important;
+            color: #1e293b !important;
+          }
+          .print-remark {
+            font-size: 13px !important;
+            margin: 16px 0 !important;
+            color: #334155 !important;
+          }
+          .print-signature-row-bottom {
+            display: flex !important;
+            justify-content: space-between !important;
+            margin-top: 40px !important;
+            padding-top: 12px !important;
+          }
+          .print-sig-item {
+            text-align: center !important;
+            flex: 1 !important;
+          }
+          .print-sig-label {
+            font-size: 12px !important;
+            color: #475569 !important;
+            margin-bottom: 4px !important;
+          }
+          .print-sig-line {
+            border-bottom: 1px solid #94a3b8 !important;
+            min-height: 32px !important;
+            display: flex !important;
+            align-items: flex-end !important;
+            justify-content: center !important;
+            margin: 0 8px !important;
+          }
+          body {
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          @page {
+            size: A4 portrait !important;
+            margin: 0 !important;
+          }
+          img {
+            max-width: 100% !important;
+          }
+        }
+      `}</style>
      </div>
    );
  }

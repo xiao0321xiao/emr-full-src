@@ -51,7 +51,7 @@ interface SurgeryRequestSource {
   age: number;
   dept: string;
   bedNo: string;
-  hospitalNo: string;
+  patientNo: string;
   surgery: string;
   level: string;
   diagnosis: DiagnosisItem[];
@@ -361,10 +361,10 @@ export default function SurgeryRecordPage() {
               const item = Array.isArray(v) ? v[0] : v;
               if (item) handleSelectRequestPatient(item);
             }}
-            searchKeys={['patient', 'hospitalNo', 'dept', 'surgery']}
+            searchKeys={['patient', 'patientNo', 'dept', 'surgery']}
             labelKey="patient"
             valueKey="id"
-            subLabelKey="hospitalNo"
+            subLabelKey="patientNo"
             placeholder="搜索患者姓名/住院号/科室/手术名称"
             emptyText={approvedRequests.length === 0 ? '暂无已批准的手术申请' : '无匹配患者'}
             allowCreate

@@ -11,6 +11,7 @@ import {
   ChevronRight,
   Building2,
   Activity,
+  MapPin,
 } from 'lucide-react';
 import CurrentUserSwitcher from '@client/src/components/CurrentUserSwitcher';
 
@@ -130,6 +131,13 @@ export default function RisLayout() {
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
           <span className="text-sm text-slate-500">当前位置：RIS 放射信息系统</span>
           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
+            <NavLink
+              to="/hospital/nav"
+              className="flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium"
+            >
+              <MapPin size={14} />
+              🏥 医院导航
+            </NavLink>
             <span className="text-slate-500">科室：放射科</span>
             <CurrentUserSwitcher
               roleLabel="放射科技师"

@@ -62,6 +62,11 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@client/src/components/ui/tooltip';
+import {
   Tabs,
   TabsList,
   TabsTrigger,
@@ -73,7 +78,7 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { EXAM_ITEMS, EXAM_CATEGORIES } from '@client/src/data/exam-items';
-import signImg from '@client/src/assets/signature.png';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import {
   USAGE_OPTIONS,
   FREQUENCY_OPTIONS,
@@ -82,6 +87,7 @@ import {
   type DrugSpecItem,
   extractDoseUnitFromSpec,
   formatDrugDisplayName,
+  searchDrugSpecs,
 } from '@client/src/data/drugs';
 import { DrugSelect, PatientSelect, DepartmentSelect, DoctorSelect } from '@client/src/components/selectors';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
@@ -107,7 +113,7 @@ import * as api from '@client/src/api';
 import { createClinicRecord } from '@client/src/api/his/clinic-records';
 import * as hisApi from '@client/src/api/his';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
-import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { Image } from '@client/src/components/ui/image';
 import { toPng } from 'html-to-image';
 
@@ -226,7 +232,13 @@ interface PrescriptionItem {
   quantity: number;
   unit: string;
   price: number;
+  note: string;
+  patientRefused: boolean;
 }
+
+const DOSAGE_UNIT_OPTIONS = [
+  'mg', 'g', 'ml', '片', '粒', '袋', '支', 'IU', '瓶', '盒',
+];
 
 interface HistoryRecord {
   id: string;
@@ -249,6 +261,7 @@ interface SurgeryOrderItem {
   plannedDate: string;
   anesthesia: string;
   preOpPreparation: string;
+  patientRefused: boolean;
 }
 
 // 心理治疗条目
@@ -258,6 +271,7 @@ interface PsychotherapyItem {
   frequency: string;
   course: string;
   therapist: string;
+  patientRefused: boolean;
 }
 
 // 量表任务
@@ -277,6 +291,7 @@ interface RehabItem {
   project: string;
   frequency: string;
   course: string;
+  patientRefused: boolean;
 }
 
 // 其他治疗条目
@@ -286,6 +301,7 @@ interface OtherTreatmentItem {
   frequency: string;
   course: string;
   price?: number;
+  patientRefused: boolean;
 }
 
 // 医嘱条目（长期/临时共用）
@@ -295,6 +311,7 @@ interface MedicalOrderItem {
   usage: string;
   frequency: string;
   startTime: string;
+  patientRefused: boolean;
 }
 
 // 心理治疗方式选项
@@ -577,9 +594,7 @@ export default function ClinicWorkstationPage() {
   const [peNervous, setPeNervous] = useState('');
 
   // 辅助检查
-  const [auxChecks, setAuxChecks] = useState<AuxCheckItem[]>(
-    DEFAULT_AUX_CHECKS.map((c) => ({ ...c }))
-  );
+  const [auxChecks, setAuxChecks] = useState<AuxCheckItem[]>([]);
   const [newCheckName, setNewCheckName] = useState('');
 
   // 诊断
@@ -630,6 +645,8 @@ export default function ClinicWorkstationPage() {
   const [newOrderContent, setNewOrderContent] = useState('');
   const [newOrderUsage, setNewOrderUsage] = useState('');
   const [newOrderFrequency, setNewOrderFrequency] = useState('每日1次(QD)');
+  const [orderDrugSearchOpen, setOrderDrugSearchOpen] = useState(false);
+  const [orderDrugSearchResults, setOrderDrugSearchResults] = useState<DrugSpecItem[]>([]);
 
 
   // 处方药品
@@ -1260,7 +1277,7 @@ export default function ClinicWorkstationPage() {
     setPeAbdomen('');
     setPeExtremities('');
     setPeNervous('');
-    setAuxChecks(DEFAULT_AUX_CHECKS.map((c) => ({ ...c })));
+    setAuxChecks([]);
     setNewCheckName('');
     setConsultDiagnosis('');
     setTreatmentOpinion('');
@@ -1649,16 +1666,11 @@ export default function ClinicWorkstationPage() {
     setPeAbdomen(record.physicalExam?.abdomen || '');
     setPeExtremities(record.physicalExam?.extremities || '');
     setPeNervous(record.physicalExam?.nervous || '');
-    // 辅助检查：用 record.auxChecks 替换默认列表
+    // 辅助检查：仅加载已保存的选中项目
     if (record.auxChecks && record.auxChecks.length > 0) {
-      const savedNames = new Set(record.auxChecks.map((c) => c.name));
-      const merged = [
-        ...record.auxChecks.map((c) => ({ ...c, checked: true })),
-        ...DEFAULT_AUX_CHECKS.filter((c) => !savedNames.has(c.name)).map((c) => ({ ...c })),
-      ];
-      setAuxChecks(merged);
+      setAuxChecks(record.auxChecks.map((c) => ({ ...c, checked: true })));
     } else {
-      setAuxChecks(DEFAULT_AUX_CHECKS.map((c) => ({ ...c })));
+      setAuxChecks([]);
     }
     setNewCheckName('');
     // 诊断
@@ -1907,6 +1919,7 @@ export default function ClinicWorkstationPage() {
       plannedDate: '',
       anesthesia: '',
       preOpPreparation: '',
+      patientRefused: false,
     };
     setSurgeryOrders((prev) => [...prev, newItem]);
     setSurgeryQuery('');
@@ -1916,7 +1929,7 @@ export default function ClinicWorkstationPage() {
   const updateSurgeryOrder = (
     id: string,
     field: keyof SurgeryOrderItem,
-    value: string,
+    value: string | boolean,
   ) => {
     setSurgeryOrders((prev) =>
       prev.map((s) => (s.id === id ? { ...s, [field]: value } : s)),
@@ -1935,6 +1948,7 @@ export default function ClinicWorkstationPage() {
       frequency: '每周1次',
       course: '8周',
       therapist: '',
+      patientRefused: false,
     };
     setPsychotherapyList((prev) => [...prev, newItem]);
   };
@@ -1942,7 +1956,7 @@ export default function ClinicWorkstationPage() {
   const updatePsychotherapy = (
     id: string,
     field: keyof PsychotherapyItem,
-    value: string,
+    value: string | boolean,
   ) => {
     setPsychotherapyList((prev) =>
       prev.map((p) => (p.id === id ? { ...p, [field]: value } : p)),
@@ -1960,6 +1974,7 @@ export default function ClinicWorkstationPage() {
       project: REHAB_PROJECTS[0],
       frequency: '每日1次',
       course: '2周',
+      patientRefused: false,
     };
     setRehabList((prev) => [...prev, newItem]);
   };
@@ -1982,6 +1997,7 @@ export default function ClinicWorkstationPage() {
       frequency: '每日1次',
       course: '2周',
       price,
+      patientRefused: false,
     };
     setOtherTreatmentList((prev) => [...prev, newItem]);
   };
@@ -2010,6 +2026,7 @@ export default function ClinicWorkstationPage() {
       usage: newOrderUsage,
       frequency: newOrderFrequency,
       startTime: new Date().toISOString().split('T')[0],
+      patientRefused: false,
     };
     if (orderTab === 'long') {
       setLongTermOrders((prev) => [...prev, newItem]);
@@ -2018,6 +2035,30 @@ export default function ClinicWorkstationPage() {
     }
     setNewOrderContent('');
     setNewOrderUsage('');
+    setOrderDrugSearchOpen(false);
+    setOrderDrugSearchResults([]);
+  };
+
+  // 医嘱内容药品搜索
+  const handleOrderContentChange = (val: string) => {
+    setNewOrderContent(val);
+    const kw = val.trim();
+    if (kw.length >= 1) {
+      const results = searchDrugSpecs(kw).slice(0, 8);
+      setOrderDrugSearchResults(results);
+      setOrderDrugSearchOpen(results.length > 0);
+    } else {
+      setOrderDrugSearchOpen(false);
+      setOrderDrugSearchResults([]);
+    }
+  };
+
+  const handleSelectOrderDrug = (drug: DrugSpecItem) => {
+    setNewOrderContent(`${drug.genericName} ${drug.spec}`);
+    if (drug.defaultUsage) {
+      setNewOrderUsage(drug.defaultUsage);
+    }
+    setOrderDrugSearchOpen(false);
   };
 
   const updateMedicalOrder = (
@@ -2055,11 +2096,13 @@ export default function ClinicWorkstationPage() {
       quantity: 1,
       unit: drug.unit,
       price: drug.price,
+      note: '',
+      patientRefused: false,
     };
     setPrescriptions((prev) => [...prev, newItem]);
   };
 
-  const updatePrescription = (id: string, field: keyof PrescriptionItem, value: string | number) => {
+  const updatePrescription = (id: string, field: keyof PrescriptionItem, value: string | number | boolean) => {
     setPrescriptions((prev) =>
       prev.map((p) => (p.id === id ? { ...p, [field]: value } : p))
     );
@@ -2424,7 +2467,7 @@ export default function ClinicWorkstationPage() {
 
       {/* 加号弹窗 */}
       <Dialog open={addPatientOpen} onOpenChange={setAddPatientOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto flex flex-col fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
           <DialogHeader>
             <DialogTitle className="text-lg text-center">新建就诊 / 加号</DialogTitle>
           </DialogHeader>
@@ -2824,18 +2867,18 @@ export default function ClinicWorkstationPage() {
                    >
                      {currentDoctorName}
                    </span>
-                   <Image
-                     src={signImg}
-                     alt={`${currentDoctorName}签名`}
-                     className="h-10 opacity-85"
-                     style={{ transform: 'rotate(-6deg)' }}
-                   />
-                   <Button
-                     type="button"
-                     variant="ghost"
-                     size="sm"
-                     className="h-7 text-xs text-slate-500 hover:text-red-500"
-                     onClick={() => setAdmissionSigned(false)}
+                    <Image
+                      src={getDoctorSignature(currentDoctorName)}
+                      alt={`${currentDoctorName}签名`}
+                      className="h-10 opacity-85"
+                      style={{ transform: 'rotate(-6deg)' }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs text-slate-500 hover:text-red-500"
+                      onClick={() => setAdmissionSigned(false)}
                    >
                      取消签名
                    </Button>
@@ -2903,10 +2946,10 @@ export default function ClinicWorkstationPage() {
              <div className="print-header flex items-center justify-between pb-3 border-b-2 border-slate-700 mb-1">
                <div className="flex items-center gap-3">
                   <Image
-                    src={hospitalLogo}
-                    alt="医院logo"
-                    className="object-contain print:h-12 h-11"
-                    style={{ height: '44px', width: 'auto' }}
+                    src={hospitalEmblem}
+                    alt="医院院徽"
+                    className="object-contain print:h-12 h-12"
+                    style={{ height: '48px', width: 'auto' }}
                   />
                  <div>
                    <div className="text-lg font-bold text-slate-800 tracking-wide print:text-xl">
@@ -3140,134 +3183,133 @@ export default function ClinicWorkstationPage() {
               </div>
             </div>
 
-             {/* ===== 7. 辅助检查 ===== */}
-             <div>
-               <div className="flex items-center justify-between mb-2">
-                 <SectionTitle icon={<FileText size={14} />} title="辅助检查" />
-                 <Button
-                   type="button"
-                   variant="outline"
-                   size="sm"
-                   onClick={openAuxCheckModal}
-                   className="h-8 text-xs print:hidden"
-                 >
-                   <Plus size={13} className="mr-1" />
-                   选择检查项目
-                 </Button>
-               </div>
-               <div className="mt-3 space-y-4">
-                 {AUX_CHECK_CATEGORIES.map((cat) => {
-                   const catItems = auxChecks.filter((c) => c.category === cat);
-                   if (catItems.length === 0) return null;
-                   return (
-                     <div key={cat}>
-                       <div className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-2">
-                         <span className="w-1 h-4 bg-blue-500 rounded-full" />
-                         {cat}
-                         <span className="text-xs text-slate-400 font-normal">
-                           ({catItems.filter((c) => c.checked).length}/{catItems.length} 已选)
-                         </span>
-                       </div>
-                       <div className="space-y-1.5">
-                         {catItems.map((check) => {
-                           const index = auxChecks.findIndex(
-                             (c) => c.name === check.name && c.category === check.category
-                           );
-                           return (
-                             <div
-                               key={check.name + check.category}
-                               className="flex items-center gap-2 bg-slate-50 p-2 rounded-md"
-                             >
-                               <Checkbox
-                                 checked={check.checked}
-                                 onCheckedChange={() => toggleAuxCheck(index)}
-                                 id={`check-${index}`}
-                               />
-                               <Label
-                                 htmlFor={`check-${index}`}
-                                 className="text-sm text-slate-700 w-40 flex-shrink-0 cursor-pointer"
-                               >
-                                 {check.name}
-                               </Label>
-                               <Input
-                                 value={check.result}
-                                 onChange={(e) => updateAuxResult(index, e.target.value)}
-                                 placeholder="结果"
-                                 className="flex-1 h-8 text-sm"
-                                 disabled={!check.checked}
-                               />
-                               <Input
-                                 value={check.unit}
-                                 onChange={(e) => updateAuxUnit(index, e.target.value)}
-                                 placeholder="单位"
-                                 className="w-24 h-8 text-sm"
-                                 disabled={!check.checked}
-                               />
-                             </div>
-                           );
-                         })}
-                       </div>
-                     </div>
-                   );
-                 })}
+               {/* ===== 7. 辅助检查 ===== */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <SectionTitle icon={<FileText size={14} />} title="辅助检查" />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={openAuxCheckModal}
+                    className="h-8 text-xs print:hidden"
+                  >
+                    <Plus size={13} className="mr-1" />
+                    选择检查项目
+                  </Button>
+                </div>
+                <div className="mt-3 space-y-4">
+                  {auxChecks.filter((c) => c.checked).length === 0 ? (
+                    <div className="text-sm text-slate-400 py-6 text-center bg-slate-50 rounded-md border border-dashed border-slate-200">
+                      暂未选择检查项目，点击上方「选择检查项目」添加
+                    </div>
+                  ) : (
+                    AUX_CHECK_CATEGORIES.map((cat) => {
+                      const catItems = auxChecks.filter((c) => c.category === cat && c.checked);
+                      if (catItems.length === 0) return null;
+                      return (
+                        <div key={cat}>
+                          <div className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-2">
+                            <span className="w-1 h-4 bg-blue-500 rounded-full" />
+                            {cat}
+                            <span className="text-xs text-slate-400 font-normal">
+                              ({catItems.length} 项)
+                            </span>
+                          </div>
+                          <div className="space-y-1.5">
+                            {catItems.map((check) => {
+                              const index = auxChecks.findIndex(
+                                (c) => c.name === check.name && c.category === check.category
+                              );
+                              return (
+                                <div
+                                  key={check.name + check.category}
+                                  className="flex items-center gap-2 bg-slate-50 p-2 rounded-md"
+                                >
+                                  <div className="text-sm text-slate-800 font-medium w-44 flex-shrink-0 truncate" title={check.name}>
+                                    {check.name}
+                                  </div>
+                                  <Input
+                                    value={check.result}
+                                    onChange={(e) => updateAuxResult(index, e.target.value)}
+                                    placeholder="请输入检查结果"
+                                    className="flex-1 h-8 text-sm"
+                                  />
+                                  <Input
+                                    value={check.unit}
+                                    onChange={(e) => updateAuxUnit(index, e.target.value)}
+                                    placeholder="单位"
+                                    className="w-24 h-8 text-sm"
+                                  />
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-slate-400 hover:text-red-500 flex-shrink-0"
+                                    onClick={() => removeAuxCheck(index)}
+                                    aria-label="移除检查项"
+                                  >
+                                    <Trash2 size={14} />
+                                  </Button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
 
-                 {/* 自定义检查项目 */}
-                 {auxChecks.filter((c) => c.category === '自定义').length > 0 && (
-                   <div>
-                     <div className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-2">
-                       <span className="w-1 h-4 bg-amber-500 rounded-full" />
-                       自定义项目
-                     </div>
-                     <div className="space-y-1.5">
+                  {/* 自定义检查项目（仅显示已选） */}
+                  {auxChecks.filter((c) => c.category === '自定义' && c.checked).length > 0 && (
+                    <div>
+                      <div className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-2">
+                        <span className="w-1 h-4 bg-amber-500 rounded-full" />
+                        自定义项目
+                        <span className="text-xs text-slate-400 font-normal">
+                          ({auxChecks.filter((c) => c.category === '自定义' && c.checked).length} 项)
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
                        {auxChecks
                          .filter((c) => c.category === '自定义')
-                         .map((check) => {
-                           const index = auxChecks.findIndex(
-                             (c) => c.name === check.name && c.category === '自定义'
-                           );
-                           return (
-                             <div
-                               key={check.name + check.category}
-                               className="flex items-center gap-2 bg-amber-50/50 p-2 rounded-md border border-amber-100"
-                             >
-                               <Checkbox
-                                 checked={check.checked}
-                                 onCheckedChange={() => toggleAuxCheck(index)}
-                                 id={`check-custom-${index}`}
-                               />
-                               <Label
-                                 htmlFor={`check-custom-${index}`}
-                                 className="text-sm text-slate-700 w-40 flex-shrink-0 cursor-pointer"
-                               >
-                                 {check.name}
-                               </Label>
-                               <Input
-                                 value={check.result}
-                                 onChange={(e) => updateAuxResult(index, e.target.value)}
-                                 placeholder="结果"
-                                 className="flex-1 h-8 text-sm"
-                                 disabled={!check.checked}
-                               />
-                               <Input
-                                 value={check.unit}
-                                 onChange={(e) => updateAuxUnit(index, e.target.value)}
-                                 placeholder="单位"
-                                 className="w-24 h-8 text-sm"
-                                 disabled={!check.checked}
-                               />
-                               <Button
-                                 type="button"
-                                 variant="ghost"
-                                 size="icon"
-                                 className="h-8 w-8 text-slate-400 hover:text-red-500"
-                                 onClick={() => removeAuxCheck(index)}
-                                 aria-label="删除检查项"
-                               >
-                                 <Trash2 size={14} />
-                               </Button>
-                             </div>
-                           );
-                         })}
+                          .map((check) => {
+                            const index = auxChecks.findIndex(
+                              (c) => c.name === check.name && c.category === '自定义'
+                            );
+                            return (
+                              <div
+                                key={check.name + check.category}
+                                className="flex items-center gap-2 bg-amber-50/50 p-2 rounded-md border border-amber-100"
+                              >
+                                <div className="text-sm text-slate-800 font-medium w-44 flex-shrink-0 truncate" title={check.name}>
+                                  {check.name}
+                                </div>
+                                <Input
+                                  value={check.result}
+                                  onChange={(e) => updateAuxResult(index, e.target.value)}
+                                  placeholder="请输入检查结果"
+                                  className="flex-1 h-8 text-sm"
+                                />
+                                <Input
+                                  value={check.unit}
+                                  onChange={(e) => updateAuxUnit(index, e.target.value)}
+                                  placeholder="单位"
+                                  className="w-24 h-8 text-sm"
+                                />
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-slate-400 hover:text-red-500 flex-shrink-0"
+                                  onClick={() => removeAuxCheck(index)}
+                                  aria-label="移除检查项"
+                                >
+                                  <Trash2 size={14} />
+                                </Button>
+                              </div>
+                            );
+                          })}
                      </div>
                    </div>
                  )}
@@ -3445,26 +3487,46 @@ export default function ClinicWorkstationPage() {
                             className="border border-slate-200 rounded-md p-3 space-y-2 bg-slate-50/50"
                           >
                             <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                                <Scissors size={14} className="text-blue-600" />
-                                <span className="font-medium text-slate-800 text-sm">
+                              <div className="flex items-center gap-2 flex-1 min-w-0">
+                                <Scissors size={14} className="text-blue-600 flex-shrink-0" />
+                                <span className={`font-medium text-sm truncate ${item.patientRefused ? 'text-slate-400 line-through' : 'text-slate-800'}`}>
                                   {item.surgeryName}
                                 </span>
-                                <Badge variant="secondary" className="bg-amber-50 text-amber-600 text-[10px] h-5">
+                                <Badge variant="secondary" className="bg-amber-50 text-amber-600 text-[10px] h-5 flex-shrink-0">
                                   {item.level}
                                 </Badge>
-                                <span className="text-xs text-slate-400">{item.department}</span>
+                                {item.patientRefused && (
+                                  <Badge className="bg-red-50 text-red-600 text-[10px] h-5 flex-shrink-0 whitespace-nowrap">
+                                    患者拒绝
+                                  </Badge>
+                                )}
+                                <span className="text-xs text-slate-400 truncate">{item.department}</span>
                               </div>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6 text-slate-400 hover:text-red-500"
-                                onClick={() => removeSurgeryOrder(item.id)}
-                                aria-label="删除手术"
-                              >
-                                <Trash2 size={14} />
-                              </Button>
+                              <div className="flex items-center gap-1 flex-shrink-0">
+                                <div className="flex items-center gap-1 mr-1">
+                                  <Checkbox
+                                    id={`surg-refused-${item.id}`}
+                                    checked={item.patientRefused}
+                                    onCheckedChange={(v) =>
+                                      updateSurgeryOrder(item.id, 'patientRefused', Boolean(v))
+                                    }
+                                    className="h-3.5 w-3.5"
+                                  />
+                                  <label htmlFor={`surg-refused-${item.id}`} className="text-[11px] text-slate-500 cursor-pointer">
+                                    患者拒绝
+                                  </label>
+                                </div>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-6 w-6 text-slate-400 hover:text-red-500"
+                                  onClick={() => removeSurgeryOrder(item.id)}
+                                  aria-label="删除手术"
+                                >
+                                  <Trash2 size={14} />
+                                </Button>
+                              </div>
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                               <div className="space-y-1">
@@ -3545,18 +3607,26 @@ export default function ClinicWorkstationPage() {
                   <div className="space-y-3">
                     {psychotherapyList.length > 0 && (
                       <div className="space-y-2">
-                        {psychotherapyList.map((item) => (
-                          <div
-                            key={item.id}
-                            className="border border-slate-200 rounded-md p-2 grid grid-cols-12 gap-2 items-center bg-slate-50/50"
-                          >
-                            <div className="col-span-3">
-                              <Select
-                                value={item.method}
-                                onValueChange={(v) =>
-                                  updatePsychotherapy(item.id, 'method', v)
-                                }
-                              >
+                         {psychotherapyList.map((item) => (
+                           <div
+                             key={item.id}
+                             className={`border border-slate-200 rounded-md p-2 grid grid-cols-12 gap-2 items-center bg-slate-50/50 ${item.patientRefused ? 'opacity-60' : ''}`}
+                           >
+                             <div className="col-span-3">
+                               <div className="flex items-center gap-1.5">
+                                 {item.patientRefused && (
+                                   <Badge className="bg-red-50 text-red-600 text-[10px] h-5 flex-shrink-0 whitespace-nowrap">
+                                     已拒绝
+                                   </Badge>
+                                 )}
+                               </div>
+                               <Select
+                                 value={item.method}
+                                 onValueChange={(v) =>
+                                   updatePsychotherapy(item.id, 'method', v)
+                                 }
+                                 disabled={item.patientRefused}
+                               >
                                 <SelectTrigger className="h-7 text-xs">
                                   <SelectValue />
                                 </SelectTrigger>
@@ -3611,18 +3681,31 @@ export default function ClinicWorkstationPage() {
                                 allowCreate
                               />
                             </div>
-                            <div className="col-span-1 flex justify-end">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6 text-slate-400 hover:text-red-500"
-                                onClick={() => removePsychotherapy(item.id)}
-                                aria-label="删除心理治疗"
-                              >
-                                <Trash2 size={13} />
-                              </Button>
-                            </div>
+                             <div className="col-span-1 flex flex-col items-end gap-1">
+                               <div className="flex items-center gap-1">
+                                 <Checkbox
+                                   id={`psy-refused-${item.id}`}
+                                   checked={item.patientRefused}
+                                   onCheckedChange={(v) =>
+                                     updatePsychotherapy(item.id, 'patientRefused', Boolean(v))
+                                   }
+                                   className="h-3 w-3"
+                                 />
+                                 <label htmlFor={`psy-refused-${item.id}`} className="text-[10px] text-slate-500 cursor-pointer whitespace-nowrap">
+                                   拒绝
+                                 </label>
+                               </div>
+                               <Button
+                                 type="button"
+                                 variant="ghost"
+                                 size="icon"
+                                 className="h-6 w-6 text-slate-400 hover:text-red-500"
+                                 onClick={() => removePsychotherapy(item.id)}
+                                 aria-label="删除心理治疗"
+                               >
+                                 <Trash2 size={13} />
+                               </Button>
+                             </div>
                           </div>
                         ))}
                       </div>
@@ -3870,35 +3953,59 @@ export default function ClinicWorkstationPage() {
                      <div className="overflow-x-auto">
                        <table className="w-full text-xs">
                          <thead>
-                           <tr className="bg-slate-50 text-slate-600 font-medium">
-                              <th className="px-2 py-2 text-center w-10 align-middle">序号</th>
-                              <th className="px-2 py-2 text-left min-w-[220px] align-middle">药品名称</th>
-                              <th className="px-2 py-2 text-left w-24 align-middle">用法</th>
-                              <th className="px-2 py-2 text-right w-32 align-middle">每次剂量</th>
-                              <th className="px-2 py-2 text-left w-40 align-middle">频次</th>
-                              <th className="px-2 py-2 text-right w-20 align-middle">天数</th>
-                              <th className="px-2 py-2 text-right w-20 align-middle">数量</th>
-                              <th className="px-2 py-2 text-right w-24 align-middle">金额</th>
-                              <th className="px-2 py-2 text-center w-12 align-middle">操作</th>
-                           </tr>
+                            <tr className="bg-slate-50 text-slate-600 font-medium">
+                               <th className="px-2 py-2 text-center w-10 align-middle">序号</th>
+                               <th className="px-2 py-2 text-left min-w-[200px] align-middle">药品名称</th>
+                               <th className="px-2 py-2 text-left w-24 align-middle">用法</th>
+                               <th className="px-2 py-2 text-right w-36 align-middle">每次剂量</th>
+                               <th className="px-2 py-2 text-left w-40 align-middle">频次</th>
+                               <th className="px-2 py-2 text-right w-20 align-middle">天数</th>
+                               <th className="px-2 py-2 text-right w-20 align-middle">数量</th>
+                               <th className="px-2 py-2 text-right w-24 align-middle">金额</th>
+                               <th className="px-2 py-2 text-left min-w-[160px] align-middle">备注/注意事项</th>
+                               <th className="px-2 py-2 text-center w-12 align-middle">操作</th>
+                            </tr>
                          </thead>
                          <tbody className="divide-y divide-slate-200">
-                           {prescriptions.map((item, idx) => (
-                            <tr key={item.id} className="hover:bg-slate-50/70">
-                                <td className="px-2 py-2 text-center text-slate-500 align-middle">{idx + 1}</td>
-                                 <td className="px-2 py-2 align-middle">
-                                   <div className="font-medium text-slate-800 text-sm leading-tight whitespace-normal break-words" title={item.genericName}>{item.genericName}</div>
-                                   {item.brandName && item.brandName !== item.genericName && (
-                                     <div className="text-xs text-slate-500 leading-tight mt-1 whitespace-normal break-words" title={item.brandName}>（{item.brandName}）</div>
-                                   )}
-                                   <div className="text-[11px] text-slate-400 leading-tight mt-1 truncate" title={`${item.dosageForm} ${item.spec} · ${item.manufacturer}`}>{item.dosageForm} {item.spec} · {item.manufacturer}</div>
-                                 </td>
+                            {prescriptions.map((item, idx) => (
+                             <tr key={item.id} className={`hover:bg-slate-50/70 ${item.patientRefused ? 'opacity-60' : ''}`}>
+                                 <td className="px-2 py-2 text-center text-slate-500 align-middle">{idx + 1}</td>
+                                  <td className="px-2 py-2 align-middle">
+                                    <div className="flex items-start gap-2">
+                                      <div className="flex-1 min-w-0">
+                                        <div className={`font-medium text-sm leading-tight whitespace-normal break-words ${item.patientRefused ? 'text-slate-400 line-through' : 'text-slate-800'}`} title={item.genericName}>{item.genericName}</div>
+                                        {item.brandName && item.brandName !== item.genericName && (
+                                          <div className={`text-xs leading-tight mt-1 whitespace-normal break-words ${item.patientRefused ? 'text-slate-300' : 'text-slate-500'}`} title={item.brandName}>（{item.brandName}）</div>
+                                        )}
+                                        <div className="text-[11px] text-slate-400 leading-tight mt-1 truncate" title={`${item.dosageForm} ${item.spec} · ${item.manufacturer}`}>{item.dosageForm} {item.spec} · {item.manufacturer}</div>
+                                      </div>
+                                      {item.patientRefused && (
+                                        <Badge className="bg-red-50 text-red-600 text-[10px] h-5 flex-shrink-0 whitespace-nowrap">
+                                          患者拒绝
+                                        </Badge>
+                                      )}
+                                    </div>
+                                    <div className="mt-1.5 flex items-center gap-1">
+                                      <Checkbox
+                                        id={`refused-${item.id}`}
+                                        checked={item.patientRefused}
+                                        onCheckedChange={(v) =>
+                                          updatePrescription(item.id, 'patientRefused', Boolean(v))
+                                        }
+                                        className="h-3.5 w-3.5"
+                                      />
+                                      <label htmlFor={`refused-${item.id}`} className="text-[11px] text-slate-500 cursor-pointer">
+                                        患者拒绝
+                                      </label>
+                                    </div>
+                                  </td>
                                 <td className="px-2 py-2 align-middle">
-                                  <Select
-                                    value={item.usage}
-                                    onValueChange={(v) => updatePrescription(item.id, 'usage', v)}
-                                  >
-                                    <SelectTrigger className="h-8 text-xs border-slate-300">
+                                   <Select
+                                     value={item.usage}
+                                     onValueChange={(v) => updatePrescription(item.id, 'usage', v)}
+                                     disabled={item.patientRefused}
+                                   >
+                                     <SelectTrigger className="h-8 text-xs border-slate-300">
                                       <SelectValue />
                                     </SelectTrigger>
                                    <SelectContent>
@@ -3910,27 +4017,44 @@ export default function ClinicWorkstationPage() {
                                    </SelectContent>
                                  </Select>
                                </td>
+                                 <td className="px-2 py-2 align-middle">
+                                   <div className="flex items-center justify-end gap-1">
+                                     <Input
+                                       value={item.dosage}
+                                       onChange={(e) =>
+                                         updatePrescription(item.id, 'dosage', e.target.value)
+                                       }
+                                       className="h-8 text-xs text-right w-16 border-slate-300"
+                                       disabled={item.patientRefused}
+                                     />
+                                     <Select
+                                       value={item.dosageUnit || 'mg'}
+                                       onValueChange={(v) =>
+                                         updatePrescription(item.id, 'dosageUnit', v)
+                                       }
+                                       disabled={item.patientRefused}
+                                     >
+                                       <SelectTrigger className="h-8 text-xs w-16 border-slate-300 px-2">
+                                         <SelectValue />
+                                       </SelectTrigger>
+                                       <SelectContent>
+                                         {DOSAGE_UNIT_OPTIONS.map((u) => (
+                                           <SelectItem key={u} value={u} className="text-xs">
+                                             {u}
+                                           </SelectItem>
+                                         ))}
+                                       </SelectContent>
+                                     </Select>
+                                   </div>
+                                 </td>
                                 <td className="px-2 py-2 align-middle">
-                                  <div className="flex items-center justify-end gap-1">
-                                    <Input
-                                      value={item.dosage}
-                                      onChange={(e) =>
-                                        updatePrescription(item.id, 'dosage', e.target.value)
-                                      }
-                                      className="h-8 text-xs text-right w-20 border-slate-300"
-                                    />
-                                    {item.dosageUnit && (
-                                      <span className="text-xs text-slate-500 flex-shrink-0 w-7 text-left">{item.dosageUnit}</span>
-                                    )}
-                                  </div>
-                                </td>
-                                <td className="px-2 py-2 align-middle">
-                                  <Select
-                                    value={item.frequency}
-                                    onValueChange={(v) =>
-                                      updatePrescription(item.id, 'frequency', v)
-                                    }
-                                  >
+                                   <Select
+                                     value={item.frequency}
+                                     onValueChange={(v) =>
+                                       updatePrescription(item.id, 'frequency', v)
+                                     }
+                                     disabled={item.patientRefused}
+                                   >
                                     <SelectTrigger className="h-8 text-xs border-slate-300">
                                      <SelectValue />
                                    </SelectTrigger>
@@ -3955,10 +4079,11 @@ export default function ClinicWorkstationPage() {
                                           parseInt(e.target.value) || 0
                                         )
                                       }
-                                      className="h-8 text-xs text-right w-14 border-slate-300"
-                                      min={1}
-                                    />
-                                    <span className="text-xs text-slate-500 flex-shrink-0">天</span>
+                                       className="h-8 text-xs text-right w-14 border-slate-300"
+                                       min={1}
+                                       disabled={item.patientRefused}
+                                     />
+                                     <span className="text-xs text-slate-500 flex-shrink-0">天</span>
                                   </div>
                                 </td>
                                 <td className="px-2 py-2 align-middle">
@@ -3973,14 +4098,26 @@ export default function ClinicWorkstationPage() {
                                           parseInt(e.target.value) || 0
                                         )
                                       }
-                                      className="h-8 text-xs text-right w-14 border-slate-300"
-                                      min={1}
-                                    />
-                                    <span className="text-xs text-slate-500 flex-shrink-0">{item.unit}</span>
+                                       className="h-8 text-xs text-right w-14 border-slate-300"
+                                       min={1}
+                                       disabled={item.patientRefused}
+                                     />
+                                     <span className="text-xs text-slate-500 flex-shrink-0">{item.unit}</span>
                                   </div>
                                 </td>
-                                <td className="px-2 py-2 text-right text-emerald-600 font-medium align-middle">¥{(item.price * item.quantity).toFixed(2)}</td>
-                                <td className="px-2 py-2 text-center align-middle">
+                                <td className={`px-2 py-2 text-right font-medium align-middle ${item.patientRefused ? 'text-slate-400 line-through' : 'text-emerald-600'}`}>¥{(item.price * item.quantity).toFixed(2)}</td>
+                                 <td className="px-2 py-2 align-middle">
+                                   <Input
+                                     value={item.note}
+                                     onChange={(e) =>
+                                       updatePrescription(item.id, 'note', e.target.value)
+                                     }
+                                     placeholder="备注/注意事项"
+                                     className="h-8 text-xs border-slate-300"
+                                     disabled={item.patientRefused}
+                                   />
+                                 </td>
+                                 <td className="px-2 py-2 text-center align-middle">
                                  <Button
                                    type="button"
                                    variant="ghost"
@@ -4034,23 +4171,60 @@ export default function ClinicWorkstationPage() {
                    ))}
                  </div>
 
-                 {/* 添加新医嘱 */}
-                 <div className="flex items-end gap-2 bg-slate-50 p-2 rounded-md">
-                   <div className="flex-1 space-y-1">
-                     <Label className="text-xs text-slate-500">医嘱内容</Label>
-                     <Input
-                       value={newOrderContent}
-                       onChange={(e) => setNewOrderContent(e.target.value)}
-                       placeholder="请输入医嘱内容，如：0.9%氯化钠注射液 250ml"
-                       className="h-8 text-sm"
-                       onKeyDown={(e) => {
-                         if (e.key === 'Enter') {
-                           e.preventDefault();
-                           addMedicalOrder();
-                         }
-                       }}
-                     />
-                   </div>
+                  {/* 添加新医嘱 */}
+                  <div className="flex items-end gap-2 bg-slate-50 p-2 rounded-md relative">
+                    <div className="flex-1 space-y-1">
+                      <Label className="text-xs text-slate-500">医嘱内容</Label>
+                      <Input
+                        value={newOrderContent}
+                        onChange={(e) => handleOrderContentChange(e.target.value)}
+                        onFocus={() => {
+                          if (newOrderContent.trim() && orderDrugSearchResults.length > 0) {
+                            setOrderDrugSearchOpen(true);
+                          }
+                        }}
+                        onBlur={() => {
+                          setTimeout(() => setOrderDrugSearchOpen(false), 150);
+                        }}
+                        placeholder="输入药品名搜索，如：阿莫西林、头孢、布洛芬..."
+                        className="h-8 text-sm"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (orderDrugSearchOpen && orderDrugSearchResults.length > 0) {
+                              handleSelectOrderDrug(orderDrugSearchResults[0]);
+                            } else {
+                              addMedicalOrder();
+                            }
+                          }
+                        }}
+                      />
+                      {/* 药品搜索下拉 */}
+                      {orderDrugSearchOpen && orderDrugSearchResults.length > 0 && (
+                        <div className="absolute left-2 right-2 top-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg z-20 max-h-60 overflow-y-auto">
+                          {orderDrugSearchResults.map((drug) => (
+                            <div
+                              key={drug.id}
+                              className="px-3 py-2 hover:bg-blue-50 cursor-pointer border-b border-slate-100 last:border-b-0"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                handleSelectOrderDrug(drug);
+                              }}
+                            >
+                              <div className="text-sm font-medium text-slate-800">
+                                {drug.genericName}
+                                {drug.brandName && drug.brandName !== drug.genericName && (
+                                  <span className="text-xs text-slate-500 ml-1">（{drug.brandName}）</span>
+                                )}
+                              </div>
+                              <div className="text-xs text-slate-500">
+                                {drug.dosageForm} {drug.spec} · {drug.manufacturer}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                    <div className="w-24 space-y-1">
                      <Label className="text-xs text-slate-500">用法</Label>
                      <Select value={newOrderUsage} onValueChange={setNewOrderUsage}>
@@ -4312,18 +4486,18 @@ export default function ClinicWorkstationPage() {
                    >
                      {currentDoctorName}
                    </span>
-                   <Image
-                     src={signImg}
-                     alt={`${currentDoctorName}签名`}
-                     className="h-10 opacity-85"
-                     style={{ transform: 'rotate(-6deg)' }}
-                   />
-                   <Button
-                     type="button"
-                     variant="ghost"
-                     size="sm"
-                     className="h-7 text-xs text-slate-500 hover:text-red-500"
-                     onClick={() => setConsultSigned(false)}
+                    <Image
+                      src={getDoctorSignature(currentDoctorName)}
+                      alt={`${currentDoctorName}签名`}
+                      className="h-10 opacity-85"
+                      style={{ transform: 'rotate(-6deg)' }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs text-slate-500 hover:text-red-500"
+                      onClick={() => setConsultSigned(false)}
                    >
                      取消签名
                    </Button>
@@ -4730,18 +4904,18 @@ export default function ClinicWorkstationPage() {
                    >
                      {currentDoctorName}
                    </span>
-                   <Image
-                     src={signImg}
-                     alt={`${currentDoctorName}签名`}
-                     className="h-10 opacity-85"
-                     style={{ transform: 'rotate(-6deg)' }}
-                   />
-                   <Button
-                     type="button"
-                     variant="ghost"
-                     size="sm"
-                     className="h-7 text-xs text-slate-500 hover:text-red-500"
-                     onClick={() => setTransferSigned(false)}
+                    <Image
+                      src={getDoctorSignature(currentDoctorName)}
+                      alt={`${currentDoctorName}签名`}
+                      className="h-10 opacity-85"
+                      style={{ transform: 'rotate(-6deg)' }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs text-slate-500 hover:text-red-500"
+                      onClick={() => setTransferSigned(false)}
                    >
                      取消签名
                    </Button>

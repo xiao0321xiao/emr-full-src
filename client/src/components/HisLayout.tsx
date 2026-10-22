@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { useState, useEffect } from 'react';
 import { NavLink, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { toast } from 'sonner';
-import hospitalLogo from '@client/src/assets/hospital/n.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import {
   LayoutDashboard,
   BedDouble,
@@ -437,7 +437,7 @@ export default function HisLayout() {
     <div className="flex h-screen bg-slate-100 overflow-hidden">
       <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0 print:hidden">
         <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
-          <Image src={hospitalLogo} alt="医院logo" className="w-8 h-8 mr-2 object-contain rounded" />
+          <Image src={hospitalEmblem} alt="医院院徽" className="w-10 h-10 mr-2 object-contain" />
           <span className="font-bold text-base leading-tight">奶龙国第一人民医院<br />HIS 系统</span>
         </div>
         <nav className="flex-1 overflow-y-auto py-2 min-h-0">

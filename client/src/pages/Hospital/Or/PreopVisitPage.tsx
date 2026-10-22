@@ -54,7 +54,7 @@ interface SurgeryRequestSource {
   age: number;
   dept: string;
   bedNo: string;
-  hospitalNo: string;
+  patientNo: string;
   surgery: string;
   level: string;
   diagnosis: DiagnosisItem[];
@@ -70,7 +70,7 @@ interface PreopVisit {
   age: number;
   dept: string;
   bedNo: string;
-  hospitalNo: string;
+  patientNo: string;
   surgery: string;
   surgeryLevel: string;
   diagnosis: DiagnosisItem[];
@@ -92,7 +92,7 @@ interface FormData {
   age: string;
   dept: string;
   bedNo: string;
-  hospitalNo: string;
+  patientNo: string;
   surgery: string;
   surgeryLevel: string;
   diagnosis: DiagnosisItem[];
@@ -112,7 +112,7 @@ const emptyForm: FormData = {
   age: '',
   dept: '普通外科',
   bedNo: '',
-  hospitalNo: '',
+  patientNo: '',
   surgery: '',
   surgeryLevel: '',
   diagnosis: [],
@@ -161,11 +161,15 @@ export default function PreopVisitPage() {
           const mapped: Patient[] = data.items.map((item: Record<string, unknown>) => ({
             id: String(item.patientNo ?? ''),
             name: String(item.name ?? ''),
-            gender: String(item.gender ?? ''),
+            gender: (String(item.gender ?? '男') as '男' | '女' | '其他'),
             age: Number(item.age) || 0,
-            hospitalNo: String(item.patientNo ?? ''),
+            patientNo: String(item.patientNo ?? ''),
+            phone: '',
+            idCard: '',
+            address: '',
             department: '',
             bedNo: '',
+            patientType: '门诊',
             diagnosis: '',
           }));
           setApiPatients(mapped);
@@ -191,14 +195,18 @@ export default function PreopVisitPage() {
     }
   }, [showAddDialog]);
 
-  const patientOptions = approvedRequests.map((r) => ({
+  const patientOptions: (Patient & { surgery?: string; level?: string; anesthesiaType?: string; doctor?: string; diagnosisList?: DiagnosisItem[] })[] = approvedRequests.map((r) => ({
     id: r.id,
+    patientNo: r.patientNo || '',
     name: r.patient,
-    gender: r.gender,
+    gender: (r.gender as '男' | '女' | '其他') || '男',
     age: r.age,
-    hospitalNo: r.hospitalNo || '',
+    phone: '',
+    idCard: '',
+    address: '',
     department: r.dept,
     bedNo: r.bedNo || '',
+    patientType: '住院' as const,
     diagnosis: Array.isArray(r.diagnosis) ? r.diagnosis.map((d) => d.name).join('、') : '',
     diagnosisList: Array.isArray(r.diagnosis) ? r.diagnosis : [],
     surgery: r.surgery,
@@ -216,7 +224,7 @@ export default function PreopVisitPage() {
       age: item.age ? String(item.age) : formData.age,
       dept: item.department || formData.dept,
       bedNo: item.bedNo || '',
-      hospitalNo: item.hospitalNo || '',
+      patientNo: item.patientNo || '',
       surgery: item.surgery || formData.surgery,
       surgeryLevel: item.level || '',
       diagnosis: item.diagnosisList && item.diagnosisList.length > 0 ? [...item.diagnosisList] : [],
@@ -311,7 +319,7 @@ export default function PreopVisitPage() {
       age: String(v.age),
       dept: v.dept,
       bedNo: v.bedNo || '',
-      hospitalNo: v.hospitalNo || '',
+      patientNo: v.patientNo || '',
       surgery: v.surgery,
       surgeryLevel: v.surgeryLevel || '',
       diagnosis: v.diagnosis && Array.isArray(v.diagnosis) ? [...v.diagnosis] : [],
@@ -349,7 +357,7 @@ export default function PreopVisitPage() {
       age: Number(formData.age) || 0,
       dept: formData.dept,
       bedNo: formData.bedNo,
-      hospitalNo: formData.hospitalNo,
+      patientNo: formData.patientNo,
       surgery: formData.surgery,
       surgeryLevel: formData.surgeryLevel,
       diagnosis: formData.diagnosis,
@@ -380,7 +388,7 @@ export default function PreopVisitPage() {
           age: Number(formData.age) || 0,
           dept: formData.dept,
           bedNo: formData.bedNo,
-          hospitalNo: formData.hospitalNo,
+          patientNo: formData.patientNo,
           surgery: formData.surgery,
           surgeryLevel: formData.surgeryLevel,
           diagnosis: formData.diagnosis,
@@ -443,10 +451,10 @@ export default function PreopVisitPage() {
               const item = Array.isArray(v) ? v[0] : v;
               if (item) handleSelectRequestPatient(item);
             }}
-            searchKeys={['name', 'hospitalNo', 'department', 'surgery']}
+            searchKeys={['name', 'patientNo', 'department', 'surgery']}
             labelKey="name"
             valueKey="id"
-            subLabelKey="hospitalNo"
+            subLabelKey="patientNo"
             placeholder="搜索患者姓名/住院号/科室/手术名称"
             emptyText={approvedRequests.length === 0 ? '暂无已批准的手术申请' : '无匹配患者'}
             allowCreate
@@ -466,7 +474,7 @@ export default function PreopVisitPage() {
                     </span>
                   </div>
                   <div className="text-xs text-slate-500 truncate">
-                    {item.department} · {item.bedNo || '-'}床 · {item.hospitalNo || '-'}
+                    {item.department} · {item.bedNo || '-'}床 · {item.patientNo || '-'}
                   </div>
                   <div className="text-xs text-blue-600 truncate mt-0.5">
                     拟施：{item.surgery || '未填写'} {item.level ? `(${item.level})` : ''}
@@ -520,8 +528,8 @@ export default function PreopVisitPage() {
           <Label className="text-xs">住院号</Label>
           <Input
             className="h-9 text-sm"
-            value={formData.hospitalNo}
-            onChange={(e) => setFormData({ ...formData, hospitalNo: e.target.value })}
+            value={formData.patientNo}
+            onChange={(e) => setFormData({ ...formData, patientNo: e.target.value })}
             placeholder="住院号"
           />
         </div>

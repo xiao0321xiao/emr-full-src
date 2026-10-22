@@ -1,21 +1,68 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, BookOpen, Building2, Pill } from 'lucide-react';
+import { Sparkles, BookOpen, Building2, Pill, QrCode, X } from 'lucide-react';
+import { QRCodeCanvas } from 'qrcode.react';
 import { SCALE_CATEGORIES, scales } from '@client/src/data/scales';
+import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import AppHeader from '@client/src/components/AppHeader';
 import CategoryTabs from '@client/src/components/CategoryTabs';
 import ScaleCard from '@client/src/components/ScaleCard';
 import AnnouncementBanner from '@client/src/components/AnnouncementBanner';
+import { Button } from '@client/src/components/ui/button';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@client/src/components/ui/dialog';
 
 const HomePage = () => {
   const [activeCategory, setActiveCategory] = useState<string>('mood');
+  const [showQrDialog, setShowQrDialog] = useState(false);
+  const [selectedScales, setSelectedScales] = useState<string[]>([]);
+  const [qrCategory, setQrCategory] = useState<string>('all');
 
+  const allScales = Object.values(scales);
   const categoryScales = Object.values(scales).filter(
     (s) => s.category === activeCategory,
   );
 
+  const qrFilteredScales = qrCategory === 'all'
+    ? allScales
+    : allScales.filter((s) => s.category === qrCategory);
+
   const activeCategoryName =
     SCALE_CATEGORIES.find((c) => c.key === activeCategory)?.name ?? '';
+
+  const toggleScale = (key: string, checked: boolean) => {
+    setSelectedScales((prev) =>
+      checked ? [...prev, key] : prev.filter((k) => k !== key),
+    );
+  };
+
+  const toggleCategoryAll = (categoryKey: string, checked: boolean) => {
+    const catScales = allScales.filter((s) => s.category === categoryKey).map((s) => s.key);
+    setSelectedScales((prev) => {
+      if (checked) {
+        const merged = new Set(prev);
+        catScales.forEach((k) => merged.add(k));
+        return Array.from(merged);
+      } else {
+        return prev.filter((k) => !catScales.includes(k));
+      }
+    });
+  };
+
+  const batchQrUrl = selectedScales.length > 0
+    ? resolveAppUrl(`/clinic/assessment-task?scales=${encodeURIComponent(selectedScales.join(','))}`)
+    : '';
+
+  const handleOpenQr = () => {
+    setSelectedScales([]);
+    setQrCategory('all');
+    setShowQrDialog(true);
+  };
 
   return (
     <div className="min-h-screen bg-[#f7fafc]">
@@ -88,9 +135,20 @@ const HomePage = () => {
           <h2 className="text-lg md:text-xl font-bold text-[#1a202c] tracking-tight">
             {activeCategoryName}测评
           </h2>
-          <span className="text-sm text-[#718096]">
-            共 {categoryScales.length} 个量表
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-[#718096]">
+              共 {categoryScales.length} 个量表
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleOpenQr}
+              className="ml-2"
+            >
+              <QrCode className="w-4 h-4 mr-1" />
+              批量测评二维码
+            </Button>
+          </div>
         </div>
 
         {categoryScales.length > 0 ? (
@@ -118,6 +176,122 @@ const HomePage = () => {
           </div>
         )}
       </main>
+
+      {/* 批量测评二维码弹窗 */}
+      <Dialog open={showQrDialog} onOpenChange={setShowQrDialog}>
+        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-blue-600" />
+              批量测评二维码
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-hidden flex flex-col md:flex-row gap-4">
+            {/* 左侧：量表选择 */}
+            <div className="flex-1 overflow-y-auto pr-2">
+              <div className="flex flex-wrap gap-2 mb-3">
+                <Button
+                  size="sm"
+                  variant={qrCategory === 'all' ? 'default' : 'outline'}
+                  onClick={() => setQrCategory('all')}
+                >
+                  全部
+                </Button>
+                {SCALE_CATEGORIES.map((cat) => (
+                  <Button
+                    key={cat.key}
+                    size="sm"
+                    variant={qrCategory === cat.key ? 'default' : 'outline'}
+                    onClick={() => setQrCategory(cat.key)}
+                  >
+                    {cat.name}
+                  </Button>
+                ))}
+              </div>
+              <div className="space-y-3">
+                {qrCategory === 'all'
+                  ? SCALE_CATEGORIES.map((cat) => {
+                      const catScales = allScales.filter((s) => s.category === cat.key);
+                      if (catScales.length === 0) return null;
+                      const allChecked = catScales.every((s) => selectedScales.includes(s.key));
+                      return (
+                        <div key={cat.key} className="space-y-2">
+                          <div className="flex items-center gap-2 px-2 py-1.5 bg-slate-50 rounded">
+                            <Checkbox
+                              id={`cat-${cat.key}`}
+                              checked={allChecked}
+                              onCheckedChange={(v) => toggleCategoryAll(cat.key, !!v)}
+                            />
+                            <label
+                              htmlFor={`cat-${cat.key}`}
+                              className="text-sm font-medium text-slate-700 cursor-pointer flex-1"
+                            >
+                              {cat.name}（{catScales.length}个）
+                            </label>
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 pl-2">
+                            {catScales.map((scale) => (
+                              <div key={scale.key} className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-50 rounded">
+                                <Checkbox
+                                  id={`qr-scale-${scale.key}`}
+                                  checked={selectedScales.includes(scale.key)}
+                                  onCheckedChange={(v) => toggleScale(scale.key, !!v)}
+                                />
+                                <label
+                                  htmlFor={`qr-scale-${scale.key}`}
+                                  className="text-sm text-slate-600 cursor-pointer flex-1 truncate"
+                                >
+                                  {scale.name}
+                                </label>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })
+                  : qrFilteredScales.map((scale) => (
+                      <div key={scale.key} className="flex items-center gap-2 px-3 py-2 hover:bg-slate-50 rounded">
+                        <Checkbox
+                          id={`qr-scale-${scale.key}`}
+                          checked={selectedScales.includes(scale.key)}
+                          onCheckedChange={(v) => toggleScale(scale.key, !!v)}
+                        />
+                        <label
+                          htmlFor={`qr-scale-${scale.key}`}
+                          className="text-sm text-slate-700 cursor-pointer flex-1"
+                        >
+                          {scale.name}
+                        </label>
+                      </div>
+                    ))}
+              </div>
+            </div>
+            {/* 右侧：二维码预览 */}
+            <div className="md:w-64 flex-shrink-0 flex flex-col items-center justify-start pt-4 md:pt-0 border-t md:border-t-0 md:border-l border-slate-200 md:pl-4">
+              <div className="text-sm text-slate-500 mb-3 text-center">
+                已选 <span className="font-bold text-blue-600">{selectedScales.length}</span> 个量表
+              </div>
+              {selectedScales.length > 0 ? (
+                <div className="bg-white p-4 rounded-lg border border-slate-200">
+                  <QRCodeCanvas
+                    value={batchQrUrl}
+                    size={180}
+                    level="M"
+                    includeMargin={false}
+                  />
+                </div>
+              ) : (
+                <div className="w-[180px] h-[180px] bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 text-sm">
+                  请选择量表
+                </div>
+              )}
+              <p className="text-xs text-slate-400 mt-3 text-center">
+                扫码后依次完成选中量表测评
+              </p>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

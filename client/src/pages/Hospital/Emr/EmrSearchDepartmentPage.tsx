@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
+import { PATIENT_LIST } from '@client/src/data/patients';
 
 interface DeptRecord {
   department: string;
@@ -32,12 +33,12 @@ interface DeptRecord {
 
 const DEPT_DATA: DeptRecord[] = [
   {
-    department: '心内科',
+    department: '心血管内科',
     doctorCount: 12,
     emrCount: 156,
     inHospital: 28,
     records: [
-      { id: '1', name: '王建国', gender: '男', age: 62, doctor: '乐可', diagnosis: '冠心病 不稳定型心绞痛', visitDate: '2024-01-10', emrType: '住院' },
+      { id: PATIENT_LIST[0].id, name: PATIENT_LIST[0].name, gender: PATIENT_LIST[0].gender, age: PATIENT_LIST[0].age, doctor: '乐可', diagnosis: PATIENT_LIST[0].diagnosis, visitDate: PATIENT_LIST[0].admissionDate || '2024-01-10', emrType: PATIENT_LIST[0].patientType },
       { id: '2', name: '李国强', gender: '男', age: 58, doctor: '张明华', diagnosis: '心力衰竭', visitDate: '2024-01-08', emrType: '门诊' },
       { id: '3', name: '陈奶奶', gender: '女', age: 72, doctor: '李医生', diagnosis: '高血压病3级', visitDate: '2024-01-15', emrType: '门诊' },
     ],
@@ -68,10 +69,24 @@ const DEPT_DATA: DeptRecord[] = [
     records: [],
   },
   {
-    department: '普外科',
-    doctorCount: 9,
-    emrCount: 110,
-    inHospital: 20,
+    department: '内分泌科',
+    doctorCount: 6,
+    emrCount: 72,
+    inHospital: 12,
+    records: [],
+  },
+  {
+    department: '内科',
+    doctorCount: 15,
+    emrCount: 210,
+    inHospital: 35,
+    records: [],
+  },
+  {
+    department: '外科',
+    doctorCount: 14,
+    emrCount: 180,
+    inHospital: 32,
     records: [],
   },
   {
@@ -91,13 +106,139 @@ const DEPT_DATA: DeptRecord[] = [
     ],
   },
   {
-    department: 'ICU',
+    department: '儿科',
+    doctorCount: 9,
+    emrCount: 165,
+    inHospital: 20,
+    records: [],
+  },
+  {
+    department: '精神科',
+    doctorCount: 7,
+    emrCount: 88,
+    inHospital: 18,
+    records: [],
+  },
+  {
+    department: '全科医学科',
+    doctorCount: 5,
+    emrCount: 62,
+    inHospital: 8,
+    records: [],
+  },
+  {
+    department: '眼科',
+    doctorCount: 6,
+    emrCount: 58,
+    inHospital: 10,
+    records: [],
+  },
+  {
+    department: '耳鼻喉科',
+    doctorCount: 5,
+    emrCount: 52,
+    inHospital: 9,
+    records: [],
+  },
+  {
+    department: '皮肤科',
+    doctorCount: 4,
+    emrCount: 45,
+    inHospital: 5,
+    records: [],
+  },
+  {
+    department: '中医科',
+    doctorCount: 8,
+    emrCount: 95,
+    inHospital: 14,
+    records: [],
+  },
+  {
+    department: '康复科',
+    doctorCount: 6,
+    emrCount: 48,
+    inHospital: 16,
+    records: [],
+  },
+  {
+    department: '急诊科',
+    doctorCount: 11,
+    emrCount: 245,
+    inHospital: 22,
+    records: [],
+  },
+  {
+    department: '重症医学科',
     doctorCount: 6,
     emrCount: 42,
-    inHospital: 8,
+    inHospital: 18,
     records: [
       { id: '9', name: '陈大海', gender: '男', age: 65, doctor: 'ICU医生', diagnosis: '急性心梗术后', visitDate: '2024-01-12', emrType: '住院' },
     ],
+  },
+  {
+    department: '麻醉科',
+    doctorCount: 7,
+    emrCount: 35,
+    inHospital: 0,
+    records: [],
+  },
+  {
+    department: '放射科',
+    doctorCount: 8,
+    emrCount: 320,
+    inHospital: 0,
+    records: [],
+  },
+  {
+    department: '检验科',
+    doctorCount: 10,
+    emrCount: 450,
+    inHospital: 0,
+    records: [],
+  },
+  {
+    department: '超声科',
+    doctorCount: 6,
+    emrCount: 180,
+    inHospital: 0,
+    records: [],
+  },
+  {
+    department: '心电图室',
+    doctorCount: 3,
+    emrCount: 120,
+    inHospital: 0,
+    records: [],
+  },
+  {
+    department: '内镜室',
+    doctorCount: 4,
+    emrCount: 65,
+    inHospital: 0,
+    records: [],
+  },
+  {
+    department: '病理科',
+    doctorCount: 5,
+    emrCount: 78,
+    inHospital: 0,
+    records: [],
+  },
+  {
+    department: '药剂科',
+    doctorCount: 12,
+    emrCount: 0,
+    inHospital: 0,
+    records: [],
+  },
+  {
+    department: '营养科',
+    doctorCount: 3,
+    emrCount: 25,
+    inHospital: 0,
+    records: [],
   },
 ];
 

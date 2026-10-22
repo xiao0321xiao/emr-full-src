@@ -292,7 +292,7 @@ export default function ReportPage() {
     const newReport: Report = {
       id: newId,
       patientName: newPatient.name,
-      patientId: newPatient.hospitalNo || newPatient.id,
+      patientId: newPatient.patientNo || newPatient.id,
       gender: newPatient.gender || '男',
       age: newPatient.age || 35,
       dept: newDept?.name || '未填写',

@@ -69,6 +69,17 @@ const STORAGE_KEY = 'infection_report_cards';
 
 const CATEGORY_OPTIONS = ['甲类', '乙类', '丙类'];
 
+const SEED_REPORTS: ReportCard[] = [
+  { id: 'CR20240122001', patientName: '李仁杰', gender: '男', age: '65', phone: '13800138001', address: '北京市海淀区', disease: '肺结核', category: '乙类', onsetDate: '2024-01-15', diagnosisDate: '2024-01-20', reportUnit: '呼吸内科', reportUnitId: 'D001', reporterId: 'DOC001', reporterName: '张医生', reportDate: '2024-01-22', status: 'approved', notes: '痰涂片阳性，已转结核病防治所', createdAt: '2024-01-22 10:30:00' },
+  { id: 'CR20240122002', patientName: '王秀英', gender: '女', age: '72', phone: '13800138002', address: '北京市朝阳区', disease: '细菌性痢疾', category: '乙类', onsetDate: '2024-01-20', diagnosisDate: '2024-01-22', reportUnit: '消化内科', reportUnitId: 'D002', reporterId: 'DOC002', reporterName: '李医生', reportDate: '2024-01-22', status: 'approved', notes: '便培养阳性，已隔离治疗', createdAt: '2024-01-22 14:20:00' },
+  { id: 'CR20240121001', patientName: '刘建国', gender: '男', age: '58', phone: '13800138003', address: '北京市西城区', disease: '病毒性肝炎 乙型', category: '乙类', onsetDate: '2024-01-10', diagnosisDate: '2024-01-18', reportUnit: '感染科', reportUnitId: 'D003', reporterId: 'DOC003', reporterName: '王医生', reportDate: '2024-01-21', status: 'approved', notes: 'HBsAg阳性，ALT升高', createdAt: '2024-01-21 09:15:00' },
+  { id: 'CR20240121002', patientName: '张小明', gender: '男', age: '8', phone: '13800138004', address: '北京市丰台区', disease: '手足口病', category: '丙类', onsetDate: '2024-01-19', diagnosisDate: '2024-01-21', reportUnit: '儿科', reportUnitId: 'D004', reporterId: 'DOC004', reporterName: '赵医生', reportDate: '2024-01-21', status: 'pending', notes: '典型皮疹，居家隔离', createdAt: '2024-01-21 16:45:00' },
+  { id: 'CR20240120001', patientName: '陈桂芳', gender: '女', age: '68', phone: '13800138005', address: '北京市东城区', disease: '院内获得性肺炎', category: '乙类', onsetDate: '2024-01-18', diagnosisDate: '2024-01-20', reportUnit: '综合ICU', reportUnitId: 'D005', reporterId: 'DOC005', reporterName: '孙医生', reportDate: '2024-01-20', status: 'approved', notes: '呼吸机相关肺炎，痰培养鲍曼不动杆菌', createdAt: '2024-01-20 11:30:00' },
+  { id: 'CR20240120002', patientName: '周美玲', gender: '女', age: '70', phone: '13800138006', address: '北京市石景山区', disease: '尿路感染', category: '丙类', onsetDate: '2024-01-17', diagnosisDate: '2024-01-20', reportUnit: '神经内科', reportUnitId: 'D006', reporterId: 'DOC006', reporterName: '周医生', reportDate: '2024-01-20', status: 'pending', notes: '导尿管相关，尿培养大肠埃希菌', createdAt: '2024-01-20 15:00:00' },
+  { id: 'CR20240119001', patientName: '马大壮', gender: '男', age: '45', phone: '13800138007', address: '北京市通州区', disease: '手术部位感染', category: '丙类', onsetDate: '2024-01-15', diagnosisDate: '2024-01-19', reportUnit: '普外科', reportUnitId: 'D007', reporterId: 'DOC007', reporterName: '吴医生', reportDate: '2024-01-19', status: 'approved', notes: '阑尾术后切口感染，分泌物培养', createdAt: '2024-01-19 10:20:00' },
+  { id: 'CR20240118001', patientName: '胡小丽', gender: '女', age: '28', phone: '13800138008', address: '北京市大兴区', disease: '流行性感冒', category: '丙类', onsetDate: '2024-01-17', diagnosisDate: '2024-01-18', reportUnit: '发热门诊', reportUnitId: 'D008', reporterId: 'DOC008', reporterName: '郑医生', reportDate: '2024-01-18', status: 'approved', notes: '甲型流感抗原阳性', createdAt: '2024-01-18 08:45:00' },
+];
+
 function generateId(): string {
   return `CR${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}${String(new Date().getDate()).padStart(2, '0')}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
 }
@@ -102,6 +113,9 @@ export default function ReportPage() {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       try { setReports(JSON.parse(saved)); } catch { /* ignore */ }
+    } else {
+      setReports(SEED_REPORTS);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_REPORTS));
     }
   }, []);
 

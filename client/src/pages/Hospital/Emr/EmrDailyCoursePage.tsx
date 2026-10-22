@@ -13,6 +13,11 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { Image } from '@client/src/components/ui/image';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 interface DailyCourseNote {
   id: string;
@@ -29,6 +34,7 @@ export default function EmrDailyCoursePage() {
   const [showNew, setShowNew] = useState(false);
   const [newContent, setNewContent] = useState('');
   const [noteType, setNoteType] = useState<DailyCourseNote['type']>('病程记录');
+  const [patient, setPatient] = useState<Patient | null>(PATIENT_LIST[0]);
 
   const handleAddNote = () => {
     if (!newContent.trim()) {
@@ -50,8 +56,12 @@ export default function EmrDailyCoursePage() {
 
   const handlePrint = () => {
     toast.info('正在准备打印...');
-    window.print();
+    setTimeout(() => {
+      window.print();
+    }, 100);
   };
+
+  const printDate = new Date().toLocaleDateString('zh-CN');
 
   const typeColor: Record<DailyCourseNote['type'], string> = {
     '病程记录': 'bg-slate-100 text-slate-700',
@@ -61,19 +71,26 @@ export default function EmrDailyCoursePage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 flex-1 min-w-0">
+          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
             <FileText className="w-5 h-5 text-white" />
           </div>
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">日常病程记录</h2>
             <p className="text-sm text-slate-500">
-              王建国 · 男 · 62岁 · 心内科 · 共 {notes.length} 条
+              {patient?.name || '未选择'} · {patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'} · 共 {notes.length} 条
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="w-64">
+            <PatientSelect
+              value={patient?.id}
+              onChange={setPatient}
+              placeholder="选择患者"
+            />
+          </div>
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
@@ -164,6 +181,131 @@ export default function EmrDailyCoursePage() {
           </div>
         </CardContent>
       </Card>
+      {/* 打印专用DOM */}
+      <div id="print-content" className="hidden">
+        <div className="print-page">
+          <div className="print-header">
+            <div className="flex items-center gap-3">
+              <Image src={hospitalEmblem} alt="医院院徽" className="print-logo" />
+              <div>
+                <div className="print-hospital-name">奶龙国第一人民医院</div>
+                <div className="print-hospital-en">The First People's Hospital of Nailong Kingdom</div>
+              </div>
+            </div>
+            <div className="print-patient-info">
+              <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
+                <div>科室：{patient?.department || ''} &nbsp; 床号：{patient?.bedNo || ''} &nbsp; 住院号：{patient?.patientNo || ''}</div>
+            </div>
+          </div>
+          <h1 className="print-title">日 常 病 程 记 录</h1>
+          <div className="print-body">
+            {notes.length === 0 ? (
+              <p className="print-empty">暂无病程记录</p>
+            ) : (
+              notes.map((note: DailyCourseNote, idx: number) => (
+                <div key={note.id} className="print-note-item">
+                  <div className="print-note-meta">
+                    <span>第 {idx + 1} 条</span>
+                    <span>{note.type}</span>
+                    <span>{note.date}</span>
+                    <span>医师：{note.doctor}</span>
+                  </div>
+                  <pre className="print-pre">{note.content}</pre>
+                  <div className="print-note-sign">
+                    <Image
+                      src={getDoctorSignature(note.doctor)}
+                      alt="医师签名"
+                      className="h-8 object-contain"
+                      style={{ transform: 'rotate(-6deg)' }}
+                    />
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+          <div className="print-signature-block">
+            <div className="print-signature-row">
+              <div className="print-signature-label">医师签名：</div>
+              <div className="print-signature-img">
+                <Image
+                  src={getDoctorSignature('乐可')}
+                  alt="医师签名"
+                  className="h-10 object-contain"
+                  style={{ transform: 'rotate(-6deg)' }}
+                />
+              </div>
+            </div>
+            <div className="print-signature-row">
+              <div className="print-signature-label">日期：</div>
+              <div className="print-signature-value">{printDate}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #print-content, #print-content * { visibility: visible !important; }
+          #print-content {
+            display: block !important; position: absolute !important;
+            left: 0 !important; top: 0 !important; width: 100% !important;
+            padding: 0 !important; margin: 0 !important;
+          }
+          .print-page {
+            width: 100%; min-height: 100vh; background: #fff !important;
+            padding: 20mm 18mm; box-sizing: border-box;
+            font-family: "SimSun", "宋体", "SimHei", Georgia, serif; color: #1a202c;
+          }
+          .print-header {
+            display: flex !important; align-items: center !important; justify-content: space-between !important;
+            padding-bottom: 12px !important; margin-bottom: 20px !important;
+            border-bottom: 2px solid #334155 !important;
+          }
+          .print-logo { width: 48px !important; height: 48px !important; object-fit: contain !important; }
+          .print-hospital-name { font-size: 20px !important; font-weight: bold !important; color: #1a365d !important; line-height: 1.2 !important; }
+          .print-hospital-en { font-size: 10px !important; color: #64748b !important; letter-spacing: 0.05em !important; margin-top: 2px !important; font-family: Georgia, serif !important; }
+          .print-patient-info { text-align: right !important; font-size: 12px !important; color: #475569 !important; line-height: 1.8 !important; }
+          .print-title {
+            text-align: center !important; font-size: 22px !important; font-weight: bold !important;
+            color: #1e293b !important; margin: 10px 0 24px 0 !important; letter-spacing: 0.2em !important;
+          }
+          .print-body { font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; }
+          .print-pre {
+            white-space: pre-wrap !important; word-wrap: break-word !important;
+            font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
+            font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; margin: 8px 0 !important;
+          }
+          .print-note-item { margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px dashed #cbd5e1; }
+          .print-note-meta {
+            display: flex; gap: 20px; font-size: 13px; color: #475569;
+            margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0;
+          }
+          .print-note-sign { display: flex; justify-content: flex-end; margin-top: 8px; }
+          .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
+          .print-signature-block {
+            margin-top: 40px !important; padding-top: 16px !important;
+            display: flex !important; justify-content: flex-end !important; gap: 40px !important;
+          }
+          .print-signature-row {
+            display: flex !important; align-items: flex-end !important;
+            gap: 8px !important; margin-bottom: 8px !important;
+          }
+          .print-signature-label { font-size: 14px !important; color: #475569 !important; white-space: nowrap !important; }
+          .print-signature-img {
+            min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
+            padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
+          }
+          .print-signature-value {
+            min-width: 120px !important; border-bottom: 1px solid #94a3b8 !important;
+            padding-bottom: 4px !important; font-size: 14px !important; text-align: right !important;
+          }
+          body { overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          @page { size: A4 portrait !important; margin: 0 !important; }
+          img { max-width: 100% !important; }
+        }
+      `}</style>
     </div>
   );
 }

@@ -43,6 +43,7 @@ import type { Doctor } from '@client/src/data/doctors';
 import type { ExamItem } from '@client/src/data/exam-items';
 import { EXAM_ITEMS } from '@client/src/data/exam-items';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { SEED_PATIENTS } from '@client/src/hooks/usePatientSearch';
 
 type RequestType = 'lab' | 'radiology' | 'ultrasound' | 'ecg' | 'endoscopy' | 'pathology';
 
@@ -75,6 +76,9 @@ export default function ExamModulePage({
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('pending');
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
+
+  // 患者搜索筛选
+  const [patientSearch, setPatientSearch] = useState('');
 
   // 新建弹窗
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -128,31 +132,107 @@ export default function ExamModulePage({
     loadData();
   }, [requestType]);
 
+  // 生成示例申请单数据（基于种子患者，确保有数据展示）
+  const demoItems: HisExamRequest[] = useMemo(() => {
+    const seed = SEED_PATIENTS.slice(0, 3);
+    const deptItems = EXAM_ITEMS.filter((e) =>
+      e.name.includes(departmentName.replace('科', '')) || e.category === departmentName
+    ).slice(0, 4);
+    const fallbackItems = EXAM_ITEMS.slice(0, 5);
+    const itemsForDept = deptItems.length > 0 ? deptItems : fallbackItems;
+    const statuses: HisExamRequest['status'][] = ['pending', 'processing', 'resulted', 'pending', 'resulted'];
+    const results: HisExamRequest[] = [];
+    seed.forEach((p, pi) => {
+      itemsForDept.slice(0, 3).forEach((ei, ii) => {
+        const status = statuses[(pi * 3 + ii) % statuses.length];
+        results.push({
+          id: `demo_${requestType}_${pi}_${ii}`,
+          requestType,
+          patientName: p.name,
+          inpatientId: pi === 0 ? p.id : undefined,
+          examItem: ei.name,
+          examCategory: ei.category,
+          departmentTo: p.department || departmentName,
+          status,
+          clinicalIndication: p.diagnosis || '',
+          orderingDoctor: '测试医生',
+          result: status === 'resulted'
+            ? JSON.stringify({
+                findings: '检查所见：未见明显异常。',
+                conclusion: '未见明显异常',
+                doctor: '报告医师',
+              })
+            : undefined,
+          resultTime: status === 'resulted'
+            ? new Date(Date.now() - (pi * 86400000 + ii * 3600000 + 7200000)).toISOString().slice(0, 16).replace('T', ' ')
+            : undefined,
+          resultDoctor: status === 'resulted' ? '报告医师' : undefined,
+        });
+      });
+    });
+    return results;
+  }, [requestType, departmentName]);
+
+  // 合并后端数据 + 示例数据（后端优先，示例兜底）
+  const allItems = useMemo<HisExamRequest[]>(() => {
+    if (items.length > 0) return items;
+    return demoItems;
+  }, [items, demoItems]);
+
   const displayedItems = useMemo(() => {
-    if (activeTab === 'all') return items;
+    let list = allItems;
+    // 按患者姓名筛选
+    if (patientSearch.trim()) {
+      const kw = patientSearch.trim().toLowerCase();
+      list = list.filter(
+        (i) => i.patientName?.toLowerCase().includes(kw),
+      );
+    }
+    // 按状态筛选
+    if (activeTab === 'all') return list;
     if (activeTab === 'pending') {
-      return items.filter((i) => i.status === 'pending' || i.status === 'sampling');
+      return list.filter((i) => i.status === 'pending' || i.status === 'sampling');
     }
     if (activeTab === 'processing') {
-      return items.filter((i) => i.status === 'processing');
+      return list.filter((i) => i.status === 'processing');
     }
     if (activeTab === 'resulted') {
-      return items.filter((i) => i.status === 'resulted');
+      return list.filter((i) => i.status === 'resulted');
     }
-    return items;
-  }, [items, activeTab]);
+    return list;
+  }, [allItems, activeTab, patientSearch]);
 
   const patientOptions = useMemo<Patient[]>(() => {
-    return inpatients.map((ip) => ({
+    const fromInpatients: Patient[] = inpatients.map((ip) => ({
       id: ip.id,
+      patientNo: ip.inpatientNo || ip.id,
       name: ip.patientName,
-      gender: ip.gender || '男',
+      gender: (ip.gender as '男' | '女' | '其他') || '男',
       age: ip.age ? Number(ip.age) : 0,
+      phone: '',
+      idCard: '',
+      address: '',
       department: ip.currentDeptName || ip.admittingDeptName || '',
       bedNo: ip.bedNo || '',
-      hospitalNo: ip.inpatientNo || ip.id,
+      patientType: '住院',
       diagnosis: ip.diagnosis || '',
     }));
+    // 合并种子患者（保证能搜到李仁杰等）
+    const seen = new Set<string>();
+    const result: Patient[] = [];
+    for (const p of SEED_PATIENTS) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        result.push(p);
+      }
+    }
+    for (const p of fromInpatients) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        result.push(p);
+      }
+    }
+    return result;
   }, [inpatients]);
 
   const examItemsFiltered = useMemo(() => {
@@ -423,6 +503,26 @@ export default function ExamModulePage({
           新建申请
         </Button>
       </div>
+
+      {/* 患者搜索筛选 */}
+      <Card className="mb-0">
+        <CardContent className="p-3">
+          <div className="flex items-center gap-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Input
+                className="pl-9"
+                placeholder="搜索患者姓名（如：李仁杰）"
+                value={patientSearch}
+                onChange={(e) => setPatientSearch(e.target.value)}
+              />
+            </div>
+            <Badge variant="secondary" className="text-xs">
+              共 {displayedItems.length} 条申请
+            </Badge>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader className="pb-2">

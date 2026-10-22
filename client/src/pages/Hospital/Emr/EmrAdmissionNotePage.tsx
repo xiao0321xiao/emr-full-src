@@ -15,73 +15,42 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
-const MOCK_ADMISSION_NOTE = `患者王建国，男，62岁，因"反复胸痛3年，加重3天"于2024年01月10日09:30由门诊步行入院。
+const BLANK_ADMISSION_TEMPLATE = `【主诉】
 
-【主诉】反复胸痛3年，加重3天。
+【现病史】
 
-【现病史】患者3年前劳累后出现心前区压榨样疼痛，范围约手掌大小，向左肩背部放射，休息5-10分钟后可自行缓解，无大汗淋漓，无恶心呕吐，无呼吸困难。当时就诊于我院门诊，行心电图检查提示"窦性心律，ST-T改变"，诊断为"冠心病 心绞痛"，给予阿司匹林、他汀类药物治疗后症状有所缓解。此后上述症状间断发作，多与劳累、情绪激动有关，每月发作2-3次。3天前患者再次因劳累后出现胸痛发作，程度较前加重，持续时间延长至15分钟，伴心悸、出汗，含服硝酸甘油后约5分钟缓解。为进一步诊治来我院，门诊以"冠心病 不稳定型心绞痛"收入院。
+【既往史】
 
-患者自发病以来，精神、食欲、睡眠尚可，大小便正常，体重无明显变化。
+【个人史】
 
-【既往史】高血压病史10年，最高血压180/110mmHg，长期口服"硝苯地平缓释片"治疗，血压控制在150/90mmHg左右。2型糖尿病史5年，口服二甲双胍治疗，血糖控制欠佳。否认肝炎、结核等传染病史。否认手术外伤史。否认输血史。否认食物及药物过敏史。预防接种史随社会。
-
-【个人史】生于原籍，久居本地。吸烟史30年，每日20支。饮酒史20年，每日白酒约2两。否认毒物、放射性物质接触史。
-
-【家族史】父亲患有冠心病、高血压，已故。母亲体健。兄妹3人均体健。否认家族性遗传病史。
+【家族史】
 
 【体格检查】
-T: 36.5℃  P: 78次/分  R: 18次/分  BP: 155/95mmHg
-一般情况：发育正常，营养中等，神志清楚，精神可，自主体位，查体合作。
-皮肤黏膜：全身皮肤黏膜无黄染、皮疹及出血点，弹性可。
-淋巴结：全身浅表淋巴结未触及肿大。
-头颈部：头颅无畸形，眼睑无水肿，结膜无充血，巩膜无黄染，双瞳孔等大等圆，对光反射灵敏。颈软，无抵抗，颈静脉无怒张，气管居中，甲状腺未触及肿大。
-胸部：胸廓对称无畸形，双肺呼吸音清，未闻及干湿性啰音。心前区无隆起，心尖搏动位于第五肋间左锁骨中线内0.5cm，心界向左轻度扩大，心率78次/分，律齐，心尖部可闻及2/6级收缩期吹风样杂音，传导不广泛。
-腹部：腹平坦，软，无压痛及反跳痛，肝脾肋下未触及，移动性浊音阴性，肠鸣音正常。
-四肢脊柱：双下肢无水肿。脊柱生理弯曲存在，无压痛，活动自如。
 
 【辅助检查】
-心电图：窦性心律，V4-V6导联ST段压低0.1mV，T波倒置。
-心肌酶谱：CK-MB 18U/L，cTnI 0.05ng/ml（轻度升高）。
-血脂：TC 6.8mmol/L，TG 2.5mmol/L，LDL-C 4.5mmol/L。
-血糖：空腹血糖8.2mmol/L。
 
 【初步诊断】
-1. 冠心病 不稳定型心绞痛
-2. 高血压病3级（很高危组）
-3. 2型糖尿病
-4. 高脂血症
 
 【诊断依据】
-1. 老年男性，有高血压、糖尿病、吸烟史等危险因素；
-2. 反复胸痛3年，加重3天，胸痛特点符合心绞痛表现；
-3. 心电图示ST-T改变；
-4. 心肌酶轻度升高。
 
 【鉴别诊断】
-1. 急性心肌梗死：胸痛持续时间更长，心肌酶进行性升高，心电图动态演变，需动态观察鉴别；
-2. 肋间神经痛：疼痛沿肋间神经分布，多为刺痛或灼痛，与体位、呼吸有关；
-3. 胃食管反流病：胸骨后疼痛，伴反酸、烧心，与饮食有关，胃镜可鉴别。
 
 【诊疗计划】
-1. 心内科护理常规，I级护理，低盐低脂糖尿病饮食；
-2. 完善相关检查：血常规、肝肾功电解质、凝血功能、糖化血红蛋白、动态心电图、心脏超声、冠脉CTA等；
-3. 抗血小板聚集：阿司匹林肠溶片100mg qd + 替格瑞洛90mg bid；
-4. 调脂稳定斑块：阿托伐他汀钙片40mg qn；
-5. 扩冠改善心肌供血：单硝酸异山梨酯缓释片60mg qd；
-6. 控制血压：硝苯地平控释片30mg qd；
-7. 控制血糖：二甲双胍缓释片0.5g bid，监测血糖，必要时调整；
-8. 对症支持治疗，必要时行冠脉造影检查。
 `;
 
 export default function EmrAdmissionNotePage() {
   const [isEditing, setIsEditing] = useState(false);
-  const [content, setContent] = useState(MOCK_ADMISSION_NOTE);
+  const [content, setContent] = useState(BLANK_ADMISSION_TEMPLATE);
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [doctorSigned, setDoctorSigned] = useState(false);
+  const [patient, setPatient] = useState<Patient | null>(null);
 
   const handleSave = () => {
     toast.success('入院记录已保存');
@@ -96,8 +65,13 @@ export default function EmrAdmissionNotePage() {
 
   const handlePrint = () => {
     toast.info('正在准备打印...');
-    window.print();
+    // 确保打印DOM已渲染
+    setTimeout(() => {
+      window.print();
+    }, 100);
   };
+
+  const printDate = new Date().toLocaleDateString('zh-CN');
 
   const handleDoctorSign = async () => {
     if (await showConfirm('确认签署入院记录吗？')) {
@@ -125,17 +99,24 @@ export default function EmrAdmissionNotePage() {
               </div>
               <div>
                 <div className="font-bold text-slate-800 text-lg">
-                  王建国
-                  <span className="text-sm font-normal text-slate-500 ml-2">男 · 62岁</span>
+                  {patient?.name || '未选择'}
+                  <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {patient?.age || '-'}岁</span>
                 </div>
                 <div className="text-sm text-slate-500 flex items-center gap-3">
-                  <span><BedDouble className="w-3 h-3 inline mr-1" />3F-302-01 床</span>
-                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：2024-01-10</span>
-                  <span>住院号：ZY202401001</span>
+                  <span><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
+                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：{patient?.admissionDate || '-'}</span>
+                  <span>住院号：{patient?.patientNo || '-'}</span>
                 </div>
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <div className="w-56">
+                <PatientSelect
+                  value={patient?.id}
+                  onChange={setPatient}
+                  placeholder="选择患者"
+                />
+              </div>
               {status === 'draft' && (
                 <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
                   {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
@@ -180,16 +161,16 @@ export default function EmrAdmissionNotePage() {
             {/* 打印抬头 */}
             <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
               <div className="flex items-center gap-3">
-                <Image src={hospitalLogo} alt="医院logo" className="w-12 h-12" />
+                <Image src={hospitalEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', objectFit: 'contain' }} />
                 <div>
                   <div className="text-xl font-bold text-slate-900">奶龙国第一人民医院</div>
                   <div className="text-xs text-slate-600">The First People's Hospital of Nailong Kingdom</div>
                 </div>
               </div>
-              <div className="text-right text-xs text-slate-600">
-                <div>姓名：王建国 &nbsp; 性别：男 &nbsp; 年龄：62岁</div>
-                <div>科室：心内科 &nbsp; 床号：3F-302-01 &nbsp; 住院号：ZY202401001</div>
-              </div>
+                <div className="text-right text-xs text-slate-600">
+                  <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
+                  <div>科室：{patient?.department || ''} &nbsp; 床号：{patient?.bedNo || ''} &nbsp; 住院号：{patient?.patientNo || ''}</div>
+                </div>
             </div>
             <h2 className="text-xl font-bold text-center text-slate-800 mb-6">入 院 记 录</h2>
             {isEditing ? (
@@ -232,21 +213,185 @@ export default function EmrAdmissionNotePage() {
         </CardContent>
       </Card>
 
+      {/* 打印专用DOM */}
+      <div id="print-content" className="hidden">
+        <div className="print-page">
+          {/* 医院抬头 */}
+          <div className="print-header">
+            <div className="flex items-center gap-3">
+              <Image src={hospitalEmblem} alt="医院院徽" className="print-logo" />
+              <div>
+                <div className="print-hospital-name">奶龙国第一人民医院</div>
+                <div className="print-hospital-en">The First People's Hospital of Nailong Kingdom</div>
+              </div>
+            </div>
+            <div className="print-patient-info">
+              <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
+              <div>科室：{patient?.department || ''} &nbsp; 床号：{patient?.bedNo || ''} &nbsp; 住院号：{patient?.patientNo || ''}</div>
+            </div>
+          </div>
+
+          {/* 文书标题 */}
+          <h1 className="print-title">入 院 记 录</h1>
+
+          {/* 正文内容 */}
+          <div className="print-body">
+            <pre className="print-pre">{content}</pre>
+          </div>
+
+          {/* 签名区 */}
+          <div className="print-signature-block">
+            <div className="print-signature-row">
+              <div className="print-signature-label">医师签名：</div>
+              <div className="print-signature-img">
+                <Image
+                  src={getDoctorSignature('乐可')}
+                  alt="医师签名"
+                  className="h-10 object-contain"
+                  style={{ transform: 'rotate(-6deg)' }}
+                />
+              </div>
+            </div>
+            <div className="print-signature-row">
+              <div className="print-signature-label">日期：</div>
+              <div className="print-signature-value">{printDate}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <style>{`
         @media print {
-          [data-print-content] {
-            display: block !important;
+          body * {
+            visibility: hidden !important;
+          }
+          #print-content,
+          #print-content * {
             visibility: visible !important;
           }
-          [data-print-content] img {
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
+          #print-content {
+            display: block !important;
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
           }
-          body { overflow: visible !important; }
-          .overflow-hidden, .card { overflow: visible !important; }
-          * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          @page { margin: 10mm; }
-          section { break-inside: avoid; page-break-inside: avoid; }
+          .print-page {
+            width: 100%;
+            min-height: 100vh;
+            background: #fff !important;
+            padding: 20mm 18mm;
+            box-sizing: border-box;
+            font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
+            color: #1a202c;
+          }
+          .print-header {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            padding-bottom: 12px !important;
+            margin-bottom: 20px !important;
+            border-bottom: 2px solid #334155 !important;
+          }
+          .print-logo {
+            width: 48px !important;
+            height: 48px !important;
+            object-fit: contain !important;
+          }
+          .print-hospital-name {
+            font-size: 20px !important;
+            font-weight: bold !important;
+            color: #1a365d !important;
+            line-height: 1.2 !important;
+          }
+          .print-hospital-en {
+            font-size: 10px !important;
+            color: #64748b !important;
+            letter-spacing: 0.05em !important;
+            margin-top: 2px !important;
+            font-family: Georgia, serif !important;
+          }
+          .print-patient-info {
+            text-align: right !important;
+            font-size: 12px !important;
+            color: #475569 !important;
+            line-height: 1.8 !important;
+          }
+          .print-title {
+            text-align: center !important;
+            font-size: 22px !important;
+            font-weight: bold !important;
+            color: #1e293b !important;
+            margin: 10px 0 24px 0 !important;
+            letter-spacing: 0.2em !important;
+          }
+          .print-body {
+            font-size: 14px !important;
+            line-height: 1.8 !important;
+            color: #1a202c !important;
+          }
+          .print-pre {
+            white-space: pre-wrap !important;
+            word-wrap: break-word !important;
+            font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
+            font-size: 14px !important;
+            line-height: 1.8 !important;
+            color: #1a202c !important;
+            margin: 0 !important;
+          }
+          .print-signature-block {
+            margin-top: 40px !important;
+            padding-top: 16px !important;
+            display: flex !important;
+            justify-content: flex-end !important;
+            gap: 40px !important;
+          }
+          .print-signature-row {
+            display: flex !important;
+            align-items: flex-end !important;
+            gap: 8px !important;
+            margin-bottom: 8px !important;
+          }
+          .print-signature-label {
+            font-size: 14px !important;
+            color: #475569 !important;
+            white-space: nowrap !important;
+          }
+          .print-signature-img {
+            min-width: 100px !important;
+            border-bottom: 1px solid #94a3b8 !important;
+            padding-bottom: 4px !important;
+            display: flex !important;
+            justify-content: flex-end !important;
+          }
+          .print-signature-value {
+            min-width: 120px !important;
+            border-bottom: 1px solid #94a3b8 !important;
+            padding-bottom: 4px !important;
+            font-size: 14px !important;
+            text-align: right !important;
+          }
+          body {
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          @page {
+            size: A4 portrait !important;
+            margin: 0 !important;
+          }
+          img {
+            max-width: 100% !important;
+          }
         }
       `}</style>
     </div>

@@ -19,6 +19,9 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { PatientSelector } from '@client/src/components/PatientSelector';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+import { Image } from '@client/src/components/ui/image';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
@@ -26,11 +29,11 @@ const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 export default function EmrDeathRecordPage() {
   const [selectedPatientId, setSelectedPatientId] = useState<string>(PATIENT_LIST[4].id);
   const [patientName, setPatientName] = useState(PATIENT_LIST[4].name);
-  const [patientGender, setPatientGender] = useState(PATIENT_LIST[4].gender);
+  const [patientGender, setPatientGender] = useState<string>(PATIENT_LIST[4].gender);
   const [patientAge, setPatientAge] = useState(String(PATIENT_LIST[4].age));
   const [department, setDepartment] = useState(PATIENT_LIST[4].department);
   const [bedNo, setBedNo] = useState(PATIENT_LIST[4].bedNo);
-  const [hospitalNo, setHospitalNo] = useState(PATIENT_LIST[4].hospitalNo);
+  const [patientNo, setPatientNo] = useState(PATIENT_LIST[4].patientNo);
   const [deathTime, setDeathTime] = useState('');
 
   const [activeTab, setActiveTab] = useState('record');
@@ -49,7 +52,7 @@ export default function EmrDeathRecordPage() {
     setPatientAge(String(patient.age));
     setDepartment(patient.department);
     setBedNo(patient.bedNo);
-    setHospitalNo(patient.hospitalNo);
+    setPatientNo(patient.patientNo);
     setDeathTime('');
     setRecordContent('');
     setDiscussionContent('');
@@ -146,8 +149,8 @@ export default function EmrDeathRecordPage() {
                   <span>
                     住院号：
                     <Input
-                      value={hospitalNo}
-                      onChange={(e) => setHospitalNo(e.target.value)}
+                      value={patientNo}
+                      onChange={(e) => setPatientNo(e.target.value)}
                       className="h-6 text-xs border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 w-32 inline"
                     />
                   </span>
@@ -285,6 +288,120 @@ export default function EmrDeathRecordPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* 打印专用DOM */}
+      <div id="print-content" className="hidden">
+        <div className="print-page">
+          <div className="print-header">
+            <div className="flex items-center gap-3">
+              <Image src={hospitalEmblem} alt="医院院徽" className="print-logo" />
+              <div>
+                <div className="print-hospital-name">奶龙国第一人民医院</div>
+                <div className="print-hospital-en">The First People's Hospital of Nailong Kingdom</div>
+              </div>
+            </div>
+            <div className="print-patient-info">
+              <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
+              <div>科室：{department} &nbsp; 床号：{bedNo} &nbsp; 住院号：{patientNo}</div>
+            </div>
+          </div>
+          <h1 className="print-title">
+            {activeTab === 'record' ? '死 亡 记 录' : '死亡病例讨论记录'}
+          </h1>
+          <div className="print-body">
+            {activeTab === 'record' ? (
+              recordContent ? (
+                <pre className="print-pre">{recordContent}</pre>
+              ) : (
+                <p className="print-empty">暂无死亡记录</p>
+              )
+            ) : (
+              discussionContent ? (
+                <pre className="print-pre">{discussionContent}</pre>
+              ) : (
+                <p className="print-empty">暂无死亡讨论记录</p>
+              )
+            )}
+          </div>
+          <div className="print-signature-block">
+            <div className="print-signature-row">
+              <div className="print-signature-label">医师签名：</div>
+              <div className="print-signature-img">
+                {doctorSigned && (
+                  <Image
+                    src={getDoctorSignature(doctorName)}
+                    alt="医师签名"
+                    className="h-10 object-contain"
+                    style={{ transform: 'rotate(-6deg)' }}
+                  />
+                )}
+              </div>
+            </div>
+            <div className="print-signature-row">
+              <div className="print-signature-label">日期：</div>
+              <div className="print-signature-value">{new Date().toLocaleDateString('zh-CN')}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #print-content, #print-content * { visibility: visible !important; }
+          #print-content {
+            display: block !important; position: absolute !important;
+            left: 0 !important; top: 0 !important; width: 100% !important;
+            padding: 0 !important; margin: 0 !important;
+          }
+          .print-page {
+            width: 100%; min-height: 100vh; background: #fff !important;
+            padding: 15mm; box-sizing: border-box;
+            font-family: "SimSun", "宋体", "SimHei", Georgia, serif; color: #1a202c;
+          }
+          .print-header {
+            display: flex !important; align-items: center !important; justify-content: space-between !important;
+            padding-bottom: 12px !important; margin-bottom: 20px !important;
+            border-bottom: 2px solid #334155 !important;
+          }
+          .print-logo { width: 48px !important; height: 48px !important; object-fit: contain !important; }
+          .print-hospital-name { font-size: 20px !important; font-weight: bold !important; color: #1a365d !important; line-height: 1.2 !important; }
+          .print-hospital-en { font-size: 10px !important; color: #64748b !important; letter-spacing: 0.05em !important; margin-top: 2px !important; font-family: Georgia, serif !important; }
+          .print-patient-info { text-align: right !important; font-size: 12px !important; color: #475569 !important; line-height: 1.8 !important; }
+          .print-title {
+            text-align: center !important; font-size: 22px !important; font-weight: bold !important;
+            color: #1e293b !important; margin: 10px 0 24px 0 !important; letter-spacing: 0.2em !important;
+          }
+          .print-body { font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; }
+          .print-pre {
+            white-space: pre-wrap !important; word-wrap: break-word !important;
+            font-family: "SimSun", "宋体", "SimHei", Georgia, serif !important;
+            font-size: 14px !important; line-height: 1.8 !important; color: #1a202c !important; margin: 0 !important;
+          }
+          .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
+          .print-signature-block {
+            margin-top: 40px !important; padding-top: 16px !important;
+            display: flex !important; justify-content: flex-end !important; gap: 40px !important;
+          }
+          .print-signature-row {
+            display: flex !important; align-items: flex-end !important;
+            gap: 8px !important; margin-bottom: 8px !important;
+          }
+          .print-signature-label { font-size: 14px !important; color: #475569 !important; white-space: nowrap !important; }
+          .print-signature-img {
+            min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
+            padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
+          }
+          .print-signature-value {
+            min-width: 120px !important; border-bottom: 1px solid #94a3b8 !important;
+            padding-bottom: 4px !important; font-size: 14px !important; text-align: right !important;
+          }
+          body { overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          @page { size: A4 portrait !important; margin: 0 !important; }
+          img { max-width: 100% !important; }
+        }
+      `}</style>
     </div>
   );
 }
