@@ -732,6 +732,7 @@ export interface HisDrugInventory {
   unit: string;
   unitPrice: number;
   lowStockThreshold: number;
+  category?: string;
 }
 
 export interface HisPharmacyDispense {
@@ -1385,5 +1386,24 @@ export interface HisAdmissionRequestListResponse {
   total: number;
   page: number;
   pageSize: number;
+}
+
+export interface ExamItem {
+  id: string;
+  name: string;
+  code: string;
+  category: string;
+  type: 'lab' | 'imaging';
+  price: number;
+  unit?: string;
+  specimen?: string;
+  description?: string;
+  subCategory?: string;
+}
+
+export interface ExamItemListResponse {
+  items: ExamItem[];
+  total: number;
+  categories: string[];
 }
 

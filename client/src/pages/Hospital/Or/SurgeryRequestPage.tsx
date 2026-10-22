@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
-import { ClipboardList, Plus, Search, Eye, Edit, Trash2, Download, Check, X } from 'lucide-react';
+import { ClipboardList, Plus, Search, Eye, Edit2, Trash2, Download, Check, X, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -44,7 +45,17 @@ import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { ANESTHESIA_TYPES, SURGERY_DEPARTMENTS } from '@client/src/data/surgery-library';
+import { SURGERY_CATALOG, type SurgeryItem } from '@client/src/data/surgery-catalog';
 import { exportToCsv } from '@client/src/utils/csv-export';
+import type { Patient } from '@client/src/data/patients';
+import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
+
+interface DiagnosisItem {
+  key: string;
+  name: string;
+  code: string;
+}
 
 interface SurgeryRequest {
   id: string;
@@ -52,6 +63,8 @@ interface SurgeryRequest {
   gender: string;
   age: number;
   dept: string;
+  bedNo: string;
+  hospitalNo: string;
   surgery: string;
   level: string;
   date: string;
@@ -59,6 +72,7 @@ interface SurgeryRequest {
   status: string;
   urgency: string;
   anesthesiaType: string;
+  diagnosis: DiagnosisItem[];
 }
 
 const MOCK_REQUESTS: SurgeryRequest[] = [];
@@ -68,12 +82,15 @@ interface FormData {
   gender: string;
   age: string;
   dept: string;
+  bedNo: string;
+  hospitalNo: string;
   surgery: string;
   level: string;
   date: string;
   doctor: string;
   urgency: string;
   anesthesiaType: string;
+  diagnosis: DiagnosisItem[];
 }
 
 const emptyForm: FormData = {
@@ -81,12 +98,15 @@ const emptyForm: FormData = {
   gender: '男',
   age: '',
   dept: '普通外科',
+  bedNo: '',
+  hospitalNo: '',
   surgery: '',
   level: '二级',
   date: new Date().toISOString().split('T')[0],
   doctor: '',
   urgency: '择期',
   anesthesiaType: '全身麻醉（气管插管全麻）',
+  diagnosis: [],
 };
 
 export default function SurgeryRequestPage() {
@@ -101,6 +121,81 @@ export default function SurgeryRequestPage() {
   const [viewItem, setViewItem] = useState<SurgeryRequest | null>(null);
   const [editItem, setEditItem] = useState<SurgeryRequest | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
+  const [hisPatients, setHisPatients] = useState<Patient[] | undefined>(undefined);
+  const [diagnosisSearch, setDiagnosisSearch] = useState('');
+  const [diagnosisCandidates, setDiagnosisCandidates] = useState<IcdEntry[]>([]);
+
+  const surgeryOptions = SURGERY_CATALOG.map((item: SurgeryItem) => {
+    const aliasPart = item.aliases && item.aliases.length > 0
+      ? ` · 别名:${item.aliases.join('、')}`
+      : '';
+    return {
+      value: item.name,
+      label: `${item.name} · ${item.grade} · ${item.system} (ICD-9: ${item.icd9Code}${aliasPart})`,
+    };
+  });
+
+  useEffect(() => {
+    const loadPatients = async () => {
+      try {
+        const res = await axiosForBackend.get('/api/his/patients/search?keyword=&page=1&pageSize=50');
+        const data = res.data as { items?: Array<Record<string, unknown>> };
+        if (data && Array.isArray(data.items)) {
+          const mapped: Patient[] = data.items.map((item: Record<string, unknown>) => ({
+            id: String(item.patientNo ?? ''),
+            name: String(item.name ?? ''),
+            gender: String(item.gender ?? ''),
+            age: Number(item.age) || 0,
+            hospitalNo: String(item.patientNo ?? ''),
+            department: '',
+            bedNo: '',
+            diagnosis: '',
+          }));
+          setHisPatients(mapped);
+        }
+      } catch {
+        setHisPatients(undefined);
+      }
+    };
+    void loadPatients();
+  }, []);
+
+  const handleDiagnosisSearch = (kw: string) => {
+    setDiagnosisSearch(kw);
+    if (!kw.trim()) {
+      setDiagnosisCandidates([]);
+      return;
+    }
+    const results = searchIcd(kw, { limit: 20, version: 'ICD-10' });
+    setDiagnosisCandidates(results);
+  };
+
+  const handleAddCustomDiagnosis = (kw: string) => {
+    const custom: DiagnosisItem = {
+      key: `custom_${Date.now()}`,
+      name: kw,
+      code: '',
+    };
+    setFormData((prev) => ({ ...prev, diagnosis: [...prev.diagnosis, custom] }));
+    setDiagnosisSearch('');
+  };
+
+  const handleToggleDiagnosis = (entry: IcdEntry) => {
+    setFormData((prev) => {
+      const exists = prev.diagnosis.some((d) => d.key === entry.key);
+      if (exists) {
+        return { ...prev, diagnosis: prev.diagnosis.filter((d) => d.key !== entry.key) };
+      }
+      return {
+        ...prev,
+        diagnosis: [...prev.diagnosis, { key: entry.key, name: entry.name, code: entry.code }],
+      };
+    });
+  };
+
+  const handleRemoveDiagnosis = (key: string) => {
+    setFormData((prev) => ({ ...prev, diagnosis: prev.diagnosis.filter((d) => d.key !== key) }));
+  };
 
   const filtered = requests.filter((r: SurgeryRequest) => {
     const matchKw = r.patient.includes(search) || r.id.includes(search) || r.surgery.includes(search);
@@ -150,12 +245,15 @@ export default function SurgeryRequestPage() {
       gender: r.gender,
       age: String(r.age),
       dept: r.dept,
+      bedNo: r.bedNo || '',
+      hospitalNo: r.hospitalNo || '',
       surgery: r.surgery,
       level: r.level,
       date: r.date,
       doctor: r.doctor,
       urgency: r.urgency,
       anesthesiaType: r.anesthesiaType,
+      diagnosis: r.diagnosis ? [...r.diagnosis] : [],
     });
     setShowEditDialog(true);
   };
@@ -184,6 +282,8 @@ export default function SurgeryRequestPage() {
       gender: formData.gender,
       age: Number(formData.age) || 0,
       dept: formData.dept,
+      bedNo: formData.bedNo,
+      hospitalNo: formData.hospitalNo,
       surgery: formData.surgery,
       level: formData.level,
       date: formData.date,
@@ -191,6 +291,7 @@ export default function SurgeryRequestPage() {
       status: 'pending',
       urgency: formData.urgency,
       anesthesiaType: formData.anesthesiaType,
+      diagnosis: formData.diagnosis,
     };
     setRequests((prev) => [...prev, newRequest]);
     setShowAddDialog(false);
@@ -205,17 +306,20 @@ export default function SurgeryRequestPage() {
         item.id === editItem.id
           ? {
               ...item,
-              patient: formData.patient,
-              gender: formData.gender,
-              age: Number(formData.age) || 0,
-              dept: formData.dept,
-              surgery: formData.surgery,
-              level: formData.level,
-              date: formData.date,
-              doctor: formData.doctor,
-              urgency: formData.urgency,
-              anesthesiaType: formData.anesthesiaType,
-            }
+          patient: formData.patient,
+          gender: formData.gender,
+          age: Number(formData.age) || 0,
+          dept: formData.dept,
+          bedNo: formData.bedNo,
+          hospitalNo: formData.hospitalNo,
+          surgery: formData.surgery,
+          level: formData.level,
+          date: formData.date,
+          doctor: formData.doctor,
+          urgency: formData.urgency,
+          anesthesiaType: formData.anesthesiaType,
+          diagnosis: formData.diagnosis,
+        }
           : item,
       ),
     );
@@ -233,6 +337,16 @@ export default function SurgeryRequestPage() {
   const handleReject = (r: SurgeryRequest) => {
     setRequests((prev) => prev.map((item) => (item.id === r.id ? { ...item, status: 'rejected' } : item)));
     toast.error(`已驳回 ${r.patient} 的手术申请`);
+  };
+
+  const handleRevokeApproval = (r: SurgeryRequest) => {
+    setRequests((prev) => prev.map((item) => (item.id === r.id ? { ...item, status: 'pending' } : item)));
+    toast.info(`已撤销 ${r.patient} 的手术批准`);
+  };
+
+  const handleReopen = (r: SurgeryRequest) => {
+    setRequests((prev) => prev.map((item) => (item.id === r.id ? { ...item, status: 'pending' } : item)));
+    toast.info(`已重新提交 ${r.patient} 的手术审批`);
   };
 
   const confirmDelete = () => {
@@ -267,27 +381,36 @@ export default function SurgeryRequestPage() {
 
   const stats = {
     total: requests.length,
-    pending: requests.filter((r) => r.status === 'pending').length,
-    approved: requests.filter((r) => r.status === 'approved').length,
-    rejected: requests.filter((r) => r.status === 'rejected').length,
+    pending: requests.filter((r: SurgeryRequest) => r.status === 'pending').length,
+    approved: requests.filter((r: SurgeryRequest) => r.status === 'approved').length,
+    rejected: requests.filter((r: SurgeryRequest) => r.status === 'rejected').length,
   };
 
   const renderForm = () => (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <Label className="text-xs">患者姓名</Label>
+      <div className="grid grid-cols-2 gap-3 items-start">
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">患者姓名</Label>
           <PatientSelect
             value={formData.patient}
-            onChange={(p) => setFormData({ ...formData, patient: p.name })}
+            onChange={(p) => setFormData({
+              ...formData,
+              patient: p.name,
+              gender: p.gender || formData.gender,
+              age: String(p.age) || formData.age,
+              hospitalNo: p.hospitalNo || formData.hospitalNo,
+              dept: p.department || formData.dept,
+              bedNo: p.bedNo || formData.bedNo,
+            })}
             placeholder="搜索或输入患者姓名"
             allowCreate
+            items={hisPatients}
           />
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">性别</Label>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">性别</Label>
           <Select value={formData.gender} onValueChange={(v) => setFormData({ ...formData, gender: v })}>
-            <SelectTrigger className="h-9 text-sm">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -296,40 +419,62 @@ export default function SurgeryRequestPage() {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">年龄</Label>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">年龄</Label>
           <Input
-            className="h-9 text-sm"
             value={formData.age}
             onChange={(e) => setFormData({ ...formData, age: e.target.value })}
             placeholder="请输入年龄"
           />
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">手术科室</Label>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">手术科室</Label>
           <DepartmentSelect
             value={formData.dept}
             onChange={(d) => setFormData({ ...formData, dept: d.name })}
             allowCreate
           />
         </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">床号</Label>
+          <Input
+            value={formData.bedNo}
+            onChange={(e) => setFormData({ ...formData, bedNo: e.target.value })}
+            placeholder="如：12床"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">住院号</Label>
+          <Input
+            value={formData.hospitalNo}
+            onChange={(e) => setFormData({ ...formData, hospitalNo: e.target.value })}
+            placeholder="住院号"
+          />
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <Label className="text-xs">手术名称</Label>
+      <div className="grid grid-cols-2 gap-3 items-start">
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">手术名称</Label>
           <ComboboxSelect
             value={formData.surgery}
-            onChange={(v) => setFormData({ ...formData, surgery: v })}
-            options={SURGERY_DEPARTMENTS.slice(0, 10).map((d) => ({ value: d + '手术', label: d + '手术' }))}
+            onChange={(v) => {
+              const matched = SURGERY_CATALOG.find((item: SurgeryItem) => item.name === v);
+              setFormData({
+                ...formData,
+                surgery: v,
+                level: matched ? matched.grade : formData.level,
+              });
+            }}
+            options={surgeryOptions}
             placeholder="请输入或选择手术名称"
-            searchPlaceholder="搜索手术名称"
+            searchPlaceholder="搜索手术名称/别名/ICD编码"
             allowCustom
             size="default"
           />
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">主刀医生</Label>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">主刀医生</Label>
           <DoctorSelect
             value={formData.doctor}
             onChange={(d) => setFormData({ ...formData, doctor: d.name })}
@@ -337,10 +482,10 @@ export default function SurgeryRequestPage() {
             allowCreate
           />
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">手术级别</Label>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">手术级别</Label>
           <Select value={formData.level} onValueChange={(v) => setFormData({ ...formData, level: v })}>
-            <SelectTrigger className="h-9 text-sm">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -351,8 +496,8 @@ export default function SurgeryRequestPage() {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">麻醉方式</Label>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">麻醉方式</Label>
           <ComboboxSelect
             value={formData.anesthesiaType}
             onChange={(v) => setFormData({ ...formData, anesthesiaType: v })}
@@ -363,19 +508,18 @@ export default function SurgeryRequestPage() {
             size="default"
           />
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">拟手术日期</Label>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">拟手术日期</Label>
           <Input
             type="date"
-            className="h-9 text-sm"
             value={formData.date}
             onChange={(e) => setFormData({ ...formData, date: e.target.value })}
           />
         </div>
-        <div className="space-y-1">
-          <Label className="text-xs">急诊类型</Label>
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium text-slate-700">急诊类型</Label>
           <Select value={formData.urgency} onValueChange={(v) => setFormData({ ...formData, urgency: v })}>
-            <SelectTrigger className="h-9 text-sm">
+            <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -385,6 +529,56 @@ export default function SurgeryRequestPage() {
             </SelectContent>
           </Select>
         </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label className="text-sm font-medium text-slate-700">术前诊断（ICD-10，支持多选、搜索、自定义）</Label>
+        <div className="flex flex-wrap gap-1.5 min-h-[36px] p-2 border border-slate-200 rounded-md bg-slate-50/50 mb-2">
+          {formData.diagnosis.map((d) => (
+            <Badge key={d.key} variant="secondary" className="text-xs font-normal gap-1">
+              {d.name}
+              {d.code && <span className="text-slate-400 font-mono">[{d.code}]</span>}
+              <button
+                className="ml-0.5 hover:text-red-500"
+                onClick={() => handleRemoveDiagnosis(d.key)}
+                aria-label={`移除${d.name}`}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </Badge>
+          ))}
+          {formData.diagnosis.length === 0 && (
+            <span className="text-xs text-slate-400 px-1">未选择诊断</span>
+          )}
+        </div>
+        <SearchableSelect<IcdEntry>
+          items={diagnosisCandidates}
+          value=""
+          onChange={(v) => {
+            const item = v as IcdEntry;
+            if (item) handleToggleDiagnosis(item);
+          }}
+          searchKeys={['name', 'code']}
+          labelKey="name"
+          valueKey="key"
+          subLabelKey="code"
+          placeholder="搜索ICD-10诊断名称或编码..."
+          emptyText="输入关键词搜索诊断"
+          allowCreate
+          onCreate={handleAddCustomDiagnosis}
+          createText={(kw) => `新增自定义诊断：${kw}`}
+          onSearch={handleDiagnosisSearch}
+          renderItem={(item) => (
+            <div className="flex flex-col gap-0.5">
+              <div className="text-sm font-medium">{item.name}</div>
+              <div className="text-xs text-slate-500 flex items-center gap-2">
+                <span className="font-mono">{item.code}</span>
+                <span className="text-slate-400">{item.version}</span>
+              </div>
+            </div>
+          )}
+        />
+        <p className="text-xs text-slate-400">搜索后点击选择，输入自定义诊断名回车新增</p>
       </div>
     </div>
   );
@@ -523,8 +717,23 @@ export default function SurgeryRequestPage() {
                             </Button>
                           </>
                         )}
-                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(r)} aria-label="编辑">
-                          <Edit size={14} className="text-amber-600" />
+                        {r.status === 'approved' && (
+                          <>
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleRevokeApproval(r)} aria-label="撤销批准">
+                              <RotateCcw size={14} className="text-amber-600" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleReject(r)} aria-label="驳回">
+                              <X size={14} className="text-red-500" />
+                            </Button>
+                          </>
+                        )}
+                        {r.status === 'rejected' && (
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleReopen(r)} aria-label="重新提交审批">
+                            <RotateCcw size={14} className="text-blue-600" />
+                          </Button>
+                        )}
+                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(r)} aria-label="编辑">
+                           <Edit2 size={14} className="text-amber-600" />
                         </Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setDeleteTarget(r)} aria-label="删除">
                           <Trash2 size={14} className="text-red-500" />
@@ -605,6 +814,21 @@ export default function SurgeryRequestPage() {
                 <div className="space-y-1">
                   <div className="text-xs text-slate-400">麻醉方式</div>
                   <div className="text-slate-800">{viewItem.anesthesiaType}</div>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs text-slate-400">术前诊断</div>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {viewItem.diagnosis && viewItem.diagnosis.length > 0 ? (
+                    viewItem.diagnosis.map((d) => (
+                      <Badge key={d.key} variant="outline" className="text-xs font-normal">
+                        {d.name}
+                        {d.code && <span className="text-slate-400 font-mono ml-1">[{d.code}]</span>}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span className="text-sm text-slate-400">无</span>
+                  )}
                 </div>
               </div>
             </div>

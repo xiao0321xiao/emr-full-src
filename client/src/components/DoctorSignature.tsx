@@ -366,6 +366,19 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
             );
           })}
         </div>
+        {isSigned && (
+          <div className="mt-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={handleRevoke}
+              className="w-full flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+              aria-label="撤销签名"
+            >
+              <RotateCcw size={12} />
+              撤销签名
+            </button>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   );

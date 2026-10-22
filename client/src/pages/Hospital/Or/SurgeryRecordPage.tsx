@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer } from 'lucide-react';
 import { toast } from 'sonner';
@@ -32,9 +32,32 @@ import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { User } from 'lucide-react';
+
+interface DiagnosisItem {
+  key: string;
+  name: string;
+  code: string;
+}
+
+interface SurgeryRequestSource {
+  id: string;
+  patient: string;
+  gender: string;
+  age: number;
+  dept: string;
+  bedNo: string;
+  hospitalNo: string;
+  surgery: string;
+  level: string;
+  diagnosis: DiagnosisItem[];
+  anesthesiaType: string;
+  doctor: string;
+  status: string;
+}
 
 interface SurgeryRecord {
   id: string;
@@ -96,6 +119,41 @@ export default function SurgeryRecordPage() {
   const [viewItem, setViewItem] = useState<SurgeryRecord | null>(null);
   const [editItem, setEditItem] = useState<SurgeryRecord | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
+  const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
+  const [patientSearch, setPatientSearch] = useState('');
+
+  // 读取已批准手术申请
+  useEffect(() => {
+    if (!showAddDialog) return;
+    try {
+      const raw = window.localStorage.getItem('or_surgery_requests');
+      if (raw) {
+        const all = JSON.parse(raw) as SurgeryRequestSource[];
+        setApprovedRequests(all.filter((r) => r.status === 'approved'));
+      } else {
+        setApprovedRequests([]);
+      }
+    } catch {
+      setApprovedRequests([]);
+    }
+  }, [showAddDialog]);
+
+  const handleSelectRequestPatient = (item: SurgeryRequestSource) => {
+    setFormData({
+      ...formData,
+      patient: item.patient,
+      dept: item.dept || formData.dept,
+      surgery: item.surgery || formData.surgery,
+      surgeon: item.doctor || formData.surgeon,
+      anesthesiaType: item.anesthesiaType || formData.anesthesiaType,
+      diagnosis: Array.isArray(item.diagnosis) ? item.diagnosis.map((d) => d.name).join('、') : item.diagnosis || formData.diagnosis,
+    });
+  };
+
+  const handleCreateCustomPatient = (keyword: string) => {
+    setFormData({ ...formData, patient: keyword });
+    setPatientSearch('');
+  };
 
   const filtered = records.filter((r: SurgeryRecord) => {
     const matchKw = r.patient.includes(search) || r.id.includes(search) || r.surgery.includes(search);
@@ -209,13 +267,46 @@ export default function SurgeryRecordPage() {
   const renderForm = () => (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1">
-          <Label className="text-xs">患者姓名</Label>
-          <PatientSelect
+        <div className="space-y-1 col-span-2">
+          <Label className="text-xs">选择患者（从已批准手术申请中选择）</Label>
+          <SearchableSelect<SurgeryRequestSource>
+            items={approvedRequests}
             value={formData.patient}
-            onChange={(p) => setFormData({ ...formData, patient: p.name })}
-            placeholder="搜索或输入患者姓名"
+            onChange={(v) => {
+              const item = Array.isArray(v) ? v[0] : v;
+              if (item) handleSelectRequestPatient(item);
+            }}
+            searchKeys={['patient', 'hospitalNo', 'dept', 'surgery']}
+            labelKey="patient"
+            valueKey="id"
+            subLabelKey="hospitalNo"
+            placeholder="搜索患者姓名/住院号/科室/手术名称"
+            emptyText={approvedRequests.length === 0 ? '暂无已批准的手术申请' : '无匹配患者'}
             allowCreate
+            onCreate={handleCreateCustomPatient}
+            createText={(kw) => `手动输入患者：${kw}`}
+            onSearch={setPatientSearch}
+            renderItem={(item) => (
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center flex-shrink-0">
+                  <User className="w-4 h-4 text-purple-600" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-medium">
+                    {item.patient}
+                    <span className="text-xs text-slate-400 ml-2">
+                      {item.level || ''}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-500 truncate">
+                    {item.dept} · 术者：{item.doctor || '-'}
+                  </div>
+                  <div className="text-xs text-purple-600 truncate mt-0.5">
+                    拟施：{item.surgery || '未填写'} · {item.anesthesiaType || ''}
+                  </div>
+                </div>
+              </div>
+            )}
           />
         </div>
         <div className="space-y-1">

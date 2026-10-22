@@ -21,6 +21,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {
@@ -31,6 +32,8 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
+import { showConfirm } from '@lark-apaas/client-toolkit';
+import { Image } from '@client/src/components/ui/image';
 
 interface InpatientRecord {
   id: string;
@@ -67,6 +70,27 @@ export default function InpatientEmrPage() {
   const [activeTab, setActiveTab] = useState('admission');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [inpatients, setInpatients] = useState<InpatientRecord[]>(INITIAL_INPATIENTS);
+  const [admissionSigned, setAdmissionSigned] = useState(false);
+  const [operationSigned, setOperationSigned] = useState(false);
+  const [dischargeSigned, setDischargeSigned] = useState(false);
+
+  const handleSign = async (key: 'admission' | 'operation' | 'discharge', label: string) => {
+    if (await showConfirm(`确认签署${label}吗？`)) {
+      if (key === 'admission') setAdmissionSigned(true);
+      if (key === 'operation') setOperationSigned(true);
+      if (key === 'discharge') setDischargeSigned(true);
+      toast.success('签名成功');
+    }
+  };
+
+  const handleRevoke = async (key: 'admission' | 'operation' | 'discharge') => {
+    if (await showConfirm('确认撤销签名吗？')) {
+      if (key === 'admission') setAdmissionSigned(false);
+      if (key === 'operation') setOperationSigned(false);
+      if (key === 'discharge') setDischargeSigned(false);
+      toast.info('已撤销签名');
+    }
+  };
 
   const filteredPatients = inpatients.filter(
     (p) =>
@@ -111,7 +135,7 @@ export default function InpatientEmrPage() {
   return (
     <div className="h-[calc(100vh-6rem)] flex gap-4">
       {/* 左侧患者列表 */}
-      <Card className="w-72 flex-shrink-0 flex flex-col overflow-hidden">
+      <Card className="w-72 flex-shrink-0 flex flex-col overflow-hidden print:hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200 space-y-3">
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <BedDouble className="w-4 h-4 text-blue-600" />
@@ -190,7 +214,7 @@ export default function InpatientEmrPage() {
             {/* 标签页 */}
             <div className="border-b border-slate-200 bg-white">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="px-4 bg-transparent gap-1 h-auto py-0">
+                <TabsList className="px-4 bg-transparent gap-1 h-auto py-0 print:hidden">
                   <TabsTrigger
                     value="admission"
                     className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
@@ -224,7 +248,24 @@ export default function InpatientEmrPage() {
             </div>
 
             {/* 内容区 */}
-            <CardContent className="flex-1 overflow-y-auto p-4">
+            <CardContent className="flex-1 overflow-y-auto p-4" data-print-content>
+              {/* 打印抬头 */}
+              <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
+                <div className="flex items-center gap-3">
+                  <Image src={hospitalLogo} alt="医院logo" className="w-12 h-12" />
+                  <div>
+                    <div className="text-xl font-bold text-slate-900">奶龙国第一人民医院</div>
+                    <div className="text-xs text-slate-600">The First People's Hospital of Nailong Kingdom</div>
+                  </div>
+                </div>
+                {selectedPatient && (
+                  <div className="text-right text-xs text-slate-600">
+                    <div>姓名：{selectedPatient.name} &nbsp; 性别：{selectedPatient.gender} &nbsp; 年龄：{selectedPatient.age}岁</div>
+                    <div>科室：{selectedPatient.dept} &nbsp; 病区：{selectedPatient.ward} &nbsp; 床号：{selectedPatient.bedNo}</div>
+                    <div>住院号：{selectedPatient.patientId} &nbsp; 入院日期：{selectedPatient.admitDate}</div>
+                  </div>
+                )}
+              </div>
               {activeTab === 'admission' && (
                 <div className="max-w-4xl mx-auto">
                   <div className="bg-white rounded-lg border border-slate-200 p-6">
@@ -234,13 +275,32 @@ export default function InpatientEmrPage() {
                     </pre>
                     {/* 医师签名行 */}
                     <div className="flex justify-end mt-6 pt-2">
-                      <DoctorSignature doctorName="乐可" showImage />
-                    </div>
-                    <div className="text-right text-sm text-slate-600 mt-1">
-                      2024-01-10 11:30
+                      <div className="text-right">
+                        {admissionSigned ? (
+                          <div className="inline-flex flex-col items-end">
+                            <DoctorSignature doctorName="乐可" showImage />
+                            <button
+                              type="button"
+                              onClick={() => handleRevoke('admission')}
+                              className="text-xs text-slate-500 hover:text-red-500 mt-1 print:hidden"
+                            >
+                              取消签名
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleSign('admission', '入院记录')}
+                            className="text-sm text-blue-600 hover:text-blue-700 underline underline-offset-2"
+                          >
+                            点击签名
+                          </button>
+                        )}
+                        <div className="text-sm text-slate-600 mt-2">2024-01-10 11:30</div>
+                      </div>
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2 mt-4">
+                  <div className="flex justify-end gap-2 mt-4 print:hidden">
                     <Button variant="outline" size="sm">
                       <FileCheck className="w-4 h-4 mr-1" />
                       查看质控
@@ -310,13 +370,32 @@ export default function InpatientEmrPage() {
                     </pre>
                     {/* 医师签名行 */}
                     <div className="flex justify-end mt-6 pt-2">
-                      <DoctorSignature doctorName="乐可" showImage />
-                    </div>
-                    <div className="text-right text-sm text-slate-600 mt-1">
-                      2024-01-16 16:00
+                      <div className="text-right">
+                        {operationSigned ? (
+                          <div className="inline-flex flex-col items-end">
+                            <DoctorSignature doctorName="乐可" showImage />
+                            <button
+                              type="button"
+                              onClick={() => handleRevoke('operation')}
+                              className="text-xs text-slate-500 hover:text-red-500 mt-1 print:hidden"
+                            >
+                              取消签名
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleSign('operation', '手术记录')}
+                            className="text-sm text-blue-600 hover:text-blue-700 underline underline-offset-2"
+                          >
+                            点击签名
+                          </button>
+                        )}
+                        <div className="text-sm text-slate-600 mt-2">2024-01-16 16:00</div>
+                      </div>
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2 mt-4">
+                  <div className="flex justify-end gap-2 mt-4 print:hidden">
                     <Button variant="outline" size="sm">打印记录</Button>
                     <Button variant="default" size="sm">
                       <Save className="w-4 h-4 mr-1" />
@@ -339,13 +418,32 @@ export default function InpatientEmrPage() {
                     </pre>
                     {/* 医师签名行 */}
                     <div className="flex justify-end mt-6 pt-2">
-                      <DoctorSignature doctorName="乐可" showImage />
-                    </div>
-                    <div className="text-right text-sm text-slate-600 mt-1">
-                      2024-01-20 10:00
+                      <div className="text-right">
+                        {dischargeSigned ? (
+                          <div className="inline-flex flex-col items-end">
+                            <DoctorSignature doctorName="乐可" showImage />
+                            <button
+                              type="button"
+                              onClick={() => handleRevoke('discharge')}
+                              className="text-xs text-slate-500 hover:text-red-500 mt-1 print:hidden"
+                            >
+                              取消签名
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleSign('discharge', '出院小结')}
+                            className="text-sm text-blue-600 hover:text-blue-700 underline underline-offset-2"
+                          >
+                            点击签名
+                          </button>
+                        )}
+                        <div className="text-sm text-slate-600 mt-2">2024-01-20 10:00</div>
+                      </div>
                     </div>
                   </div>
-                  <div className="flex justify-end gap-2 mt-4">
+                  <div className="flex justify-end gap-2 mt-4 print:hidden">
                     <Button variant="outline" size="sm">预览打印</Button>
                     <Button variant="default" size="sm">
                       <CheckCircle className="w-4 h-4 mr-1" />
@@ -362,6 +460,25 @@ export default function InpatientEmrPage() {
           </div>
         )}
       </Card>
+
+      <style>{`
+        @media print {
+          [data-print-content] {
+            display: block !important;
+            visibility: visible !important;
+            overflow: visible !important;
+          }
+          [data-print-content] img {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          body { overflow: visible !important; }
+          .overflow-hidden, .card { overflow: visible !important; }
+          * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          @page { margin: 10mm; size: A4 portrait; }
+          section { break-inside: avoid; page-break-inside: avoid; }
+        }
+      `}</style>
     </div>
   );
 }

@@ -17,6 +17,9 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
+import { showConfirm } from '@lark-apaas/client-toolkit';
+import { Image } from '@client/src/components/ui/image';
 
 const MOCK_SURGERY_NOTE = `患者王建国，男，62岁，因"冠心病 不稳定型心绞痛"于2024年01月16日在局麻下行冠状动脉造影+经皮冠状动脉介入治疗（PCI）术。
 
@@ -71,6 +74,7 @@ export default function EmrSurgeryNotePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [content, setContent] = useState(MOCK_SURGERY_NOTE);
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('completed');
+  const [doctorSigned, setDoctorSigned] = useState(false);
 
   const handleSave = () => {
     toast.success('手术记录已保存');
@@ -88,10 +92,24 @@ export default function EmrSurgeryNotePage() {
     window.print();
   };
 
+  const handleDoctorSign = async () => {
+    if (await showConfirm('确认签署手术记录吗？')) {
+      setDoctorSigned(true);
+      toast.success('签名成功');
+    }
+  };
+
+  const handleDoctorRevoke = async () => {
+    if (await showConfirm('确认撤销签名吗？')) {
+      setDoctorSigned(false);
+      toast.info('已撤销签名');
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* 顶部信息栏 */}
-      <Card>
+      <Card className="print:hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
@@ -147,14 +165,28 @@ export default function EmrSurgeryNotePage() {
 
       {/* 手术记录内容 */}
       <Card>
-        <CardHeader className="pb-2">
+        <CardHeader className="pb-2 print:hidden">
           <CardTitle className="text-base flex items-center gap-2">
             <Scissors className="w-4 h-4 text-red-600" />
             手 术 记 录
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
+          <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">
+            {/* 打印抬头 */}
+            <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
+              <div className="flex items-center gap-3">
+                <Image src={hospitalLogo} alt="医院logo" className="w-12 h-12" />
+                <div>
+                  <div className="text-xl font-bold text-slate-900">奶龙国第一人民医院</div>
+                  <div className="text-xs text-slate-600">The First People's Hospital of Nailong Kingdom</div>
+                </div>
+              </div>
+              <div className="text-right text-xs text-slate-600">
+                <div>姓名：王建国 &nbsp; 性别：男 &nbsp; 年龄：62岁</div>
+                <div>科室：心内科 &nbsp; 手术日期：2024-01-16 &nbsp; 住院号：ZY202401001</div>
+              </div>
+            </div>
             <h2 className="text-xl font-bold text-center text-slate-800 mb-6">手 术 记 录</h2>
             {isEditing ? (
               <Textarea
@@ -169,13 +201,50 @@ export default function EmrSurgeryNotePage() {
             )}
             <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
               <div className="text-right">
-                <DoctorSignature doctorName="乐可" label="术者" showImage />
+                {doctorSigned ? (
+                  <div className="inline-flex flex-col items-end">
+                    <DoctorSignature doctorName="乐可" label="术者" showImage />
+                    <button
+                      type="button"
+                      onClick={handleDoctorRevoke}
+                      className="text-xs text-slate-500 hover:text-red-500 mt-1 print:hidden"
+                    >
+                      取消签名
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleDoctorSign}
+                    className="text-sm text-blue-600 hover:text-blue-700 underline underline-offset-2"
+                  >
+                    点击签名（术者）
+                  </button>
+                )}
                 <div className="text-sm text-slate-600 mt-2">2024-01-16 16:30</div>
               </div>
             </div>
           </div>
         </CardContent>
       </Card>
+
+      <style>{`
+        @media print {
+          [data-print-content] {
+            display: block !important;
+            visibility: visible !important;
+          }
+          [data-print-content] img {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          body { overflow: visible !important; }
+          .overflow-hidden, .card { overflow: visible !important; }
+          * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          @page { margin: 10mm; }
+          section { break-inside: avoid; page-break-inside: avoid; }
+        }
+      `}</style>
     </div>
   );
 }

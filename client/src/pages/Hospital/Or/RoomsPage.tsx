@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import {
   Plus,
   Search,
+  X,
   Edit2,
   Trash2,
   Eye,
@@ -24,13 +25,18 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import {
+  Popover,
+  PopoverTrigger,
+  PopoverContent,
+} from '@client/src/components/ui/popover';
+import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import { SearchableSelect } from '@client/src/components/SearchableSelect';
+
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,7 +47,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
-import { X } from 'lucide-react';
+
 
 interface OperationRoom {
   id: string;
@@ -54,24 +60,14 @@ interface OperationRoom {
   remark: string;
 }
 
-interface EquipmentOption {
-  id: string;
-  name: string;
-}
-
 const INITIAL_ROOMS: OperationRoom[] = [];
 
-const SEED_EQUIPMENT: EquipmentOption[] = [
-  { id: 'eq1', name: '麻醉机' },
-  { id: 'eq2', name: '监护仪' },
-  { id: 'eq3', name: '电刀' },
-  { id: 'eq4', name: '腹腔镜系统' },
-  { id: 'eq5', name: 'C臂机' },
-  { id: 'eq6', name: '显微镜' },
-  { id: 'eq7', name: '体外循环机' },
-  { id: 'eq8', name: '超声刀' },
-  { id: 'eq9', name: '手术床' },
-  { id: 'eq10', name: '无影灯' },
+const DEFAULT_EQUIPMENT = [
+  '手术刀', '麻醉机', '监护仪', '腹腔镜', '显微镜', 'C臂机', '电刀',
+  '吸引器', '输液泵', '除颤仪', '气管插管套件', '手术床', '无影灯',
+  '超声刀', '宫腔镜', '关节镜', '呼吸机', '麻醉深度监测仪',
+  '血气分析仪', '高频电刀', '加温毯', '自体血回输机', '输尿管镜',
+  '前列腺电切镜', '神经导航仪', '手术显微镜', '胸腔镜', '胆道镜',
 ];
 
 const LEVEL_OPTIONS = ['百级', '千级', '万级', '十万级'];
@@ -97,33 +93,19 @@ export default function RoomsPage() {
     remark: '',
   });
 
-  // 设备候选列表
-  const equipmentOptions = useState<EquipmentOption[]>(() => {
-    const fromRooms = rooms.flatMap((r) =>
-      r.equipment.map((e) => ({ id: `eq-${e}`, name: e }))
-    );
-    const all = [...fromRooms, ...SEED_EQUIPMENT];
+  const equipmentCandidates = useMemo(() => {
+    const fromRooms = rooms.flatMap((r: OperationRoom) => r.equipment);
+    const all = [...fromRooms, ...DEFAULT_EQUIPMENT];
     const seen = new Set<string>();
-    return all.filter((item) => {
-      if (seen.has(item.name)) return false;
-      seen.add(item.name);
-      return true;
-    });
-  })[0];
-
-  // 设备多选 Select 包装
-  const EquipmentSelect = SearchableSelect as unknown as React.FC<{
-    items: EquipmentOption[];
-    value: string;
-    onChange: (v: EquipmentOption | EquipmentOption[]) => void;
-    searchKeys: (keyof EquipmentOption)[];
-    labelKey: keyof EquipmentOption;
-    valueKey: keyof EquipmentOption;
-    placeholder?: string;
-    allowCreate?: boolean;
-    onCreate?: (keyword: string) => void;
-    multiple?: boolean;
-  }>;
+    const unique: string[] = [];
+    for (const name of all) {
+      if (!seen.has(name)) {
+        seen.add(name);
+        unique.push(name);
+      }
+    }
+    return unique;
+  }, [rooms]);
 
   const filteredRooms = rooms.filter((room) => {
     if (searchText && !room.name.includes(searchText) && !room.code.includes(searchText)) return false;
@@ -212,18 +194,42 @@ export default function RoomsPage() {
     }
   };
 
-  const handleEquipmentChange = (v: EquipmentOption | EquipmentOption[]) => {
-    const arr = Array.isArray(v) ? v : [v];
-    setFormData((prev) => ({ ...prev, equipment: arr.map((e) => e.name) }));
+  const [eqSearch, setEqSearch] = useState('');
+  const [eqPopoverOpen, setEqPopoverOpen] = useState(false);
+
+  const filteredCandidates = useMemo(() => {
+    const kw = eqSearch.trim().toLowerCase();
+    return equipmentCandidates.filter(
+      (name) => !formData.equipment.includes(name) && (!kw || name.toLowerCase().includes(kw))
+    );
+  }, [equipmentCandidates, formData.equipment, eqSearch]);
+
+  const toggleEquipment = (name: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      equipment: prev.equipment.includes(name)
+        ? prev.equipment.filter((e) => e !== name)
+        : [...prev.equipment, name],
+    }));
   };
 
-  const removeEquipment = (eq: string) => {
-    setFormData((prev) => ({ ...prev, equipment: prev.equipment.filter((e) => e !== eq) }));
+  const removeEquipment = (name: string) => {
+    setFormData((prev) => ({ ...prev, equipment: prev.equipment.filter((e) => e !== name) }));
   };
 
-  const handleCreateEquipment = (kw: string) => {
+  const handleAddCustomEquipment = () => {
+    const kw = eqSearch.trim();
+    if (!kw) return;
     if (!formData.equipment.includes(kw)) {
       setFormData((prev) => ({ ...prev, equipment: [...prev.equipment, kw] }));
+    }
+    setEqSearch('');
+  };
+
+  const handleEqKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleAddCustomEquipment();
     }
   };
 
@@ -457,18 +463,63 @@ export default function RoomsPage() {
                   <span className="text-xs text-slate-400 px-1">未选择设备</span>
                 )}
               </div>
-              <EquipmentSelect
-                items={equipmentOptions}
-                value=""
-                onChange={handleEquipmentChange}
-                searchKeys={['name']}
-                labelKey="name"
-                valueKey="id"
-                placeholder="搜索或添加设备..."
-                allowCreate
-                onCreate={handleCreateEquipment}
-              />
-              <p className="text-xs text-slate-400">从列表选择或输入新设备名称</p>
+              <Popover open={eqPopoverOpen} onOpenChange={setEqPopoverOpen}>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="w-full justify-between font-normal">
+                    <span className="text-slate-500 text-sm">搜索或添加设备...</span>
+                    <Search className="w-4 h-4 text-slate-400" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-2" align="start" style={{ width: 'var(--radix-popover-trigger-width)' }}>
+                  <div className="flex items-center border-b border-slate-200 pb-2 mb-2">
+                    <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
+                    <Input
+                      value={eqSearch}
+                      onChange={(e) => setEqSearch(e.target.value)}
+                      onKeyDown={handleEqKeyDown}
+                      placeholder="搜索设备名称..."
+                      className="border-0 shadow-none h-8 px-0 text-sm focus-visible:ring-0"
+                    />
+                    {eqSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setEqSearch('')}
+                        className="ml-1 p-1 text-slate-400 hover:text-slate-600"
+                        aria-label="清空搜索"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-56 overflow-y-auto">
+                    {filteredCandidates.length === 0 && !eqSearch.trim() ? (
+                      <div className="py-6 text-center text-sm text-slate-400">暂无更多候选设备</div>
+                    ) : (
+                      <>
+                        {filteredCandidates.map((name) => (
+                          <div
+                            key={name}
+                            onClick={() => toggleEquipment(name)}
+                            className="px-3 py-2 rounded-md cursor-pointer transition-colors hover:bg-slate-50 text-slate-700 text-sm"
+                          >
+                            {name}
+                          </div>
+                        ))}
+                        {eqSearch.trim() && !equipmentCandidates.some((n) => n.toLowerCase() === eqSearch.trim().toLowerCase()) && (
+                          <div
+                            onClick={handleAddCustomEquipment}
+                            className="px-3 py-2 rounded-md cursor-pointer transition-colors hover:bg-blue-50 text-blue-600 flex items-center gap-2 text-sm font-medium border-t border-slate-100 mt-1 pt-2"
+                          >
+                            <Plus className="w-4 h-4" />
+                            新增：{eqSearch.trim()}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
+              <p className="text-xs text-slate-400">点击选择多个设备，输入新设备名回车或点「新增」添加</p>
             </div>
             <div className="space-y-1">
               <Label className="text-xs">备注</Label>

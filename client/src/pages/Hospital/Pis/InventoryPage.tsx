@@ -59,6 +59,20 @@ function getStatus(stock: number, threshold: number): '正常' | '不足' | '缺
   return '正常';
 }
 
+function formatCurrency(value: number): string {
+  if (isNaN(value) || !isFinite(value)) return '0.00';
+  return value.toLocaleString('zh-CN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function formatQuantity(value: number): string {
+  if (isNaN(value) || !isFinite(value)) return '0';
+  if (Number.isInteger(value)) return value.toLocaleString('zh-CN');
+  return value.toLocaleString('zh-CN', { maximumFractionDigits: 1 });
+}
+
 const statusColors: Record<string, string> = {
   正常: 'bg-emerald-100 text-emerald-600',
   不足: 'bg-amber-100 text-amber-600',
@@ -327,9 +341,9 @@ export default function InventoryPage() {
                   <th className="text-left py-2.5 px-3 font-medium">规格</th>
                   <th className="text-left py-2.5 px-3 font-medium">厂家</th>
                   <th className="text-center py-2.5 px-3 font-medium">单位</th>
-                  <th className="text-right py-2.5 px-3 font-medium">库存数量</th>
-                  <th className="text-right py-2.5 px-3 font-medium">安全库存</th>
-                  <th className="text-right py-2.5 px-3 font-medium">单价</th>
+                  <th className="text-right py-2.5 px-3 font-medium whitespace-nowrap min-w-[100px]">库存数量</th>
+                  <th className="text-right py-2.5 px-3 font-medium whitespace-nowrap min-w-[100px]">安全库存</th>
+                  <th className="text-right py-2.5 px-3 font-medium whitespace-nowrap min-w-[100px]">单价</th>
                   <th className="text-center py-2.5 px-3 font-medium">库存状态</th>
                   <th className="text-center py-2.5 px-3 font-medium">操作</th>
                 </tr>
@@ -356,14 +370,14 @@ export default function InventoryPage() {
                         <td className="py-2.5 px-3 text-slate-500 text-xs">{drug.specLabel || '—'}</td>
                         <td className="py-2.5 px-3 text-slate-500 text-xs">{drug.manufacturer || '—'}</td>
                         <td className="py-2.5 px-3 text-center text-slate-600">{drug.unit}</td>
-                        <td className={`py-2.5 px-3 text-right font-medium ${
+                        <td className={`py-2.5 px-3 text-right font-medium tabular-nums whitespace-nowrap ${
                           status === '缺货' ? 'text-red-600' :
                           status === '不足' ? 'text-amber-600' : 'text-slate-700'
                         }`}>
-                          {drug.quantity}
+                          {formatQuantity(drug.quantity)}
                         </td>
-                        <td className="py-2.5 px-3 text-right text-slate-400 text-xs">{drug.lowStockThreshold}</td>
-                        <td className="py-2.5 px-3 text-right text-slate-700">¥{drug.unitPrice.toFixed(2)}</td>
+                        <td className="py-2.5 px-3 text-right text-slate-400 text-xs tabular-nums whitespace-nowrap">{formatQuantity(drug.lowStockThreshold)}</td>
+                        <td className="py-2.5 px-3 text-right text-slate-700 tabular-nums whitespace-nowrap">¥{formatCurrency(drug.unitPrice)}</td>
                         <td className="py-2.5 px-3 text-center">
                           <span className={`text-xs px-2 py-0.5 rounded-full ${statusColors[status]}`}>
                             {status}
@@ -540,7 +554,7 @@ export default function InventoryPage() {
                 <div>
                   <Label>原单价</Label>
                   <div className="h-9 mt-1 flex items-center text-slate-500">
-                    ¥{priceDrug.unitPrice.toFixed(2)}
+                    ¥{formatCurrency(priceDrug.unitPrice)}
                   </div>
                 </div>
                 <div>

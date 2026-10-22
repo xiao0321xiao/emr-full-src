@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import {
   Activity,
@@ -34,9 +34,39 @@ import {
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DrugSelect } from '@client/src/components/selectors/DrugSelect';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
-import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
 import type { DrugSpecItem } from '@client/src/data/drugs';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { User } from 'lucide-react';
+
+interface DiagnosisItem {
+  key: string;
+  name: string;
+  code: string;
+}
+
+interface SurgeryRequestSource {
+  id: string;
+  patient: string;
+  gender: string;
+  age: number;
+  dept: string;
+  bedNo: string;
+  hospitalNo: string;
+  surgery: string;
+  level: string;
+  diagnosis: DiagnosisItem[];
+  anesthesiaType: string;
+  doctor: string;
+  status: string;
+}
+
+interface PreopVisitSource {
+  id: string;
+  patient: string;
+  surgery: string;
+  status: string;
+}
 
 interface PatientInfo {
   name: string;
@@ -87,6 +117,33 @@ export default function AnesthesiaPage() {
   const [showAddDrugDialog, setShowAddDrugDialog] = useState(false);
   const [showSelectPatientDialog, setShowSelectPatientDialog] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState('');
+  const [patientSearch, setPatientSearch] = useState('');
+  const [availablePatients, setAvailablePatients] = useState<Array<SurgeryRequestSource & { preopVisitId?: string }>>([]);
+
+  // 读取已批准手术申请 + 已完成术前访视的患者
+  useEffect(() => {
+    if (!showSelectPatientDialog) return;
+    try {
+      const reqRaw = window.localStorage.getItem('or_surgery_requests');
+      const visitRaw = window.localStorage.getItem('or_preop_visits');
+      const requests: SurgeryRequestSource[] = reqRaw ? JSON.parse(reqRaw) : [];
+      const visits: PreopVisitSource[] = visitRaw ? JSON.parse(visitRaw) : [];
+      const approved = requests.filter((r) => r.status === 'approved');
+      const visitedPatientNames = new Set(
+        visits.filter((v) => v.status === 'completed').map((v) => v.patient)
+      );
+      // 麻醉记录可选：已批准 + 已做术前访视的患者
+      const available = approved
+        .filter((r) => visitedPatientNames.has(r.patient))
+        .map((r) => {
+          const visit = visits.find((v) => v.patient === r.patient && v.status === 'completed');
+          return { ...r, preopVisitId: visit?.id };
+        });
+      setAvailablePatients(available);
+    } catch {
+      setAvailablePatients([]);
+    }
+  }, [showSelectPatientDialog]);
 
   const [vitalForm, setVitalForm] = useState({
     time: '12:00',
@@ -114,20 +171,31 @@ export default function AnesthesiaPage() {
       toast.error('请选择患者');
       return;
     }
+    // 从可用列表查找完整信息
+    const found = availablePatients.find((p) => p.patient === selectedPatient);
     setPatient({
-      name: selectedPatient,
-      gender: '男',
-      age: 0,
-      dept: '普通外科',
-      surgery: '',
-      surgeon: '',
+      name: found?.patient || selectedPatient,
+      gender: found?.gender || '男',
+      age: found?.age || 0,
+      dept: found?.dept || '普通外科',
+      surgery: found?.surgery || '',
+      surgeon: found?.doctor || '',
       anesthetist: '',
-      anesthesiaType: '全身麻醉（气管插管全麻）',
+      anesthesiaType: found?.anesthesiaType || '全身麻醉（气管插管全麻）',
       room: 'OR-01',
     });
     setShowSelectPatientDialog(false);
     setSelectedPatient('');
-    toast.success(`已选择患者：${selectedPatient}`);
+    toast.success(`已选择患者：${found?.patient || selectedPatient}`);
+  };
+
+  const handlePickRequestPatient = (item: SurgeryRequestSource) => {
+    setSelectedPatient(item.patient);
+  };
+
+  const handleCreateCustomPatient = (keyword: string) => {
+    setSelectedPatient(keyword);
+    setPatientSearch('');
   };
 
   const handleAddVital = () => {
@@ -471,12 +539,45 @@ export default function AnesthesiaPage() {
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1">
-              <Label className="text-xs">患者姓名</Label>
-              <PatientSelect
+              <Label className="text-xs">患者（从已批准且已完成术前访视的手术申请中选择）</Label>
+              <SearchableSelect<SurgeryRequestSource>
+                items={availablePatients}
                 value={selectedPatient}
-                onChange={(p) => setSelectedPatient(p.name)}
-                placeholder="搜索或输入患者姓名"
+                onChange={(v) => {
+                  const item = Array.isArray(v) ? v[0] : v;
+                  if (item) handlePickRequestPatient(item);
+                }}
+                searchKeys={['patient', 'hospitalNo', 'dept', 'surgery']}
+                labelKey="patient"
+                valueKey="id"
+                subLabelKey="hospitalNo"
+                placeholder="搜索患者姓名/住院号/科室/手术名称"
+                emptyText={availablePatients.length === 0 ? '暂无符合条件的患者（需已批准 + 已完成术前访视）' : '无匹配患者'}
                 allowCreate
+                onCreate={handleCreateCustomPatient}
+                createText={(kw) => `手动输入患者：${kw}`}
+                onSearch={setPatientSearch}
+                renderItem={(item) => (
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center flex-shrink-0">
+                      <User className="w-4 h-4 text-purple-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium">
+                        {item.patient}
+                        <span className="text-xs text-slate-400 ml-2">
+                          {item.gender} · {item.age}岁
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-500 truncate">
+                        {item.dept} · {item.bedNo || '-'}床 · {item.hospitalNo || '-'}
+                      </div>
+                      <div className="text-xs text-purple-600 truncate mt-0.5">
+                        拟施：{item.surgery || '未填写'} · {item.anesthesiaType || '麻醉方式待确认'}
+                      </div>
+                    </div>
+                  </div>
+                )}
               />
             </div>
           </div>

@@ -1,17 +1,18 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Search,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  Pencil,
-  X,
-  Save,
-  Loader2,
-  FileText,
-  AlertCircle,
-} from 'lucide-react';
+   Search,
+   ChevronLeft,
+   ChevronRight,
+   Eye,
+   Pencil,
+   X,
+   Save,
+   Loader2,
+   FileText,
+   AlertCircle,
+   Trash2,
+ } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Input } from '@client/src/components/ui/input';
@@ -35,10 +36,11 @@ import { Label } from '@client/src/components/ui/label';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import {
-  listClinicRecords,
-  getClinicRecord,
-  updateClinicRecord,
-} from '@client/src/api/his/clinic-records';
+   listClinicRecords,
+   getClinicRecord,
+   updateClinicRecord,
+   deleteClinicRecord,
+ } from '@client/src/api/his/clinic-records';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import type {
   ClinicRecord,
@@ -91,6 +93,9 @@ export default function ClinicRecordsPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editForm, setEditForm] = useState<UpdateClinicRecordRequest>({});
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deletingRecord, setDeletingRecord] = useState<ClinicRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -215,6 +220,31 @@ export default function ClinicRecordsPage() {
       prescriptions: detailRecord.prescriptions,
       treatmentPlan: detailRecord.treatmentPlan,
     });
+  };
+
+  const handleDeleteClick = (record: ClinicRecord) => {
+    setDeletingRecord(record);
+    setDeleteConfirmOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deletingRecord) return;
+    setDeleting(true);
+    try {
+      await deleteClinicRecord(deletingRecord.id);
+      toast.success('删除成功');
+      setDeleteConfirmOpen(false);
+      setDeletingRecord(null);
+      fetchRecords();
+    } catch (error: unknown) {
+      logger.error('删除病历失败', error);
+      const msg =
+        (error as { response?: { data?: { error?: { message?: string } } } }).response
+          ?.data?.error?.message || '删除失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleSave = async () => {
@@ -473,28 +503,37 @@ export default function ClinicRecordsPage() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleView(record)}
-                            className="h-7 px-2 text-blue-600 hover:text-blue-700"
-                          >
-                            <Eye className="w-4 h-4 mr-1" />
-                            查看
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              handleView(record);
-                              setEditing(true);
-                            }}
-                            className="h-7 px-2 text-amber-600 hover:text-amber-700"
-                          >
-                            <Pencil className="w-4 h-4 mr-1" />
-                            编辑
-                          </Button>
-                        </div>
+                           <Button
+                             variant="ghost"
+                             size="sm"
+                             onClick={() => handleView(record)}
+                             className="h-7 px-2 text-blue-600 hover:text-blue-700"
+                           >
+                             <Eye className="w-4 h-4 mr-1" />
+                             查看
+                           </Button>
+                           <Button
+                             variant="ghost"
+                             size="sm"
+                             onClick={() => {
+                               handleView(record);
+                               setEditing(true);
+                             }}
+                             className="h-7 px-2 text-amber-600 hover:text-amber-700"
+                           >
+                             <Pencil className="w-4 h-4 mr-1" />
+                             编辑
+                           </Button>
+                           <Button
+                             variant="ghost"
+                             size="sm"
+                             onClick={() => handleDeleteClick(record)}
+                             className="h-7 px-2 text-red-500 hover:text-red-600 hover:bg-red-50"
+                           >
+                             <Trash2 className="w-4 h-4 mr-1" />
+                             删除
+                           </Button>
+                         </div>
                       </td>
                     </tr>
                   ))
@@ -744,6 +783,59 @@ export default function ClinicRecordsPage() {
                 关闭
               </Button>
             )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 删除确认弹窗 */}
+      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertCircle className="w-5 h-5 text-red-500" />
+              确认删除
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-2">
+            <p className="text-sm text-slate-600">
+              确定要删除患者{' '}
+              <span className="font-medium text-slate-900">
+                {deletingRecord?.patientName}
+              </span>{' '}
+              的病历吗？
+            </p>
+            <p className="text-xs text-slate-400 mt-2">
+              病历编号：{deletingRecord?.recordNo}
+            </p>
+            <p className="text-xs text-red-500 mt-3">
+              此操作不可撤销，删除后数据无法恢复。
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteConfirmOpen(false)}
+              disabled={deleting}
+            >
+              取消
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteConfirm}
+              disabled={deleting}
+            >
+              {deleting ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                  删除中...
+                </>
+              ) : (
+                <>
+                  <Trash2 className="w-4 h-4 mr-1" />
+                  确认删除
+                </>
+              )}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

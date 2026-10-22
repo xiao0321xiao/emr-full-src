@@ -31,6 +31,14 @@ import {
 import { Wallet, ArrowUpCircle, ArrowDownCircle, Search } from 'lucide-react';
 import { toast } from 'sonner';
 
+function formatCurrency(value: number): string {
+  if (isNaN(value) || !isFinite(value)) return '0.00';
+  return value.toLocaleString('zh-CN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
 const PAYMENT_METHODS = [
   { value: 'cash', label: '现金' },
   { value: 'insurance', label: '医保' },
@@ -220,13 +228,13 @@ export default function DepositPage() {
                   <div>
                     <span className="text-slate-500">累计缴纳：</span>
                     <span className="text-lg font-bold text-[#38a169]">
-                      ¥{totalDeposit.toFixed(2)}
+                      ¥{formatCurrency(totalDeposit)}
                     </span>
                   </div>
                   <div>
                     <span className="text-slate-500">累计退还：</span>
                     <span className="text-lg font-bold text-[#e53e3e]">
-                      ¥{totalRefund.toFixed(2)}
+                      ¥{formatCurrency(totalRefund)}
                     </span>
                   </div>
                   <div>
@@ -234,7 +242,7 @@ export default function DepositPage() {
                     <span
                       className={`text-lg font-bold ${balance >= 0 ? 'text-[#3182ce]' : 'text-[#e53e3e]'}`}
                     >
-                      ¥{balance.toFixed(2)}
+                      ¥{formatCurrency(balance)}
                     </span>
                   </div>
                 </div>
@@ -287,7 +295,7 @@ export default function DepositPage() {
                             d.transactionType === 'deposit' ? 'text-[#38a169]' : 'text-[#e53e3e]'
                           }`}
                         >
-                          {d.transactionType === 'deposit' ? '+' : '-'}¥{d.amount.toFixed(2)}
+                          {d.transactionType === 'deposit' ? '+' : '-'}¥{formatCurrency(d.amount)}
                         </TableCell>
                         <TableCell>{getPaymentLabel(d.paymentMethod)}</TableCell>
                         <TableCell>{d.cashierName || '-'}</TableCell>

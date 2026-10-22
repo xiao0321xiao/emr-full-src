@@ -1,30 +1,31 @@
 import { useState, useMemo, useEffect } from 'react';
-import {
-  Stethoscope,
-  Users,
-  Clock,
-  CheckCircle2,
-  UserRound,
-  CalendarDays,
-  FileText,
-  AlertCircle,
-  ChevronDown,
-  ChevronUp,
-  Plus,
-  Trash2,
-  Pill,
-  History,
-  Search,
-  Save,
-  Scissors,
-  Brain,
-  Activity,
-  Quote,
-  ClipboardList,
-  QrCode,
-  ListChecks,
-  Printer,
-} from 'lucide-react';
+  import {
+    Stethoscope,
+    Users,
+    Clock,
+    CheckCircle2,
+    UserRound,
+    CalendarDays,
+    FileText,
+    AlertCircle,
+    ChevronDown,
+    ChevronUp,
+    Plus,
+    Trash2,
+    Pill,
+    History,
+    Search,
+    Save,
+    Scissors,
+    Brain,
+    Activity,
+    Quote,
+    ClipboardList,
+    QrCode,
+    ListChecks,
+    Printer,
+    Download,
+  } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -100,10 +101,12 @@ import {
   type AnesthesiaOption,
 } from '@client/src/data/anesthesia-options';
 import * as api from '@client/src/api';
+import { createClinicRecord } from '@client/src/api/his/clinic-records';
 import * as hisApi from '@client/src/api/his';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
-import hospitalLogo from '@client/src/assets/hospital-logo-yellow-frog.webp';
+import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
 import { Image } from '@client/src/components/ui/image';
+import { toPng } from 'html-to-image';
 
 interface Patient {
   id: string;
@@ -635,6 +638,7 @@ export default function ClinicWorkstationPage() {
 
   // 医师签名状态：默认不显示，点击签名按钮后显示
   const [consultSigned, setConsultSigned] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [admissionSigned, setAdmissionSigned] = useState(false);
   const [transferSigned, setTransferSigned] = useState(false);
 
@@ -1216,6 +1220,120 @@ export default function ClinicWorkstationPage() {
     setConsultOpen(true);
   };
 
+  // ========== 导出图片 ==========
+  const handleExportImage = async () => {
+    const node = document.getElementById('print-content');
+    if (!node) {
+      toast.error('未找到病历内容，无法导出');
+      return;
+    }
+    setExporting(true);
+
+    // 保存原始 DOM 位置和样式
+    const parentNode = node.parentNode;
+    const nextSibling = node.nextSibling;
+
+    // 创建遮罩层
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(255,255,255,0.95);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    const loadingText = document.createElement('div');
+    loadingText.textContent = '正在生成图片...';
+    loadingText.style.cssText = 'font-size:16px;color:#2b6cb0;';
+    overlay.appendChild(loadingText);
+    document.body.appendChild(overlay);
+
+    try {
+      // 移到 body 顶层，避免父级 overflow/transform 裁剪
+      node.style.setProperty('position', 'absolute', 'important');
+      node.style.setProperty('left', '-9999px', 'important');
+      node.style.setProperty('top', '0', 'important');
+      node.style.setProperty('visibility', 'visible', 'important');
+      node.style.setProperty('width', '794px', 'important');
+      node.style.setProperty('padding', '24px', 'important');
+      node.style.setProperty('background-color', '#ffffff', 'important');
+      node.style.setProperty('box-sizing', 'border-box', 'important');
+      node.style.setProperty('color', '#1a202c', 'important');
+      document.body.appendChild(node);
+
+      // 等待字体加载
+      if (typeof document !== 'undefined' && document.fonts) {
+        try {
+          await document.fonts.ready;
+        } catch (fontErr: unknown) {
+          logger.warn('等待字体加载失败', fontErr);
+        }
+      }
+
+      // 等待布局稳定
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => setTimeout(resolve, 150));
+
+      const width = node.offsetWidth;
+      const height = node.offsetHeight;
+      if (width < 100 || height < 100) {
+        throw new Error(`容器尺寸异常: ${width}x${height}`);
+      }
+
+      // 按 A4 宽度对齐分辨率
+      const pixelRatio = width > 0 ? 2480 / width : 3.125;
+      const options = {
+        backgroundColor: '#ffffff',
+        cacheBust: true,
+        pixelRatio,
+      };
+
+      let dataUrl = '';
+      try {
+        dataUrl = await toPng(node, options);
+      } catch (firstErr: unknown) {
+        logger.warn('导出图片首次失败，用 pixelRatio=2 降级重试', firstErr);
+        try {
+          dataUrl = await toPng(node, { ...options, pixelRatio: 2 });
+        } catch (secondErr: unknown) {
+          logger.error('导出图片降级重试也失败', secondErr);
+          throw secondErr;
+        }
+      }
+
+      if (!dataUrl || dataUrl.length < 1000) {
+        throw new Error('导出图片数据为空或过小');
+      }
+
+      const link = document.createElement('a');
+      link.download = `门诊病历_${selectedPatient?.name || ''}_${new Date().toISOString().slice(0, 10)}.png`;
+      link.href = dataUrl;
+      link.click();
+      toast.success('图片导出成功');
+    } catch (e: unknown) {
+      logger.error('导出图片失败', e);
+      toast.error('导出图片失败，请稍后重试或使用打印功能保存');
+    } finally {
+      // 移除遮罩
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
+      // 恢复原始 style
+      node.style.removeProperty('position');
+      node.style.removeProperty('left');
+      node.style.removeProperty('top');
+      node.style.removeProperty('visibility');
+      node.style.removeProperty('width');
+      node.style.removeProperty('padding');
+      node.style.removeProperty('background-color');
+      node.style.removeProperty('box-sizing');
+      node.style.removeProperty('color');
+      // 移回原始 DOM 位置
+      if (parentNode) {
+        if (nextSibling) {
+          parentNode.insertBefore(node, nextSibling);
+        } else {
+          parentNode.appendChild(node);
+        }
+      }
+      setExporting(false);
+    }
+  };
+
   // ========== 暂存 ==========
   const handleConsultSaveDraft = () => {
     if (!selectedPatient) return;
@@ -1223,10 +1341,127 @@ export default function ClinicWorkstationPage() {
     toast('病历已暂存');
   };
 
+  // ========== 保存病历到后端数据库 ==========
+  const saveToBackend = async (): Promise<{ id: string; recordNo: string } | null> => {
+    if (!selectedPatient) return null;
+    try {
+      const diagnoses: { diseaseKey: string; displayName: string; icd10?: string; icd11?: string }[] = [];
+      if (consultDiagnosis.trim()) {
+        consultDiagnosis.split('\n').forEach((line, idx) => {
+          const cleanLine = line.replace(/^\d+\.\s*/, '').trim();
+          if (!cleanLine) return;
+          const icd10Match = cleanLine.match(/ICD-10\s+([A-Z0-9.]+)/);
+          const icd11Match = cleanLine.match(/ICD-11\s+([A-Z0-9.]+)/);
+          const name = cleanLine.replace(/（.*?）/g, '').trim() || cleanLine;
+          diagnoses.push({
+            diseaseKey: `diag_${idx}`,
+            displayName: name,
+            icd10: icd10Match?.[1],
+            icd11: icd11Match?.[1],
+          });
+        });
+      }
+
+      const auxExamText = auxChecks
+        .filter((c) => c.checked)
+        .map((c) => `${c.name}${c.result ? `：${c.result}${c.unit || ''}` : ''}`)
+        .join('；');
+
+      const treatmentPlan: { key: string; name: string; details?: string }[] = [];
+      if (treatDrug.trim()) {
+        treatmentPlan.push({ key: 'drug', name: '药物治疗', details: treatDrug });
+      }
+      if (surgeryOrders.length > 0 || treatSurgery.trim()) {
+        const details = surgeryOrders.length > 0
+          ? surgeryOrders.map((s) => s.surgeryName).join('、')
+          : treatSurgery;
+        treatmentPlan.push({ key: 'surgery', name: '手术治疗', details });
+      }
+      if (psychotherapyList.length > 0 || treatPsychology.trim()) {
+        const details = psychotherapyList.length > 0
+          ? psychotherapyList.map((p) => `${p.method}（${p.frequency || ''}，${p.course || ''}）`).join('；')
+          : treatPsychology;
+        treatmentPlan.push({ key: 'psychology', name: '心理治疗', details });
+      }
+      if (rehabList.length > 0 || treatRehab.trim()) {
+        const details = rehabList.length > 0
+          ? rehabList.map((r) => `${r.project}（${r.frequency || ''}，${r.course || ''}）`).join('；')
+          : treatRehab;
+        treatmentPlan.push({ key: 'rehab', name: '康复治疗', details });
+      }
+      if (otherTreatmentList.length > 0 || treatOther.trim()) {
+        const details = otherTreatmentList.length > 0
+          ? otherTreatmentList.map((t) => `${t.project}（${t.frequency || ''}，${t.course || ''}）`).join('；')
+          : treatOther;
+        treatmentPlan.push({ key: 'other', name: '其他治疗', details });
+      }
+
+      const mappedPrescriptions = prescriptions.map((p) => ({
+        drugKey: p.drugId,
+        drugName: p.genericName,
+        form: p.dosageForm,
+        specLabel: p.spec,
+        manufacturer: p.manufacturer,
+        dosage: p.dosage + (p.dosageUnit || ''),
+        frequency: p.frequency,
+        route: p.usage,
+        durationDays: p.days,
+        quantity: p.quantity,
+      }));
+
+      const pastHistoryText = [
+        pastDisease && `既往史：${pastDisease}`,
+        pastSurgery && `手术史：${pastSurgery}`,
+        pastTransfusion && `输血史：${pastTransfusion}`,
+        pastAllergy && `过敏史：${pastAllergy}`,
+      ].filter(Boolean).join('；');
+
+      const result = await createClinicRecord({
+        recordNo: selectedPatient.visitNo || `MZ${Date.now()}`,
+        patientName: selectedPatient.name,
+        gender: selectedPatient.gender,
+        age: String(selectedPatient.age),
+        phone: '',
+        department: selectedPatient.department,
+        departments: [selectedPatient.department],
+        visitDate: new Date().toISOString().split('T')[0],
+        chiefComplaint,
+        presentIllness,
+        pastHistory: pastHistoryText,
+        personalHistory,
+        familyHistory,
+        physicalExam: {
+          consciousness: [],
+          orientation: [],
+          perception: [],
+          thinking: [],
+          emotion: [],
+          cognition: [],
+          behavior: [],
+          general: peGeneral,
+          notes: [peHead, peNeck, peChest, peAbdomen, peExtremities, peNervous]
+            .filter(Boolean).join('\n'),
+        },
+        auxiliaryExam: auxExamText,
+        diagnoses,
+        treatmentPlan,
+        nonDrugTreatment: treatmentOpinion,
+        healthEducation: '',
+        prescriptions: mappedPrescriptions,
+        doctorName: currentDoctorName,
+      });
+      return result;
+    } catch (error: unknown) {
+      logger.error('保存病历到后端失败', error);
+      return null;
+    }
+  };
+
   // ========== 完成接诊 ==========
-  const handleConsultComplete = () => {
+  const handleConsultComplete = async () => {
     if (!selectedPatient) return;
     saveRecordToStorage(true);
+    await saveToBackend();
     setPatients((prev) =>
       prev.map((p) =>
         p.id === selectedPatient.id ? { ...p, status: '已完成' as const } : p
@@ -2274,27 +2509,41 @@ export default function ClinicWorkstationPage() {
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader className="flex flex-row items-center justify-between">
              <DialogTitle className="text-lg text-center w-full" style={{ marginLeft: '80px' }}>门诊病历书写</DialogTitle>
-             <Button
-               variant="outline"
-               size="sm"
-               onClick={() => window.print()}
-               className="print:hidden"
-               aria-label="打印门诊病历"
-             >
-               <Printer size={14} className="mr-1.5" />
-               打印
-             </Button>
+             <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => window.print()}
+                className="print:hidden"
+                aria-label="打印门诊病历"
+              >
+                <Printer size={14} className="mr-1.5" />
+                打印
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportImage}
+                disabled={exporting}
+                className="print:hidden"
+                aria-label="导出门诊病历为图片"
+              >
+                <Download size={14} className="mr-1.5" />
+                {exporting ? '导出中...' : '导出图片'}
+              </Button>
+            </div>
            </DialogHeader>
 
            <div id="print-content" className="space-y-3 print:space-y-2 py-2">
              {/* ===== 打印抬头：医院logo + 名称 + 门诊病历标题 ===== */}
              <div className="print-header flex items-center justify-between pb-3 border-b-2 border-slate-700 mb-1">
                <div className="flex items-center gap-3">
-                 <Image
-                   src={hospitalLogo}
-                   alt="医院logo"
-                   className="w-12 h-12 object-contain print:w-14 print:h-14"
-                 />
+                  <Image
+                    src={hospitalLogo}
+                    alt="医院logo"
+                    className="object-contain print:h-12 h-11"
+                    style={{ height: '44px', width: 'auto' }}
+                  />
                  <div>
                    <div className="text-lg font-bold text-slate-800 tracking-wide print:text-xl">
                      奶龙国第一人民医院

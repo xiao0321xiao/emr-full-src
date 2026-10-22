@@ -30,6 +30,8 @@ import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { PatientSelector } from '@client/src/components/PatientSelector';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { Image } from '@client/src/components/ui/image';
+import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
 import {
   type SurgeryItem,
   searchSurgeries,
@@ -154,7 +156,7 @@ export default function ConsentSurgeryPage() {
 
   const handlePrint = () => {
     toast.info('正在准备打印...');
-    window.print();
+    setTimeout(() => window.print(), 100);
   };
 
   const handleDoctorSelect = (doctor: { name: string }) => {
@@ -164,8 +166,107 @@ export default function ConsentSurgeryPage() {
   };
 
   return (
-    <div className="space-y-4 pb-8">
-      <div className="flex items-center justify-between">
+    <div className="space-y-4 pb-8 consent-surgery-page">
+      <style>{`
+        @media print {
+          body {
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+          }
+          .consent-surgery-page > *:not([data-print-content]) {
+            display: none !important;
+          }
+          [data-print-content] {
+            display: block !important;
+            max-width: none !important;
+            margin: 0 !important;
+          }
+          [data-print-content] .card,
+          [data-print-content] .overflow-hidden {
+            overflow: visible !important;
+            box-shadow: none !important;
+            border: none !important;
+          }
+          [data-print-content] .rounded-lg,
+          [data-print-content] .rounded-md {
+            border-radius: 0 !important;
+          }
+          [data-print-content] section,
+          [data-print-content] .mb-5,
+          [data-print-content] .mb-6 {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          [data-print-content] input,
+          [data-print-content] textarea {
+            border: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            color: #1a202c !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          [data-print-content] .border-b {
+            border-bottom: 1px solid #94a3b8 !important;
+          }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          @page {
+            size: A4 portrait;
+            margin: 10mm;
+          }
+          .print-header {
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #334155;
+          }
+          .print-header-left {
+            display: flex !important;
+            align-items: center;
+            gap: 12px;
+          }
+          .print-header-logo {
+            height: 44px !important;
+            width: auto !important;
+          }
+          .print-header-hospital {
+            font-size: 18px !important;
+            font-weight: bold !important;
+            color: #1a365d !important;
+            line-height: 1.2 !important;
+          }
+          .print-header-en {
+            font-size: 10px !important;
+            color: #64748b !important;
+            letter-spacing: 0.05em !important;
+            font-family: Georgia, serif !important;
+            margin-top: 2px !important;
+          }
+          .print-header-right {
+            text-align: right !important;
+          }
+          .print-header-qr {
+            width: 44px !important;
+            height: 44px !important;
+            margin-left: auto !important;
+            border: 1px solid #cbd5e1 !important;
+          }
+          .print-header-qr-text {
+            font-size: 8px !important;
+            color: #94a3b8 !important;
+            margin-top: 2px !important;
+          }
+        }
+      `}</style>
+
+      <div className="flex items-center justify-between print:hidden">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center">
             <FileCheck className="w-5 h-5 text-white" />
@@ -194,7 +295,7 @@ export default function ConsentSurgeryPage() {
       </div>
 
       {/* 患者选择栏 */}
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden">
         <PatientSelector
           selectedPatientId={selectedPatientId}
           onSelect={handlePatientChange}
@@ -202,7 +303,38 @@ export default function ConsentSurgeryPage() {
       </div>
 
       {/* 同意书主体 */}
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-4xl mx-auto" data-print-content>
+        {/* 打印抬头 */}
+        <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
+          <div className="flex items-center gap-3">
+            <Image
+              src={hospitalLogo}
+              alt="医院logo"
+              className="print-header-logo"
+              style={{ height: '44px', width: 'auto' }}
+            />
+            <div>
+              <div className="text-lg font-bold text-slate-800 tracking-wide">
+                奶龙国第一人民医院
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5 print-header-en">
+                Nailong First People&apos;s Hospital
+              </div>
+            </div>
+          </div>
+          <div className="print-header-right text-right">
+            <div
+              className="print-header-qr inline-flex items-center justify-center border border-slate-300"
+              style={{ width: '44px', height: '44px', fontSize: '9px', color: '#94a3b8' }}
+            >
+              二维码
+            </div>
+            <div className="print-header-qr-text text-[8px] text-slate-400 mt-1">
+              扫码查看病历
+            </div>
+          </div>
+        </div>
+
         <Card className="overflow-hidden">
           <CardContent className="p-0">
             <div className="bg-white p-8">
