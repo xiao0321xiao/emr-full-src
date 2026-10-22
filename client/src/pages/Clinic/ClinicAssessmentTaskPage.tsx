@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Home, ChevronRight, CheckCircle2, Loader2 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -12,6 +12,35 @@ import { QuizView } from '../Assessment/QuizView';
 
 type Phase = 'intro' | 'info' | 'quiz' | 'scale-complete' | 'all-done' | 'submitting' | 'error';
 
+/**
+ * 规范化量表 key：小写 + 去除非字母数字字符
+ * 与 ClinicRecordPage 生成二维码时的转换规则保持一致
+ */
+function normalizeScaleKey(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * 从 scales 对象中根据 key 查找量表
+ * 支持多种 key 格式：直接匹配、规范化后匹配
+ */
+function findScaleByKey(rawKey: string): ScaleConfig | null {
+  if (!rawKey) return null;
+  // 1. 直接匹配
+  if (scales[rawKey]) return scales[rawKey];
+  // 2. 小写后匹配
+  const lowerKey = rawKey.toLowerCase();
+  if (scales[lowerKey]) return scales[lowerKey];
+  // 3. 规范化（去符号）后匹配
+  const normalized = normalizeScaleKey(rawKey);
+  if (scales[normalized]) return scales[normalized];
+  // 4. 遍历 scales 用规范化 key 反向匹配
+  for (const s of Object.values(scales)) {
+    if (normalizeScaleKey(s.key) === normalized) return s;
+  }
+  return null;
+}
+
 const ClinicAssessmentTaskPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -19,19 +48,34 @@ const ClinicAssessmentTaskPage: React.FC = () => {
   const scaleKeysParam = searchParams.get('scales') || '';
   const scaleKeyList = scaleKeysParam
     .split(',')
-    .map((s) => s.trim().toLowerCase())
+    .map((s) => s.trim())
     .filter(Boolean);
 
-  const validScales: ScaleConfig[] = [];
-  for (const key of scaleKeyList) {
-    const s = scales[key];
-    if (s) validScales.push(s);
-  }
+  const validScales: ScaleConfig[] = useMemo(() => {
+    const result: ScaleConfig[] = [];
+    const seenKeys = new Set<string>();
+    for (const key of scaleKeyList) {
+      const s = findScaleByKey(key);
+      if (s) {
+        if (!seenKeys.has(s.key)) {
+          result.push(s);
+          seenKeys.add(s.key);
+        }
+      } else {
+        logger.warn(`[ClinicAssessmentTask] 未找到量表："${key}"`);
+      }
+    }
+    return result;
+  }, [scaleKeyList]);
 
   const [phase, setPhase] = useState<Phase>('intro');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // 当前量表的答案与时间戳（关键：必须由父组件维护并传入 QuizView）
+  const [answers, setAnswers] = useState<number[]>([]);
+  const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
 
   const [userInfo, setUserInfo] = useState<UserInfo>({
     userName: '',
@@ -58,6 +102,9 @@ const ClinicAssessmentTaskPage: React.FC = () => {
   const handleInfoSubmit = useCallback((info: UserInfo) => {
     setUserInfo(info);
     userInfoRef.current = info;
+    // 初始化第一个量表的答案状态
+    setAnswers([]);
+    setAnswerTimestamps([]);
     setPhase('quiz');
   }, []);
 
@@ -126,6 +173,9 @@ const ClinicAssessmentTaskPage: React.FC = () => {
 
   const handleNextScale = useCallback(() => {
     setCurrentIndex((i) => i + 1);
+    // 切换量表时重置答案状态
+    setAnswers([]);
+    setAnswerTimestamps([]);
     setPhase('quiz');
   }, []);
 
@@ -198,9 +248,9 @@ const ClinicAssessmentTaskPage: React.FC = () => {
             <QuizView
               scale={currentScale}
               autoNext={userInfo.autoNext}
-              answers={[]}
-              onAnswersChange={() => {}}
-              onTimestampsChange={() => {}}
+              answers={answers}
+              onAnswersChange={setAnswers}
+              onTimestampsChange={setAnswerTimestamps}
               onComplete={handleComplete}
               onBackHome={() => navigate('/')}
             />

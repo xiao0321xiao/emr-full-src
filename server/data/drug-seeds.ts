@@ -425,6 +425,33 @@ const RAW_DRUGS: Array<Omit<DrugSeedItem, 'quantity' | 'lowStockThreshold' | 'ba
   { drugKey: 'drug_tcm_008', drugName: '归脾丸', specLabel: '60g/瓶', manufacturer: '北京同仁堂', unit: '瓶', unitPrice: 21.0 },
   { drugKey: 'drug_tcm_009', drugName: '血府逐瘀丸', specLabel: '9g*10丸', manufacturer: '北京同仁堂', unit: '盒', unitPrice: 28.0 },
   { drugKey: 'drug_tcm_010', drugName: '朱砂安神丸', specLabel: '9g*10丸', manufacturer: '北京同仁堂', unit: '盒', unitPrice: 25.0 },
+  // ===== 抗抑郁药补充：丙米嗪 =====
+  { drugKey: 'drug_psy_130', drugName: '丙米嗪片', specLabel: '片剂25mg', manufacturer: '上海信谊、山东信谊、江苏恩华', unit: '盒', unitPrice: 18.0 },
+  // ===== 褪黑素及助眠类 =====
+  { drugKey: 'drug_sleep_001', drugName: '褪黑素片', specLabel: '3mg*60片', manufacturer: '汤臣倍健', unit: '瓶', unitPrice: 68.0 },
+  // ===== 男科用药 =====
+  // ED治疗
+  { drugKey: 'drug_male_001', drugName: '枸橼酸西地那非片', specLabel: '50mg*2片', manufacturer: '辉瑞制药（万艾可）', unit: '盒', unitPrice: 128.0 },
+  { drugKey: 'drug_male_002', drugName: '他达拉非片', specLabel: '20mg*1片', manufacturer: '礼来制药（希爱力）', unit: '盒', unitPrice: 118.0 },
+  { drugKey: 'drug_male_003', drugName: '盐酸伐地那非片', specLabel: '10mg*1片', manufacturer: '拜耳医药（艾力达）', unit: '盒', unitPrice: 98.0 },
+  { drugKey: 'drug_male_004', drugName: '阿伐那非片', specLabel: '100mg*1片', manufacturer: '上海汇伦生物', unit: '盒', unitPrice: 88.0 },
+  // 前列腺增生
+  { drugKey: 'drug_male_005', drugName: '甲磺酸多沙唑嗪缓释片', specLabel: '4mg*7片', manufacturer: '辉瑞制药（可多华）', unit: '盒', unitPrice: 58.0 },
+  { drugKey: 'drug_male_006', drugName: '度他雄胺软胶囊', specLabel: '0.5mg*10粒', manufacturer: '葛兰素史克（安福达）', unit: '盒', unitPrice: 85.0 },
+  { drugKey: 'drug_male_007', drugName: '锯棕榈提取物胶囊', specLabel: '160mg*60粒', manufacturer: 'Swanson/普丽普莱', unit: '瓶', unitPrice: 128.0 },
+  { drugKey: 'drug_male_008', drugName: '普乐安片', specLabel: '0.5g*60片', manufacturer: '云南白药集团', unit: '瓶', unitPrice: 25.0 },
+  { drugKey: 'drug_male_009', drugName: '前列舒通胶囊', specLabel: '0.4g*36粒', manufacturer: '保定天浩制药', unit: '盒', unitPrice: 38.0 },
+  // 雄激素
+  { drugKey: 'drug_male_010', drugName: '十一酸睾酮软胶囊', specLabel: '40mg*16粒', manufacturer: '南京欧加农制药（安特尔）', unit: '盒', unitPrice: 145.0 },
+  { drugKey: 'drug_male_011', drugName: '睾酮贴剂', specLabel: '16.3mg/贴*30贴', manufacturer: '江苏亚邦强生', unit: '盒', unitPrice: 398.0 },
+  { drugKey: 'drug_male_012', drugName: '丙酸睾酮注射液', specLabel: '25mg/1ml*10支', manufacturer: '上海通用药业', unit: '盒', unitPrice: 45.0 },
+  // 早泄
+  { drugKey: 'drug_male_013', drugName: '盐酸达泊西汀片', specLabel: '30mg*3片', manufacturer: '美纳里尼（必利劲）', unit: '盒', unitPrice: 248.0 },
+  { drugKey: 'drug_male_014', drugName: '复方利多卡因凝胶', specLabel: '10g/支', manufacturer: '同方药业集团', unit: '支', unitPrice: 35.0 },
+  // 其他男科
+  { drugKey: 'drug_male_015', drugName: '迈之灵片', specLabel: '150mg*20片', manufacturer: '德国礼达大药厂', unit: '盒', unitPrice: 65.0 },
+  { drugKey: 'drug_male_016', drugName: '枸橼酸氯米芬胶囊', specLabel: '50mg*20粒', manufacturer: '广州康和药业', unit: '盒', unitPrice: 28.0 },
+  { drugKey: 'drug_male_017', drugName: '枸橼酸他莫昔芬片', specLabel: '10mg*60片', manufacturer: '扬子江药业', unit: '瓶', unitPrice: 35.0 },
 ];
 
 // 生成完整种子数据：添加 quantity / lowStockThreshold / batchNo / expiryDate

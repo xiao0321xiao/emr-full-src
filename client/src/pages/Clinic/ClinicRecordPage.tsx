@@ -12,7 +12,7 @@ import { toPng } from 'html-to-image';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, PSYCHOLOGICAL_ASSESSMENT_SCALES } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, PSYCHOLOGICAL_ASSESSMENT_SCALES, getScaleUrlKey } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
@@ -452,11 +452,11 @@ const ClinicRecordPage = () => {
                       <div className="flex items-center gap-4 mt-2 ml-10">
                         {(() => {
                           const details = record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details || '';
-                          const scaleKeys: string[] = [];
+                           const scaleKeys: string[] = [];
                           PSYCHOLOGICAL_ASSESSMENT_SCALES.forEach((s) => {
                             if (details.includes(s.name) || details.includes(s.key) || details.includes(s.englishAbbr)) {
-                              const scaleKey = s.key.toLowerCase().replace(/[^a-z0-9]/g, '');
-                              if (!scaleKeys.includes(scaleKey)) scaleKeys.push(scaleKey);
+                              const scaleKey = getScaleUrlKey(s.key);
+                              if (scaleKey && !scaleKeys.includes(scaleKey)) scaleKeys.push(scaleKey);
                             }
                           });
                           if (scaleKeys.length === 0) return null;
@@ -613,8 +613,8 @@ const ClinicRecordPage = () => {
       const scaleKeys: string[] = [];
       PSYCHOLOGICAL_ASSESSMENT_SCALES.forEach((s) => {
         if (details.includes(s.name) || details.includes(s.key) || details.includes(s.englishAbbr)) {
-          const scaleKey = s.key.toLowerCase().replace(/[^a-z0-9]/g, '');
-          if (!scaleKeys.includes(scaleKey)) scaleKeys.push(scaleKey);
+          const scaleKey = getScaleUrlKey(s.key);
+          if (scaleKey && !scaleKeys.includes(scaleKey)) scaleKeys.push(scaleKey);
         }
       });
 

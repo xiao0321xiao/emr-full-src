@@ -46,6 +46,7 @@ import {
   formatTreatmentPlanDisplay,
   TREATMENT_PLAN_OPTIONS,
   PSYCHOLOGICAL_ASSESSMENT_SCALES,
+  PSYCHOLOGICAL_ASSESSMENT_CATEGORIES,
   getAssessmentScaleDisplayName,
   getPresetTimeSlots,
   TIME_SLOT_LABELS,
@@ -75,7 +76,9 @@ import {
   SURGERY_DEPARTMENTS,
   ANESTHESIA_TYPES,
   type SurgeryItem,
+  needsAnesthesia,
 } from '@client/src/data/surgery-library';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { USAGE_OPTIONS } from '@client/src/data/drug-database';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import {
@@ -217,6 +220,7 @@ const ClinicConsultPage = () => {
   // 心理测评二级弹窗
   const [assessmentDialogOpen, setAssessmentDialogOpen] = useState(false);
   const [assessmentDraft, setAssessmentDraft] = useState<string[]>([]);
+  const [assessmentSearch, setAssessmentSearch] = useState('');
 
   // 手术选择弹窗
   const [surgeryDialogOpen, setSurgeryDialogOpen] = useState(false);
@@ -1347,6 +1351,7 @@ const ClinicConsultPage = () => {
     } else {
       setAssessmentDraft([]);
     }
+    setAssessmentSearch('');
     setAssessmentDialogOpen(true);
   };
 
@@ -3073,53 +3078,58 @@ const ClinicConsultPage = () => {
                                 <X className="w-3 h-3" />
                               </button>
                             </div>
-                           <div className="mt-1 grid grid-cols-3 gap-1.5">
-                             <div>
-                               <label className="text-[10px] text-[#718096] block mb-0.5">
-                                 手术日期
-                               </label>
-                               <input
-                                 type="date"
-                                 value={item.surgeryDate ?? ''}
-                                 onChange={(e) =>
-                                   updateSurgeryItemField(item.key, 'surgeryDate', e.target.value)
-                                 }
-                                 className="w-full px-1 py-0.5 text-[10px] border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white text-[#1a202c]"
-                               />
-                             </div>
-                             <div>
-                               <label className="text-[10px] text-[#718096] block mb-0.5">
-                                 麻醉
-                               </label>
-                               <ComboboxSelect
-                                 value={item.anesthesia ?? ANESTHESIA_TYPES[0]}
-                                 onChange={(val) =>
-                                   updateSurgeryItemField(item.key, 'anesthesia', val)
-                                 }
-                                 options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
-                                 placeholder="请选择"
-                                 searchPlaceholder="搜索麻醉方式..."
-                                 allowCustom={true}
-                                 size="sm"
-                                 className="w-full"
-                               />
-                             </div>
-                             <div>
-                               <label className="text-[10px] text-[#718096] block mb-0.5">
-                                 术者
-                               </label>
-                               <input
-                                 type="text"
-                                 value={item.surgeon ?? ''}
-                                 onChange={(e) =>
-                                   updateSurgeryItemField(item.key, 'surgeon', e.target.value)
-                                 }
-                                 placeholder="术者"
-                                 className="w-full px-1 py-0.5 text-[10px] border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white text-[#1a202c]"
-                               />
-                             </div>
-                           </div>
-                         </div>
+                              <div className="mt-1 grid grid-cols-3 gap-1.5">
+                              <div>
+                                <label className="text-[10px] text-[#718096] block mb-0.5">
+                                  手术日期
+                                </label>
+                                <input
+                                  type="date"
+                                  value={item.surgeryDate ?? ''}
+                                  onChange={(e) =>
+                                    updateSurgeryItemField(item.key, 'surgeryDate', e.target.value)
+                                  }
+                                  className="w-full px-1 py-1 text-[11px] h-7 border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white text-[#1a202c]"
+                                />
+                              </div>
+                              {needsAnesthesia(item.name) && (
+                                <div>
+                                  <label className="text-[10px] text-[#718096] block mb-0.5">
+                                    麻醉
+                                  </label>
+                                  <ComboboxSelect
+                                    value={item.anesthesia ?? ''}
+                                    onChange={(val) =>
+                                      updateSurgeryItemField(item.key, 'anesthesia', val)
+                                    }
+                                    options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
+                                    placeholder="请选择"
+                                    searchPlaceholder="搜索麻醉方式..."
+                                    allowCustom={true}
+                                    size="sm"
+                                    className="w-full h-7"
+                                  />
+                                </div>
+                              )}
+                              <div>
+                                <label className="text-[10px] text-[#718096] block mb-0.5">
+                                  术者
+                                </label>
+                                <ComboboxSelect
+                                  value={item.surgeon ?? ''}
+                                  onChange={(val) =>
+                                    updateSurgeryItemField(item.key, 'surgeon', val)
+                                  }
+                                  options={DEFAULT_DOCTORS.map((d) => ({ value: d.name, label: `${d.name}（${d.title}·${d.department}）` }))}
+                                  placeholder="选择术者"
+                                  searchPlaceholder="搜索医生..."
+                                  allowCustom={true}
+                                  size="sm"
+                                  className="w-full h-7"
+                                />
+                              </div>
+                            </div>
+                          </div>
                        ) : (
                         <span
                           key={item.key}
@@ -4106,23 +4116,86 @@ const ClinicConsultPage = () => {
               选择心理测评量表
             </DialogTitle>
           </DialogHeader>
-          <div className="flex-1 overflow-y-auto px-5 py-3">
-            <div className="flex flex-wrap gap-1.5">
-              {PSYCHOLOGICAL_ASSESSMENT_SCALES.map((scale) => {
-                const active = assessmentDraft.includes(scale.key);
-                return (
-                  <button
-                    key={scale.key}
-                    type="button"
-                    onClick={() => toggleAssessmentScale(scale.key)}
-                    className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
-                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                  >
-                    {scale.name}({scale.englishAbbr})
-                  </button>
-                );
-              })}
+          {/* 搜索框 */}
+          <div className="px-5 py-3 border-b border-[#e2e8f0] bg-[#f7fafc] flex-shrink-0">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a0aec0]" />
+              <input
+                type="text"
+                value={assessmentSearch}
+                onChange={(e) => setAssessmentSearch(e.target.value)}
+                placeholder="搜索量表名称 / 英文缩写..."
+                className="w-full pl-8 pr-3 py-1.5 text-sm border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              />
             </div>
+          </div>
+
+          {/* 已选计数 */}
+          <div className="px-5 py-1.5 bg-[#ebf8ff] border-b border-[#bee3f8] text-xs text-[#2c5282] flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+            已选 {assessmentDraft.length} 项
+          </div>
+
+          {/* 量表列表（按分类分组） */}
+          <div className="flex-1 overflow-y-auto px-5 py-3">
+            {(() => {
+              const q = assessmentSearch.trim().toLowerCase();
+              const filtered = q
+                ? PSYCHOLOGICAL_ASSESSMENT_SCALES.filter(
+                    (s) =>
+                      s.name.toLowerCase().includes(q) ||
+                      s.englishAbbr.toLowerCase().includes(q) ||
+                      s.key.toLowerCase().includes(q),
+                  )
+                : PSYCHOLOGICAL_ASSESSMENT_SCALES;
+
+              if (filtered.length === 0) {
+                return (
+                  <p className="text-center text-[#718096] text-xs py-8" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                    未找到匹配的量表
+                  </p>
+                );
+              }
+
+              // 按分类分组
+              const grouped = new Map<string, typeof filtered>();
+              for (const cat of PSYCHOLOGICAL_ASSESSMENT_CATEGORIES) {
+                const items = filtered.filter((s) => s.category === cat.key);
+                if (items.length > 0) grouped.set(cat.name, items);
+              }
+
+              return (
+                <div className="space-y-3">
+                  {Array.from(grouped.entries()).map(([catName, items]) => (
+                    <div key={catName}>
+                      <div
+                        className="text-xs font-bold text-[#2c5282] mb-1.5 pb-0.5 border-b border-dashed border-[#bee3f8]"
+                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                      >
+                        {catName}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {items.map((scale) => {
+                          const active = assessmentDraft.includes(scale.key);
+                          return (
+                            <button
+                              key={scale.key}
+                              type="button"
+                              onClick={() => toggleAssessmentScale(scale.key)}
+                              className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
+                              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                            >
+                              {scale.name}
+                              {scale.englishAbbr ? `(${scale.englishAbbr})` : ''}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
           <DialogFooter className="px-5 py-3 border-t border-[#bee3f8] bg-[#f7fafc]">
             <button
@@ -4277,40 +4350,44 @@ const ClinicConsultPage = () => {
                                         onChange={(e) =>
                                           updateSurgeryDraftField(surgery.id, 'surgeryDate', e.target.value)
                                         }
-                                        className="w-full px-1.5 py-0.5 text-[10px] border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
+                                        className="w-full px-1.5 py-1 text-[11px] h-7 border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
                                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
                                       />
                                     </div>
-                                    <div>
-                                      <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                        麻醉方式
-                                      </label>
-                                       <ComboboxSelect
-                                         value={draft?.anesthesia ?? ''}
-                                         onChange={(val) =>
-                                           updateSurgeryDraftField(surgery.id, 'anesthesia', val)
-                                         }
-                                         options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
-                                         placeholder="请选择麻醉方式"
-                                         searchPlaceholder="搜索麻醉方式..."
-                                         allowCustom={true}
-                                         size="sm"
-                                         className="w-full"
-                                       />
-                                    </div>
+                                    {needsAnesthesia(surgery.name) && (
+                                      <div>
+                                        <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                          麻醉方式
+                                        </label>
+                                        <ComboboxSelect
+                                          value={draft?.anesthesia ?? ''}
+                                          onChange={(val) =>
+                                            updateSurgeryDraftField(surgery.id, 'anesthesia', val)
+                                          }
+                                          options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
+                                          placeholder="请选择麻醉方式"
+                                          searchPlaceholder="搜索麻醉方式..."
+                                          allowCustom={true}
+                                          size="sm"
+                                          className="w-full h-7"
+                                        />
+                                      </div>
+                                    )}
                                     <div>
                                       <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                         术者
                                       </label>
-                                      <input
-                                        type="text"
+                                      <ComboboxSelect
                                         value={draft?.surgeon ?? ''}
-                                        onChange={(e) =>
-                                          updateSurgeryDraftField(surgery.id, 'surgeon', e.target.value)
+                                        onChange={(val) =>
+                                          updateSurgeryDraftField(surgery.id, 'surgeon', val)
                                         }
-                                        placeholder="术者姓名"
-                                        className="w-full px-1.5 py-0.5 text-[10px] border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
-                                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                        options={DEFAULT_DOCTORS.map((d) => ({ value: d.name, label: `${d.name}（${d.title}·${d.department}）` }))}
+                                        placeholder="选择术者"
+                                        searchPlaceholder="搜索医生..."
+                                        allowCustom={true}
+                                        size="sm"
+                                        className="w-full h-7"
                                       />
                                     </div>
                                   </div>

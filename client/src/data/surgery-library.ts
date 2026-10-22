@@ -1329,3 +1329,20 @@ export function searchSurgeries(keyword: string): SurgeryItem[] {
   );
 }
 
+const NO_ANESTHESIA_PATTERNS = [
+  '门诊', '复诊', '查房', '诊疗', '会诊', '咨询', '评估', '检查', '鉴定',
+  '常规检查', '体格检查', '精神状况', '认知功能', '智力检查', '记忆力', '注意力',
+  '人格检查', '情绪状态', '焦虑症状', '抑郁症状', '精神病性', '睡眠状况',
+  '心理治疗', '心理咨询', '行为治疗', '认知治疗', '家庭治疗', '团体治疗',
+  '针灸', '推拿', '理疗', '康复', '按摩', '牵引', '拔罐', '刮痧',
+  '穴位贴敷', '蜡疗', '离子导入', '光疗', '电疗', '磁疗', '超声治疗',
+  '换药', '拆线', '导尿', '灌肠', '洗胃', '吸氧', '雾化',
+];
+
+export function needsAnesthesia(surgeryName: string): boolean {
+  for (const pattern of NO_ANESTHESIA_PATTERNS) {
+    if (surgeryName.includes(pattern)) return false;
+  }
+  return true;
+}
+

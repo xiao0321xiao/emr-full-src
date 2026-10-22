@@ -11,6 +11,7 @@ export interface ExamItem {
   unit?: string;           // 单位（项/次/部位）
   specimen?: string;       // 标本类型（检验科项目用，如血清、血浆、全血、尿液、粪便等）
   description?: string;    // 项目描述
+  subCategory?: string;    // 二级分类/子分组，如 DR、CT、MRI、超声腹部、心电图 等
 }
 
 // 科室分类常量
@@ -7843,6 +7844,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 80.0,
     unit: '次',
     description: '胸部后前位数字化X线摄影',
+    subCategory: 'DR',
   },
   {
     id: 'rad_002',
@@ -7853,6 +7855,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 80.0,
     unit: '次',
     description: '胸部侧位数字化X线摄影',
+    subCategory: 'DR',
   },
   {
     id: 'rad_003',
@@ -7863,6 +7866,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 70.0,
     unit: '次',
     description: '急腹症筛查，观察膈下游离气体、气液平面',
+    subCategory: 'DR',
   },
   {
     id: 'rad_004',
@@ -7873,6 +7877,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 90.0,
     unit: '次',
     description: '颈椎正侧位X线检查',
+    subCategory: 'DR',
   },
   {
     id: 'rad_005',
@@ -7883,6 +7888,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 90.0,
     unit: '次',
     description: '腰椎正侧位X线检查',
+    subCategory: 'DR',
   },
   {
     id: 'rad_006',
@@ -7893,6 +7899,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 85.0,
     unit: '次',
     description: '骨盆正位X线检查',
+    subCategory: 'DR',
   },
   {
     id: 'rad_007',
@@ -7903,6 +7910,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 220.0,
     unit: '次',
     description: '双侧乳腺钼靶摄片，乳腺癌筛查',
+    subCategory: '乳腺钼靶',
   },
   {
     id: 'rad_008',
@@ -7913,6 +7921,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 150.0,
     unit: '次',
     description: '双能X线骨密度测定，骨质疏松诊断',
+    subCategory: '其他',
   },
 
   // —— CT ——
@@ -7925,6 +7934,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 320.0,
     unit: '部位',
     description: '头颅CT平扫，脑出血/脑梗死筛查',
+    subCategory: 'CT',
   },
   {
     id: 'rad_010',
@@ -7935,6 +7945,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 350.0,
     unit: '部位',
     description: '胸部CT平扫，肺结节筛查',
+    subCategory: 'CT',
   },
   {
     id: 'rad_011',
@@ -7945,6 +7956,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 650.0,
     unit: '部位',
     description: '胸部增强CT，含造影剂',
+    subCategory: 'CT',
   },
   {
     id: 'rad_012',
@@ -7955,6 +7967,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 380.0,
     unit: '部位',
     description: '腹部CT平扫（肝胆胰脾双肾）',
+    subCategory: 'CT',
   },
   {
     id: 'rad_013',
@@ -7965,6 +7978,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 700.0,
     unit: '部位',
     description: '腹部增强CT，含造影剂',
+    subCategory: 'CT',
   },
   {
     id: 'rad_014',
@@ -7975,6 +7989,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 350.0,
     unit: '部位',
     description: '腰椎间盘CT平扫',
+    subCategory: 'CT',
   },
   {
     id: 'rad_015',
@@ -7985,6 +8000,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 1200.0,
     unit: '部位',
     description: '冠状动脉CT血管造影，冠心病筛查',
+    subCategory: 'CT',
   },
 
   // —— MRI ——
@@ -7997,6 +8013,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 680.0,
     unit: '部位',
     description: '头颅磁共振平扫',
+    subCategory: 'MRI',
   },
   {
     id: 'rad_017',
@@ -8007,6 +8024,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 1080.0,
     unit: '部位',
     description: '头颅磁共振增强扫描，含造影剂',
+    subCategory: 'MRI',
   },
   {
     id: 'rad_018',
@@ -8017,6 +8035,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 720.0,
     unit: '部位',
     description: '颈椎磁共振平扫',
+    subCategory: 'MRI',
   },
   {
     id: 'rad_019',
@@ -8027,6 +8046,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 720.0,
     unit: '部位',
     description: '腰椎磁共振平扫',
+    subCategory: 'MRI',
   },
   {
     id: 'rad_020',
@@ -8037,6 +8057,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 700.0,
     unit: '部位',
     description: '膝关节磁共振平扫',
+    subCategory: 'MRI',
   },
   {
     id: 'rad_021',
@@ -8047,6 +8068,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 780.0,
     unit: '部位',
     description: '腹部磁共振平扫',
+    subCategory: 'MRI',
   },
   {
     id: 'rad_022',
@@ -8057,6 +8079,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 950.0,
     unit: '部位',
     description: '胰胆管水成像，胆道梗阻评估',
+    subCategory: 'MRI',
   },
   {
     id: 'rad_023',
@@ -8067,6 +8090,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 880.0,
     unit: '部位',
     description: '头颅磁共振血管成像',
+    subCategory: 'MRI',
   },
 
   // ============================================================
@@ -8082,6 +8106,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 120.0,
     unit: '次',
     description: '肝、胆、胰、脾超声检查',
+    subCategory: '腹部超声',
   },
   {
     id: 'us_002',
@@ -8092,6 +8117,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 140.0,
     unit: '次',
     description: '双肾、输尿管、膀胱超声检查',
+    subCategory: '泌尿系超声',
   },
   {
     id: 'us_003',
@@ -8102,6 +8128,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 130.0,
     unit: '次',
     description: '甲状腺彩色多普勒超声',
+    subCategory: '浅表器官',
   },
   {
     id: 'us_004',
@@ -8112,6 +8139,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 150.0,
     unit: '次',
     description: '双侧乳腺彩色多普勒超声',
+    subCategory: '浅表器官',
   },
   {
     id: 'us_005',
@@ -8122,6 +8150,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 280.0,
     unit: '次',
     description: '心脏结构及功能评估',
+    subCategory: '心血管超声',
   },
   {
     id: 'us_006',
@@ -8132,6 +8161,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 180.0,
     unit: '次',
     description: '双侧颈动脉彩色多普勒超声',
+    subCategory: '心血管超声',
   },
   {
     id: 'us_007',
@@ -8142,6 +8172,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 220.0,
     unit: '次',
     description: '下肢动静脉彩色多普勒超声',
+    subCategory: '心血管超声',
   },
   {
     id: 'us_008',
@@ -8152,6 +8183,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 150.0,
     unit: '次',
     description: '子宫附件经腹超声检查',
+    subCategory: '妇产科超声',
   },
   {
     id: 'us_009',
@@ -8162,6 +8194,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 200.0,
     unit: '次',
     description: '胎儿生长发育超声评估',
+    subCategory: '妇产科超声',
   },
   {
     id: 'us_010',
@@ -8172,6 +8205,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 130.0,
     unit: '次',
     description: '睾丸附睾精索超声检查',
+    subCategory: '浅表器官',
   },
   {
     id: 'us_011',
@@ -8182,6 +8216,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 120.0,
     unit: '次',
     description: '颅内血流动力学检测',
+    subCategory: '心血管超声',
   },
   {
     id: 'us_012',
@@ -8192,6 +8227,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 160.0,
     unit: '次',
     description: '肝胆胰脾彩色多普勒超声',
+    subCategory: '腹部超声',
   },
   {
     id: 'us_013',
@@ -8202,6 +8238,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 140.0,
     unit: '次',
     description: '盆腔脏器超声检查',
+    subCategory: '妇产科超声',
   },
 
   // ============================================================
@@ -13091,6 +13128,390 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 3500.0,
     unit: '次',
     description: '局部病变代谢与解剖融合成像',
+    subCategory: '核医学',
+  },
+
+  // ============================================================
+  // 扩充：放射科（新增常用项目）
+  // ============================================================
+
+  {
+    id: 'rad_062',
+    name: '胸部透视',
+    code: 'CHEST-FLUORO',
+    category: '放射科',
+    type: 'imaging',
+    price: 25.0,
+    unit: '次',
+    description: '胸部X线透视检查',
+    subCategory: '透视',
+  },
+  {
+    id: 'rad_063',
+    name: '腹部透视',
+    code: 'ABD-FLUORO',
+    category: '放射科',
+    type: 'imaging',
+    price: 25.0,
+    unit: '次',
+    description: '腹部X线透视，观察膈下游离气体',
+    subCategory: '透视',
+  },
+  {
+    id: 'rad_064',
+    name: '食管钡餐透视',
+    code: 'ESOPHAGUS-BM',
+    category: '放射科',
+    type: 'imaging',
+    price: 120.0,
+    unit: '次',
+    description: '食管钡剂造影透视',
+    subCategory: '透视',
+  },
+  {
+    id: 'rad_065',
+    name: '逆行肾盂造影',
+    code: 'RPG',
+    category: '放射科',
+    type: 'imaging',
+    price: 280.0,
+    unit: '次',
+    description: '经输尿管逆行注射造影剂肾盂成像',
+    subCategory: '造影',
+  },
+  {
+    id: 'rad_066',
+    name: '牙片（根尖片）',
+    code: 'DENTAL-PA',
+    category: '放射科',
+    type: 'imaging',
+    price: 30.0,
+    unit: '张',
+    description: '单个牙齿根尖X线片',
+    subCategory: 'X线',
+  },
+  {
+    id: 'rad_067',
+    name: '全景牙片（曲面断层）',
+    code: 'PANOREX',
+    category: '放射科',
+    type: 'imaging',
+    price: 120.0,
+    unit: '次',
+    description: '全口牙齿曲面体层摄影',
+    subCategory: 'X线',
+  },
+  {
+    id: 'rad_068',
+    name: '颞下颌关节片',
+    code: 'TMJ-DR',
+    category: '放射科',
+    type: 'imaging',
+    price: 80.0,
+    unit: '次',
+    description: '颞下颌关节张闭口位摄片',
+    subCategory: 'X线',
+  },
+  {
+    id: 'rad_069',
+    name: '乳腺钼靶（双侧）',
+    code: 'MAMMO-BILAT',
+    category: '放射科',
+    type: 'imaging',
+    price: 260.0,
+    unit: '次',
+    description: '双侧乳腺钼靶摄影（头尾位+斜位）',
+    subCategory: 'X线',
+  },
+  {
+    id: 'rad_070',
+    name: '胸部DR（正位）',
+    code: 'CHEST-DR-PA',
+    category: '放射科',
+    type: 'imaging',
+    price: 70.0,
+    unit: '次',
+    description: '胸部后前位数字化X线摄影',
+    subCategory: 'DR',
+  },
+  {
+    id: 'rad_071',
+    name: '腹部DR（立位）',
+    code: 'ABD-DR-UP',
+    category: '放射科',
+    type: 'imaging',
+    price: 60.0,
+    unit: '次',
+    description: '腹部立位数字化X线摄影',
+    subCategory: 'DR',
+  },
+  {
+    id: 'rad_072',
+    name: '颈椎DR（正侧位）',
+    code: 'CSPINE-DR',
+    category: '放射科',
+    type: 'imaging',
+    price: 80.0,
+    unit: '次',
+    description: '颈椎正侧位数字化X线摄影',
+    subCategory: 'DR',
+  },
+  {
+    id: 'rad_073',
+    name: '腰椎DR（正侧位）',
+    code: 'LSPINE-DR',
+    category: '放射科',
+    type: 'imaging',
+    price: 80.0,
+    unit: '次',
+    description: '腰椎正侧位数字化X线摄影',
+    subCategory: 'DR',
+  },
+  {
+    id: 'rad_074',
+    name: '骨盆DR（正位）',
+    code: 'PELVIS-DR',
+    category: '放射科',
+    type: 'imaging',
+    price: 70.0,
+    unit: '次',
+    description: '骨盆正位数字化X线摄影',
+    subCategory: 'DR',
+  },
+  {
+    id: 'rad_075',
+    name: '四肢DR',
+    code: 'EXTREMITY-DR',
+    category: '放射科',
+    type: 'imaging',
+    price: 50.0,
+    unit: '部位',
+    description: '四肢骨骼数字化X线摄影',
+    subCategory: 'DR',
+  },
+
+  // ============================================================
+  // 扩充：超声科（新增常用项目）
+  // ============================================================
+
+  {
+    id: 'us_041',
+    name: '左心功能测定',
+    code: 'LVEF-US',
+    category: '超声科',
+    type: 'imaging',
+    price: 80.0,
+    unit: '次',
+    description: '左室射血分数及舒张功能评估',
+    subCategory: '心血管超声',
+  },
+  {
+    id: 'us_042',
+    name: '下肢深静脉彩超',
+    code: 'LEG-DVT-US',
+    category: '超声科',
+    type: 'imaging',
+    price: 200.0,
+    unit: '次',
+    description: '下肢深静脉血栓筛查',
+    subCategory: '心血管超声',
+  },
+  {
+    id: 'us_043',
+    name: '颈部淋巴结彩超',
+    code: 'CERV-LYMPH-US',
+    category: '超声科',
+    type: 'imaging',
+    price: 120.0,
+    unit: '次',
+    description: '颈部淋巴结肿大性质评估',
+    subCategory: '浅表器官',
+  },
+  {
+    id: 'us_044',
+    name: '双肾彩超',
+    code: 'KIDNEY-CDUS',
+    category: '超声科',
+    type: 'imaging',
+    price: 100.0,
+    unit: '次',
+    description: '双肾彩色多普勒超声',
+    subCategory: '腹部超声',
+  },
+  {
+    id: 'us_045',
+    name: '膀胱彩超',
+    code: 'BLADDER-CDUS',
+    category: '超声科',
+    type: 'imaging',
+    price: 80.0,
+    unit: '次',
+    description: '膀胱彩色多普勒超声',
+    subCategory: '腹部超声',
+  },
+  {
+    id: 'us_046',
+    name: '阴囊彩超',
+    code: 'SCROTAL-CDUS',
+    category: '超声科',
+    type: 'imaging',
+    price: 130.0,
+    unit: '次',
+    description: '睾丸附睾精索彩色多普勒超声',
+    subCategory: '浅表器官',
+  },
+  {
+    id: 'us_047',
+    name: '胸腔彩超',
+    code: 'CHEST-US',
+    category: '超声科',
+    type: 'imaging',
+    price: 100.0,
+    unit: '次',
+    description: '胸腔及胸膜病变超声检查',
+    subCategory: '其他',
+  },
+  {
+    id: 'us_048',
+    name: '腹腔积液彩超',
+    code: 'ASCITES-CDUS',
+    category: '超声科',
+    type: 'imaging',
+    price: 90.0,
+    unit: '次',
+    description: '腹腔积液定量评估',
+    subCategory: '其他',
+  },
+
+  // ============================================================
+  // 扩充：功能科（新增常用项目）
+  // ============================================================
+
+  {
+    id: 'func_036',
+    name: '心率变异性分析（HRV）',
+    code: 'HRV',
+    category: '功能科',
+    type: 'imaging',
+    price: 120.0,
+    unit: '次',
+    description: '自主神经功能评估',
+    subCategory: '心电图',
+  },
+  {
+    id: 'func_037',
+    name: '支气管激发试验',
+    code: 'BPT',
+    category: '功能科',
+    type: 'imaging',
+    price: 200.0,
+    unit: '次',
+    description: '气道高反应性测定，哮喘辅助诊断',
+    subCategory: '肺功能',
+  },
+  {
+    id: 'func_038',
+    name: '经颅多普勒（TCD）',
+    code: 'TCD-FUNC',
+    category: '功能科',
+    type: 'imaging',
+    price: 150.0,
+    unit: '次',
+    description: '颅内血管血流动力学检测',
+    subCategory: '其他',
+  },
+  {
+    id: 'func_039',
+    name: '肌电图+神经传导速度',
+    code: 'EMG-NCV',
+    category: '功能科',
+    type: 'imaging',
+    price: 350.0,
+    unit: '次',
+    description: '肌电图与神经传导速度联合检查',
+    subCategory: '肌电图',
+  },
+  {
+    id: 'func_040',
+    name: '睡眠监测（PSG）',
+    code: 'PSG-FULL',
+    category: '功能科',
+    type: 'imaging',
+    price: 800.0,
+    unit: '次',
+    description: '多导睡眠图监测，睡眠障碍诊断',
+    subCategory: '其他',
+  },
+
+  // ============================================================
+  // 扩充：内镜中心（新增常用项目）
+  // ============================================================
+
+  {
+    id: 'endo_016',
+    name: '胃镜+肠镜（同日）',
+    code: 'Gastro-Colono',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 600.0,
+    unit: '次',
+    description: '胃镜+结肠镜联合检查',
+    subCategory: '消化道内镜',
+  },
+  {
+    id: 'endo_017',
+    name: '鼻胃镜',
+    code: 'TNE',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 350.0,
+    unit: '次',
+    description: '经鼻胃镜检查，痛苦小',
+    subCategory: '消化道内镜',
+  },
+  {
+    id: 'endo_018',
+    name: '胶囊内镜',
+    code: 'CAPSULE',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 3500.0,
+    unit: '次',
+    description: '小肠胶囊内镜检查',
+    subCategory: '消化道内镜',
+  },
+  {
+    id: 'endo_019',
+    name: '超声内镜（EUS）',
+    code: 'EUS',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 1500.0,
+    unit: '次',
+    description: '超声内镜检查，消化道壁及邻近器官评估',
+    subCategory: '消化道内镜',
+  },
+  {
+    id: 'endo_020',
+    name: 'C13呼气试验',
+    code: 'C13-UBT',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 120.0,
+    unit: '次',
+    description: '碳13尿素呼气试验，幽门螺杆菌检测',
+    subCategory: '其他',
+  },
+  {
+    id: 'endo_021',
+    name: 'C14呼气试验',
+    code: 'C14-UBT',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 90.0,
+    unit: '次',
+    description: '碳14尿素呼气试验，幽门螺杆菌检测',
+    subCategory: '其他',
   },
 ];
 
