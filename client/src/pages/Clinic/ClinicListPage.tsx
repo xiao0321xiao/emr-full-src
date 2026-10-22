@@ -17,8 +17,8 @@ import {
   listMyClinicRecords,
   deleteClinicRecord,
   batchDeleteClinicRecords,
+  createClinicRecord,
 } from '@client/src/api/clinic';
-import { createClinicRecord as createHisClinicRecord } from '@client/src/api/his/clinic-records';
 import type { ClinicRecord, CreateClinicRecordRequest } from '@shared/api.interface';
 import {
   getAllRecords as getLocalRecords,
@@ -453,7 +453,7 @@ const ClinicListPage = () => {
             prescriptions,
             doctorName: String(rec.doctorName || ''),
           };
-          await createHisClinicRecord(payload);
+          await createClinicRecord(payload);
           successCount += 1;
           newlySynced.push(String(rec.id));
         } catch {
@@ -503,7 +503,7 @@ const ClinicListPage = () => {
             prescriptions: [],
             doctorName: '',
           };
-          await createHisClinicRecord(payload);
+          await createClinicRecord(payload);
           successCount += 1;
           newlySynced.push(String(rec.id));
         } catch {
@@ -714,7 +714,7 @@ const ClinicListPage = () => {
             doctorName: rec.doctorName || '',
           };
 
-          await createHisClinicRecord(payload);
+          await createClinicRecord(payload);
           successCount += 1;
           newlySynced.push(rec.id);
         } catch (err: unknown) {
@@ -911,17 +911,17 @@ const ClinicListPage = () => {
                      <button
                        onClick={handleSyncSelected}
                        disabled={syncingSelected || selectedIds.size === 0}
-                       className="flex items-center gap-1.5 px-4 py-2 text-sm text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed font-bold"
+                       className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
                        style={{ backgroundColor: syncingSelected ? '#90cdf4' : selectedIds.size > 0 ? '#3182ce' : '#cbd5e0' }}
                      >
                        {syncingSelected ? (
                          <>
-                           <Loader2 className="w-4 h-4 animate-spin" />
+                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                            上传中...
                          </>
                        ) : (
                          <>
-                           <Upload className="w-4 h-4" />
+                           <Upload className="w-3.5 h-3.5" />
                            一键上传到管理员后台
                          </>
                        )}

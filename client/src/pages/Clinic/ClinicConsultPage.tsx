@@ -1272,6 +1272,17 @@ const ClinicConsultPage = () => {
     });
   };
 
+  const toggleRefuseTreatment = (key: string) => {
+    if (!record) return;
+    setRecord({
+      ...record,
+      treatmentPlan: record.treatmentPlan.map((t) => {
+        if (t.key !== key) return t;
+        return { ...t, refused: !t.refused };
+      }),
+    });
+  };
+
   // 主页面直接编辑辅助检查结果
   const updateExamResult = (key: string, result: string) => {
     const next = { ...auxExamChecked };
@@ -3016,17 +3027,36 @@ const ClinicConsultPage = () => {
                            className="px-2 py-1.5 bg-[#ebf4ff] text-[#3182ce] border border-[#bee3f8] rounded-[2px]"
                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
                          >
-                           <div className="flex items-center gap-1">
-                             <span className="text-xs font-medium">🔪 {item.name}</span>
-                             <button
-                               type="button"
-                               onClick={() => removeTreatmentPlan(item.key)}
-                               className="text-[#3182ce]/60 hover:text-[#c53030] flex-shrink-0 ml-auto"
-                               aria-label="删除手术项"
-                             >
-                               <X className="w-3 h-3" />
-                             </button>
-                           </div>
+                            <div className="flex items-center gap-1">
+                              <span
+                                className={`text-xs font-medium ${
+                                  item.refused ? 'text-[#c53030] line-through' : ''
+                                }`}
+                              >
+                                🔪 {item.name}
+                                {item.refused && '（拒绝）'}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => toggleRefuseTreatment(item.key)}
+                                className={`text-[10px] px-1 py-0.5 rounded-[2px] border flex-shrink-0 ${
+                                  item.refused
+                                    ? 'border-[#c53030] text-[#c53030] bg-[#fff5f5] hover:bg-[#fed7d7]'
+                                    : 'border-[#cbd5e0] text-[#718096] hover:border-[#c53030] hover:text-[#c53030]'
+                                }`}
+                                aria-label={item.refused ? '取消拒绝' : '标记拒绝'}
+                              >
+                                {item.refused ? '取消拒绝' : '拒'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeTreatmentPlan(item.key)}
+                                className="text-[#3182ce]/60 hover:text-[#c53030] flex-shrink-0 ml-auto"
+                                aria-label="删除手术项"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
                            <div className="mt-1 grid grid-cols-3 gap-1.5">
                              <div>
                                <label className="text-[10px] text-[#718096] block mb-0.5">
@@ -3075,26 +3105,46 @@ const ClinicConsultPage = () => {
                            </div>
                          </div>
                        ) : (
-                       <span
-                         key={item.key}
-                         className="px-2 py-0.5 text-xs bg-[#ebf4ff] text-[#3182ce] border border-[#bee3f8] rounded-[2px] inline-flex items-center gap-1 w-fit"
-                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                         title={item.details || item.name}
-                       >
-                          <span>
-                            {item.key === 'psychological-assessment' && item.details
-                              ? `心理测评：${item.details}`
-                              : item.name}
-                          </span>
-                         <button
-                           type="button"
-                           onClick={() => removeTreatmentPlan(item.key)}
-                           className="text-[#3182ce]/60 hover:text-[#c53030] flex-shrink-0"
-                           aria-label="删除治疗项"
-                         >
-                           <X className="w-3 h-3" />
-                         </button>
-                       </span>
+                        <span
+                          key={item.key}
+                          className={`px-2 py-0.5 text-xs border rounded-[2px] inline-flex items-center gap-1 w-fit ${
+                            item.refused
+                              ? 'bg-[#fff5f5] text-[#c53030] border-[#fc8181] line-through'
+                              : 'bg-[#ebf4ff] text-[#3182ce] border-[#bee3f8]'
+                          }`}
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                          title={item.details || item.name}
+                        >
+                           <span>
+                             {item.key === 'psychological-assessment' && item.details
+                               ? `心理测评：${item.details}`
+                               : item.name}
+                             {item.refused && '（拒绝）'}
+                           </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleRefuseTreatment(item.key);
+                            }}
+                            className={`text-[10px] px-1 rounded border-none flex-shrink-0 ${
+                              item.refused
+                                ? 'text-[#c53030] hover:text-[#9b2c2c]'
+                                : 'text-[#3182ce]/70 hover:text-[#c53030]'
+                            }`}
+                            aria-label={item.refused ? '取消拒绝' : '标记拒绝'}
+                          >
+                            {item.refused ? '取消' : '拒'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeTreatmentPlan(item.key)}
+                            className="text-[#3182ce]/60 hover:text-[#c53030] flex-shrink-0"
+                            aria-label="删除治疗项"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
                        )
                      ))}
                    </div>

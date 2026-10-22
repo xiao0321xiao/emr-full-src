@@ -68,6 +68,7 @@ export interface TreatmentPlanItem {
   surgeryDate?: string;
   anesthesia?: string;
   surgeon?: string;
+  refused?: boolean;
 }
 
 export interface AuxExamState {
