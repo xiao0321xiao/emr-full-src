@@ -285,23 +285,24 @@ export default function EmrPrescriptionPage() {
                             />
                           </div>
                            <div>
-                             <label className="text-slate-400">用法</label>
-                             <ComboboxSelect
-                               value={drug.usage}
-                               onChange={(v) => updateDrug(drug.id, 'usage', v)}
-                               options={[
-                                 { value: '口服', label: '口服' },
-                                 { value: '舌下含服', label: '舌下含服' },
-                                 { value: '皮下注射', label: '皮下注射' },
-                                 { value: '肌内注射', label: '肌内注射' },
-                                 { value: '静脉滴注', label: '静脉滴注' },
-                               ]}
-                               placeholder="请选择"
-                               searchPlaceholder="搜索用法"
-                               allowCustom
-                               size="sm"
-                             />
-                           </div>
+                              <label className="text-slate-400">用法</label>
+                              <ComboboxSelect
+                                value={drug.usage}
+                                onChange={(v) => updateDrug(drug.id, 'usage', v)}
+                                options={[
+                                  { value: '口服', label: '口服' },
+                                  { value: '舌下含服', label: '舌下含服' },
+                                  { value: '皮下注射', label: '皮下注射' },
+                                  { value: '肌内注射', label: '肌内注射' },
+                                  { value: '静脉滴注', label: '静脉滴注' },
+                                ]}
+                                placeholder="请选择"
+                                searchPlaceholder="搜索用法"
+                                allowCustom
+                                size="sm"
+                                ariaLabel="用法选择"
+                              />
+                            </div>
                            <div>
                              <label className="text-slate-400">频次</label>
                              <ComboboxSelect

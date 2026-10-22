@@ -161,6 +161,7 @@ export default function BedDictPage() {
                 searchPlaceholder="搜索病区"
                 allowCustom={false}
                 size="sm"
+                ariaLabel="病区筛选"
               />
             </div>
             <div className="w-40">

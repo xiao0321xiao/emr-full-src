@@ -32,6 +32,7 @@ interface ComboboxSelectProps {
   className?: string;
   disabled?: boolean;
   size?: 'sm' | 'default';
+  ariaLabel?: string;
 }
 
 export function ComboboxSelect({
@@ -44,6 +45,7 @@ export function ComboboxSelect({
   className,
   disabled = false,
   size = 'default',
+  ariaLabel,
 }: ComboboxSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -79,6 +81,7 @@ export function ComboboxSelect({
           size={size}
           role="combobox"
           aria-expanded={open}
+          aria-label={ariaLabel}
           disabled={disabled}
           className={cn(
             'w-full justify-between font-normal',

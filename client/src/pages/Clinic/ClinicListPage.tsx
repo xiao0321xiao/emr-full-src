@@ -858,50 +858,69 @@ const ClinicListPage = () => {
               加载中...
             </p>
           </div>
-         ) : records.length > 0 ? (
-           <>
-         {/* 上传提示 */}
-         <div className="mb-3 p-2.5 bg-[#f0fff4] border border-[#9ae6b4] rounded-[2px] text-xs text-[#276749] flex items-center gap-2">
-           <AlertCircle className="w-4 h-4 flex-shrink-0" />
-           <span>上传的病历将同步至医生工作站和管理员后台，供医师查阅。</span>
-         </div>
+          ) : (
+            <>
+          {/* 上传提示 */}
+          <div className="mb-3 p-2.5 bg-[#f0fff4] border border-[#9ae6b4] rounded-[2px] text-xs text-[#276749] flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>上传的病历将同步至医生工作站和管理员后台，供医师查阅。</span>
+          </div>
 
-         {/* 批量操作栏 */}
-               <div
-                className="mb-3 bg-white border border-[#bee3f8] rounded-[2px] px-4 py-3 flex items-center justify-between"
-              >
-                <label className="flex items-center gap-2 cursor-pointer text-sm text-[#4a5568]">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.size === records.length && records.length > 0}
-                    onChange={toggleSelectAll}
-                    className="w-4 h-4 accent-[#3182ce] rounded"
-                  />
-                  <span>
-                    全选
-                    {selectedIds.size > 0 && (
-                      <span className="text-[#3182ce] ml-1">
-                        （已选 {selectedIds.size} 条）
-                      </span>
-                    )}
-                  </span>
-                </label>
-                 <div className="flex items-center gap-2">
-                   <button
-                     onClick={() => setUploadOpen(true)}
-                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors hover:opacity-90"
-                     style={{ backgroundColor: '#38a169' }}
-                   >
-                     <Plus className="w-3.5 h-3.5" />
-                     手动上传病历
-                   </button>
+          {/* 批量操作栏 */}
+                <div
+                 className="mb-3 bg-white border border-[#bee3f8] rounded-[2px] px-4 py-3 flex items-center justify-between"
+               >
+                 <label className="flex items-center gap-2 cursor-pointer text-sm text-[#4a5568]">
+                   <input
+                     type="checkbox"
+                     checked={selectedIds.size === records.length && records.length > 0}
+                     onChange={toggleSelectAll}
+                     disabled={records.length === 0}
+                     className="w-4 h-4 accent-[#3182ce] rounded disabled:opacity-50 disabled:cursor-not-allowed"
+                   />
+                   <span>
+                     全选
+                     {selectedIds.size > 0 && (
+                       <span className="text-[#3182ce] ml-1">
+                         （已选 {selectedIds.size} 条）
+                       </span>
+                     )}
+                   </span>
+                 </label>
+                  <div className="flex items-center gap-2">
                     <button
-                      onClick={handleSyncSelected}
-                      disabled={syncingSelected || selectedIds.size === 0}
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed font-medium"
-                      style={{ backgroundColor: syncingSelected ? '#9ae6b4' : selectedIds.size > 0 ? '#38a169' : '#cbd5e0' }}
+                      onClick={() => setUploadOpen(true)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors hover:opacity-90"
+                      style={{ backgroundColor: '#38a169' }}
                     >
-                      {syncingSelected ? (
+                      <Plus className="w-3.5 h-3.5" />
+                      手动上传病历
+                    </button>
+                     <button
+                       onClick={handleSyncSelected}
+                       disabled={syncingSelected || selectedIds.size === 0}
+                       className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed font-medium"
+                       style={{ backgroundColor: syncingSelected ? '#9ae6b4' : selectedIds.size > 0 ? '#38a169' : '#cbd5e0' }}
+                     >
+                       {syncingSelected ? (
+                         <>
+                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                           同步中...
+                         </>
+                       ) : (
+                         <>
+                           <Upload className="w-3.5 h-3.5" />
+                           一键同步选中
+                         </>
+                       )}
+                     </button>
+                     <button
+                      onClick={handleSyncToBackend}
+                     disabled={syncing}
+                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
+                     style={{ backgroundColor: syncing ? '#cbd5e0' : '#3182ce' }}
+                    >
+                      {syncing ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           同步中...
@@ -909,43 +928,27 @@ const ClinicListPage = () => {
                       ) : (
                         <>
                           <Upload className="w-3.5 h-3.5" />
-                          一键同步选中
+                          同步全部本地
                         </>
                       )}
                     </button>
-                    <button
-                      onClick={handleSyncToBackend}
-                     disabled={syncing}
+                   <button
+                     onClick={() => selectedIds.size > 0 && setBatchDeleteOpen(true)}
+                     disabled={selectedIds.size === 0}
                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
-                     style={{ backgroundColor: syncing ? '#cbd5e0' : '#3182ce' }}
+                     style={{
+                       backgroundColor:
+                         selectedIds.size > 0 ? '#c53030' : '#cbd5e0',
+                     }}
                    >
-                     {syncing ? (
-                       <>
-                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                         同步中...
-                       </>
-                     ) : (
-                       <>
-                         <Upload className="w-3.5 h-3.5" />
-                         同步全部本地
-                       </>
-                     )}
+                     <Trash2 className="w-3.5 h-3.5" />
+                     批量删除
                    </button>
-                  <button
-                    onClick={() => selectedIds.size > 0 && setBatchDeleteOpen(true)}
-                    disabled={selectedIds.size === 0}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
-                    style={{
-                      backgroundColor:
-                        selectedIds.size > 0 ? '#c53030' : '#cbd5e0',
-                    }}
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    批量删除
-                  </button>
-                </div>
-              </div>
+                 </div>
+               </div>
 
+               {records.length > 0 ? (
+              <>
              <div className="space-y-3">
                {records.map((record: MergedRecord) => (
                  <div
@@ -1060,7 +1063,7 @@ const ClinicListPage = () => {
                 ))}
               </div>
 
-            {/* 分页 */}
+             {/* 分页 */}
             {totalPages > 1 && (
               <div className="mt-6 flex items-center justify-center gap-3">
                      <button
@@ -1106,8 +1109,10 @@ const ClinicListPage = () => {
               去模拟门诊体验一下
             </Link>
           </div>
-         )}
-       </main>
+        )}
+      </>
+    )}
+        </main>
 
        {/* 手动上传病历对话框 */}
        {uploadOpen && (
