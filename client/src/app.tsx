@@ -109,6 +109,8 @@ import EmrSurgeryNotePage from './pages/Hospital/Emr/EmrSurgeryNotePage';
 import EmrAnesthesiaNotePage from './pages/Hospital/Emr/EmrAnesthesiaNotePage';
 import EmrDischargeSummaryPage from './pages/Hospital/Emr/EmrDischargeSummaryPage';
 import EmrDeathRecordPage from './pages/Hospital/Emr/EmrDeathRecordPage';
+import EmrDeathDiscussionPage from './pages/Hospital/Emr/EmrDeathDiscussionPage';
+import ConsentInvoluntaryPage from './pages/Hospital/Emr/ConsentInvoluntaryPage';
 import EmrLongTermOrdersPage from './pages/Hospital/Emr/EmrLongTermOrdersPage';
 import EmrTemporaryOrdersPage from './pages/Hospital/Emr/EmrTemporaryOrdersPage';
 import EmrPrescriptionPage from './pages/Hospital/Emr/EmrPrescriptionPage';
@@ -163,6 +165,10 @@ import MonitorPage from './pages/Hospital/Icu/MonitorPage';
 import IcuNursingPage from './pages/Hospital/Icu/IcuNursingPage';
 import IcuOrdersPage from './pages/Hospital/Icu/IcuOrdersPage';
 import IcuScoresPage from './pages/Hospital/Icu/IcuScoresPage';
+import IcuPatientOverviewPage from './pages/Hospital/Icu/IcuPatientOverviewPage';
+import IcuHandoverPage from './pages/Hospital/Icu/IcuHandoverPage';
+import IcuInfectionPage from './pages/Hospital/Icu/IcuInfectionPage';
+import IcuEquipmentPage from './pages/Hospital/Icu/IcuEquipmentPage';
 import PisLayout from './pages/Hospital/Pis/PisLayout';
 import PisDashboardPage from './pages/Hospital/Pis/PisDashboardPage';
 import ReviewPage from './pages/Hospital/Pis/ReviewPage';
@@ -171,6 +177,9 @@ import PisInventoryPage from './pages/Hospital/Pis/InventoryPage';
 import StocktakePage from './pages/Hospital/Pis/StocktakePage';
 import SpecialPage from './pages/Hospital/Pis/SpecialPage';
 import DrugCatalogPage from './pages/Hospital/Pis/DrugCatalogPage';
+import OutpatientPharmacyPage from './pages/Hospital/Pis/OutpatientPharmacyPage';
+import InpatientPharmacyPage from './pages/Hospital/Pis/InpatientPharmacyPage';
+import PisReportPage from './pages/Hospital/Pis/PisReportPage';
 import HrpLayout from './pages/Hospital/Hrp/HrpLayout';
 import HrpDashboardPage from './pages/Hospital/Hrp/HrpDashboardPage';
 import HrPage from './pages/Hospital/Hrp/HrPage';
@@ -178,6 +187,12 @@ import FinancePage from './pages/Hospital/Hrp/FinancePage';
 import MaterialPage from './pages/Hospital/Hrp/MaterialPage';
 import HrpEquipmentPage from './pages/Hospital/Hrp/HrpEquipmentPage';
 import HrpCostPage from './pages/Hospital/Hrp/HrpCostPage';
+import HrpStaffPage from './pages/Hospital/Hrp/HrpStaffPage';
+import HrpAttendancePage from './pages/Hospital/Hrp/HrpAttendancePage';
+import HrpSalaryPage from './pages/Hospital/Hrp/HrpSalaryPage';
+import HrpRevenuePage from './pages/Hospital/Hrp/HrpRevenuePage';
+import HrpExpensePage from './pages/Hospital/Hrp/HrpExpensePage';
+import HrpFinanceReportPage from './pages/Hospital/Hrp/HrpFinanceReportPage';
 import HrpMaterialInventoryPage from './pages/Hospital/Hrp/HrpMaterialInventoryPage';
 import HrpPurchasePage from './pages/Hospital/Hrp/HrpPurchasePage';
 import HrpWarehousePage from './pages/Hospital/Hrp/HrpWarehousePage';
@@ -188,6 +203,7 @@ import AuditPage from './pages/Hospital/Insurance/AuditPage';
 import RemotePage from './pages/Hospital/Insurance/RemotePage';
 import InsuranceCatalogPage from './pages/Hospital/Insurance/InsuranceCatalogPage';
 import InsuranceReportPage from './pages/Hospital/Insurance/InsuranceReportPage';
+import InsurancePolicyPage from './pages/Hospital/Insurance/InsurancePolicyPage';
 import InfectionLayout from './pages/Hospital/Infection/InfectionLayout';
 import InfectionDashboardPage from './pages/Hospital/Infection/InfectionDashboardPage';
 import SurveillancePage from './pages/Hospital/Infection/SurveillancePage';
@@ -195,6 +211,8 @@ import InfectionReportPage from './pages/Hospital/Infection/ReportPage';
 import AntibioticPage from './pages/Hospital/Infection/AntibioticPage';
 import InfectionOutbreakPage from './pages/Hospital/Infection/InfectionOutbreakPage';
 import InfectionHandHygienePage from './pages/Hospital/Infection/InfectionHandHygienePage';
+import TargetedSurveillancePage from './pages/Hospital/Infection/TargetedSurveillancePage';
+import EnvironmentMonitorPage from './pages/Hospital/Infection/EnvironmentMonitorPage';
 import OaLayout from './pages/Hospital/Oa/OaLayout';
 import OaDashboardPage from './pages/Hospital/Oa/OaDashboardPage';
 import DocumentPage from './pages/Hospital/Oa/DocumentPage';
@@ -353,6 +371,7 @@ const RoutesComponent = () => {
             <Route path="inpatient/anesthesia" element={<EmrAnesthesiaNotePage />} />
             <Route path="inpatient/discharge-summary" element={<EmrDischargeSummaryPage />} />
             <Route path="inpatient/death" element={<EmrDeathRecordPage />} />
+            <Route path="inpatient/death-discussion" element={<EmrDeathDiscussionPage />} />
             <Route path="orders" element={<EmrOrdersPage />} />
             <Route path="orders/long-term" element={<EmrLongTermOrdersPage />} />
             <Route path="orders/temporary" element={<EmrTemporaryOrdersPage />} />
@@ -363,6 +382,7 @@ const RoutesComponent = () => {
             <Route path="consent/special" element={<ConsentSpecialPage />} />
             <Route path="consent/self-pay" element={<ConsentSelfPayPage />} />
             <Route path="consent/critical" element={<ConsentCriticalPage />} />
+            <Route path="consent/involuntary" element={<ConsentInvoluntaryPage />} />
             <Route path="quality/list" element={<QualityListPage />} />
             <Route path="quality/defect" element={<QualityDefectPage />} />
             <Route path="quality/archive" element={<QualityArchivePage />} />
@@ -427,6 +447,10 @@ const RoutesComponent = () => {
             <Route path="nursing" element={<IcuNursingPage />} />
             <Route path="orders" element={<IcuOrdersPage />} />
             <Route path="scores" element={<IcuScoresPage />} />
+            <Route path="patients" element={<IcuPatientOverviewPage />} />
+            <Route path="handover" element={<IcuHandoverPage />} />
+            <Route path="infection" element={<IcuInfectionPage />} />
+            <Route path="equipment" element={<IcuEquipmentPage />} />
           </Route>
           <Route path="pis" element={<PisLayout />}>
             <Route index element={<PisDashboardPage />} />
@@ -437,6 +461,9 @@ const RoutesComponent = () => {
             <Route path="stocktake" element={<StocktakePage />} />
             <Route path="special" element={<SpecialPage />} />
             <Route path="drug-catalog" element={<DrugCatalogPage />} />
+            <Route path="outpatient" element={<OutpatientPharmacyPage />} />
+            <Route path="inpatient" element={<InpatientPharmacyPage />} />
+            <Route path="report" element={<PisReportPage />} />
           </Route>
           <Route path="hrp" element={<HrpLayout />}>
             <Route index element={<HrpDashboardPage />} />
@@ -449,6 +476,12 @@ const RoutesComponent = () => {
             <Route path="warehouse" element={<HrpWarehousePage />} />
             <Route path="equipment" element={<HrpEquipmentPage />} />
             <Route path="cost" element={<HrpCostPage />} />
+            <Route path="hr/staff" element={<HrpStaffPage />} />
+            <Route path="hr/attendance" element={<HrpAttendancePage />} />
+            <Route path="hr/salary" element={<HrpSalaryPage />} />
+            <Route path="finance/revenue" element={<HrpRevenuePage />} />
+            <Route path="finance/expense" element={<HrpExpensePage />} />
+            <Route path="finance/report" element={<HrpFinanceReportPage />} />
           </Route>
           <Route path="insurance" element={<InsuranceLayout />}>
             <Route index element={<InsuranceDashboardPage />} />
@@ -458,6 +491,7 @@ const RoutesComponent = () => {
             <Route path="remote" element={<RemotePage />} />
             <Route path="catalog" element={<InsuranceCatalogPage />} />
             <Route path="report" element={<InsuranceReportPage />} />
+            <Route path="policy" element={<InsurancePolicyPage />} />
           </Route>
           <Route path="infection" element={<InfectionLayout />}>
             <Route index element={<InfectionDashboardPage />} />
@@ -467,6 +501,8 @@ const RoutesComponent = () => {
             <Route path="antibiotic" element={<AntibioticPage />} />
             <Route path="outbreak" element={<InfectionOutbreakPage />} />
             <Route path="hand-hygiene" element={<InfectionHandHygienePage />} />
+            <Route path="targeted" element={<TargetedSurveillancePage />} />
+            <Route path="environment" element={<EnvironmentMonitorPage />} />
           </Route>
           <Route path="oa" element={<OaLayout />}>
             <Route index element={<OaDashboardPage />} />
