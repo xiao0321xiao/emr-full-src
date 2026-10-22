@@ -12,6 +12,7 @@ interface PatientSelectProps {
   width?: string;
   disabled?: boolean;
   items?: Patient[];
+  onSearch?: (keyword: string) => void;
 }
 
 export function PatientSelect({
@@ -23,6 +24,7 @@ export function PatientSelect({
   width,
   disabled,
   items,
+  onSearch,
 }: PatientSelectProps) {
   const patientList = items ?? PATIENT_LIST;
   const [customItems, setCustomItems] = useState<Patient[]>([]);
@@ -83,6 +85,7 @@ export function PatientSelect({
           </div>
         </div>
       )}
+      onSearch={onSearch}
     />
   );
 }

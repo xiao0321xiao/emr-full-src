@@ -51,6 +51,11 @@ import type {
     HisCreateDictItemRequest,
     HisUpdateDictItemRequest,
     HisSystemMetrics,
+    HisAdmissionRequest,
+    CreateHisAdmissionRequestRequest,
+    HisAdmissionRequestListResponse,
+    PatientSearchItem,
+    PatientSearchResponse,
   } from '@shared/api.interface';
 
 export async function listCampuses(): Promise<HisCampus[]> {
@@ -469,6 +474,67 @@ export async function deleteDictItem(id: string): Promise<{ success: boolean }> 
 
 export async function getSystemMetrics(): Promise<HisSystemMetrics> {
   const res = await axiosForBackend.get('/api/his/ops/metrics');
+  return res.data;
+}
+
+// ========== 入院申请 ==========
+
+function getHisToken(): string {
+  return localStorage.getItem('his_token') || '';
+}
+
+export async function createAdmissionRequest(
+  data: CreateHisAdmissionRequestRequest,
+): Promise<HisAdmissionRequest> {
+  const token = getHisToken();
+  const res = await axiosForBackend.post('/api/his/admission-requests', data, {
+    headers: { 'x-his-token': token },
+  });
+  return res.data;
+}
+
+export async function listAdmissionRequests(params: {
+  status?: string;
+  keyword?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<HisAdmissionRequestListResponse> {
+  const token = getHisToken();
+  const res = await axiosForBackend.get('/api/his/admission-requests', {
+    params,
+    headers: { 'x-his-token': token },
+  });
+  return res.data;
+}
+
+export async function confirmAdmissionRequest(id: string): Promise<HisAdmissionRequest> {
+  const token = getHisToken();
+  const res = await axiosForBackend.post(`/api/his/admission-requests/${id}/confirm`, {}, {
+    headers: { 'x-his-token': token },
+  });
+  return res.data;
+}
+
+export async function rejectAdmissionRequest(id: string): Promise<HisAdmissionRequest> {
+  const token = getHisToken();
+  const res = await axiosForBackend.post(`/api/his/admission-requests/${id}/reject`, {}, {
+    headers: { 'x-his-token': token },
+  });
+  return res.data;
+}
+
+// ========== 全局患者搜索 ==========
+
+export async function searchPatients(params: {
+  keyword: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<PatientSearchResponse> {
+  const token = getHisToken();
+  const res = await axiosForBackend.get('/api/his/patients/search', {
+    params,
+    headers: { 'x-his-token': token },
+  });
   return res.data;
 }
 

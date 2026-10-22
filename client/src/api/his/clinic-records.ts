@@ -2,6 +2,7 @@ import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBac
 import type {
   ClinicRecord,
   ClinicRecordListResponse,
+  CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
 } from '@shared/api.interface';
 
@@ -39,6 +40,15 @@ export async function updateClinicRecord(
   data: UpdateClinicRecordRequest,
 ): Promise<{ success: boolean }> {
   const res = await axiosForBackend.patch(`/api/his/clinic-records/${id}`, data, {
+    headers: getAuthHeaders(),
+  });
+  return res.data;
+}
+
+export async function createClinicRecord(
+  data: CreateClinicRecordRequest,
+): Promise<{ id: string; recordNo: string }> {
+  const res = await axiosForBackend.post('/api/his/clinic-records', data, {
     headers: getAuthHeaders(),
   });
   return res.data;

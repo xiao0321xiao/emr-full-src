@@ -27,6 +27,7 @@ import { Search } from 'lucide-react';
 import type { Patient } from '@client/src/data/patients';
 import type { HisDepartment } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
+import type { PatientSearchItem } from '@shared/api.interface';
 
 const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
 const OUTPATIENT_STORAGE_KEY = 'his_outpatient_records';
@@ -126,6 +127,63 @@ export default function DispensePage() {
     }));
     return inpatientPatients;
   }, [inpatients]);
+
+  // 后端患者搜索结果
+  const [backendPatients, setBackendPatients] = useState<Patient[]>([]);
+  const [searchingPatient, setSearchingPatient] = useState(false);
+
+  const searchResultToPatient = (item: PatientSearchItem): Patient => ({
+    id: item.id,
+    name: item.name,
+    gender: (item.gender as '男' | '女') || '男',
+    age: Number(item.age) || 0,
+    department: item.patientType || '',
+    bedNo: '',
+    hospitalNo: item.patientNo,
+    diagnosis: '',
+  });
+
+  const handlePatientSearch = async (keyword: string) => {
+    const kw = keyword.trim();
+    if (!kw || kw.length < 1) {
+      setBackendPatients([]);
+      return;
+    }
+    try {
+      setSearchingPatient(true);
+      const res = await hisApi.searchPatients({
+        keyword: kw,
+        page: 1,
+        pageSize: 20,
+      });
+      const patients = res.items.map(searchResultToPatient);
+      setBackendPatients(patients);
+    } catch (e: unknown) {
+      logger.error('患者搜索失败', e);
+      setBackendPatients([]);
+    } finally {
+      setSearchingPatient(false);
+    }
+  };
+
+  // 合并本地 + 后端搜索结果（去重）
+  const mergedPatientOptions = useMemo<Patient[]>(() => {
+    const seen = new Set<string>();
+    const result: Patient[] = [];
+    for (const p of backendPatients) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        result.push(p);
+      }
+    }
+    for (const p of patientOptions) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        result.push(p);
+      }
+    }
+    return result;
+  }, [backendPatients, patientOptions]);
 
   const loadData = async () => {
     setLoading(true);
@@ -427,9 +485,10 @@ export default function DispensePage() {
               <PatientSelect
                 value={form.patientId}
                 onChange={handlePatientChange}
-                items={patientOptions}
+                items={mergedPatientOptions}
                 placeholder="搜索患者姓名/住院号"
                 allowCreate
+                onSearch={handlePatientSearch}
               />
             </div>
             <div className="space-y-1.5">

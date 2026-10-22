@@ -10,8 +10,10 @@ import {
   FileText,
   CalendarDays,
   Stethoscope,
+  Search,
 } from 'lucide-react';
 import * as api from '@client/src/api';
+import * as hisApi from '@client/src/api/his';
 import * as clinicApi from '@client/src/api/clinic';
 import type { ClinicRecord, HisDepartment, HisBed } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -32,7 +34,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/components/ui/select';
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from '@client/src/components/ui/tabs';
 import { Input } from '@client/src/components/ui/input';
+import type { HisAdmissionRequest } from '@shared/api.interface';
 
 const ADMISSION_SOURCE_OPTIONS = [
   '门诊',
@@ -102,12 +111,18 @@ export default function AdmissionPage() {
   const [error, setError] = useState('');
 
   // ========== 住院证相关状态 ==========
-  // 待入院住院证列表
+  // 待入院住院证列表（localStorage 降级）
   const [pendingCerts, setPendingCerts] = useState<AdmissionCertificate[]>([]);
+  // 后端入院申请列表
+  const [admissionRequests, setAdmissionRequests] = useState<HisAdmissionRequest[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [requestKeyword, setRequestKeyword] = useState('');
   // 待入院列表折叠状态（默认展开）
   const [certListCollapsed, setCertListCollapsed] = useState(false);
   // 当前办理入院的住院证 ID（用于保存成功后更新状态）
   const [activeCertId, setActiveCertId] = useState<string | null>(null);
+  // 当前激活 tab
+  const [activeTab, setActiveTab] = useState('pending');
 
   /**
    * 从 localStorage 加载待入院住院证列表
@@ -126,10 +141,40 @@ export default function AdmissionPage() {
     }
   };
 
-  // 页面加载时读取待入院住院证
+  /**
+   * 从后端加载待入院申请列表
+   */
+  const loadAdmissionRequests = async () => {
+    try {
+      setRequestsLoading(true);
+      const res = await hisApi.listAdmissionRequests({
+        status: 'pending',
+        keyword: requestKeyword || undefined,
+        page: 1,
+        pageSize: 50,
+      });
+      setAdmissionRequests(res.items || []);
+    } catch (e: unknown) {
+      logger.error('加载入院申请列表失败', e);
+      setAdmissionRequests([]);
+    } finally {
+      setRequestsLoading(false);
+    }
+  };
+
+  // 页面加载时读取待入院住院证 + 后端入院申请
   useEffect(() => {
     loadPendingCertificates();
+    void loadAdmissionRequests();
   }, []);
+
+  // 搜索关键词变化时重新加载
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadAdmissionRequests();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [requestKeyword]);
 
   useEffect(() => {
     const load = async () => {
@@ -424,6 +469,50 @@ export default function AdmissionPage() {
   };
 
   /**
+   * 确认入院申请（后端接口）
+   */
+  const handleConfirmRequest = async (req: HisAdmissionRequest) => {
+    try {
+      await hisApi.confirmAdmissionRequest(req.id);
+      toast.success('已确认入院，患者已加入在院列表');
+      // 从列表中移除
+      setAdmissionRequests((prev) => prev.filter((r) => r.id !== req.id));
+      // 同步到 localStorage 住院证（状态改为 admitted）
+      try {
+        const all: AdmissionCertificate[] = JSON.parse(
+          localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
+        );
+        const updated = all.map((c) =>
+          c.patientId === req.patientId && c.status === 'pending'
+            ? { ...c, status: 'admitted' as const }
+            : c
+        );
+        localStorage.setItem(ADMISSION_CERT_STORAGE_KEY, JSON.stringify(updated));
+        setPendingCerts(updated.filter((c) => c.status === 'pending'));
+      } catch {
+        // ignore
+      }
+    } catch (e: unknown) {
+      logger.error('确认入院失败', e);
+      toast.error('确认入院失败，请重试');
+    }
+  };
+
+  /**
+   * 拒绝入院申请（后端接口）
+   */
+  const handleRejectRequest = async (req: HisAdmissionRequest) => {
+    try {
+      await hisApi.rejectAdmissionRequest(req.id);
+      toast('已拒绝该入院申请');
+      setAdmissionRequests((prev) => prev.filter((r) => r.id !== req.id));
+    } catch (e: unknown) {
+      logger.error('拒绝入院申请失败', e);
+      toast.error('操作失败，请重试');
+    }
+  };
+
+  /**
    * 更新指定住院证的状态（写入 localStorage）
    * 入院登记成功后调用，将状态从 pending 改为 admitted
    */
@@ -518,8 +607,18 @@ export default function AdmissionPage() {
     }
   };
 
-  // 待入院数量徽标
-  const pendingCount = pendingCerts.length;
+  // 待入院数量徽标（后端 + 本地合并）
+  const pendingCount = admissionRequests.length + pendingCerts.length;
+
+  if (loading) {
+    return (
+      <div className="bg-white rounded-lg p-6 shadow-sm">
+        <div className="text-slate-500 text-center py-12">加载中...</div>
+      </div>
+    );
+  }
+
+  const allRequestsCount = admissionRequests.length + pendingCerts.length;
 
   if (loading) {
     return (
@@ -531,9 +630,24 @@ export default function AdmissionPage() {
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-lg shadow-sm px-6 py-4 flex items-center">
-        <ClipboardList className="text-blue-600 mr-3" size={22} />
-        <h1 className="text-xl font-bold text-slate-800">入院登记</h1>
+      <div className="bg-white rounded-lg shadow-sm px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center">
+          <ClipboardList className="text-blue-600 mr-3" size={22} />
+          <h1 className="text-xl font-bold text-slate-800">入院登记</h1>
+        </div>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-auto">
+          <TabsList>
+            <TabsTrigger value="pending" className="relative">
+              待入院申请
+              {allRequestsCount > 0 && (
+                <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 bg-emerald-500 text-white text-[10px] font-medium rounded-full">
+                  {allRequestsCount}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="admission">入院登记</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       {error && (
@@ -542,38 +656,34 @@ export default function AdmissionPage() {
         </div>
       )}
 
-      {/* ========== 待入院申请区块（住院证列表） ==========
-          折叠式设计，默认展开。
-          展示所有由门诊开具、状态为 pending 的住院证。
-          点击"办理入院"自动填充下方入院登记表单。 */}
-      <div className="bg-white rounded-lg shadow-sm overflow-hidden">
-        <button
-          type="button"
-          className="w-full px-6 py-4 flex items-center justify-between hover:bg-slate-50 transition-colors"
-          onClick={() => setCertListCollapsed(!certListCollapsed)}
-        >
-          <div className="flex items-center">
-            <FileText size={18} className="mr-2 text-emerald-600" />
-            <h2 className="text-base font-semibold text-slate-800">
-              待入院申请
-            </h2>
-            {pendingCount > 0 && (
-              <span className="ml-2 px-2 py-0.5 bg-emerald-100 text-emerald-700 text-xs font-medium rounded-full">
-                {pendingCount} 条
-              </span>
-            )}
+      {/* ========== 待入院申请 Tab ========== */}
+      {activeTab === 'pending' && (
+        <div className="bg-white rounded-lg shadow-sm overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <FileText size={18} className="text-emerald-600" />
+              <h2 className="text-base font-semibold text-slate-800">
+                待入院申请列表
+              </h2>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={requestKeyword}
+                  onChange={(e) => setRequestKeyword(e.target.value)}
+                  placeholder="搜索患者姓名"
+                  className="h-8 pl-8 w-56 text-sm"
+                />
+              </div>
+            </div>
           </div>
-          {certListCollapsed ? (
-            <ChevronDown size={18} className="text-slate-400" />
-          ) : (
-            <ChevronUp size={18} className="text-slate-400" />
-          )}
-        </button>
 
-        {!certListCollapsed && (
-          <div className="px-6 pb-5 border-t border-slate-100">
-            {pendingCerts.length === 0 ? (
-              <div className="py-8 text-center text-slate-400 text-sm">
+          <div className="px-6 py-4">
+            {requestsLoading ? (
+              <div className="py-8 text-center text-slate-400 text-sm">加载中...</div>
+            ) : admissionRequests.length === 0 && pendingCerts.length === 0 ? (
+              <div className="py-12 text-center text-slate-400 text-sm">
                 暂无待入院申请
               </div>
             ) : (
@@ -584,21 +694,70 @@ export default function AdmissionPage() {
                       <th className="text-left px-3 py-2 font-medium">患者姓名</th>
                       <th className="text-left px-3 py-2 font-medium">性别</th>
                       <th className="text-left px-3 py-2 font-medium">年龄</th>
+                      <th className="text-left px-3 py-2 font-medium">申请科室</th>
                       <th className="text-left px-3 py-2 font-medium">初步诊断</th>
-                      <th className="text-left px-3 py-2 font-medium">拟收科室</th>
-                      <th className="text-left px-3 py-2 font-medium">开证医生</th>
-                      <th className="text-left px-3 py-2 font-medium">开证日期</th>
+                      <th className="text-left px-3 py-2 font-medium">申请医生</th>
+                      <th className="text-left px-3 py-2 font-medium">申请时间</th>
                       <th className="text-left px-3 py-2 font-medium">操作</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {pendingCerts.map((cert) => (
+                    {/* 后端入院申请 */}
+                    {admissionRequests.map((req) => (
                       <tr
-                        key={cert.id}
+                        key={req.id}
                         className="border-t border-slate-100 hover:bg-slate-50 transition-colors"
                       >
                         <td className="px-3 py-2 text-slate-800 font-medium">
+                          {req.patientName}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {req.gender || '-'}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {req.age ? `${req.age} 岁` : '-'}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {req.toDepartment || '-'}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
+                          {req.preliminaryDiagnosis || '-'}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {req.admittingDoctor || '-'}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {formatDate(req.createdAt)}
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              className="px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700 transition-colors"
+                              onClick={() => void handleConfirmRequest(req)}
+                            >
+                              办理入院
+                            </button>
+                            <button
+                              type="button"
+                              className="px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors"
+                              onClick={() => void handleRejectRequest(req)}
+                            >
+                              拒绝
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {/* localStorage 本地住院证（降级显示） */}
+                    {pendingCerts.map((cert) => (
+                      <tr
+                        key={cert.id}
+                        className="border-t border-slate-100 hover:bg-slate-50 transition-colors bg-amber-50/30"
+                      >
+                        <td className="px-3 py-2 text-slate-800 font-medium">
                           {cert.patientName}
+                          <span className="ml-1.5 text-[10px] text-amber-600 bg-amber-100 px-1.5 py-0.5 rounded">本地</span>
                         </td>
                         <td className="px-3 py-2 text-slate-600">
                           {cert.gender}
@@ -606,11 +765,11 @@ export default function AdmissionPage() {
                         <td className="px-3 py-2 text-slate-600">
                           {cert.age} 岁
                         </td>
-                        <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
-                          {cert.diagnosis || '-'}
-                        </td>
                         <td className="px-3 py-2 text-slate-600">
                           {cert.targetDepartment}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
+                          {cert.diagnosis || '-'}
                         </td>
                         <td className="px-3 py-2 text-slate-600">
                           {cert.doctorName}
@@ -622,7 +781,10 @@ export default function AdmissionPage() {
                           <button
                             type="button"
                             className="px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700 transition-colors"
-                            onClick={() => handleAdmitFromCertificate(cert)}
+                            onClick={() => {
+                              handleAdmitFromCertificate(cert);
+                              setActiveTab('admission');
+                            }}
                           >
                             办理入院
                           </button>
@@ -634,10 +796,12 @@ export default function AdmissionPage() {
               </div>
             )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      <div id="admission-form-section" className="grid grid-cols-12 gap-4">
+      {/* ========== 入院登记 Tab ========== */}
+      {activeTab === 'admission' && (
+        <div id="admission-form-section" className="grid grid-cols-12 gap-4">
         {/* Left: Outpatient patient selection */}
         <div className="col-span-5 bg-white rounded-lg shadow-sm p-5">
           <h2 className="text-base font-semibold text-slate-800 mb-4 flex items-center">
@@ -887,8 +1051,9 @@ export default function AdmissionPage() {
               <ArrowRight size={16} className="ml-2" />
             </button>
           </div>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

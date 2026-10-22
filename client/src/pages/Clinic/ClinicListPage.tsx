@@ -9,14 +9,17 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
+  Upload,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   listMyClinicRecords,
   deleteClinicRecord,
   batchDeleteClinicRecords,
 } from '@client/src/api/clinic';
-import type { ClinicRecord } from '@shared/api.interface';
+import { createClinicRecord as createHisClinicRecord } from '@client/src/api/his/clinic-records';
+import type { ClinicRecord, CreateClinicRecordRequest } from '@shared/api.interface';
 import {
   getAllRecords as getLocalRecords,
   deleteRecord as deleteLocalRecord,
@@ -44,6 +47,9 @@ const ClinicListPage = () => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  const SYNCED_IDS_KEY = 'his_outpatient_synced_ids';
 
   const loadRecords = async () => {
     setLoading(true);
@@ -261,6 +267,217 @@ const ClinicListPage = () => {
     return record.diagnoses[0].displayName || record.diagnoses[0].diseaseKey;
   };
 
+  // 同步本地 his_outpatient_records 到后台
+  const handleSyncToBackend = async () => {
+    try {
+      const raw = localStorage.getItem('his_outpatient_records');
+      if (!raw) {
+        toast.info('暂无可同步的门诊病历');
+        return;
+      }
+      const records = JSON.parse(raw) as Array<{
+        id: string;
+        patientId: string;
+        patientName: string;
+        gender: string;
+        age: number;
+        department: string;
+        visitTime: string;
+        chiefComplaint: string;
+        presentIllness: string;
+        pastHistory: {
+          diseaseHistory: string;
+          surgeryHistory: string;
+          transfusionHistory: string;
+          allergyHistory: string;
+        };
+        personalHistory: string;
+        familyHistory: string;
+        physicalExam: {
+          general: string;
+          head: string;
+          neck: string;
+          chest: string;
+          abdomen: string;
+          extremities: string;
+          nervous: string;
+        };
+        diagnosis: string;
+        treatmentOpinion: string;
+        treatmentPlan: {
+          drug: string;
+          surgery: string;
+          psychology: string;
+          rehab: string;
+          other: string | unknown[];
+        };
+        prescriptions: Array<{
+          id: string;
+          drugId: string;
+          genericName: string;
+          brandName: string;
+          dosageForm: string;
+          spec: string;
+          manufacturer: string;
+          usage: string;
+          dosage: string;
+          dosageUnit: string;
+          frequency: string;
+          days: number;
+          quantity: number;
+          unit: string;
+          price: number;
+        }>;
+        doctorName: string;
+      }>;
+
+      if (!records || records.length === 0) {
+        toast.info('暂无可同步的门诊病历');
+        return;
+      }
+
+      // 读取已同步的 ID 列表，避免重复上传
+      const syncedRaw = localStorage.getItem(SYNCED_IDS_KEY);
+      const syncedIds = new Set<string>(syncedRaw ? JSON.parse(syncedRaw) : []);
+
+      const toSync = records.filter((r) => !syncedIds.has(r.id));
+      if (toSync.length === 0) {
+        toast.info('所有病历均已同步，无需重复上传');
+        return;
+      }
+
+      setSyncing(true);
+      let successCount = 0;
+      let failCount = 0;
+      const newlySynced: string[] = [];
+
+      for (const rec of toSync) {
+        try {
+          // 将 diagnosis 文本按行解析为诊断数组
+          const diagLines = (rec.diagnosis || '')
+            .split(/\n|，|；|,|;/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const diagnoses = diagLines.length > 0
+            ? diagLines.map((line) => ({
+                diseaseKey: line,
+                displayName: line,
+              }))
+            : [{ diseaseKey: '未填写', displayName: '未填写' }];
+
+          // 诊疗意见转成 treatmentPlan 数组
+          const planLines = (rec.treatmentOpinion || '')
+            .split(/\n/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const treatmentPlan = planLines.map((line, idx) => ({
+            key: `plan_${idx}`,
+            name: line,
+          }));
+
+          // pastHistory 拼成字符串
+          const ph = rec.pastHistory as
+            | { diseaseHistory?: string; surgeryHistory?: string; transfusionHistory?: string; allergyHistory?: string }
+            | undefined;
+          const pastHistoryParts: string[] = [];
+          if (ph?.diseaseHistory) pastHistoryParts.push(`既往病史：${ph.diseaseHistory}`);
+          if (ph?.surgeryHistory) pastHistoryParts.push(`手术史：${ph.surgeryHistory}`);
+          if (ph?.transfusionHistory) pastHistoryParts.push(`输血史：${ph.transfusionHistory}`);
+          if (ph?.allergyHistory) pastHistoryParts.push(`过敏史：${ph.allergyHistory}`);
+          const pastHistoryStr = pastHistoryParts.join('；') || '无';
+
+          // prescriptions 映射
+          const prescriptions = (rec.prescriptions || []).map((p) => ({
+            drugKey: p.drugId || p.genericName,
+            drugName: p.genericName,
+            form: p.dosageForm,
+            specLabel: p.spec,
+            manufacturer: p.manufacturer,
+            dosage: `${p.dosage}${p.dosageUnit || ''}`,
+            frequency: p.frequency,
+            usage: p.usage,
+            durationDays: p.days,
+            quantity: p.quantity,
+          }));
+
+          // physicalExam 映射
+          const pe = rec.physicalExam as
+            | { general?: string; head?: string; neck?: string; chest?: string; abdomen?: string; extremities?: string; nervous?: string }
+            | undefined;
+          const physicalExam = {
+            consciousness: pe?.general ? ['一般情况：' + pe.general] : [],
+            orientation: [] as string[],
+            perception: pe?.head ? ['头部：' + pe.head] : [],
+            thinking: pe?.neck ? ['颈部：' + pe.neck] : [],
+            emotion: pe?.chest ? ['胸部：' + pe.chest] : [],
+            cognition: pe?.abdomen ? ['腹部：' + pe.abdomen] : [],
+            behavior: pe?.extremities ? ['四肢：' + pe.extremities] : [],
+            general: pe?.nervous || '',
+            notes: '',
+          };
+
+          // 生成 recordNo
+          const dateStr = rec.visitTime ? rec.visitTime.slice(0, 10).replace(/-/g, '') : new Date().toISOString().slice(0, 10).replace(/-/g, '');
+          const recordNo = `MZ${dateStr}${Math.floor(Math.random() * 9000 + 1000)}`;
+
+          const payload: CreateClinicRecordRequest = {
+            recordNo,
+            patientName: rec.patientName,
+            gender: rec.gender,
+            age: String(rec.age),
+            phone: '',
+            department: rec.department,
+            departments: [rec.department],
+            visitDate: rec.visitTime,
+            chiefComplaint: rec.chiefComplaint || '',
+            presentIllness: rec.presentIllness || '',
+            pastHistory: pastHistoryStr,
+            personalHistory: rec.personalHistory || '',
+            familyHistory: rec.familyHistory || '',
+            physicalExam,
+            auxiliaryExam: '',
+            diagnoses,
+            treatmentPlan,
+            nonDrugTreatment: '',
+            healthEducation: '',
+            prescriptions,
+            doctorName: rec.doctorName || '',
+          };
+
+          await createHisClinicRecord(payload);
+          successCount += 1;
+          newlySynced.push(rec.id);
+        } catch (err: unknown) {
+          failCount += 1;
+          logger.error('同步单条病历失败', err);
+        }
+      }
+
+      // 保存已同步 ID
+      if (newlySynced.length > 0) {
+        const allSynced = new Set([...syncedIds, ...newlySynced]);
+        localStorage.setItem(SYNCED_IDS_KEY, JSON.stringify([...allSynced]));
+      }
+
+      if (failCount === 0) {
+        toast.success(`同步成功，共上传 ${successCount} 条病历`);
+      } else {
+        toast.warning(`同步完成：成功 ${successCount} 条，失败 ${failCount} 条`);
+      }
+
+      // 刷新列表
+      loadRecords();
+    } catch (err: unknown) {
+      logger.error('同步病历到后台失败', err);
+      const msg =
+        (err as { response?: { data?: { error?: { message?: string } } } })
+          ?.response?.data?.error?.message || '同步失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
@@ -334,39 +551,59 @@ const ClinicListPage = () => {
           </div>
          ) : records.length > 0 ? (
            <>
-             {/* 批量操作栏 */}
-             <div
-               className="mb-3 bg-white border border-[#bee3f8] rounded-[2px] px-4 py-3 flex items-center justify-between"
-             >
-               <label className="flex items-center gap-2 cursor-pointer text-sm text-[#4a5568]">
-                 <input
-                   type="checkbox"
-                   checked={selectedIds.size === records.length && records.length > 0}
-                   onChange={toggleSelectAll}
-                   className="w-4 h-4 accent-[#3182ce] rounded"
-                 />
-                 <span>
-                   全选
-                   {selectedIds.size > 0 && (
-                     <span className="text-[#3182ce] ml-1">
-                       （已选 {selectedIds.size} 条）
-                     </span>
-                   )}
-                 </span>
-               </label>
-               <button
-                 onClick={() => selectedIds.size > 0 && setBatchDeleteOpen(true)}
-                 disabled={selectedIds.size === 0}
-                 className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
-                 style={{
-                   backgroundColor:
-                     selectedIds.size > 0 ? '#c53030' : '#cbd5e0',
-                 }}
-               >
-                 <Trash2 className="w-3.5 h-3.5" />
-                 批量删除
-               </button>
-             </div>
+              {/* 批量操作栏 */}
+              <div
+                className="mb-3 bg-white border border-[#bee3f8] rounded-[2px] px-4 py-3 flex items-center justify-between"
+              >
+                <label className="flex items-center gap-2 cursor-pointer text-sm text-[#4a5568]">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.size === records.length && records.length > 0}
+                    onChange={toggleSelectAll}
+                    className="w-4 h-4 accent-[#3182ce] rounded"
+                  />
+                  <span>
+                    全选
+                    {selectedIds.size > 0 && (
+                      <span className="text-[#3182ce] ml-1">
+                        （已选 {selectedIds.size} 条）
+                      </span>
+                    )}
+                  </span>
+                </label>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleSyncToBackend}
+                    disabled={syncing}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
+                    style={{ backgroundColor: syncing ? '#cbd5e0' : '#3182ce' }}
+                  >
+                    {syncing ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        同步中...
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="w-3.5 h-3.5" />
+                        同步到后台
+                      </>
+                    )}
+                  </button>
+                  <button
+                    onClick={() => selectedIds.size > 0 && setBatchDeleteOpen(true)}
+                    disabled={selectedIds.size === 0}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
+                    style={{
+                      backgroundColor:
+                        selectedIds.size > 0 ? '#c53030' : '#cbd5e0',
+                    }}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    批量删除
+                  </button>
+                </div>
+              </div>
 
              <div className="space-y-3">
                {records.map((record: MergedRecord) => (
