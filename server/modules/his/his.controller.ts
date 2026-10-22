@@ -123,7 +123,7 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
   age!: string;
 
   @IsString()
-  @IsNotEmpty({ message: '电话不能为空' })
+  @IsOptional()
   @MaxLength(20)
   phone!: string;
 

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useState, useEffect } from 'react';
 import { NavLink, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { toast } from 'sonner';
+import hospitalLogo from '@client/src/assets/hospital/n.png';
 import {
   LayoutDashboard,
   BedDouble,
@@ -11,10 +12,12 @@ import {
   Receipt,
   ClipboardList,
   FileBarChart,
+  Scissors,
+  FileText,
   Home as HomeIcon,
   ChevronDown,
   ChevronRight,
-  Building2,
+
   Activity,
   LayoutGrid,
   Settings,
@@ -55,6 +58,7 @@ import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { getCampuses } from '@client/src/api/his';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
+import { Image } from '@client/src/components/ui/image';
 
 const DUTY_DOCTOR_KEY = 'his_duty_doctor';
 const CAMPUS_KEY = 'his_current_campus';
@@ -146,7 +150,20 @@ const menuItems: MenuItem[] = [
       { key: 'exam-pathology', label: '病理检查', path: '/his/exam/pathology' },
     ],
   },
-  // 六、住院
+  // 六、电子病历
+  {
+    key: 'emr',
+    label: '电子病历',
+    icon: <FileText size={18} />,
+    children: [
+      { key: 'emr-inpatient', label: '住院病历', path: '/hospital/emr/inpatient' },
+      { key: 'emr-discharge', label: '出院小结', path: '/hospital/emr/inpatient/discharge-summary' },
+      { key: 'emr-prescription', label: '处方管理', path: '/hospital/emr/orders/prescription' },
+      { key: 'emr-consent-surgery', label: '手术知情同意书', path: '/hospital/emr/consent/surgery' },
+      { key: 'emr-consent-anesthesia', label: '麻醉知情同意书', path: '/hospital/emr/consent/anesthesia' },
+    ],
+  },
+  // 七、住院
   {
     key: 'inpatient',
     label: '住院管理',
@@ -165,7 +182,19 @@ const menuItems: MenuItem[] = [
       { key: 'nurse-nursing', label: '护理记录', path: '/his/nurse/nursing' },
     ],
   },
-  // 七、急诊
+  // 八、手术管理
+  {
+    key: 'surgery',
+    label: '手术管理',
+    icon: <Scissors size={18} />,
+    children: [
+      { key: 'or-schedule', label: '手术排班', path: '/hospital/or/schedule' },
+      { key: 'or-request', label: '手术申请', path: '/hospital/or/surgery-request' },
+      { key: 'or-record', label: '手术记录', path: '/hospital/or/surgery-record' },
+      { key: 'or-preop-visit', label: '术前访视', path: '/hospital/or/preop-visit' },
+    ],
+  },
+  // 九、急诊
   {
     key: 'emergency',
     label: '急诊管理',
@@ -176,7 +205,7 @@ const menuItems: MenuItem[] = [
       { key: 'emergency-observation', label: '留观管理', path: '/his/emergency/triage' },
     ],
   },
-  // 八、财务
+  // 十、财务
   {
     key: 'finance',
     label: '财务管理',
@@ -189,7 +218,7 @@ const menuItems: MenuItem[] = [
       { key: 'cashier-deposit', label: '押金管理', path: '/his/cashier/deposit' },
     ],
   },
-  // 九、接口运维
+  // 十一、接口运维
   {
     key: 'integration',
     label: '接口运维',
@@ -377,8 +406,8 @@ export default function HisLayout() {
     <div className="flex h-screen bg-slate-100 overflow-hidden">
       <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0 print:hidden">
         <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
-          <Building2 size={22} className="text-blue-400 mr-2" />
-          <span className="font-bold text-lg">奶龙国第一人民医院 HIS</span>
+          <Image src={hospitalLogo} alt="医院logo" className="w-8 h-8 mr-2 object-contain rounded" />
+          <span className="font-bold text-base leading-tight">奶龙国第一人民医院<br />HIS 系统</span>
         </div>
         <nav className="flex-1 overflow-y-auto py-2 min-h-0">
           {menuItems.map((item) => (
