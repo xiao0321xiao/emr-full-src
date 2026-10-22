@@ -275,7 +275,6 @@ const RoutesComponent = () => {
           <Route path="record-home" element={<RecordHomePage />} />
           <Route path="doctors" element={<DoctorManagementPage />} />
           <Route path="patients" element={<PatientManagementPage />} />
-          <Route path="patients" element={<PatientManagementPage />} />
           {/* 平台安全 */}
           <Route path="platform/users" element={<HisUserManagementPage />} />
           <Route path="platform/audit-log" element={<AuditLogPage />} />

@@ -21,6 +21,7 @@ import {
   getAllRecords as getLocalRecords,
   deleteRecord as deleteLocalRecord,
   getDepartmentDisplay,
+  cleanupOrphanServerRecords,
   type ClinicRecord as LocalClinicRecord,
 } from '@client/src/data/clinic';
 
@@ -104,8 +105,10 @@ const ClinicListPage = () => {
         page,
         pageSize: PAGE_SIZE,
       });
-      // 合并：API 数据优先（按 id 去重），本地记录排在前面
+      // 清理本地缓存中已在服务端不存在的僵尸 UUID 记录
       const serverIds = new Set(result.items.map((r) => r.id));
+      cleanupOrphanServerRecords(serverIds);
+
       const localOnly = localMerged.filter((r) => !serverIds.has(r.id));
       // 本地记录按创建时间倒序
       localOnly.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -151,6 +154,7 @@ const ClinicListPage = () => {
         deleteLocalRecord(id);
       } else {
         await deleteClinicRecord(id);
+        deleteLocalRecord(id);
       }
       setDeleteConfirmId(null);
       setSelectedIds((prev) => {
@@ -158,11 +162,14 @@ const ClinicListPage = () => {
         next.delete(id);
         return next;
       });
-      // 如果当前页只剩一条且不是第一页，回到上一页
-      if (records.length === 1 && page > 1) {
+      // 乐观更新：立即从列表中移除
+      const remaining = records.filter((r) => r.id !== id);
+      setRecords(remaining);
+      setTotal((t) => Math.max(0, t - 1));
+
+      // 如果当前页删空了且不是第一页，回到上一页
+      if (remaining.length === 0 && page > 1) {
         setPage(page - 1);
-      } else {
-        loadRecords();
       }
     } catch (err: unknown) {
       logger.error('删除病历失败', err);
@@ -172,6 +179,7 @@ const ClinicListPage = () => {
       setError(
         axiosErr.response?.data?.error?.message || '删除失败，请稍后重试',
       );
+      loadRecords();
     } finally {
       setDeleting(false);
     }
@@ -216,15 +224,22 @@ const ClinicListPage = () => {
       }
       if (serverIds.length > 0) {
         await batchDeleteClinicRecords(serverIds);
+        for (const id of serverIds) {
+          deleteLocalRecord(id);
+        }
       }
 
       setBatchDeleteOpen(false);
       setSelectedIds(new Set());
-      const remainingAfterDelete = records.length - idList.length;
-      if (remainingAfterDelete <= 0 && page > 1) {
+      // 乐观更新：立即从列表中移除已删记录
+      const idSet = new Set(idList);
+      const remaining = records.filter((r) => !idSet.has(r.id));
+      setRecords(remaining);
+      setTotal((t) => Math.max(0, t - idList.length));
+
+      const remainingAfterDelete = remaining.length;
+      if (remainingAfterDelete === 0 && page > 1) {
         setPage(page - 1);
-      } else {
-        loadRecords();
       }
     } catch (err: unknown) {
       logger.error('批量删除病历失败', err);

@@ -12,7 +12,7 @@ import { toPng } from 'html-to-image';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, PSYCHOLOGICAL_ASSESSMENT_SCALES } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, PSYCHOLOGICAL_ASSESSMENT_SCALES } from '@client/src/data/clinic';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
@@ -227,6 +227,7 @@ const ClinicRecordPage = () => {
         if (status === 401) {
           setErrorType('unauthorized');
         } else if (status === 404) {
+          deleteRecord(id);
           setErrorType('notFound');
         } else {
           setErrorType('serverError');

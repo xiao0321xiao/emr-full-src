@@ -7,12 +7,14 @@ import { showConfirm } from '@lark-apaas/client-toolkit';
 import { DrugSelect, ExamItemSelect } from '@client/src/components/selectors';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import {
-  extractDoseUnit,
-  findDrugsByGenericName,
   DOSAGE_UNIT_OPTIONS,
   TIMING_OPTIONS,
-  type DrugItem,
 } from '@client/src/data/drug-database';
+import {
+  findDrugSpecsByGenericName,
+  extractDoseUnitFromSpec,
+  type DrugSpecItem,
+} from '@client/src/data/drugs';
 import type { ExamItem } from '@client/src/data/exam-items';
 import { Pill, Stethoscope, Heart, Sparkles, X, Syringe } from 'lucide-react';
 import { SURGERY_CATALOG, type SurgeryItem } from '@client/src/data/surgery-catalog';
@@ -168,7 +170,7 @@ export default function OrdersPage() {
   const [orderCategory, setOrderCategory] = useState<string>('drug');
 
   // 药品医嘱状态
-  const [selectedDrug, setSelectedDrug] = useState<DrugItem | null>(null);
+  const [selectedDrug, setSelectedDrug] = useState<DrugSpecItem | null>(null);
   const [dosage, setDosage] = useState('');
   const [dosageUnit, setDosageUnit] = useState('');
   const [route, setRoute] = useState('口服');
@@ -177,9 +179,9 @@ export default function OrdersPage() {
 
   // 规格/厂家选择弹窗状态
   const [specDialogOpen, setSpecDialogOpen] = useState(false);
-  const [genericDrugGroup, setGenericDrugGroup] = useState<DrugItem[]>([]);
+  const [genericDrugGroup, setGenericDrugGroup] = useState<DrugSpecItem[]>([]);
   const [selectedMfr, setSelectedMfr] = useState('');
-  const [selectedSpecDrug, setSelectedSpecDrug] = useState<DrugItem | null>(null);
+  const [selectedSpecDrug, setSelectedSpecDrug] = useState<DrugSpecItem | null>(null);
 
   // 检查医嘱状态
   const [selectedExamItems, setSelectedExamItems] = useState<ExamItem[]>([]);
@@ -268,23 +270,15 @@ export default function OrdersPage() {
   const filteredOrders = orders.filter((o) => o.orderType === activeTab);
 
   // 选药后：同一通用名只有一条时直接选中，多条时弹出厂家/规格选择窗
-  const handleDrugSelect = (drug: DrugItem) => {
-    const sameGeneric = findDrugsByGenericName(drug.genericName);
-    if (sameGeneric.length <= 1) {
-      applySelectedDrug(drug);
-      return;
-    }
-    // 多条：打开选择窗
-    setGenericDrugGroup(sameGeneric);
-    setSelectedMfr(sameGeneric[0].manufacturer);
-    setSelectedSpecDrug(null);
-    setSpecDialogOpen(true);
+  const handleDrugSelect = (drug: DrugSpecItem) => {
+    // DrugSelect 组件内部已处理规格选择，这里直接应用
+    applySelectedDrug(drug);
   };
 
-  const applySelectedDrug = (drug: DrugItem) => {
+  const applySelectedDrug = (drug: DrugSpecItem) => {
     setSelectedDrug(drug);
     setDosage(drug.defaultDosage);
-    setDosageUnit(extractDoseUnit(drug.spec));
+    setDosageUnit(extractDoseUnitFromSpec(drug.spec));
     setRoute(
       drug.defaultUsage &&
         (ROUTES as readonly string[]).includes(drug.defaultUsage)
@@ -1158,8 +1152,8 @@ export default function OrdersPage() {
                         showImage={showSignature}
                         label="医师"
                         editable
-                        onSelect={(name) => {
-                          setDoctorName(name);
+                        onSelect={(doctor) => {
+                          setDoctorName(doctor.name);
                           setShowSignature(true);
                         }}
                       />

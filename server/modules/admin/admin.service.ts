@@ -45,7 +45,7 @@ import type {
    TaskParticipantListResponse,
  } from '@shared/api.interface';
 
-const ADMIN_USERNAME = 'XYH';
+const ADMIN_USERNAME = 'LEKE';
 const ADMIN_PASSWORD = '010321';
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 小时
 

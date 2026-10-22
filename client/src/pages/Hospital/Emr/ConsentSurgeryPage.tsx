@@ -157,7 +157,8 @@ export default function ConsentSurgeryPage() {
     window.print();
   };
 
-  const handleDoctorSelect = (name: string) => {
+  const handleDoctorSelect = (doctor: { name: string }) => {
+    const name = doctor.name;
     setSurgeonName(name);
     setDoctorSigned(true);
   };

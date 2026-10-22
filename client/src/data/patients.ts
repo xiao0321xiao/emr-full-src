@@ -3,6 +3,7 @@ export interface Patient {
   name: string;
   /** 性别：'男' | '女' | '其他' | 自定义字符串 */
   gender: string;
+  /** 年龄，数字类型 */
   age: number;
   department: string;
   bedNo: string;

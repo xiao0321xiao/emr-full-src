@@ -74,7 +74,8 @@ export default function ConsentSelfPayPage() {
   const handleSave = () => { toast.success('同意书已保存'); };
   const handleSubmit = () => { toast.success('同意书已提交'); };
 
-  const handleDoctorSelect = (name: string) => {
+  const handleDoctorSelect = (doctor: { name: string }) => {
+    const name = doctor.name;
     setDoctorName(name);
     setDoctorSigned(true);
   };

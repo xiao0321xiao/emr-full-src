@@ -1,0 +1,1 @@
+{"cases":[{"id":1,"priority":"p0","description":"模拟门诊首页右上角有盾牌图标管理员后台入口，点击跳转到管理员登录页（URL含/admin/login）"},{"id":2,"priority":"p0","description":"管理员登录页输入用户名LEKE密码010321提交，登录成功跳转到后台仪表盘"},{"id":3,"priority":"p0","description":"在模拟门诊创建一份病历后回到我的病历列表，点击该记录能正常打开详情页，不出现页面错误或找不到"},{"id":4,"priority":"p0","description":"在我的病历列表删除一条记录，删除后该记录立即从列表消失，刷新页面后也不再出现"}]}

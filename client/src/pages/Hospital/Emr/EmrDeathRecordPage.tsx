@@ -75,12 +75,14 @@ export default function EmrDeathRecordPage() {
     toast.success('已提交审核');
   };
 
-  const handleDoctorSelect = (name: string) => {
+  const handleDoctorSelect = (doctor: { name: string }) => {
+    const name = doctor.name;
     setDoctorName(name);
     setDoctorSigned(true);
   };
 
-  const handleHostDoctorSelect = (name: string) => {
+  const handleHostDoctorSelect = (doctor: { name: string }) => {
+    const name = doctor.name;
     setHostDoctorName(name);
     setHostDoctorSigned(true);
   };

@@ -1,19 +1,25 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@client/src/components/ui/popover';
+import { Input } from '@client/src/components/ui/input';
+import { Search, PenLine } from 'lucide-react';
 import yuekeSign from '@client/src/assets/doctor-signatures/yueke.png';
 import { Image } from '@client/src/components/ui/image';
+import type { Doctor } from '@client/src/data/doctors';
 
 interface DoctorSignatureProps {
   doctorName?: string;
   showImage?: boolean;
   label?: string;
-  onSelect?: (doctorName: string) => void;
+  onSelect?: (doctor: Doctor) => void;
   editable?: boolean;
+  /** 以按钮形式展示：未签名时显示按钮，点击弹出选择框 */
+  buttonMode?: boolean;
+  className?: string;
 }
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
@@ -24,66 +30,195 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   label = '医师签名',
   onSelect,
   editable = false,
+  buttonMode = false,
+  className = '',
 }) => {
   const { doctors } = useDoctors();
   const [open, setOpen] = useState(false);
   const [isSigned, setIsSigned] = useState(false);
+  const [searchKeyword, setSearchKeyword] = useState('');
 
   // 默认医生为乐可（系统内置默认医师）
-  // hasSignature 判断医生是否配置了电子签名图片
-  // showSignatureImage：非 editable 模式下由 showImage 控制；editable 模式下需 isSigned 为 true
   const displayName = doctorName || '乐可';
-  const hasSignature = doctors.find(
-    (d) => d.name === displayName && d.hasSignature,
-  );
-  const showSignatureImage = editable
-    ? isSigned && (displayName === '乐可' || hasSignature !== undefined)
-    : showImage && (displayName === '乐可' || hasSignature !== undefined);
+  const selectedDoctor = doctors.find((d) => d.name === displayName);
+  const hasSignatureImg =
+    displayName === '乐可' || (selectedDoctor?.hasSignature ?? false);
+
+  // 决定是否展示签名
+  const showSignature = editable ? isSigned : showImage;
 
   // 获取签名图片 URL
-  // 乐可是系统内置医生，直接返回导入的签名图
-  // 其他医生通过 doctors 列表查找 hasSignature 标记，有签名则返回（当前用乐可图占位，后续替换为真实签名图）
-  // 返回 undefined 表示该医生无签名，展示端会显示「无签名」
   const getSignatureUrl = (name: string): string | undefined => {
     if (name === '乐可') return yuekeSign;
     const doc = doctors.find((d) => d.name === name && d.hasSignature);
-    if (doc) {
-      // 其他有签名的医生先用乐可签名图占位
-      return yuekeSign;
-    }
+    if (doc) return yuekeSign; // 占位，后续替换真实签名图
     return undefined;
   };
 
   const signatureUrl = getSignatureUrl(displayName);
 
-  const handleSelect = (name: string) => {
+  // 过滤医生列表
+  const filteredDoctors = doctors.filter((doc: Doctor) => {
+    if (!searchKeyword.trim()) return true;
+    const kw = searchKeyword.toLowerCase();
+    return (
+      doc.name.toLowerCase().includes(kw) ||
+      doc.department.toLowerCase().includes(kw) ||
+      doc.title.toLowerCase().includes(kw)
+    );
+  });
+
+  const handleSelectDoctor = (doc: Doctor) => {
     setIsSigned(true);
-    onSelect?.(name);
+    onSelect?.(doc);
     setOpen(false);
+    setSearchKeyword('');
   };
 
+  // 签名显示内容（图片或文字签名）
+  const SignatureContent = ({
+    name,
+    withImage,
+  }: {
+    name: string;
+    withImage: boolean;
+  }) => {
+    const url = withImage ? getSignatureUrl(name) : undefined;
+    if (url) {
+      return (
+        <Image
+          src={url}
+          alt={`${name}签名`}
+          className="h-9 opacity-85"
+          style={{ transform: 'rotate(-6deg)' }}
+        />
+      );
+    }
+    // 无签名图片时，显示文字签名（粗体 + 手写风格）
+    return (
+      <span
+        className="font-bold text-slate-800 text-base"
+        style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+      >
+        {name}
+      </span>
+    );
+  };
+
+  // 展示态：标签 + 下划线占位 + 签名内容
   const signatureDisplay = (
     <span
       className={`text-sm text-slate-700 inline-flex items-center gap-2 ${
         editable ? 'cursor-pointer hover:text-blue-600' : ''
-      }`}
+      } ${className}`}
     >
-      {label}：{FULL_WIDTH_SPACES}
-      {showSignatureImage && signatureUrl && (
-        <Image
-          src={signatureUrl}
-          alt={`${displayName}签名`}
-          className="h-9 opacity-85"
-          style={{ transform: 'rotate(-6deg)' }}
-        />
-      )}
+      {label}：
+      <span className="inline-flex items-center border-b border-slate-400 min-w-[100px] pb-0.5">
+        {showSignature ? (
+          <SignatureContent name={displayName} withImage={hasSignatureImg} />
+        ) : (
+          <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>
+        )}
+      </span>
     </span>
   );
 
-  if (!editable) {
+  // 非编辑态直接展示
+  if (!editable && !buttonMode) {
     return signatureDisplay;
   }
 
+  // 按钮模式：未签名时显示按钮，已签名时显示签名
+  if (buttonMode) {
+    return (
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          {showSignature ? (
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 text-sm text-slate-700 hover:text-blue-600"
+              aria-label={`更换签名医生，当前为${displayName}`}
+            >
+              <span className="inline-flex items-center border-b border-slate-400 min-w-[100px] pb-0.5">
+                <SignatureContent name={displayName} withImage={hasSignatureImg} />
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-600 text-sm rounded-md hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+              aria-label="医生签名"
+            >
+              <PenLine size={14} />
+              医师签名
+            </button>
+          )}
+        </PopoverTrigger>
+        <PopoverContent className="w-72 p-3" align="end">
+          <div className="text-xs text-slate-500 mb-2 font-medium">选择签名医生</div>
+          <div className="relative mb-2">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+            <Input
+              placeholder="搜索医生姓名/科室/职称"
+              value={searchKeyword}
+              onChange={(e) => setSearchKeyword(e.target.value)}
+              className="h-8 pl-8 text-sm"
+              autoFocus
+            />
+          </div>
+          <div className="max-h-56 overflow-y-auto space-y-1 -mx-1">
+            {filteredDoctors.length === 0 ? (
+              <div className="text-center py-4 text-xs text-slate-400">
+                无匹配医生
+              </div>
+            ) : (
+              filteredDoctors.map((doc: Doctor) => {
+                const url = getSignatureUrl(doc.name);
+                return (
+                  <button
+                    key={doc.id}
+                    type="button"
+                    onClick={() => handleSelectDoctor(doc)}
+                    className={`w-full flex items-center gap-2 px-2 py-2 rounded-md text-sm text-left hover:bg-blue-50 transition-colors ${
+                      displayName === doc.name ? 'bg-blue-50' : ''
+                    }`}
+                  >
+                    <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                      <span className="text-emerald-600 text-xs font-medium">
+                        {doc.name.charAt(0)}
+                      </span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-slate-800 font-medium truncate">
+                        {doc.name}
+                      </div>
+                      <div className="text-xs text-slate-400 truncate">
+                        {doc.title} · {doc.department}
+                      </div>
+                    </div>
+                    {url ? (
+                      <Image
+                        src={url}
+                        alt={`${doc.name}签名`}
+                        className="h-5 w-14 object-contain opacity-80 flex-shrink-0"
+                        style={{ transform: 'rotate(-4deg)' }}
+                      />
+                    ) : (
+                      <span className="text-[10px] text-slate-300 flex-shrink-0">
+                        文字签名
+                      </span>
+                    )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
+    );
+  }
+
+  // editable 模式：点击签名文字弹出选择
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -98,7 +233,11 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
               <button
                 key={doctor.id}
                 type="button"
-                onClick={() => handleSelect(doctor.name)}
+                onClick={() => {
+                  setIsSigned(true);
+                  onSelect?.(doctor as unknown as Doctor);
+                  setOpen(false);
+                }}
                 className={`w-full flex items-center gap-3 px-2 py-2 rounded-md text-sm text-left hover:bg-blue-50 transition-colors ${
                   displayName === doctor.name ? 'bg-blue-50' : ''
                 }`}
@@ -131,3 +270,5 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
     </Popover>
   );
 };
+
+export default DoctorSignature;

@@ -55,6 +55,11 @@ interface ExamRequestItem {
   // 影像项目字段
   findings?: string;
   diagnosis?: string;
+  // 心理测评/量表字段
+  score?: string;
+  interpretation?: string;
+  conclusion?: string;
+  // 功能类项目（心电脑电等）诊断结论文本共用 diagnosis 字段
 }
 
 interface ExamRequestRecord {
@@ -125,6 +130,121 @@ const REFERENCE_RANGES: Record<string, string> = {
   'lab_057': '0-8 mm/h',
   'lab_058': '<10 mg/L',
   'lab_059': '<0.05 ng/mL',
+};
+
+// 常用检查项目预设结果模板（按项目ID或名称关键字匹配）
+const PRESET_TEMPLATES: Record<string, string[]> = {
+  // 心电图相关
+  'func_001': [
+    '窦性心律、正常心电图',
+    '窦性心动过速，心率110次/分，节律齐',
+    '窦性心动过缓，心率55次/分，节律齐',
+    '房性早搏，偶发',
+    '室性早搏，偶发',
+    '大致正常心电图',
+    'ST段压低，考虑心肌缺血',
+    '心房颤动，心室率约95次/分',
+  ],
+  'func_002': [
+    '未见明显异常',
+    '偶发房性早搏',
+    '频发室性早搏',
+    '阵发性房颤',
+    'ST-T动态改变',
+  ],
+  // 脑电图相关
+  'func_006': [
+    '背景活动以α波为主，调节调幅可，未见明显痫样放电及局灶性慢波',
+    '轻度异常脑电图：背景θ波稍多',
+    '中度异常脑电图：弥漫性慢波增多',
+    '可见痫样放电（棘波、尖波发放），考虑癫痫可能',
+  ],
+  'func_011': [
+    '未见明显异常',
+    '可见痫样放电',
+    '睡眠结构异常',
+    '轻度异常',
+  ],
+  // 脑电地形图
+  'func_020': [
+    '未见明显异常',
+    'α波分布不对称',
+    '弥漫性慢波功率增高',
+    '局灶性慢波功率增高（颞叶）',
+  ],
+  // P300
+  'func_019': [
+    '正常范围',
+    '潜伏期延长',
+    '波幅降低',
+    '异常',
+  ],
+  // 肺功能
+  'func_005': [
+    '正常',
+    '轻度阻塞性通气功能障碍',
+    '中度阻塞性通气功能障碍',
+    '限制性通气功能障碍',
+    '混合性通气功能障碍',
+  ],
+  // 胸片DR（功能科）
+  'func_013': [
+    '未见明显异常',
+    '双肺纹理增多，考虑支气管炎',
+    '右下肺斑片状阴影，考虑肺部感染',
+    '心影增大，建议进一步检查',
+    '陈旧性肺结核',
+  ],
+  // 胃肠镜
+  'func_014': [
+    '未见明显异常',
+    '慢性浅表性胃炎',
+    '慢性萎缩性胃炎',
+    '胃息肉',
+    '胃溃疡',
+    '结肠息肉',
+  ],
+  // 心理测评科
+  'psych_001': [
+    '智力平常（IQ 90-109）',
+    '智力高于平常（IQ 110-119）',
+    '边界智力（IQ 70-79）',
+    '轻度智力缺陷（IQ 50-69）',
+    '智力超常（IQ≥130）',
+  ],
+  'psych_003': [
+    '以阳性症状为主',
+    '以阴性症状为主',
+    '混合性症状',
+    '症状轻度，社会功能尚可',
+    '症状重度，社会功能受损明显',
+  ],
+  'psych_005': [
+    '无抑郁（HAMD<8）',
+    '轻度抑郁（HAMD 8-17）',
+    '中度抑郁（HAMD 18-24）',
+    '重度抑郁（HAMD>24）',
+  ],
+  'psych_006': [
+    '无焦虑（HAMA<7）',
+    '轻度焦虑（HAMA 7-14）',
+    '中度焦虑（HAMA 15-21）',
+    '重度焦虑（HAMA>21）',
+  ],
+  // 血常规
+  'lab_001': [
+    '白细胞计数、红细胞计数、血红蛋白、血小板计数均在正常范围',
+    '白细胞计数升高（12.5×10^9/L），中性粒细胞比例78%，考虑感染可能',
+    '贫血：血红蛋白105g/L，红细胞计数3.5×10^12/L，MCV 85fL，正细胞正色素性',
+    '血小板减少（65×10^9/L），白细胞及红细胞计数正常',
+  ],
+  // 头颅CT / 头颅MRI（放射科常用）
+  'rad_011': [
+    '未见明显异常',
+    '脑萎缩（脑室系统扩大，脑沟增宽）',
+    '腔隙性脑梗死（基底节区）',
+    '脑白质脱髓鞘改变',
+  ],
 };
 
 export function ExamRequestModal({
@@ -212,6 +332,9 @@ export function ExamRequestModal({
           abnormalFlag: '正常',
           findings: '',
           diagnosis: '',
+          score: '',
+          interpretation: '',
+          conclusion: '',
         },
       ];
     });
@@ -285,9 +408,37 @@ export function ExamRequestModal({
     setActiveCategory('全部');
   };
 
-  // 实验室项目列表
+  // 按项目类别分组显示结果录入
   const labSelected = selectedItems.filter((si) => si.item.type === 'lab');
-  const imagingSelected = selectedItems.filter((si) => si.item.type === 'imaging');
+  const imagingSelected = selectedItems.filter(
+    (si) => si.item.type === 'imaging' && isImagingCategory(si.item.category)
+  );
+  const functionalSelected = selectedItems.filter(
+    (si) => si.item.type === 'imaging' && si.item.category === '功能科'
+  );
+  const psychSelected = selectedItems.filter(
+    (si) => si.item.type === 'imaging' && si.item.category === '心理测评科'
+  );
+
+  // 判断是否属于影像类科室（需要影像所见+影像诊断）
+  function isImagingCategory(cat: string): boolean {
+    return ['放射科', '超声科', '核医学科', '内镜中心', '病理科'].includes(cat);
+  }
+
+  // 从 auxiliary-exam 风格的预设结果中获取（按名称匹配）
+  const getPresetResults = (item: ExamItem): string[] => {
+    const direct = PRESET_TEMPLATES[item.id];
+    if (direct) return direct;
+    // 按名称模糊匹配
+    const name = item.name;
+    for (const key of Object.keys(PRESET_TEMPLATES)) {
+      if (name.includes(key) || key.includes(name)) {
+        return PRESET_TEMPLATES[key];
+      }
+    }
+    return [''];
+  };
+
   const categoryItemCount = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const si of selectedItems) {
@@ -562,7 +713,7 @@ export function ExamRequestModal({
                   </div>
                 )}
 
-                {/* 影像结果 */}
+                {/* 影像结果（放射/超声/核医学/内镜/病理） */}
                 {imagingSelected.length > 0 && (
                   <div>
                     <div className="text-sm font-medium text-slate-600 mb-2 flex items-center gap-2">
@@ -570,57 +721,264 @@ export function ExamRequestModal({
                       影像检查结果
                     </div>
                     <div className="space-y-3">
-                      {imagingSelected.map((si) => (
-                        <div
-                          key={si.item.id}
-                          className="border border-slate-200 rounded-md p-3 bg-slate-50/30"
-                        >
-                          <div className="flex items-center justify-between mb-2">
-                            <div className="text-sm font-medium text-slate-800">
-                              {si.item.name}
-                              <span className="text-xs text-slate-400 ml-2">
-                                {si.item.code} · {si.item.category}
-                              </span>
+                      {imagingSelected.map((si) => {
+                        const presets = getPresetResults(si.item);
+                        const hasPresets = presets.length > 1;
+                        return (
+                          <div
+                            key={si.item.id}
+                            className="border border-slate-200 rounded-md p-3 bg-slate-50/30"
+                          >
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="text-sm font-medium text-slate-800">
+                                {si.item.name}
+                                <span className="text-xs text-slate-400 ml-2">
+                                  {si.item.code} · {si.item.category}
+                                </span>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-slate-400 hover:text-red-500"
+                                onClick={() => removeItem(si.item.id)}
+                                aria-label="移除"
+                              >
+                                <Trash2 size={13} />
+                              </Button>
                             </div>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-slate-400 hover:text-red-500"
-                              onClick={() => removeItem(si.item.id)}
-                              aria-label="移除"
-                            >
-                              <Trash2 size={13} />
-                            </Button>
+                            {hasPresets && (
+                              <div className="mb-2">
+                                <Label className="text-xs text-slate-500 mb-1 block">预设模板</Label>
+                                <Select
+                                  value=""
+                                  onValueChange={(v) => {
+                                    if (v) {
+                                      updateResultField(si.item.id, 'diagnosis', v);
+                                    }
+                                  }}
+                                >
+                                  <SelectTrigger className="h-7 text-xs">
+                                    <SelectValue placeholder="选择预设模板快速填入诊断" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {presets.filter(p => p).map((p, idx) => (
+                                      <SelectItem key={idx} value={p} className="text-xs">
+                                        {p.length > 40 ? p.slice(0, 40) + '...' : p}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            )}
+                             <div className="space-y-1.5">
+                              <div>
+                                <Label className="text-xs text-slate-500 mb-1 block">影像所见</Label>
+                                <Textarea
+                                  value={si.findings || ''}
+                                  onChange={(e) =>
+                                    updateResultField(si.item.id, 'findings', e.target.value)
+                                  }
+                                  placeholder="请输入影像所见描述"
+                                  rows={3}
+                                  className="text-sm"
+                                />
+                              </div>
+                              <div>
+                                <Label className="text-xs text-slate-500 mb-1 block">影像诊断</Label>
+                                <Textarea
+                                  value={si.diagnosis || ''}
+                                  onChange={(e) =>
+                                    updateResultField(si.item.id, 'diagnosis', e.target.value)
+                                  }
+                                  placeholder="请输入影像诊断结论"
+                                  rows={2}
+                                  className="text-sm"
+                                />
+                              </div>
+                            </div>
                           </div>
-                          <div className="space-y-2">
-                            <div>
-                              <Label className="text-xs text-slate-500 mb-1 block">影像所见</Label>
-                              <Textarea
-                                value={si.findings || ''}
-                                onChange={(e) =>
-                                  updateResultField(si.item.id, 'findings', e.target.value)
-                                }
-                                placeholder="请输入影像所见描述"
-                                rows={3}
-                                className="text-sm"
-                              />
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 功能科结果（心电图/脑电图/肺功能等）——仅诊断结论文本 */}
+                {functionalSelected.length > 0 && (
+                  <div>
+                    <div className="text-sm font-medium text-slate-600 mb-2 flex items-center gap-2">
+                      <span className="w-1 h-4 bg-purple-500 rounded-full" />
+                      功能检查结果
+                    </div>
+                    <div className="space-y-3">
+                      {functionalSelected.map((si) => {
+                        const presets = getPresetResults(si.item);
+                        const hasPresets = presets.length > 1;
+                        return (
+                          <div
+                            key={si.item.id}
+                            className="border border-slate-200 rounded-md p-3 bg-slate-50/30"
+                          >
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="text-sm font-medium text-slate-800">
+                                {si.item.name}
+                                <span className="text-xs text-slate-400 ml-2">
+                                  {si.item.code} · {si.item.category}
+                                </span>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-slate-400 hover:text-red-500"
+                                onClick={() => removeItem(si.item.id)}
+                                aria-label="移除"
+                              >
+                                <Trash2 size={13} />
+                              </Button>
                             </div>
+                            {hasPresets && (
+                              <div className="mb-2">
+                                <Label className="text-xs text-slate-500 mb-1 block">预设模板</Label>
+                                <Select
+                                  value=""
+                                  onValueChange={(v) => {
+                                    if (v) {
+                                      updateResultField(si.item.id, 'diagnosis', v);
+                                    }
+                                  }}
+                                >
+                                  <SelectTrigger className="h-7 text-xs">
+                                    <SelectValue placeholder="选择预设模板快速填入" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {presets.filter(p => p).map((p, idx) => (
+                                      <SelectItem key={idx} value={p} className="text-xs">
+                                        {p.length > 50 ? p.slice(0, 50) + '...' : p}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            )}
                             <div>
-                              <Label className="text-xs text-slate-500 mb-1 block">影像诊断</Label>
+                              <Label className="text-xs text-slate-500 mb-1 block">诊断结论</Label>
                               <Textarea
                                 value={si.diagnosis || ''}
                                 onChange={(e) =>
                                   updateResultField(si.item.id, 'diagnosis', e.target.value)
                                 }
-                                placeholder="请输入影像诊断结论"
-                                rows={2}
+                                placeholder="请输入检查诊断结论"
+                                rows={3}
                                 className="text-sm"
                               />
                             </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 心理测评/量表结果 */}
+                {psychSelected.length > 0 && (
+                  <div>
+                    <div className="text-sm font-medium text-slate-600 mb-2 flex items-center gap-2">
+                      <span className="w-1 h-4 bg-pink-500 rounded-full" />
+                      心理测评结果
+                    </div>
+                    <div className="space-y-3">
+                      {psychSelected.map((si) => {
+                        const presets = getPresetResults(si.item);
+                        const hasPresets = presets.length > 1;
+                        return (
+                          <div
+                            key={si.item.id}
+                            className="border border-slate-200 rounded-md p-3 bg-slate-50/30"
+                          >
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="text-sm font-medium text-slate-800">
+                                {si.item.name}
+                                <span className="text-xs text-slate-400 ml-2">
+                                  {si.item.code} · {si.item.category}
+                                </span>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-slate-400 hover:text-red-500"
+                                onClick={() => removeItem(si.item.id)}
+                                aria-label="移除"
+                              >
+                                <Trash2 size={13} />
+                              </Button>
+                            </div>
+                            {hasPresets && (
+                              <div className="mb-2">
+                                <Label className="text-xs text-slate-500 mb-1 block">预设模板</Label>
+                                <Select
+                                  value=""
+                                  onValueChange={(v) => {
+                                    if (v) {
+                                      updateResultField(si.item.id, 'conclusion', v);
+                                    }
+                                  }}
+                                >
+                                  <SelectTrigger className="h-7 text-xs">
+                                    <SelectValue placeholder="选择预设模板快速填入结论" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {presets.filter(p => p).map((p, idx) => (
+                                      <SelectItem key={idx} value={p} className="text-xs">
+                                        {p.length > 50 ? p.slice(0, 50) + '...' : p}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                            )}
+                             <div className="space-y-1.5">
+                              <div>
+                                <Label className="text-xs text-slate-500 mb-1 block">得分</Label>
+                                <Input
+                                  value={si.score || ''}
+                                  onChange={(e) =>
+                                    updateResultField(si.item.id, 'score', e.target.value)
+                                  }
+                                  placeholder="量表得分/原始分/标准分"
+                                  className="h-8 text-sm"
+                                />
+                              </div>
+                              <div>
+                                <Label className="text-xs text-slate-500 mb-1 block">结果解释</Label>
+                                <Textarea
+                                  value={si.interpretation || ''}
+                                  onChange={(e) =>
+                                    updateResultField(si.item.id, 'interpretation', e.target.value)
+                                  }
+                                  placeholder="各维度得分情况、因子分析等"
+                                  rows={3}
+                                  className="text-sm"
+                                />
+                              </div>
+                              <div>
+                                <Label className="text-xs text-slate-500 mb-1 block">结论</Label>
+                                <Textarea
+                                  value={si.conclusion || ''}
+                                  onChange={(e) =>
+                                    updateResultField(si.item.id, 'conclusion', e.target.value)
+                                  }
+                                  placeholder="综合评估结论及建议"
+                                  rows={2}
+                                  className="text-sm"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

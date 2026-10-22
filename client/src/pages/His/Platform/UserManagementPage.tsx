@@ -40,6 +40,7 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
+import { Checkbox } from '@client/src/components/ui/checkbox';
 import { toast } from 'sonner';
 import {
   listUsers,
@@ -81,21 +82,32 @@ class DebugErrorBoundary extends React.Component<
   }
 }
 
-const ROLE_OPTIONS: { value: HisUserRole; label: string }[] = [
+// 注：therapist 为前端扩展角色，后端 HisUserRole 未包含时会透传字符串
+const ROLE_OPTIONS: { value: HisUserRole | 'therapist'; label: string }[] = [
   { value: 'admin', label: '管理员' },
   { value: 'doctor', label: '医生' },
   { value: 'nurse', label: '护士' },
   { value: 'pharmacist', label: '药师' },
+  { value: 'therapist', label: '治疗师' },
 ];
 
 const TITLE_OPTIONS: Record<string, string[]> = {
   doctor: ['住院医师', '主治医师', '副主任医师', '主任医师'],
   nurse: ['护士', '护师', '主管护师', '副主任护师', '主任护师'],
-  pharmacist: ['药士', '药师', '主管药师', '副主任药师', '主任药师'],
+  pharmacist: ['药师', '主管药师', '副主任药师', '主任药师'],
+  therapist: ['心理治疗师', '初级心理治疗师', '中级心理治疗师', '高级心理治疗师', '副主任心理治疗师', '主任心理治疗师'],
   admin: ['系统管理员', '高级管理员'],
 };
 
-function getTitleOptions(roles: HisUserRole[]): string[] {
+/** 全部职称选项（用于多选下拉） */
+const ALL_TITLE_OPTIONS = [
+  '主任医师', '副主任医师', '主治医师', '住院医师',
+  '主任护师', '副主任护师', '主管护师', '护师', '护士',
+  '主任药师', '主管药师', '药师',
+  '主任心理治疗师', '副主任心理治疗师', '高级心理治疗师', '中级心理治疗师', '心理治疗师', '初级心理治疗师',
+];
+
+function getTitleOptions(roles: (HisUserRole | 'therapist')[]): string[] {
   const set = new Set<string>();
   for (const r of roles) {
     const arr = TITLE_OPTIONS[r];
@@ -121,34 +133,37 @@ const roleMap: Record<string, { label: string; className: string }> = {
   doctor: { label: '医生', className: 'bg-blue-100 text-blue-700' },
   nurse: { label: '护士', className: 'bg-pink-100 text-pink-700' },
   pharmacist: { label: '药师', className: 'bg-emerald-100 text-emerald-700' },
+  therapist: { label: '治疗师', className: 'bg-violet-100 text-violet-700' },
 };
 
 interface FormState {
   username: string;
   password: string;
   realName: string;
-  roles: HisUserRole[];
+  roles: (HisUserRole | 'therapist')[];
   departmentId: string | undefined;
-  title: string | undefined;
+  titles: string[];
   level: string;
   gender: string;
   phone: string;
   email: string;
   isActive: boolean;
+  hasPassword: boolean;
 }
 
 const initialForm: FormState = {
   username: '',
   password: '',
   realName: '',
-  roles: ['doctor'],
+  roles: ['doctor' as HisUserRole],
   departmentId: undefined,
-  title: undefined,
+  titles: [],
   level: 'junior',
   gender: 'male',
   phone: '',
   email: '',
   isActive: true,
+  hasPassword: false,
 };
 
 export default function UserManagementPageWrapper() {
@@ -169,6 +184,7 @@ function UserManagementPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(initialForm);
+  const [titleOpen, setTitleOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -221,6 +237,15 @@ function UserManagementPage() {
 
   const titleOptions = getTitleOptions(form.roles);
 
+  /** 解析职称字符串（兼容逗号/顿号分隔）为数组 */
+  const parseTitles = (titleStr?: string): string[] => {
+    if (!titleStr) return [];
+    return titleStr.split(/[,，、]/).map((s) => s.trim()).filter(Boolean);
+  };
+
+  /** 格式化职称为显示字符串（顿号分隔） */
+  const formatTitles = (titles: string[]): string => titles.join('、');
+
   const openCreate = () => {
     setEditingId(null);
     setForm({ ...initialForm });
@@ -233,25 +258,39 @@ function UserManagementPage() {
       username: user.username,
       password: '',
       realName: user.realName,
-      roles: user.roles,
+      roles: user.roles as (HisUserRole | 'therapist')[],
       departmentId: user.departmentId || undefined,
-      title: user.title || undefined,
+      titles: parseTitles(user.title),
       level: user.level || 'junior',
       gender: user.gender || 'male',
       phone: user.phone || '',
       email: user.email || '',
       isActive: user.isActive,
+      hasPassword: true,
     });
     setDialogOpen(true);
   };
 
-  const handleRoleToggle = (roleValue: HisUserRole) => {
+  const handleRoleToggle = (roleValue: HisUserRole | 'therapist') => {
     setForm((f) => {
       const exists = f.roles.includes(roleValue);
       const next = exists
         ? f.roles.filter((r) => r !== roleValue)
         : [...f.roles, roleValue];
-      return { ...f, roles: next, title: undefined };
+      // 切换角色后，保留仍在可选范围内的职称
+      const nextTitleOptions = getTitleOptions(next);
+      const nextTitles = f.titles.filter((t) => nextTitleOptions.includes(t));
+      return { ...f, roles: next, titles: nextTitles };
+    });
+  };
+
+  const handleTitleToggle = (title: string) => {
+    setForm((f) => {
+      const exists = f.titles.includes(title);
+      const next = exists
+        ? f.titles.filter((t) => t !== title)
+        : [...f.titles, title];
+      return { ...f, titles: next };
     });
   };
 
@@ -271,14 +310,14 @@ function UserManagementPage() {
 
     setSubmitting(true);
     try {
-      if (editingId) {
+        if (editingId) {
         const patchData: HisUpdateUserRequest = {
           realName: form.realName.trim(),
-          roles: form.roles,
+          roles: form.roles as HisUserRole[],
           gender: form.gender,
           departmentId: form.departmentId || undefined,
           department: deptOptions.find((d) => d.id === form.departmentId)?.name,
-          title: form.title || undefined,
+          title: form.titles.length > 0 ? form.titles.join(',') : undefined,
           level: form.level || undefined,
           isActive: form.isActive,
           phone: form.phone || undefined,
@@ -294,11 +333,11 @@ function UserManagementPage() {
           username: form.username.trim(),
           password: form.password,
           realName: form.realName.trim(),
-          roles: form.roles,
+          roles: form.roles as HisUserRole[],
           gender: form.gender,
           departmentId: form.departmentId || undefined,
           department: deptOptions.find((d) => d.id === form.departmentId)?.name,
-          title: form.title || undefined,
+          title: form.titles.length > 0 ? form.titles.join(',') : undefined,
           level: form.level || undefined,
           phone: form.phone || undefined,
           email: form.email || undefined,
@@ -527,8 +566,15 @@ function UserManagementPage() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-slate-600">{user.department || '-'}</TableCell>
-                      <TableCell className="text-slate-600">{user.title || '-'}</TableCell>
+                      <TableCell className="text-slate-600">
+                        {user.department ||
+                          (user.departmentId
+                            ? deptOptions.find((d) => d.id === user.departmentId)?.name || '-'
+                            : '-')}
+                      </TableCell>
+                      <TableCell className="text-slate-600">
+                        {parseTitles(user.title).join('、') || '-'}
+                      </TableCell>
                       <TableCell>
                         <Badge className="bg-slate-100 text-slate-600">
                           {LEVEL_OPTIONS.find((l) => l.value === user.level)?.label || '-'}
@@ -623,17 +669,25 @@ function UserManagementPage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="user-password">
-                  {editingId ? '密码（不修改留空）' : '密码'}
-                  {!editingId && <span className="text-red-500">*</span>}
-                </Label>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="user-password">
+                    {editingId ? '密码' : '密码'}
+                    {!editingId && <span className="text-red-500">*</span>}
+                  </Label>
+                  {editingId && form.hasPassword && (
+                    <Badge variant="secondary" className="text-xs h-5 px-2">已设置</Badge>
+                  )}
+                </div>
                 <Input
                   id="user-password"
                   type="password"
                   value={form.password}
                   onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                  placeholder={editingId ? '不修改请留空' : '请输入密码'}
+                  placeholder={editingId ? '不修改请留空，输入新密码则覆盖' : '请输入密码'}
                 />
+                {editingId && form.hasPassword && !form.password && (
+                  <p className="text-xs text-slate-400">当前密码已设置，留空则保留原密码</p>
+                )}
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -725,22 +779,44 @@ function UserManagementPage() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="user-title">职称</Label>
-                <Select value={form.title} onValueChange={(v) => setForm((f) => ({ ...f, title: v }))}>
-                  <SelectTrigger id="user-title">
-                    <SelectValue placeholder="请选择职称" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {titleOptions.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {t}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+             <div className="grid grid-cols-2 gap-4">
+               <div className="space-y-2">
+                 <Label>职称（可多选）</Label>
+                 <div
+                   className="border border-slate-200 rounded-md px-3 py-2 bg-slate-50 text-sm min-h-[40px] flex flex-wrap gap-1.5 items-center"
+                 >
+                   {form.titles.length > 0 ? (
+                     form.titles.map((t) => (
+                       <Badge key={t} variant="secondary" className="text-xs">
+                         {t}
+                       </Badge>
+                     ))
+                   ) : (
+                     <span className="text-slate-400">请选择职称（可多选）</span>
+                   )}
+                 </div>
+                 <div className="border border-slate-200 rounded-md p-2 max-h-40 overflow-y-auto bg-white">
+                   {titleOptions.length > 0 ? (
+                     titleOptions.map((t) => {
+                       const checked = form.titles.includes(t);
+                       return (
+                         <div
+                           key={t}
+                           className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-slate-50 cursor-pointer text-sm"
+                           onClick={() => handleTitleToggle(t)}
+                         >
+                           <Checkbox checked={checked} onCheckedChange={() => handleTitleToggle(t)} />
+                           <span className={checked ? 'text-blue-700' : 'text-slate-700'}>{t}</span>
+                         </div>
+                       );
+                     })
+                   ) : (
+                     <div className="text-center text-slate-400 py-4 text-xs">
+                       请先选择角色
+                     </div>
+                   )}
+                 </div>
+               </div>
               <div className="space-y-2">
                 <Label htmlFor="user-level">级别</Label>
                 <Select value={form.level} onValueChange={(v) => setForm((f) => ({ ...f, level: v }))}>

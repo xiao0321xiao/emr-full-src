@@ -23,6 +23,8 @@ import { Card, CardContent } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { DoctorSelect, NurseSelect } from '@client/src/components/selectors';
+import type { Doctor } from '@client/src/data/doctors';
 import {
   searchSurgeries,
   type SurgeryItem,
@@ -326,7 +328,7 @@ export default function RecordHomePage() {
   return (
     <div className="flex h-[calc(100vh-120px)] min-h-[600px] gap-4 p-4">
       {/* 左侧患者列表 */}
-      <Card className="w-64 flex-shrink-0 flex flex-col overflow-hidden">
+       <Card className="w-64 flex-shrink-0 flex flex-col overflow-hidden print:hidden">
         <div className="p-3 border-b border-slate-200">
           <div className="flex items-center gap-2 mb-2">
             <User className="w-4 h-4 text-blue-600" />
@@ -385,38 +387,39 @@ export default function RecordHomePage() {
       {/* 右侧病案首页 */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* 顶部标题栏 */}
-        <div className="flex items-center justify-between mb-3 flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
-              <FileText className="w-5 h-5 text-white" />
+        <div id="print-content" className="space-y-3 pr-1">
+          <div className="flex items-center justify-between mb-3 flex-shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
+                <FileText className="w-5 h-5 text-white" />
+              </div>
+              <div>
+                <h1 className="text-xl font-bold text-slate-800">住院病案首页</h1>
+                <p className="text-sm text-slate-500">
+                  {selectedInpatient
+                    ? `${selectedInpatient.patientName} · ${selectedInpatient.inpatientNo}`
+                    : '请选择患者'}
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-xl font-bold text-slate-800">住院病案首页</h1>
-              <p className="text-sm text-slate-500">
-                {selectedInpatient
-                  ? `${selectedInpatient.patientName} · ${selectedInpatient.inpatientNo}`
-                  : '请选择患者'}
-              </p>
+            <div className="flex items-center gap-2 print:hidden">
+              <Button variant="outline" onClick={handlePrint}>
+                <Printer className="w-4 h-4" />
+                打印
+              </Button>
+              <Button
+                onClick={handleSave}
+                disabled={saving || !selectedId}
+                className="bg-blue-600 hover:bg-blue-700 border-blue-700"
+              >
+                <Save className="w-4 h-4" />
+                {saving ? '保存中...' : '保存首页'}
+              </Button>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={handlePrint}>
-              <Printer className="w-4 h-4" />
-              打印
-            </Button>
-            <Button
-              onClick={handleSave}
-              disabled={saving || !selectedId}
-              className="bg-blue-600 hover:bg-blue-700 border-blue-700"
-            >
-              <Save className="w-4 h-4" />
-              {saving ? '保存中...' : '保存首页'}
-            </Button>
-          </div>
-        </div>
 
-        {/* 首页内容区 */}
-        <div className="flex-1 overflow-y-auto space-y-4 pr-1">
+          {/* 首页内容区 */}
+          <div className="flex-1 overflow-y-auto space-y-4 pr-1">
           {loadingRecord && (
             <Card className="p-8">
               <div className="text-center text-slate-400">加载中...</div>
@@ -723,31 +726,44 @@ export default function RecordHomePage() {
                 iconColor="text-cyan-600"
               >
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <FieldInput
-                    label="主治医师"
-                    value={signatures.attendingDoctor}
-                    onChange={(v) =>
-                      setSignatures({ ...signatures, attendingDoctor: v })
-                    }
-                  />
-                  <FieldInput
-                    label="住院医师"
-                    value={signatures.residentDoctor}
-                    onChange={(v) =>
-                      setSignatures({ ...signatures, residentDoctor: v })
-                    }
-                  />
-                  <FieldInput
-                    label="责任护士"
-                    value={signatures.chargeNurse}
-                    onChange={(v) =>
-                      setSignatures({ ...signatures, chargeNurse: v })
-                    }
-                  />
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-500 font-medium">主治医师</label>
+                    <DoctorSelect
+                      value={signatures.attendingDoctor ? `name_${signatures.attendingDoctor}` : ''}
+                      onChange={(doc: Doctor) =>
+                        setSignatures({ ...signatures, attendingDoctor: doc.name })
+                      }
+                      placeholder="搜索并选择主治医师"
+                      allowCreate
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-500 font-medium">住院医师</label>
+                    <DoctorSelect
+                      value={signatures.residentDoctor ? `name_${signatures.residentDoctor}` : ''}
+                      onChange={(doc: Doctor) =>
+                        setSignatures({ ...signatures, residentDoctor: doc.name })
+                      }
+                      placeholder="搜索并选择住院医师"
+                      allowCreate
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-500 font-medium">责任护士</label>
+                    <NurseSelect
+                      value={signatures.chargeNurse ? `name_${signatures.chargeNurse}` : ''}
+                      onChange={(nurse) =>
+                        setSignatures({ ...signatures, chargeNurse: nurse.name })
+                      }
+                      placeholder="搜索并选择责任护士"
+                      allowCreate
+                    />
+                  </div>
                 </div>
               </SectionCard>
             </>
           )}
+          </div>
         </div>
       </div>
     </div>
