@@ -52,10 +52,10 @@ const quickAccess = [
 ];
 
 const statsData = [
-  { label: '今日门诊量', value: '328', change: '+5.2%', positive: true, icon: <Stethoscope size={20} />, color: 'text-blue-600', bg: 'bg-blue-100' },
-  { label: '今日住院量', value: '186', change: '+2.1%', positive: true, icon: <BedDouble size={20} />, color: 'text-emerald-600', bg: 'bg-emerald-100' },
-  { label: '今日手术量', value: '24', change: '-1.8%', positive: false, icon: <Scissors size={20} />, color: 'text-amber-600', bg: 'bg-amber-100' },
-  { label: '待办事项', value: '12', change: '+3', positive: false, icon: <Bell size={20} />, color: 'text-rose-600', bg: 'bg-rose-100' },
+  { label: '今日门诊量', value: '0', change: '—', positive: true, icon: <Stethoscope size={20} />, color: 'text-blue-600', bg: 'bg-blue-100' },
+  { label: '今日住院量', value: '0', change: '—', positive: true, icon: <BedDouble size={20} />, color: 'text-emerald-600', bg: 'bg-emerald-100' },
+  { label: '今日手术量', value: '0', change: '—', positive: false, icon: <Scissors size={20} />, color: 'text-amber-600', bg: 'bg-amber-100' },
+  { label: '待办事项', value: '0', change: '—', positive: false, icon: <Bell size={20} />, color: 'text-rose-600', bg: 'bg-rose-100' },
 ];
 
 const categories: CategorySection[] = [
@@ -257,7 +257,7 @@ export default function HospitalNavPage() {
               </div>
               <div>
                 <h1 className="text-2xl md:text-3xl font-bold tracking-wide">
-                  综合医院信息平台
+                  奶龙国第一人民医院
                 </h1>
                 <p className="text-blue-200 text-sm md:text-base mt-1">
                   数字化医院一站式工作台
@@ -384,7 +384,7 @@ export default function HospitalNavPage() {
 
         {/* 底部信息 */}
         <footer className="text-center text-xs text-slate-400 pt-4 pb-8">
-          <p>综合医院信息平台 v2.0 · 数字化医院整体解决方案</p>
+          <p>奶龙国第一人民医院 · 数字化医院整体解决方案</p>
           <p className="mt-1">
             共 {categories.reduce((sum, c) => sum + c.systems.length, 0)} 个业务系统 · 全院一体化
           </p>

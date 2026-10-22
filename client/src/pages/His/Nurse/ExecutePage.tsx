@@ -5,6 +5,23 @@ import * as api from '@client/src/api';
 import type { HisDepartment, HisOrder } from '@shared/api.interface';
 import { NurseSelect } from '@client/src/components/selectors';
 import type { NurseItem } from '@client/src/components/selectors';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@client/src/components/ui/popover';
+import { Input } from '@client/src/components/ui/input';
+import { Button } from '@client/src/components/ui/button';
+import { ChevronsUpDown, Check } from 'lucide-react';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@client/src/components/ui/command';
+import { cn } from '@client/src/lib/utils';
 
 const statusMap: Record<string, { label: string; className: string }> = {
   pending: { label: '待执行', className: 'bg-amber-100 text-amber-700 border border-amber-200' },
@@ -128,17 +145,47 @@ export default function ExecutePage() {
         <div className="bg-white rounded-lg shadow-sm p-4 mb-4 flex flex-wrap gap-4 items-center">
           <div className="flex items-center gap-2">
             <label className="text-sm text-slate-600 w-16">科室</label>
-            <select
-              value={deptId}
-              onChange={(e) => setDeptId(e.target.value)}
-              className="border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent w-40"
-            >
-              {departments.map((dept) => (
-                <option key={dept.id} value={dept.id}>
-                  {dept.name}
-                </option>
-              ))}
-            </select>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-48 justify-between text-sm font-normal"
+                >
+                  {deptId
+                    ? departments.find((d) => d.id === deptId)?.name ?? '选择科室'
+                    : '选择科室'}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-48 p-0" align="start">
+                <Command>
+                  <CommandInput placeholder="搜索科室..." />
+                  <CommandList>
+                    <CommandEmpty>未找到</CommandEmpty>
+                    <CommandGroup className="max-h-64 overflow-auto">
+                      {departments.map((dept) => (
+                        <CommandItem
+                          key={dept.id}
+                          value={dept.name}
+                          onSelect={() => {
+                            setDeptId(dept.id);
+                          }}
+                        >
+                          <Check
+                            className={cn(
+                              'mr-2 h-4 w-4',
+                              deptId === dept.id ? 'opacity-100' : 'opacity-0'
+                            )}
+                          />
+                          {dept.name}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
           <div className="flex items-center gap-2">
             <label className="text-sm text-slate-600 w-16">状态</label>
