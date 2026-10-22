@@ -39,6 +39,12 @@ import {
 import type {
   CreateHisInpatientRequest,
   DischargeRequest,
+  ClinicRecord,
+  ClinicRecordListResponse,
+  UpdateClinicRecordRequest,
+  ClinicPhysicalExam,
+  ClinicDiagnosisItem,
+  ClinicPrescriptionItem,
   TransferRequest,
   CreateHisOrderRequest,
   CreateHisProgressNoteRequest,
@@ -2713,6 +2719,169 @@ export class HisService implements OnModuleInit {
       deptRevenueRanking: deptRows
         .filter((r) => r.deptName)
         .map((r) => ({ deptName: r.deptName as string, revenue: Number(r.revenue) })),
+    };
+  }
+
+  // ========== 模拟门诊病历管理 ==========
+
+  // 分页查询所有模拟门诊病历
+  async listClinicRecords(
+    page: number,
+    pageSize: number,
+    keyword?: string,
+    department?: string,
+  ): Promise<ClinicRecordListResponse> {
+    const safePage = Math.max(1, page || 1);
+    const safePageSize = Math.min(100, Math.max(1, pageSize || 20));
+    const offset = (safePage - 1) * safePageSize;
+
+    const whereConditions = [];
+    if (keyword) {
+      whereConditions.push(
+        sql`(${clinicRecords.patientName} ILIKE ${'%' + keyword + '%'} OR ${clinicRecords.recordNo} ILIKE ${'%' + keyword + '%'})`,
+      );
+    }
+    if (department) {
+      whereConditions.push(eq(clinicRecords.department, department));
+    }
+
+    const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;
+
+    const [countResult] = await this.db
+      .select({ count: count() })
+      .from(clinicRecords)
+      .where(whereClause);
+
+    const rows = await this.db
+      .select()
+      .from(clinicRecords)
+      .where(whereClause)
+      .orderBy(desc(clinicRecords.createdAt))
+      .limit(safePageSize)
+      .offset(offset);
+
+    return {
+      items: rows.map((r) => this.mapClinicRecordRow(r)),
+      total: Number(countResult.count),
+      page: safePage,
+      pageSize: safePageSize,
+    };
+  }
+
+  // 按 ID 获取单条门诊病历详情
+  async getClinicRecordById(id: string): Promise<ClinicRecord> {
+    const rows = await this.db
+      .select()
+      .from(clinicRecords)
+      .where(eq(clinicRecords.id, id))
+      .limit(1);
+    if (rows.length === 0) throw new NotFoundException('病历不存在');
+    return this.mapClinicRecordRow(rows[0]);
+  }
+
+  // 更新门诊病历（HIS 管理员权限，无 userId 限制）
+  async updateClinicRecord(
+    id: string,
+    dto: UpdateClinicRecordRequest,
+  ): Promise<void> {
+    const patch: Record<string, unknown> = {};
+    if (dto.patientName !== undefined) patch.patientName = dto.patientName;
+    if (dto.gender !== undefined) patch.gender = dto.gender;
+    if (dto.age !== undefined) patch.age = dto.age;
+    if (dto.phone !== undefined) patch.phone = dto.phone;
+    if (dto.department !== undefined || dto.departments !== undefined) {
+      const deptValue = dto.departments && dto.departments.length > 0
+        ? dto.departments.join(',')
+        : dto.department;
+      patch.department = deptValue;
+    }
+    if (dto.visitDate !== undefined) patch.visitDate = dto.visitDate;
+    if (dto.chiefComplaint !== undefined) patch.chiefComplaint = dto.chiefComplaint;
+    if (dto.presentIllness !== undefined) patch.presentIllness = dto.presentIllness;
+    if (dto.pastHistory !== undefined) patch.pastHistory = dto.pastHistory;
+    if (dto.personalHistory !== undefined) patch.personalHistory = dto.personalHistory;
+    if (dto.familyHistory !== undefined) patch.familyHistory = dto.familyHistory;
+    if (dto.physicalExam !== undefined) {
+      patch.physicalExam = JSON.stringify(dto.physicalExam);
+    }
+    if (dto.auxiliaryExam !== undefined) patch.auxiliaryExam = dto.auxiliaryExam;
+    if (dto.diagnoses !== undefined) {
+      patch.diagnoses = JSON.stringify(dto.diagnoses);
+    }
+    if (dto.treatmentPlan !== undefined) {
+      patch.treatmentPlan = JSON.stringify(dto.treatmentPlan);
+    }
+    if (dto.nonDrugTreatment !== undefined) {
+      patch.nonDrugTreatment = dto.nonDrugTreatment;
+    }
+    if (dto.healthEducation !== undefined) {
+      patch.healthEducation = dto.healthEducation;
+    }
+    if (dto.prescriptions !== undefined) {
+      patch.prescriptions = JSON.stringify(dto.prescriptions);
+    }
+    if (dto.doctorName !== undefined) patch.doctorName = dto.doctorName;
+
+    if (Object.keys(patch).length === 0) return;
+
+    const updated = await this.db
+      .update(clinicRecords)
+      .set(patch)
+      .where(eq(clinicRecords.id, id))
+      .returning({ id: clinicRecords.id });
+    if (updated.length === 0) throw new NotFoundException('病历不存在');
+  }
+
+  // clinic_records 行 → ClinicRecord 业务对象映射
+  private mapClinicRecordRow(row: typeof clinicRecords.$inferSelect): ClinicRecord {
+    return {
+      id: row.id,
+      recordNo: row.recordNo,
+      patientName: row.patientName,
+      gender: row.gender || '',
+      age: row.age || '',
+      phone: row.phone || '',
+      department: row.department || '',
+      departments: (row.department || '').split(',').filter(Boolean),
+      visitDate: row.visitDate || '',
+      chiefComplaint: row.chiefComplaint || '',
+      presentIllness: row.presentIllness || '',
+      pastHistory: row.pastHistory || '',
+      personalHistory: row.personalHistory || '',
+      familyHistory: row.familyHistory || '',
+      physicalExam:
+        typeof row.physicalExam === 'string'
+          ? JSON.parse(row.physicalExam)
+          : (row.physicalExam as unknown) as ClinicPhysicalExam || {
+              consciousness: [],
+              orientation: [],
+              perception: [],
+              thinking: [],
+              emotion: [],
+              cognition: [],
+              behavior: [],
+              general: '',
+              notes: '',
+            },
+      auxiliaryExam: row.auxiliaryExam || '',
+      diagnoses:
+        typeof row.diagnoses === 'string'
+          ? JSON.parse(row.diagnoses)
+          : (row.diagnoses as unknown) as ClinicDiagnosisItem[] || [],
+      nonDrugTreatment: row.nonDrugTreatment || '',
+      healthEducation: row.healthEducation || '',
+      prescriptions:
+        typeof row.prescriptions === 'string'
+          ? JSON.parse(row.prescriptions)
+          : (row.prescriptions as unknown) as ClinicPrescriptionItem[] || [],
+      treatmentPlan:
+        typeof row.treatmentPlan === 'string'
+          ? JSON.parse(row.treatmentPlan)
+          : (row.treatmentPlan as unknown) as { key: string; name: string; details?: string }[] || [],
+      doctorName: row.doctorName || '',
+      userId: row.userId || '',
+      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : '',
+      updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : '',
     };
   }
 }

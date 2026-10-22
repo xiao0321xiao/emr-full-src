@@ -65,8 +65,8 @@ const categories: CategorySection[] = [
     accent: 'border-l-blue-600',
     systems: [
       {
-        name: 'HIS 系统',
-        description: '医院信息系统，住院/门诊/收费/药房',
+        name: '奶龙国第一人民医院 HIS',
+        description: '住院/门诊/收费/药房 一体化医院信息管理',
         path: '/his',
         icon: <Building2 size={28} />,
         color: 'from-[#1a365d] to-[#2c5282]',

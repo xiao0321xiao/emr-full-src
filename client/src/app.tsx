@@ -57,6 +57,7 @@ import EndoscopyPage from './pages/His/Exam/EndoscopyPage';
 import PathologyPage from './pages/His/Exam/PathologyPage';
 import RecordHomePage from './pages/His/RecordHome/RecordHomePage';
 import ClinicWorkstationPage from './pages/His/Outpatient/ClinicWorkstationPage';
+import ClinicRecordsPage from './pages/His/Outpatient/ClinicRecordsPage';
 import DoctorManagementPage from './pages/His/DoctorManagementPage';
 import PatientManagementPage from './pages/His/PatientManagementPage';
 import AuditLogPage from './pages/His/Platform/AuditLogPage';
@@ -254,6 +255,7 @@ const RoutesComponent = () => {
           <Route path="inpatient/discharge" element={<DischargePage />} />
           <Route path="inpatient/transfer" element={<TransferPage />} />
           <Route path="outpatient/workstation" element={<ClinicWorkstationPage />} />
+          <Route path="outpatient/clinic-records" element={<ClinicRecordsPage />} />
           <Route path="doctor/orders" element={<OrdersPage />} />
           <Route path="doctor/progress" element={<ProgressPage />} />
           <Route path="nurse/execute" element={<ExecutePage />} />

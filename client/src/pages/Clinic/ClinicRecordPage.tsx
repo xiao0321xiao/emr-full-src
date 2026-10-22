@@ -645,9 +645,365 @@ const ClinicRecordPage = () => {
     };
   }, [record, sections]);
 
-  // 打印病历：直接调用浏览器打印，打印样式由底部 <style> 控制
+  // 打印病历：打开独立打印窗口，完全不受原页面 CSS 影响
   const handlePrint = () => {
-    window.print();
+    if (!record) return;
+
+    const printWin = window.open('', '_blank', 'width=900,height=1200');
+    if (!printWin) {
+      logger.warn('打印窗口被浏览器拦截');
+      // 兜底：如果被拦截，回退到直接打印
+      window.print();
+      return;
+    }
+
+    const visitDateStr = formatVisitDate(record.visitDate);
+    const printTimeStr = formatPrintTime();
+
+    // 诊断列表 HTML
+    const diagnosesHtml = record.diagnoses.length > 0
+      ? `<div class="section">
+           <div class="section-label">诊  断：</div>
+           <div class="section-body indent-list">
+             ${record.diagnoses.map((item, index) => `
+               <div>${index + 1}. ${getDiseaseName(item)}</div>
+             `).join('')}
+           </div>
+         </div>`
+      : '';
+
+    // 诊疗意见 HTML
+    const treatmentItems: string[] = [];
+    const nonSurgical = record.treatmentPlan.filter(
+      (t) => t.key !== 'psychological-assessment' && t.type !== 'surgery',
+    );
+    if (nonSurgical.length > 0) {
+      treatmentItems.push(
+        `<div>治疗计划：${nonSurgical.map((t) => t.name).join('、')}</div>`,
+      );
+    }
+    const surgeries = record.treatmentPlan.filter((t) => t.type === 'surgery');
+    if (surgeries.length > 0) {
+      treatmentItems.push(
+        `<div>手术：${surgeries
+          .map((s) => {
+            const parts: string[] = [];
+            if (s.surgeryDate) parts.push(s.surgeryDate);
+            if (s.anesthesia) parts.push(s.anesthesia);
+            if (s.surgeon) parts.push(`术者：${s.surgeon}`);
+            return parts.length > 0 ? `${s.name}（${parts.join('，')}）` : s.name;
+          })
+          .join('、')}</div>`,
+      );
+    }
+    if (record.nonDrugTreatment) {
+      treatmentItems.push(
+        `<div class="whitespace-pre-wrap">${record.nonDrugTreatment}</div>`,
+      );
+    }
+    if (record.healthEducation) {
+      treatmentItems.push(
+        `<div class="whitespace-pre-wrap">${record.healthEducation}</div>`,
+      );
+    }
+    const treatmentHtml = treatmentItems.length > 0
+      ? `<div class="section">
+           <div class="section-label">诊 疗 意 见：</div>
+           <div class="section-body indent-list">
+             ${treatmentItems.join('')}
+           </div>
+         </div>`
+      : '';
+
+    // 处方 HTML
+    const prescriptionHtml = record.prescriptions.length > 0
+      ? `<div class="section avoid-break">
+           <div class="rx-label">Rx</div>
+           <div class="section-body prescription-list">
+             ${record.prescriptions.map((p, index) => {
+               const med = medications[p.drugKey];
+               const display = formatPrescriptionDisplay(p, med);
+               const drugName = p.customName || med?.genericName || GENERAL_MEDS_BY_KEY[p.drugKey]?.name || p.drugKey;
+               const nameLine = drugName
+                 + (p.manufacturer ? `[${p.manufacturer}]` : '')
+                 + (p.specLabel ? `[${p.specLabel}]` : '')
+                 + ` X ${p.quantity || '1'}盒`;
+               return `
+                 <div class="rx-item">
+                   <div>${index + 1}. ${nameLine}</div>
+                   <div class="rx-usage">用法：${display.usageLine}</div>
+                 </div>
+               `;
+             }).join('')}
+           </div>
+         </div>`
+      : '';
+
+    // 纯文本段落
+    const textSection = (label: string, text: string, indent: boolean): string => {
+      if (!text) return '';
+      const cls = indent ? 'section-body indent-text' : 'section-body';
+      return `<div class="section">
+        <div class="section-label">${label}</div>
+        <div class="${cls} whitespace-pre-wrap">${text}</div>
+      </div>`;
+    };
+
+    // 体格检查
+    const neuroPsychSummary = [
+      ['意识', record.physicalExam.consciousness],
+      ['定向力', record.physicalExam.orientation],
+      ['感知觉', record.physicalExam.perception],
+      ['思维', record.physicalExam.thinking],
+      ['情感', record.physicalExam.emotion],
+      ['认知功能', record.physicalExam.cognition],
+      ['意志行为', record.physicalExam.behavior],
+    ]
+      .filter(([, v]) => (v as string[]).length > 0)
+      .map(([k, v]) => `${k}：${(v as string[]).join('、')}`)
+      .join('，');
+
+    const vitalSigns = record.physicalExam.general
+      ? `一般状况：${record.physicalExam.general}`
+      : '心率：80次/分；血压：120/80mmHg；呼吸：18次/分；脉搏：80次/分';
+
+    const physicalExamHtml = `<div class="section">
+      <div class="section-label">体 格 检 查：</div>
+      <div class="section-body indent-text">
+        <div>${vitalSigns}</div>
+        <div>神经精神检查：${neuroPsychSummary || '未见明显异常'}</div>
+        ${record.physicalExam.notes ? `<div>补充：${record.physicalExam.notes}</div>` : ''}
+      </div>
+    </div>`;
+
+    const dedupAuxExam = (text: string): string => {
+      if (!text) return text;
+      const lines = text.split('\n').filter((l) => l.trim());
+      const seen = new Map<string, { name: string; line: string; nameLen: number }>();
+      for (const line of lines) {
+        const idx = line.indexOf('：');
+        if (idx === -1) {
+          seen.set(line, { name: line, line, nameLen: line.length });
+          continue;
+        }
+        const name = line.slice(0, idx).trim();
+        const shortKey = name.replace(/（.*?）/g, '').trim().toLowerCase();
+        const existing = seen.get(shortKey);
+        if (!existing || name.length > existing.nameLen) {
+          seen.set(shortKey, { name, line, nameLen: name.length });
+        }
+      }
+      return Array.from(seen.values()).map((v) => v.line).join('\n');
+    };
+
+    const htmlContent = `
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>门诊病历 - ${record.recordNo}</title>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 18mm 18mm 20mm 18mm;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-size: 12pt;
+      line-height: 1.7;
+      color: #1a202c;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    /* 抬头 */
+    .record-header {
+      text-align: center;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #333;
+    }
+    .hospital-name {
+      font-size: 18pt;
+      font-weight: bold;
+      color: #1a202c;
+      margin-bottom: 4px;
+    }
+    .record-title {
+      font-size: 15pt;
+      font-weight: bold;
+      letter-spacing: 0.3em;
+      color: #1a202c;
+      margin-bottom: 8px;
+    }
+    .record-meta {
+      font-size: 11pt;
+      color: #2d3748;
+    }
+    /* 患者信息 */
+    .patient-info {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 32px;
+      font-size: 11pt;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #aaa;
+    }
+    .patient-info span {
+      white-space: nowrap;
+    }
+    /* section */
+    .section {
+      margin-bottom: 10px;
+      break-inside: auto;
+      page-break-inside: auto;
+    }
+    .section-label {
+      font-weight: normal;
+      color: #1a202c;
+      display: inline-block;
+    }
+    .section-body {
+      font-size: 12pt;
+      color: #1a202c;
+      line-height: 1.7;
+    }
+    .indent-text {
+      text-indent: 2em;
+    }
+    .indent-list {
+      padding-left: 2em;
+    }
+    .indent-list > div {
+      padding: 1px 0;
+    }
+    /* 处方 */
+    .rx-label {
+      font-weight: bold;
+      font-size: 14pt;
+      margin: 8px 0 4px 0;
+      font-family: Georgia, serif;
+    }
+    .prescription-list {
+      padding-left: 1.5em;
+    }
+    .rx-item {
+      margin-bottom: 4px;
+    }
+    .rx-usage {
+      padding-left: 2em;
+    }
+    .avoid-break {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    /* 签名 */
+    .signature-block {
+      text-align: right;
+      margin-top: 30px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .signature-line {
+      display: inline-block;
+      border-bottom: 1px solid #333;
+      min-width: 150px;
+      padding-top: 20px;
+      margin-left: 4px;
+    }
+    /* 页脚 */
+    .footer {
+      position: fixed;
+      bottom: 10mm;
+      right: 18mm;
+      font-size: 10pt;
+      color: #666;
+    }
+    /* 避免孤行 */
+    p, div {
+      orphans: 3;
+      widows: 3;
+    }
+    .whitespace-pre-wrap {
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="record-header">
+    <div class="hospital-name">奶龙国第一人民医院</div>
+    <div class="record-title">门 诊 病 历</div>
+    <div class="record-meta">病历号：${record.recordNo}  就诊日期：${visitDateStr}</div>
+  </div>
+
+  <div class="patient-info">
+    <span>姓名：${record.patientName || '____________'}</span>
+    <span>性别：${record.gender || '____'}</span>
+    <span>年龄：${record.age ? record.age + '岁' : '________'}</span>
+    <span>科室：${getDepartmentDisplay(record.department, record.departments)}门诊</span>
+    ${record.phone ? `<span>电话：${record.phone}</span>` : ''}
+  </div>
+
+  ${textSection('主　　诉：', record.chiefComplaint, true)}
+  ${textSection('现　病　史：', record.presentIllness, true)}
+  ${textSection('既　往　史：', record.pastHistory, true)}
+  ${textSection('个　人　史：', record.personalHistory, true)}
+  ${textSection('家　族　史：', record.familyHistory, true)}
+  ${physicalExamHtml}
+  ${textSection('辅助检查结果：', dedupAuxExam(record.auxiliaryExam) || '无', true)}
+  ${diagnosesHtml}
+  ${treatmentHtml}
+  ${prescriptionHtml}
+
+  <div class="signature-block">
+    <span>医师签名：</span><span class="signature-line"></span>
+  </div>
+
+  <div class="footer">打印时间：${printTimeStr}</div>
+</body>
+</html>
+    `;
+
+    printWin.document.open();
+    printWin.document.write(htmlContent);
+    printWin.document.close();
+
+    // 等待内容和字体加载后打印
+    const tryPrint = (): void => {
+      if (printWin.closed) return;
+      try {
+        printWin.focus();
+        printWin.print();
+      } catch (e) {
+        logger.warn('打印窗口打印失败', e);
+      }
+    };
+
+    // 等一帧让 DOM 渲染，再等字体
+    printWin.onload = () => {
+      setTimeout(tryPrint, 300);
+    };
+    // 兜底：onload 可能因资源问题不触发
+    setTimeout(() => {
+      if (!printWin.closed) {
+        tryPrint();
+      }
+    }, 1500);
+
+    // 打印完成后关闭窗口
+    const closeAfterPrint = (): void => {
+      try {
+        printWin.close();
+      } catch (_e) {
+        // ignore
+      }
+    };
+    printWin.addEventListener('afterprint', closeAfterPrint);
   };
 
    // 导出病历长图：使用流式打印容器，避免分页间隙和空白页，生成一张完整连续的图片
@@ -1145,107 +1501,25 @@ const ClinicRecordPage = () => {
          </div>
        </main>
 
-       {/* 打印/导出专用流式容器：屏幕端隐藏，打印时显示为连续内容
-         用 CSS page-break 控制自然分页，避免 JS 预计算导致的页数不一致和空白页问题 */}
-       <div
-         ref={printRef}
-          className="hidden print:block print-flow-container"
+       {/* 离屏测量容器：宽度 = A4 内容区宽度（174mm），同时也作为导出图片的流式容器 */}
+       {/* 打印/导出专用流式容器：屏幕端隐藏，供 html-to-image 导出长图使用 */}
+        <div
+          ref={printRef}
+          aria-hidden="true"
           style={{
             ...RECORD_TEXT_STYLE,
+            position: 'absolute',
+            top: 0,
+            left: 0,
             width: '210mm',
-            margin: '0 auto',
             padding: '18mm 18mm',
             boxSizing: 'border-box',
             backgroundColor: '#ffffff',
-          }}
-        >
-          {/* 病历抬头：医院名 + 患者信息（只在开头出现一次） */}
-         {headerNode}
-
-         {/* 正文各段落：break-inside: avoid 防止单个 section 被拦腰切断 */}
-         <div
-           style={{
-             display: 'flex',
-             flexDirection: 'column',
-             gap: `${SECTION_GAP_PX}px`,
-             marginTop: `${HEADER_GAP_PX}px`,
-           }}
-         >
-           {sections.map((section) => {
-             // 仅含二维码/图片/表格的 section 保持不跨页，纯文本 section 允许内部分页
-             const avoidBreakKeys = ['treatment', 'prescriptions', 'signature'];
-             const shouldAvoidBreak = avoidBreakKeys.some((k) => section.key.startsWith(k));
-             return (
-               <div
-                 key={`print-${section.key}`}
-                 className={shouldAvoidBreak ? 'print-section print-avoid-break' : 'print-section'}
-               >
-                 {section.node}
-               </div>
-             );
-           })}
-         </div>
-
-         {/* 医师签名：紧跟在最后内容后面，加宽但不单独占一页 */}
-         <div
-           className="print-signature-block"
-           style={{
-             breakInside: 'avoid',
-             pageBreakInside: 'avoid',
-             display: 'flex',
-             justifyContent: 'flex-end',
-             marginTop: '30px',
-             paddingTop: '20px',
-           }}
-         >
-            <span
-              style={{
-                lineHeight: '44px',
-                letterSpacing: '0.1em',
-                fontSize: '14px',
-                color: '#1a202c',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
-            </span>
-         </div>
-       </div>
-
-       {/* 打印页脚时间：fixed 定位，每页右下角显示打印时间 */}
-       <div
-         className="hidden print:block print-footer-time"
-         style={{
-           position: 'fixed',
-           right: '18mm',
-           bottom: '8mm',
-           fontSize: '12px',
-           color: '#4a5568',
-           zIndex: 1000,
-         }}
-       >
-         打印时间：{printTimeFormatted}
-       </div>
-
-       {/* 离屏测量容器：宽度 = A4 内容区宽度（174mm） */}
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: 0,
-          height: 0,
-          overflow: 'hidden',
-        }}
-      >
-        <div
-          ref={measureRef}
-          style={{
-            ...RECORD_TEXT_STYLE,
-            width: `${CONTENT_WIDTH_PX}px`,
             visibility: 'hidden',
             pointerEvents: 'none',
+            zIndex: -1,
+            height: 0,
+            overflow: 'hidden',
           }}
         >
           {headerNode}
@@ -1258,126 +1532,73 @@ const ClinicRecordPage = () => {
             }}
           >
             {sections.map((section) => (
-              <div key={`measure-${section.key}`} data-measure-section>
+              <div key={`export-${section.key}`}>
                 {section.node}
               </div>
             ))}
           </div>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              marginTop: '30px',
+              paddingTop: '20px',
+            }}
+          >
+             <span
+               style={{
+                 lineHeight: '44px',
+                 letterSpacing: '0.1em',
+                 fontSize: '14px',
+                 color: '#1a202c',
+                 whiteSpace: 'nowrap',
+               }}
+             >
+               医师签名：{'\u3000\u3000\u3000\u3000\u3000'}
+             </span>
+          </div>
         </div>
-      </div>
 
-       {/* 打印样式：A4 纵向，流式布局，内容自然分页
-          关键修复：
-          1. @page 清掉全局页眉页脚（心理测评报告的残留），设置病历专用边距
-          2. 加强文字颜色/可见性覆盖，防御全局水印防御样式导致空白
-          3. .print-section 默认允许内部分页，仅 .print-avoid-break（诊疗意见/处方/签名）保持不跨页
-          4. 移除 JS 预计算分页的固定高度卡片，页数由浏览器自然分页决定
-          5. 屏幕端操作栏、底部说明、分页卡片全部隐藏，只打印病历正文
-          6. 页码由 CSS counter(page)/counter(pages) 输出，与实际打印页数一致 */}
-        <style>{`
-          @page {
-            size: A4 portrait;
-            margin: 18mm 18mm 20mm 18mm;
-            @top-left { content: "" !important; }
-            @top-center { content: "" !important; }
-            @top-right { content: "" !important; }
-            @bottom-left { content: "" !important; }
-            @bottom-center { content: "" !important; }
-            @bottom-right { content: "" !important; }
-          }
-          @page :first {
-            @top-left { content: "" !important; }
-            @top-center { content: "" !important; }
-            @top-right { content: "" !important; }
-            @bottom-left { content: "" !important; }
-            @bottom-center { content: "" !important; }
-            @bottom-right { content: "" !important; }
-            margin-top: 18mm !important;
-          }
-           /* 打印流式容器：打印时强制可见，屏幕态强制隐藏（优先级高于 tailwind 的 hidden/print:block） */
-           .print-flow-container {
-             display: block !important;
-           }
-           @media not print {
-             .print-flow-container {
-               display: none !important;
-             }
-           }
-           @media print {
-             html, body {
-               margin: 0 !important;
-               padding: 0 !important;
-               width: 210mm !important;
-               -webkit-print-color-adjust: exact !important;
-               print-color-adjust: exact !important;
-               background: #fff !important;
-               overflow: visible !important;
-               color: #1a202c !important;
-             }
-             /* 防止外层 min-h-screen 等样式导致首页空白 */
-             body > div,
-             #root,
-             #root > div,
-             .min-h-screen {
-               min-height: auto !important;
-               height: auto !important;
-               background: #fff !important;
-             }
-            /* 隐藏屏幕端的操作栏、侧边栏、导航等非打印内容 */
-            .print\:hidden,
-            [data-print-hidden="true"] {
-              display: none !important;
-            }
-            /* 流式正文容器：打印时去掉自身 padding，由 @page margin 控制页面边距 */
-            .print-flow-container {
-              padding: 0 !important;
-              width: 100% !important;
-              margin: 0 !important;
-              visibility: visible !important;
-              opacity: 1 !important;
-              color: #1a202c !important;
-              background: #fff !important;
-              display: block !important;
-            }
-            .print-flow-container *,
-            .print-flow-container *::before,
-            .print-flow-container *::after {
-              visibility: visible !important;
-              opacity: 1 !important;
-              color: #1a202c !important;
-              background-color: transparent !important;
-            }
-            /* 纯文本 section 允许内部分页，避免大片空白 */
-            .print-section {
-              break-inside: auto;
-              page-break-inside: auto;
-            }
-            /* 含二维码/图片/表格的 section 保持不跨页断开 */
-            .print-avoid-break {
-              break-inside: avoid;
-              page-break-inside: avoid;
-            }
-            .print-signature-block {
-              break-inside: avoid;
-              page-break-inside: avoid;
-            }
-            /* 打印时间放在页脚右下，使用 fixed 定位每页重复 */
-            .print-footer-time {
-              position: fixed;
-              right: 18mm;
-              bottom: 10mm;
-              font-size: 12px;
-              color: #4a5568 !important;
-            }
-            /* 避免段落孤行 */
-            p {
-              orphans: 3;
-              widows: 3;
-            }
-          }
-        `}</style>
-    </div>
-    </ErrorBoundary>
+        {/* 离屏测量容器：宽度 = A4 内容区宽度（174mm） */}
+       <div
+         aria-hidden="true"
+         style={{
+           position: 'absolute',
+           top: 0,
+           left: 0,
+           width: 0,
+           height: 0,
+           overflow: 'hidden',
+         }}
+       >
+         <div
+           ref={measureRef}
+           style={{
+             ...RECORD_TEXT_STYLE,
+             width: `${CONTENT_WIDTH_PX}px`,
+             visibility: 'hidden',
+             pointerEvents: 'none',
+           }}
+         >
+           {headerNode}
+           <div
+             style={{
+               display: 'flex',
+               flexDirection: 'column',
+               gap: `${SECTION_GAP_PX}px`,
+               marginTop: `${HEADER_GAP_PX}px`,
+             }}
+           >
+             {sections.map((section) => (
+               <div key={`measure-${section.key}`} data-measure-section>
+                 {section.node}
+               </div>
+             ))}
+           </div>
+         </div>
+       </div>
+     </div>
+     </ErrorBoundary>
   );
 };
 

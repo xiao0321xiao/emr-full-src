@@ -1,0 +1,717 @@
+import { useState, useCallback, useEffect } from 'react';
+import {
+  Search,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Pencil,
+  X,
+  Save,
+  Loader2,
+  FileText,
+  AlertCircle,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { Input } from '@client/src/components/ui/input';
+import { Button } from '@client/src/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@client/src/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { Label } from '@client/src/components/ui/label';
+import { Card, CardContent } from '@client/src/components/ui/card';
+import { Badge } from '@client/src/components/ui/badge';
+import {
+  listClinicRecords,
+  getClinicRecord,
+  updateClinicRecord,
+} from '@client/src/api/his/clinic-records';
+import type {
+  ClinicRecord,
+  UpdateClinicRecordRequest,
+} from '@shared/api.interface';
+
+const PAGE_SIZE = 10;
+
+const DEPARTMENT_OPTIONS = [
+  { value: '', label: '全部科室' },
+  { value: '精神科', label: '精神科' },
+  { value: '心理科', label: '心理科' },
+  { value: '儿童精神科', label: '儿童精神科' },
+  { value: '内科', label: '内科' },
+  { value: '外科', label: '外科' },
+  { value: '儿科', label: '儿科' },
+  { value: '妇科', label: '妇科' },
+  { value: '皮肤科', label: '皮肤科' },
+  { value: '全科医学科', label: '全科医学科' },
+];
+
+const formatDate = (dateStr: string): string => {
+  if (!dateStr) return '-';
+  return dateStr.split('T')[0] || dateStr.slice(0, 10) || dateStr;
+};
+
+const getDiagnosisDisplay = (record: ClinicRecord): string => {
+  if (!record.diagnoses || record.diagnoses.length === 0) return '-';
+    return record.diagnoses
+    .map((d) => d.displayName || d.diseaseKey)
+    .filter(Boolean)
+    .join('、');
+};
+
+export default function ClinicRecordsPage() {
+  const [records, setRecords] = useState<ClinicRecord[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [department, setDepartment] = useState('');
+
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [detailRecord, setDetailRecord] = useState<ClinicRecord | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [editForm, setEditForm] = useState<UpdateClinicRecordRequest>({});
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const fetchRecords = useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await listClinicRecords({
+        page,
+        pageSize: PAGE_SIZE,
+        keyword: keyword.trim() || undefined,
+        department: department || undefined,
+      });
+      setRecords(result.items);
+      setTotal(result.total);
+    } catch (err: unknown) {
+      logger.error('加载门诊病历列表失败', err);
+      toast.error('加载失败，请稍后重试');
+    } finally {
+      setLoading(false);
+    }
+  }, [page, keyword, department]);
+
+  useEffect(() => {
+    fetchRecords();
+  }, [fetchRecords]);
+
+  const handleSearch = () => {
+    setKeyword(searchInput);
+    setPage(1);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') handleSearch();
+  };
+
+  const handleDepartmentChange = (value: string) => {
+    setDepartment(value);
+    setPage(1);
+  };
+
+  const handleView = async (record: ClinicRecord) => {
+    setDetailOpen(true);
+    setEditing(false);
+    setDetailRecord(record);
+    setDetailLoading(true);
+    try {
+      const full = await getClinicRecord(record.id);
+      setDetailRecord(full);
+      setEditForm({
+        patientName: full.patientName,
+        gender: full.gender,
+        age: full.age,
+        phone: full.phone,
+        department: full.department,
+        departments: full.departments,
+        visitDate: full.visitDate,
+        chiefComplaint: full.chiefComplaint,
+        presentIllness: full.presentIllness,
+        pastHistory: full.pastHistory,
+        personalHistory: full.personalHistory,
+        familyHistory: full.familyHistory,
+        auxiliaryExam: full.auxiliaryExam,
+        nonDrugTreatment: full.nonDrugTreatment,
+        healthEducation: full.healthEducation,
+        doctorName: full.doctorName,
+        diagnoses: full.diagnoses,
+        prescriptions: full.prescriptions,
+        treatmentPlan: full.treatmentPlan,
+      });
+    } catch (err: unknown) {
+      logger.error('加载病历详情失败', err);
+      toast.error('加载病历详情失败');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleEdit = () => {
+    if (!detailRecord) return;
+    setEditing(true);
+    setEditForm({
+      patientName: detailRecord.patientName,
+      gender: detailRecord.gender,
+      age: detailRecord.age,
+      phone: detailRecord.phone,
+      department: detailRecord.department,
+      departments: detailRecord.departments,
+      visitDate: detailRecord.visitDate,
+      chiefComplaint: detailRecord.chiefComplaint,
+      presentIllness: detailRecord.presentIllness,
+      pastHistory: detailRecord.pastHistory,
+      personalHistory: detailRecord.personalHistory,
+      familyHistory: detailRecord.familyHistory,
+      auxiliaryExam: detailRecord.auxiliaryExam,
+      nonDrugTreatment: detailRecord.nonDrugTreatment,
+      healthEducation: detailRecord.healthEducation,
+      doctorName: detailRecord.doctorName,
+      diagnoses: detailRecord.diagnoses,
+      prescriptions: detailRecord.prescriptions,
+      treatmentPlan: detailRecord.treatmentPlan,
+    });
+  };
+
+  const handleSave = async () => {
+    if (!detailRecord) return;
+    setSaving(true);
+    try {
+      await updateClinicRecord(detailRecord.id, editForm);
+      toast.success('保存成功');
+      setEditing(false);
+      // 刷新列表
+      const updated = await getClinicRecord(detailRecord.id);
+      setDetailRecord(updated);
+      fetchRecords();
+    } catch (err: unknown) {
+      logger.error('保存病历失败', err);
+      const msg =
+        (err as { response?: { data?: { error?: { message?: string } } } })
+          ?.response?.data?.error?.message || '保存失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleClose = () => {
+    setDetailOpen(false);
+    setDetailRecord(null);
+    setEditing(false);
+  };
+
+  const renderField = (label: string, value: string) => (
+    <div className="space-y-1">
+      <Label className="text-xs text-slate-500">{label}</Label>
+      <div className="text-sm text-slate-800 whitespace-pre-wrap min-h-[24px]">
+        {value || '-'}
+      </div>
+    </div>
+  );
+
+  const renderEditField = (
+    label: string,
+    key: keyof UpdateClinicRecordRequest,
+    value: string,
+    multiline = false,
+  ) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={`edit-${key}`} className="text-xs text-slate-500">
+        {label}
+      </Label>
+      {multiline ? (
+        <Textarea
+          id={`edit-${key}`}
+          value={value || ''}
+          onChange={(e) => setEditForm((prev) => ({ ...prev, [key]: e.target.value }))}
+          rows={3}
+          className="text-sm"
+        />
+      ) : (
+        <Input
+          id={`edit-${key}`}
+          value={value || ''}
+          onChange={(e) => setEditForm((prev) => ({ ...prev, [key]: e.target.value }))}
+          className="text-sm"
+        />
+      )}
+    </div>
+  );
+
+  const renderDiagnosisList = () => {
+    if (!detailRecord?.diagnoses?.length) return '-';
+    return detailRecord.diagnoses.map((d, i) => (
+      <Badge key={i} variant="secondary" className="mr-1 mb-1">
+        {d.displayName || d.diseaseKey}
+      </Badge>
+    ));
+  };
+
+  const renderPrescriptionList = () => {
+    if (!detailRecord?.prescriptions?.length) return '-';
+    return (
+      <ul className="text-sm space-y-1">
+        {detailRecord.prescriptions.map((p, i) => (
+          <li key={i} className="text-slate-800">
+            {p.drugName || p.drugKey}
+            {p.specLabel ? `（${p.specLabel}）` : ''}
+            {p.dosage ? ` ${p.dosage}` : ''}
+            {p.frequency ? ` ${p.frequency}` : ''}
+            {p.route ? ` ${p.route}` : ''}
+            {p.durationDays ? ` × ${p.durationDays}天` : ''}
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
+  const renderTreatmentPlanList = () => {
+    if (!detailRecord?.treatmentPlan?.length) return '-';
+    return (
+      <ul className="text-sm space-y-1">
+        {detailRecord.treatmentPlan.map((t, i) => (
+          <li key={i} className="text-slate-800">
+            {t.name}
+            {t.details ? `：${t.details}` : ''}
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
+  const renderPhysicalExam = () => {
+    if (!detailRecord?.physicalExam) return '-';
+    const exam = detailRecord.physicalExam;
+    const parts = [
+      exam.general ? `一般情况：${exam.general}` : null,
+      exam.consciousness?.length ? `意识：${exam.consciousness.join('、')}` : null,
+      exam.orientation?.length ? `定向力：${exam.orientation.join('、')}` : null,
+      exam.perception?.length ? `感知觉：${exam.perception.join('、')}` : null,
+      exam.thinking?.length ? `思维：${exam.thinking.join('、')}` : null,
+      exam.emotion?.length ? `情感：${exam.emotion.join('、')}` : null,
+      exam.cognition?.length ? `认知：${exam.cognition.join('、')}` : null,
+      exam.behavior?.length ? `行为：${exam.behavior.join('、')}` : null,
+      exam.notes ? `备注：${exam.notes}` : null,
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join('；') : '-';
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* 页面标题 */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800">模拟门诊病历</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            查看和管理所有模拟门诊系统的病历记录
+          </p>
+        </div>
+      </div>
+
+      {/* 筛选栏 */}
+      <Card>
+        <CardContent className="p-4 flex items-center gap-3 flex-wrap">
+          <div className="flex-1 min-w-[200px] max-w-md">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Input
+                placeholder="搜索患者姓名 / 病历号"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                className="pl-9"
+              />
+            </div>
+          </div>
+          <Select value={department} onValueChange={handleDepartmentChange}>
+            <SelectTrigger className="w-[160px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {DEPARTMENT_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button onClick={handleSearch}>
+            <Search className="w-4 h-4 mr-2" />
+            搜索
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* 表格 */}
+      <Card>
+        <CardContent className="p-0">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50">
+                  <th className="text-left px-4 py-3 font-medium text-slate-600">
+                    病历号
+                  </th>
+                  <th className="text-left px-4 py-3 font-medium text-slate-600">
+                    患者姓名
+                  </th>
+                  <th className="text-left px-4 py-3 font-medium text-slate-600">
+                    性别
+                  </th>
+                  <th className="text-left px-4 py-3 font-medium text-slate-600">
+                    年龄
+                  </th>
+                  <th className="text-left px-4 py-3 font-medium text-slate-600">
+                    科室
+                  </th>
+                  <th className="text-left px-4 py-3 font-medium text-slate-600">
+                    就诊日期
+                  </th>
+                  <th className="text-left px-4 py-3 font-medium text-slate-600">
+                    诊断
+                  </th>
+                  <th className="text-left px-4 py-3 font-medium text-slate-600">
+                    医生
+                  </th>
+                  <th className="text-right px-4 py-3 font-medium text-slate-600">
+                    操作
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={9} className="text-center py-12 text-slate-400">
+                      <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2" />
+                      加载中...
+                    </td>
+                  </tr>
+                ) : records.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="text-center py-12 text-slate-400">
+                      <FileText className="w-10 h-10 mx-auto mb-2 opacity-50" />
+                      暂无病历记录
+                    </td>
+                  </tr>
+                ) : (
+                  records.map((record) => (
+                    <tr
+                      key={record.id}
+                      className="border-b border-slate-100 hover:bg-slate-50 transition-colors"
+                    >
+                      <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                        {record.recordNo}
+                      </td>
+                      <td className="px-4 py-3 font-medium text-slate-800">
+                        {record.patientName}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">{record.gender || '-'}</td>
+                      <td className="px-4 py-3 text-slate-600">{record.age || '-'}</td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {record.department || '-'}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {formatDate(record.visitDate)}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600 max-w-[180px] truncate">
+                        {getDiagnosisDisplay(record)}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {record.doctorName || '-'}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleView(record)}
+                            className="h-7 px-2 text-blue-600 hover:text-blue-700"
+                          >
+                            <Eye className="w-4 h-4 mr-1" />
+                            查看
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              handleView(record);
+                              setEditing(true);
+                            }}
+                            className="h-7 px-2 text-amber-600 hover:text-amber-700"
+                          >
+                            <Pencil className="w-4 h-4 mr-1" />
+                            编辑
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* 分页 */}
+          {total > 0 && (
+            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200">
+              <div className="text-sm text-slate-500">
+                共 {total} 条，第 {page} / {totalPages} 页
+              </div>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page <= 1}
+                  className="h-8 w-8 p-0"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page >= totalPages}
+                  className="h-8 w-8 p-0"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 详情/编辑弹窗 */}
+      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+          <DialogHeader className="flex-shrink-0">
+            <div className="flex items-center justify-between">
+              <DialogTitle className="text-lg">
+                {editing ? '编辑病历' : '病历详情'}
+              </DialogTitle>
+              {!editing && detailRecord && (
+                <Button variant="outline" size="sm" onClick={handleEdit}>
+                  <Pencil className="w-4 h-4 mr-1" />
+                  编辑
+                </Button>
+              )}
+            </div>
+            {detailRecord && !editing && (
+              <div className="text-sm text-slate-500 mt-1">
+                病历号：{detailRecord.recordNo}
+              </div>
+            )}
+          </DialogHeader>
+
+          <div className="flex-1 overflow-y-auto -mx-6 px-6">
+            {detailLoading ? (
+              <div className="flex items-center justify-center py-20 text-slate-400">
+                <Loader2 className="w-6 h-6 animate-spin mr-2" />
+                加载中...
+              </div>
+            ) : !detailRecord ? (
+              <div className="flex items-center justify-center py-20 text-slate-400">
+                <AlertCircle className="w-6 h-6 mr-2" />
+                病历不存在
+              </div>
+            ) : (
+              <div className="space-y-5 pb-4">
+                {/* 基本信息 */}
+                <div className="border-b border-slate-200 pb-4">
+                  <h3 className="font-semibold text-slate-700 mb-3 text-sm">
+                    基本信息
+                  </h3>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-3">
+                    {editing ? (
+                      <>
+                        {renderEditField('患者姓名', 'patientName', editForm.patientName || '')}
+                        {renderEditField('性别', 'gender', editForm.gender || '')}
+                        {renderEditField('年龄', 'age', editForm.age || '')}
+                        {renderEditField('联系电话', 'phone', editForm.phone || '')}
+                        {renderEditField('科室', 'department', editForm.department || '')}
+                        {renderEditField('就诊日期', 'visitDate', editForm.visitDate || '')}
+                        {renderEditField('医生', 'doctorName', editForm.doctorName || '')}
+                      </>
+                    ) : (
+                      <>
+                        {renderField('患者姓名', detailRecord.patientName)}
+                        {renderField('性别', detailRecord.gender)}
+                        {renderField('年龄', detailRecord.age)}
+                        {renderField('联系电话', detailRecord.phone)}
+                        {renderField('科室', detailRecord.department)}
+                        {renderField('就诊日期', formatDate(detailRecord.visitDate))}
+                        {renderField('医生', detailRecord.doctorName)}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* 主诉 */}
+                <div className="border-b border-slate-200 pb-4">
+                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                    主诉
+                  </h3>
+                  {editing
+                    ? renderEditField('', 'chiefComplaint', editForm.chiefComplaint || '', true)
+                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.chiefComplaint || '-'}</p>}
+                </div>
+
+                {/* 现病史 */}
+                <div className="border-b border-slate-200 pb-4">
+                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                    现病史
+                  </h3>
+                  {editing
+                    ? renderEditField('', 'presentIllness', editForm.presentIllness || '', true)
+                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.presentIllness || '-'}</p>}
+                </div>
+
+                {/* 既往史 */}
+                <div className="border-b border-slate-200 pb-4">
+                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                    既往史
+                  </h3>
+                  {editing
+                    ? renderEditField('', 'pastHistory', editForm.pastHistory || '', true)
+                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.pastHistory || '-'}</p>}
+                </div>
+
+                {/* 体格检查 */}
+                <div className="border-b border-slate-200 pb-4">
+                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                    体格检查
+                  </h3>
+                  <p className="text-sm text-slate-800 whitespace-pre-wrap">
+                    {renderPhysicalExam()}
+                  </p>
+                </div>
+
+                {/* 辅助检查 */}
+                <div className="border-b border-slate-200 pb-4">
+                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                    辅助检查
+                  </h3>
+                  {editing
+                    ? renderEditField('', 'auxiliaryExam', editForm.auxiliaryExam || '', true)
+                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.auxiliaryExam || '-'}</p>}
+                </div>
+
+                {/* 诊断 */}
+                <div className="border-b border-slate-200 pb-4">
+                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                    诊断
+                  </h3>
+                  {editing ? (
+                    <div className="text-sm text-amber-600 bg-amber-50 px-3 py-2 rounded flex items-start">
+                      <AlertCircle className="w-4 h-4 mr-2 flex-shrink-0 mt-0.5" />
+                      诊断字段编辑功能需结合疾病字典，暂仅支持其他文本字段编辑。
+                    </div>
+                  ) : (
+                    renderDiagnosisList()
+                  )}
+                </div>
+
+                {/* 治疗计划 */}
+                <div className="border-b border-slate-200 pb-4">
+                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                    治疗计划
+                  </h3>
+                  {editing ? (
+                    <div className="text-sm text-amber-600 bg-amber-50 px-3 py-2 rounded flex items-start">
+                      <AlertCircle className="w-4 h-4 mr-2 flex-shrink-0 mt-0.5" />
+                      治疗计划编辑功能需结合项目字典，暂仅支持其他文本字段编辑。
+                    </div>
+                  ) : (
+                    renderTreatmentPlanList()
+                  )}
+                </div>
+
+                {/* 处方 */}
+                <div className="border-b border-slate-200 pb-4">
+                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                    处方
+                  </h3>
+                  {editing ? (
+                    <div className="text-sm text-amber-600 bg-amber-50 px-3 py-2 rounded flex items-start">
+                      <AlertCircle className="w-4 h-4 mr-2 flex-shrink-0 mt-0.5" />
+                      处方编辑功能需结合药品字典，暂仅支持其他文本字段编辑。
+                    </div>
+                  ) : (
+                    renderPrescriptionList()
+                  )}
+                </div>
+
+                {/* 非药物治疗 / 健康教育 */}
+                <div className="border-b border-slate-200 pb-4">
+                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                    非药物治疗
+                  </h3>
+                  {editing
+                    ? renderEditField('', 'nonDrugTreatment', editForm.nonDrugTreatment || '', true)
+                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.nonDrugTreatment || '-'}</p>}
+                </div>
+
+                <div className="pb-2">
+                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                    健康教育
+                  </h3>
+                  {editing
+                    ? renderEditField('', 'healthEducation', editForm.healthEducation || '', true)
+                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.healthEducation || '-'}</p>}
+                </div>
+
+                {/* 医生签名 */}
+                <div className="pt-3 border-t border-slate-200 flex justify-end">
+                  <div className="text-right">
+                    <div className="text-sm text-slate-500">医生签名</div>
+                    <div className="text-base font-medium text-slate-700 mt-1">
+                      {detailRecord.doctorName || '-'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="flex-shrink-0">
+            {editing ? (
+              <>
+                <Button variant="outline" onClick={() => setEditing(false)} disabled={saving}>
+                  取消
+                </Button>
+                <Button onClick={handleSave} disabled={saving}>
+                  {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  <Save className="w-4 h-4 mr-2" />
+                  保存
+                </Button>
+              </>
+            ) : (
+              <Button variant="outline" onClick={handleClose}>
+                <X className="w-4 h-4 mr-2" />
+                关闭
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

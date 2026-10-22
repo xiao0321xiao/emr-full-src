@@ -77,7 +77,7 @@ const HomePage = () => {
                 <Building2 size={20} />
               </div>
               <div>
-                <div className="font-bold text-base">医院信息系统</div>
+                <div className="font-bold text-base">奶龙国第一人民医院 HIS</div>
                 <div className="text-xs text-white/80">HIS/EMR/LIS/PACS 全系统</div>
               </div>
             </div>

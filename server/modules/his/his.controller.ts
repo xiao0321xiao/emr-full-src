@@ -72,6 +72,9 @@ import type {
   HisCreateInventoryOrderRequest,
   HisUpdateInventoryOrderRequest,
   HisInventoryOrderType,
+  ClinicRecord,
+  ClinicRecordListResponse,
+  UpdateClinicRecordRequest,
 } from '@shared/api.interface';
 
 @Controller('api/his')
@@ -758,5 +761,50 @@ export class HisController {
   @Post('admin/reset-business-data')
   async resetBusinessData(): Promise<HisResetBusinessDataResponse> {
     return this.hisService.resetBusinessData();
+  }
+
+  // ========== 模拟门诊病历管理 ==========
+
+  // 分页查询所有模拟门诊病历（支持按姓名/病历号搜索、按科室筛选）
+  @Get('clinic-records')
+  async listClinicRecords(
+    @Req() req: Request,
+    @Query('page') page: string = '1',
+    @Query('pageSize') pageSize: string = '20',
+    @Query('keyword') keyword?: string,
+    @Query('department') department?: string,
+  ): Promise<ClinicRecordListResponse> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.listClinicRecords(
+      parseInt(page, 10) || 1,
+      parseInt(pageSize, 10) || 20,
+      keyword,
+      department,
+    );
+  }
+
+  // 获取单条模拟门诊病历详情
+  @Get('clinic-records/:id')
+  async getClinicRecord(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<ClinicRecord> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.getClinicRecordById(id);
+  }
+
+  // 更新模拟门诊病历
+  @Patch('clinic-records/:id')
+  async updateClinicRecord(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: UpdateClinicRecordRequest,
+  ): Promise<{ success: boolean }> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    await this.hisService.updateClinicRecord(id, dto);
+    return { success: true };
   }
 }
