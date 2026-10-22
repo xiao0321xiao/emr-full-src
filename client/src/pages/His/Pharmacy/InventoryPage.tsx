@@ -221,50 +221,50 @@ export default function InventoryPage() {
       {/* 统计卡片 */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" data-ai-section-type="card-stat">
         <div className="bg-white rounded-lg shadow-sm p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600">
+          <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center text-blue-600 shrink-0">
             <Pill size={24} />
           </div>
-          <div>
-            <div className="text-2xl font-bold text-slate-800">
+          <div className="min-w-0 flex-1">
+            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 truncate">
               {stats.total}
             </div>
-            <div className="text-sm text-slate-500">药品总数（品种）</div>
+            <div className="text-sm text-slate-500 truncate">药品总数（品种）</div>
           </div>
         </div>
 
         <div className="bg-white rounded-lg shadow-sm p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600">
+          <div className="w-12 h-12 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600 shrink-0">
             <DollarSign size={24} />
           </div>
-          <div>
-            <div className="text-2xl font-bold text-slate-800">
+          <div className="min-w-0 flex-1">
+            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 truncate">
               ¥{formatCurrency(stats.totalValue)}
             </div>
-            <div className="text-sm text-slate-500">库存总金额</div>
+            <div className="text-sm text-slate-500 truncate">库存总金额</div>
           </div>
         </div>
 
         <div className="bg-white rounded-lg shadow-sm p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-lg bg-red-100 flex items-center justify-center text-red-600">
+          <div className="w-12 h-12 rounded-lg bg-red-100 flex items-center justify-center text-red-600 shrink-0">
             <AlertTriangle size={24} />
           </div>
-          <div>
-            <div className="text-2xl font-bold text-slate-800">
+          <div className="min-w-0 flex-1">
+            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 truncate">
               {stats.lowStockCount}
             </div>
-            <div className="text-sm text-slate-500">低库存品种数</div>
+            <div className="text-sm text-slate-500 truncate">低库存品种数</div>
           </div>
         </div>
 
         <div className="bg-white rounded-lg shadow-sm p-5 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600">
+          <div className="w-12 h-12 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600 shrink-0">
             <TrendingDown size={24} />
           </div>
-          <div>
-            <div className="text-2xl font-bold text-slate-800">
+          <div className="min-w-0 flex-1">
+            <div className="text-lg md:text-xl lg:text-2xl font-bold text-slate-800 truncate">
               {stats.nearExpiryCount}
             </div>
-            <div className="text-sm text-slate-500">近效期品种数</div>
+            <div className="text-sm text-slate-500 truncate">近效期品种数</div>
           </div>
         </div>
       </div>

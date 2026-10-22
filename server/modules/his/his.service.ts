@@ -36,6 +36,7 @@ import {
   assessmentTasks,
   assessmentTaskRecords,
 } from '@server/database/schema';
+import { DRUG_SEEDS } from '@server/data/drug-seeds';
 import type {
   CreateHisInpatientRequest,
   DischargeRequest,
@@ -243,6 +244,8 @@ export class HisService implements OnModuleInit {
     this.seedDictItems();
     // 预置医保政策
     this.seedInsurancePolicies();
+    // 预置药品库存
+    void this.seedDrugInventory();
     // 预置系统日志一条启动记录
     this.addSystemLog('info', 'system', 'HIS 系统启动完成');
   }
@@ -416,6 +419,34 @@ export class HisService implements OnModuleInit {
     ];
     for (const p of policies) {
       this.store.insurancePolicies.push({ ...p, id: genId() });
+    }
+  }
+
+  private async seedDrugInventory(): Promise<void> {
+    try {
+      const [{ total }] = await this.db
+        .select({ total: count() })
+        .from(hisDrugInventory);
+      if (total > 0) {
+        this.logger.log(`药品库存已存在 ${total} 条记录，跳过种子数据初始化`);
+        return;
+      }
+      const values = DRUG_SEEDS.map((seed) => ({
+        drugKey: seed.drugKey,
+        drugName: seed.drugName,
+        specLabel: seed.specLabel,
+        manufacturer: seed.manufacturer,
+        quantity: seed.quantity,
+        unit: seed.unit,
+        unitPrice: String(seed.unitPrice),
+        lowStockThreshold: seed.lowStockThreshold,
+        batchNo: seed.batchNo,
+        expiryDate: seed.expiryDate,
+      }));
+      await this.db.insert(hisDrugInventory).values(values);
+      this.logger.log(`药品库存种子数据初始化完成，共插入 ${DRUG_SEEDS.length} 种药品`);
+    } catch (err) {
+      this.logger.warn('药品库存种子数据初始化失败，可能表结构不兼容，跳过: ' + (err as Error).message);
     }
   }
 
@@ -2752,7 +2783,9 @@ export class HisService implements OnModuleInit {
       );
     }
     if (department) {
-      whereConditions.push(eq(clinicRecords.department, department));
+      whereConditions.push(
+        sql`${clinicRecords.department} ILIKE ${'%' + department + '%'}`,
+      );
     }
 
     const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;
