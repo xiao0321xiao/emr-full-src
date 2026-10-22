@@ -27,6 +27,7 @@ export interface SearchableSelectProps<T> {
   createText?: (keyword: string) => string;
   renderItem?: (item: T, selected: boolean) => React.ReactNode;
   align?: 'start' | 'center' | 'end';
+  onSearch?: (keyword: string) => void;
 }
 
 export function SearchableSelect<T extends object>({
@@ -47,6 +48,7 @@ export function SearchableSelect<T extends object>({
   createText = (kw: string) => `新建：${kw}`,
   renderItem,
   align = 'start',
+  onSearch,
 }: SearchableSelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -74,6 +76,13 @@ export function SearchableSelect<T extends object>({
       })
     );
   }, [items, search, searchKeys]);
+
+  // 通知外部搜索关键词变化（用于异步搜索）
+  useEffect(() => {
+    if (onSearch) {
+      onSearch(search);
+    }
+  }, [search, onSearch]);
 
   const isSelected = (item: T): boolean =>
     valueArr.includes(String(getVal(item, valueKey)));

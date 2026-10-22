@@ -55,12 +55,21 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from '@client/src/components/ui/dialog';
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from '@client/src/components/ui/tabs';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
+import { EXAM_ITEMS, EXAM_CATEGORIES } from '@client/src/data/exam-items';
+import signImg from '@client/src/assets/signature.png';
 import {
   USAGE_OPTIONS,
   FREQUENCY_OPTIONS,
@@ -70,7 +79,7 @@ import {
   extractDoseUnitFromSpec,
   formatDrugDisplayName,
 } from '@client/src/data/drugs';
-import { DrugSelect, PatientSelect, DepartmentSelect } from '@client/src/components/selectors';
+import { DrugSelect, PatientSelect, DepartmentSelect, DoctorSelect } from '@client/src/components/selectors';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { HisDepartment } from '@shared/api.interface';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
@@ -91,7 +100,10 @@ import {
   type AnesthesiaOption,
 } from '@client/src/data/anesthesia-options';
 import * as api from '@client/src/api';
+import * as hisApi from '@client/src/api/his';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import hospitalLogo from '@client/src/assets/hospital-logo-yellow-frog.webp';
+import { Image } from '@client/src/components/ui/image';
 
 interface Patient {
   id: string;
@@ -173,7 +185,16 @@ const DEFAULT_AUX_CHECKS: AuxCheckItem[] = [
   { name: '肠镜', category: '功能科', checked: false, result: '', unit: '' },
 ];
 
-const AUX_CHECK_CATEGORIES = ['检验科', '放射科', '超声科', '功能科'] as const;
+const AUX_CHECK_CATEGORIES = [
+  '检验科',
+  '放射科',
+  '超声科',
+  '功能科',
+  '心理测评科',
+  '内镜中心',
+  '病理科',
+  '核医学科',
+] as const;
 
 interface AuxCheckItem {
   name: string;
@@ -435,6 +456,7 @@ function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string })
 
 export default function ClinicWorkstationPage() {
   const { profile } = useDoctorProfile();
+  const { currentUser } = useHisAuth();
 
   // 从 localStorage 加载候诊队列，没有则用默认 mock 数据
   const [patients, setPatients] = useState<Patient[]>(() => {
@@ -465,6 +487,7 @@ export default function ClinicWorkstationPage() {
   const [addPatientPhone, setAddPatientPhone] = useState('');
   const [addRegType, setAddRegType] = useState<'普通' | '专家' | '急诊'>('普通');
   const [addPatientDept, setAddPatientDept] = useState('');
+  const [addPatientDoctor, setAddPatientDoctor] = useState<string>('');
   // 当前出诊科室（从 localStorage 读取，默认全科医学科）
   const [currentDept, setCurrentDept] = useState<string>(() => {
     try {
@@ -614,6 +637,22 @@ export default function ClinicWorkstationPage() {
   const [consultSigned, setConsultSigned] = useState(false);
   const [admissionSigned, setAdmissionSigned] = useState(false);
   const [transferSigned, setTransferSigned] = useState(false);
+
+  // 当前登录医生姓名：优先 useHisAuth，其次 useDoctorProfile，最后 localStorage his_user
+  const currentDoctorName: string = useMemo(() => {
+    if (currentUser?.realName) return currentUser.realName;
+    if (profile.name) return profile.name;
+    try {
+      const saved = localStorage.getItem('his_user');
+      if (saved) {
+        const u = JSON.parse(saved);
+        if (u?.realName) return u.realName;
+      }
+    } catch {
+      // ignore
+    }
+    return '乐可';
+  }, [currentUser, profile.name]);
 
   // 量表任务弹窗
   const [scaleModalOpen, setScaleModalOpen] = useState(false);
@@ -816,7 +855,7 @@ export default function ClinicWorkstationPage() {
             : treatOther,
        },
       prescriptions,
-      doctorName: profile.name || '乐可',
+      doctorName: currentDoctorName,
     };
 
     try {
@@ -831,16 +870,84 @@ export default function ClinicWorkstationPage() {
     return record;
   };
 
-  // 医师签名：点击按钮后弹出医生选择，选中医后显示签名
-  const [signedDoctor, setSignedDoctor] = useState<{
-    consult: string;
-    admission: string;
-    transfer: string;
-  }>({
-    consult: '',
-    admission: '',
-    transfer: '',
-  });
+  // 辅助检查选择弹窗状态
+  const [auxCheckModalOpen, setAuxCheckModalOpen] = useState(false);
+  const [auxCheckTab, setAuxCheckTab] = useState<string>('检验科');
+  const [auxCheckSearch, setAuxCheckSearch] = useState('');
+  const [auxCheckModalSelected, setAuxCheckModalSelected] = useState<Set<string>>(new Set());
+  const [auxCheckCustomName, setAuxCheckCustomName] = useState('');
+
+  // 辅助检查弹窗：按科室+搜索过滤项目
+  const filteredExamItems = useMemo(() => {
+    const kw = auxCheckSearch.trim().toLowerCase();
+    return EXAM_ITEMS.filter((item) => {
+      if (item.category !== auxCheckTab) return false;
+      if (!kw) return true;
+      return (
+        item.name.toLowerCase().includes(kw) ||
+        item.code.toLowerCase().includes(kw)
+      );
+    });
+  }, [auxCheckTab, auxCheckSearch]);
+
+  // 打开辅助检查弹窗：同步当前已选项目（按名称匹配）
+  const openAuxCheckModal = () => {
+    const selected = new Set<string>();
+    auxChecks.forEach((c) => {
+      if (c.checked) selected.add(c.name);
+    });
+    setAuxCheckModalSelected(selected);
+    setAuxCheckSearch('');
+    setAuxCheckCustomName('');
+    setAuxCheckModalOpen(true);
+  };
+
+  // 确认辅助检查选择：追加新选中项到 auxChecks（已有的不重复）
+  const confirmAuxCheckSelection = () => {
+    setAuxChecks((prev) => {
+      const existingNames = new Set(prev.map((c) => c.name));
+      const newItems: AuxCheckItem[] = [];
+      auxCheckModalSelected.forEach((name) => {
+        if (!existingNames.has(name)) {
+          const examItem = EXAM_ITEMS.find((e) => e.name === name);
+          newItems.push({
+            name,
+            category: examItem?.category || '自定义',
+            checked: true,
+            result: '',
+            unit: examItem?.unit || '',
+          });
+        }
+      });
+      return [...prev, ...newItems];
+    });
+    setAuxCheckModalOpen(false);
+    toast.success(`已添加 ${auxCheckModalSelected.size} 项检查`);
+  };
+
+  // 弹窗内切换选中状态
+  const toggleExamItem = (name: string) => {
+    setAuxCheckModalSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) {
+        next.delete(name);
+      } else {
+        next.add(name);
+      }
+      return next;
+    });
+  };
+
+  // 弹窗内添加自定义项目
+  const addCustomExamFromModal = () => {
+    if (!auxCheckCustomName.trim()) return;
+    const name = auxCheckCustomName.trim();
+    setAuxCheckModalSelected((prev) => new Set(prev).add(name));
+    // 同时加入 EXAM_ITEMS 不现实，直接放入选中集合并在确认时按自定义处理
+    // 这里我们需要把自定义项目也能在列表中展示，暂存在选中集中
+    setAuxCheckCustomName('');
+    toast(`已添加自定义项目：${name}`);
+  };
 
   // 生成量表任务（支持多选）
   const handleGenerateScaleTask = () => {
@@ -902,16 +1009,20 @@ export default function ClinicWorkstationPage() {
    * 开具住院证处理函数
    *
    * 数据流通流程：
-   * 1. 门诊医生在工作站开具住院证，数据保存到 localStorage
-   * 2. 住院处/入院登记页面读取 localStorage 中的待入院住院证列表
-   * 3. 点击"办理入院"后自动填充表单，并将状态更新为 admitted
+   * 1. 门诊医生在工作站开具住院证，优先调用后端 API 创建入院申请
+   * 2. 后端接口失败时降级保存到 localStorage
+   * 3. 住院处/入院登记页面从后端或 localStorage 读取待入院列表
+   * 4. 点击"办理入院"后自动填充表单，并将状态更新为 admitted
    *
    * 这样实现了门诊→住院的无纸化数据传递，避免二次录入
    */
-  const handleAdmissionSubmit = () => {
+  const handleAdmissionSubmit = async () => {
     if (!selectedPatient) return;
 
-    // 构造住院证对象
+    const toDeptId = DEPT_ID_BY_NAME[admissionDept] || '';
+    const fromDeptId = DEPT_ID_BY_NAME[currentDept] || '';
+
+    // 构造住院证对象（localStorage 降级用）
     const cert: AdmissionCertificate = {
       id: `cert_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       patientId: selectedPatient.id,
@@ -920,18 +1031,39 @@ export default function ClinicWorkstationPage() {
       age: selectedPatient.age,
       diagnosis: diagnosis,
       targetDepartment: admissionDept,
-      // 当前门诊使用科室名称作为标识，入院登记侧通过名称匹配查找科室ID
-      targetDeptId: undefined,
+      targetDeptId: toDeptId || undefined,
       admissionDate: admissionDate || new Date().toISOString().split('T')[0],
-      doctorName: profile.name || '未设置',
+      doctorName: currentDoctorName,
       createdAt: new Date().toISOString(),
-      status: 'pending', // 初始状态：待入院
+      status: 'pending',
       campus: undefined,
       admissionReason: admissionReason,
       doctorSuggestion: doctorSuggestion,
     };
 
-    // 读取已有住院证列表，追加新证后写回 localStorage
+    // 优先调用后端接口创建入院申请
+    let apiSucceeded = false;
+    try {
+      await hisApi.createAdmissionRequest({
+        patientId: selectedPatient.id,
+        patientName: selectedPatient.name,
+        gender: selectedPatient.gender,
+        age: String(selectedPatient.age),
+        fromDepartmentId: fromDeptId || undefined,
+        fromDepartment: currentDept,
+        toDepartmentId: toDeptId,
+        toDepartment: admissionDept,
+        admittingDoctor: currentDoctorName,
+        admissionReason: admissionReason || undefined,
+        preliminaryDiagnosis: diagnosis || undefined,
+        priority: 'normal',
+      });
+      apiSucceeded = true;
+    } catch (e: unknown) {
+      logger.error('创建入院申请失败，降级到 localStorage', e);
+    }
+
+    // localStorage 写入作为降级保留
     try {
       const existing: AdmissionCertificate[] = JSON.parse(
         localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
@@ -942,20 +1074,51 @@ export default function ClinicWorkstationPage() {
         JSON.stringify(existing)
       );
     } catch (e) {
-      // localStorage 读写失败不阻断业务，仅提示
-      logger.error?.('保存住院证失败', e);
+      logger.error?.('保存住院证到 localStorage 失败', e);
     }
 
     setAdmissionOpen(false);
-    toast(
-      `住院证已开具成功！\n患者：${selectedPatient.name}\n拟收科室：${admissionDept || '未填写'}`
-    );
+    if (apiSucceeded) {
+      toast.success(
+        `入院申请已提交，等待住院处确认\n患者：${selectedPatient.name}\n拟收科室：${admissionDept || '未填写'}`
+      );
+    } else {
+      toast(
+        `住院证已开具成功（本地模式）\n患者：${selectedPatient.name}\n拟收科室：${admissionDept || '未填写'}`
+      );
+    }
   };
 
   const handleTransferSubmit = () => {
     if (!selectedPatient) return;
+
+    // 将转住院申请写入 localStorage，供入院登记页读取
+    try {
+      const PENDING_KEY = 'his_pending_admissions';
+      const existing: Array<Record<string, unknown>> = JSON.parse(
+        localStorage.getItem(PENDING_KEY) || '[]'
+      );
+      const record = {
+        patientId: selectedPatient.id,
+        patientName: selectedPatient.name,
+        gender: selectedPatient.gender,
+        age: selectedPatient.age,
+        fromDepartment: currentDept,
+        fromDoctor: currentDoctorName,
+        diagnosis: admissionDx || '',
+        createdAt: new Date().toISOString(),
+        status: 'pending' as const,
+      };
+      existing.push(record);
+      localStorage.setItem(PENDING_KEY, JSON.stringify(existing));
+    } catch (e: unknown) {
+      logger.error('写入待入院列表失败', e);
+    }
+
     setTransferOpen(false);
-    toast(`转住院医嘱已下达成功！\n患者：${selectedPatient.name}\n接收科室：${receiveDept || '未填写'}`);
+    toast.success(
+      `已开具转住院申请\n患者：${selectedPatient.name}\n接收科室：${receiveDept || '未填写'}`
+    );
   };
 
   // ========== 加号：手动添加患者到候诊队列 ==========
@@ -984,6 +1147,7 @@ export default function ClinicWorkstationPage() {
       (newPt as any).preliminaryDiagnosis = addPatientDiagnosis.trim();
     }
     (newPt as any).regType = addRegType;
+    (newPt as any).doctor = addPatientDoctor || currentDoctorName;
     setPatients((prev) => [...prev, newPt]);
     setAddPatientOpen(false);
     setAddPatient(null);
@@ -991,6 +1155,7 @@ export default function ClinicWorkstationPage() {
     setAddPatientPhone('');
     setAddRegType('普通');
     setAddPatientDept('');
+    setAddPatientDoctor('');
     toast(`已添加患者：${addPatient.name} 到候诊队列`);
   };
 
@@ -1629,11 +1794,11 @@ export default function ClinicWorkstationPage() {
                         <div>
                           <span className="text-slate-500 font-medium">处方用药：</span>
                           <div className="mt-1 space-y-1">
-                            {detailRecord.prescriptions.map((p, i) => (
-                              <div key={i} className="text-slate-700 text-xs">
-                                {i + 1}. {p.genericName} {p.spec} - {p.dosage} {p.usage} {p.frequency}
-                              </div>
-                            ))}
+                             {detailRecord.prescriptions.map((p, i) => (
+                               <div key={i} className="text-slate-700 text-xs whitespace-normal break-words">
+                                 {i + 1}. {p.genericName} {p.spec} - {p.dosage} {p.usage} {p.frequency}
+                               </div>
+                             ))}
                           </div>
                         </div>
                       )}
@@ -1721,30 +1886,44 @@ export default function ClinicWorkstationPage() {
                  />
                </div>
              </div>
-             <div className="grid grid-cols-2 gap-3">
-               <div className="space-y-1.5">
-                 <Label className="text-sm font-medium text-slate-700">就诊科室</Label>
-                 <DepartmentSelect
-                   value={DEPT_ID_BY_NAME[addPatientDept || currentDept] || ''}
-                   onChange={(dept) => setAddPatientDept(dept.name)}
-                   departments={CLINIC_DEPARTMENTS}
-                   placeholder="请选择就诊科室"
-                 />
-               </div>
-               <div className="space-y-1.5">
-                 <Label className="text-sm font-medium text-slate-700">挂号类型</Label>
-                 <Select value={addRegType} onValueChange={(v) => setAddRegType(v as '普通' | '专家' | '急诊')}>
-                   <SelectTrigger>
-                     <SelectValue />
-                   </SelectTrigger>
-                   <SelectContent>
-                     <SelectItem value="普通">普通号</SelectItem>
-                     <SelectItem value="专家">专家号</SelectItem>
-                     <SelectItem value="急诊">急诊号</SelectItem>
-                   </SelectContent>
-                 </Select>
-               </div>
-             </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-sm font-medium text-slate-700">就诊科室</Label>
+                  <DepartmentSelect
+                    value={DEPT_ID_BY_NAME[addPatientDept || currentDept] || ''}
+                    onChange={(dept) => {
+                      setAddPatientDept(dept.name);
+                      // 科室变化时清空已选医生
+                      setAddPatientDoctor('');
+                    }}
+                    departments={CLINIC_DEPARTMENTS}
+                    placeholder="请选择就诊科室"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-sm font-medium text-slate-700">挂号类型</Label>
+                  <Select value={addRegType} onValueChange={(v) => setAddRegType(v as '普通' | '专家' | '急诊')}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="普通">普通号</SelectItem>
+                      <SelectItem value="专家">专家号</SelectItem>
+                      <SelectItem value="急诊">急诊号</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">接诊医生</Label>
+                <DoctorSelect
+                  value={addPatientDoctor}
+                  onChange={(doc) => setAddPatientDoctor(doc.name)}
+                  deptFilter={addPatientDept || currentDept}
+                  placeholder="选择接诊医生（按科室过滤）"
+                  allowCreate
+                />
+              </div>
              <div className="space-y-1.5">
                <IcdSearchInput
                  label="初步诊断（选填）"
@@ -1767,6 +1946,173 @@ export default function ClinicWorkstationPage() {
         </DialogContent>
       </Dialog>
 
+      {/* 辅助检查项目选择弹窗 */}
+      <Dialog open={auxCheckModalOpen} onOpenChange={setAuxCheckModalOpen}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] flex flex-col p-0 gap-0">
+          <DialogHeader className="px-6 py-4 border-b border-slate-200">
+            <DialogTitle className="text-lg flex items-center gap-2">
+              <ListChecks size={18} className="text-blue-600" />
+              选择检查项目
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              按科室分类浏览检查项目，勾选后点击确认添加到辅助检查列表
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* 科室分类标签 */}
+          <div className="px-6 pt-4 border-b border-slate-100">
+            <Tabs value={auxCheckTab} onValueChange={setAuxCheckTab} className="w-full">
+              <TabsList className="flex flex-wrap h-auto gap-1 bg-transparent p-0">
+                {[...EXAM_CATEGORIES, '自定义'].map((cat) => (
+                  <TabsTrigger
+                    key={cat}
+                    value={cat}
+                    className="px-3 py-1.5 text-xs rounded-md data-[state=active]:bg-blue-600 data-[state=active]:text-white data-[state=inactive]:bg-slate-100 data-[state=inactive]:text-slate-600 data-[state=inactive]:hover:bg-slate-200 shadow-none"
+                  >
+                    {cat}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </div>
+
+          {/* 搜索框 */}
+          <div className="px-6 py-3 border-b border-slate-100">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
+              <Input
+                placeholder="按项目名称或编码搜索..."
+                value={auxCheckSearch}
+                onChange={(e) => setAuxCheckSearch(e.target.value)}
+                className="pl-9 h-9 text-sm"
+              />
+            </div>
+          </div>
+
+          {/* 项目列表 */}
+          <div className="flex-1 overflow-y-auto px-6 py-3">
+            {auxCheckTab === '自定义' ? (
+              <div className="space-y-3">
+                <div className="text-sm text-slate-600 font-medium">
+                  自定义检查项目
+                </div>
+                <div className="flex items-center gap-2">
+                  <Input
+                    placeholder="输入自定义检查项目名称"
+                    value={auxCheckCustomName}
+                    onChange={(e) => setAuxCheckCustomName(e.target.value)}
+                    className="flex-1 h-9 text-sm"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addCustomExamFromModal();
+                      }
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={addCustomExamFromModal}
+                    className="h-9"
+                  >
+                    <Plus size={14} className="mr-1" />
+                    添加
+                  </Button>
+                </div>
+                {auxCheckModalSelected.size > 0 && (
+                  <div className="mt-2">
+                    <div className="text-xs text-slate-500 mb-2">已选自定义项目：</div>
+                    <div className="space-y-1">
+                      {Array.from(auxCheckModalSelected)
+                        .filter((name) => !EXAM_ITEMS.some((e) => e.name === name))
+                        .map((name) => (
+                          <div
+                            key={name}
+                            className="flex items-center gap-2 bg-amber-50/50 border border-amber-100 p-2 rounded-md"
+                          >
+                            <Checkbox
+                              checked={true}
+                              onCheckedChange={() => toggleExamItem(name)}
+                              id={`custom-modal-${name}`}
+                            />
+                            <Label
+                              htmlFor={`custom-modal-${name}`}
+                              className="text-sm text-slate-700 flex-1 cursor-pointer"
+                            >
+                              {name}
+                            </Label>
+                            <span className="text-xs text-amber-600">自定义</span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {filteredExamItems.length === 0 ? (
+                  <div className="text-center py-8 text-sm text-slate-400">
+                    暂无匹配项目
+                  </div>
+                ) : (
+                  filteredExamItems.map((item) => {
+                    const checked = auxCheckModalSelected.has(item.name);
+                    return (
+                      <div
+                        key={item.id}
+                        className={`flex items-center gap-2 px-3 py-2 rounded-md border transition-colors ${
+                          checked
+                            ? 'bg-blue-50 border-blue-300'
+                            : 'bg-white border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={() => toggleExamItem(item.name)}
+                          id={`exam-modal-${item.id}`}
+                        />
+                        <Label
+                          htmlFor={`exam-modal-${item.id}`}
+                          className="text-sm text-slate-700 flex-1 cursor-pointer min-w-0"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium truncate">{item.name}</span>
+                            <span className="text-xs text-slate-400 flex-shrink-0">
+                              {item.code}
+                            </span>
+                          </div>
+                        </Label>
+                        <span className="text-amber-600 font-medium text-sm whitespace-nowrap">
+                          ¥{item.price}
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 底部：已选统计 + 操作按钮 */}
+          <div className="px-6 py-3 border-t border-slate-200 bg-slate-50/50">
+            <div className="flex items-center justify-between">
+              <div className="text-sm text-slate-600">
+                已选 <span className="font-bold text-blue-600">{auxCheckModalSelected.size}</span> 项
+              </div>
+              <DialogFooter className="gap-2 p-0 m-0">
+                <Button variant="outline" size="sm" onClick={() => setAuxCheckModalOpen(false)}>
+                  取消
+                </Button>
+                <Button size="sm" onClick={confirmAuxCheckSelection} className="bg-blue-600 hover:bg-blue-700">
+                  确认添加
+                </Button>
+              </DialogFooter>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* 辅助检查申请弹窗 */}
       <ExamRequestModal
         open={examRequestOpen || !!editingExamRecordId}
@@ -1780,7 +2126,7 @@ export default function ClinicWorkstationPage() {
         }}
         patientName={selectedPatient?.name}
         patientId={selectedPatient?.id}
-        doctorName={profile.name}
+        doctorName={currentDoctorName}
         department={currentDept}
         initialRecordId={editingExamRecordId}
         mode={editingExamRecordId ? 'edit' : 'create'}
@@ -1869,20 +2215,45 @@ export default function ClinicWorkstationPage() {
             </div>
 
              {/* 医师签名 */}
-             <div className="pt-2 flex justify-end min-h-[50px]">
-               {admissionSigned && signedDoctor.admission ? (
-                 <DoctorSignature doctorName={signedDoctor.admission} showImage label="医师签名" />
+             <div className="pt-2 flex justify-end items-center gap-3 min-h-[50px]">
+               {admissionSigned ? (
+                 <div className="flex items-center gap-2" role="group" aria-label="已签名，可取消">
+                   <span className="text-sm text-slate-600">医师签名：</span>
+                   <span
+                     className="font-bold text-slate-800 text-base"
+                     style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                   >
+                     {currentDoctorName}
+                   </span>
+                   <Image
+                     src={signImg}
+                     alt={`${currentDoctorName}签名`}
+                     className="h-10 opacity-85"
+                     style={{ transform: 'rotate(-6deg)' }}
+                   />
+                   <Button
+                     type="button"
+                     variant="ghost"
+                     size="sm"
+                     className="h-7 text-xs text-slate-500 hover:text-red-500"
+                     onClick={() => setAdmissionSigned(false)}
+                   >
+                     取消签名
+                   </Button>
+                 </div>
                ) : (
-                 <DoctorSignature
-                   buttonMode
-                   label="医师签名"
-                   doctorName={signedDoctor.admission || undefined}
-                   onSelect={(doc) => {
-                     setSignedDoctor((prev) => ({ ...prev, admission: doc.name }));
+                 <Button
+                   type="button"
+                   variant="outline"
+                   size="sm"
+                   onClick={() => {
                      setAdmissionSigned(true);
                      toast.success('签名成功');
                    }}
-                 />
+                   className="h-8"
+                 >
+                   签署（当前医生：{currentDoctorName}）
+                 </Button>
                )}
              </div>
            </div>
@@ -1915,43 +2286,63 @@ export default function ClinicWorkstationPage() {
              </Button>
            </DialogHeader>
 
-           <div id="print-content" className="space-y-5 py-2">
-            {/* ===== 1. 患者基本信息 ===== */}
-            <div>
-              <SectionTitle icon={<UserRound size={14} />} title="患者基本信息" />
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-2 mt-3 text-sm bg-slate-50 p-3 rounded-md">
-                <div>
-                  <span className="text-slate-500">姓名：</span>
-                  <span className="font-medium text-slate-800">{selectedPatient?.name}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500">性别：</span>
-                  <span className="font-medium text-slate-800">{selectedPatient?.gender}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500">年龄：</span>
-                  <span className="font-medium text-slate-800">{selectedPatient?.age} 岁</span>
-                </div>
+           <div id="print-content" className="space-y-3 print:space-y-2 py-2">
+             {/* ===== 打印抬头：医院logo + 名称 + 门诊病历标题 ===== */}
+             <div className="print-header flex items-center justify-between pb-3 border-b-2 border-slate-700 mb-1">
+               <div className="flex items-center gap-3">
+                 <Image
+                   src={hospitalLogo}
+                   alt="医院logo"
+                   className="w-12 h-12 object-contain print:w-14 print:h-14"
+                 />
                  <div>
-                   <span className="text-slate-500">科室：</span>
-                   <span className="font-medium text-slate-800">{currentDept}</span>
+                   <div className="text-lg font-bold text-slate-800 tracking-wide print:text-xl">
+                     奶龙国第一人民医院
+                   </div>
+                   <div className="text-xs text-slate-500 mt-0.5">
+                     The First People's Hospital of Nailongguo
+                   </div>
                  </div>
-                <div>
-                  <span className="text-slate-500">就诊号：</span>
-                  <span className="font-medium text-slate-800">{selectedPatient?.visitNo}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500">挂号编号：</span>
-                  <span className="font-medium text-slate-800">{selectedPatient?.regNo}</span>
-                </div>
-                <div className="col-span-2">
-                  <span className="text-slate-500">就诊时间：</span>
-                  <span className="font-medium text-slate-800">
-                    {new Date().toLocaleString('zh-CN')}
-                  </span>
-                </div>
-              </div>
-            </div>
+               </div>
+               <div className="text-right">
+                 <div className="text-2xl font-bold text-slate-800 tracking-widest print:text-3xl">
+                   门 诊 病 历
+                 </div>
+                 <div className="text-xs text-slate-500 mt-1">
+                   OUTPATIENT MEDICAL RECORD
+                 </div>
+               </div>
+             </div>
+
+             {/* ===== 患者信息栏（紧凑2列网格） ===== */}
+             <div className="patient-info-bar grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1 text-sm border-b border-slate-300 pb-2">
+               <div>
+                 <span className="text-slate-500">姓名：</span>
+                 <span className="font-medium text-slate-800">{selectedPatient?.name}</span>
+               </div>
+               <div>
+                 <span className="text-slate-500">性别：</span>
+                 <span className="font-medium text-slate-800">{selectedPatient?.gender}</span>
+               </div>
+               <div>
+                 <span className="text-slate-500">年龄：</span>
+                 <span className="font-medium text-slate-800">{selectedPatient?.age} 岁</span>
+               </div>
+               <div>
+                 <span className="text-slate-500">就诊号：</span>
+                 <span className="font-medium text-slate-800">{selectedPatient?.visitNo}</span>
+               </div>
+               <div>
+                 <span className="text-slate-500">就诊科室：</span>
+                 <span className="font-medium text-slate-800">{currentDept}</span>
+               </div>
+               <div>
+                 <span className="text-slate-500">就诊日期：</span>
+                 <span className="font-medium text-slate-800">
+                   {new Date().toLocaleDateString('zh-CN')}
+                 </span>
+               </div>
+             </div>
 
             {/* ===== 2. 主诉 ===== */}
             <div>
@@ -2138,7 +2529,19 @@ export default function ClinicWorkstationPage() {
 
              {/* ===== 7. 辅助检查 ===== */}
              <div>
-               <SectionTitle icon={<FileText size={14} />} title="辅助检查" />
+               <div className="flex items-center justify-between mb-2">
+                 <SectionTitle icon={<FileText size={14} />} title="辅助检查" />
+                 <Button
+                   type="button"
+                   variant="outline"
+                   size="sm"
+                   onClick={openAuxCheckModal}
+                   className="h-8 text-xs print:hidden"
+                 >
+                   <Plus size={13} className="mr-1" />
+                   选择检查项目
+                 </Button>
+               </div>
                <div className="mt-3 space-y-4">
                  {AUX_CHECK_CATEGORIES.map((cat) => {
                    const catItems = auxChecks.filter((c) => c.category === cat);
@@ -2304,13 +2707,38 @@ export default function ClinicWorkstationPage() {
             {/* ===== 9. 诊疗意见 ===== */}
             <div>
               <SectionTitle icon={<FileText size={14} />} title="诊疗意见 / 处理意见" />
-              <div className="mt-3">
-                <Textarea
-                  value={treatmentOpinion}
-                  onChange={(e) => setTreatmentOpinion(e.target.value)}
-                  placeholder="总体诊疗意见及处理建议"
-                  rows={3}
-                />
+              <div className="mt-3 flex gap-4">
+                <div className="flex-1 min-w-0">
+                  <Textarea
+                    value={treatmentOpinion}
+                    onChange={(e) => setTreatmentOpinion(e.target.value)}
+                    placeholder="总体诊疗意见及处理建议"
+                    rows={5}
+                  />
+                </div>
+                {/* 心理测评二维码：放在诊疗意见正文右侧，跟屏幕位置一致 */}
+                {generatedScaleTasks.length > 0 && (
+                  <div className="psych-qr-block flex-shrink-0 w-36 print:w-32 border border-slate-200 rounded-md p-2 bg-white flex flex-col items-center print:page-break-inside:avoid">
+                    <div className="p-1.5 bg-white border border-slate-200 rounded">
+                      <QRCodeCanvas
+                        value={generatedScaleTasks[0]?.testUrl || ''}
+                        size={96}
+                        includeMargin={false}
+                      />
+                    </div>
+                    <div className="text-[10px] text-slate-600 mt-1.5 text-center font-medium leading-tight">
+                      心理测评二维码
+                    </div>
+                    <div className="text-[9px] text-slate-400 mt-0.5 text-center leading-tight">
+                      扫码完成测评
+                    </div>
+                    {generatedScaleTasks.length > 1 && (
+                      <div className="text-[9px] text-purple-500 mt-0.5 text-center">
+                        共 {generatedScaleTasks.length} 项
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -2845,13 +3273,13 @@ export default function ClinicWorkstationPage() {
                            {prescriptions.map((item, idx) => (
                             <tr key={item.id} className="hover:bg-slate-50/70">
                                 <td className="px-2 py-2 text-center text-slate-500 align-middle">{idx + 1}</td>
-                                <td className="px-2 py-2 align-middle">
-                                  <div className="font-medium text-slate-800 text-sm leading-tight">{item.genericName}</div>
-                                  {item.brandName && item.brandName !== item.genericName && (
-                                    <div className="text-xs text-slate-500 leading-tight mt-1">（{item.brandName}）</div>
-                                  )}
-                                  <div className="text-[11px] text-slate-400 leading-tight mt-1">{item.dosageForm} {item.spec} · {item.manufacturer}</div>
-                                </td>
+                                 <td className="px-2 py-2 align-middle">
+                                   <div className="font-medium text-slate-800 text-sm leading-tight whitespace-normal break-words" title={item.genericName}>{item.genericName}</div>
+                                   {item.brandName && item.brandName !== item.genericName && (
+                                     <div className="text-xs text-slate-500 leading-tight mt-1 whitespace-normal break-words" title={item.brandName}>（{item.brandName}）</div>
+                                   )}
+                                   <div className="text-[11px] text-slate-400 leading-tight mt-1 truncate" title={`${item.dosageForm} ${item.spec} · ${item.manufacturer}`}>{item.dosageForm} {item.spec} · {item.manufacturer}</div>
+                                 </td>
                                 <td className="px-2 py-2 align-middle">
                                   <Select
                                     value={item.usage}
@@ -3162,9 +3590,9 @@ export default function ClinicWorkstationPage() {
                             <Badge variant="secondary" className="bg-blue-50 text-blue-600">
                               {record.department}
                             </Badge>
-                            <span className="text-slate-600 truncate max-w-[200px]">
-                              {record.diagnosis}
-                            </span>
+                             <span className="text-slate-600 max-w-[200px] truncate" title={record.diagnosis}>
+                               {record.diagnosis}
+                             </span>
                             <span className="text-slate-500 text-xs">接诊医生：{record.doctor}</span>
                           </div>
                           <div className="flex items-center gap-1">
@@ -3195,24 +3623,24 @@ export default function ClinicWorkstationPage() {
                          </div>
                          {expandedHistoryId === record.id && (
                            <div className="px-3 py-2 space-y-2 text-sm border-t border-slate-100">
-                          {record.chiefComplaint && (
-                            <div>
-                              <span className="text-slate-500">主诉：</span>
-                              <span className="text-slate-700">{record.chiefComplaint}</span>
-                            </div>
-                          )}
-                          {record.presentIllness && (
-                            <div>
-                              <span className="text-slate-500">现病史：</span>
-                              <span className="text-slate-700">{record.presentIllness}</span>
-                            </div>
-                          )}
-                          {record.treatmentPlan && (
-                            <div>
-                              <span className="text-slate-500">治疗：</span>
-                              <span className="text-slate-700">{record.treatmentPlan}</span>
-                            </div>
-                          )}
+                           {record.chiefComplaint && (
+                             <div>
+                               <span className="text-slate-500">主诉：</span>
+                               <span className="text-slate-700 whitespace-normal break-words">{record.chiefComplaint}</span>
+                             </div>
+                           )}
+                           {record.presentIllness && (
+                             <div>
+                               <span className="text-slate-500">现病史：</span>
+                               <span className="text-slate-700 whitespace-normal break-words">{record.presentIllness}</span>
+                             </div>
+                           )}
+                           {record.treatmentPlan && (
+                             <div>
+                               <span className="text-slate-500">治疗：</span>
+                               <span className="text-slate-700 whitespace-normal break-words">{record.treatmentPlan}</span>
+                             </div>
+                           )}
                         </div>
                       )}
                     </div>
@@ -3221,21 +3649,51 @@ export default function ClinicWorkstationPage() {
               </div>
             </div>
 
+             {/* ===== 打印页脚 ===== */}
+             <div className="print-footer-block print:mt-4 text-center text-xs text-slate-400 border-t border-slate-200 pt-2">
+               <span>打印时间：{new Date().toLocaleString('zh-CN')}</span>
+             </div>
+
              {/* ===== 14. 医师签名 ===== */}
              <div className="pt-3 flex justify-end items-center gap-3 border-t border-slate-200 min-h-[60px]">
-               {consultSigned && signedDoctor.consult ? (
-                 <DoctorSignature doctorName={signedDoctor.consult} showImage label="医师签名" />
+               {consultSigned ? (
+                 <div className="flex items-center gap-2" role="group" aria-label="已签名，可取消">
+                   <span className="text-sm text-slate-600">医师签名：</span>
+                   <span
+                     className="font-bold text-slate-800 text-base"
+                     style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                   >
+                     {currentDoctorName}
+                   </span>
+                   <Image
+                     src={signImg}
+                     alt={`${currentDoctorName}签名`}
+                     className="h-10 opacity-85"
+                     style={{ transform: 'rotate(-6deg)' }}
+                   />
+                   <Button
+                     type="button"
+                     variant="ghost"
+                     size="sm"
+                     className="h-7 text-xs text-slate-500 hover:text-red-500"
+                     onClick={() => setConsultSigned(false)}
+                   >
+                     取消签名
+                   </Button>
+                 </div>
                ) : (
-                 <DoctorSignature
-                   buttonMode
-                   label="医师签名"
-                   doctorName={signedDoctor.consult || undefined}
-                   onSelect={(doc) => {
-                     setSignedDoctor((prev) => ({ ...prev, consult: doc.name }));
+                 <Button
+                   type="button"
+                   variant="outline"
+                   size="sm"
+                   onClick={() => {
                      setConsultSigned(true);
                      toast.success('签名成功');
                    }}
-                 />
+                   className="h-8"
+                 >
+                   签署（当前医生：{currentDoctorName}）
+                 </Button>
                )}
              </div>
            </div>
@@ -3592,20 +4050,45 @@ export default function ClinicWorkstationPage() {
             </div>
 
              {/* 医师签名 */}
-             <div className="pt-2 flex justify-end min-h-[50px]">
-               {transferSigned && signedDoctor.transfer ? (
-                 <DoctorSignature doctorName={signedDoctor.transfer} showImage />
+             <div className="pt-2 flex justify-end items-center gap-3 min-h-[50px]">
+               {transferSigned ? (
+                 <div className="flex items-center gap-2" role="group" aria-label="已签名，可取消">
+                   <span className="text-sm text-slate-600">医师签名：</span>
+                   <span
+                     className="font-bold text-slate-800 text-base"
+                     style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                   >
+                     {currentDoctorName}
+                   </span>
+                   <Image
+                     src={signImg}
+                     alt={`${currentDoctorName}签名`}
+                     className="h-10 opacity-85"
+                     style={{ transform: 'rotate(-6deg)' }}
+                   />
+                   <Button
+                     type="button"
+                     variant="ghost"
+                     size="sm"
+                     className="h-7 text-xs text-slate-500 hover:text-red-500"
+                     onClick={() => setTransferSigned(false)}
+                   >
+                     取消签名
+                   </Button>
+                 </div>
                ) : (
-                 <DoctorSignature
-                   buttonMode
-                   label="医师签名"
-                   doctorName={signedDoctor.transfer || undefined}
-                   onSelect={(doc) => {
-                     setSignedDoctor((prev) => ({ ...prev, transfer: doc.name }));
+                 <Button
+                   type="button"
+                   variant="outline"
+                   size="sm"
+                   onClick={() => {
                      setTransferSigned(true);
                      toast.success('签名成功');
                    }}
-                 />
+                   className="h-8"
+                 >
+                   签署（当前医生：{currentDoctorName}）
+                 </Button>
                )}
              </div>
            </div>

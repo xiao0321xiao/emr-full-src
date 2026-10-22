@@ -233,6 +233,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
               type="button"
               onClick={() => handleSelect(entry)}
               className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 flex items-center gap-2"
+              title={`${entry.name}（${entry.version} ${entry.code}）`}
             >
               <span className="flex-1 truncate text-slate-800">{entry.name}</span>
               <span className="flex items-center gap-1 flex-shrink-0">
@@ -295,6 +296,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
                                 handleEditSelectEntry(entry);
                               }}
                               className="w-full px-3 py-1.5 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 flex items-center gap-2"
+                              title={`${entry.name}（${entry.version} ${entry.code}）`}
                             >
                               <span className="flex-1 truncate text-slate-800">{entry.name}</span>
                               <span className="flex items-center gap-1 flex-shrink-0">
@@ -337,7 +339,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
                   >
                     {index + 1}.
                   </span>
-                  <span className="flex-1 text-slate-800 break-words">{item.text}</span>
+                  <span className="flex-1 text-slate-800 truncate" title={item.text}>{item.text}</span>
                   <div className="flex items-center gap-0.5 flex-shrink-0">
                     <button
                       type="button"

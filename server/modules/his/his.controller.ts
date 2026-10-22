@@ -12,7 +12,17 @@ import {
   HttpCode,
   HttpStatus,
   BadRequestException,
+  NotFoundException,
 } from '@nestjs/common';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsArray,
+  IsObject,
+  MaxLength,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import type { Request, Response } from 'express';
 import { HisService } from './his.service';
 import type {
@@ -77,7 +87,180 @@ import type {
   UpdateClinicRecordRequest,
   UpdateHisInpatientDiagnosisRequest,
   HisInpatient,
+  CreateClinicRecordRequest,
+  PatientSearchResponse,
+  HisAdmissionRequest,
+  HisAdmissionRequestListResponse,
+  CreateHisAdmissionRequestRequest,
 } from '@shared/api.interface';
+
+// ========== DTO ==========
+
+class CreateClinicRecordDto implements CreateClinicRecordRequest {
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  recordNo!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '患者姓名不能为空' })
+  @MaxLength(100)
+  patientName!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '性别不能为空' })
+  @MaxLength(10)
+  gender!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '年龄不能为空' })
+  @MaxLength(20)
+  age!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '电话不能为空' })
+  @MaxLength(20)
+  phone!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  department!: string;
+
+  @IsArray()
+  @IsOptional()
+  departments!: string[];
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(30)
+  visitDate!: string;
+
+  @IsString()
+  @IsOptional()
+  chiefComplaint!: string;
+
+  @IsString()
+  @IsOptional()
+  presentIllness!: string;
+
+  @IsString()
+  @IsOptional()
+  pastHistory!: string;
+
+  @IsString()
+  @IsOptional()
+  personalHistory!: string;
+
+  @IsString()
+  @IsOptional()
+  familyHistory!: string;
+
+  @IsObject()
+  @IsOptional()
+  physicalExam!: any;
+
+  @IsString()
+  @IsOptional()
+  auxiliaryExam!: string;
+
+  @IsArray()
+  @IsOptional()
+  diagnoses!: any[];
+
+  @IsArray()
+  @IsOptional()
+  treatmentPlan!: any[];
+
+  @IsString()
+  @IsOptional()
+  nonDrugTreatment!: string;
+
+  @IsString()
+  @IsOptional()
+  healthEducation!: string;
+
+  @IsArray()
+  @IsOptional()
+  prescriptions!: any[];
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  doctorName!: string;
+}
+
+class CreateHisAdmissionRequestDto implements CreateHisAdmissionRequestRequest {
+  @IsString()
+  @IsNotEmpty({ message: '患者ID不能为空' })
+  patientId!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '患者姓名不能为空' })
+  @MaxLength(100)
+  patientName!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  gender?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  age?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  phone?: string;
+
+  @IsString()
+  @IsOptional()
+  fromDepartmentId?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  fromDepartment?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '目标科室ID不能为空' })
+  toDepartmentId!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  toDepartment?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  admittingDoctor?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  admittingDoctorId?: string;
+
+  @IsString()
+  @IsOptional()
+  admissionReason?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  preliminaryDiagnosis?: string;
+
+  @IsString()
+  @IsOptional()
+  clinicRecordId?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  priority?: string;
+}
 
 @Controller('api/his')
 export class HisController {
@@ -816,6 +999,95 @@ export class HisController {
     const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
     await this.hisService.getCurrentUser(token);
     await this.hisService.updateClinicRecord(id, dto);
+    return { success: true };
+  }
+
+  // 新增门诊病历
+  @Post('clinic-records')
+  async createClinicRecord(
+    @Req() req: Request,
+    @Body() dto: CreateClinicRecordDto,
+  ): Promise<{ id: string; recordNo: string; success: true }> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    const result = await this.hisService.createClinicRecord(dto);
+    return { id: result.id, recordNo: result.recordNo, success: true };
+  }
+
+  // ========== 全局患者搜索 ==========
+
+  @Get('patients/search')
+  async searchPatients(
+    @Req() req: Request,
+    @Query('keyword') keyword?: string,
+    @Query('page') page: string = '1',
+    @Query('pageSize') pageSize: string = '20',
+  ): Promise<PatientSearchResponse> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.searchPatients(
+      keyword,
+      parseInt(page, 10) || 1,
+      parseInt(pageSize, 10) || 20,
+    );
+  }
+
+  // ========== 入院申请 ==========
+
+  // 创建入院申请
+  @Post('admission-requests')
+  async createAdmissionRequest(
+    @Req() req: Request,
+    @Body() dto: CreateHisAdmissionRequestDto,
+  ): Promise<{ id: string; requestNo: string; success: true }> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    const result = await this.hisService.createAdmissionRequest(dto);
+    return { id: result.id, requestNo: result.requestNo, success: true };
+  }
+
+  // 入院申请列表
+  @Get('admission-requests')
+  async listAdmissionRequests(
+    @Req() req: Request,
+    @Query('status') status: string = 'pending',
+    @Query('toDepartmentId') toDepartmentId?: string,
+    @Query('keyword') keyword?: string,
+    @Query('page') page: string = '1',
+    @Query('pageSize') pageSize: string = '20',
+  ): Promise<HisAdmissionRequestListResponse> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.listAdmissionRequests({
+      status,
+      toDepartmentId,
+      keyword,
+      page: parseInt(page, 10) || 1,
+      pageSize: parseInt(pageSize, 10) || 20,
+    });
+  }
+
+  // 确认入院
+  @Post('admission-requests/:id/confirm')
+  async confirmAdmissionRequest(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<{ success: boolean }> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    await this.hisService.confirmAdmissionRequest(id);
+    return { success: true };
+  }
+
+  // 拒绝入院
+  @Post('admission-requests/:id/reject')
+  async rejectAdmissionRequest(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<{ success: boolean }> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    await this.hisService.rejectAdmissionRequest(id);
     return { success: true };
   }
 }

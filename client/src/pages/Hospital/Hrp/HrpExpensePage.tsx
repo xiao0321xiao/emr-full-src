@@ -21,18 +21,18 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_EXPENSE = [
-  { id: 'EXP001', category: '人员经费', dept: '全院', amount: 1856000, ratio: '42.5%', date: '2024-01-15', type: 'labor', trend: 'up' },
-  { id: 'EXP002', category: '药品支出', dept: '药剂科', amount: 896500, ratio: '20.6%', date: '2024-01-15', type: 'drug', trend: 'down' },
-  { id: 'EXP003', category: '卫生材料', dept: '耗材科', amount: 568200, ratio: '13.0%', date: '2024-01-15', type: 'material', trend: 'up' },
-  { id: 'EXP004', category: '设备折旧', dept: '设备科', amount: 325000, ratio: '7.4%', date: '2024-01-15', type: 'equipment', trend: 'stable' },
-  { id: 'EXP005', category: '后勤保障', dept: '后勤科', amount: 256800, ratio: '5.9%', date: '2024-01-15', type: 'logistics', trend: 'up' },
-  { id: 'EXP006', category: '办公费用', dept: '院办', amount: 89600, ratio: '2.1%', date: '2024-01-15', type: 'office', trend: 'down' },
-  { id: 'EXP007', category: '水电能耗', dept: '后勤科', amount: 198500, ratio: '4.5%', date: '2024-01-15', type: 'utility', trend: 'up' },
-  { id: 'EXP008', category: '维修维护', dept: '设备科', amount: 125600, ratio: '2.9%', date: '2024-01-15', type: 'maintenance', trend: 'down' },
-  { id: 'EXP009', category: '培训教育', dept: '科教科', amount: 68900, ratio: '1.6%', date: '2024-01-15', type: 'training', trend: 'up' },
-  { id: 'EXP010', category: '其他支出', dept: '财务科', amount: 45200, ratio: '1.0%', date: '2024-01-15', type: 'other', trend: 'stable' },
-];
+interface ExpenseItem {
+  id: string;
+  category: string;
+  dept: string;
+  amount: number;
+  ratio: string;
+  date: string;
+  type: string;
+  trend: string;
+}
+
+const MOCK_EXPENSE: ExpenseItem[] = [];
 
 export default function HrpExpensePage() {
   const [search, setSearch] = useState('');
@@ -51,7 +51,7 @@ export default function HrpExpensePage() {
   const drugExpense = records.filter((r) => r.type === 'drug').reduce((s, r) => s + r.amount, 0);
   const materialExpense = records.filter((r) => r.type === 'material').reduce((s, r) => s + r.amount, 0);
 
-  const handleView = (r: typeof MOCK_EXPENSE[0]) => toast.info(`查看 ${r.category} 支出明细`);
+  const handleView = (r: ExpenseItem) => toast.info(`查看 ${r.category} 支出明细`);
   const handleExport = () => toast.success('支出数据已导出');
   const handleReport = () => toast.success('支出报表已生成');
   const handleBudget = () => toast.success('预算管理已打开');

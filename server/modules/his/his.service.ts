@@ -35,6 +35,8 @@ import {
   clinicRecords,
   assessmentTasks,
   assessmentTaskRecords,
+  hisPatients,
+  hisAdmissionRequests,
 } from '@server/database/schema';
 import { DRUG_SEEDS } from '@server/data/drug-seeds';
 import type {
@@ -118,6 +120,12 @@ import type {
   HisUpdateInventoryOrderRequest,
   HisInventoryOrderType,
   HisAdjustStockRequest,
+  CreateClinicRecordRequest,
+  PatientSearchItem,
+  PatientSearchResponse,
+  HisAdmissionRequest,
+  HisAdmissionRequestListResponse,
+  CreateHisAdmissionRequestRequest,
 } from '@shared/api.interface';
 
 const ITERATIONS = 100000;
@@ -633,7 +641,7 @@ export class HisService implements OnModuleInit {
     return {
       id: row.id,
       username: row.username,
-      employeeNo: row.employeeNo ?? '',
+      employeeNo: row.empNo ?? '',
       realName: row.realName ?? '',
       gender: row.gender ?? '',
       age: row.age ?? '',
@@ -1351,7 +1359,7 @@ export class HisService implements OnModuleInit {
     const [user] = await this.db
       .select()
       .from(appUsers)
-      .where(or(eq(appUsers.username, username), eq((appUsers as any).employeeNo, username)))
+      .where(or(eq(appUsers.username, username), eq(appUsers.empNo, username)))
       .limit(1);
 
     if (!user || !verifyPassword(password, user.passwordHash)) {
@@ -1420,7 +1428,7 @@ export class HisService implements OnModuleInit {
     const [user] = await this.db
       .select()
       .from(appUsers)
-      .where(or(eq(appUsers.username, username), eq((appUsers as any).employeeNo, username)))
+      .where(or(eq(appUsers.username, username), eq(appUsers.empNo, username)))
       .limit(1);
     if (!user) {
       throw new UnauthorizedException('用户不存在');
@@ -1481,7 +1489,7 @@ export class HisService implements OnModuleInit {
       .values({
         username: dto.username,
         passwordHash,
-        employeeNo: (dto as any).employeeNo,
+        empNo: (dto as any).employeeNo,
         realName: dto.realName,
         gender: dto.gender,
         age: dto.age,
@@ -1534,7 +1542,7 @@ export class HisService implements OnModuleInit {
     if (!existing) throw new NotFoundException('用户不存在');
 
     const patch: any = {};
-    if (dto.employeeNo !== undefined) patch.employeeNo = dto.employeeNo;
+    if (dto.employeeNo !== undefined) patch.empNo = dto.employeeNo;
     if (dto.realName !== undefined) patch.realName = dto.realName;
     if (dto.gender !== undefined) patch.gender = dto.gender;
     if (dto.age !== undefined) patch.age = dto.age;
@@ -2932,5 +2940,243 @@ export class HisService implements OnModuleInit {
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : '',
       updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : '',
     };
+  }
+
+  // 新增门诊病历
+  async createClinicRecord(
+    dto: CreateClinicRecordRequest,
+  ): Promise<{ id: string; recordNo: string }> {
+    const recordNo = dto.recordNo || `MR${Date.now()}`;
+    const deptValue = dto.departments && dto.departments.length > 0
+      ? dto.departments.join(',')
+      : dto.department;
+    const [result] = await this.db
+      .insert(clinicRecords)
+      .values({
+        recordNo,
+        patientName: dto.patientName,
+        gender: dto.gender,
+        age: dto.age,
+        phone: dto.phone,
+        department: deptValue,
+        visitDate: dto.visitDate,
+        chiefComplaint: dto.chiefComplaint,
+        presentIllness: dto.presentIllness,
+        pastHistory: dto.pastHistory,
+        personalHistory: dto.personalHistory,
+        familyHistory: dto.familyHistory,
+        physicalExam: JSON.stringify(dto.physicalExam) as any,
+        auxiliaryExam: dto.auxiliaryExam,
+        diagnoses: JSON.stringify(dto.diagnoses) as any,
+        treatmentPlan: JSON.stringify(dto.treatmentPlan) as any,
+        nonDrugTreatment: dto.nonDrugTreatment,
+        healthEducation: dto.healthEducation,
+        prescriptions: JSON.stringify(dto.prescriptions) as any,
+        doctorName: dto.doctorName,
+      })
+      .returning({ id: clinicRecords.id, recordNo: clinicRecords.recordNo });
+    return { id: result.id, recordNo: result.recordNo };
+  }
+
+  // 全局患者搜索
+  async searchPatients(
+    keyword: string | undefined,
+    page: number,
+    pageSize: number,
+  ): Promise<PatientSearchResponse> {
+    const safePage = Math.max(1, page || 1);
+    const safePageSize = Math.min(100, Math.max(1, pageSize || 20));
+    const offset = (safePage - 1) * safePageSize;
+
+    const whereCondition = keyword
+      ? or(
+          ilike(hisPatients.name, `%${keyword}%`),
+          ilike(hisPatients.phone, `%${keyword}%`),
+          ilike(hisPatients.patientNo, `%${keyword}%`),
+        )
+      : undefined;
+
+    const [countResult] = await this.db
+      .select({ count: count() })
+      .from(hisPatients)
+      .where(whereCondition);
+
+    const rows = await this.db
+      .select()
+      .from(hisPatients)
+      .where(whereCondition)
+      .orderBy(desc(hisPatients.createdAt))
+      .limit(safePageSize)
+      .offset(offset);
+
+    const items: PatientSearchItem[] = rows.map((row) => ({
+      id: row.id,
+      patientNo: row.patientNo || '',
+      name: row.name || '',
+      gender: row.gender || '',
+      age: row.age || '',
+      phone: row.phone || '',
+      idCard: row.idCard || '',
+      address: row.address || '',
+      patientType: row.patientType || 'outpatient',
+      status: row.status || 'active',
+    }));
+
+    return {
+      items,
+      total: Number(countResult.count),
+      page: safePage,
+      pageSize: safePageSize,
+    };
+  }
+
+  // 创建入院申请
+  async createAdmissionRequest(
+    dto: CreateHisAdmissionRequestRequest,
+  ): Promise<{ id: string; requestNo: string }> {
+    const requestNo = `RY${Date.now()}`;
+    const [result] = await this.db
+      .insert(hisAdmissionRequests)
+      .values({
+        requestNo,
+        patientId: dto.patientId,
+        patientName: dto.patientName,
+        gender: dto.gender,
+        age: dto.age,
+        phone: dto.phone,
+        fromDepartmentId: dto.fromDepartmentId,
+        fromDepartment: dto.fromDepartment,
+        toDepartmentId: dto.toDepartmentId,
+        toDepartment: dto.toDepartment,
+        admittingDoctor: dto.admittingDoctor,
+        admittingDoctorId: dto.admittingDoctorId,
+        admissionReason: dto.admissionReason,
+        preliminaryDiagnosis: dto.preliminaryDiagnosis,
+        status: 'pending',
+        clinicRecordId: dto.clinicRecordId,
+        priority: dto.priority ?? 'normal',
+      })
+      .returning({
+        id: hisAdmissionRequests.id,
+        requestNo: hisAdmissionRequests.requestNo,
+      });
+    return { id: result.id, requestNo: result.requestNo };
+  }
+
+  // 入院申请列表
+  async listAdmissionRequests(params: {
+    status: string;
+    toDepartmentId?: string;
+    keyword?: string;
+    page: number;
+    pageSize: number;
+  }): Promise<HisAdmissionRequestListResponse> {
+    const safePage = Math.max(1, params.page || 1);
+    const safePageSize = Math.min(100, Math.max(1, params.pageSize || 20));
+    const offset = (safePage - 1) * safePageSize;
+
+    const conditions = [];
+    if (params.status) {
+      conditions.push(eq(hisAdmissionRequests.status, params.status));
+    }
+    if (params.toDepartmentId) {
+      conditions.push(eq(hisAdmissionRequests.toDepartmentId, params.toDepartmentId));
+    }
+    if (params.keyword) {
+      conditions.push(ilike(hisAdmissionRequests.patientName, `%${params.keyword}%`));
+    }
+    const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [countResult] = await this.db
+      .select({ count: count() })
+      .from(hisAdmissionRequests)
+      .where(whereCondition);
+
+    const rows = await this.db
+      .select()
+      .from(hisAdmissionRequests)
+      .where(whereCondition)
+      .orderBy(desc(hisAdmissionRequests.createdAt))
+      .limit(safePageSize)
+      .offset(offset);
+
+    const items: HisAdmissionRequest[] = rows.map((row) => ({
+      id: row.id,
+      requestNo: row.requestNo,
+      patientId: row.patientId,
+      patientName: row.patientName,
+      gender: row.gender ?? undefined,
+      age: row.age ?? undefined,
+      phone: row.phone ?? undefined,
+      fromDepartmentId: row.fromDepartmentId ?? undefined,
+      fromDepartment: row.fromDepartment ?? undefined,
+      toDepartmentId: row.toDepartmentId,
+      toDepartment: row.toDepartment ?? undefined,
+      admittingDoctor: row.admittingDoctor ?? undefined,
+      admittingDoctorId: row.admittingDoctorId ?? undefined,
+      admissionReason: row.admissionReason ?? undefined,
+      preliminaryDiagnosis: row.preliminaryDiagnosis ?? undefined,
+      status: (row.status as 'pending' | 'confirmed' | 'rejected') || 'pending',
+      clinicRecordId: row.clinicRecordId ?? undefined,
+      priority: row.priority ?? undefined,
+      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : '',
+    }));
+
+    return {
+      items,
+      total: Number(countResult.count),
+      page: safePage,
+      pageSize: safePageSize,
+    };
+  }
+
+  // 确认入院：更新状态 + 创建住院记录（事务）
+  async confirmAdmissionRequest(id: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const [request] = await tx
+        .select()
+        .from(hisAdmissionRequests)
+        .where(eq(hisAdmissionRequests.id, id))
+        .limit(1);
+
+      if (!request) {
+        throw new NotFoundException('入院申请不存在');
+      }
+      if (request.status !== 'pending') {
+        throw new BadRequestException(`当前状态为 ${request.status}，无法确认入院`);
+      }
+
+      await tx
+        .update(hisAdmissionRequests)
+        .set({ status: 'confirmed' })
+        .where(eq(hisAdmissionRequests.id, id));
+
+      const inpatientNo = `ZY${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 100).toString().padStart(2, '0')}`;
+      await tx.insert(hisInpatients).values({
+        inpatientNo,
+        patientName: request.patientName,
+        gender: request.gender,
+        age: request.age,
+        phone: request.phone,
+        admittingDeptId: request.toDepartmentId,
+        currentDeptId: request.toDepartmentId,
+        admissionDate: new Date(),
+        status: 'admitted',
+        diagnosis: request.preliminaryDiagnosis,
+        clinicRecordId: request.clinicRecordId,
+      });
+    });
+  }
+
+  // 拒绝入院
+  async rejectAdmissionRequest(id: string): Promise<void> {
+    const updated = await this.db
+      .update(hisAdmissionRequests)
+      .set({ status: 'rejected' })
+      .where(eq(hisAdmissionRequests.id, id))
+      .returning({ id: hisAdmissionRequests.id });
+    if (updated.length === 0) {
+      throw new NotFoundException('入院申请不存在');
+    }
   }
 }

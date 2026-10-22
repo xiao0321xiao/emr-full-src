@@ -1316,3 +1316,74 @@ export interface HisAdjustStockRequest {
   remark?: string;
 }
 
+// ========== HIS 全局患者搜索 ==========
+
+export interface PatientSearchItem {
+  id: string;
+  patientNo: string;
+  name: string;
+  gender: string;
+  age: string;
+  phone: string;
+  idCard: string;
+  address: string;
+  patientType: string;
+  status: string;
+}
+
+export interface PatientSearchResponse {
+  items: PatientSearchItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+// ========== HIS 入院申请 ==========
+
+export interface HisAdmissionRequest {
+  id: string;
+  requestNo: string;
+  patientId: string;
+  patientName: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  fromDepartmentId?: string;
+  fromDepartment?: string;
+  toDepartmentId: string;
+  toDepartment?: string;
+  admittingDoctor?: string;
+  admittingDoctorId?: string;
+  admissionReason?: string;
+  preliminaryDiagnosis?: string;
+  status: 'pending' | 'confirmed' | 'rejected';
+  clinicRecordId?: string;
+  priority?: string;
+  createdAt: string;
+}
+
+export interface CreateHisAdmissionRequestRequest {
+  patientId: string;
+  patientName: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  fromDepartmentId?: string;
+  fromDepartment?: string;
+  toDepartmentId: string;
+  toDepartment?: string;
+  admittingDoctor?: string;
+  admittingDoctorId?: string;
+  admissionReason?: string;
+  preliminaryDiagnosis?: string;
+  clinicRecordId?: string;
+  priority?: string;
+}
+
+export interface HisAdmissionRequestListResponse {
+  items: HisAdmissionRequest[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+

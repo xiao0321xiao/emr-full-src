@@ -6,6 +6,9 @@ import {
   Send,
   Calculator,
   Check,
+  Plus,
+  Eye,
+  Edit3,
 } from 'lucide-react';
 import {
   Dialog,
@@ -14,8 +17,14 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from '@client/src/components/ui/tabs';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
 import { Badge } from '@client/src/components/ui/badge';
 import { toast } from 'sonner';
 import {
@@ -23,8 +32,10 @@ import {
   getExamCategories,
   type ExamItem,
 } from '@client/src/data/exam-items';
+import { scales, type ScaleConfig } from '@client/src/data/scales';
 
 const STORAGE_KEY = 'his_exam_requests';
+const SCALE_CATEGORY_NAME = '心理测评';
 
 interface ExamRequestItem {
   item: ExamItem;
@@ -55,6 +66,8 @@ interface ExamRequestRecord {
   createdAt: string;
 }
 
+type ExamModalMode = 'create' | 'edit' | 'view-result' | 'enter-result';
+
 interface ExamRequestModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -63,7 +76,7 @@ interface ExamRequestModalProps {
   doctorName?: string;
   department?: string;
   initialRecordId?: string;
-  mode?: 'create' | 'edit';
+  mode?: ExamModalMode;
 }
 
 // 常见检验项目参考范围（mock）
@@ -113,6 +126,20 @@ const REFERENCE_RANGES: Record<string, string> = {
   'lab_059': '<0.05 ng/mL',
 };
 
+// 将量表转换为 ExamItem
+function buildScaleExamItems(): ExamItem[] {
+  return Object.values(scales).map((scale: ScaleConfig) => ({
+    id: `scale_${scale.key}`,
+    name: scale.name,
+    code: scale.key.toUpperCase(),
+    category: SCALE_CATEGORY_NAME,
+    type: 'lab' as const,
+    price: 0,
+    unit: '项',
+    description: scale.briefIntro,
+  }));
+}
+
 export function ExamRequestModal({
   open,
   onOpenChange,
@@ -126,6 +153,23 @@ export function ExamRequestModal({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItems, setSelectedItems] = useState<ExamRequestItem[]>([]);
   const [currentRecordId, setCurrentRecordId] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<'apply' | 'result'>('apply');
+  const [customItemName, setCustomItemName] = useState('');
+  const [customItemPrice, setCustomItemPrice] = useState('');
+
+  // 根据 mode 确定默认 tab
+  useEffect(() => {
+    if (mode === 'view-result' || mode === 'enter-result') {
+      setActiveTab('result');
+    } else {
+      setActiveTab('apply');
+    }
+  }, [mode, open]);
+
+  // 是否为只读模式
+  const isReadonly = mode === 'view-result';
+  // 是否为结果录入/查看模式（tab 在 result 侧）
+  const isResultMode = activeTab === 'result';
 
   useEffect(() => {
     if (!open) {
@@ -149,17 +193,34 @@ export function ExamRequestModal({
       setCurrentRecordId('');
     }
     setSearchQuery('');
+    setCustomItemName('');
+    setCustomItemPrice('');
   }, [open, initialRecordId]);
 
-  // 所有分类
-  const allCategories = useMemo(() => getExamCategories(), []);
+  // 所有分类（含心理测评）
+  const allCategories = useMemo(() => {
+    const base = getExamCategories();
+    // 确保心理测评分类在列表中
+    if (!base.includes(SCALE_CATEGORY_NAME)) {
+      return [...base, SCALE_CATEGORY_NAME];
+    }
+    return base;
+  }, []);
+
+  // 量表 ExamItem 列表
+  const scaleExamItems = useMemo(() => buildScaleExamItems(), []);
 
   // 按分类分组 + 搜索过滤
   const groupedItems = useMemo(() => {
     const kw = searchQuery.trim().toLowerCase();
     const groups: { category: string; items: ExamItem[] }[] = [];
     for (const cat of allCategories) {
-      const catItems = getExamItemsByCategory(cat);
+      let catItems: ExamItem[];
+      if (cat === SCALE_CATEGORY_NAME) {
+        catItems = scaleExamItems;
+      } else {
+        catItems = getExamItemsByCategory(cat);
+      }
       const filtered = kw
         ? catItems.filter(
             (item) =>
@@ -173,7 +234,13 @@ export function ExamRequestModal({
       }
     }
     return groups;
-  }, [allCategories, searchQuery]);
+  }, [allCategories, searchQuery, scaleExamItems]);
+
+  // 搜索无结果时是否显示"自定义添加"提示
+  const showCustomHint = useMemo(() => {
+    const kw = searchQuery.trim();
+    return kw.length > 0 && groupedItems.length === 0;
+  }, [searchQuery, groupedItems]);
 
   const totalPrice = useMemo(() => {
     return selectedItems.reduce((sum, reqItem) => sum + reqItem.item.price, 0);
@@ -184,6 +251,7 @@ export function ExamRequestModal({
   };
 
   const toggleItem = (item: ExamItem) => {
+    if (isReadonly) return;
     setSelectedItems((prev) => {
       const exists = prev.some((si) => si.item.id === item.id);
       if (exists) {
@@ -208,6 +276,7 @@ export function ExamRequestModal({
   };
 
   const removeItem = (id: string) => {
+    if (isReadonly) return;
     setSelectedItems((prev) => prev.filter((si) => si.item.id !== id));
   };
 
@@ -216,9 +285,47 @@ export function ExamRequestModal({
     field: keyof ExamRequestItem,
     value: string
   ) => {
+    if (isReadonly) return;
     setSelectedItems((prev) =>
       prev.map((si) => (si.item.id === id ? { ...si, [field]: value } : si))
     );
+  };
+
+  // 添加自定义项目
+  const handleAddCustomItem = () => {
+    const name = customItemName.trim();
+    if (!name) {
+      toast.error('请输入项目名称');
+      return;
+    }
+    const price = parseFloat(customItemPrice) || 0;
+    const customItem: ExamItem = {
+      id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      code: 'CUSTOM',
+      category: '自定义',
+      type: 'lab',
+      price,
+      unit: '项',
+    };
+    setSelectedItems((prev) => [
+      ...prev,
+      {
+        item: customItem,
+        resultValue: '',
+        resultUnit: '项',
+        referenceRange: '',
+        abnormalFlag: '正常',
+        findings: '',
+        diagnosis: '',
+        score: '',
+        interpretation: '',
+        conclusion: '',
+      },
+    ]);
+    setCustomItemName('');
+    setCustomItemPrice('');
+    toast.success(`已添加自定义项目：${name}`);
   };
 
   const handleSave = (submit: boolean) => {
@@ -229,7 +336,7 @@ export function ExamRequestModal({
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       const list: ExamRequestRecord[] = raw ? JSON.parse(raw) : [];
-      if (mode === 'edit' && currentRecordId) {
+      if ((mode === 'edit' || mode === 'enter-result') && currentRecordId) {
         const idx = list.findIndex((r) => r.id === currentRecordId);
         if (idx >= 0) {
           list[idx] = {
@@ -272,6 +379,8 @@ export function ExamRequestModal({
   const handleReset = () => {
     setSelectedItems([]);
     setSearchQuery('');
+    setCustomItemName('');
+    setCustomItemPrice('');
   };
 
   // 每个分类的已选数量
@@ -283,165 +392,468 @@ export function ExamRequestModal({
     return counts;
   }, [selectedItems]);
 
+  // 判断项目是否为量表
+  const isScaleItem = (item: ExamItem) => item.category === SCALE_CATEGORY_NAME;
+  // 判断项目是否为影像类
+  const isImagingItem = (item: ExamItem) => item.type === 'imaging';
+
+  // 弹窗标题
+  const getTitle = () => {
+    if (mode === 'view-result') return '查看检查结果';
+    if (mode === 'enter-result') return '录入检查结果';
+    if (mode === 'edit') return '编辑检查申请';
+    return '辅助检查申请';
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl max-h-[70vh] flex flex-col p-0 gap-0">
+      <DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col p-0 gap-0">
         <DialogHeader className="px-6 py-4 border-b border-slate-200">
           <DialogTitle className="text-lg flex items-center justify-between">
-            <span>{mode === 'edit' ? '检查结果录入' : '辅助检查申请'}</span>
+            <span>{getTitle()}</span>
             {patientName && (
               <Badge variant="secondary" className="bg-blue-50 text-blue-600 font-normal">
                 患者：{patientName}
               </Badge>
             )}
           </DialogTitle>
+          {/* Tab 切换 */}
+          <div className="mt-3">
+            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'apply' | 'result')}>
+              <TabsList>
+                <TabsTrigger value="apply">
+                  <Check size={14} className="mr-1.5" />
+                  开具申请
+                </TabsTrigger>
+                <TabsTrigger value="result">
+                  <Edit3 size={14} className="mr-1.5" />
+                  查看/录入结果
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto">
-          {/* 搜索框 */}
-          <div className="px-6 pt-4 pb-3 border-b border-slate-200">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜索项目名称或编码..."
-                className="pl-9"
-              />
-            </div>
-          </div>
-
-          {/* 按分类垂直分组的项目列表 */}
-          <div className="px-6 py-4 space-y-4">
-            {groupedItems.length === 0 ? (
-              <div className="text-center py-12 text-slate-400 text-sm">
-                无匹配项目
+          {/* ========== 开具申请 Tab ========== */}
+          {activeTab === 'apply' && (
+            <>
+              {/* 搜索框 */}
+              <div className="px-6 pt-4 pb-3 border-b border-slate-200">
+                <div className="relative">
+                  <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                  <Input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="搜索项目名称或编码..."
+                    className="pl-9"
+                    disabled={isReadonly}
+                  />
+                </div>
               </div>
-            ) : (
-              groupedItems.map((group) => {
-                const selectedCount = categorySelectedCount[group.category] || 0;
-                const totalCount = group.items.length;
-                return (
-                  <div key={group.category} className="border border-slate-200 rounded-lg overflow-hidden bg-white">
-                    {/* 分类标题栏 */}
-                    <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border-b border-slate-200">
-                      <span className="w-1 h-4 bg-blue-500 rounded-sm" />
-                      <span className="text-sm font-semibold text-slate-700">
-                        {group.category}
+
+              {/* 自定义项目输入 */}
+              {!isReadonly && (
+                <div className="px-6 py-3 border-b border-slate-200 bg-slate-50/50">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-slate-600 flex-shrink-0">自定义项目：</span>
+                    <Input
+                      value={customItemName}
+                      onChange={(e) => setCustomItemName(e.target.value)}
+                      placeholder="项目名称"
+                      className="flex-1 h-8 text-sm"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleAddCustomItem();
+                      }}
+                    />
+                    <Input
+                      value={customItemPrice}
+                      onChange={(e) => setCustomItemPrice(e.target.value)}
+                      placeholder="价格(元)"
+                      className="w-24 h-8 text-sm"
+                      type="number"
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleAddCustomItem();
+                      }}
+                    />
+                    <Button
+                      size="sm"
+                      onClick={handleAddCustomItem}
+                      className="h-8 bg-blue-600 hover:bg-blue-700"
+                    >
+                      <Plus size={14} className="mr-1" />
+                      添加
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* 搜索无结果提示 */}
+              {showCustomHint && (
+                <div className="px-6 py-6 text-center text-slate-400 text-sm border-b border-slate-200">
+                  未找到匹配项目，可使用上方"自定义项目"功能添加
+                </div>
+              )}
+
+              {/* 按分类垂直分组的项目列表 */}
+              <div className="px-6 py-4 space-y-4">
+                {groupedItems.length === 0 && !showCustomHint ? (
+                  <div className="text-center py-12 text-slate-400 text-sm">
+                    无匹配项目
+                  </div>
+                ) : (
+                  groupedItems.map((group) => {
+                    const selectedCount = categorySelectedCount[group.category] || 0;
+                    const totalCount = group.items.length;
+                    return (
+                      <div key={group.category} className="border border-slate-200 rounded-lg overflow-hidden bg-white">
+                        {/* 分类标题栏 */}
+                        <div className="flex items-center gap-2 px-3 py-2 bg-slate-50 border-b border-slate-200">
+                          <span className="w-1 h-4 bg-blue-500 rounded-sm" />
+                          <span className="text-sm font-semibold text-slate-700">
+                            {group.category}
+                          </span>
+                          <span className="text-xs text-slate-500">
+                            （{selectedCount}/{totalCount} 已选）
+                          </span>
+                        </div>
+
+                        {/* 项目列表 */}
+                        <div className="divide-y divide-slate-100">
+                          {group.items.map((item: ExamItem) => {
+                            const selected = isItemSelected(item.id);
+                            return (
+                              <div
+                                key={item.id}
+                                className={`flex items-center gap-3 px-3 py-2.5 transition-colors ${
+                                  selected ? 'bg-blue-50/40' : 'bg-white hover:bg-slate-50'
+                                } ${isReadonly ? 'cursor-default' : 'cursor-pointer'}`}
+                                onClick={() => toggleItem(item)}
+                              >
+                                {/* 勾选框 */}
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleItem(item);
+                                  }}
+                                  disabled={isReadonly}
+                                  className={`flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${
+                                    selected
+                                      ? 'border-blue-500 bg-blue-500 text-white'
+                                      : 'border-slate-300 hover:border-slate-400'
+                                  } ${isReadonly ? 'opacity-60 cursor-default' : ''}`}
+                                  aria-label={selected ? `取消选择 ${item.name}` : `选择 ${item.name}`}
+                                >
+                                  {selected && <Check className="w-3.5 h-3.5" />}
+                                </button>
+
+                                {/* 项目名称 */}
+                                <div className="flex-1 min-w-0">
+                                  <div className={`text-sm font-medium truncate ${
+                                    selected ? 'text-slate-800' : 'text-slate-700'
+                                  }`}>
+                                    {item.name}
+                                  </div>
+                                  {item.code && (
+                                    <div className="text-xs text-slate-400 truncate">
+                                      {item.code}
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* 价格 */}
+                                <div className="flex-shrink-0 text-sm text-emerald-600 font-medium w-20 text-right">
+                                  {item.price > 0 ? `¥${item.price.toFixed(0)}` : '免费'}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              {/* 已选项目汇总 */}
+              {selectedItems.length > 0 && (
+                <div className="px-6 pb-4">
+                  <div className="bg-slate-50 rounded-lg p-3 border border-slate-200">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
+                        <Calculator size={14} className="text-blue-600" />
+                        已选 {selectedItems.length} 项
                       </span>
-                      <span className="text-xs text-slate-500">
-                        （{selectedCount}/{totalCount} 已选）
+                      <span className="text-sm font-semibold text-emerald-600">
+                        合计：¥{totalPrice.toFixed(2)}
                       </span>
                     </div>
-
-                    {/* 项目列表 */}
-                    <div className="divide-y divide-slate-100">
-                      {group.items.map((item: ExamItem) => {
-                        const selected = isItemSelected(item.id);
-                        const selectedItem = selectedItems.find(
-                          (si) => si.item.id === item.id
-                        );
-                        return (
-                          <div
-                            key={item.id}
-                            className={`flex items-center gap-3 px-3 py-2.5 transition-colors ${
-                              selected ? 'bg-blue-50/40' : 'bg-white hover:bg-slate-50'
-                            }`}
-                          >
-                            {/* 勾选框 */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedItems.map((si) => (
+                        <Badge
+                          key={si.item.id}
+                          variant="secondary"
+                          className="bg-white text-slate-700 border border-slate-200 gap-1.5 pr-1"
+                        >
+                          {si.item.name}
+                          {!isReadonly && (
                             <button
                               type="button"
-                              onClick={() => toggleItem(item)}
-                              className={`flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${
-                                selected
-                                  ? 'border-blue-500 bg-blue-500 text-white'
-                                  : 'border-slate-300 hover:border-slate-400'
-                              }`}
-                              aria-label={selected ? `取消选择 ${item.name}` : `选择 ${item.name}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                removeItem(si.item.id);
+                              }}
+                              className="ml-1 text-slate-400 hover:text-red-500"
+                              aria-label={`移除${si.item.name}`}
                             >
-                              {selected && <Check className="w-3.5 h-3.5" />}
+                              <X size={12} />
                             </button>
-
-                            {/* 项目名称 */}
-                            <div
-                              className="flex-1 min-w-0 cursor-pointer"
-                              onClick={() => toggleItem(item)}
-                            >
-                              <div className={`text-sm font-medium truncate ${
-                                selected ? 'text-slate-800' : 'text-slate-700'
-                              }`}>
-                                {item.name}
-                              </div>
-                            </div>
-
-                            {/* 结果输入框 */}
-                            <div className="flex-shrink-0 w-32">
-                              <Input
-                                value={selectedItem?.resultValue || ''}
-                                onChange={(e) =>
-                                  updateResultField(item.id, 'resultValue', e.target.value)
-                                }
-                                placeholder="结果"
-                                disabled={!selected}
-                                className={`h-8 text-sm text-right ${
-                                  !selected
-                                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed opacity-60'
-                                    : 'bg-slate-50 focus:bg-white'
-                                }`}
-                                onClick={(e) => e.stopPropagation()}
-                              />
-                            </div>
-
-                            {/* 单位框 */}
-                            <div className="flex-shrink-0 w-16 h-8 flex items-center justify-center border border-slate-300 rounded-md bg-slate-50 text-xs text-slate-500">
-                              {item.unit || '单位'}
-                            </div>
-                          </div>
-                        );
-                      })}
+                          )}
+                        </Badge>
+                      ))}
                     </div>
                   </div>
-                );
-              })
-            )}
-          </div>
-
-          {/* 已选项目汇总 */}
-          {selectedItems.length > 0 && (
-            <div className="px-6 pb-4">
-              <div className="bg-slate-50 rounded-lg p-3 border border-slate-200">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
-                    <Calculator size={14} className="text-blue-600" />
-                    已选 {selectedItems.length} 项
-                  </span>
-                  <span className="text-sm font-semibold text-emerald-600">
-                    合计：¥{totalPrice.toFixed(2)}
-                  </span>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+              )}
+            </>
+          )}
+
+          {/* ========== 查看/录入结果 Tab ========== */}
+          {activeTab === 'result' && (
+            <div className="px-6 py-4">
+              {selectedItems.length === 0 ? (
+                <div className="text-center py-16 text-slate-400 text-sm">
+                  {mode === 'view-result' || mode === 'enter-result'
+                    ? '暂无检查项目'
+                    : '请先在"开具申请"页签选择检查项目'}
+                </div>
+              ) : (
+                <div className="space-y-4">
                   {selectedItems.map((si) => (
-                    <Badge
+                    <div
                       key={si.item.id}
-                      variant="secondary"
-                      className="bg-white text-slate-700 border border-slate-200 gap-1.5 pr-1"
+                      className="border border-slate-200 rounded-lg overflow-hidden bg-white"
                     >
-                      {si.item.name}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          removeItem(si.item.id);
-                        }}
-                        className="ml-1 text-slate-400 hover:text-red-500"
-                        aria-label={`移除${si.item.name}`}
-                      >
-                        <X size={12} />
-                      </button>
-                    </Badge>
+                      {/* 项目标题 */}
+                      <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 border-b border-slate-200">
+                        <div className="flex items-center gap-2">
+                          <span className="w-1 h-4 bg-blue-500 rounded-sm" />
+                          <span className="text-sm font-semibold text-slate-700">
+                            {si.item.name}
+                          </span>
+                          {isScaleItem(si.item) && (
+                            <Badge variant="secondary" className="bg-purple-50 text-purple-600 text-[10px] h-5 border-purple-100">
+                              量表
+                            </Badge>
+                          )}
+                          {isImagingItem(si.item) && (
+                            <Badge variant="secondary" className="bg-amber-50 text-amber-600 text-[10px] h-5 border-amber-100">
+                              影像
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="text-xs text-slate-400">{si.item.category}</span>
+                      </div>
+
+                      {/* 结果字段区 */}
+                      <div className="p-4 space-y-3">
+                        {/* 检验类：结果值 + 单位 + 参考范围 + 异常标记 */}
+                        {!isScaleItem(si.item) && !isImagingItem(si.item) && (
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div>
+                              <label className="block text-xs text-slate-500 mb-1">结果值</label>
+                              {isReadonly ? (
+                                <div className="text-sm text-slate-800 py-1.5">
+                                  {si.resultValue || '-'}
+                                </div>
+                              ) : (
+                                <Input
+                                  value={si.resultValue || ''}
+                                  onChange={(e) =>
+                                    updateResultField(si.item.id, 'resultValue', e.target.value)
+                                  }
+                                  placeholder="请输入结果"
+                                  className="h-8 text-sm"
+                                />
+                              )}
+                            </div>
+                            <div>
+                              <label className="block text-xs text-slate-500 mb-1">单位</label>
+                              {isReadonly ? (
+                                <div className="text-sm text-slate-800 py-1.5">
+                                  {si.resultUnit || si.item.unit || '-'}
+                                </div>
+                              ) : (
+                                <Input
+                                  value={si.resultUnit || ''}
+                                  onChange={(e) =>
+                                    updateResultField(si.item.id, 'resultUnit', e.target.value)
+                                  }
+                                  placeholder="单位"
+                                  className="h-8 text-sm"
+                                />
+                              )}
+                            </div>
+                            <div>
+                              <label className="block text-xs text-slate-500 mb-1">参考范围</label>
+                              {isReadonly ? (
+                                <div className="text-sm text-slate-600 py-1.5 whitespace-pre-line">
+                                  {si.referenceRange || '-'}
+                                </div>
+                              ) : (
+                                <Textarea
+                                  value={si.referenceRange || ''}
+                                  onChange={(e) =>
+                                    updateResultField(si.item.id, 'referenceRange', e.target.value)
+                                  }
+                                  placeholder="参考范围"
+                                  className="min-h-[32px] text-sm resize-none"
+                                  rows={1}
+                                />
+                              )}
+                            </div>
+                            <div>
+                              <label className="block text-xs text-slate-500 mb-1">异常标记</label>
+                              {isReadonly ? (
+                                <div className="text-sm py-1.5">
+                                  {si.abnormalFlag === '↑' && (
+                                    <span className="text-red-600 font-medium">↑ 升高</span>
+                                  )}
+                                  {si.abnormalFlag === '↓' && (
+                                    <span className="text-blue-600 font-medium">↓ 降低</span>
+                                  )}
+                                  {(!si.abnormalFlag || si.abnormalFlag === '正常') && (
+                                    <span className="text-slate-600">正常</span>
+                                  )}
+                                </div>
+                              ) : (
+                                <select
+                                  value={si.abnormalFlag || '正常'}
+                                  onChange={(e) =>
+                                    updateResultField(
+                                      si.item.id,
+                                      'abnormalFlag',
+                                      e.target.value as '正常' | '↑' | '↓'
+                                    )
+                                  }
+                                  className="w-full h-8 text-sm border border-slate-300 rounded-md px-2 bg-white"
+                                >
+                                  <option value="正常">正常</option>
+                                  <option value="↑">↑ 升高</option>
+                                  <option value="↓">↓ 降低</option>
+                                </select>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 影像类：影像所见 + 诊断 */}
+                        {isImagingItem(si.item) && (
+                          <div className="space-y-3">
+                            <div>
+                              <label className="block text-xs text-slate-500 mb-1">影像所见</label>
+                              {isReadonly ? (
+                                <div className="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded p-3">
+                                  {si.findings || '暂无描述'}
+                                </div>
+                              ) : (
+                                <Textarea
+                                  value={si.findings || ''}
+                                  onChange={(e) =>
+                                    updateResultField(si.item.id, 'findings', e.target.value)
+                                  }
+                                  placeholder="请输入影像所见描述"
+                                  rows={3}
+                                  className="text-sm resize-none"
+                                />
+                              )}
+                            </div>
+                            <div>
+                              <label className="block text-xs text-slate-500 mb-1">诊断结论</label>
+                              {isReadonly ? (
+                                <div className="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded p-3">
+                                  {si.diagnosis || '暂无诊断'}
+                                </div>
+                              ) : (
+                                <Textarea
+                                  value={si.diagnosis || ''}
+                                  onChange={(e) =>
+                                    updateResultField(si.item.id, 'diagnosis', e.target.value)
+                                  }
+                                  placeholder="请输入诊断结论"
+                                  rows={2}
+                                  className="text-sm resize-none"
+                                />
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 量表类：得分 + 解释 + 结论 */}
+                        {isScaleItem(si.item) && (
+                          <div className="space-y-3">
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-xs text-slate-500 mb-1">量表得分</label>
+                                {isReadonly ? (
+                                  <div className="text-sm text-slate-800 py-1.5 font-medium">
+                                    {si.score || '-'}
+                                  </div>
+                                ) : (
+                                  <Input
+                                    value={si.score || ''}
+                                    onChange={(e) =>
+                                      updateResultField(si.item.id, 'score', e.target.value)
+                                    }
+                                    placeholder="得分"
+                                    className="h-8 text-sm"
+                                  />
+                                )}
+                              </div>
+                              <div>
+                                <label className="block text-xs text-slate-500 mb-1">结果解释</label>
+                                {isReadonly ? (
+                                  <div className="text-sm text-slate-700 py-1.5">
+                                    {si.interpretation || '-'}
+                                  </div>
+                                ) : (
+                                  <Input
+                                    value={si.interpretation || ''}
+                                    onChange={(e) =>
+                                      updateResultField(si.item.id, 'interpretation', e.target.value)
+                                    }
+                                    placeholder="如：中度抑郁、筛查阳性等"
+                                    className="h-8 text-sm"
+                                  />
+                                )}
+                              </div>
+                            </div>
+                            <div>
+                              <label className="block text-xs text-slate-500 mb-1">诊断结论 / 建议</label>
+                              {isReadonly ? (
+                                <div className="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded p-3">
+                                  {si.conclusion || '暂无结论'}
+                                </div>
+                              ) : (
+                                <Textarea
+                                  value={si.conclusion || ''}
+                                  onChange={(e) =>
+                                    updateResultField(si.item.id, 'conclusion', e.target.value)
+                                  }
+                                  placeholder="请输入诊断结论与专业建议"
+                                  rows={3}
+                                  className="text-sm resize-none"
+                                />
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   ))}
                 </div>
-              </div>
+              )}
             </div>
           )}
         </div>
@@ -450,21 +862,36 @@ export function ExamRequestModal({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             取消
           </Button>
-          <Button
-            variant="secondary"
-            className="bg-slate-100 hover:bg-slate-200 text-slate-700"
-            onClick={() => handleSave(false)}
-          >
-            <Save size={14} className="mr-1.5" />
-            保存草稿
-          </Button>
-          <Button
-            className="bg-blue-600 hover:bg-blue-700"
-            onClick={() => handleSave(true)}
-          >
-            <Send size={14} className="mr-1.5" />
-            {mode === 'edit' ? '保存结果' : '提交申请'}
-          </Button>
+          {mode !== 'view-result' && (
+            <>
+              {activeTab === 'apply' && (
+                <Button
+                  variant="secondary"
+                  className="bg-slate-100 hover:bg-slate-200 text-slate-700"
+                  onClick={() => handleSave(false)}
+                >
+                  <Save size={14} className="mr-1.5" />
+                  保存草稿
+                </Button>
+              )}
+              <Button
+                className="bg-blue-600 hover:bg-blue-700"
+                onClick={() => handleSave(true)}
+              >
+                <Send size={14} className="mr-1.5" />
+                {mode === 'edit' || mode === 'enter-result' ? '保存结果' : '提交申请'}
+              </Button>
+            </>
+          )}
+          {mode === 'view-result' && (
+            <Button
+              className="bg-blue-600 hover:bg-blue-700"
+              onClick={() => onOpenChange(false)}
+            >
+              <Eye size={14} className="mr-1.5" />
+              关闭
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

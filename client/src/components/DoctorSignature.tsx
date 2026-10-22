@@ -6,8 +6,7 @@ import {
   PopoverTrigger,
 } from '@client/src/components/ui/popover';
 import { Input } from '@client/src/components/ui/input';
-import { Search, PenLine } from 'lucide-react';
-import yuekeSign from '@client/src/assets/doctor-signatures/yueke.png';
+import { Search, PenLine, RotateCcw } from 'lucide-react';
 import { Image } from '@client/src/components/ui/image';
 import type { Doctor } from '@client/src/data/doctors';
 
@@ -20,9 +19,14 @@ interface DoctorSignatureProps {
   /** 以按钮形式展示：未签名时显示按钮，点击弹出选择框 */
   buttonMode?: boolean;
   className?: string;
+  /** 当前登录用户名，传入后只能签当前用户自己的名（绑定登录账号） */
+  currentUserName?: string;
+  /** 撤销签名回调 */
+  onRevoke?: () => void;
 }
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
+const YUEKE_SIGN_URL = 'https://aka.doubaocdn.com/s/l2eCyPguXm';
 
 export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   doctorName,
@@ -32,14 +36,25 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   editable = false,
   buttonMode = false,
   className = '',
+  currentUserName,
+  onRevoke,
 }) => {
   const { doctors } = useDoctors();
   const [open, setOpen] = useState(false);
   const [isSigned, setIsSigned] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
 
+  // 绑定登录账号模式：只能签当前用户自己的名
+  const isLoginBound = Boolean(currentUserName && editable);
+  const boundDoctor = currentUserName
+    ? doctors.find((d) => d.name === currentUserName)
+    : undefined;
+
   // 默认医生为乐可（系统内置默认医师）
-  const displayName = doctorName || '乐可';
+  // 登录绑定模式下，显示名始终为当前登录用户
+  const displayName = isLoginBound
+    ? currentUserName!
+    : doctorName || '乐可';
   const selectedDoctor = doctors.find((d) => d.name === displayName);
   const hasSignatureImg =
     displayName === '乐可' || (selectedDoctor?.hasSignature ?? false);
@@ -49,10 +64,24 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
 
   // 获取签名图片 URL
   const getSignatureUrl = (name: string): string | undefined => {
-    if (name === '乐可') return yuekeSign;
+    if (name === '乐可') return YUEKE_SIGN_URL;
     const doc = doctors.find((d) => d.name === name && d.hasSignature);
-    if (doc) return yuekeSign; // 占位，后续替换真实签名图
+    if (doc?.signatureData) return doc.signatureData;
+    if (doc) return YUEKE_SIGN_URL; // 占位，后续替换真实签名图
     return undefined;
+  };
+
+  const handleRevoke = () => {
+    setIsSigned(false);
+    onRevoke?.();
+  };
+
+  const handleDirectSign = () => {
+    if (!currentUserName) return;
+    setIsSigned(true);
+    if (boundDoctor) {
+      onSelect?.(boundDoctor);
+    }
   };
 
   const signatureUrl = getSignatureUrl(displayName);
@@ -126,6 +155,40 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   // 非编辑态直接展示
   if (!editable && !buttonMode) {
     return signatureDisplay;
+  }
+
+  // 登录绑定模式（按钮形态）：只能签当前用户，直接签名/撤销，不弹选择框
+  if (buttonMode && isLoginBound) {
+    return (
+      <div className={`inline-flex items-center gap-2 ${className}`}>
+        {showSignature ? (
+          <>
+            <span className="inline-flex items-center border-b border-slate-400 min-w-[100px] pb-0.5">
+              <SignatureContent name={displayName} withImage={hasSignatureImg} />
+            </span>
+            <button
+              type="button"
+              onClick={handleRevoke}
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-slate-500 border border-slate-300 rounded hover:text-red-600 hover:border-red-300 hover:bg-red-50 transition-colors"
+              aria-label="撤销签名"
+            >
+              <RotateCcw size={12} />
+              撤销签名
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={handleDirectSign}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-blue-400 text-blue-600 text-sm rounded-md hover:bg-blue-50 transition-colors bg-blue-50/50"
+            aria-label={`签名：${displayName}`}
+          >
+            <PenLine size={14} />
+            签名（{displayName}）
+          </button>
+        )}
+      </div>
+    );
   }
 
   // 按钮模式：未签名时显示按钮，已签名时显示签名
@@ -215,6 +278,43 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
           </div>
         </PopoverContent>
       </Popover>
+    );
+  }
+
+  // 登录绑定模式（editable 形态）：点击文字直接签名/撤销，不弹选择框
+  if (isLoginBound) {
+    return (
+      <span
+        className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`}
+      >
+        {label}：
+        <span className="inline-flex items-center border-b border-slate-400 min-w-[100px] pb-0.5">
+          {showSignature ? (
+            <SignatureContent name={displayName} withImage={hasSignatureImg} />
+          ) : (
+            <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>
+          )}
+        </span>
+        {showSignature ? (
+          <button
+            type="button"
+            onClick={handleRevoke}
+            className="text-xs text-slate-400 hover:text-red-500 transition-colors"
+            aria-label="撤销签名"
+          >
+            撤销
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleDirectSign}
+            className="text-xs text-blue-500 hover:text-blue-600 transition-colors"
+            aria-label={`签名：${displayName}`}
+          >
+            签名
+          </button>
+        )}
+      </span>
     );
   }
 

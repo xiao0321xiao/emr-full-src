@@ -62,6 +62,8 @@ import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import type { Patient } from '@client/src/data/patients';
 import type { HisDepartment } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
+import * as hisApi from '@client/src/api/his';
+import type { PatientSearchItem } from '@shared/api.interface';
 
 interface FeeLineItem {
   id: string;
@@ -175,7 +177,7 @@ export default function OutpatientPage() {
   const [detailRecord, setDetailRecord] = useState<FeeDetailRecord | null>(null);
 
   const patientOptions = useMemo<Patient[]>(() => {
-    return inpatients.map((ip) => ({
+    const inpatientPatients: Patient[] = inpatients.map((ip) => ({
       id: ip.id,
       name: ip.patientName,
       gender: ip.gender || '男',
@@ -185,7 +187,70 @@ export default function OutpatientPage() {
       hospitalNo: ip.inpatientNo || ip.id,
       diagnosis: ip.diagnosis || '',
     }));
+    return inpatientPatients;
   }, [inpatients]);
+
+  // 后端患者搜索结果（合并到本地选项中）
+  const [backendPatients, setBackendPatients] = useState<Patient[]>([]);
+  const [searchingPatient, setSearchingPatient] = useState(false);
+
+  // 将后端搜索结果转换为 Patient 格式
+  const searchResultToPatient = (item: PatientSearchItem): Patient => ({
+    id: item.id,
+    name: item.name,
+    gender: item.gender as '男' | '女' || '男',
+    age: Number(item.age) || 0,
+    department: item.patientType || '',
+    bedNo: '',
+    hospitalNo: item.patientNo,
+    diagnosis: '',
+    phone: item.phone,
+  } as Patient & { phone?: string });
+
+  const handlePatientSearch = async (keyword: string) => {
+    const kw = keyword.trim();
+    if (!kw || kw.length < 1) {
+      setBackendPatients([]);
+      return;
+    }
+    try {
+      setSearchingPatient(true);
+      const res = await hisApi.searchPatients({
+        keyword: kw,
+        page: 1,
+        pageSize: 20,
+      });
+      const patients = res.items.map(searchResultToPatient);
+      setBackendPatients(patients);
+    } catch (e: unknown) {
+      logger.error('患者搜索失败', e);
+      // 接口失败时优雅降级：保留本地搜索结果
+      setBackendPatients([]);
+    } finally {
+      setSearchingPatient(false);
+    }
+  };
+
+  // 合并本地 + 后端搜索结果（去重）
+  const mergedPatientOptions = useMemo<Patient[]>(() => {
+    const seen = new Set<string>();
+    const result: Patient[] = [];
+    // 后端结果优先（更全面）
+    for (const p of backendPatients) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        result.push(p);
+      }
+    }
+    // 本地住院患者
+    for (const p of patientOptions) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        result.push(p);
+      }
+    }
+    return result;
+  }, [backendPatients, patientOptions]);
 
   const filteredFeeItems = useMemo(() => {
     let list: ChargeItem[] = CHARGE_ITEMS;
@@ -485,9 +550,10 @@ export default function OutpatientPage() {
                     handlePatientChange(p);
                     setPatientInput('');
                   }}
-                  items={patientOptions}
+                  items={mergedPatientOptions}
                   placeholder="搜索患者姓名/住院号"
                   allowCreate
+                  onSearch={handlePatientSearch}
                 />
               </div>
               <div className="space-y-1.5">

@@ -1,6 +1,8 @@
 export interface Doctor {
   id: string;
   name: string;
+  /** 工号 */
+  empNo?: string;
   /** 主科室（兼容字段，等价于 departments[0]；新代码优先使用 departments） */
   department: string;
   /** 全部科室（支持多科室归属；未设置时等价于 [department]） */
@@ -20,6 +22,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '1',
     name: '乐可',
+    empNo: '0001',
     department: '全科医学科',
     departments: ['全科医学科', '精神科'],
     title: '主治医师',
@@ -30,6 +33,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '2',
     name: '张明',
+    empNo: '0002',
     department: '心血管内科',
     departments: ['心血管内科', '全科医学科'],
     title: '副主任医师',
@@ -40,6 +44,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '3',
     name: '李华',
+    empNo: '0003',
     department: '内分泌科',
     departments: ['内分泌科', '全科医学科'],
     title: '主任医师',
@@ -50,6 +55,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '4',
     name: '王芳',
+    empNo: '0004',
     department: '呼吸内科',
     departments: ['呼吸内科', '全科医学科'],
     title: '主治医师',
@@ -60,6 +66,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '5',
     name: '陈刚',
+    empNo: '0005',
     department: '消化内科',
     departments: ['消化内科'],
     title: '副主任医师',
@@ -70,6 +77,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '6',
     name: '赵雪',
+    empNo: '0006',
     department: '神经内科',
     departments: ['神经内科', '精神科'],
     title: '主任医师',
@@ -80,6 +88,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '7',
     name: '孙伟',
+    empNo: '0007',
     department: '精神科',
     departments: ['精神科', '心理科'],
     title: '副主任医师',
@@ -90,6 +99,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '8',
     name: '周敏',
+    empNo: '0008',
     department: '心理科',
     departments: ['心理科', '精神科'],
     title: '主治医师',
@@ -100,6 +110,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '9',
     name: '吴磊',
+    empNo: '0009',
     department: '普外科',
     departments: ['普外科'],
     title: '主任医师',
@@ -110,6 +121,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '10',
     name: '郑丽',
+    empNo: '0010',
     department: '妇产科',
     departments: ['妇产科'],
     title: '副主任医师',
@@ -120,6 +132,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '11',
     name: '黄涛',
+    empNo: '0011',
     department: '儿科',
     departments: ['儿科', '全科医学科'],
     title: '主治医师',
@@ -130,6 +143,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '12',
     name: '林静',
+    empNo: '0012',
     department: '皮肤科',
     departments: ['皮肤科'],
     title: '副主任医师',
@@ -141,6 +155,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '13',
     name: '吴晓燕',
+    empNo: '0013',
     department: '精神心理科',
     departments: ['精神心理科', '临床心理科'],
     title: '心理治疗师',
@@ -151,6 +166,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '14',
     name: '郑晓峰',
+    empNo: '0014',
     department: '临床心理科',
     departments: ['临床心理科', '精神科'],
     title: '高级心理治疗师',
@@ -161,6 +177,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '15',
     name: '黄丽娟',
+    empNo: '0015',
     department: '精神心理科',
     departments: ['精神心理科', '心身医学科'],
     title: '心理治疗师',
@@ -171,6 +188,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '16',
     name: '马文博',
+    empNo: '0016',
     department: '精神卫生中心',
     departments: ['精神卫生中心', '临床心理科'],
     title: '心理治疗师',
@@ -181,6 +199,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '17',
     name: '陈思雨',
+    empNo: '0017',
     department: '临床心理科',
     departments: ['临床心理科'],
     title: '心理治疗师',
@@ -191,6 +210,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '18',
     name: '刘天阳',
+    empNo: '0018',
     department: '精神科',
     departments: ['精神科', '精神卫生中心'],
     title: '副主任心理治疗师',
@@ -201,6 +221,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '19',
     name: '张敏华',
+    empNo: '0019',
     department: '心身医学科',
     departments: ['心身医学科', '精神心理科'],
     title: '心理治疗师',
@@ -211,6 +232,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '20',
     name: '李玉婷',
+    empNo: '0020',
     department: '精神心理科',
     departments: ['精神心理科'],
     title: '心理治疗师',
@@ -222,6 +244,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '21',
     name: '王建国',
+    empNo: '0021',
     department: '中医科',
     departments: ['中医科'],
     title: '主任中医师',
@@ -232,6 +255,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '22',
     name: '赵美玲',
+    empNo: '0022',
     department: '中医科',
     departments: ['中医科'],
     title: '副主任中医师',
@@ -242,6 +266,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '23',
     name: '孙海涛',
+    empNo: '0023',
     department: '中医科',
     departments: ['中医科'],
     title: '主治中医师',
@@ -253,6 +278,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '24',
     name: '苏雅琴',
+    empNo: '0024',
     department: '精神心理科',
     departments: ['精神心理科', '临床心理科'],
     title: '主任心理治疗师',
@@ -263,6 +289,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '25',
     name: '何志强',
+    empNo: '0025',
     department: '临床心理科',
     departments: ['临床心理科', '精神科'],
     title: '副主任心理治疗师',
@@ -273,6 +300,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '26',
     name: '谢婉清',
+    empNo: '0026',
     department: '精神心理科',
     departments: ['精神心理科'],
     title: '心理治疗师',
@@ -283,6 +311,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '27',
     name: '邓宇飞',
+    empNo: '0027',
     department: '临床心理科',
     departments: ['临床心理科'],
     title: '心理治疗师',
@@ -293,6 +322,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '28',
     name: '曹美玲',
+    empNo: '0028',
     department: '精神心理科',
     departments: ['精神心理科', '心身医学科'],
     title: '心理咨询师二级',
@@ -303,6 +333,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '29',
     name: '罗建平',
+    empNo: '0029',
     department: '精神卫生中心',
     departments: ['精神卫生中心', '临床心理科'],
     title: '主任心理治疗师',
@@ -313,6 +344,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '30',
     name: '梁慧敏',
+    empNo: '0030',
     department: '临床心理科',
     departments: ['临床心理科'],
     title: '心理治疗师',
@@ -323,6 +355,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '31',
     name: '宋佳音',
+    empNo: '0031',
     department: '精神心理科',
     departments: ['精神心理科'],
     title: '心理治疗师',
@@ -333,6 +366,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '32',
     name: '冯志远',
+    empNo: '0032',
     department: '精神科',
     departments: ['精神科', '精神心理科'],
     title: '副主任医师',
@@ -343,6 +377,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '33',
     name: '韩雪梅',
+    empNo: '0033',
     department: '临床心理科',
     departments: ['临床心理科', '精神心理科'],
     title: '心理咨询师一级',
@@ -353,6 +388,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '34',
     name: '董浩然',
+    empNo: '0034',
     department: '精神心理科',
     departments: ['精神心理科'],
     title: '心理治疗师',
@@ -363,6 +399,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '35',
     name: '沈雅琴',
+    empNo: '0035',
     department: '心身医学科',
     departments: ['心身医学科', '临床心理科'],
     title: '副主任心理治疗师',
@@ -373,6 +410,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '36',
     name: '范子轩',
+    empNo: '0036',
     department: '精神卫生中心',
     departments: ['精神卫生中心'],
     title: '心理治疗师',
@@ -383,6 +421,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '37',
     name: '彭晓燕',
+    empNo: '0037',
     department: '精神心理科',
     departments: ['精神心理科'],
     title: '心理治疗师',
@@ -393,6 +432,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '38',
     name: '吕明辉',
+    empNo: '0038',
     department: '临床心理科',
     departments: ['临床心理科', '精神科'],
     title: '主治医师',
@@ -403,6 +443,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '39',
     name: '蒋梦琪',
+    empNo: '0039',
     department: '精神心理科',
     departments: ['精神心理科'],
     title: '心理咨询师二级',
@@ -413,6 +454,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '40',
     name: '崔云峰',
+    empNo: '0040',
     department: '精神科',
     departments: ['精神科', '精神卫生中心'],
     title: '主任医师',
@@ -423,6 +465,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '41',
     name: '田丽娟',
+    empNo: '0041',
     department: '临床心理科',
     departments: ['临床心理科'],
     title: '心理治疗师',
@@ -434,6 +477,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '42',
     name: '许大伟',
+    empNo: '0042',
     department: '康复医学科',
     departments: ['康复医学科'],
     title: '主任治疗师',
@@ -444,6 +488,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '43',
     name: '唐丽华',
+    empNo: '0043',
     department: '康复医学科',
     departments: ['康复医学科'],
     title: '副主任治疗师',
@@ -454,6 +499,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '44',
     name: '韩志刚',
+    empNo: '0044',
     department: '康复医学科',
     departments: ['康复医学科'],
     title: '主管治疗师',
@@ -464,6 +510,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '45',
     name: '夏雨桐',
+    empNo: '0045',
     department: '康复医学科',
     departments: ['康复医学科', '神经内科'],
     title: '康复治疗师',
@@ -474,6 +521,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '46',
     name: '曹鹏飞',
+    empNo: '0046',
     department: '康复医学科',
     departments: ['康复医学科'],
     title: '主管治疗师',
@@ -484,6 +532,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '47',
     name: '董丽娜',
+    empNo: '0047',
     department: '康复医学科',
     departments: ['康复医学科'],
     title: '副主任治疗师',
@@ -494,6 +543,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '48',
     name: '马晓东',
+    empNo: '0048',
     department: '康复医学科',
     departments: ['康复医学科', '中医科'],
     title: '康复治疗师',
@@ -504,6 +554,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '49',
     name: '孟繁星',
+    empNo: '0049',
     department: '康复医学科',
     departments: ['康复医学科'],
     title: '主管治疗师',
@@ -514,6 +565,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '50',
     name: '秦婉如',
+    empNo: '0050',
     department: '康复医学科',
     departments: ['康复医学科', '儿科'],
     title: '康复治疗师',
@@ -525,6 +577,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '51',
     name: '孔德明',
+    empNo: '0051',
     department: '中医科',
     departments: ['中医科', '针灸推拿科'],
     title: '主任中医师',
@@ -535,6 +588,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '52',
     name: '白素芬',
+    empNo: '0052',
     department: '针灸推拿科',
     departments: ['针灸推拿科', '中医科'],
     title: '主治中医师',
@@ -545,6 +599,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '53',
     name: '毛长庚',
+    empNo: '0053',
     department: '中医科',
     departments: ['中医科'],
     title: '副主任中医师',
@@ -555,6 +610,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '54',
     name: '姚玉珍',
+    empNo: '0054',
     department: '针灸推拿科',
     departments: ['针灸推拿科'],
     title: '主治中医师',
@@ -565,6 +621,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '55',
     name: '段鸿飞',
+    empNo: '0055',
     department: '中医科',
     departments: ['中医科', '精神心理科'],
     title: '主治中医师',
@@ -575,6 +632,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '56',
     name: '钟灵秀',
+    empNo: '0056',
     department: '针灸推拿科',
     departments: ['针灸推拿科', '康复医学科'],
     title: '中医治疗师',
@@ -586,6 +644,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '57',
     name: '江韵涵',
+    empNo: '0057',
     department: '临床心理科',
     departments: ['临床心理科', '精神心理科'],
     title: '心理治疗师',
@@ -596,6 +655,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '58',
     name: '叶书瑶',
+    empNo: '0058',
     department: '精神心理科',
     departments: ['精神心理科'],
     title: '心理咨询师二级',
@@ -606,6 +666,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '59',
     name: '莫语桐',
+    empNo: '0059',
     department: '临床心理科',
     departments: ['临床心理科'],
     title: '心理治疗师',
@@ -616,6 +677,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '60',
     name: '路晨曦',
+    empNo: '0060',
     department: '精神心理科',
     departments: ['精神心理科'],
     title: '心理治疗师',
@@ -626,6 +688,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '61',
     name: '常乐然',
+    empNo: '0061',
     department: '精神卫生中心',
     departments: ['精神卫生中心', '康复医学科'],
     title: '康复治疗师',
@@ -636,6 +699,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '62',
     name: '温雅琴',
+    empNo: '0062',
     department: '临床心理科',
     departments: ['临床心理科'],
     title: '副主任心理治疗师',
@@ -646,6 +710,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '63',
     name: '简宏毅',
+    empNo: '0063',
     department: '精神科',
     departments: ['精神科', '精神心理科'],
     title: '主治医师',

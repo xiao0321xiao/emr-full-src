@@ -24,26 +24,49 @@ interface BedInfo {
   patientId?: string;
 }
 
-const bedData: BedInfo[] = [
-  { id: '1', bedNo: '101-1', ward: '内科一病区', room: '101', type: '普通间', price: 50, status: 'occupied', patientName: '张大爷', patientId: 'ZY20260001' },
-  { id: '2', bedNo: '101-2', ward: '内科一病区', room: '101', type: '普通间', price: 50, status: 'occupied', patientName: '李阿姨', patientId: 'ZY20260002' },
-  { id: '3', bedNo: '101-3', ward: '内科一病区', room: '101', type: '普通间', price: 50, status: 'empty' },
-  { id: '4', bedNo: '102-1', ward: '内科一病区', room: '102', type: '双人间', price: 80, status: 'occupied', patientName: '王师傅', patientId: 'ZY20260003' },
-  { id: '5', bedNo: '102-2', ward: '内科一病区', room: '102', type: '双人间', price: 80, status: 'cleaning' },
-  { id: '6', bedNo: '103-1', ward: '内科一病区', room: '103', type: '单人间', price: 200, status: 'empty' },
-  { id: '7', bedNo: '103-2', ward: '内科一病区', room: '103', type: '单人间', price: 200, status: 'occupied', patientName: '赵女士', patientId: 'ZY20260004' },
-  { id: '8', bedNo: '104-1', ward: '外科一病区', room: '201', type: '普通间', price: 50, status: 'occupied', patientName: '陈先生', patientId: 'ZY20260005' },
-  { id: '9', bedNo: '104-2', ward: '外科一病区', room: '201', type: '普通间', price: 50, status: 'empty' },
-  { id: '10', bedNo: '104-3', ward: '外科一病区', room: '201', type: '普通间', price: 50, status: 'maintenance' },
-  { id: '11', bedNo: '105-1', ward: '外科一病区', room: '202', type: '双人间', price: 80, status: 'occupied', patientName: '刘老师', patientId: 'ZY20260006' },
-  { id: '12', bedNo: '105-2', ward: '外科一病区', room: '202', type: '双人间', price: 80, status: 'occupied', patientName: '孙大叔', patientId: 'ZY20260007' },
-  { id: '13', bedNo: 'ICU-01', ward: 'ICU病区', room: 'ICU', type: 'ICU', price: 800, status: 'occupied', patientName: '周阿姨', patientId: 'ZY20260008' },
-  { id: '14', bedNo: 'ICU-02', ward: 'ICU病区', room: 'ICU', type: 'ICU', price: 800, status: 'empty' },
-  { id: '15', bedNo: 'ICU-03', ward: 'ICU病区', room: 'ICU', type: 'ICU', price: 800, status: 'occupied', patientName: '吴先生', patientId: 'ZY20260009' },
-  { id: '16', bedNo: 'VIP-01', ward: 'VIP病区', room: 'VIP01', type: 'VIP套房', price: 500, status: 'occupied', patientName: '郑总', patientId: 'ZY20260010' },
-  { id: '17', bedNo: 'VIP-02', ward: 'VIP病区', room: 'VIP02', type: 'VIP套房', price: 500, status: 'empty' },
-  { id: '18', bedNo: 'VIP-03', ward: 'VIP病区', room: 'VIP03', type: 'VIP套房', price: 500, status: 'cleaning' },
+const WARDS = [
+  { name: '内科一病区', prefix: 'NK', type: '普通间', price: 50, bedsPerRoom: 3 },
+  { name: '内科二病区', prefix: 'NEI2', type: '普通间', price: 50, bedsPerRoom: 3 },
+  { name: '外科一病区', prefix: 'WK', type: '普通间', price: 50, bedsPerRoom: 3 },
+  { name: '外科二病区', prefix: 'WAI2', type: '普通间', price: 50, bedsPerRoom: 3 },
+  { name: '儿科病区', prefix: 'EK', type: '普通间', price: 60, bedsPerRoom: 3 },
+  { name: '妇产科病区', prefix: 'FK', type: '普通间', price: 60, bedsPerRoom: 2 },
+  { name: '骨科病区', prefix: 'GK', type: '普通间', price: 50, bedsPerRoom: 3 },
+  { name: '神经内科病区', prefix: 'SJ', type: '普通间', price: 60, bedsPerRoom: 3 },
+  { name: '心血管病区', prefix: 'XX', type: '普通间', price: 60, bedsPerRoom: 3 },
+  { name: '精神心理科病区', prefix: 'XL', type: '普通间', price: 60, bedsPerRoom: 2 },
+  { name: 'ICU病区', prefix: 'ICU', type: 'ICU', price: 800, bedsPerRoom: 1 },
+  { name: 'VIP病区', prefix: 'VIP', type: 'VIP套房', price: 500, bedsPerRoom: 1 },
 ];
+
+const BEDS_PER_WARD = 100;
+
+function generateBeds(): BedInfo[] {
+  const beds: BedInfo[] = [];
+  let idCounter = 1;
+  WARDS.forEach((ward) => {
+    const rooms = Math.ceil(BEDS_PER_WARD / ward.bedsPerRoom);
+    let bedCount = 0;
+    for (let r = 1; r <= rooms && bedCount < BEDS_PER_WARD; r++) {
+      const roomNo = String(r).padStart(3, '0');
+      for (let b = 1; b <= ward.bedsPerRoom && bedCount < BEDS_PER_WARD; b++) {
+        bedCount++;
+        beds.push({
+          id: String(idCounter++),
+          bedNo: `${ward.prefix}-${roomNo}-${b}`,
+          ward: ward.name,
+          room: roomNo,
+          type: ward.type,
+          price: ward.price,
+          status: 'empty',
+        });
+      }
+    }
+  });
+  return beds;
+}
+
+const bedData: BedInfo[] = generateBeds();
 
 const statusMap: Record<string, { label: string; bg: string; dot: string }> = {
   empty: { label: '空床', bg: 'bg-green-100 text-green-700 border-green-200', dot: 'bg-green-500' },
@@ -52,7 +75,7 @@ const statusMap: Record<string, { label: string; bg: string; dot: string }> = {
   maintenance: { label: '维修中', bg: 'bg-slate-100 text-slate-500 border-slate-200', dot: 'bg-slate-400' },
 };
 
-const wards = Array.from(new Set(bedData.map((b) => b.ward)));
+const wards = WARDS.map((w) => w.name);
 
 export default function BedDictPage() {
   const [ward, setWard] = useState('');
@@ -166,24 +189,20 @@ export default function BedDictPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-              {beds.map((bed) => (
+            <div className="grid grid-cols-2 md:grid-cols-6 lg:grid-cols-8 gap-2">
+              {beds.slice(0, 100).map((bed) => (
                 <div
                   key={bed.id}
-                  className={`p-3 rounded-lg border-2 cursor-pointer transition-all hover:shadow-md ${statusMap[bed.status].bg}`}
+                  className={`p-2 rounded-lg border cursor-pointer transition-all hover:shadow ${statusMap[bed.status].bg}`}
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-bold text-lg">{bed.bedNo}</span>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-semibold text-sm">{bed.bedNo}</span>
                     <span className={`w-2 h-2 rounded-full ${statusMap[bed.status].dot}`}></span>
                   </div>
-                  <div className="text-xs mb-1">{bed.type} / {bed.room}室</div>
-                  <div className="text-sm font-medium">
+                  <div className="text-xs opacity-80">{bed.room}室</div>
+                  <div className="text-xs font-medium mt-1">
                     {bed.patientName || statusMap[bed.status].label}
                   </div>
-                  {bed.patientId && (
-                    <div className="text-xs opacity-70 mt-0.5">{bed.patientId}</div>
-                  )}
-                  <div className="text-xs font-medium mt-2">¥{bed.price}/天</div>
                 </div>
               ))}
             </div>

@@ -16554,3 +16554,44 @@ export const scales: Record<string, ScaleConfig> = {
      specialReport: 'default',
    },
  };
+
+/** 按分类设定量表价格（单位：元） */
+const SCALE_PRICE_BY_CATEGORY: Record<string, number> = {
+  mood: 80,
+  psychotic: 120,
+  personality: 100,
+  children: 60,
+  stress: 100,
+  cognitive: 150,
+  symptom: 80,
+  social: 50,
+  marriage: 80,
+  interpersonal: 50,
+  sexual: 100,
+  addiction: 80,
+  career: 60,
+  parenting: 60,
+};
+
+export interface ScaleForExam {
+  key: string;
+  name: string;
+  category: string;
+  price: number;
+}
+
+/**
+ * 辅助检查用的量表清单（扁平数组，便于按分类筛选、搜索和多选开测评）
+ * 自动从 scales 对象生成，价格按分类设定。
+ */
+export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = Object.values(scales).map(
+  (scale): ScaleForExam => {
+    const price = SCALE_PRICE_BY_CATEGORY[scale.category] ?? 50;
+    return {
+      key: scale.key,
+      name: scale.name,
+      category: scale.category,
+      price,
+    };
+  },
+).sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));

@@ -75,11 +75,7 @@ const MOCK_PENDING_EMR: {
   ward: string;
 }[] = [];
 
-const MOCK_QUALITY_STATS = [
-  { category: '甲级病历', count: 128, percent: 76.2, color: 'bg-emerald-500' },
-  { category: '乙级病历', count: 32, percent: 19.0, color: 'bg-amber-500' },
-  { category: '丙级病历', count: 8, percent: 4.8, color: 'bg-red-500' },
-];
+const MOCK_QUALITY_STATS: { category: string; count: number; percent: number; color: string }[] = [];
 
 const MOCK_REMINDERS: {
   id: number;

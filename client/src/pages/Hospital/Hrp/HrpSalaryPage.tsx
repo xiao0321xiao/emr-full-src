@@ -21,20 +21,21 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_SALARY = [
-  { id: 'SL202401001', name: '张明', dept: '内科', position: '主任医师', baseSalary: 25000, performance: 8000, bonus: 3000, deduction: 2500, total: 33500, month: '2024-01', status: 'paid' },
-  { id: 'SL202401002', name: '李华', dept: '外科', position: '副主任医师', baseSalary: 20000, performance: 6500, bonus: 2500, deduction: 2000, total: 27000, month: '2024-01', status: 'paid' },
-  { id: 'SL202401003', name: '王芳', dept: '护理部', position: '主管护师', baseSalary: 12000, performance: 4000, bonus: 1500, deduction: 1200, total: 16300, month: '2024-01', status: 'paid' },
-  { id: 'SL202401004', name: '赵强', dept: '骨科', position: '主治医师', baseSalary: 15000, performance: 5000, bonus: 2000, deduction: 1500, total: 20500, month: '2024-01', status: 'paid' },
-  { id: 'SL202401005', name: '陈静', dept: '儿科', position: '住院医师', baseSalary: 8000, performance: 2500, bonus: 1000, deduction: 800, total: 10700, month: '2024-01', status: 'paid' },
-  { id: 'SL202401006', name: '刘伟', dept: '心内科', position: '主任医师', baseSalary: 28000, performance: 9000, bonus: 3500, deduction: 2800, total: 37700, month: '2024-01', status: 'paid' },
-  { id: 'SL202401007', name: '杨梅', dept: '妇产科', position: '副主任医师', baseSalary: 21000, performance: 6800, bonus: 2600, deduction: 2100, total: 28300, month: '2024-01', status: 'pending' },
-  { id: 'SL202401008', name: '周杰', dept: '影像科', position: '主治医师', baseSalary: 14000, performance: 4500, bonus: 1800, deduction: 1400, total: 18900, month: '2024-01', status: 'paid' },
-  { id: 'SL202401009', name: '吴敏', dept: '检验科', position: '主管检验师', baseSalary: 13000, performance: 4200, bonus: 1600, deduction: 1300, total: 17500, month: '2024-01', status: 'paid' },
-  { id: 'SL202401010', name: '郑涛', dept: '急诊科', position: '副主任医师', baseSalary: 22000, performance: 7500, bonus: 2800, deduction: 2200, total: 30100, month: '2024-01', status: 'paid' },
-  { id: 'SL202401011', name: '孙丽', dept: '皮肤科', position: '住院医师', baseSalary: 8500, performance: 2600, bonus: 1000, deduction: 850, total: 11250, month: '2024-01', status: 'paid' },
-  { id: 'SL202401012', name: '钱军', dept: '麻醉科', position: '主治医师', baseSalary: 16000, performance: 5500, bonus: 2200, deduction: 1600, total: 22100, month: '2024-01', status: 'processing' },
-];
+interface SalaryItem {
+  id: string;
+  name: string;
+  dept: string;
+  position: string;
+  baseSalary: number;
+  performance: number;
+  bonus: number;
+  deduction: number;
+  total: number;
+  month: string;
+  status: string;
+}
+
+const MOCK_SALARY: SalaryItem[] = [];
 
 export default function HrpSalaryPage() {
   const [search, setSearch] = useState('');
@@ -59,14 +60,14 @@ export default function HrpSalaryPage() {
     return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
-  const handleView = (r: typeof MOCK_SALARY[0]) => toast.info(`查看 ${r.name} 的工资明细`);
+  const handleView = (r: SalaryItem) => toast.info(`查看 ${r.name} 的工资明细`);
   const handleExport = () => toast.success('工资数据已导出');
   const handlePay = () => toast.success('工资发放操作已执行');
   const handlePrint = () => toast.success('工资条已生成');
 
   const depts = Array.from(new Set(records.map((r) => r.dept)));
   const totalSalary = records.reduce((s, r) => s + r.total, 0);
-  const avgSalary = Math.round(totalSalary / records.length);
+  const avgSalary = records.length > 0 ? Math.round(totalSalary / records.length) : 0;
 
   return (
     <div className="space-y-4">

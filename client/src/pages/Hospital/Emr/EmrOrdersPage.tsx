@@ -38,24 +38,24 @@ import {
 } from '@client/src/components/ui/select';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 
-const MOCK_LONG_TERM_ORDERS = [
-  { id: 'LT001', type: '药品', name: '阿司匹林肠溶片', specification: '100mg', dosage: '100mg', frequency: '每日一次', route: '口服', startTime: '2024-01-10 09:00', status: 'ongoing', doctor: '张明华' },
-  { id: 'LT002', type: '药品', name: '阿托伐他汀钙片', specification: '40mg', dosage: '40mg', frequency: '每晚一次', route: '口服', startTime: '2024-01-10 09:00', status: 'ongoing', doctor: '张明华' },
-  { id: 'LT003', type: '药品', name: '单硝酸异山梨酯缓释片', specification: '60mg', dosage: '60mg', frequency: '每日一次', route: '口服', startTime: '2024-01-10 09:00', status: 'ongoing', doctor: '张明华' },
-  { id: 'LT004', type: '药品', name: '硝苯地平控释片', specification: '30mg', dosage: '30mg', frequency: '每日一次', route: '口服', startTime: '2024-01-10 09:00', status: 'ongoing', doctor: '张明华' },
-  { id: 'LT005', type: '药品', name: '替格瑞洛片', specification: '90mg', dosage: '90mg', frequency: '每日两次', route: '口服', startTime: '2024-01-16 16:00', status: 'ongoing', doctor: '张明华' },
-  { id: 'LT006', type: '治疗', name: '心电监护', specification: '持续', dosage: '持续', frequency: '持续', route: '监护', startTime: '2024-01-10 10:00', status: 'stopped', stopTime: '2024-01-12 08:00', doctor: '张明华' },
-  { id: 'LT007', type: '检查', name: '血压监测', specification: 'bid', dosage: 'bid', frequency: '每日两次', route: '监测', startTime: '2024-01-10 09:00', status: 'ongoing', doctor: '张明华' },
-];
+interface OrderItem {
+  id: string;
+  type: string;
+  name: string;
+  specification: string;
+  dosage: string;
+  frequency: string;
+  route: string;
+  startTime?: string;
+  execTime?: string;
+  status: string;
+  doctor: string;
+  stopTime?: string;
+}
 
-const MOCK_TEMP_ORDERS = [
-  { id: 'TP001', type: '检查', name: '血常规+CRP', specification: '1次', dosage: '1次', frequency: '即刻', route: '化验', execTime: '2024-01-15 08:30', status: 'completed', doctor: '张明华' },
-  { id: 'TP002', type: '检查', name: '肝肾功能+电解质', specification: '1次', dosage: '1次', frequency: '即刻', route: '化验', execTime: '2024-01-15 08:30', status: 'completed', doctor: '张明华' },
-  { id: 'TP003', type: '检查', name: '心电图', specification: '1次', dosage: '1次', frequency: '即刻', route: '检查', execTime: '2024-01-15 09:00', status: 'completed', doctor: '张明华' },
-  { id: 'TP004', type: '药品', name: '硝酸甘油片', specification: '0.5mg', dosage: '0.5mg', frequency: '必要时', route: '舌下含服', execTime: '2024-01-14 22:15', status: 'completed', doctor: '李医生' },
-  { id: 'TP005', type: '治疗', name: '一级护理', specification: '1次', dosage: '1次', frequency: '即刻', route: '护理', execTime: '2024-01-10 09:00', status: 'completed', doctor: '张明华' },
-  { id: 'TP006', type: '检查', name: '心脏超声', specification: '1次', dosage: '1次', frequency: '明日', route: '检查', execTime: '2024-01-16 09:00', status: 'pending', doctor: '张明华' },
-];
+const MOCK_LONG_TERM_ORDERS: OrderItem[] = [];
+
+const MOCK_TEMP_ORDERS: OrderItem[] = [];
 
 const ORDER_CATEGORIES = [
   { key: 'drug', label: '药品', icon: <Pill className="w-4 h-4" /> },
