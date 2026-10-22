@@ -111,6 +111,14 @@ export async function transferInpatient(id: string, data: TransferRequest): Prom
    await axiosForBackend.post(`/api/his/inpatients/${id}/transfer`, data);
  }
 
+export async function updateInpatientDiagnosis(
+  id: string,
+  diagnosis: string,
+): Promise<HisInpatient> {
+  const res = await axiosForBackend.patch(`/api/his/inpatients/${id}/diagnosis`, { diagnosis });
+  return res.data;
+}
+
 export async function deleteInpatient(id: string): Promise<void> {
   await axiosForBackend.delete(`/api/his/inpatients/${id}`);
 }

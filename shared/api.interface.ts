@@ -575,6 +575,10 @@ export interface HisInpatientListResponse {
   pageSize: number;
 }
 
+export interface UpdateHisInpatientDiagnosisRequest {
+  diagnosis: string;
+}
+
 export interface CreateHisInpatientRequest {
   patientName: string;
   gender?: string;

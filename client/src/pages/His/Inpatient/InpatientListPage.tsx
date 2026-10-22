@@ -70,6 +70,12 @@ export default function InpatientListPage() {
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [detailPatient, setDetailPatient] = useState<HisInpatient | null>(null);
 
+  // 编辑诊断弹窗
+  const [diagnosisDialogOpen, setDiagnosisDialogOpen] = useState(false);
+  const [diagnosisPatient, setDiagnosisPatient] = useState<HisInpatient | null>(null);
+  const [diagnosisText, setDiagnosisText] = useState('');
+  const [diagnosisSaving, setDiagnosisSaving] = useState(false);
+
   // 添加患者弹窗
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [newName, setNewName] = useState('');
@@ -213,6 +219,31 @@ export default function InpatientListPage() {
       toast.error('添加失败，请重试');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  // 保存诊断
+  const handleSaveDiagnosis = async () => {
+    if (!diagnosisPatient) return;
+    setDiagnosisSaving(true);
+    try {
+      const updated = await api.his.updateInpatientDiagnosis(
+        diagnosisPatient.id,
+        diagnosisText.trim(),
+      );
+      setInpatients((prev) =>
+        prev.map((ip) => (ip.id === updated.id ? updated : ip))
+      );
+      if (detailPatient?.id === updated.id) {
+        setDetailPatient(updated);
+      }
+      toast.success('诊断已更新');
+      setDiagnosisDialogOpen(false);
+    } catch (e: unknown) {
+      logger.error('更新诊断失败', e);
+      toast.error('保存失败，请重试');
+    } finally {
+      setDiagnosisSaving(false);
     }
   };
 
@@ -480,18 +511,34 @@ export default function InpatientListPage() {
                              <Eye className="w-3 h-3 mr-1" />
                              查看
                            </Button>
-                          {ip.status === 'admitted' && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                              onClick={() => handleDischarge(ip.id, ip.patientName)}
-                              aria-label={`${ip.patientName} 出院`}
-                            >
-                              <LogOut className="w-3 h-3 mr-1" />
-                              出院
-                            </Button>
-                          )}
+                           {ip.status === 'admitted' && (
+                             <>
+                               <Button
+                                 size="sm"
+                                 variant="outline"
+                                 className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                 onClick={() => {
+                                   setDiagnosisPatient(ip);
+                                   setDiagnosisText(ip.diagnosis || '');
+                                   setDiagnosisDialogOpen(true);
+                                 }}
+                                 aria-label={`编辑 ${ip.patientName} 的诊断`}
+                               >
+                                 <Stethoscope className="w-3 h-3 mr-1" />
+                                 编辑诊断
+                               </Button>
+                               <Button
+                                 size="sm"
+                                 variant="outline"
+                                 className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                                 onClick={() => handleDischarge(ip.id, ip.patientName)}
+                                 aria-label={`${ip.patientName} 出院`}
+                               >
+                                 <LogOut className="w-3 h-3 mr-1" />
+                                 出院
+                               </Button>
+                             </>
+                           )}
                           <Button
                             size="sm"
                             variant="ghost"
@@ -599,16 +646,33 @@ export default function InpatientListPage() {
                    </div>
                  </div>
 
-                 {/* 诊断 */}
-                 <div>
-                   <h3 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
-                     <Stethoscope className="w-4 h-4 text-emerald-600" />
-                     诊断
-                   </h3>
-                   <div className="bg-slate-50 p-4 rounded-lg text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
-                     {detailPatient.diagnosis || '暂无诊断信息'}
-                   </div>
-                 </div>
+                  {/* 诊断 */}
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+                        <Stethoscope className="w-4 h-4 text-emerald-600" />
+                        诊断
+                      </h3>
+                      {detailPatient?.status === 'admitted' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-blue-600 h-7 text-xs"
+                          onClick={() => {
+                            setDiagnosisPatient(detailPatient);
+                            setDiagnosisText(detailPatient.diagnosis || '');
+                            setDiagnosisDialogOpen(true);
+                            setDetailDialogOpen(false);
+                          }}
+                        >
+                          编辑诊断
+                        </Button>
+                      )}
+                    </div>
+                    <div className="bg-slate-50 p-4 rounded-lg text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">
+                      {detailPatient.diagnosis || '暂无诊断信息'}
+                    </div>
+                  </div>
 
                  {/* 病史摘要 */}
                  <div>
@@ -641,9 +705,43 @@ export default function InpatientListPage() {
              </Button>
            </DialogFooter>
          </DialogContent>
-       </Dialog>
+        </Dialog>
 
-       {/* 删除确认对话框 */}
+        {/* 编辑诊断弹窗 */}
+        <Dialog open={diagnosisDialogOpen} onOpenChange={setDiagnosisDialogOpen}>
+          <DialogContent className="sm:max-w-xl">
+            <DialogHeader>
+              <DialogTitle>编辑诊断</DialogTitle>
+              <DialogDescription>
+                患者：{diagnosisPatient?.patientName}（住院号：{diagnosisPatient?.inpatientNo}）
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="space-y-2">
+                <Label>入院诊断（ICD搜索，支持多个）</Label>
+                <IcdSearchInput
+                  value={diagnosisText}
+                  onChange={setDiagnosisText}
+                  placeholder="搜索诊断名称或ICD编码，支持添加多个诊断"
+                  rows={5}
+                />
+                <p className="text-xs text-slate-400">
+                  输入关键词搜索ICD-10/ICD-11编码，回车或点击选择添加；也可直接手动输入。
+                </p>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDiagnosisDialogOpen(false)} disabled={diagnosisSaving}>
+                取消
+              </Button>
+              <Button onClick={handleSaveDiagnosis} className="bg-blue-600 hover:bg-blue-700" disabled={diagnosisSaving}>
+                {diagnosisSaving ? '保存中...' : '保存'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 删除确认对话框 */}
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
