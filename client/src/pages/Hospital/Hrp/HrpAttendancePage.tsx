@@ -21,20 +21,17 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_ATTENDANCE = [
-  { id: 'AT2024011501', name: '张明', dept: '内科', date: '2024-01-15', checkIn: '07:55', checkOut: '17:35', status: 'normal', workHours: 9.5, lateMinutes: 0 },
-  { id: 'AT2024011502', name: '李华', dept: '外科', date: '2024-01-15', checkIn: '08:12', checkOut: '17:45', status: 'late', workHours: 9.5, lateMinutes: 12 },
-  { id: 'AT2024011503', name: '王芳', dept: '护理部', date: '2024-01-15', checkIn: '07:30', checkOut: '—', status: 'on-duty', workHours: 0, lateMinutes: 0 },
-  { id: 'AT2024011504', name: '赵强', dept: '骨科', date: '2024-01-15', checkIn: '08:02', checkOut: '18:00', status: 'normal', workHours: 10, lateMinutes: 2 },
-  { id: 'AT2024011505', name: '陈静', dept: '儿科', date: '2024-01-15', checkIn: '—', checkOut: '—', status: 'leave', workHours: 0, lateMinutes: 0 },
-  { id: 'AT2024011506', name: '刘伟', dept: '心内科', date: '2024-01-15', checkIn: '07:45', checkOut: '17:50', status: 'normal', workHours: 10, lateMinutes: 0 },
-  { id: 'AT2024011507', name: '周杰', dept: '影像科', date: '2024-01-15', checkIn: '08:20', checkOut: '17:25', status: 'late', workHours: 9, lateMinutes: 20 },
-  { id: 'AT2024011508', name: '吴敏', dept: '检验科', date: '2024-01-15', checkIn: '07:58', checkOut: '17:30', status: 'normal', workHours: 9.5, lateMinutes: 0 },
-  { id: 'AT2024011509', name: '郑涛', dept: '急诊科', date: '2024-01-15', checkIn: '07:50', checkOut: '20:30', status: 'overtime', workHours: 12.5, lateMinutes: 0 },
-  { id: 'AT2024011510', name: '孙丽', dept: '皮肤科', date: '2024-01-15', checkIn: '08:00', checkOut: '17:32', status: 'normal', workHours: 9.5, lateMinutes: 0 },
-  { id: 'AT2024011511', name: '杨梅', dept: '妇产科', date: '2024-01-15', checkIn: '—', checkOut: '—', status: 'absent', workHours: 0, lateMinutes: 0 },
-  { id: 'AT2024011512', name: '钱军', dept: '麻醉科', date: '2024-01-15', checkIn: '08:05', checkOut: '19:00', status: 'overtime', workHours: 11, lateMinutes: 5 },
-];
+const MOCK_ATTENDANCE: {
+  id: string;
+  name: string;
+  dept: string;
+  date: string;
+  checkIn: string;
+  checkOut: string;
+  status: string;
+  workHours: number;
+  lateMinutes: number;
+}[] = [];
 
 export default function HrpAttendancePage() {
   const [search, setSearch] = useState('');

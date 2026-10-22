@@ -21,16 +21,19 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_REPORTS = [
-  { id: 'FIN001', name: '收入支出总表', type: '综合报表', period: '2024年1月', revenue: 2856800, expense: 2028800, profit: 828000, status: 'done', generated: '2024-02-01' },
-  { id: 'FIN002', name: '资产负债表', type: '财务报表', period: '2024年1月', revenue: 0, expense: 0, profit: 0, status: 'done', generated: '2024-02-01' },
-  { id: 'FIN003', name: '现金流量表', type: '财务报表', period: '2024年1月', revenue: 0, expense: 0, profit: 0, status: 'done', generated: '2024-02-01' },
-  { id: 'FIN004', name: '科室成本分析', type: '成本分析', period: '2024年1月', revenue: 2856800, expense: 1856000, profit: 1000800, status: 'done', generated: '2024-02-02' },
-  { id: 'FIN005', name: '医保结算月报', type: '医保报表', period: '2024年1月', revenue: 1568000, expense: 0, profit: 0, status: 'done', generated: '2024-02-03' },
-  { id: 'FIN006', name: '预算执行情况', type: '预算管理', period: '2024年1月', revenue: 0, expense: 2028800, profit: 0, status: 'generating', generated: '2024-02-05' },
-  { id: 'FIN007', name: '医疗收入明细表', type: '收入报表', period: '2024年1月', revenue: 2256800, expense: 0, profit: 0, status: 'done', generated: '2024-02-01' },
-  { id: 'FIN008', name: '人员经费报表', type: '人力成本', period: '2024年1月', revenue: 0, expense: 1856000, profit: 0, status: 'done', generated: '2024-02-01' },
-];
+interface FinanceReport {
+  id: string;
+  name: string;
+  type: string;
+  period: string;
+  revenue: number;
+  expense: number;
+  profit: number;
+  status: string;
+  generated: string;
+}
+
+const MOCK_REPORTS: FinanceReport[] = [];
 
 export default function HrpFinanceReportPage() {
   const [search, setSearch] = useState('');
@@ -55,8 +58,8 @@ export default function HrpFinanceReportPage() {
     return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
-  const handleView = (r: typeof MOCK_REPORTS[0]) => toast.info(`查看报表 ${r.name}`);
-  const handleDownload = (r: typeof MOCK_REPORTS[0]) => toast.success(`报表 ${r.name} 已开始下载`);
+  const handleView = (r: FinanceReport) => toast.info(`查看报表 ${r.name}`);
+  const handleDownload = (r: FinanceReport) => toast.success(`报表 ${r.name} 已开始下载`);
   const handleExport = () => toast.success('财务报表数据已导出');
   const handleGenerate = () => toast.success('自定义报表生成中...');
 

@@ -1,6 +1,10 @@
 import React from 'react';
 import { Route, Routes } from 'react-router-dom';
 
+import { checkAndClearOldData } from './utils/clear-stale-data';
+
+checkAndClearOldData();
+
 import SiteGuard from './components/SiteGuard';
 import Layout from './components/Layout';
 import HomePage from './pages/Home/HomePage';

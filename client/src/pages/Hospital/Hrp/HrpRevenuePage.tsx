@@ -21,18 +21,7 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_REVENUE = [
-  { id: 'REV001', category: '门诊收入', dept: '内科', amount: 456800, count: 12580, date: '2024-01-15', type: 'medical', ratio: '22.5%' },
-  { id: 'REV002', category: '门诊收入', dept: '外科', amount: 382500, count: 8960, date: '2024-01-15', type: 'medical', ratio: '18.9%' },
-  { id: 'REV003', category: '住院收入', dept: '内科病区', amount: 685200, count: 156, date: '2024-01-15', type: 'medical', ratio: '33.8%' },
-  { id: 'REV004', category: '住院收入', dept: '外科病区', amount: 528000, count: 128, date: '2024-01-15', type: 'medical', ratio: '26.0%' },
-  { id: 'REV005', category: '检查检验', dept: '影像科', amount: 256800, count: 3250, date: '2024-01-15', type: 'exam', ratio: '12.7%' },
-  { id: 'REV006', category: '检查检验', dept: '检验科', amount: 198500, count: 5680, date: '2024-01-15', type: 'exam', ratio: '9.8%' },
-  { id: 'REV007', category: '药品收入', dept: '门诊药房', amount: 156200, count: 0, date: '2024-01-15', type: 'drug', ratio: '7.7%' },
-  { id: 'REV008', category: '药品收入', dept: '住院药房', amount: 285600, count: 0, date: '2024-01-15', type: 'drug', ratio: '14.1%' },
-  { id: 'REV009', category: '手术收入', dept: '手术室', amount: 356800, count: 245, date: '2024-01-15', type: 'surgery', ratio: '17.6%' },
-  { id: 'REV010', category: '其他收入', dept: '体检中心', amount: 89600, count: 356, date: '2024-01-15', type: 'other', ratio: '4.4%' },
-];
+const MOCK_REVENUE: { id: string; category: string; dept: string; amount: number; count: number; date: string; type: string; ratio: string }[] = [];
 
 export default function HrpRevenuePage() {
   const [search, setSearch] = useState('');
