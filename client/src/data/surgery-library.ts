@@ -1193,6 +1193,68 @@ export const SURGERY_LIBRARY: SurgeryItem[] = [
   { id: 'surg_psy_023', name: '放松训练', dept: '精神科/心理科', price: 100, note: '渐进式肌肉放松' },
   { id: 'surg_psy_024', name: '暴露反应预防（ERP）', dept: '精神科/心理科', price: 400, note: '强迫症治疗' },
   { id: 'surg_psy_025', name: '辩证行为治疗（DBT）', dept: '精神科/心理科', price: 450, note: '边缘型人格障碍' },
+  // —— 认知行为治疗系列（扩充） ——
+  { id: 'surg_psy_026', name: '接纳承诺疗法（ACT）', dept: '精神科/心理科', price: 400, note: '50分钟/次' },
+  { id: 'surg_psy_027', name: '正念认知疗法（MBCT）', dept: '精神科/心理科', price: 350, note: '60分钟/次' },
+  { id: 'surg_psy_028', name: '理性情绪行为疗法（REBT）', dept: '精神科/心理科', price: 400, note: '50分钟/次' },
+  // —— 精神分析/动力性治疗系列 ——
+  { id: 'surg_psy_029', name: '精神动力学治疗', dept: '精神科/心理科', price: 500, note: '50分钟/次' },
+  { id: 'surg_psy_030', name: '短程动力学治疗', dept: '精神科/心理科', price: 450, note: '50分钟/次' },
+  { id: 'surg_psy_031', name: '客体关系治疗', dept: '精神科/心理科', price: 600, note: '50分钟/次' },
+  { id: 'surg_psy_032', name: '自体心理学治疗', dept: '精神科/心理科', price: 600, note: '50分钟/次' },
+  // —— 家庭/婚姻治疗系列 ——
+  { id: 'surg_psy_033', name: '家庭治疗（系统式）', dept: '精神科/心理科', price: 600, note: '90分钟/次' },
+  { id: 'surg_psy_034', name: '家庭治疗（结构式）', dept: '精神科/心理科', price: 600, note: '90分钟/次' },
+  { id: 'surg_psy_035', name: '夫妻治疗', dept: '精神科/心理科', price: 500, note: '90分钟/次' },
+  { id: 'surg_psy_036', name: '婚姻咨询', dept: '精神科/心理科', price: 400, note: '60分钟/次' },
+  { id: 'surg_psy_037', name: '亲子关系治疗', dept: '精神科/心理科', price: 450, note: '60分钟/次' },
+  // —— 团体治疗系列 ——
+  { id: 'surg_psy_038', name: '团体心理治疗', dept: '精神科/心理科', price: 120, note: '90分钟/次/人' },
+  { id: 'surg_psy_039', name: '支持性团体治疗', dept: '精神科/心理科', price: 100, note: '90分钟/次/人' },
+  { id: 'surg_psy_040', name: '人际互动团体治疗', dept: '精神科/心理科', price: 150, note: '90分钟/次/人' },
+  { id: 'surg_psy_041', name: '认知行为团体治疗', dept: '精神科/心理科', price: 150, note: '90分钟/次/人' },
+  { id: 'surg_psy_042', name: '正念团体治疗', dept: '精神科/心理科', price: 120, note: '90分钟/次/人' },
+  { id: 'surg_psy_043', name: '表达性艺术团体治疗', dept: '精神科/心理科', price: 150, note: '90分钟/次/人' },
+  // —— 创伤治疗系列 ——
+  { id: 'surg_psy_044', name: '眼动脱敏再加工（EMDR）', dept: '精神科/心理科', price: 600, note: '90分钟/次' },
+  { id: 'surg_psy_045', name: '创伤聚焦CBT（TF-CBT）', dept: '精神科/心理科', price: 500, note: '60分钟/次' },
+  { id: 'surg_psy_046', name: '躯体体验疗法（SET）', dept: '精神科/心理科', price: 500, note: '60分钟/次' },
+  { id: 'surg_psy_047', name: '感觉运动心理治疗', dept: '精神科/心理科', price: 450, note: '60分钟/次' },
+  { id: 'surg_psy_048', name: '暴露疗法', dept: '精神科/心理科', price: 400, note: '60分钟/次' },
+  // —— 行为治疗系列（扩充） ——
+  { id: 'surg_psy_049', name: '行为矫正治疗', dept: '精神科/心理科', price: 300, note: '50分钟/次' },
+  { id: 'surg_psy_050', name: '系统脱敏治疗', dept: '精神科/心理科', price: 300, note: '50分钟/次' },
+  { id: 'surg_psy_051', name: '生物反馈治疗', dept: '精神科/神经调控', price: 150, note: '单次' },
+  { id: 'surg_psy_052', name: '肌电生物反馈治疗', dept: '精神科/神经调控', price: 180, note: '单次' },
+  { id: 'surg_psy_053', name: '心率变异性生物反馈', dept: '精神科/神经调控', price: 200, note: '单次' },
+  // —— 物理/神经调控治疗系列（扩充） ——
+  { id: 'surg_psy_054', name: '光照治疗', dept: '精神科/神经调控', price: 100, note: '单次 30分钟' },
+  // —— 森田/内观/东方疗法系列 ——
+  { id: 'surg_psy_055', name: '森田治疗（住院式）', dept: '精神科/心理科', price: 3000, note: '含住院观察' },
+  { id: 'surg_psy_056', name: '森田治疗（门诊式）', dept: '精神科/心理科', price: 350, note: '60分钟/次' },
+  { id: 'surg_psy_057', name: '内观治疗', dept: '精神科/心理科', price: 400, note: '60分钟/次' },
+  { id: 'surg_psy_058', name: '正念减压（MBSR）', dept: '精神科/心理科', price: 300, note: '60分钟/次' },
+  { id: 'surg_psy_059', name: '气功治疗', dept: '精神科/心理科', price: 150, note: '60分钟/次' },
+  // —— 危机干预与自杀干预 ——
+  { id: 'surg_psy_060', name: '自杀风险评估与干预', dept: '精神科/心理科', price: 800, note: '60-90分钟' },
+  { id: 'surg_psy_061', name: '心理急救（PFA）', dept: '精神科/心理科', price: 500, note: '危机现场干预' },
+  { id: 'surg_psy_062', name: '哀伤辅导', dept: '精神科/心理科', price: 400, note: '50分钟/次' },
+  // —— 其他治疗 ——
+  { id: 'surg_psy_063', name: '支持性心理治疗', dept: '精神科/心理科', price: 300, note: '50分钟/次' },
+  { id: 'surg_psy_064', name: '暗示治疗', dept: '精神科/心理科', price: 250, note: '30分钟/次' },
+  { id: 'surg_psy_065', name: '沙盘游戏治疗', dept: '精神科/心理科', price: 350, note: '50分钟/次' },
+  { id: 'surg_psy_066', name: '舞动治疗', dept: '精神科/心理科', price: 300, note: '60分钟/次' },
+  { id: 'surg_psy_067', name: '戏剧治疗', dept: '精神科/心理科', price: 300, note: '60分钟/次' },
+  { id: 'surg_psy_068', name: '工娱治疗', dept: '精神科/心理科', price: 80, note: '单次团体' },
+  { id: 'surg_psy_069', name: '职业治疗', dept: '精神科/心理科', price: 200, note: '60分钟/次' },
+  { id: 'surg_psy_070', name: '社交技能训练', dept: '精神科/心理科', price: 150, note: '团体 90分钟' },
+  { id: 'surg_psy_071', name: '生活技能训练', dept: '精神科/心理科', price: 120, note: '团体 90分钟' },
+  { id: 'surg_psy_072', name: '精神康复治疗', dept: '精神科/心理科', price: 200, note: '60分钟/次' },
+  { id: 'surg_psy_073', name: '社会功能康复', dept: '精神科/心理科', price: 250, note: '60分钟/次' },
+  { id: 'surg_psy_074', name: '认知矫正治疗', dept: '精神科/心理科', price: 300, note: '精神分裂症认知康复' },
+  { id: 'surg_psy_075', name: '动机访谈（MI）', dept: '精神科/心理科', price: 400, note: '物质依赖/行为改变' },
+  { id: 'surg_psy_076', name: '人际治疗（IPT）', dept: '精神科/心理科', price: 450, note: '50分钟/次' },
+  { id: 'surg_psy_077', name: '儿童游戏治疗', dept: '精神科/心理科', price: 350, note: '45分钟/次' },
 
   // ===== 中医科 治疗项目 (surg_tcm_001 - surg_tcm_025) =====
   { id: 'surg_tcm_001', name: '普通针刺', dept: '中医科', price: 60, note: '体针 20分钟' },

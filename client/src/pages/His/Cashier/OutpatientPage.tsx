@@ -43,7 +43,12 @@ import {
   Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { FEE_ITEMS, FEE_CATEGORIES, type FeeItem } from '@client/src/data/fee-items';
+import {
+  CHARGE_ITEMS,
+  CHARGE_CATEGORIES,
+  CATEGORY_CODE_TO_LABEL,
+  type ChargeItem,
+} from '@client/src/data/charge-items';
 import {
   DRUG_SPEC_LIST,
   searchDrugSpecs,
@@ -91,8 +96,10 @@ function formatTime(iso?: string): string {
 }
 
 function getCategoryLabel(category: string): string {
-  const found = FEE_CATEGORIES.find((c) => c.value === category);
-  return found ? found.label : category;
+  // 先查 code→label 映射（兼容历史记录），再查中文分类名
+  if (CATEGORY_CODE_TO_LABEL[category]) return CATEGORY_CODE_TO_LABEL[category];
+  if (CHARGE_CATEGORIES.includes(category)) return category;
+  return category;
 }
 
 const DETAIL_STORAGE_KEY = 'his_outpatient_fee_detail';
@@ -181,7 +188,7 @@ export default function OutpatientPage() {
   }, [inpatients]);
 
   const filteredFeeItems = useMemo(() => {
-    let list = FEE_ITEMS;
+    let list: ChargeItem[] = CHARGE_ITEMS;
     if (itemTab !== 'all' && itemTab !== 'drug') {
       list = list.filter((i) => i.category === itemTab);
     }
@@ -189,18 +196,19 @@ export default function OutpatientPage() {
       const kw = itemSearch.toLowerCase().trim();
       list = list.filter((i) =>
         i.name.toLowerCase().includes(kw) ||
-        i.pinyin.toLowerCase().includes(kw) ||
-        i.categoryLabel.toLowerCase().includes(kw)
+        i.code.toLowerCase().includes(kw) ||
+        i.category.toLowerCase().includes(kw) ||
+        (i.subCategory && i.subCategory.toLowerCase().includes(kw))
       );
     }
-    return list.slice(0, 50);
+    return list.slice(0, 100);
   }, [itemTab, itemSearch]);
 
   // 药品费搜索结果
   const filteredDrugItems = useMemo(() => {
-    if (itemTab !== 'drug' && itemTab !== 'all') return [];
+    if (itemTab !== '药品费' && itemTab !== 'all') return [];
     if (!itemSearch.trim()) {
-      return itemTab === 'drug' ? DRUG_SPEC_LIST.slice(0, 50) : [];
+      return itemTab === '药品费' ? DRUG_SPEC_LIST.slice(0, 50) : [];
     }
     return searchDrugSpecs(itemSearch);
   }, [itemTab, itemSearch]);
@@ -260,13 +268,13 @@ export default function OutpatientPage() {
     setDoctorId(doctor.id);
   };
 
-  const addFeeItem = (item: FeeItem) => {
+  const addFeeItem = (item: ChargeItem) => {
     const newItem: FeeLineItem = {
       id: `item_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      itemKey: item.key,
+      itemKey: item.id,
       itemName: item.name,
       category: item.category,
-      categoryLabel: item.categoryLabel,
+      categoryLabel: item.category,
       price: item.price,
       unit: item.unit,
       quantity: 1,
@@ -274,7 +282,7 @@ export default function OutpatientPage() {
     };
     setFeeItems((prev) => [...prev, newItem]);
     // 弹窗保持打开，允许继续添加
-    setItemSearch('');
+    toast(`已添加：${item.name}`);
   };
 
   // 从药品库添加药品费项目
@@ -759,26 +767,25 @@ export default function OutpatientPage() {
           </DialogHeader>
           <div className="relative mb-3">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <Input
-              className="pl-9"
-              placeholder={itemTab === 'drug' ? '搜索药品（通用名/商品名/规格/厂家）...' : '搜索项目名称/拼音/分类...'}
-              value={itemSearch}
-              onChange={(e) => setItemSearch(e.target.value)}
-              autoFocus
-            />
+             <Input
+               className="pl-9"
+               placeholder={itemTab === '药品费' ? '搜索药品（通用名/商品名/规格/厂家）...' : '搜索项目名称/编码/分类...'}
+               value={itemSearch}
+               onChange={(e) => setItemSearch(e.target.value)}
+               autoFocus
+             />
           </div>
           <Tabs value={itemTab} onValueChange={setItemTab}>
-            <TabsList className="flex-wrap h-auto">
-              <TabsTrigger value="all">全部</TabsTrigger>
-              <TabsTrigger value="drug">药品费</TabsTrigger>
-              {FEE_CATEGORIES.map((c) => (
-                <TabsTrigger key={c.value} value={c.value}>{c.label}</TabsTrigger>
-              ))}
-            </TabsList>
+             <TabsList className="flex-wrap h-auto">
+               <TabsTrigger value="all">全部</TabsTrigger>
+               {CHARGE_CATEGORIES.map((cat) => (
+                 <TabsTrigger key={cat} value={cat}>{cat}</TabsTrigger>
+               ))}
+             </TabsList>
           </Tabs>
           <div className="flex-1 overflow-y-auto -mx-6 px-6 mt-3">
             {/* 药品费列表 */}
-            {itemTab === 'drug' && filteredDrugItems.length > 0 && (
+             {itemTab === '药品费' && filteredDrugItems.length > 0 && (
               <div className="space-y-1">
                 {filteredDrugItems.map((drug) => (
                   <div
@@ -815,8 +822,8 @@ export default function OutpatientPage() {
               </div>
             )}
 
-            {/* 全部 tab 时同时显示药品和非药品结果 */}
-            {itemTab === 'all' && itemSearch.trim() && filteredDrugItems.length > 0 && (
+             {/* 全部 tab 时同时显示药品和非药品结果 */}
+             {itemTab === 'all' && itemSearch.trim() && filteredDrugItems.length > 0 && (
               <div className="mb-3">
                 <div className="text-xs font-medium text-slate-500 mb-1.5 px-1">药品</div>
                 <div className="space-y-1">
@@ -841,8 +848,8 @@ export default function OutpatientPage() {
               </div>
             )}
 
-            {/* 非药品收费项目列表 */}
-            {(itemTab !== 'drug') && filteredFeeItems.length === 0 && (!itemSearch.trim() || itemTab !== 'all' || filteredDrugItems.length === 0) ? (
+             {/* 非药品收费项目列表 */}
+             {(itemTab !== '药品费') && filteredFeeItems.length === 0 && (!itemSearch.trim() || itemTab !== 'all' || filteredDrugItems.length === 0) ? (
               <div className="space-y-4 py-4">
                 <div className="text-center py-4 text-slate-400 text-sm">无匹配项目</div>
                 <Button variant="outline" className="w-full" onClick={openCustomItem}>
@@ -850,34 +857,39 @@ export default function OutpatientPage() {
                   自定义添加项目
                 </Button>
               </div>
-            ) : itemTab !== 'drug' && filteredFeeItems.length > 0 ? (
-              <div className="space-y-1">
-                {itemTab === 'all' && itemSearch.trim() && filteredDrugItems.length > 0 && (
-                  <div className="text-xs font-medium text-slate-500 mb-1.5 mt-3 px-1">其他收费项目</div>
-                )}
-                {filteredFeeItems.map((item) => (
-                  <div
-                    key={item.key}
-                    className="flex items-center justify-between p-2 hover:bg-blue-50 rounded-md cursor-pointer transition-colors group"
-                    onClick={() => addFeeItem(item)}
-                  >
-                    <div className="flex items-center gap-2">
-                      <Badge variant="secondary" className="text-xs">{item.categoryLabel}</Badge>
-                      <span className="text-sm font-medium text-slate-800">{item.name}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="text-right">
-                        <span className="text-sm text-blue-600 font-semibold">¥{item.price.toFixed(2)}</span>
-                        <span className="text-xs text-slate-400 ml-1">/{item.unit}</span>
-                      </div>
-                      <Button size="sm" variant="default" className="h-7 text-xs opacity-0 group-hover:opacity-100 transition-opacity bg-blue-600 hover:bg-blue-700">
-                        <Plus className="w-3.5 h-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : null}
+             ) : itemTab !== '药品费' && filteredFeeItems.length > 0 ? (
+               <div className="space-y-1">
+                 {itemTab === 'all' && itemSearch.trim() && filteredDrugItems.length > 0 && (
+                   <div className="text-xs font-medium text-slate-500 mb-1.5 mt-3 px-1">其他收费项目</div>
+                 )}
+                 {filteredFeeItems.map((item) => (
+                   <div
+                     key={item.id}
+                     className="flex items-center justify-between p-2 hover:bg-blue-50 rounded-md cursor-pointer transition-colors group"
+                     onClick={() => addFeeItem(item)}
+                   >
+                     <div className="flex items-center gap-2 min-w-0">
+                       <Badge variant="secondary" className="text-xs flex-shrink-0">{item.category}</Badge>
+                       <div className="min-w-0">
+                         <div className="text-sm font-medium text-slate-800 truncate">{item.name}</div>
+                         {item.subCategory && (
+                           <div className="text-xs text-slate-400 truncate">{item.subCategory} · {item.code}</div>
+                         )}
+                       </div>
+                     </div>
+                     <div className="flex items-center gap-2 flex-shrink-0">
+                       <div className="text-right">
+                         <span className="text-sm text-blue-600 font-semibold">¥{item.price.toFixed(2)}</span>
+                         <span className="text-xs text-slate-400 ml-1">/{item.unit}</span>
+                       </div>
+                       <Button size="sm" variant="default" className="h-7 text-xs opacity-0 group-hover:opacity-100 transition-opacity bg-blue-600 hover:bg-blue-700">
+                         <Plus className="w-3.5 h-3.5" />
+                       </Button>
+                     </div>
+                   </div>
+                 ))}
+               </div>
+             ) : null}
           </div>
 
           {/* 底部操作区 */}
