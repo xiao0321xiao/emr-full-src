@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import {
   FileCheck,
@@ -38,6 +38,8 @@ import {
   getSurgeriesByGrade,
   SURGERY_CATALOG,
 } from '@client/src/data/surgery-catalog';
+import SearchableSelect from '@client/src/components/SearchableSelect';
+import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 
 const SURGERY_RISKS = [
   { id: 'r1', name: '麻醉意外（药物过敏、呼吸心跳骤停等）' },
@@ -71,6 +73,30 @@ function getGradeBadgeClass(grade: string): string {
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
+interface DiagnosisOption {
+  key: string;
+  name: string;
+  code: string;
+}
+
+function parseDiagnosisString(str: string): DiagnosisOption[] {
+  if (!str || !str.trim()) return [];
+  const lines = str.split('\n').filter((line: string) => line.trim());
+  return lines.map((line: string, i: number) => {
+    const name = line.replace(/^\d+\.\s*/, '').trim();
+    return {
+      key: `init-custom-${i}-${name}`,
+      name,
+      code: '',
+    };
+  });
+}
+
+function formatDiagnosisString(items: DiagnosisOption[]): string {
+  if (!items || items.length === 0) return '';
+  return items.map((item: DiagnosisOption, i: number) => `${i + 1}. ${item.name}`).join('\n');
+}
+
 export default function ConsentSurgeryPage() {
   const firstPatient = PATIENT_LIST[0];
   const [selectedPatientId, setSelectedPatientId] = useState<string>(firstPatient?.id ?? '');
@@ -81,7 +107,27 @@ export default function ConsentSurgeryPage() {
   const [bedNo, setBedNo] = useState(firstPatient?.bedNo ?? '');
   const [hospitalNo, setHospitalNo] = useState(firstPatient?.hospitalNo ?? '');
 
-  const [preDiagnosis, setPreDiagnosis] = useState(firstPatient?.diagnosis ?? '');
+  const [preDiagnosisItems, setPreDiagnosisItems] = useState<DiagnosisOption[]>(
+    () => parseDiagnosisString(firstPatient?.diagnosis ?? '')
+  );
+  const [customDiagnoses, setCustomDiagnoses] = useState<DiagnosisOption[]>(
+    () => parseDiagnosisString(firstPatient?.diagnosis ?? '')
+  );
+
+  const allDiagnosisOptions = useMemo(() => {
+    const icdItems: DiagnosisOption[] = getIcd10Entries().map((entry: IcdEntry) => ({
+      key: entry.key,
+      name: entry.name,
+      code: entry.code,
+    }));
+    // 自定义诊断放在前面，确保选中时能从 items 中找到
+    const customMap = new Map<string, DiagnosisOption>();
+    for (const c of customDiagnoses) customMap.set(c.key, c);
+    for (const it of icdItems) {
+      if (!customMap.has(it.key)) customMap.set(it.key, it);
+    }
+    return Array.from(customMap.values());
+  }, [customDiagnoses]);
   const [surgeryName, setSurgeryName] = useState('');
   const [surgerySearch, setSurgerySearch] = useState('');
   const [surgeryGrade, setSurgeryGrade] = useState('');
@@ -112,7 +158,9 @@ export default function ConsentSurgeryPage() {
     setDepartment(patient.department);
     setBedNo(patient.bedNo);
     setHospitalNo(patient.hospitalNo);
-    setPreDiagnosis(patient.diagnosis);
+    const parsed = parseDiagnosisString(patient.diagnosis);
+    setPreDiagnosisItems(parsed);
+    setCustomDiagnoses(parsed);
     setSurgeryName('');
     setSurgerySearch('');
     setSurgeryGrade('');
@@ -408,11 +456,46 @@ export default function ConsentSurgeryPage() {
                 <label className="text-sm font-bold text-slate-700 mb-2 block">
                   术前诊断
                 </label>
-                <Textarea
-                  value={preDiagnosis}
-                  onChange={(e) => setPreDiagnosis(e.target.value)}
-                  className="min-h-[60px] text-sm"
-                />
+                <div className="print:hidden">
+                  <SearchableSelect<DiagnosisOption>
+                    items={allDiagnosisOptions}
+                    value={preDiagnosisItems.map((it: DiagnosisOption) => it.key)}
+                    onChange={(items: DiagnosisOption | DiagnosisOption[]) => {
+                      setPreDiagnosisItems(Array.isArray(items) ? items : [items]);
+                    }}
+                    searchKeys={['name', 'code']}
+                    labelKey="name"
+                    valueKey="key"
+                    subLabelKey="code"
+                    placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、I10、E11"
+                    multiple
+                    allowCreate
+                    onCreate={(keyword: string) => {
+                      const newItem: DiagnosisOption = {
+                        key: `custom-${Date.now()}-${keyword}`,
+                        name: keyword,
+                        code: '',
+                      };
+                      setCustomDiagnoses((prev: DiagnosisOption[]) => [...prev, newItem]);
+                      setPreDiagnosisItems((prev: DiagnosisOption[]) => [...prev, newItem]);
+                    }}
+                    renderItem={(item: DiagnosisOption, selected: boolean) => (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-medium text-slate-800 truncate">
+                          {item.name}
+                        </span>
+                        {item.code && (
+                          <span className="text-xs text-slate-500 flex-shrink-0 font-mono">
+                            {item.code}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  />
+                </div>
+                <div className="hidden print:block text-sm text-slate-800 min-h-[24px] whitespace-pre-wrap leading-relaxed">
+                  {formatDiagnosisString(preDiagnosisItems) || FULL_WIDTH_SPACES}
+                </div>
               </div>
 
               {/* 拟施手术 */}

@@ -18,6 +18,7 @@ export interface DrugSpecItem {
   defaultDosage: string;    // 默认用量
   category: string;         // 药品分类（精神科/抗生素/消化系统等）
   controlledSubstance?: '第一类' | '第二类'; // 精神药品类别
+  needSkinTest?: boolean;   // 是否需要皮试
 }
 
 // 辅助函数：生成药品ID
@@ -330,20 +331,20 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
   { id: did('other', 25), genericName: '双氯芬酸钠缓释片', brandName: '扶他林', dosageForm: '缓释片', spec: '75mg', packageSpec: '10片/盒', manufacturer: '北京诺华', unit: '盒', price: 28.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '75mg', category: '解热镇痛' },
 
   // ========== 抗生素 - 青霉素类 ==========
-  { id: did('amoxicillin', 1), genericName: '阿莫西林胶囊', brandName: '阿莫仙', dosageForm: '胶囊', spec: '0.25g', packageSpec: '24粒/盒', manufacturer: '珠海联邦', unit: '盒', price: 25.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.5g', category: '抗生素' },
-  { id: did('amoxicillin', 2), genericName: '阿莫西林胶囊', brandName: '再林', dosageForm: '胶囊', spec: '0.25g', packageSpec: '24粒/盒', manufacturer: '华北制药', unit: '盒', price: 15.8, stock: 300, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.5g', category: '抗生素' },
-  { id: did('amoxicillin', 3), genericName: '阿莫西林胶囊', brandName: '阿莫灵', dosageForm: '胶囊', spec: '0.5g', packageSpec: '24粒/盒', manufacturer: '香港澳美', unit: '盒', price: 45.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.5g', category: '抗生素' },
-  { id: did('amoxicillin', 4), genericName: '阿莫西林颗粒', brandName: '再林', dosageForm: '颗粒剂', spec: '0.125g', packageSpec: '12袋/盒', manufacturer: '华北制药', unit: '盒', price: 18.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.25g', category: '抗生素' },
-  { id: did('amoxicillin', 5), genericName: '阿莫西林分散片', brandName: '阿林新', dosageForm: '分散片', spec: '0.25g', packageSpec: '12片/盒', manufacturer: '石药集团', unit: '盒', price: 28.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.5g', category: '抗生素' },
-  { id: did('amoxicillin', 6), genericName: '阿莫西林克拉维酸钾片', brandName: '安奇', dosageForm: '片剂', spec: '0.375g', packageSpec: '12片/盒', manufacturer: '南京先声', unit: '盒', price: 48.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.375g', category: '抗生素' },
-  { id: did('amoxicillin', 7), genericName: '阿莫西林克拉维酸钾分散片', brandName: '奥格门汀', dosageForm: '分散片', spec: '0.2285g', packageSpec: '12片/盒', manufacturer: '葛兰素史克', unit: '盒', price: 68.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.457g', category: '抗生素' },
-  { id: did('amoxicillin', 8), genericName: '注射用阿莫西林钠', brandName: '阿莫仙', dosageForm: '注射用粉针', spec: '0.5g', packageSpec: '10支/盒', manufacturer: '珠海联邦', unit: '盒', price: 58.0, stock: 80, defaultUsage: '静脉滴注', defaultFrequency: '每日2次(BID)', defaultDosage: '1g', category: '抗生素' },
+  { id: did('amoxicillin', 1), genericName: '阿莫西林胶囊', brandName: '阿莫仙', dosageForm: '胶囊', spec: '0.25g', packageSpec: '24粒/盒', manufacturer: '珠海联邦', unit: '盒', price: 25.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.5g', category: '抗生素', needSkinTest: true },
+  { id: did('amoxicillin', 2), genericName: '阿莫西林胶囊', brandName: '再林', dosageForm: '胶囊', spec: '0.25g', packageSpec: '24粒/盒', manufacturer: '华北制药', unit: '盒', price: 15.8, stock: 300, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.5g', category: '抗生素', needSkinTest: true },
+  { id: did('amoxicillin', 3), genericName: '阿莫西林胶囊', brandName: '阿莫灵', dosageForm: '胶囊', spec: '0.5g', packageSpec: '24粒/盒', manufacturer: '香港澳美', unit: '盒', price: 45.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.5g', category: '抗生素', needSkinTest: true },
+  { id: did('amoxicillin', 4), genericName: '阿莫西林颗粒', brandName: '再林', dosageForm: '颗粒剂', spec: '0.125g', packageSpec: '12袋/盒', manufacturer: '华北制药', unit: '盒', price: 18.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.25g', category: '抗生素', needSkinTest: true },
+  { id: did('amoxicillin', 5), genericName: '阿莫西林分散片', brandName: '阿林新', dosageForm: '分散片', spec: '0.25g', packageSpec: '12片/盒', manufacturer: '石药集团', unit: '盒', price: 28.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.5g', category: '抗生素', needSkinTest: true },
+  { id: did('amoxicillin', 6), genericName: '阿莫西林克拉维酸钾片', brandName: '安奇', dosageForm: '片剂', spec: '0.375g', packageSpec: '12片/盒', manufacturer: '南京先声', unit: '盒', price: 48.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.375g', category: '抗生素', needSkinTest: true },
+  { id: did('amoxicillin', 7), genericName: '阿莫西林克拉维酸钾分散片', brandName: '奥格门汀', dosageForm: '分散片', spec: '0.2285g', packageSpec: '12片/盒', manufacturer: '葛兰素史克', unit: '盒', price: 68.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.457g', category: '抗生素', needSkinTest: true },
+  { id: did('amoxicillin', 8), genericName: '注射用阿莫西林钠', brandName: '阿莫仙', dosageForm: '注射用粉针', spec: '0.5g', packageSpec: '10支/盒', manufacturer: '珠海联邦', unit: '盒', price: 58.0, stock: 80, defaultUsage: '静脉滴注', defaultFrequency: '每日2次(BID)', defaultDosage: '1g', category: '抗生素', needSkinTest: true },
 
   // 青霉素钠 / 氨苄西林
-  { id: did('penicillin', 1), genericName: '注射用青霉素钠', brandName: '青霉素', dosageForm: '注射用粉针', spec: '80万单位', packageSpec: '50支/盒', manufacturer: '华北制药', unit: '盒', price: 25.0, stock: 200, defaultUsage: '肌内注射', defaultFrequency: '每日2次(BID)', defaultDosage: '80万单位', category: '抗生素' },
-  { id: did('penicillin', 2), genericName: '注射用青霉素钠', brandName: '青霉素', dosageForm: '注射用粉针', spec: '160万单位', packageSpec: '50支/盒', manufacturer: '华北制药', unit: '盒', price: 45.0, stock: 150, defaultUsage: '静脉滴注', defaultFrequency: '每日2次(BID)', defaultDosage: '320万单位', category: '抗生素' },
-  { id: did('ampicillin', 1), genericName: '氨苄西林胶囊', brandName: '氨苄青霉素', dosageForm: '胶囊', spec: '0.25g', packageSpec: '24粒/盒', manufacturer: '华北制药', unit: '盒', price: 18.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日4次(QID)', defaultDosage: '0.5g', category: '抗生素' },
-  { id: did('ampicillin', 2), genericName: '注射用氨苄西林钠', brandName: '氨苄西林', dosageForm: '注射用粉针', spec: '1g', packageSpec: '10支/盒', manufacturer: '华北制药', unit: '盒', price: 38.0, stock: 100, defaultUsage: '静脉滴注', defaultFrequency: '每日2次(BID)', defaultDosage: '2g', category: '抗生素' },
+  { id: did('penicillin', 1), genericName: '注射用青霉素钠', brandName: '青霉素', dosageForm: '注射用粉针', spec: '80万单位', packageSpec: '50支/盒', manufacturer: '华北制药', unit: '盒', price: 25.0, stock: 200, defaultUsage: '肌内注射', defaultFrequency: '每日2次(BID)', defaultDosage: '80万单位', category: '抗生素', needSkinTest: true },
+  { id: did('penicillin', 2), genericName: '注射用青霉素钠', brandName: '青霉素', dosageForm: '注射用粉针', spec: '160万单位', packageSpec: '50支/盒', manufacturer: '华北制药', unit: '盒', price: 45.0, stock: 150, defaultUsage: '静脉滴注', defaultFrequency: '每日2次(BID)', defaultDosage: '320万单位', category: '抗生素', needSkinTest: true },
+  { id: did('ampicillin', 1), genericName: '氨苄西林胶囊', brandName: '氨苄青霉素', dosageForm: '胶囊', spec: '0.25g', packageSpec: '24粒/盒', manufacturer: '华北制药', unit: '盒', price: 18.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日4次(QID)', defaultDosage: '0.5g', category: '抗生素', needSkinTest: true },
+  { id: did('ampicillin', 2), genericName: '注射用氨苄西林钠', brandName: '氨苄西林', dosageForm: '注射用粉针', spec: '1g', packageSpec: '10支/盒', manufacturer: '华北制药', unit: '盒', price: 38.0, stock: 100, defaultUsage: '静脉滴注', defaultFrequency: '每日2次(BID)', defaultDosage: '2g', category: '抗生素', needSkinTest: true },
 
   // ========== 抗生素 - 头孢类 ==========
 
@@ -2073,6 +2074,38 @@ export function extractDoseUnitFromSpec(spec: string): string {
   const unit = match[1];
   if (/^(mg|g|ml)$/i.test(unit)) return unit.toLowerCase();
   return unit;
+}
+
+// 皮试药品关键词（用于needSkinTest字段缺失时的兜底判断）
+const SKIN_TEST_KEYWORDS = [
+  '青霉素', '阿莫西林', '氨苄西林', '哌拉西林', '苄星青霉素', '普鲁卡因青霉素',
+  '头孢', '头孢氨苄', '头孢拉定', '头孢呋辛', '头孢克洛', '头孢克肟', '头孢曲松',
+  '头孢哌酮', '头孢他啶', '头孢吡肟', '头孢噻肟', '头孢唑林', '头孢替安',
+  '破伤风抗毒素', '破伤风', 'TAT',
+];
+
+// 判断药品是否需要皮试
+export function isSkinTestRequired(drug: DrugSpecItem): boolean {
+  if (drug.needSkinTest !== undefined) return drug.needSkinTest;
+  const name = drug.genericName.toLowerCase();
+  return SKIN_TEST_KEYWORDS.some((kw) => name.includes(kw.toLowerCase()));
+}
+
+// 获取皮试药品对应的皮试医嘱内容
+export function getSkinTestOrderContent(drug: DrugSpecItem): string {
+  return `${drug.genericName}皮试`;
+}
+
+// 检查药品是否与过敏史匹配（简化：关键词匹配）
+export function checkDrugAllergy(drug: DrugSpecItem, allergyHistory: string): boolean {
+  if (!allergyHistory || allergyHistory.trim() === '') return false;
+  const allergyLower = allergyHistory.toLowerCase();
+  const drugName = drug.genericName.toLowerCase();
+  const keywords = allergyLower.split(/[、,，;；/\s]+/).filter(Boolean);
+  return keywords.some((kw) => {
+    if (!kw || kw.length < 2) return false;
+    return drugName.includes(kw) || kw.includes(drugName.slice(0, 2));
+  });
 }
 
 // 格式化药品显示名：通用名（商品名）剂型 规格 厂家

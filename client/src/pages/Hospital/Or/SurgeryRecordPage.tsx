@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
-import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer } from 'lucide-react';
+import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -35,6 +35,7 @@ import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 import { User } from 'lucide-react';
 
 interface DiagnosisItem {
@@ -72,7 +73,8 @@ interface SurgeryRecord {
   status: string;
   anesthesiaType: string;
   process: string;
-  diagnosis: string;
+  preDiagnosis: DiagnosisItem[];
+  postDiagnosis: DiagnosisItem[];
 }
 
 const MOCK_RECORDS: SurgeryRecord[] = [];
@@ -89,7 +91,8 @@ interface FormData {
   status: string;
   anesthesiaType: string;
   process: string;
-  diagnosis: string;
+  preDiagnosis: DiagnosisItem[];
+  postDiagnosis: DiagnosisItem[];
 }
 
 const emptyForm: FormData = {
@@ -104,7 +107,8 @@ const emptyForm: FormData = {
   status: 'draft',
   anesthesiaType: '全身麻醉（气管插管全麻）',
   process: '',
-  diagnosis: '',
+  preDiagnosis: [],
+  postDiagnosis: [],
 };
 
 const ROOMS = ['OR-01', 'OR-02', 'OR-03', 'OR-04', 'OR-05', 'OR-06', 'OR-07', 'OR-08'];
@@ -121,6 +125,10 @@ export default function SurgeryRecordPage() {
   const [formData, setFormData] = useState<FormData>(emptyForm);
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
   const [patientSearch, setPatientSearch] = useState('');
+  const [preDiagnosisSearch, setPreDiagnosisSearch] = useState('');
+  const [preDiagnosisCandidates, setPreDiagnosisCandidates] = useState<IcdEntry[]>([]);
+  const [postDiagnosisSearch, setPostDiagnosisSearch] = useState('');
+  const [postDiagnosisCandidates, setPostDiagnosisCandidates] = useState<IcdEntry[]>([]);
 
   // 读取已批准手术申请
   useEffect(() => {
@@ -146,13 +154,89 @@ export default function SurgeryRecordPage() {
       surgery: item.surgery || formData.surgery,
       surgeon: item.doctor || formData.surgeon,
       anesthesiaType: item.anesthesiaType || formData.anesthesiaType,
-      diagnosis: Array.isArray(item.diagnosis) ? item.diagnosis.map((d) => d.name).join('、') : item.diagnosis || formData.diagnosis,
+      preDiagnosis: Array.isArray(item.diagnosis) ? [...item.diagnosis] : formData.preDiagnosis,
     });
   };
 
   const handleCreateCustomPatient = (keyword: string) => {
     setFormData({ ...formData, patient: keyword });
     setPatientSearch('');
+  };
+
+  // ===== 术前诊断 =====
+  const handlePreDiagnosisSearch = (kw: string) => {
+    setPreDiagnosisSearch(kw);
+    if (!kw.trim()) {
+      setPreDiagnosisCandidates([]);
+      return;
+    }
+    const results = searchIcd(kw, { limit: 20, version: 'ICD-10' });
+    setPreDiagnosisCandidates(results);
+  };
+
+  const handleAddCustomPreDiagnosis = (kw: string) => {
+    const custom: DiagnosisItem = {
+      key: `custom_${Date.now()}`,
+      name: kw,
+      code: '',
+    };
+    setFormData((prev) => ({ ...prev, preDiagnosis: [...prev.preDiagnosis, custom] }));
+    setPreDiagnosisSearch('');
+  };
+
+  const handleTogglePreDiagnosis = (entry: IcdEntry) => {
+    setFormData((prev) => {
+      const exists = prev.preDiagnosis.some((d) => d.key === entry.key);
+      if (exists) {
+        return { ...prev, preDiagnosis: prev.preDiagnosis.filter((d) => d.key !== entry.key) };
+      }
+      return {
+        ...prev,
+        preDiagnosis: [...prev.preDiagnosis, { key: entry.key, name: entry.name, code: entry.code }],
+      };
+    });
+  };
+
+  const handleRemovePreDiagnosis = (key: string) => {
+    setFormData((prev) => ({ ...prev, preDiagnosis: prev.preDiagnosis.filter((d) => d.key !== key) }));
+  };
+
+  // ===== 术后诊断 =====
+  const handlePostDiagnosisSearch = (kw: string) => {
+    setPostDiagnosisSearch(kw);
+    if (!kw.trim()) {
+      setPostDiagnosisCandidates([]);
+      return;
+    }
+    const results = searchIcd(kw, { limit: 20, version: 'ICD-10' });
+    setPostDiagnosisCandidates(results);
+  };
+
+  const handleAddCustomPostDiagnosis = (kw: string) => {
+    const custom: DiagnosisItem = {
+      key: `custom_${Date.now()}`,
+      name: kw,
+      code: '',
+    };
+    setFormData((prev) => ({ ...prev, postDiagnosis: [...prev.postDiagnosis, custom] }));
+    setPostDiagnosisSearch('');
+  };
+
+  const handleTogglePostDiagnosis = (entry: IcdEntry) => {
+    setFormData((prev) => {
+      const exists = prev.postDiagnosis.some((d) => d.key === entry.key);
+      if (exists) {
+        return { ...prev, postDiagnosis: prev.postDiagnosis.filter((d) => d.key !== entry.key) };
+      }
+      return {
+        ...prev,
+        postDiagnosis: [...prev.postDiagnosis, { key: entry.key, name: entry.name, code: entry.code }],
+      };
+    });
+  };
+
+  const handleRemovePostDiagnosis = (key: string) => {
+    setFormData((prev) => ({ ...prev, postDiagnosis: prev.postDiagnosis.filter((d) => d.key !== key) }));
   };
 
   const filtered = records.filter((r: SurgeryRecord) => {
@@ -190,7 +274,8 @@ export default function SurgeryRecordPage() {
       status: r.status,
       anesthesiaType: r.anesthesiaType,
       process: r.process,
-      diagnosis: r.diagnosis,
+      preDiagnosis: r.preDiagnosis ? [...r.preDiagnosis] : [],
+      postDiagnosis: r.postDiagnosis ? [...r.postDiagnosis] : [],
     });
     setShowEditDialog(true);
   };
@@ -402,12 +487,99 @@ export default function SurgeryRecordPage() {
       </div>
 
       <div className="space-y-1">
-        <Label className="text-xs">术前诊断</Label>
-        <Textarea
-          className="min-h-[60px] text-sm"
-          value={formData.diagnosis}
-          onChange={(e) => setFormData({ ...formData, diagnosis: e.target.value })}
-          placeholder="请输入术前诊断..."
+        <Label className="text-xs">术前诊断（ICD-10，支持多选、搜索、自定义）</Label>
+        <div className="flex flex-wrap gap-1.5 min-h-[36px] p-2 border border-slate-200 rounded-md bg-slate-50/50 mb-2">
+          {formData.preDiagnosis.map((d: DiagnosisItem) => (
+            <Badge key={d.key} variant="secondary" className="text-xs font-normal gap-1">
+              {d.name}
+              {d.code && <span className="text-slate-400 font-mono">[{d.code}]</span>}
+              <button
+                className="ml-0.5 hover:text-red-500"
+                onClick={() => handleRemovePreDiagnosis(d.key)}
+                aria-label={`移除${d.name}`}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </Badge>
+          ))}
+          {formData.preDiagnosis.length === 0 && (
+            <span className="text-xs text-slate-400 px-1">未选择诊断</span>
+          )}
+        </div>
+        <SearchableSelect<IcdEntry>
+          items={preDiagnosisCandidates}
+          value=""
+          onChange={(v) => {
+            const item = v as IcdEntry;
+            if (item) handleTogglePreDiagnosis(item);
+          }}
+          searchKeys={['name', 'code']}
+          labelKey="name"
+          valueKey="key"
+          subLabelKey="code"
+          placeholder="搜索诊断名称或ICD编码，如：阑尾炎、K35"
+          emptyText="输入关键词搜索诊断"
+          allowCreate
+          onCreate={handleAddCustomPreDiagnosis}
+          createText={(kw) => `新增自定义诊断：${kw}`}
+          onSearch={handlePreDiagnosisSearch}
+          renderItem={(item) => (
+            <div className="flex flex-col gap-0.5">
+              <div className="text-sm font-medium">{item.name}</div>
+              <div className="text-xs text-slate-500 flex items-center gap-2">
+                <span className="font-mono">{item.code}</span>
+                <span className="text-slate-400">{item.version}</span>
+              </div>
+            </div>
+          )}
+        />
+      </div>
+      <div className="space-y-1">
+        <Label className="text-xs">术后诊断（ICD-10，支持多选、搜索、自定义）</Label>
+        <div className="flex flex-wrap gap-1.5 min-h-[36px] p-2 border border-slate-200 rounded-md bg-slate-50/50 mb-2">
+          {formData.postDiagnosis.map((d: DiagnosisItem) => (
+            <Badge key={d.key} variant="secondary" className="text-xs font-normal gap-1">
+              {d.name}
+              {d.code && <span className="text-slate-400 font-mono">[{d.code}]</span>}
+              <button
+                className="ml-0.5 hover:text-red-500"
+                onClick={() => handleRemovePostDiagnosis(d.key)}
+                aria-label={`移除${d.name}`}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </Badge>
+          ))}
+          {formData.postDiagnosis.length === 0 && (
+            <span className="text-xs text-slate-400 px-1">未选择诊断</span>
+          )}
+        </div>
+        <SearchableSelect<IcdEntry>
+          items={postDiagnosisCandidates}
+          value=""
+          onChange={(v) => {
+            const item = v as IcdEntry;
+            if (item) handleTogglePostDiagnosis(item);
+          }}
+          searchKeys={['name', 'code']}
+          labelKey="name"
+          valueKey="key"
+          subLabelKey="code"
+          placeholder="搜索诊断名称或ICD编码，如：阑尾炎、K35"
+          emptyText="输入关键词搜索诊断"
+          allowCreate
+          onCreate={handleAddCustomPostDiagnosis}
+          createText={(kw) => `新增自定义诊断：${kw}`}
+          onSearch={handlePostDiagnosisSearch}
+          renderItem={(item) => (
+            <div className="flex flex-col gap-0.5">
+              <div className="text-sm font-medium">{item.name}</div>
+              <div className="text-xs text-slate-500 flex items-center gap-2">
+                <span className="font-mono">{item.code}</span>
+                <span className="text-slate-400">{item.version}</span>
+              </div>
+            </div>
+          )}
         />
       </div>
       <div className="space-y-1">
@@ -604,7 +776,19 @@ export default function SurgeryRecordPage() {
               </div>
               <div className="space-y-1">
                 <div className="text-xs text-slate-400">术前诊断</div>
-                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.diagnosis || '无'}</div>
+                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">
+                  {viewItem.preDiagnosis && viewItem.preDiagnosis.length > 0
+                    ? viewItem.preDiagnosis.map((d: DiagnosisItem) => d.name).join('、')
+                    : '无'}
+                </div>
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs text-slate-400">术后诊断</div>
+                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">
+                  {viewItem.postDiagnosis && viewItem.postDiagnosis.length > 0
+                    ? viewItem.postDiagnosis.map((d: DiagnosisItem) => d.name).join('、')
+                    : '无'}
+                </div>
               </div>
               <div className="space-y-1">
                 <div className="text-xs text-slate-400">手术过程</div>

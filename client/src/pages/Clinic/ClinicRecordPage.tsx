@@ -780,7 +780,7 @@ const ClinicRecordPage = () => {
 
     // 处方 HTML
     const prescriptionHtml = record.prescriptions.length > 0
-      ? `<div class="section avoid-break">
+      ? `<div class="section">
            <div class="rx-label">Rx</div>
            <div class="section-body prescription-list">
              ${record.prescriptions.map((p, index) => {
@@ -990,16 +990,15 @@ const ClinicRecordPage = () => {
     .rx-usage {
       padding-left: 2em;
     }
-    .avoid-break {
-      break-inside: avoid;
-      page-break-inside: avoid;
-    }
     /* 签名 */
     .signature-block {
       text-align: right;
       margin-top: 30px;
-      break-inside: avoid;
-      page-break-inside: avoid;
+      margin-bottom: 60px;
+      line-height: 1;
+    }
+    .signature-block > span {
+      vertical-align: middle;
     }
     .signature-line {
       display: inline-block;
@@ -1007,11 +1006,13 @@ const ClinicRecordPage = () => {
       min-width: 150px;
       padding-top: 20px;
       margin-left: 4px;
+      vertical-align: middle;
     }
     .signature-img {
-      height: 130px;
-      vertical-align: bottom;
-      margin-bottom: -2px;
+      height: 80px;
+      width: auto;
+      vertical-align: middle;
+      margin-left: 4px;
     }
     /* 页脚：三栏布局，左空 / 中间页码 / 右边打印时间 */
     .footer {

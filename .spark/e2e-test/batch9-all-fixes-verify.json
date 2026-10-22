@@ -1,0 +1,11 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开HIS登录页并登录，进入HIS首页后左侧菜单可见"},
+  {"id":2,"priority":"p0","description":"展开药库管理菜单，点击药品库存，页面正常加载不白屏"},
+  {"id":3,"priority":"p0","description":"展开医技检查菜单，点击检验LIS，页面正常加载"},
+  {"id":4,"priority":"p0","description":"展开住院管理菜单，点击在院患者，页面正常加载"},
+  {"id":5,"priority":"p0","description":"展开电子病历菜单，点击手术知情同意书，跳转到真实页面且不白屏"},
+  {"id":6,"priority":"p1","description":"在手术知情同意书中，点击术前诊断输入框，下拉出现ICD搜索结果"},
+  {"id":7,"priority":"p1","description":"术前诊断搜索输入'高血压'，能搜到匹配的ICD-10诊断条目"},
+  {"id":8,"priority":"p0","description":"展开手术管理菜单，点击手术申请，跳转到真实页面且不白屏"},
+  {"id":9,"priority":"p0","description":"展开门诊管理菜单，点击模拟门诊病历，页面正常加载且列表可见"}
+]}

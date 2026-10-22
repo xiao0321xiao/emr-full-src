@@ -285,9 +285,40 @@ export default function HisLayout() {
     };
   });
 
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({
-    inpatient: true,
+  // 根据当前路由自动展开对应菜单组
+  const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const item of menuItems) {
+      if (item.children) {
+        initial[item.key] = item.children.some((c) =>
+          location.pathname.startsWith(c.path),
+        );
+      }
+    }
+    // 默认展开住院管理（如果当前路由没有匹配到任何组）
+    if (!Object.values(initial).some(Boolean)) {
+      initial.inpatient = true;
+    }
+    return initial;
   });
+
+  // 路由变化时自动展开对应菜单组
+  useEffect(() => {
+    setExpanded((prev) => {
+      const next: Record<string, boolean> = { ...prev };
+      for (const item of menuItems) {
+        if (item.children) {
+          const match = item.children.some((c) =>
+            location.pathname.startsWith(c.path),
+          );
+          if (match) {
+            next[item.key] = true;
+          }
+        }
+      }
+      return next;
+    });
+  }, [location.pathname]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedDoctorName, setSelectedDoctorName] = useState('');
 
