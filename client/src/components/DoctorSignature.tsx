@@ -9,6 +9,7 @@ import { Input } from '@client/src/components/ui/input';
 import { Search, PenLine, RotateCcw } from 'lucide-react';
 import { Image } from '@client/src/components/ui/image';
 import type { Doctor } from '@client/src/data/doctors';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 interface DoctorSignatureProps {
   doctorName?: string;
@@ -26,7 +27,6 @@ interface DoctorSignatureProps {
 }
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
-const YUEKE_SIGN_URL = 'https://aka.doubaocdn.com/s/l2eCyPguXm';
 
 export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   doctorName,
@@ -62,14 +62,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
   // 决定是否展示签名
   const showSignature = editable ? isSigned : showImage;
 
-  // 获取签名图片 URL
-  const getSignatureUrl = (name: string): string | undefined => {
-    if (name === '乐可') return YUEKE_SIGN_URL;
-    const doc = doctors.find((d) => d.name === name && d.hasSignature);
-    if (doc?.signatureData) return doc.signatureData;
-    if (doc) return YUEKE_SIGN_URL; // 占位，后续替换真实签名图
-    return undefined;
-  };
+
 
   const handleRevoke = () => {
     setIsSigned(false);
@@ -84,7 +77,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
     }
   };
 
-  const signatureUrl = getSignatureUrl(displayName);
+  const signatureUrl = getDoctorSignature(displayName, selectedDoctor?.id);
 
   // 过滤医生列表
   const filteredDoctors = doctors.filter((doc: Doctor) => {
@@ -112,7 +105,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
     name: string;
     withImage: boolean;
   }) => {
-    const url = withImage ? getSignatureUrl(name) : undefined;
+    const url = withImage ? getDoctorSignature(name) : undefined;
     if (url) {
       return (
         <Image
@@ -236,7 +229,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
               </div>
             ) : (
               filteredDoctors.map((doc: Doctor) => {
-                const url = getSignatureUrl(doc.name);
+                const url = getDoctorSignature(doc.name, doc.id);
                 return (
                   <button
                     key={doc.id}
@@ -328,7 +321,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
         <div className="text-xs text-slate-500 mb-2 px-1">选择医生签名</div>
         <div className="max-h-60 overflow-y-auto space-y-1">
           {doctors.map((doctor) => {
-            const url = getSignatureUrl(doctor.name);
+            const url = getDoctorSignature(doctor.name, doctor.id);
             return (
               <button
                 key={doctor.id}

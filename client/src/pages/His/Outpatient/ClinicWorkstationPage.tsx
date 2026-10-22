@@ -73,7 +73,7 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { EXAM_ITEMS, EXAM_CATEGORIES } from '@client/src/data/exam-items';
-import signImg from '@client/src/assets/signature.png';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import {
   USAGE_OPTIONS,
   FREQUENCY_OPTIONS,
@@ -2824,18 +2824,18 @@ export default function ClinicWorkstationPage() {
                    >
                      {currentDoctorName}
                    </span>
-                   <Image
-                     src={signImg}
-                     alt={`${currentDoctorName}签名`}
-                     className="h-10 opacity-85"
-                     style={{ transform: 'rotate(-6deg)' }}
-                   />
-                   <Button
-                     type="button"
-                     variant="ghost"
-                     size="sm"
-                     className="h-7 text-xs text-slate-500 hover:text-red-500"
-                     onClick={() => setAdmissionSigned(false)}
+                    <Image
+                      src={getDoctorSignature(currentDoctorName)}
+                      alt={`${currentDoctorName}签名`}
+                      className="h-10 opacity-85"
+                      style={{ transform: 'rotate(-6deg)' }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs text-slate-500 hover:text-red-500"
+                      onClick={() => setAdmissionSigned(false)}
                    >
                      取消签名
                    </Button>
@@ -4312,18 +4312,18 @@ export default function ClinicWorkstationPage() {
                    >
                      {currentDoctorName}
                    </span>
-                   <Image
-                     src={signImg}
-                     alt={`${currentDoctorName}签名`}
-                     className="h-10 opacity-85"
-                     style={{ transform: 'rotate(-6deg)' }}
-                   />
-                   <Button
-                     type="button"
-                     variant="ghost"
-                     size="sm"
-                     className="h-7 text-xs text-slate-500 hover:text-red-500"
-                     onClick={() => setConsultSigned(false)}
+                    <Image
+                      src={getDoctorSignature(currentDoctorName)}
+                      alt={`${currentDoctorName}签名`}
+                      className="h-10 opacity-85"
+                      style={{ transform: 'rotate(-6deg)' }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs text-slate-500 hover:text-red-500"
+                      onClick={() => setConsultSigned(false)}
                    >
                      取消签名
                    </Button>
@@ -4730,18 +4730,18 @@ export default function ClinicWorkstationPage() {
                    >
                      {currentDoctorName}
                    </span>
-                   <Image
-                     src={signImg}
-                     alt={`${currentDoctorName}签名`}
-                     className="h-10 opacity-85"
-                     style={{ transform: 'rotate(-6deg)' }}
-                   />
-                   <Button
-                     type="button"
-                     variant="ghost"
-                     size="sm"
-                     className="h-7 text-xs text-slate-500 hover:text-red-500"
-                     onClick={() => setTransferSigned(false)}
+                    <Image
+                      src={getDoctorSignature(currentDoctorName)}
+                      alt={`${currentDoctorName}签名`}
+                      className="h-10 opacity-85"
+                      style={{ transform: 'rotate(-6deg)' }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs text-slate-500 hover:text-red-500"
+                      onClick={() => setTransferSigned(false)}
                    >
                      取消签名
                    </Button>

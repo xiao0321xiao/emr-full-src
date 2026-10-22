@@ -17,7 +17,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
 import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
-import signatureImg from '@client/src/assets/signature.png';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -839,7 +839,10 @@ const ClinicRecordPage = () => {
       </div>
     </div>`;
 
-    const signatureAbsUrl = new URL(signatureImg, window.location.href).href;
+    // 目前 ClinicRecord 无医生字段，默认使用乐可签名
+    const doctorName = '乐可';
+    const signatureUrl = getDoctorSignature(doctorName);
+    const signatureAbsUrl = new URL(signatureUrl, window.location.href).href;
 
     const dedupAuxExam = (text: string): string => {
       if (!text) return text;
@@ -1647,13 +1650,13 @@ const ClinicRecordPage = () => {
                        >
                          医师签名：
                        </span>
-                       {signed ? (
-                         <Image
-                           src={signatureImg}
-                           alt="医师签名"
-                           style={{
-                             height: '130px',
-                             verticalAlign: 'bottom',
+                        {signed ? (
+                          <Image
+                            src={getDoctorSignature('乐可')}
+                            alt="医师签名"
+                            style={{
+                              height: '130px',
+                              verticalAlign: 'bottom',
                              marginBottom: '-2px',
                            }}
                          />
@@ -1768,7 +1771,7 @@ const ClinicRecordPage = () => {
               </span>
               {signed ? (
                 <Image
-                  src={signatureImg}
+                  src={getDoctorSignature('乐可')}
                   alt="医师签名"
                   style={{
                     height: '24px',
