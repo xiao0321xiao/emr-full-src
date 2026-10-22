@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/components/ui/select';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { Badge } from '@client/src/components/ui/badge';
 
 interface BedInfo {
@@ -149,17 +150,19 @@ export default function BedDictPage() {
               />
             </div>
             <div className="w-40">
-              <Select value={ward} onValueChange={setWard}>
-                <SelectTrigger>
-                  <SelectValue placeholder="全部病区" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">全部病区</SelectItem>
-                  {wards.map((w) => (
-                    <SelectItem key={w} value={w}>{w}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ComboboxSelect
+                value={ward}
+                onChange={setWard}
+                options={[
+                  { value: '', label: '全部病区' },
+                  ...wards.map((w: string) => ({ value: w, label: w })),
+                ]}
+                placeholder="全部病区"
+                searchPlaceholder="搜索病区"
+                allowCustom={false}
+                size="sm"
+                ariaLabel="病区筛选"
+              />
             </div>
             <div className="w-40">
               <Select value={status} onValueChange={setStatus}>

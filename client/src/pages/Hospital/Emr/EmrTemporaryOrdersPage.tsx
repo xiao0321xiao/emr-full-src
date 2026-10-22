@@ -28,6 +28,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 
 interface TempOrder {
@@ -264,20 +265,24 @@ export default function EmrTemporaryOrdersPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <label className="text-sm text-slate-600 mb-1 block">用法</label>
-                <Select value={form.usage} onValueChange={(v) => setForm({ ...form, usage: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="口服">口服</SelectItem>
-                    <SelectItem value="化验检查">化验检查</SelectItem>
-                    <SelectItem value="辅助检查">辅助检查</SelectItem>
-                    <SelectItem value="肌内注射">肌内注射</SelectItem>
-                    <SelectItem value="静脉注射">静脉注射</SelectItem>
-                    <SelectItem value="静脉滴注">静脉滴注</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
+               <div>
+                 <label className="text-sm text-slate-600 mb-1 block">用法</label>
+                 <ComboboxSelect
+                   value={form.usage}
+                   onChange={(v) => setForm({ ...form, usage: v })}
+                   options={[
+                     { value: '口服', label: '口服' },
+                     { value: '化验检查', label: '化验检查' },
+                     { value: '辅助检查', label: '辅助检查' },
+                     { value: '肌内注射', label: '肌内注射' },
+                     { value: '静脉注射', label: '静脉注射' },
+                     { value: '静脉滴注', label: '静脉滴注' },
+                   ]}
+                   placeholder="请选择"
+                   searchPlaceholder="搜索用法"
+                   allowCustom
+                 />
+               </div>
             </div>
           </div>
           <DialogFooter>

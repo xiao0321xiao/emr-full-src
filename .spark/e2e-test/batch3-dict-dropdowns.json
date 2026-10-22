@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"进入住院EMR电子处方页/hospital/emr/orders/prescription，默认3条药品，第一条用法下拉展开有搜索输入框可搜索可自定义"},
+  {"id":2,"priority":"p0","description":"处方页搜索喹硫平点击选择规格，弹窗内列出思瑞康和启维等多个厂家规格"},
+  {"id":3,"priority":"p0","description":"我的病历页/clinic顶部有绿色一键同步选中按钮"},
+  {"id":4,"priority":"p1","description":"检查模块新增申请弹窗点击选择项目，项目弹窗底部有绿色一键确认添加按钮"},
+  {"id":5,"priority":"p1","description":"床位字典页病区筛选下拉点击后有搜索输入框可过滤"}
+]}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { toast } from 'sonner';
 import {
   Pill,
@@ -10,6 +10,9 @@ import {
   Printer,
   Send,
   Minus,
+  Package,
+  Building2,
+  Pill as PillIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -22,12 +25,24 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 
 interface PrescriptionDrug {
   id: string;
-  name: string;
-  spec: string;
+  name: string;         // 通用名
+  brandName: string;    // 商品名/厂家
+  spec: string;         // 规格 + 包装
+  dosageForm: string;   // 剂型
+  manufacturer: string; // 厂家
   dosage: string;
   usage: string;
   frequency: string;
@@ -37,53 +52,78 @@ interface PrescriptionDrug {
   price: number;
 }
 
-const DRUG_DATABASE = [
-  { name: '阿司匹林肠溶片', spec: '100mg*30片', price: 18.5, unit: '盒' },
-  { name: '阿托伐他汀钙片', spec: '40mg*7片', price: 56.0, unit: '盒' },
-  { name: '硝苯地平控释片', spec: '30mg*7片', price: 32.8, unit: '盒' },
-  { name: '二甲双胍缓释片', spec: '0.5g*60片', price: 28.6, unit: '盒' },
-  { name: '替格瑞洛片', spec: '90mg*14片', price: 128.0, unit: '盒' },
-  { name: '单硝酸异山梨酯缓释片', spec: '60mg*14片', price: 45.0, unit: '盒' },
-  { name: '格列美脲片', spec: '2mg*30片', price: 22.5, unit: '盒' },
-  { name: '贝那普利片', spec: '10mg*14片', price: 38.0, unit: '盒' },
-  { name: '美托洛尔缓释片', spec: '47.5mg*7片', price: 18.8, unit: '盒' },
-  { name: '氢氯吡格雷片', spec: '75mg*7片', price: 68.0, unit: '盒' },
-  { name: '奥美拉唑肠溶胶囊', spec: '20mg*14粒', price: 25.6, unit: '盒' },
-  { name: '氨溴索口服溶液', spec: '100ml', price: 19.9, unit: '瓶' },
-];
+// 按通用名聚合，用于搜索展示（一个通用名对应多个规格厂家）
+const GENERIC_NAMES = Array.from(new Set(DRUG_SPEC_LIST.map((d) => d.genericName)));
 
 export default function EmrPrescriptionPage() {
   const [search, setSearch] = useState('');
   const [drugs, setDrugs] = useState<PrescriptionDrug[]>([
-    { id: '1', name: '阿司匹林肠溶片', spec: '100mg*30片', dosage: '100mg', usage: '口服', frequency: '每日一次', days: 30, quantity: 1, unit: '盒', price: 18.5 },
-    { id: '2', name: '阿托伐他汀钙片', spec: '40mg*7片', dosage: '40mg', usage: '口服', frequency: '每晚一次', days: 14, quantity: 2, unit: '盒', price: 56.0 },
-    { id: '3', name: '硝苯地平控释片', spec: '30mg*7片', dosage: '30mg', usage: '口服', frequency: '每日一次', days: 14, quantity: 2, unit: '盒', price: 32.8 },
+    { id: '1', name: '阿司匹林肠溶片', brandName: '拜阿司匹灵', spec: '100mg · 30片/盒', dosageForm: '肠溶片', manufacturer: '拜耳医药', dosage: '100mg', usage: '口服', frequency: '每日一次', days: 30, quantity: 1, unit: '盒', price: 18.5 },
+    { id: '2', name: '阿托伐他汀钙片', brandName: '立普妥', spec: '40mg · 7片/盒', dosageForm: '片剂', manufacturer: '辉瑞制药', dosage: '40mg', usage: '口服', frequency: '每晚一次', days: 14, quantity: 2, unit: '盒', price: 56.0 },
+    { id: '3', name: '硝苯地平控释片', brandName: '拜新同', spec: '30mg · 7片/盒', dosageForm: '控释片', manufacturer: '拜耳医药', dosage: '30mg', usage: '口服', frequency: '每日一次', days: 14, quantity: 2, unit: '盒', price: 32.8 },
   ]);
   const [showResults, setShowResults] = useState(false);
 
-  const filteredDrugs = DRUG_DATABASE.filter(
-    (d) => d.name.includes(search) && search.length > 0
-  );
+  // 规格厂家选择弹窗
+  const [specDialogOpen, setSpecDialogOpen] = useState(false);
+  const [selectedGenericName, setSelectedGenericName] = useState('');
+  const [specSearch, setSpecSearch] = useState('');
+
+  const filteredGenericNames = useMemo(() => {
+    if (!search.trim()) return [];
+    const kw = search.trim().toLowerCase();
+    return GENERIC_NAMES.filter((name) => name.toLowerCase().includes(kw)).slice(0, 20);
+  }, [search]);
+
+  // 当前通用名下的所有规格
+  const specItems = useMemo(() => {
+    if (!selectedGenericName) return [];
+    return DRUG_SPEC_LIST.filter((d) => d.genericName === selectedGenericName);
+  }, [selectedGenericName]);
+
+  const filteredSpecItems = useMemo(() => {
+    if (!specSearch.trim()) return specItems;
+    const kw = specSearch.trim().toLowerCase();
+    return specItems.filter(
+      (d) =>
+        d.brandName.toLowerCase().includes(kw) ||
+        d.manufacturer.toLowerCase().includes(kw) ||
+        d.spec.toLowerCase().includes(kw) ||
+        d.dosageForm.toLowerCase().includes(kw)
+    );
+  }, [specItems, specSearch]);
 
   const totalPrice = drugs.reduce((sum, d) => sum + d.price * d.quantity, 0);
 
-  const addDrug = (drug: typeof DRUG_DATABASE[0]) => {
+  // 点击通用名 → 打开规格选择弹窗
+  const handleSelectGeneric = (genericName: string) => {
+    setSelectedGenericName(genericName);
+    setSpecSearch('');
+    setSpecDialogOpen(true);
+    setSearch('');
+    setShowResults(false);
+  };
+
+  // 选择具体规格 → 加入处方
+  const handleSelectSpec = (drug: DrugSpecItem) => {
     const newDrug: PrescriptionDrug = {
-      id: `d-${Date.now()}`,
-      name: drug.name,
-      spec: drug.spec,
-      dosage: '',
-      usage: '口服',
-      frequency: '每日一次',
+      id: `d-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      name: drug.genericName,
+      brandName: drug.brandName,
+      spec: `${drug.spec} · ${drug.packageSpec}`,
+      dosageForm: drug.dosageForm,
+      manufacturer: drug.manufacturer,
+      dosage: drug.defaultDosage,
+      usage: drug.defaultUsage,
+      frequency: drug.defaultFrequency,
       days: 7,
       quantity: 1,
       unit: drug.unit,
       price: drug.price,
     };
     setDrugs((prev) => [...prev, newDrug]);
-    setSearch('');
-    setShowResults(false);
-    toast.success(`已添加 ${drug.name}`);
+    setSpecDialogOpen(false);
+    toast.success(`已添加 ${drug.genericName}（${drug.brandName}）`);
   };
 
   const removeDrug = (id: string) => {
@@ -159,23 +199,27 @@ export default function EmrPrescriptionPage() {
               </div>
               {showResults && (
                 <div className="mt-2 border border-slate-200 rounded-lg max-h-60 overflow-y-auto">
-                  {filteredDrugs.length > 0 ? (
-                    filteredDrugs.map((drug, idx) => (
+                  {filteredGenericNames.length > 0 ? (
+                    filteredGenericNames.map((name, idx) => (
                       <div
                         key={idx}
                         className="flex items-center justify-between px-3 py-2 hover:bg-slate-50 cursor-pointer border-b border-slate-100 last:border-0"
-                        onClick={() => addDrug(drug)}
+                        onClick={() => handleSelectGeneric(name)}
                       >
-                        <div>
-                          <div className="text-sm font-medium text-slate-800">{drug.name}</div>
-                          <div className="text-xs text-slate-500">{drug.spec}</div>
-                        </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm text-emerald-600 font-medium">¥{drug.price.toFixed(2)}/{drug.unit}</span>
-                          <Button size="sm" variant="default" className="h-7 text-xs">
-                            <Plus className="w-3.5 h-3.5 mr-0.5" />添加
-                          </Button>
+                          <div className="w-7 h-7 rounded bg-blue-50 flex items-center justify-center flex-shrink-0">
+                            <PillIcon className="w-4 h-4 text-blue-500" />
+                          </div>
+                          <div>
+                            <div className="text-sm font-medium text-slate-800">{name}</div>
+                            <div className="text-xs text-slate-500">
+                              {DRUG_SPEC_LIST.filter((d) => d.genericName === name).length} 个规格厂家可选
+                            </div>
+                          </div>
                         </div>
+                        <Button size="sm" variant="default" className="h-7 text-xs">
+                          选择规格
+                        </Button>
                       </div>
                     ))
                   ) : (
@@ -209,13 +253,18 @@ export default function EmrPrescriptionPage() {
                     <Card key={drug.id} className="border-slate-200">
                       <CardContent className="p-3">
                         <div className="flex items-start justify-between mb-2">
-                          <div className="flex items-center gap-2">
-                            <Badge variant="outline" className="bg-blue-50 text-blue-600 border-0 text-xs">
-                              {idx + 1}
-                            </Badge>
-                            <span className="font-medium text-slate-800">{drug.name}</span>
-                            <span className="text-xs text-slate-500">{drug.spec}</span>
-                          </div>
+                           <div className="flex items-center gap-2">
+                             <Badge variant="outline" className="bg-blue-50 text-blue-600 border-0 text-xs">
+                               {idx + 1}
+                             </Badge>
+                             <div>
+                               <span className="font-medium text-slate-800">{drug.name}</span>
+                               <span className="text-xs text-slate-500 ml-2">{drug.spec}</span>
+                               <div className="text-xs text-slate-400 mt-0.5">
+                                 {drug.brandName} · {drug.manufacturer} · {drug.dosageForm}
+                               </div>
+                             </div>
+                           </div>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -235,32 +284,43 @@ export default function EmrPrescriptionPage() {
                               placeholder="如 100mg"
                             />
                           </div>
-                          <div>
-                            <label className="text-slate-400">用法</label>
-                            <Select value={drug.usage} onValueChange={(v) => updateDrug(drug.id, 'usage', v)}>
-                              <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="口服">口服</SelectItem>
-                                <SelectItem value="舌下含服">舌下含服</SelectItem>
-                                <SelectItem value="皮下注射">皮下注射</SelectItem>
-                                <SelectItem value="肌内注射">肌内注射</SelectItem>
-                                <SelectItem value="静脉滴注">静脉滴注</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div>
-                            <label className="text-slate-400">频次</label>
-                            <Select value={drug.frequency} onValueChange={(v) => updateDrug(drug.id, 'frequency', v)}>
-                              <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="每日一次">每日一次</SelectItem>
-                                <SelectItem value="每日两次">每日两次</SelectItem>
-                                <SelectItem value="每日三次">每日三次</SelectItem>
-                                <SelectItem value="每晚一次">每晚一次</SelectItem>
-                                <SelectItem value="必要时">必要时</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
+                           <div>
+                              <label className="text-slate-400">用法</label>
+                              <ComboboxSelect
+                                value={drug.usage}
+                                onChange={(v) => updateDrug(drug.id, 'usage', v)}
+                                options={[
+                                  { value: '口服', label: '口服' },
+                                  { value: '舌下含服', label: '舌下含服' },
+                                  { value: '皮下注射', label: '皮下注射' },
+                                  { value: '肌内注射', label: '肌内注射' },
+                                  { value: '静脉滴注', label: '静脉滴注' },
+                                ]}
+                                placeholder="请选择"
+                                searchPlaceholder="搜索用法"
+                                allowCustom
+                                size="sm"
+                                ariaLabel="用法选择"
+                              />
+                            </div>
+                           <div>
+                             <label className="text-slate-400">频次</label>
+                             <ComboboxSelect
+                               value={drug.frequency}
+                               onChange={(v) => updateDrug(drug.id, 'frequency', v)}
+                               options={[
+                                 { value: '每日一次', label: '每日一次' },
+                                 { value: '每日两次', label: '每日两次' },
+                                 { value: '每日三次', label: '每日三次' },
+                                 { value: '每晚一次', label: '每晚一次' },
+                                 { value: '必要时', label: '必要时' },
+                               ]}
+                               placeholder="请选择"
+                               searchPlaceholder="搜索频次"
+                               allowCustom
+                               size="sm"
+                             />
+                           </div>
                           <div>
                             <label className="text-slate-400">天数</label>
                             <Input
@@ -305,6 +365,108 @@ export default function EmrPrescriptionPage() {
             </CardContent>
           </Card>
         </div>
+
+        {/* 规格厂家选择弹窗 */}
+        <Dialog open={specDialogOpen} onOpenChange={setSpecDialogOpen}>
+          <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
+            <DialogHeader className="pb-2">
+              <DialogTitle className="flex items-center gap-2">
+                <Pill className="w-5 h-5 text-emerald-600" />
+                <span>选择规格厂家</span>
+              </DialogTitle>
+              <p className="text-sm text-slate-500 mt-1">
+                通用名：<span className="font-medium text-slate-700">{selectedGenericName}</span>
+                <span className="ml-3 text-slate-400">共 {specItems.length} 个规格厂家组合</span>
+              </p>
+            </DialogHeader>
+            <div className="relative mb-3">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={specSearch}
+                onChange={(e) => setSpecSearch(e.target.value)}
+                className="pl-9"
+                placeholder="搜索厂家、商品名、规格、剂型..."
+                autoFocus
+              />
+            </div>
+            <div className="flex-1 overflow-y-auto -mx-6 px-6">
+              {filteredSpecItems.length === 0 ? (
+                <div className="py-12 text-center text-slate-400 text-sm">
+                  未找到匹配的规格厂家
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {/* 表头 */}
+                  <div className="grid grid-cols-12 gap-2 px-3 py-2 text-xs font-medium text-slate-500 bg-slate-50 rounded-md">
+                    <div className="col-span-3 flex items-center gap-1">
+                      <Building2 className="w-3.5 h-3.5" />
+                      商品名 / 厂家
+                    </div>
+                    <div className="col-span-2 flex items-center gap-1">
+                      <PillIcon className="w-3.5 h-3.5" />
+                      剂型
+                    </div>
+                    <div className="col-span-2 flex items-center gap-1">
+                      <Package className="w-3.5 h-3.5" />
+                      规格
+                    </div>
+                    <div className="col-span-2">包装</div>
+                    <div className="col-span-1 text-right">单价</div>
+                    <div className="col-span-2 text-right">库存</div>
+                  </div>
+                  {filteredSpecItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="grid grid-cols-12 gap-2 items-center px-3 py-2.5 border border-slate-200 rounded-md hover:border-emerald-300 hover:bg-emerald-50/30 transition-colors"
+                    >
+                      <div className="col-span-3 min-w-0">
+                        <div className="text-sm font-medium text-slate-800 truncate" title={item.brandName}>
+                          {item.brandName}
+                        </div>
+                        <div className="text-xs text-slate-500 truncate" title={item.manufacturer}>
+                          {item.manufacturer}
+                        </div>
+                      </div>
+                      <div className="col-span-2">
+                        <Badge variant="outline" className="text-xs bg-blue-50 text-blue-600 border-blue-200">
+                          {item.dosageForm}
+                        </Badge>
+                      </div>
+                      <div className="col-span-2 text-sm text-slate-700">{item.spec}</div>
+                      <div className="col-span-2 text-sm text-slate-600">{item.packageSpec}</div>
+                      <div className="col-span-1 text-right text-sm font-medium text-emerald-600">
+                        ¥{item.price.toFixed(2)}
+                      </div>
+                      <div className="col-span-2 flex items-center justify-end gap-2">
+                        <span className={`text-xs ${item.stock > 50 ? 'text-emerald-600' : item.stock > 10 ? 'text-amber-600' : 'text-red-500'}`}>
+                          {item.stock}{item.unit}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="default"
+                          className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700"
+                          onClick={() => handleSelectSpec(item)}
+                          disabled={item.stock === 0}
+                        >
+                          <Plus className="w-3.5 h-3.5 mr-0.5" />
+                          选择
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <DialogFooter className="mt-3 pt-3 border-t border-slate-100">
+              <div className="flex-1 text-sm text-slate-500">
+                显示 <span className="font-medium text-emerald-600">{filteredSpecItems.length}</span> / {specItems.length} 条
+              </div>
+              <Button variant="outline" onClick={() => setSpecDialogOpen(false)}>
+                取消
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* 右侧：处方信息 + 合计 */}
         <div className="space-y-4">

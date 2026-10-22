@@ -301,18 +301,18 @@ export default function DrugCatalogPage() {
             <Input placeholder="搜索药品名称/厂家/规格/编号" className="pl-8 text-sm h-9" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <ComboboxSelect
-            value={categoryFilter}
-            onChange={setCategoryFilter}
-            options={[
-              { value: 'all', label: '全部分类' },
-              ...categories.map((c) => ({ value: c, label: c })),
-            ]}
-            placeholder="药品分类"
-            searchPlaceholder="搜索分类"
-            allowCustom
-            className="w-36"
-            size="sm"
-          />
+             value={categoryFilter}
+             onChange={setCategoryFilter}
+             options={[
+               { value: 'all', label: '全部分类' },
+               ...categories.map((c) => ({ value: c, label: c })),
+             ]}
+             placeholder="药品分类"
+             searchPlaceholder="搜索分类"
+             allowCustom={false}
+             className="w-36"
+             size="sm"
+           />
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="w-28 h-9 text-sm"><SelectValue placeholder="状态" /></SelectTrigger>
             <SelectContent>
@@ -522,24 +522,24 @@ export default function DrugCatalogPage() {
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1.5">
-                <Label>剂型</Label>
-                <Select value={formData.dosageForm} onValueChange={(v) => updateField('dosageForm', v)}>
-                  <SelectTrigger className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {['片剂', '缓释片', '控释片', '肠溶片', '分散片', '咀嚼片', '泡腾片',
-                      '胶囊', '缓释胶囊', '肠溶胶囊', '软胶囊',
-                      '注射液', '注射用粉针', '注射用微球', '长效注射液',
-                      '颗粒剂', '干混悬剂', '口服溶液', '口服混悬液', '糖浆', '滴剂',
-                      '气雾剂', '粉吸入剂', '雾化液', '鼻喷雾剂',
-                      '软膏', '乳膏', '凝胶', '乳胶剂', '散剂', '栓剂',
-                      '滴眼液', '眼膏', '滴鼻液', '含片', '洗剂', '溶液'].map((f) => (
-                      <SelectItem key={f} value={f}>{f}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                 <Label>剂型</Label>
+                 <ComboboxSelect
+                   value={formData.dosageForm}
+                   onChange={(v) => updateField('dosageForm', v)}
+                   options={['片剂', '缓释片', '控释片', '肠溶片', '分散片', '咀嚼片', '泡腾片',
+                     '胶囊', '缓释胶囊', '肠溶胶囊', '软胶囊',
+                     '注射液', '注射用粉针', '注射用微球', '长效注射液',
+                     '颗粒剂', '干混悬剂', '口服溶液', '口服混悬液', '糖浆', '滴剂',
+                     '气雾剂', '粉吸入剂', '雾化液', '鼻喷雾剂',
+                     '软膏', '乳膏', '凝胶', '乳胶剂', '散剂', '栓剂',
+                     '滴眼液', '眼膏', '滴鼻液', '含片', '洗剂', '溶液'].map((f) => (
+                     { value: f, label: f }
+                   ))}
+                   placeholder="请选择剂型"
+                   searchPlaceholder="搜索剂型"
+                   allowCustom={false}
+                 />
+               </div>
               <div className="space-y-1.5">
                 <Label>规格</Label>
                 <Input
@@ -567,18 +567,16 @@ export default function DrugCatalogPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>药品分类</Label>
-                <Select value={formData.category} onValueChange={(v) => updateField('category', v)}>
-                  <SelectTrigger className="h-9">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((c) => (
-                      <SelectItem key={c} value={c}>{c}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                 <Label>药品分类</Label>
+                 <ComboboxSelect
+                   value={formData.category}
+                   onChange={(v) => updateField('category', v)}
+                   options={categories.map((c) => ({ value: c, label: c }))}
+                   placeholder="请选择分类"
+                   searchPlaceholder="搜索分类"
+                   allowCustom={false}
+                 />
+               </div>
             </div>
             <div className="grid grid-cols-4 gap-3">
               <div className="space-y-1.5">
@@ -621,31 +619,35 @@ export default function DrugCatalogPage() {
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1.5">
-                <Label>给药途径</Label>
-                <Select value={formData.defaultUsage} onValueChange={(v) => updateField('defaultUsage', v)}>
-                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {['口服', '静脉滴注', '静脉注射', '肌内注射', '皮下注射',
-                      '舌下含服', '吸入', '雾化吸入', '喷鼻', '滴鼻',
-                      '滴眼', '涂眼', '外用', '直肠给药', '含服', '漱口'].map((u) => (
-                      <SelectItem key={u} value={u}>{u}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                 <Label>给药途径</Label>
+                 <ComboboxSelect
+                   value={formData.defaultUsage}
+                   onChange={(v) => updateField('defaultUsage', v)}
+                   options={['口服', '静脉滴注', '静脉注射', '肌内注射', '皮下注射',
+                     '舌下含服', '吸入', '雾化吸入', '喷鼻', '滴鼻',
+                     '滴眼', '涂眼', '外用', '直肠给药', '含服', '漱口'].map((u) => (
+                     { value: u, label: u }
+                   ))}
+                   placeholder="请选择给药途径"
+                   searchPlaceholder="搜索给药途径"
+                   allowCustom={false}
+                 />
+               </div>
               <div className="space-y-1.5">
-                <Label>用药频次</Label>
-                <Select value={formData.defaultFrequency} onValueChange={(v) => updateField('defaultFrequency', v)}>
-                  <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {['每日1次(QD)', '每日2次(BID)', '每日3次(TID)', '每日4次(QID)',
-                      '每晚1次', '每周1次', '每月1次', '每2周1次', '每4周1次',
-                      '必要时(PRN)', '睡前(qn)', '每12小时1次', '每日1次(QD)', '每4-6小时1次'].map((f) => (
-                      <SelectItem key={f} value={f}>{f}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                 <Label>用药频次</Label>
+                 <ComboboxSelect
+                   value={formData.defaultFrequency}
+                   onChange={(v) => updateField('defaultFrequency', v)}
+                   options={['每日1次(QD)', '每日2次(BID)', '每日3次(TID)', '每日4次(QID)',
+                     '每晚1次', '每周1次', '每月1次', '每2周1次', '每4周1次',
+                     '必要时(PRN)', '睡前(qn)', '每12小时1次', '每4-6小时1次'].map((f) => (
+                     { value: f, label: f }
+                   ))}
+                   placeholder="请选择用药频次"
+                   searchPlaceholder="搜索频次"
+                   allowCustom={false}
+                 />
+               </div>
               <div className="space-y-1.5">
                 <Label>默认剂量</Label>
                 <Input
