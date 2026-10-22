@@ -93,7 +93,7 @@ export function ComboboxSelect({
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="p-0" align="start">
+      <PopoverContent className="p-0 min-w-48" align="start" sideOffset={2}>
         <Command filter={(val, s) => {
           if (val.toLowerCase().includes(s.toLowerCase())) return 1;
           return 0;

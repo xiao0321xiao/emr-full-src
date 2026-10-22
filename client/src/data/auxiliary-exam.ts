@@ -18,6 +18,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
     items: [
       // 三大常规
       {
+        key: 'rbc-count',
+        name: '红细胞计数',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '升高', '降低'],
+      },
+      {
         key: 'cbc',
         name: '血常规',
         defaultResult: '白细胞计数、红细胞计数、血红蛋白、血小板计数均在正常范围',
@@ -156,6 +162,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         presetResults: ['', '正常', '空腹血糖受损', '糖耐量减低', '糖尿病'],
       },
       {
+        key: 'lipid-panel-full',
+        name: '血脂全套（七项）',
+        defaultResult: '各项血脂指标均在正常范围',
+        presetResults: ['', 'TC、TG、LDL-C、HDL-C、apoA、apoB、Lp(a)均正常', '甘油三酯升高', '总胆固醇及LDL-C升高', '混合型高脂血症', 'HDL-C降低', 'Lp(a)升高'],
+      },
+      {
         key: 'lipid-profile',
         name: '血脂四项',
         defaultResult: '总胆固醇、甘油三酯、LDL-C、HDL-C均在正常范围',
@@ -261,6 +273,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       },
       // 凝血
       {
+        key: 'coagulation-full',
+        name: '凝血功能全套',
+        defaultResult: '各项凝血指标均正常',
+        presetResults: ['', 'PT、APTT、TT、FIB、D-二聚体、INR均正常', 'PT延长', 'APTT延长', '纤维蛋白原降低', 'D-二聚体升高', 'INR延长'],
+      },
+      {
         key: 'coagulation-four',
         name: '凝血四项（PT/APTT/TT/FIB）',
         defaultResult: '正常',
@@ -356,6 +374,19 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '自身抗体（ANA/ENA/ANCA）',
         defaultResult: '阴性',
         presetResults: ['', '均阴性', 'ANA阳性', 'ENA阳性', 'ANCA阳性', '多项阳性'],
+      },
+      // 内分泌/代谢
+      {
+        key: 'thyroid-function-full',
+        name: '甲状腺功能全套（八项）',
+        defaultResult: '各项甲状腺功能指标均正常',
+        presetResults: ['', 'TSH、FT3、FT4、TT3、TT4、TGAb、TPOAb、TRAb均正常', '甲亢（TSH降低，FT3/FT4升高）', '甲减（TSH升高，FT3/FT4降低）', '亚临床甲亢', '亚临床甲减', '桥本甲状腺炎（抗体升高）'],
+      },
+      {
+        key: 'sex-hormones-full',
+        name: '性激素全套（七项）',
+        defaultResult: '各项性激素水平均在正常范围',
+        presetResults: ['', 'FSH、LH、E2、P、T、PRL、DHEA-S均正常', '睾酮降低（性腺功能减退）', '泌乳素升高（高泌乳素血症）', 'FSH升高（原发性性腺功能减退）', 'LH/FSH比值异常'],
       },
       // 激素-甲状腺
       {
@@ -497,6 +528,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         ],
       },
       // 肿瘤标志物
+      {
+        key: 'tumor-markers-full',
+        name: '肿瘤标志物全套（男）',
+        defaultResult: '各项均在正常范围',
+        presetResults: ['', '各项均在正常范围', 'AFP升高', 'CEA升高', 'PSA升高', 'CA199升高', '多项联合升高'],
+      },
       {
         key: 'tumor-markers-panel',
         name: '肿瘤标志物组合',
@@ -919,7 +956,31 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
     key: 'radiology',
     name: '放射科',
     items: [
-      // X光平片
+      // X光平片 / DR
+      {
+        key: 'chest-dr',
+        name: '胸片（DR）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '肺纹理增粗', '肺部感染', '心影增大', '胸腔积液'],
+      },
+      {
+        key: 'cervical-dr',
+        name: '颈椎片（DR）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '颈椎退行性变', '颈椎生理曲度变直', '椎间隙狭窄', '骨质增生'],
+      },
+      {
+        key: 'lumbar-dr',
+        name: '腰椎片（DR）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '腰椎退行性变', '腰椎生理曲度变直', '椎间隙狭窄', '椎体滑脱'],
+      },
+      {
+        key: 'knee-dr',
+        name: '膝关节片（DR）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '膝关节退行性变', '关节间隙狭窄', '骨质增生', '髁间棘变尖'],
+      },
       {
         key: 'chest-xray',
         name: '胸部X光正位片',
@@ -1153,6 +1214,20 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       },
       // MRI
       {
+        key: 'brain-mri',
+        name: '头颅MRI',
+        defaultResult: '脑内未见异常信号，脑室系统大小形态正常，中线结构居中',
+        presetResults: [
+          '',
+          '脑内未见异常信号，脑室系统大小形态正常，中线结构居中',
+          '腔隙性脑梗塞（基底节区）',
+          '脑白质脱髓鞘改变（轻度）',
+          '脑萎缩',
+          '颅内占位性病变（建议增强）',
+          '急性脑梗塞（DWI高信号）',
+        ],
+      },
+      {
         key: 'head-mri',
         name: '头颅MRI平扫',
         defaultResult: '脑内未见异常信号，脑室系统大小形态正常，脑沟脑裂不宽，中线结构居中',
@@ -1202,6 +1277,21 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '腰椎MRI',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '腰椎间盘突出', '腰椎管狭窄', '马尾神经受压', '椎体终板炎'],
+      },
+      {
+        key: 'knee-mri-scan',
+        name: '膝关节MRI',
+        defaultResult: '膝关节结构未见明显异常',
+        presetResults: [
+          '',
+          '膝关节结构未见明显异常，关节软骨光滑，半月板形态正常',
+          '内侧半月板后角损伤（II度）',
+          '内侧半月板撕裂（III度）',
+          '前交叉韧带损伤/部分撕裂',
+          '前交叉韧带完全断裂',
+          '膝关节退行性变伴关节腔积液',
+          '软骨损伤（II-IV级）',
+        ],
       },
       {
         key: 'knee-mri',
@@ -1308,6 +1398,66 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
     name: '超声科',
     items: [
       // 腹部
+      {
+        key: 'abdomen-us',
+        name: '腹部B超',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '脂肪肝', '胆囊结石', '胆囊息肉', '肝囊肿', '肾囊肿', '肾结石'],
+      },
+      {
+        key: 'urinary-us-full',
+        name: '泌尿系B超（双肾输尿管膀胱前列腺）',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '肾结石', '肾积水', '输尿管结石', '前列腺增生', '膀胱结石'],
+      },
+      {
+        key: 'thyroid-us-color',
+        name: '甲状腺B超（彩色多普勒）',
+        defaultResult: '甲状腺大小形态正常，未见明显结节',
+        presetResults: [
+          '',
+          '甲状腺大小形态正常，未见明显结节，CDFI血流正常',
+          '甲状腺右叶结节（TI-RADS 3类）',
+          '甲状腺双叶多发结节（TI-RADS 4a类）',
+          '甲状腺弥漫性病变（考虑桥本）',
+          '甲状腺左叶结节（TI-RADS 4b类，建议穿刺）',
+        ],
+      },
+      {
+        key: 'cardiac-color-doppler',
+        name: '心脏彩超（彩色多普勒）',
+        defaultResult: '各房室内径正常，室壁运动协调，各瓣膜未见明显异常',
+        presetResults: [
+          '',
+          '各房室内径正常，室壁运动协调，各瓣膜未见明显异常，EF 65%',
+          '左室舒张功能减退，EF正常',
+          '左室壁增厚（高血压性改变）',
+          '二尖瓣轻度反流',
+          '主动脉瓣钙化伴轻度狭窄',
+          '节段性室壁运动异常（考虑冠心病）',
+          '左心功能减低，EF 45%',
+        ],
+      },
+      {
+        key: 'carotid-artery-us',
+        name: '颈动脉B超',
+        defaultResult: '双侧颈动脉未见明显异常',
+        presetResults: ['', '双侧颈动脉未见明显异常', '颈动脉内膜增厚', '颈动脉斑块形成', '颈动脉狭窄（轻度）', '颈动脉狭窄（中度以上）'],
+      },
+      {
+        key: 'scrotum-color-us',
+        name: '阴囊彩超（彩色多普勒）',
+        defaultResult: '双侧睾丸附睾大小形态正常，血流信号未见异常',
+        presetResults: [
+          '',
+          '双侧睾丸附睾大小形态正常，血流信号未见异常',
+          '精索静脉曲张（左侧）',
+          '附睾头囊肿',
+          '睾丸微石症',
+          '睾丸扭转（急诊！血流信号消失）',
+          '附睾炎（血流信号增多）',
+        ],
+      },
       {
         key: 'abdominal-us',
         name: '腹部B超（肝胆胰脾肾）',
@@ -2291,6 +2441,79 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '阴道微生态检测',
         defaultResult: '正常',
         presetResults: ['', '正常', '菌群失调', '乳酸杆菌减少', '需氧菌性阴道炎'],
+      },
+      // 男科专项检查
+      {
+        key: 'npt-monitor',
+        name: 'NPT监测（夜间阴茎勃起监测）',
+        defaultResult: '夜间勃起功能正常',
+        presetResults: ['', '夜间勃起功能正常', '夜间勃起次数减少', '夜间勃起硬度不足', '未见有效夜间勃起（器质性ED可能）'],
+      },
+      {
+        key: 'penile-doppler',
+        name: '阴茎血流超声（阴茎彩色多普勒超声）',
+        defaultResult: '阴茎血流未见明显异常',
+        presetResults: ['', '阴茎血流未见明显异常', '阴茎动脉供血不足', '阴茎静脉漏可能', '海绵体回声不均'],
+      },
+      {
+        key: 'penile-injection-test',
+        name: '阴茎海绵体注射血管活性药物试验',
+        defaultResult: '阴性',
+        presetResults: ['', '阴性（正常勃起）', '阳性（血管性ED可能）', '勃起不充分', '异常勃起'],
+      },
+      {
+        key: 'penile-neurophysiology',
+        name: '阴茎神经电生理检查',
+        defaultResult: '未见明显异常',
+        presetResults: ['', '未见明显异常', '阴茎背神经体感诱发电位异常', '球海绵体反射潜伏期延长', '神经传导速度减慢'],
+      },
+      {
+        key: 'prostatic-fluid',
+        name: '前列腺液常规',
+        defaultResult: '正常',
+        presetResults: ['', '正常', '白细胞增多（考虑前列腺炎）', '卵磷脂小体减少', '白细胞增多伴卵磷脂小体减少'],
+      },
+      {
+        key: 'iief-5',
+        name: '勃起功能国际指数（IIEF-5）',
+        defaultResult: '无勃起功能障碍',
+        presetResults: ['', '无勃起功能障碍（≥22分）', '轻度ED（12-21分）', '中度ED（8-11分）', '重度ED（≤7分）'],
+      },
+      {
+        key: 'pedt',
+        name: '早泄诊断量表（PEDT）',
+        defaultResult: '无早泄',
+        presetResults: ['', '无早泄（≤8分）', '可能早泄（9-10分）', '早泄（≥11分）'],
+      },
+      {
+        key: 'semen-analysis-detail',
+        name: '精液分析（详细）',
+        defaultResult: '各项参数正常',
+        presetResults: ['', '各项参数正常', '少精子症', '弱精子症', '畸形精子症', '无精子症', '精液不液化', '白细胞精子症'],
+      },
+      {
+        key: 'semen-dna-frag',
+        name: '精子DNA碎片指数（DFI）',
+        defaultResult: '正常',
+        presetResults: ['', '正常（DFI<15%）', '临界（15%-30%）', '异常（DFI>30%）'],
+      },
+      {
+        key: 'testosterone-total',
+        name: '总睾酮（T）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '降低（性腺功能减退可能）', '升高'],
+      },
+      {
+        key: 'free-testosterone',
+        name: '游离睾酮（FT）',
+        defaultResult: '正常范围',
+        presetResults: ['', '正常范围', '降低', '升高'],
+      },
+      {
+        key: 'psa-total',
+        name: '前列腺特异性抗原（PSA）',
+        defaultResult: '正常',
+        presetResults: ['', '正常（<4ng/ml）', '轻度升高（4-10ng/ml）', '明显升高（>10ng/ml，前列腺癌可能）', 'f/t比值降低'],
       },
     ],
   },

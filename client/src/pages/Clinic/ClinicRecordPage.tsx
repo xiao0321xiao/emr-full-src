@@ -824,13 +824,17 @@ const ClinicRecordPage = () => {
       border-top: none;
     }
     .patient-row span {
-      white-space: nowrap;
+      white-space: normal;
+      word-break: break-all;
+      line-height: 1.5;
     }
-    /* section — 单个 section 不跨页拆分 */
+    .patient-row .dept-cell {
+      flex: 1;
+      min-width: 0;
+    }
+    /* section — 默认允许跨页，避免大块内容整体推到下一页 */
     .section {
       margin-bottom: 4px;
-      break-inside: avoid;
-      page-break-inside: avoid;
     }
     .section-label {
       font-weight: normal;
@@ -867,8 +871,6 @@ const ClinicRecordPage = () => {
     }
     .rx-item {
       margin-bottom: 2px;
-      break-inside: avoid;
-      page-break-inside: avoid;
     }
     .rx-usage {
       padding-left: 2em;
@@ -879,8 +881,8 @@ const ClinicRecordPage = () => {
       margin-top: 10px;
       margin-bottom: 6px;
       line-height: 1;
-      break-inside: avoid;
-      page-break-inside: avoid;
+      break-before: avoid;
+      page-break-before: avoid;
     }
     .signature-block > span {
       vertical-align: middle;
@@ -899,33 +901,7 @@ const ClinicRecordPage = () => {
       vertical-align: middle;
       margin-left: 4px;
     }
-    /* 页脚：页码 + 打印时间 */
-    .footer {
-      position: fixed;
-      bottom: 4mm;
-      left: 14mm;
-      right: 14mm;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 8.5pt;
-      color: #666;
-    }
-    .footer-left {
-      width: 33%;
-      visibility: hidden;
-    }
-    .footer-center {
-      width: 34%;
-      text-align: center;
-    }
-    .footer-center::before {
-      content: "第 " counter(page) " 页";
-    }
-    .footer-right {
-      width: 33%;
-      text-align: right;
-    }
+    /* 页脚：已移除，不再显示页码和打印时间 */
     /* 避免孤行 */
     p {
       orphans: 2;
@@ -977,10 +953,10 @@ const ClinicRecordPage = () => {
     <span>性别：${record.gender || '____'}</span>
     <span>登记号：${record.recordNo}</span>
   </div>
-  <div class="patient-row second">
-    <span>就诊科室：${getDepartmentDisplay(record.department, record.departments)}门诊</span>
-    <span>就诊日期：${visitDateStr}</span>
-  </div>
+   <div class="patient-row second">
+     <span class="dept-cell">就诊科室：${getDepartmentDisplay(record.department, record.departments)}门诊</span>
+     <span>就诊日期：${visitDateStr}</span>
+   </div>
 
   ${textSection('主　　诉：', record.chiefComplaint, true)}
   ${textSection('现　病　史：', record.presentIllness, true)}
@@ -998,14 +974,8 @@ const ClinicRecordPage = () => {
        ? `<img src="${signatureAbsUrl}" class="signature-img" alt="医师签名"/>`
        : `<span class="signature-line"></span>`}
    </div>
-
-   <div class="footer">
-    <div class="footer-left"></div>
-    <div class="footer-center"></div>
-    <div class="footer-right">打印时间：${printTimeStr}</div>
-  </div>
-</body>
-</html>
+ </body>
+ </html>
     `;
 
     printWin.document.open();
@@ -1347,9 +1317,9 @@ const ClinicRecordPage = () => {
         className="py-1.5 border-b"
         style={{ borderColor: '#2d3748' }}
       >
-        <div className="flex justify-between items-center text-sm">
-          <span>就诊科室：{getDepartmentDisplay(record.department, record.departments)}门诊</span>
-          <span>就诊日期：{visitDateFormatted}</span>
+        <div className="flex justify-between items-start text-sm gap-3">
+          <span className="flex-1 min-w-0 break-all whitespace-normal leading-relaxed">就诊科室：{getDepartmentDisplay(record.department, record.departments)}门诊</span>
+          <span className="flex-shrink-0">就诊日期：{visitDateFormatted}</span>
         </div>
       </div>
     </div>

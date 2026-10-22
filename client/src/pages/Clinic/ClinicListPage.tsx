@@ -770,39 +770,83 @@ const ClinicListPage = () => {
 
     setUploading(true);
     try {
+      const dateStr = uploadForm.visitDate.slice(0, 10).replace(/-/g, '');
+      const recordNo = `MZ${dateStr}${Math.floor(Math.random() * 9000 + 1000)}`;
+      const diagLines = uploadForm.diagnosis
+        .split(/\n|，|；|,|;/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const diagnoses = diagLines.length > 0
+        ? diagLines.map((line) => ({ diseaseKey: line, displayName: line }))
+        : [{ diseaseKey: '未填写', displayName: '未填写' }];
+
+      const payload: CreateClinicRecordRequest = {
+        recordNo,
+        patientName: uploadForm.recordName.trim(),
+        gender: '',
+        age: '',
+        phone: '',
+        department: uploadForm.department.trim() || '未指定科室',
+        departments: [uploadForm.department.trim() || '未指定科室'],
+        visitDate: uploadForm.visitDate,
+        chiefComplaint: uploadForm.recordName.trim(),
+        presentIllness: uploadForm.content.trim(),
+        pastHistory: '无',
+        personalHistory: '',
+        familyHistory: '',
+        physicalExam: {
+          consciousness: [] as string[],
+          orientation: [] as string[],
+          perception: [] as string[],
+          thinking: [] as string[],
+          emotion: [] as string[],
+          cognition: [] as string[],
+          behavior: [] as string[],
+          general: '',
+          notes: '',
+        },
+        auxiliaryExam: '',
+        diagnoses,
+        treatmentPlan: [],
+        nonDrugTreatment: '',
+        healthEducation: '',
+        prescriptions: [],
+        doctorName: '',
+      };
+
+      const result = await createClinicRecord(payload);
+
       const newRecord = {
-        id: `upload_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        id: result.id,
         recordName: uploadForm.recordName.trim(),
         visitDate: uploadForm.visitDate,
         department: uploadForm.department.trim() || '未指定科室',
         diagnosis: uploadForm.diagnosis.trim(),
         content: uploadForm.content.trim(),
         createdAt: Date.now(),
+        synced: true,
       };
 
-      // 写入本地病历列表 key
       const existingRaw = localStorage.getItem(UPLOADED_KEY);
       const existing = existingRaw ? JSON.parse(existingRaw) : [];
       existing.unshift(newRecord);
       localStorage.setItem(UPLOADED_KEY, JSON.stringify(existing));
 
-      // 同步写入管理员后台 key（模拟HIS系统）
-      const hisRaw = localStorage.getItem(HIS_UPLOADED_KEY);
-      const hisRecords = hisRaw ? JSON.parse(hisRaw) : [];
-      hisRecords.unshift({
-        ...newRecord,
-        source: 'patient_upload',
-        syncedAt: Date.now(),
-      });
-      localStorage.setItem(HIS_UPLOADED_KEY, JSON.stringify(hisRecords));
+      const syncedRaw = localStorage.getItem(SYNCED_IDS_KEY);
+      const syncedIds = syncedRaw ? JSON.parse(syncedRaw) : [];
+      syncedIds.push(result.id);
+      localStorage.setItem(SYNCED_IDS_KEY, JSON.stringify(syncedIds));
 
       toast.success('上传成功，病历已同步至医生工作站');
       setUploadOpen(false);
       setUploadForm({ recordName: '', visitDate: '', department: '', diagnosis: '', content: '' });
       loadRecords();
     } catch (err: unknown) {
-      logger.error('上传病历失败', err);
-      toast.error('上传失败，请稍后重试');
+      logger.error('上传病历到HIS失败', err);
+      const msg =
+        (err as { response?: { data?: { error?: { message?: string } } } })
+          ?.response?.data?.error?.message || '上传失败，请稍后重试';
+      toast.error(msg);
     } finally {
       setUploading(false);
     }
