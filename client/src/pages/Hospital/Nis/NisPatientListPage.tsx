@@ -100,7 +100,32 @@ export default function NisPatientListPage() {
   };
 
   const handleExport = () => {
-    toast.success('患者列表已导出为 Excel');
+    const headers = ['住院号', '姓名', '性别', '年龄', '床号', '诊断', '护理级别', '状态', '责任护士', '入院日期'];
+    const rows = filtered.map((p) => [
+      p.id,
+      p.name,
+      p.gender,
+      `${p.age}岁`,
+      p.bed,
+      p.diagnosis,
+      p.level,
+      p.status,
+      p.nurse,
+      p.admitDate,
+    ]);
+    const csvContent = [headers, ...rows].map((row) => row.join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `患者列表_${new Date().toLocaleDateString('zh-CN')}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success('患者列表已导出');
+  };
+
+  const handleAdvancedFilter = () => {
+    toast.info('高级筛选功能开发中');
   };
 
   const stats = {
@@ -221,7 +246,7 @@ export default function NisPatientListPage() {
               <SelectItem value="出院">出院</SelectItem>
             </SelectContent>
           </Select>
-          <Button variant="outline" size="sm" className="h-9">
+          <Button variant="outline" size="sm" className="h-9" onClick={handleAdvancedFilter}>
             <Filter className="w-4 h-4 mr-1" /> 高级筛选
           </Button>
         </CardContent>

@@ -10,6 +10,7 @@ import {
   CheckCircle,
   XCircle,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import {
@@ -63,18 +64,20 @@ const MOCK_DEPT_STATS: { dept: string; count: number; percent: number; color: st
 
 const MOCK_URGENT_SAMPLES: { id: string; patientName: string; patientId: string; item: string; dept: string; priority: string; receivedAt: string; status: string }[] = [];
 
-const MOCK_QC_STATUS = [
-  { name: '生化分析仪1号', status: 'normal', lastCheck: '14:00', result: '在控' },
-  { name: '血液分析仪', status: 'normal', lastCheck: '13:30', result: '在控' },
-  { name: '免疫分析仪', status: 'warning', lastCheck: '14:30', result: '1个项目偏高' },
-  { name: '凝血分析仪', status: 'normal', lastCheck: '13:00', result: '在控' },
-  { name: '血气分析仪', status: 'normal', lastCheck: '14:15', result: '在控' },
-];
+const MOCK_QC_STATUS: { name: string; status: string; lastCheck: string; result: string }[] = [];
 
 export default function LisDashboardPage() {
   const maxCount = Math.max(...MOCK_DEPT_STATS.map((d) => d.count), 1);
   const totalSamples = MOCK_DEPT_STATS.reduce((sum, d) => sum + d.count, 0);
-  const completedRate = 92.5;
+  const completedRate = 0;
+  const pendingReviews = 0;
+  const urgentSamples = 0;
+  const qcAbnormalCount = 0;
+  const qcTotalCount = 0;
+
+  const handleViewDetail = () => {
+    toast.info('功能开发中');
+  };
 
   return (
     <div className="space-y-4">
@@ -95,7 +98,7 @@ export default function LisDashboardPage() {
           icon={<FlaskConical className="w-5 h-5" />}
           value={totalSamples}
           label="今日标本数"
-          change={8.5}
+          change={0}
           iconBg="bg-blue-100"
           iconColor="text-blue-600"
         />
@@ -103,31 +106,31 @@ export default function LisDashboardPage() {
           icon={<FileCheck className="w-5 h-5" />}
           value={`${completedRate}%`}
           label="报告完成率"
-          change={2.3}
+          change={0}
           iconBg="bg-emerald-100"
           iconColor="text-emerald-600"
         />
         <StatCard
           icon={<Clock className="w-5 h-5" />}
-          value={47}
+          value={pendingReviews}
           label="待审核报告"
-          change={-5.1}
+          change={0}
           iconBg="bg-amber-100"
           iconColor="text-amber-600"
         />
         <StatCard
           icon={<AlertTriangle className="w-5 h-5" />}
-          value={5}
+          value={urgentSamples}
           label="急诊标本"
-          change={-12.3}
+          change={0}
           iconBg="bg-red-100"
           iconColor="text-red-600"
         />
         <StatCard
           icon={<Activity className="w-5 h-5" />}
-          value="1/10"
+          value={`${qcAbnormalCount}/${qcTotalCount}`}
           label="质控异常项"
-          change={1}
+          change={0}
           iconBg="bg-purple-100"
           iconColor="text-purple-600"
         />
@@ -144,27 +147,31 @@ export default function LisDashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4">
-            <div className="space-y-4">
-              {MOCK_DEPT_STATS.map((item) => (
-                <div key={item.dept} className="flex items-center gap-3">
-                  <div className="w-24 text-sm text-slate-600">{item.dept}</div>
-                  <div className="flex-1 h-7 bg-slate-100 rounded overflow-hidden relative">
-                    <div
-                      className={`h-full ${item.color} rounded transition-all duration-500`}
-                      style={{ width: `${(item.count / maxCount) * 100}%` }}
-                    />
-                    <div className="absolute inset-0 flex items-center px-2 text-xs font-medium text-white">
-                      {item.count} 份
+            {MOCK_DEPT_STATS.length === 0 ? (
+              <div className="py-8 text-center text-sm text-slate-400">暂无数据</div>
+            ) : (
+              <div className="space-y-4">
+                {MOCK_DEPT_STATS.map((item) => (
+                  <div key={item.dept} className="flex items-center gap-3">
+                    <div className="w-24 text-sm text-slate-600">{item.dept}</div>
+                    <div className="flex-1 h-7 bg-slate-100 rounded overflow-hidden relative">
+                      <div
+                        className={`h-full ${item.color} rounded transition-all duration-500`}
+                        style={{ width: `${(item.count / maxCount) * 100}%` }}
+                      />
+                      <div className="absolute inset-0 flex items-center px-2 text-xs font-medium text-white">
+                        {item.count} 份
+                      </div>
+                    </div>
+                    <div className="w-16 text-right">
+                      <Badge variant="outline" className="text-xs">
+                        {item.percent}%
+                      </Badge>
                     </div>
                   </div>
-                  <div className="w-16 text-right">
-                    <Badge variant="outline" className="text-xs">
-                      {item.percent}%
-                    </Badge>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -177,32 +184,36 @@ export default function LisDashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-3 space-y-2">
-            {MOCK_QC_STATUS.map((item) => (
-              <div
-                key={item.name}
-                className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50"
-              >
-                <div className="flex items-center gap-2">
-                  <div
-                    className={`w-2.5 h-2.5 rounded-full ${
-                      item.status === 'normal' ? 'bg-emerald-500' : 'bg-amber-500'
-                    }`}
-                  />
-                  <div>
-                    <div className="text-sm font-medium text-slate-700">{item.name}</div>
-                    <div className="text-xs text-slate-400">最近质控：{item.lastCheck}</div>
-                  </div>
-                </div>
-                <Badge
-                  variant={item.status === 'normal' ? 'default' : 'secondary'}
-                  className={`text-xs ${
-                    item.status === 'normal' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
-                  }`}
+            {MOCK_QC_STATUS.length === 0 ? (
+              <div className="py-6 text-center text-sm text-slate-400">暂无质控数据</div>
+            ) : (
+              MOCK_QC_STATUS.map((item) => (
+                <div
+                  key={item.name}
+                  className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50"
                 >
-                  {item.result}
-                </Badge>
-              </div>
-            ))}
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={`w-2.5 h-2.5 rounded-full ${
+                        item.status === 'normal' ? 'bg-emerald-500' : 'bg-amber-500'
+                      }`}
+                    />
+                    <div>
+                      <div className="text-sm font-medium text-slate-700">{item.name}</div>
+                      <div className="text-xs text-slate-400">最近质控：{item.lastCheck}</div>
+                    </div>
+                  </div>
+                  <Badge
+                    variant={item.status === 'normal' ? 'default' : 'secondary'}
+                    className={`text-xs ${
+                      item.status === 'normal' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                    }`}
+                  >
+                    {item.result}
+                  </Badge>
+                </div>
+              ))
+            )}
           </CardContent>
         </Card>
       </div>
@@ -233,41 +244,54 @@ export default function LisDashboardPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {MOCK_URGENT_SAMPLES.map((sample) => (
-                <TableRow key={sample.id} className="hover:bg-slate-50">
-                  <TableCell className="font-mono text-sm text-slate-600">{sample.id}</TableCell>
-                  <TableCell className="font-medium text-slate-800">{sample.patientName}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{sample.item}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{sample.dept}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant="destructive"
-                      className={`text-xs ${sample.priority === 'emergency' ? '' : 'bg-amber-500'}`}
-                    >
-                      {sample.priority === 'emergency' ? '急诊' : '急查'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-sm text-slate-600">{sample.receivedAt}</TableCell>
-                  <TableCell>
-                    {sample.status === 'completed' ? (
-                      <Badge variant="default" className="text-xs bg-emerald-500">
-                        <CheckCircle className="w-3 h-3 mr-1" />已完成
-                      </Badge>
-                    ) : sample.status === 'testing' ? (
-                      <Badge variant="secondary" className="text-xs">
-                        <Activity className="w-3 h-3 mr-1" />检测中
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-xs text-amber-600 border-amber-300">
-                        <Clock className="w-3 h-3 mr-1" />待检测
-                      </Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <button className="text-sm text-blue-600 hover:text-blue-700">查看详情</button>
+              {MOCK_URGENT_SAMPLES.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8 text-sm text-slate-400">
+                    暂无急诊/危急标本
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                MOCK_URGENT_SAMPLES.map((sample) => (
+                  <TableRow key={sample.id} className="hover:bg-slate-50">
+                    <TableCell className="font-mono text-sm text-slate-600">{sample.id}</TableCell>
+                    <TableCell className="font-medium text-slate-800">{sample.patientName}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{sample.item}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{sample.dept}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="destructive"
+                        className={`text-xs ${sample.priority === 'emergency' ? '' : 'bg-amber-500'}`}
+                      >
+                        {sample.priority === 'emergency' ? '急诊' : '急查'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-sm text-slate-600">{sample.receivedAt}</TableCell>
+                    <TableCell>
+                      {sample.status === 'completed' ? (
+                        <Badge variant="default" className="text-xs bg-emerald-500">
+                          <CheckCircle className="w-3 h-3 mr-1" />已完成
+                        </Badge>
+                      ) : sample.status === 'testing' ? (
+                        <Badge variant="secondary" className="text-xs">
+                          <Activity className="w-3 h-3 mr-1" />检测中
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-xs text-amber-600 border-amber-300">
+                          <Clock className="w-3 h-3 mr-1" />待检测
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <button
+                        className="text-sm text-blue-600 hover:text-blue-700"
+                        onClick={handleViewDetail}
+                      >
+                        查看详情
+                      </button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </div>

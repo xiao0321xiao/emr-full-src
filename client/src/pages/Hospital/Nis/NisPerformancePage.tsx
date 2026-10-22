@@ -19,26 +19,42 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Label } from '@client/src/components/ui/label';
 
-const MOCK_PERFORMANCE = [
-  { id: 1, nurse: '张护士', dept: '心内科', tasks: 145, patients: 42, docs: 86, overtime: 12, score: 92, rank: 1 },
-  { id: 2, nurse: '王护士', dept: '心内科', tasks: 138, patients: 38, docs: 92, overtime: 16, score: 88, rank: 2 },
-  { id: 3, nurse: '李护士', dept: '心内科', tasks: 125, patients: 40, docs: 78, overtime: 8, score: 85, rank: 3 },
-  { id: 4, nurse: '钱护士', dept: '心内科', tasks: 118, patients: 35, docs: 72, overtime: 10, score: 82, rank: 4 },
-  { id: 5, nurse: '赵护士', dept: '心内科', tasks: 110, patients: 36, docs: 68, overtime: 6, score: 78, rank: 5 },
-  { id: 6, nurse: '孙护士', dept: '心内科', tasks: 98, patients: 30, docs: 65, overtime: 4, score: 75, rank: 6 },
-  { id: 7, nurse: '周护士', dept: '心内科', tasks: 92, patients: 28, docs: 60, overtime: 5, score: 72, rank: 7 },
-  { id: 8, nurse: '吴护士', dept: '心内科', tasks: 85, patients: 25, docs: 55, overtime: 3, score: 68, rank: 8 },
-];
+interface PerfItem {
+  id: number;
+  nurse: string;
+  dept: string;
+  tasks: number;
+  patients: number;
+  docs: number;
+  overtime: number;
+  score: number;
+  rank: number;
+}
+
+const INITIAL_PERFORMANCE: PerfItem[] = [];
 
 export default function NisPerformancePage() {
   const [period, setPeriod] = useState('month');
   const [deptFilter, setDeptFilter] = useState('all');
+  const [data, setData] = useState<PerfItem[]>(INITIAL_PERFORMANCE);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailNurse, setDetailNurse] = useState<PerfItem | null>(null);
 
-  const filtered = MOCK_PERFORMANCE.filter((p) => deptFilter === 'all' || p.dept === deptFilter);
+  const filtered = data.filter((p) => deptFilter === 'all' || p.dept === deptFilter);
 
   const totalTasks = filtered.reduce((sum, p) => sum + p.tasks, 0);
-  const avgScore = filtered.length > 0 ? Math.round(filtered.reduce((sum, p) => sum + p.score, 0) / filtered.length) : 0;
+  const avgScore = filtered.length > 0
+    ? Math.round(filtered.reduce((sum, p) => sum + p.score, 0) / filtered.length)
+    : 0;
   const totalOvertime = filtered.reduce((sum, p) => sum + p.overtime, 0);
   const totalDocs = filtered.reduce((sum, p) => sum + p.docs, 0);
 
@@ -57,15 +73,42 @@ export default function NisPerformancePage() {
   };
 
   const handleExport = () => {
+    const headers = ['排名', '护士', '科室', '执行任务', '管床患者', '文书数量', '加班时长(h)', '绩效分'];
+    const rows = filtered.map((p) => [
+      `第${p.rank}名`,
+      p.nurse,
+      p.dept,
+      String(p.tasks),
+      String(p.patients),
+      String(p.docs),
+      String(p.overtime),
+      String(p.score),
+    ]);
+    const csvContent = [headers, ...rows].map((row) => row.join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `护理绩效统计_${new Date().toLocaleDateString('zh-CN')}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
     toast.success('绩效统计报表已导出');
   };
 
-  const handleViewDetail = (nurse: string) => {
-    toast.info(`查看 ${nurse} 的绩效详情`);
+  const handleViewDetail = (nurse: PerfItem) => {
+    setDetailNurse(nurse);
+    setDetailOpen(true);
   };
 
   const handleRecalculate = () => {
     toast.success('绩效数据已重新计算');
+  };
+
+  const periodLabels: Record<string, string> = {
+    week: '本周',
+    month: '本月',
+    quarter: '本季度',
+    year: '本年度',
   };
 
   return (
@@ -174,7 +217,7 @@ export default function NisPerformancePage() {
             </SelectContent>
           </Select>
           <div className="ml-auto text-sm text-slate-500">
-            统计时间：2024-01-01 ~ 2024-01-31
+            统计周期：{periodLabels[period]}
           </div>
         </CardContent>
       </Card>
@@ -202,27 +245,92 @@ export default function NisPerformancePage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((p) => (
-                <TableRow key={p.id} className="hover:bg-slate-50">
-                  <TableCell>{getRankBadge(p.rank)}</TableCell>
-                  <TableCell className="text-sm font-medium text-slate-800">{p.nurse}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{p.dept}</TableCell>
-                  <TableCell className="text-sm text-slate-700">{p.tasks}项</TableCell>
-                  <TableCell className="text-sm text-slate-700">{p.patients}人</TableCell>
-                  <TableCell className="text-sm text-slate-700">{p.docs}份</TableCell>
-                  <TableCell className="text-sm text-slate-700">{p.overtime}h</TableCell>
-                  <TableCell className={getScoreColor(p.score)}>{p.score}分</TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" className="h-7 text-xs text-blue-600" onClick={() => handleViewDetail(p.nurse)}>
-                      查看详情
-                    </Button>
+              {filtered.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-12 text-slate-400 text-sm">
+                    <Award className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                    暂无绩效数据
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                filtered.map((p) => (
+                  <TableRow key={p.id} className="hover:bg-slate-50">
+                    <TableCell>{getRankBadge(p.rank)}</TableCell>
+                    <TableCell className="text-sm font-medium text-slate-800">{p.nurse}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{p.dept}</TableCell>
+                    <TableCell className="text-sm text-slate-700">{p.tasks}项</TableCell>
+                    <TableCell className="text-sm text-slate-700">{p.patients}人</TableCell>
+                    <TableCell className="text-sm text-slate-700">{p.docs}份</TableCell>
+                    <TableCell className="text-sm text-slate-700">{p.overtime}h</TableCell>
+                    <TableCell className={getScoreColor(p.score)}>{p.score}分</TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs text-blue-600"
+                        onClick={() => handleViewDetail(p)}
+                      >
+                        查看详情
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </div>
       </Card>
+
+      {/* 绩效详情弹窗 */}
+      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>绩效详情</DialogTitle>
+          </DialogHeader>
+          {detailNurse && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-lg">
+                <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
+                  <Users className="w-6 h-6 text-blue-600" />
+                </div>
+                <div>
+                  <div className="font-bold text-slate-800 text-lg">{detailNurse.nurse}</div>
+                  <div className="text-sm text-slate-500">{detailNurse.dept} · {`第${detailNurse.rank}名`}</div>
+                </div>
+                <div className="ml-auto text-right">
+                  <div className={`text-2xl font-bold ${getScoreColor(detailNurse.score)}`}>
+                    {detailNurse.score}
+                  </div>
+                  <div className="text-xs text-slate-400">绩效分</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-xs text-slate-400">执行任务</Label>
+                  <div className="text-slate-700 font-medium mt-0.5">{detailNurse.tasks} 项</div>
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-400">管床患者</Label>
+                  <div className="text-slate-700 font-medium mt-0.5">{detailNurse.patients} 人</div>
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-400">文书数量</Label>
+                  <div className="text-slate-700 font-medium mt-0.5">{detailNurse.docs} 份</div>
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-400">加班时长</Label>
+                  <div className="text-slate-700 font-medium mt-0.5">{detailNurse.overtime} 小时</div>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetailOpen(false)}>
+              关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

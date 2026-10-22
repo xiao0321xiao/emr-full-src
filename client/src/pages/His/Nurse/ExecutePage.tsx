@@ -12,6 +12,7 @@ import {
 } from '@client/src/components/ui/popover';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { ChevronsUpDown, Check } from 'lucide-react';
 import {
   Command,
@@ -35,6 +36,19 @@ const orderTypeMap: Record<string, string> = {
   long_term: '长期',
   temporary: '临时',
 };
+
+const statusFilterOptions = [
+  { value: '', label: '全部' },
+  { value: 'pending', label: '待执行' },
+  { value: 'active', label: '执行中' },
+  { value: 'executed', label: '已完成' },
+];
+
+const typeFilterOptions = [
+  { value: '', label: '全部' },
+  { value: 'long_term', label: '长期' },
+  { value: 'temporary', label: '临时' },
+];
 
 export default function ExecutePage() {
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
@@ -189,28 +203,29 @@ export default function ExecutePage() {
           </div>
           <div className="flex items-center gap-2">
             <label className="text-sm text-slate-600 w-16">状态</label>
-            <select
+            <ComboboxSelect
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent w-32"
-            >
-              <option value="">全部</option>
-              <option value="pending">待执行</option>
-              <option value="active">执行中</option>
-              <option value="executed">已完成</option>
-            </select>
+              onChange={setStatusFilter}
+              options={statusFilterOptions}
+              placeholder="全部"
+              searchPlaceholder="搜索状态..."
+              allowCustom={false}
+              className="w-32"
+              size="sm"
+            />
           </div>
           <div className="flex items-center gap-2">
             <label className="text-sm text-slate-600 w-16">类型</label>
-            <select
+            <ComboboxSelect
               value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent w-32"
-            >
-              <option value="">全部</option>
-              <option value="long_term">长期</option>
-              <option value="temporary">临时</option>
-            </select>
+              onChange={setTypeFilter}
+              options={typeFilterOptions}
+              placeholder="全部"
+              searchPlaceholder="搜索类型..."
+              allowCustom={false}
+              className="w-32"
+              size="sm"
+            />
           </div>
         </div>
 

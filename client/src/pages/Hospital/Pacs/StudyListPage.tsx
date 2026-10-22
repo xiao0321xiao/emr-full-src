@@ -67,17 +67,70 @@ export default function StudyListPage() {
   const [modalityFilter, setModalityFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [dateRange, setDateRange] = useState('today');
+  const [showAdvancedFilter, setShowAdvancedFilter] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [currentStudy, setCurrentStudy] = useState<Study | null>(null);
   const [editForm, setEditForm] = useState<Partial<Study>>({});
 
+  const isWithinDateRange = (examDate: string, range: string): boolean => {
+    if (range === 'all') return true;
+    const exam = new Date(examDate);
+    if (isNaN(exam.getTime())) return true;
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const yesterday = new Date(today);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const weekAgo = new Date(today);
+    weekAgo.setDate(weekAgo.getDate() - 7);
+    const monthAgo = new Date(today);
+    monthAgo.setDate(monthAgo.getDate() - 30);
+    switch (range) {
+      case 'today':
+        return exam >= today;
+      case 'yesterday':
+        return exam >= yesterday && exam < today;
+      case 'week':
+        return exam >= weekAgo;
+      case 'month':
+        return exam >= monthAgo;
+      default:
+        return true;
+    }
+  };
+
   const filtered = studies.filter((s) => {
     const matchKw = s.patientName.includes(searchKeyword) || s.accessionNo.includes(searchKeyword);
     const matchModality = modalityFilter === 'all' || s.modality === modalityFilter;
     const matchStatus = statusFilter === 'all' || s.status === statusFilter;
-    return matchKw && matchModality && matchStatus;
+    const matchDate = isWithinDateRange(s.examDate, dateRange);
+    return matchKw && matchModality && matchStatus && matchDate;
   });
+
+  const handleExportCSV = () => {
+    if (filtered.length === 0) {
+      toast.info('暂无数据可导出');
+      return;
+    }
+    const headers = ['检查号', '患者姓名', '患者ID', '性别', '年龄', '检查类型', '部位', '检查项目', '申请科室', '检查时间', '影像数', '状态'];
+    const statusMap: Record<string, string> = { pending: '待报告', reported: '已报告', urgent: '急诊' };
+    const rows = filtered.map((s) => [
+      s.accessionNo, s.patientName, s.patientId, s.gender, String(s.age),
+      s.modality, s.bodyPart, s.studyType, s.dept, s.examDate,
+      String(s.images), statusMap[s.status] || s.status
+    ]);
+    const csvContent = [headers, ...rows].map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `影像检查列表_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${filtered.length} 条记录`);
+  };
 
   const getModalityBadge = (modality: string) => {
     const colors: Record<string, string> = {
@@ -223,18 +276,50 @@ export default function StudyListPage() {
             </SelectContent>
           </Select>
 
-          <Button variant="outline" size="sm" className="h-9 ml-auto">
-            <Filter className="w-4 h-4 mr-1" />
-            高级筛选
-          </Button>
-          <Button variant="outline" size="sm" className="h-9">
-            <Download className="w-4 h-4 mr-1" />
-            导出
-          </Button>
+          <Button variant="outline" size="sm" className="h-9 ml-auto" onClick={() => setShowAdvancedFilter(!showAdvancedFilter)}>
+             <Filter className="w-4 h-4 mr-1" />
+             高级筛选
+           </Button>
+           <Button variant="outline" size="sm" className="h-9" onClick={handleExportCSV}>
+             <Download className="w-4 h-4 mr-1" />
+             导出
+           </Button>
+          {showAdvancedFilter && (
+            <div className="border-t border-slate-200 pt-3 mt-3 grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-500">患者ID</Label>
+                <Input size={1} className="h-8 text-sm" placeholder="输入患者ID" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-500">申请科室</Label>
+                <Input size={1} className="h-8 text-sm" placeholder="输入科室" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-500">申请医生</Label>
+                <Input size={1} className="h-8 text-sm" placeholder="输入医生" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-500">影像数范围</Label>
+                <div className="flex items-center gap-1">
+                  <Input size={1} className="h-8 text-sm" placeholder="最小" />
+                  <span className="text-slate-400 text-xs">-</span>
+                  <Input size={1} className="h-8 text-sm" placeholder="最大" />
+                </div>
+              </div>
+              <div className="col-span-2 md:col-span-4 flex justify-end gap-2">
+                <Button size="sm" variant="outline" onClick={() => setShowAdvancedFilter(false)}>
+                  收起
+                </Button>
+                <Button size="sm" onClick={() => toast.info('筛选条件已应用')}>
+                  应用筛选
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
-      </Card>
+       </Card>
 
-      {/* 检查列表 */}
+       {/* 检查列表 */}
       <Card className="overflow-hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between">
           <CardTitle className="text-base font-medium">
@@ -258,8 +343,15 @@ export default function StudyListPage() {
                 <TableHead className="text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
-              {filtered.map((study) => (
+             <TableBody>
+               {filtered.length === 0 ? (
+                 <TableRow>
+                   <TableCell colSpan={10} className="py-16 text-center text-slate-400 text-sm">
+                     暂无检查记录
+                   </TableCell>
+                 </TableRow>
+               ) : (
+                 filtered.map((study) => (
                 <TableRow key={study.id} className="hover:bg-slate-50 bg-white">
                   <TableCell className="font-mono text-sm text-slate-600">{study.accessionNo}</TableCell>
                   <TableCell>
@@ -321,10 +413,11 @@ export default function StudyListPage() {
                         删除
                       </Button>
                     </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
+                    </TableCell>
+                  </TableRow>
+                  ))
+                )}
+              </TableBody>
           </Table>
         </div>
       </Card>

@@ -30,6 +30,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
 const PATIENT_INFO = {
   name: '张大爷',
@@ -476,18 +477,21 @@ export default function AnesthesiaPage() {
           <div className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs">药品名称</Label>
-              <Select defaultValue="丙泊酚">
-                <SelectTrigger className="h-9 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="丙泊酚">丙泊酚</SelectItem>
-                  <SelectItem value="舒芬太尼">舒芬太尼</SelectItem>
-                  <SelectItem value="瑞芬太尼">瑞芬太尼</SelectItem>
-                  <SelectItem value="罗库溴铵">罗库溴铵</SelectItem>
-                  <SelectItem value="咪达唑仑">咪达唑仑</SelectItem>
-                </SelectContent>
-              </Select>
+              <ComboboxSelect
+                value="丙泊酚"
+                onChange={() => {}}
+                options={[
+                  { value: '丙泊酚', label: '丙泊酚' },
+                  { value: '舒芬太尼', label: '舒芬太尼' },
+                  { value: '瑞芬太尼', label: '瑞芬太尼' },
+                  { value: '罗库溴铵', label: '罗库溴铵' },
+                  { value: '咪达唑仑', label: '咪达唑仑' },
+                ]}
+                placeholder="请选择药品"
+                searchPlaceholder="搜索药品名称"
+                allowCustom
+                size="default"
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">

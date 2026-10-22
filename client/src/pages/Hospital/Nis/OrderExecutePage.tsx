@@ -15,7 +15,9 @@ import {
   Filter,
   FileCheck,
   X,
+  Eye,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -36,28 +38,34 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 
-const MOCK_ORDERS = [
-  { id: 'O001', patient: '张大爷', bed: '201-1', type: 'medication', category: '长期医嘱', content: '阿司匹林肠溶片 100mg 口服 qd', time: '08:00', status: 'pending', frequency: '每日一次', startDate: '2024-01-10' },
-  { id: 'O002', patient: '王大爷', bed: '202-1', type: 'infusion', category: '长期医嘱', content: '生理盐水250ml + 硝酸甘油10mg 静滴 st', time: '09:00', status: 'pending', frequency: '即刻', startDate: '2024-01-15' },
-  { id: 'O003', patient: '刘大爷', bed: '203-1', type: 'vital', category: '长期医嘱', content: '测血压、脉搏、呼吸 q4h', time: '每4小时', status: 'pending', frequency: '每4小时', startDate: '2024-01-14' },
-  { id: 'O004', patient: '李阿姨', bed: '201-2', type: 'medication', category: '长期医嘱', content: '硝苯地平缓释片 30mg 口服 qd', time: '08:30', status: 'done', frequency: '每日一次', startDate: '2024-01-12', executor: '张护士' },
-  { id: 'O005', patient: '赵阿姨', bed: '202-2', type: 'medication', category: '长期医嘱', content: '阿托伐他汀钙片 20mg 口服 qn', time: '21:00', status: 'pending', frequency: '每晚一次', startDate: '2024-01-10' },
-  { id: 'O006', patient: '吴大爷', bed: '205-1', type: 'infusion', category: '临时医嘱', content: '5%葡萄糖250ml + 西地兰0.4mg 静推', time: '10:00', status: 'pending', frequency: '即刻', startDate: '2024-01-15', urgent: true },
-  { id: 'O007', patient: '孙大爷', bed: '204-1', type: 'treatment', category: '长期医嘱', content: '胰岛素皮下注射 早12U 中8U 晚10U', time: '三餐前', status: 'pending', frequency: '每日三次', startDate: '2024-01-11' },
-  { id: 'O008', patient: '郑阿姨', bed: '205-2', type: 'medication', category: '长期医嘱', content: '美托洛尔缓释片 47.5mg 口服 qd', time: '08:00', status: 'done', frequency: '每日一次', startDate: '2024-01-13', executor: '李护士' },
-  { id: 'O009', patient: '陈阿姨', bed: '203-2', type: 'vital', category: '临时医嘱', content: '急查指尖血糖', time: '现在', status: 'pending', frequency: '即刻', startDate: '2024-01-15' },
-  { id: 'O010', patient: '张大爷', bed: '201-1', type: 'treatment', category: '长期医嘱', content: '吸氧 2L/min 持续', time: '持续', status: 'ongoing', frequency: '持续', startDate: '2024-01-10' },
-];
+interface OrderItem {
+  id: string;
+  patient: string;
+  bed: string;
+  type: string;
+  category: string;
+  content: string;
+  time: string;
+  status: string;
+  frequency: string;
+  startDate: string;
+  executor?: string;
+  urgent?: boolean;
+}
+
+const INITIAL_ORDERS: OrderItem[] = [];
 
 export default function OrderExecutePage() {
   const [activeTab, setActiveTab] = useState('pending');
   const [typeFilter, setTypeFilter] = useState('all');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [showConfirm, setShowConfirm] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<typeof MOCK_ORDERS[0] | null>(null);
+  const [showDetail, setShowDetail] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<OrderItem | null>(null);
   const [executeNote, setExecuteNote] = useState('');
+  const [orders, setOrders] = useState<OrderItem[]>(INITIAL_ORDERS);
 
-  const filtered = MOCK_ORDERS.filter((o) => {
+  const filtered = orders.filter((o) => {
     const matchTab =
       activeTab === 'pending' ? o.status === 'pending' || o.status === 'ongoing' :
       activeTab === 'done' ? o.status === 'done' :
@@ -67,8 +75,10 @@ export default function OrderExecutePage() {
     return matchTab && matchType && matchKw;
   });
 
-  const pendingCount = MOCK_ORDERS.filter((o) => o.status === 'pending' || o.status === 'ongoing').length;
-  const doneCount = MOCK_ORDERS.filter((o) => o.status === 'done').length;
+  const pendingCount = orders.filter((o) => o.status === 'pending' || o.status === 'ongoing').length;
+  const doneCount = orders.filter((o) => o.status === 'done').length;
+  const overtimeCount = 0;
+  const ongoingCount = orders.filter((o) => o.status === 'ongoing').length;
 
   const getTypeIcon = (type: string) => {
     switch (type) {
@@ -97,15 +107,38 @@ export default function OrderExecutePage() {
     treatment: '治疗',
   };
 
-  const handleExecute = (order: typeof MOCK_ORDERS[0]) => {
+  const handleExecute = (order: OrderItem) => {
     setSelectedOrder(order);
+    setExecuteNote('');
     setShowConfirm(true);
   };
 
   const confirmExecute = () => {
+    if (!selectedOrder) return;
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === selectedOrder.id
+          ? { ...o, status: 'done', executor: '张护士' }
+          : o
+      )
+    );
+    toast.success(`医嘱执行成功：${selectedOrder.patient} - ${selectedOrder.content.slice(0, 20)}`);
     setShowConfirm(false);
     setExecuteNote('');
     setSelectedOrder(null);
+  };
+
+  const handleView = (order: OrderItem) => {
+    setSelectedOrder(order);
+    setShowDetail(true);
+  };
+
+  const handleScanCode = () => {
+    toast.info('扫码执行功能开发中');
+  };
+
+  const handleAdvancedFilter = () => {
+    toast.info('高级筛选功能开发中');
   };
 
   return (
@@ -122,7 +155,7 @@ export default function OrderExecutePage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={handleScanCode}>
             <QrCode className="w-4 h-4 mr-1" />
             扫码执行
           </Button>
@@ -156,7 +189,7 @@ export default function OrderExecutePage() {
         <Card className="overflow-hidden">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <div className="text-2xl font-bold text-red-600">2</div>
+              <div className="text-2xl font-bold text-red-600">{overtimeCount}</div>
               <div className="text-sm text-slate-500">超时未执行</div>
             </div>
             <div className="w-10 h-10 rounded-lg bg-red-100 text-red-600 flex items-center justify-center">
@@ -167,7 +200,7 @@ export default function OrderExecutePage() {
         <Card className="overflow-hidden">
           <CardContent className="p-4 flex items-center justify-between">
             <div>
-              <div className="text-2xl font-bold text-slate-800">5</div>
+              <div className="text-2xl font-bold text-slate-800">{ongoingCount}</div>
               <div className="text-sm text-slate-500">执行中</div>
             </div>
             <div className="w-10 h-10 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center">
@@ -210,7 +243,7 @@ export default function OrderExecutePage() {
               </button>
             ))}
           </div>
-          <Button variant="outline" size="sm" className="h-9 ml-auto">
+          <Button variant="outline" size="sm" className="h-9 ml-auto" onClick={handleAdvancedFilter}>
             <Filter className="w-4 h-4 mr-1" />
             高级筛选
           </Button>
@@ -256,58 +289,73 @@ export default function OrderExecutePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
-                  {filtered.map((order) => (
-                    <tr key={order.id} className="hover:bg-slate-50">
-                      <td className="px-4 py-3">
-                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${getTypeColor(order.type)}`}>
-                          {getTypeIcon(order.type)}
-                        </div>
-                        <div className="text-xs text-slate-400 text-center mt-0.5">{typeLabels[order.type]}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
-                            <User className="w-4 h-4 text-blue-600" />
-                          </div>
-                          <div className="font-medium text-slate-800">{order.patient}</div>
-                          {order.urgent && <Badge variant="destructive" className="text-xs">急</Badge>}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="flex items-center gap-1 text-slate-600">
-                          <BedDouble className="w-3.5 h-3.5 text-slate-400" />
-                          {order.bed}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-slate-700">{order.content}</td>
-                      <td className="px-4 py-3">
-                        <Badge variant="outline" className="text-xs">
-                          {order.category}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-slate-600 text-xs">{order.frequency}</td>
-                      <td className="px-4 py-3 text-slate-600">{order.time}</td>
-                      {activeTab === 'done' && (
-                        <td className="px-4 py-3 text-slate-600">{order.executor || '-'}</td>
-                      )}
-                      <td className="px-4 py-3 text-right">
-                        {(order.status === 'pending' || order.status === 'ongoing') && (
-                          <Button
-                            size="sm"
-                            variant={order.urgent ? 'destructive' : 'default'}
-                            className="h-7 text-xs"
-                            onClick={() => handleExecute(order)}
-                          >
-                            <FileCheck className="w-3 h-3 mr-1" />
-                            执行确认
-                          </Button>
-                        )}
-                        {order.status === 'done' && (
-                          <button className="text-sm text-slate-500 hover:text-slate-600">查看详情</button>
-                        )}
+                  {filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={activeTab === 'done' ? 9 : 8} className="text-center py-12 text-slate-400 text-sm">
+                        <FileCheck className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                        暂无医嘱数据
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    filtered.map((order) => (
+                      <tr key={order.id} className="hover:bg-slate-50">
+                        <td className="px-4 py-3">
+                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${getTypeColor(order.type)}`}>
+                            {getTypeIcon(order.type)}
+                          </div>
+                          <div className="text-xs text-slate-400 text-center mt-0.5">{typeLabels[order.type]}</div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
+                              <User className="w-4 h-4 text-blue-600" />
+                            </div>
+                            <div className="font-medium text-slate-800">{order.patient}</div>
+                            {order.urgent && <Badge variant="destructive" className="text-xs">急</Badge>}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="flex items-center gap-1 text-slate-600">
+                            <BedDouble className="w-3.5 h-3.5 text-slate-400" />
+                            {order.bed}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{order.content}</td>
+                        <td className="px-4 py-3">
+                          <Badge variant="outline" className="text-xs">
+                            {order.category}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 text-slate-600 text-xs">{order.frequency}</td>
+                        <td className="px-4 py-3 text-slate-600">{order.time}</td>
+                        {activeTab === 'done' && (
+                          <td className="px-4 py-3 text-slate-600">{order.executor || '-'}</td>
+                        )}
+                        <td className="px-4 py-3 text-right">
+                          {(order.status === 'pending' || order.status === 'ongoing') && (
+                            <Button
+                              size="sm"
+                              variant={order.urgent ? 'destructive' : 'default'}
+                              className="h-7 text-xs"
+                              onClick={() => handleExecute(order)}
+                            >
+                              <FileCheck className="w-3 h-3 mr-1" />
+                              执行确认
+                            </Button>
+                          )}
+                          {order.status === 'done' && (
+                            <button
+                              className="text-sm text-slate-500 hover:text-slate-600 inline-flex items-center gap-1"
+                              onClick={() => handleView(order)}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              查看详情
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -368,6 +416,69 @@ export default function OrderExecutePage() {
             <Button onClick={confirmExecute}>
               <CheckCircle className="w-4 h-4 mr-1" />
               确认执行
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 医嘱详情弹窗 */}
+      <Dialog open={showDetail} onOpenChange={setShowDetail}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>医嘱详情</DialogTitle>
+          </DialogHeader>
+          {selectedOrder && (
+            <div className="space-y-3">
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                <div className="flex items-center gap-2 mb-2">
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${getTypeColor(selectedOrder.type)}`}>
+                    {getTypeIcon(selectedOrder.type)}
+                  </div>
+                  <div>
+                    <div className="font-medium text-slate-800">{selectedOrder.patient} · {selectedOrder.bed}</div>
+                    <div className="text-xs text-slate-500">医嘱编号：{selectedOrder.id}</div>
+                  </div>
+                </div>
+                <div className="text-sm text-slate-700 bg-white rounded p-2 border border-blue-100">
+                  {selectedOrder.content}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <Label className="text-xs text-slate-400">医嘱类别</Label>
+                  <div className="text-slate-700">{selectedOrder.category}</div>
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-400">频次</Label>
+                  <div className="text-slate-700">{selectedOrder.frequency}</div>
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-400">开始日期</Label>
+                  <div className="text-slate-700">{selectedOrder.startDate}</div>
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-400">执行时间</Label>
+                  <div className="text-slate-700">{selectedOrder.time}</div>
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-400">状态</Label>
+                  <div className="text-slate-700">
+                    {selectedOrder.status === 'done' ? '已执行' : selectedOrder.status === 'ongoing' ? '执行中' : '待执行'}
+                  </div>
+                </div>
+                {selectedOrder.status === 'done' && (
+                  <div>
+                    <Label className="text-xs text-slate-400">执行人</Label>
+                    <div className="text-slate-700">{selectedOrder.executor || '-'}</div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowDetail(false)}>
+              关闭
             </Button>
           </DialogFooter>
         </DialogContent>

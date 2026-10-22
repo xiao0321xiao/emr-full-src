@@ -49,6 +49,33 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import type { Patient } from '@client/src/data/patients';
+import type { HisDepartment } from '@shared/api.interface';
+import type { Doctor } from '@client/src/data/doctors';
+
+// 检查部位列表
+const BODY_PARTS = [
+  { id: 'bp-chest', name: '胸部' },
+  { id: 'bp-head', name: '头颅' },
+  { id: 'bp-abdomen', name: '腹部' },
+  { id: 'bp-pelvis', name: '盆腔' },
+  { id: 'bp-spine', name: '脊柱' },
+  { id: 'bp-neck', name: '颈部' },
+  { id: 'bp-shoulder', name: '肩关节' },
+  { id: 'bp-elbow', name: '肘关节' },
+  { id: 'bp-wrist', name: '腕关节' },
+  { id: 'bp-hand', name: '手部' },
+  { id: 'bp-hip', name: '髋关节' },
+  { id: 'bp-knee', name: '膝关节' },
+  { id: 'bp-ankle', name: '踝关节' },
+  { id: 'bp-foot', name: '足部' },
+  { id: 'bp-chest-abdomen', name: '胸腹部' },
+  { id: 'bp-whole-body', name: '全身' },
+];
 
 type ReportStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 
@@ -93,10 +120,24 @@ export default function ReportPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showNewDialog, setShowNewDialog] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
-  const [newPatientName, setNewPatientName] = useState('');
-  const [newDept, setNewDept] = useState('');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [newPatient, setNewPatient] = useState<Patient | null>(null);
+  const [newDept, setNewDept] = useState<HisDepartment | null>(null);
   const [newModality, setNewModality] = useState('CT');
-  const [newBodyPart, setNewBodyPart] = useState('');
+  const [newBodyPartId, setNewBodyPartId] = useState('');
+  const [customBodyParts, setCustomBodyParts] = useState<{ id: string; name: string }[]>([]);
+  const [customBodyPartInput, setCustomBodyPartInput] = useState('');
+  const [newDoctor, setNewDoctor] = useState<Doctor | null>(null);
+
+  const handleAddCustomBodyPart = () => {
+    const name = customBodyPartInput.trim();
+    if (!name) return;
+    const newPart = { id: `custom-bp-${Date.now()}`, name };
+    setCustomBodyParts((prev) => [...prev, newPart]);
+    setNewBodyPartId(newPart.id);
+    setCustomBodyPartInput('');
+    toast.success(`已添加自定义部位：${name}`);
+  };
 
   const filtered = reports.filter((r) => {
     const matchKw = r.patientName.includes(searchKeyword) || r.id.includes(searchKeyword);
@@ -186,37 +227,38 @@ export default function ReportPage() {
   };
 
   const handleCreateReport = () => {
-    if (!newPatientName.trim()) {
-      toast.error('请输入患者姓名');
+    if (!newPatient || !newPatient.name.trim()) {
+      toast.error('请选择患者');
       return;
     }
     const newId = `RPT${Date.now().toString().slice(-7)}`;
     const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
     const newReport: Report = {
       id: newId,
-      patientName: newPatientName,
-      patientId: `P${Math.floor(Math.random() * 900 + 100)}`,
-      gender: '男',
-      age: 35,
-      dept: newDept || '未填写',
+      patientName: newPatient.name,
+      patientId: newPatient.hospitalNo || newPatient.id,
+      gender: newPatient.gender || '男',
+      age: newPatient.age || 35,
+      dept: newDept?.name || '未填写',
       modality: newModality,
-      bodyPart: newBodyPart || '胸部',
-      studyType: `${newBodyPart || '胸部'}${newModality}平扫`,
+      bodyPart: [...BODY_PARTS, ...customBodyParts].find((bp) => bp.id === newBodyPartId)?.name || '胸部',
+      studyType: `${[...BODY_PARTS, ...customBodyParts].find((bp) => bp.id === newBodyPartId)?.name || '胸部'}${newModality}平扫`,
       accessionNo: `ACC${Date.now().toString().slice(-10)}`,
       equipment: newModality === 'CT' ? 'GE 64排CT' : newModality === 'MRI' ? '西门子3.0T MRI' : 'DR 1号机',
       studyDate: now,
       reportDate: now,
       status: 'draft',
-      reporter: '王影像',
+      reporter: newDoctor?.name || '王影像',
       reviewer: '',
       finding: '',
       impression: '',
     };
     setReports((prev) => [newReport, ...prev]);
     setShowNewDialog(false);
-    setNewPatientName('');
-    setNewDept('');
-    setNewBodyPart('');
+    setNewPatient(null);
+    setNewDept(null);
+    setNewBodyPartId('');
+    setNewDoctor(null);
     toast.success('报告已创建');
   };
 
@@ -270,6 +312,49 @@ export default function ReportPage() {
     setTimeout(() => {
       window.print();
     }, 300);
+  };
+
+  const handleBatchExport = () => {
+    const targets = selectedIds.length > 0
+      ? reports.filter((r) => selectedIds.includes(r.id))
+      : filtered;
+    if (targets.length === 0) {
+      toast.info('暂无数据可导出');
+      return;
+    }
+    const headers = ['报告编号', '患者姓名', '患者ID', '性别', '年龄', '科室', '检查类型', '检查部位', '检查项目', '检查设备', '检查时间', '报告时间', '报告医师', '审核医师', '状态', '影像所见', '影像诊断'];
+    const statusMap: Record<string, string> = { draft: '草稿', pending: '待审核', approved: '已审核', rejected: '已退回' };
+    const rows = targets.map((r) => [
+      r.id, r.patientName, r.patientId, r.gender, String(r.age), r.dept,
+      r.modality, r.bodyPart, r.studyType, r.equipment, r.studyDate,
+      r.reportDate, r.reporter, r.reviewer, statusMap[r.status] || r.status,
+      r.finding, r.impression
+    ]);
+    const csvContent = [headers, ...rows].map((row) => row.map((cell) => `"${cell.replace(/"/g, '""').replace(/\n/g, ' ')}"`).join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `影像报告批量导出_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${targets.length} 份报告${selectedIds.length > 0 ? '（已选）' : '（全部）'}`);
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === filtered.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(filtered.map((r) => r.id));
+    }
   };
 
   const handleDownload = () => {
@@ -334,9 +419,12 @@ export default function ReportPage() {
              <Plus className="w-4 h-4 mr-1" />
              新增报告
            </Button>
-           <Button variant="outline" size="sm">
+           <Button variant="outline" size="sm" onClick={handleBatchExport}>
              <Download className="w-4 h-4 mr-1" />
              批量导出
+             {selectedIds.length > 0 && (
+               <Badge variant="default" className="ml-1 h-5 text-xs px-1">{selectedIds.length}</Badge>
+             )}
            </Button>
          </div>
       </div>
@@ -420,8 +508,15 @@ export default function ReportPage() {
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
-              <TableRow className="bg-slate-50">
-                <TableHead>报告编号</TableHead>
+               <TableRow className="bg-slate-50">
+                 <TableHead className="w-10">
+                   <Checkbox
+                     checked={filtered.length > 0 && selectedIds.length === filtered.length}
+                     onCheckedChange={toggleSelectAll}
+                     aria-label="全选"
+                   />
+                 </TableHead>
+                 <TableHead>报告编号</TableHead>
                 <TableHead>患者姓名</TableHead>
                 <TableHead>检查类型</TableHead>
                 <TableHead>检查部位</TableHead>
@@ -434,9 +529,22 @@ export default function ReportPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((report) => (
-                  <>
-                    <TableRow key={report.id} className="hover:bg-slate-50 bg-white">
+               {filtered.length === 0 ? (
+                 <TableRow>
+                   <TableCell colSpan={11} className="py-16 text-center text-slate-400 text-sm">
+                     暂无报告记录
+                   </TableCell>
+                 </TableRow>
+               ) : (
+                 filtered.map((report) => (
+                   <TableRow key={report.id} className="hover:bg-slate-50 bg-white">
+                     <TableCell>
+                       <Checkbox
+                         checked={selectedIds.includes(report.id)}
+                         onCheckedChange={() => toggleSelect(report.id)}
+                         aria-label={`选择报告 ${report.id}`}
+                       />
+                     </TableCell>
                       <TableCell className="font-mono text-sm text-slate-600">{report.id}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -472,8 +580,8 @@ export default function ReportPage() {
                       </div>
                     </TableCell>
                     </TableRow>
-                  </>
-                ))}
+                 ))
+               )}
             </TableBody>
           </Table>
         </div>
@@ -693,38 +801,87 @@ export default function ReportPage() {
              <DialogTitle>新增影像报告</DialogTitle>
              <DialogDescription>请填写患者基本信息</DialogDescription>
            </DialogHeader>
-           <div className="space-y-3 py-2">
-             <div className="space-y-1.5">
-               <Label htmlFor="new-pacs-patient">患者姓名 <span className="text-red-500">*</span></Label>
-               <Input id="new-pacs-patient" value={newPatientName} onChange={(e) => setNewPatientName(e.target.value)} placeholder="请输入姓名" />
-             </div>
-             <div className="grid grid-cols-2 gap-3">
-               <div className="space-y-1.5">
-                 <Label htmlFor="new-pacs-dept">科室</Label>
-                 <Input id="new-pacs-dept" value={newDept} onChange={(e) => setNewDept(e.target.value)} placeholder="如：呼吸内科" />
-               </div>
-               <div className="space-y-1.5">
-                 <Label htmlFor="new-pacs-modality">检查类型</Label>
-                 <Select value={newModality} onValueChange={setNewModality}>
-                   <SelectTrigger id="new-pacs-modality" className="h-9">
-                     <SelectValue />
-                   </SelectTrigger>
-                   <SelectContent>
-                     <SelectItem value="CT">CT</SelectItem>
-                     <SelectItem value="MRI">MRI</SelectItem>
-                     <SelectItem value="DR">DR/X光</SelectItem>
-                     <SelectItem value="US">超声</SelectItem>
-                   </SelectContent>
-                 </Select>
-               </div>
-             </div>
-             <div className="space-y-1.5">
-               <Label htmlFor="new-pacs-bodypart">检查部位</Label>
-               <Input id="new-pacs-bodypart" value={newBodyPart} onChange={(e) => setNewBodyPart(e.target.value)} placeholder="如：胸部" />
-             </div>
-           </div>
-           <DialogFooter>
-             <Button variant="outline" onClick={() => { setShowNewDialog(false); setNewPatientName(''); setNewDept(''); setNewBodyPart(''); }}>取消</Button>
+            <div className="space-y-3 py-2">
+              <div className="space-y-1.5">
+                <Label>患者姓名 <span className="text-red-500">*</span></Label>
+                <PatientSelect
+                  value={newPatient?.id || ''}
+                  onChange={(p) => setNewPatient(p)}
+                  allowCreate
+                  placeholder="搜索或输入患者姓名"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label>申请科室</Label>
+                  <DepartmentSelect
+                    value={newDept?.id || ''}
+                    onChange={(d) => setNewDept(d)}
+                    allowCreate
+                    placeholder="搜索或选择科室"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>检查类型</Label>
+                  <Select value={newModality} onValueChange={setNewModality}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="CT">CT</SelectItem>
+                      <SelectItem value="MRI">MRI</SelectItem>
+                      <SelectItem value="DR">DR/X光</SelectItem>
+                      <SelectItem value="US">超声</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label>检查部位</Label>
+                <Select value={newBodyPartId} onValueChange={setNewBodyPartId}>
+                  <SelectTrigger className="h-9">
+                    <SelectValue placeholder="请选择检查部位" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BODY_PARTS.map((bp) => (
+                      <SelectItem key={bp.id} value={bp.id}>{bp.name}</SelectItem>
+                    ))}
+                    {customBodyParts.map((bp) => (
+                      <SelectItem key={bp.id} value={bp.id}>{bp.name}（自定义）</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <div className="flex items-center gap-1 mt-1">
+                  <Input
+                    size={1}
+                    className="h-7 text-xs"
+                    placeholder="或输入自定义部位"
+                    value={customBodyPartInput}
+                    onChange={(e) => setCustomBodyPartInput(e.target.value)}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-xs"
+                    onClick={handleAddCustomBodyPart}
+                    disabled={!customBodyPartInput.trim()}
+                  >
+                    添加
+                  </Button>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label>申请医生</Label>
+                <DoctorSelect
+                  value={newDoctor?.id || ''}
+                  onChange={(d) => setNewDoctor(d)}
+                  allowCreate
+                  placeholder="搜索或选择申请医生"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => { setShowNewDialog(false); setNewPatient(null); setNewDept(null); setNewBodyPartId(''); setNewDoctor(null); }}>取消</Button>
              <Button variant="default" onClick={handleCreateReport}>
                <Plus className="w-4 h-4 mr-1" />
                创建报告

@@ -40,6 +40,80 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { EXAM_ITEMS, type ExamItem } from '@client/src/data/exam-items';
+import type { Patient } from '@client/src/data/patients';
+import type { HisDepartment } from '@shared/api.interface';
+import type { Doctor } from '@client/src/data/doctors';
+
+// 影像检查项目选择器（本地封装以避免 JSX 泛型类型问题）
+function ImagingItemSelectForReport({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (item: ExamItem) => void;
+  placeholder?: string;
+}) {
+  const imagingItems = EXAM_ITEMS.filter((it) => it.type === 'imaging');
+  const searchKeys: (keyof ExamItem)[] = ['name', 'code', 'category'];
+  const labelKey: keyof ExamItem = 'name';
+  const valueKey: keyof ExamItem = 'id';
+  const subLabelKey: keyof ExamItem = 'category';
+
+  const handleCreate = (kw: string) => {
+    const newItem: ExamItem = {
+      id: `custom_${Date.now()}`,
+      name: kw,
+      code: 'CUSTOM',
+      category: '自定义',
+      type: 'imaging',
+      price: 0,
+      unit: '项',
+    };
+    onChange(newItem);
+  };
+
+  const handleChange = (v: ExamItem | ExamItem[]) => {
+    onChange(v as ExamItem);
+  };
+
+  const SelectComp = SearchableSelect as unknown as React.FC<{
+    items: ExamItem[];
+    value: string;
+    onChange: (v: ExamItem | ExamItem[]) => void;
+    searchKeys: (keyof ExamItem)[];
+    labelKey: keyof ExamItem;
+    valueKey: keyof ExamItem;
+    subLabelKey?: keyof ExamItem;
+    placeholder?: string;
+    allowCreate?: boolean;
+    onCreate?: (keyword: string) => void;
+    createText?: (kw: string) => string;
+    emptyText?: string;
+  }>;
+
+  return (
+    <SelectComp
+      items={imagingItems}
+      value={value}
+      onChange={handleChange}
+      searchKeys={searchKeys}
+      labelKey={labelKey}
+      valueKey={valueKey}
+      subLabelKey={subLabelKey}
+      placeholder={placeholder}
+      allowCreate
+      onCreate={handleCreate}
+      createText={(kw) => `新建项目：${kw}`}
+      emptyText="无匹配项目"
+    />
+  );
+}
 
 type TaskStatus = 'draft' | 'writing' | 'pending' | 'approved' | 'rejected';
 
@@ -93,7 +167,7 @@ const MOCK_PHRASES = [
 
 export default function RisReportPage() {
   const [tasks, setTasks] = useState<ReportTask[]>(INITIAL_TASKS);
-  const [activeTaskId, setActiveTaskId] = useState<string | null>('T002');
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [findingText, setFindingText] = useState('');
   const [impressionText, setImpressionText] = useState('');
   const [suggestionText, setSuggestionText] = useState('');
@@ -107,6 +181,8 @@ export default function RisReportPage() {
   const [newPatientName, setNewPatientName] = useState('');
   const [newDept, setNewDept] = useState('');
   const [newType, setNewType] = useState('CT');
+  const [newItem, setNewItem] = useState('');
+  const [newDoctor, setNewDoctor] = useState('');
 
   const currentTask = tasks.find((t) => t.id === activeTaskId);
 
@@ -209,6 +285,38 @@ export default function RisReportPage() {
     toast.success('报告已删除');
   };
 
+  const handleNewPatientChange = (patient: Patient) => {
+    setNewPatientName(patient.name);
+  };
+
+  const handleNewDeptChange = (dept: HisDepartment) => {
+    setNewDept(dept.name);
+  };
+
+  const handleNewDoctorChange = (doctor: Doctor) => {
+    setNewDoctor(doctor.name);
+  };
+
+  const handleNewItemChange = (item: ExamItem) => {
+    setNewItem(item.name);
+    // 根据分类推断类型
+    if (item.category === '放射科') {
+      setNewType('CT');
+    } else if (item.category === '超声科') {
+      setNewType('US');
+    } else if (item.category === '核医学科') {
+      setNewType('ECT');
+    }
+  };
+
+  const resetNewForm = () => {
+    setNewPatientName('');
+    setNewDept('');
+    setNewType('CT');
+    setNewItem('');
+    setNewDoctor('');
+  };
+
   const handleCreateTask = () => {
     if (!newPatientName.trim()) {
       toast.error('请输入患者姓名');
@@ -222,7 +330,7 @@ export default function RisReportPage() {
       gender: '男',
       age: 35,
       type: newType,
-      item: `${newType}平扫`,
+      item: newItem || `${newType}平扫`,
       bodyPart: '胸部',
       examTime: new Date().toTimeString().slice(0, 5),
       status: 'draft',
@@ -234,7 +342,7 @@ export default function RisReportPage() {
       impression: '',
       suggestion: '',
       method: `${newType}平扫`,
-      reporter: '王影像',
+      reporter: newDoctor || '王影像',
       reviewer: '',
     };
     setTasks((prev) => [newTask, ...prev]);
@@ -244,8 +352,7 @@ export default function RisReportPage() {
     setSuggestionText('');
     setIsEditing(true);
     setShowNewDialog(false);
-    setNewPatientName('');
-    setNewDept('');
+    resetNewForm();
     toast.success('报告任务已创建');
   };
 
@@ -644,7 +751,7 @@ export default function RisReportPage() {
         <div className="border-t border-slate-200 p-3 text-xs text-slate-400 space-y-1">
           <div>报告医师：王影像</div>
           <div>所属科室：放射科</div>
-          <div>今日已完成：<span className="text-emerald-600 font-medium">12</span> 份</div>
+          <div>今日已完成：<span className="text-emerald-600 font-medium">{tasks.filter((t) => t.status === 'approved').length}</span> 份</div>
         </div>
       </Card>
 
@@ -683,7 +790,7 @@ export default function RisReportPage() {
       </Dialog>
 
       {/* 新增任务 Dialog */}
-      <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
+      <Dialog open={showNewDialog} onOpenChange={(o) => { if (!o) resetNewForm(); setShowNewDialog(o); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>新增放射报告任务</DialogTitle>
@@ -691,28 +798,55 @@ export default function RisReportPage() {
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="space-y-1.5">
-              <Label htmlFor="new-ris-patient">患者姓名 <span className="text-red-500">*</span></Label>
-              <Input id="new-ris-patient" value={newPatientName} onChange={(e) => setNewPatientName(e.target.value)} placeholder="请输入姓名" />
+              <Label>患者姓名 <span className="text-red-500">*</span></Label>
+              <PatientSelect
+                value={newPatientName}
+                onChange={handleNewPatientChange}
+                allowCreate
+                placeholder="搜索或输入患者姓名"
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="new-ris-dept">科室</Label>
-                <Input id="new-ris-dept" value={newDept} onChange={(e) => setNewDept(e.target.value)} placeholder="如：呼吸内科" />
+                <Label>申请科室</Label>
+                <DepartmentSelect
+                  value={newDept}
+                  onChange={handleNewDeptChange}
+                  allowCreate
+                  placeholder="搜索科室"
+                />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="new-ris-type">检查类型</Label>
-                <div className="flex gap-1 h-9 items-center flex-wrap">
-                  {['CT', 'MRI', 'DR', 'MG', 'US'].map((t) => (
-                    <label key={t} className={`flex items-center gap-1 text-xs px-2 py-1 rounded cursor-pointer ${newType === t ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
-                      <input type="radio" name="ris-type" className="hidden" checked={newType === t} onChange={() => setNewType(t)} /> {t}
-                    </label>
-                  ))}
-                </div>
+                <Label>申请医生</Label>
+                <DoctorSelect
+                  value={newDoctor}
+                  onChange={handleNewDoctorChange}
+                  allowCreate
+                  placeholder="搜索医生"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>检查项目/部位 <span className="text-red-500">*</span></Label>
+              <ImagingItemSelectForReport
+                value={newItem}
+                onChange={handleNewItemChange}
+                placeholder="搜索检查项目"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>检查类型</Label>
+              <div className="flex gap-1 h-9 items-center flex-wrap">
+                {['CT', 'MRI', 'DR', 'MG', 'US'].map((t) => (
+                  <label key={t} className={`flex items-center gap-1 text-xs px-2 py-1 rounded cursor-pointer ${newType === t ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}`}>
+                    <input type="radio" name="ris-type" className="hidden" checked={newType === t} onChange={() => setNewType(t)} /> {t}
+                  </label>
+                ))}
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setShowNewDialog(false); setNewPatientName(''); setNewDept(''); }}>取消</Button>
+            <Button variant="outline" onClick={() => { setShowNewDialog(false); resetNewForm(); }}>取消</Button>
             <Button variant="default" onClick={handleCreateTask}>
               <Plus className="w-4 h-4 mr-1" />
               创建任务

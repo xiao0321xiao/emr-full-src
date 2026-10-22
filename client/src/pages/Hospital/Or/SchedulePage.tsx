@@ -39,6 +39,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
 const ROOMS = ['OR-01', 'OR-02', 'OR-03', 'OR-04', 'OR-05', 'OR-06', 'OR-07', 'OR-08'];
 
@@ -348,22 +349,18 @@ export default function SchedulePage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">手术科室</Label>
-                <Select
+                <ComboboxSelect
                   value={formData.surgeryType}
-                  onValueChange={(v) => {
+                  onChange={(v) => {
                     setFormData({ ...formData, surgeryType: v });
                     setSurgerySearch('');
                   }}
-                >
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SURGERY_DEPARTMENTS.map((t) => (
-                      <SelectItem key={t} value={t}>{t}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  options={SURGERY_DEPARTMENTS.map((t) => ({ value: t, label: t }))}
+                  placeholder="请选择手术科室"
+                  searchPlaceholder="搜索手术科室"
+                  allowCustom
+                  size="default"
+                />
               </div>
               <div className="space-y-1 relative">
                 <Label className="text-xs">手术名称（可搜索）</Label>
@@ -412,29 +409,27 @@ export default function SchedulePage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">麻醉方式</Label>
-                <Select value={formData.anesthesiaType} onValueChange={(v) => setFormData({ ...formData, anesthesiaType: v })}>
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ANESTHESIA_TYPES.map((t) => (
-                      <SelectItem key={t} value={t}>{t}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ComboboxSelect
+                  value={formData.anesthesiaType}
+                  onChange={(v) => setFormData({ ...formData, anesthesiaType: v })}
+                  options={ANESTHESIA_TYPES.map((t) => ({ value: t, label: t }))}
+                  placeholder="请选择麻醉方式"
+                  searchPlaceholder="搜索麻醉方式"
+                  allowCustom
+                  size="default"
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">主刀医生</Label>
-                <Select value={formData.surgeon} onValueChange={(v) => setFormData({ ...formData, surgeon: v })}>
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SURGEONS.map((s) => (
-                      <SelectItem key={s} value={s}>{s}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ComboboxSelect
+                  value={formData.surgeon}
+                  onChange={(v) => setFormData({ ...formData, surgeon: v })}
+                  options={SURGEONS.map((s) => ({ value: s, label: s }))}
+                  placeholder="请选择主刀医生"
+                  searchPlaceholder="搜索医生姓名"
+                  allowCustom
+                  size="default"
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">助手</Label>

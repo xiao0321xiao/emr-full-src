@@ -137,6 +137,10 @@ import NisDashboardPage from './pages/Hospital/Nis/NisDashboardPage';
 import OrderExecutePage from './pages/Hospital/Nis/OrderExecutePage';
 import NursingDocPage from './pages/Hospital/Nis/NursingDocPage';
 import NisSchedulePage from './pages/Hospital/Nis/SchedulePage';
+import NisPatientListPage from './pages/Hospital/Nis/NisPatientListPage';
+import NisVitalSignsPage from './pages/Hospital/Nis/NisVitalSignsPage';
+import NisQualityPage from './pages/Hospital/Nis/NisQualityPage';
+import NisPerformancePage from './pages/Hospital/Nis/NisPerformancePage';
 import OrLayout from './pages/Hospital/Or/OrLayout';
 import OrDashboardPage from './pages/Hospital/Or/OrDashboardPage';
 import OrSchedulePage from './pages/Hospital/Or/SchedulePage';
@@ -157,6 +161,7 @@ import PisDispensePage from './pages/Hospital/Pis/DispensePage';
 import PisInventoryPage from './pages/Hospital/Pis/InventoryPage';
 import StocktakePage from './pages/Hospital/Pis/StocktakePage';
 import SpecialPage from './pages/Hospital/Pis/SpecialPage';
+import DrugCatalogPage from './pages/Hospital/Pis/DrugCatalogPage';
 import HrpLayout from './pages/Hospital/Hrp/HrpLayout';
 import HrpDashboardPage from './pages/Hospital/Hrp/HrpDashboardPage';
 import HrPage from './pages/Hospital/Hrp/HrPage';
@@ -366,9 +371,13 @@ const RoutesComponent = () => {
           <Route path="nis" element={<NisLayout />}>
             <Route index element={<NisDashboardPage />} />
             <Route path="dashboard" element={<NisDashboardPage />} />
+            <Route path="patient-list" element={<NisPatientListPage />} />
             <Route path="order-execute" element={<OrderExecutePage />} />
             <Route path="nursing-doc" element={<NursingDocPage />} />
+            <Route path="vital-signs" element={<NisVitalSignsPage />} />
             <Route path="schedule" element={<NisSchedulePage />} />
+            <Route path="quality" element={<NisQualityPage />} />
+            <Route path="performance" element={<NisPerformancePage />} />
           </Route>
           <Route path="or" element={<OrLayout />}>
             <Route index element={<OrDashboardPage />} />
@@ -395,6 +404,7 @@ const RoutesComponent = () => {
             <Route path="inventory" element={<PisInventoryPage />} />
             <Route path="stocktake" element={<StocktakePage />} />
             <Route path="special" element={<SpecialPage />} />
+            <Route path="drug-catalog" element={<DrugCatalogPage />} />
           </Route>
           <Route path="hrp" element={<HrpLayout />}>
             <Route index element={<HrpDashboardPage />} />

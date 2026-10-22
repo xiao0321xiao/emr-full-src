@@ -20,6 +20,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import {
   Dialog,
   DialogContent,
@@ -89,18 +90,22 @@ export default function InventoryPage() {
           />
         </div>
         <Filter size={16} className="text-slate-400" />
-        <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger className="w-36 h-8 text-sm">
-            <SelectValue placeholder="药品分类" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="全部">全部</SelectItem>
-            <SelectItem value="西药">西药</SelectItem>
-            <SelectItem value="中成药">中成药</SelectItem>
-            <SelectItem value="中药饮片">中药饮片</SelectItem>
-            <SelectItem value="耗材">耗材</SelectItem>
-          </SelectContent>
-        </Select>
+        <ComboboxSelect
+          value={category}
+          onChange={setCategory}
+          options={[
+            { value: '全部', label: '全部' },
+            { value: '西药', label: '西药' },
+            { value: '中成药', label: '中成药' },
+            { value: '中药饮片', label: '中药饮片' },
+            { value: '耗材', label: '耗材' },
+          ]}
+          placeholder="药品分类"
+          searchPlaceholder="搜索分类"
+          allowCustom
+          className="w-36"
+          size="sm"
+        />
         <Select value={status} onValueChange={setStatus}>
           <SelectTrigger className="w-32 h-8 text-sm">
             <SelectValue placeholder="库存状态" />
@@ -216,18 +221,18 @@ export default function InventoryPage() {
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div className="col-span-2">
               <label className="text-xs text-slate-500 mb-1 block">药品</label>
-              <Select defaultValue="YP001">
-                <SelectTrigger className="h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {mockDrugs.map((d) => (
-                    <SelectItem key={d.code} value={d.code}>
-                      {d.genericName} - {d.spec}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ComboboxSelect
+                value="YP001"
+                onChange={() => {}}
+                options={mockDrugs.map((d) => ({
+                  value: d.code,
+                  label: `${d.genericName} - ${d.spec}`,
+                }))}
+                placeholder="请选择药品"
+                searchPlaceholder="搜索药品名称/编码"
+                allowCustom
+                size="default"
+              />
             </div>
             <div>
               <label className="text-xs text-slate-500 mb-1 block">入库数量</label>

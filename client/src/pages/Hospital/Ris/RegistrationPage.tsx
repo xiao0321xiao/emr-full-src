@@ -47,7 +47,16 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MOCK_ROOMS = [
+interface RoomState {
+  id: string;
+  name: string;
+  type: string;
+  status: 'idle' | 'running' | 'maintenance';
+  current: { name: string; item: string; waitNo: string; startTime: string; elapsed: string } | null;
+  next: { name: string; waitNo: string } | null;
+}
+
+const INITIAL_ROOMS: RoomState[] = [
   { id: 'CT1', name: 'CT 1号机', type: 'CT', status: 'idle', current: null, next: null },
   { id: 'CT2', name: 'CT 2号机（GE）', type: 'CT', status: 'idle', current: null, next: null },
   { id: 'MRI1', name: 'MRI 1号机（西门子）', type: 'MRI', status: 'idle', current: null, next: null },
@@ -79,12 +88,19 @@ export default function RegistrationPage() {
   const [scanCode, setScanCode] = useState('');
   const [callQueue, setCallQueue] = useState<string | null>(null);
   const [waitingList, setWaitingList] = useState<WaitingRecord[]>(INITIAL_WAITING);
+  const [rooms, setRooms] = useState<RoomState[]>(INITIAL_ROOMS);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [showScanDialog, setShowScanDialog] = useState(false);
+  const [scanInput, setScanInput] = useState('');
   const [currentRecord, setCurrentRecord] = useState<WaitingRecord | null>(null);
   const [editForm, setEditForm] = useState<Partial<WaitingRecord>>({});
   const [searchKeyword, setSearchKeyword] = useState('');
+
+  const todayRegistered = waitingList.length;
+  const checkingCount = waitingList.filter((w) => w.status === 'checking').length;
+  const completedCount = waitingList.filter((w) => w.status === 'completed').length;
 
   const filteredWaiting = waitingList.filter(
     (p) => p.status === 'waiting' || p.status === 'checking'
@@ -92,6 +108,113 @@ export default function RegistrationPage() {
     if (!searchKeyword) return true;
     return p.name.includes(searchKeyword) || p.waitNo.includes(searchKeyword);
   });
+
+  const handleScanSignIn = () => {
+    setScanInput('');
+    setShowScanDialog(true);
+  };
+
+  const handleConfirmScan = () => {
+    const nameOrCode = scanInput.trim();
+    if (!nameOrCode) {
+      toast.error('请输入患者姓名或条码号');
+      return;
+    }
+    const newWaitNo = `A${String(todayRegistered + 1).padStart(3, '0')}`;
+    const newRecord: WaitingRecord = {
+      id: `W${Date.now().toString().slice(-8)}`,
+      name: nameOrCode,
+      gender: '男',
+      age: 35,
+      type: 'CT',
+      item: 'CT平扫',
+      waitNo: newWaitNo,
+      room: 'CT 1号机',
+      waitTime: '0',
+      urgent: false,
+      patientId: `P${Math.floor(Math.random() * 9000 + 1000)}`,
+      status: 'waiting',
+      phone: '',
+    };
+    setWaitingList((prev) => [...prev, newRecord]);
+    setShowScanDialog(false);
+    setScanInput('');
+    setScanCode('');
+    toast.success(`${nameOrCode} 签到成功，叫号 ${newWaitNo}`);
+  };
+
+  const handleConfirmSignIn = () => {
+    const nameOrCode = scanCode.trim();
+    if (!nameOrCode) {
+      toast.error('请输入条码号或扫描条码');
+      return;
+    }
+    const newWaitNo = `A${String(todayRegistered + 1).padStart(3, '0')}`;
+    const newRecord: WaitingRecord = {
+      id: `W${Date.now().toString().slice(-8)}`,
+      name: nameOrCode,
+      gender: '男',
+      age: 35,
+      type: 'CT',
+      item: 'CT平扫',
+      waitNo: newWaitNo,
+      room: 'CT 1号机',
+      waitTime: '0',
+      urgent: false,
+      patientId: `P${Math.floor(Math.random() * 9000 + 1000)}`,
+      status: 'waiting',
+      phone: '',
+    };
+    setWaitingList((prev) => [...prev, newRecord]);
+    setScanCode('');
+    toast.success(`${nameOrCode} 签到成功，叫号 ${newWaitNo}`);
+  };
+
+  const handleRoomCall = (roomId: string) => {
+    const room = rooms.find((r) => r.id === roomId);
+    if (!room || room.status === 'maintenance') return;
+    // 从等待列表取第一位
+    const waitingPatients = waitingList.filter((w) => w.status === 'waiting');
+    if (waitingPatients.length === 0) {
+      toast.info('当前没有等待中的患者');
+      return;
+    }
+    const nextPatient = waitingPatients[0];
+    // 更新患者状态为检查中
+    setWaitingList((prev) =>
+      prev.map((p) =>
+        p.id === nextPatient.id
+          ? { ...p, status: 'checking' as const, room: room.name }
+          : p
+      )
+    );
+    // 更新检查室状态
+    const now = new Date();
+    const startTime = now.toTimeString().slice(0, 5);
+    setRooms((prev) =>
+      prev.map((r) =>
+        r.id === roomId
+          ? {
+              ...r,
+              status: 'running' as const,
+              current: {
+                name: nextPatient.name,
+                item: nextPatient.item,
+                waitNo: nextPatient.waitNo,
+                startTime,
+                elapsed: '0分钟',
+              },
+              next: waitingPatients[1]
+                ? { name: waitingPatients[1].name, waitNo: waitingPatients[1].waitNo }
+                : null,
+            }
+          : r
+      )
+    );
+    setCallQueue(nextPatient.waitNo);
+    setTimeout(() => setCallQueue(null), 3000);
+    toast.success(`已呼叫 ${nextPatient.waitNo} 号 ${nextPatient.name} 到 ${room.name}`);
+  };
 
   const handleCall = (waitNo: string, _name: string) => {
     setCallQueue(waitNo);
@@ -147,10 +270,10 @@ export default function RegistrationPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm">
-            <QrCode className="w-4 h-4 mr-1" />
-            扫码签到
-          </Button>
+          <Button variant="outline" size="sm" onClick={handleScanSignIn}>
+             <QrCode className="w-4 h-4 mr-1" />
+             扫码签到
+           </Button>
         </div>
       </div>
 
@@ -173,10 +296,10 @@ export default function RegistrationPage() {
       {/* 统计卡片 */}
       <div className="grid grid-cols-4 gap-3">
         {[
-          { label: '今日登记', value: 52, icon: <Users className="w-5 h-5" />, color: 'bg-blue-100 text-blue-600' },
-          { label: '检查中', value: 5, icon: <MonitorPlay className="w-5 h-5" />, color: 'bg-emerald-100 text-emerald-600' },
+          { label: '今日登记', value: todayRegistered, icon: <Users className="w-5 h-5" />, color: 'bg-blue-100 text-blue-600' },
+          { label: '检查中', value: checkingCount, icon: <MonitorPlay className="w-5 h-5" />, color: 'bg-emerald-100 text-emerald-600' },
           { label: '等待中', value: waitingList.filter((w) => w.status === 'waiting').length, icon: <Clock className="w-5 h-5" />, color: 'bg-amber-100 text-amber-600' },
-          { label: '已完成', value: 47, icon: <CheckCircle className="w-5 h-5" />, color: 'bg-purple-100 text-purple-600' },
+          { label: '已完成', value: completedCount, icon: <CheckCircle className="w-5 h-5" />, color: 'bg-purple-100 text-purple-600' },
         ].map((item) => (
           <Card key={item.label} className="overflow-hidden">
             <CardContent className="p-4 flex items-center justify-between">
@@ -212,14 +335,14 @@ export default function RegistrationPage() {
             </div>
             <p className="text-xs text-slate-400 mt-1">支持条码扫描枪扫码、手输条码号</p>
           </div>
-          <Button size="lg">
-            <UserCheck className="w-5 h-5 mr-2" />
-            确认签到
-          </Button>
-          <div className="text-sm text-slate-500 pl-4 border-l border-slate-200">
-            <div>今日已签到：<span className="font-bold text-blue-600">52</span> 人</div>
-            <div>平均等待：<span className="font-bold text-amber-600">18</span> 分钟</div>
-          </div>
+           <Button size="lg" onClick={handleConfirmSignIn}>
+             <UserCheck className="w-5 h-5 mr-2" />
+             确认签到
+           </Button>
+           <div className="text-sm text-slate-500 pl-4 border-l border-slate-200">
+             <div>今日已签到：<span className="font-bold text-blue-600">{todayRegistered}</span> 人</div>
+             <div>平均等待：<span className="font-bold text-amber-600">0</span> 分钟</div>
+           </div>
         </CardContent>
       </Card>
 
@@ -233,7 +356,7 @@ export default function RegistrationPage() {
 
         <TabsContent value="rooms" className="mt-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {MOCK_ROOMS.map((room) => (
+             {rooms.map((room) => (
               <Card key={room.id} className="overflow-hidden hover:shadow-md transition-shadow">
                 <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -277,10 +400,10 @@ export default function RegistrationPage() {
                           {room.next.name} <span className="text-blue-600">#{room.next.waitNo}</span>
                         </div>
                       </div>
-                      <Button size="sm" variant="outline" disabled={room.status === 'maintenance'}>
-                        叫号
-                        <ArrowRight className="w-3 h-3 ml-1" />
-                      </Button>
+                      <Button size="sm" variant="outline" disabled={room.status === 'maintenance'} onClick={() => handleRoomCall(room.id)}>
+                         叫号
+                         <ArrowRight className="w-3 h-3 ml-1" />
+                       </Button>
                     </div>
                   )}
                 </CardContent>
@@ -396,15 +519,15 @@ export default function RegistrationPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="completed" className="mt-4">
-          <Card className="overflow-hidden">
-            <CardContent className="p-8 text-center text-slate-400">
-              <CheckCircle className="w-12 h-12 mx-auto mb-3 opacity-50" />
-              <div>今日已完成检查 47 例</div>
-              <div className="text-sm mt-1">可通过筛选栏查询历史完成记录</div>
-            </CardContent>
-          </Card>
-        </TabsContent>
+         <TabsContent value="completed" className="mt-4">
+           <Card className="overflow-hidden">
+             <CardContent className="p-8 text-center text-slate-400">
+               <CheckCircle className="w-12 h-12 mx-auto mb-3 opacity-50" />
+               <div>今日已完成检查 {completedCount} 例</div>
+               <div className="text-sm mt-1">可通过筛选栏查询历史完成记录</div>
+             </CardContent>
+           </Card>
+         </TabsContent>
       </Tabs>
 
       {/* 查看详情 Dialog */}
@@ -546,30 +669,63 @@ export default function RegistrationPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 取消登记 Dialog */}
-      <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>确认取消登记</DialogTitle>
-            <DialogDescription>
-              确定要取消该患者的检查登记吗？取消后将从排队列表中移除。
-            </DialogDescription>
-          </DialogHeader>
-          {currentRecord && (
-            <div className="py-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700">
-              <div className="font-medium">{currentRecord.name} - {currentRecord.item}</div>
-              <div className="text-xs mt-1">叫号：{currentRecord.waitNo} · 检查室：{currentRecord.room}</div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowCancelDialog(false)}>取消</Button>
-            <Button variant="destructive" onClick={confirmCancel}>
-              <FileX className="w-4 h-4 mr-1" />
-              确认取消
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-}
+       {/* 取消登记 Dialog */}
+       <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
+         <DialogContent className="max-w-md">
+           <DialogHeader>
+             <DialogTitle>确认取消登记</DialogTitle>
+             <DialogDescription>
+               确定要取消该患者的检查登记吗？取消后将从排队列表中移除。
+             </DialogDescription>
+           </DialogHeader>
+           {currentRecord && (
+             <div className="py-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700">
+               <div className="font-medium">{currentRecord.name} - {currentRecord.item}</div>
+               <div className="text-xs mt-1">叫号：{currentRecord.waitNo} · 检查室：{currentRecord.room}</div>
+             </div>
+           )}
+           <DialogFooter>
+             <Button variant="outline" onClick={() => setShowCancelDialog(false)}>取消</Button>
+             <Button variant="destructive" onClick={confirmCancel}>
+               <FileX className="w-4 h-4 mr-1" />
+               确认取消
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* 扫码签到 Dialog */}
+       <Dialog open={showScanDialog} onOpenChange={setShowScanDialog}>
+         <DialogContent className="max-w-md">
+           <DialogHeader>
+             <DialogTitle>扫码签到</DialogTitle>
+             <DialogDescription>
+               请输入患者姓名或条码号进行签到登记
+             </DialogDescription>
+           </DialogHeader>
+           <div className="py-2 space-y-2">
+             <Label htmlFor="scan-input">患者姓名 / 条码号</Label>
+             <Input
+               id="scan-input"
+               value={scanInput}
+               onChange={(e) => setScanInput(e.target.value)}
+               placeholder="请输入患者姓名或扫描条码"
+               className="h-10 text-base"
+               onKeyDown={(e) => {
+                 if (e.key === 'Enter') handleConfirmScan();
+               }}
+             />
+             <p className="text-xs text-slate-400">支持条码扫描枪扫码、手输条码号或患者姓名</p>
+           </div>
+           <DialogFooter>
+             <Button variant="outline" onClick={() => { setShowScanDialog(false); setScanInput(''); }}>取消</Button>
+             <Button onClick={handleConfirmScan}>
+               <UserCheck className="w-4 h-4 mr-1" />
+               确认签到
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+     </div>
+   );
+ }

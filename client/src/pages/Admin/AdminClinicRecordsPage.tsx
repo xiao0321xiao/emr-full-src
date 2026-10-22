@@ -27,6 +27,7 @@ import {
   ListTodo,
   Search,
 } from 'lucide-react';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
 const PAGE_SIZE = 20;
 
@@ -323,17 +324,16 @@ const AdminClinicRecordsPage: React.FC = () => {
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[14px] text-gray-600">科室：</span>
-              <select
+              <ComboboxSelect
                 value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                className="w-36 px-3 py-1.5 text-[14px] border border-gray-300 rounded-md focus:outline-none focus:border-[#3182ce] focus:ring-1 focus:ring-[#3182ce]/30 appearance-none cursor-pointer bg-white"
-              >
-                {DEPARTMENT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setDepartment}
+                options={DEPARTMENT_OPTIONS}
+                placeholder="全部科室"
+                searchPlaceholder="搜索科室..."
+                allowCustom={false}
+                className="w-36"
+                size="sm"
+              />
             </div>
             <button
               onClick={handleSearch}

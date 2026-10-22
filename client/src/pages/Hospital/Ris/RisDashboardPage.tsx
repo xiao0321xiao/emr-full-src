@@ -85,16 +85,16 @@ interface RisPendingExam {
 const mockPendingExams: RisPendingExam[] = [];
 
 const hourlyData = [
-  { hour: '8:00', count: 12 },
-  { hour: '9:00', count: 25 },
-  { hour: '10:00', count: 38 },
-  { hour: '11:00', count: 42 },
-  { hour: '12:00', count: 15 },
-  { hour: '13:00', count: 18 },
-  { hour: '14:00', count: 35 },
-  { hour: '15:00', count: 40 },
-  { hour: '16:00', count: 33 },
-  { hour: '17:00', count: 20 },
+  { hour: '8:00', count: 0 },
+  { hour: '9:00', count: 0 },
+  { hour: '10:00', count: 0 },
+  { hour: '11:00', count: 0 },
+  { hour: '12:00', count: 0 },
+  { hour: '13:00', count: 0 },
+  { hour: '14:00', count: 0 },
+  { hour: '15:00', count: 0 },
+  { hour: '16:00', count: 0 },
+  { hour: '17:00', count: 0 },
 ];
 
 interface QueueItem {
@@ -109,10 +109,13 @@ interface QueueItem {
 const MOCK_QUEUE: QueueItem[] = [];
 
 export default function RisDashboardPage() {
-  const maxCount = Math.max(...hourlyData.map((d) => d.count));
-  const todayRegistered = 0;
+  const maxCount = Math.max(1, ...hourlyData.map((d) => d.count));
+  const todayAppointments = 0;
+  const todayArrived = 0;
+  const todayChecking = 0;
   const todayCompleted = 0;
-  const pendingCount = 0;
+  const todayReported = 0;
+  const reportRate = '0%';
   const emergencyCount = 0;
 
   return (
@@ -132,50 +135,51 @@ export default function RisDashboardPage() {
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
         <StatCard
           icon={<CalendarCheck className="w-5 h-5" />}
-          value={todayRegistered}
+          value={todayAppointments}
           label="今日预约"
-          change={5.2}
+          change={0}
           iconBg="bg-blue-100"
           iconColor="text-blue-600"
         />
         <StatCard
-          icon={<ClipboardList className="w-5 h-5" />}
-          value={todayCompleted}
-          label="今日检查"
-          change={3.8}
+          icon={<UserCheck className="w-5 h-5" />}
+          value={todayArrived}
+          label="已签到"
+          change={0}
           iconBg="bg-emerald-100"
           iconColor="text-emerald-600"
         />
         <StatCard
-          icon={<Users className="w-5 h-5" />}
-          value={pendingCount}
-          label="待检查"
+          icon={<Activity className="w-5 h-5" />}
+          value={todayChecking}
+          label="检查中"
+          change={0}
           iconBg="bg-amber-100"
           iconColor="text-amber-600"
         />
         <StatCard
+          icon={<ClipboardList className="w-5 h-5" />}
+          value={todayCompleted}
+          label="已完成"
+          change={0}
+          iconBg="bg-cyan-100"
+          iconColor="text-cyan-600"
+        />
+        <StatCard
           icon={<FileEdit className="w-5 h-5" />}
-          value={45}
+          value={todayReported}
           label="已报告"
-          change={7.1}
+          change={0}
           iconBg="bg-purple-100"
           iconColor="text-purple-600"
         />
         <StatCard
           icon={<CheckCircle className="w-5 h-5" />}
-          value="86.5%"
+          value={reportRate}
           label="报告率"
-          change={2.3}
-          iconBg="bg-cyan-100"
-          iconColor="text-cyan-600"
-        />
-        <StatCard
-          icon={<AlertTriangle className="w-5 h-5" />}
-          value={emergencyCount}
-          label="急诊"
-          change={-10.5}
-          iconBg="bg-red-100"
-          iconColor="text-red-600"
+          change={0}
+          iconBg="bg-teal-100"
+          iconColor="text-teal-600"
         />
       </div>
 
@@ -215,11 +219,11 @@ export default function RisDashboardPage() {
           </CardHeader>
           <CardContent className="p-4 space-y-3">
             {[
-              { name: 'CT', count: 68, color: 'bg-blue-500', pct: 32 },
-              { name: 'MRI', count: 32, color: 'bg-purple-500', pct: 15 },
-              { name: 'DR/X光', count: 145, color: 'bg-emerald-500', pct: 40 },
-              { name: '超声', count: 96, color: 'bg-amber-500', pct: 0 },
-              { name: '其他', count: 30, color: 'bg-slate-400', pct: 13 },
+              { name: 'CT', count: 0, color: 'bg-blue-500', pct: 0 },
+              { name: 'MRI', count: 0, color: 'bg-purple-500', pct: 0 },
+              { name: 'DR/X光', count: 0, color: 'bg-emerald-500', pct: 0 },
+              { name: '超声', count: 0, color: 'bg-amber-500', pct: 0 },
+              { name: '其他', count: 0, color: 'bg-slate-400', pct: 0 },
             ].map((item) => (
               <div key={item.name}>
                 <div className="flex justify-between text-sm mb-1">

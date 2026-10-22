@@ -4,6 +4,7 @@ import { BedDouble, Filter, UserCheck } from 'lucide-react';
 import * as api from '@client/src/api';
 import type { HisDepartment, HisBed, HisInpatient } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
 // 将床位号统一格式化为「X号床位」
 function formatBedNo(bedNo: string): string {
@@ -174,31 +175,35 @@ export default function BedsPage() {
         <Filter size={16} className="text-slate-500" />
         <div className="flex items-center gap-2">
           <label className="text-sm text-slate-600">科室：</label>
-          <select
-            className="border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            value={selectedDeptId}
-            onChange={(e) => setSelectedDeptId(e.target.value)}
-          >
-            {departments.map((dept) => (
-              <option key={dept.id} value={dept.id}>
-                {dept.name}
-              </option>
-            ))}
-          </select>
+           <ComboboxSelect
+             value={selectedDeptId}
+             onChange={setSelectedDeptId}
+             options={departments.map((dept) => ({ value: dept.id, label: dept.name }))}
+             placeholder="全部科室"
+             searchPlaceholder="搜索科室..."
+             allowCustom={true}
+             size="sm"
+             className="w-44"
+           />
         </div>
         <div className="flex items-center gap-2">
           <label className="text-sm text-slate-600">状态：</label>
-          <select
-            className="border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="all">全部</option>
-            <option value="empty">空床</option>
-            <option value="occupied">已占</option>
-            <option value="cleaning">清扫中</option>
-            <option value="maintenance">维修中</option>
-          </select>
+           <ComboboxSelect
+             value={statusFilter}
+             onChange={setStatusFilter}
+             options={[
+               { value: 'all', label: '全部' },
+               { value: 'empty', label: '空床' },
+               { value: 'occupied', label: '已占' },
+               { value: 'cleaning', label: '清扫中' },
+               { value: 'maintenance', label: '维修中' },
+             ]}
+             placeholder="全部状态"
+             searchPlaceholder="搜索状态..."
+             allowCustom={false}
+             size="sm"
+             className="w-32"
+           />
         </div>
       </div>
 

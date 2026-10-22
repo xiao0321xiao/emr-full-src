@@ -47,6 +47,14 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { ExamItemSelect } from '@client/src/components/selectors/ExamItemSelect';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import type { Patient } from '@client/src/data/patients';
+import type { HisDepartment } from '@shared/api.interface';
+import type { ExamItem } from '@client/src/data/exam-items';
+import type { Doctor } from '@client/src/data/doctors';
 
 interface Specimen {
   id: string;
@@ -66,10 +74,55 @@ interface Specimen {
 
 const INITIAL_SPECIMENS: Specimen[] = [];
 
+function exportToCsv(data: Specimen[], filename: string) {
+  if (data.length === 0) {
+    toast.warning('暂无数据可导出');
+    return;
+  }
+  const headers = ['条形码', '患者姓名', '患者ID', '性别', '年龄', '申请科室', '检验项目', '标本类型', '采集护士', '采集时间', '签收时间', '状态'];
+  const statusMap: Record<string, string> = {
+    collected: '已采集',
+    received: '已签收',
+    testing: '检测中',
+    completed: '已完成',
+    urgent: '急诊',
+    rejected: '已退回',
+  };
+  const rows = data.map((s) => [
+    s.barcode,
+    s.patientName,
+    s.patientId,
+    s.gender,
+    String(s.age),
+    s.dept,
+    s.items,
+    s.type,
+    s.collector,
+    s.collectTime,
+    s.receivedAt || '',
+    statusMap[s.status] || s.status,
+  ]);
+  const csvContent = [headers, ...rows]
+    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+  const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast.success('导出成功');
+}
+
 export default function SpecimenPage() {
   const [specimens, setSpecimens] = useState<Specimen[]>(INITIAL_SPECIMENS);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [deptFilter, setDeptFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all-type');
   const [showRegister, setShowRegister] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);
@@ -78,13 +131,38 @@ export default function SpecimenPage() {
   const [currentSpecimen, setCurrentSpecimen] = useState<Specimen | null>(null);
   const [editForm, setEditForm] = useState<Partial<Specimen>>({});
 
+  // 登记弹窗表单状态
+  const [regPatient, setRegPatient] = useState<Patient | null>(null);
+  const [regPatientId, setRegPatientId] = useState('');
+  const [regGender, setRegGender] = useState('男');
+  const [regAge, setRegAge] = useState('');
+  const [regDept, setRegDept] = useState<HisDepartment | null>(null);
+  const [regType, setRegType] = useState('venous');
+  const [regItems, setRegItems] = useState<ExamItem[]>([]);
+  const [regDoctor, setRegDoctor] = useState<Doctor | null>(null);
+  const [regCollector, setRegCollector] = useState('');
+  const [regBarcode, setRegBarcode] = useState('');
+
+  // 扫码签收状态
+  const [scanBarcode, setScanBarcode] = useState('');
+
   const filtered = specimens.filter((s) => {
     const matchKw =
       s.patientName.includes(searchKeyword) ||
       s.barcode.includes(searchKeyword) ||
       s.patientId.includes(searchKeyword);
     const matchStatus = statusFilter === 'all' || s.status === statusFilter;
-    return matchKw && matchStatus;
+    const matchDept = deptFilter === 'all' || s.dept === deptFilter;
+    const typeMap: Record<string, string> = {
+      'all-type': 'all-type',
+      venous: '静脉血',
+      arterial: '动脉血',
+      urine: '尿液',
+      stool: '粪便',
+      sputum: '痰液',
+    };
+    const matchType = typeFilter === 'all-type' || s.type === typeMap[typeFilter];
+    return matchKw && matchStatus && matchDept && matchType;
   });
 
   const getStatusBadge = (status: string) => {
@@ -152,6 +230,94 @@ export default function SpecimenPage() {
     toast.success(`标本 ${specimen.barcode} 已签收`);
   };
 
+  const handleRefresh = () => {
+    toast.success('已刷新');
+  };
+
+  const handleExport = () => {
+    exportToCsv(filtered, `标本列表_${new Date().toISOString().slice(0, 10)}.csv`);
+  };
+
+  const resetRegisterForm = () => {
+    setRegPatient(null);
+    setRegPatientId('');
+    setRegGender('男');
+    setRegAge('');
+    setRegDept(null);
+    setRegType('venous');
+    setRegItems([]);
+    setRegDoctor(null);
+    setRegCollector('');
+    setRegBarcode('');
+  };
+
+  const handleConfirmRegister = () => {
+    if (!regPatient && !regPatientId) {
+      toast.error('请选择或填写患者信息');
+      return;
+    }
+    const patientName = regPatient?.name || regPatientId;
+    const patientId = regPatient?.hospitalNo || regPatientId || `P${Date.now().toString().slice(-6)}`;
+    const deptName = regDept?.name || '未填写';
+    const itemNames = regItems.length > 0 ? regItems.map((i) => i.name).join('、') : '未填写';
+    const doctorName = regDoctor?.name || '';
+
+    const typeMap: Record<string, string> = {
+      venous: '静脉血',
+      arterial: '动脉血',
+      urine: '尿液',
+      stool: '粪便',
+      sputum: '痰液',
+    };
+
+    const newSpecimen: Specimen = {
+      id: `SP${Date.now()}`,
+      barcode: regBarcode || `B${Date.now().toString().slice(-10)}`,
+      patientName,
+      patientId,
+      gender: regGender,
+      age: regAge ? Number(regAge) : 0,
+      dept: deptName,
+      items: itemNames,
+      type: typeMap[regType] || '静脉血',
+      collectTime: new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-'),
+      collector: regCollector || doctorName || '未填写',
+      status: 'collected',
+      receivedAt: '',
+    };
+
+    setSpecimens((prev) => [newSpecimen, ...prev]);
+    setShowRegister(false);
+    resetRegisterForm();
+    toast.success('标本登记成功');
+  };
+
+  const handleConfirmScan = () => {
+    if (!scanBarcode.trim()) {
+      toast.error('请输入或扫描条码');
+      return;
+    }
+    const target = specimens.find((s) => s.barcode === scanBarcode.trim());
+    if (!target) {
+      toast.error(`未找到条码为 ${scanBarcode} 的标本`);
+      return;
+    }
+    if (target.status !== 'collected') {
+      toast.warning('该标本已签收或处于其他状态');
+      return;
+    }
+    setSpecimens((prev) =>
+      prev.map((s) =>
+        s.id === target.id
+          ? { ...s, status: 'received' as const, receivedAt: new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-') }
+          : s
+      )
+    );
+    setScanBarcode('');
+    setShowScanner(false);
+    toast.success(`标本 ${target.barcode} 签收成功`);
+  };
+
   return (
     <div className="space-y-4">
       {/* 页面标题 */}
@@ -170,7 +336,7 @@ export default function SpecimenPage() {
             <Scan className="w-4 h-4 mr-1" />
             扫码签收
           </Button>
-          <Button variant="default" size="sm" onClick={() => setShowRegister(true)}>
+          <Button variant="default" size="sm" onClick={() => { resetRegisterForm(); setShowRegister(true); }}>
             <Plus className="w-4 h-4 mr-1" />
             手工登记
           </Button>
@@ -214,20 +380,20 @@ export default function SpecimenPage() {
               onChange={(e) => setSearchKeyword(e.target.value)}
             />
           </div>
-          <Select defaultValue="all">
+          <Select value={deptFilter} onValueChange={setDeptFilter}>
             <SelectTrigger className="w-36 h-9 text-sm">
               <SelectValue placeholder="全部科室" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">全部科室</SelectItem>
-              <SelectItem value="heart">心内科</SelectItem>
-              <SelectItem value="resp">呼吸内科</SelectItem>
-              <SelectItem value="neuro">神经内科</SelectItem>
-              <SelectItem value="gi">消化内科</SelectItem>
-              <SelectItem value="emergency">急诊科</SelectItem>
+              <SelectItem value="心内科">心内科</SelectItem>
+              <SelectItem value="呼吸内科">呼吸内科</SelectItem>
+              <SelectItem value="神经内科">神经内科</SelectItem>
+              <SelectItem value="消化内科">消化内科</SelectItem>
+              <SelectItem value="急诊科">急诊科</SelectItem>
             </SelectContent>
           </Select>
-          <Select defaultValue="all-type">
+          <Select value={typeFilter} onValueChange={setTypeFilter}>
             <SelectTrigger className="w-32 h-9 text-sm">
               <SelectValue placeholder="全部类型" />
             </SelectTrigger>
@@ -240,11 +406,11 @@ export default function SpecimenPage() {
               <SelectItem value="sputum">痰液</SelectItem>
             </SelectContent>
           </Select>
-          <Button variant="outline" size="sm" className="h-9">
+          <Button variant="outline" size="sm" className="h-9" onClick={handleRefresh}>
             <RefreshCw className="w-4 h-4 mr-1" />
             刷新
           </Button>
-          <Button variant="outline" size="sm" className="h-9">
+          <Button variant="outline" size="sm" className="h-9" onClick={handleExport}>
             <Download className="w-4 h-4 mr-1" />
             导出
           </Button>
@@ -275,75 +441,83 @@ export default function SpecimenPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((sample) => (
-                <TableRow key={sample.id} className="hover:bg-slate-50 bg-white">
-                  <TableCell className="font-mono text-sm">
-                    <div className="flex items-center gap-1">
-                      <QrCode className="w-4 h-4 text-slate-400" />
-                      {sample.barcode}
-                    </div>
+              {filtered.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-8 text-sm text-slate-400">
+                    暂无标本记录
                   </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
-                        <User className="w-4 h-4 text-blue-600" />
+                </TableRow>
+              ) : (
+                filtered.map((sample) => (
+                  <TableRow key={sample.id} className="hover:bg-slate-50 bg-white">
+                    <TableCell className="font-mono text-sm">
+                      <div className="flex items-center gap-1">
+                        <QrCode className="w-4 h-4 text-slate-400" />
+                        {sample.barcode}
                       </div>
-                      <div>
-                        <div className="font-medium text-slate-800 text-sm">{sample.patientName}</div>
-                        <div className="text-xs text-slate-400">{sample.gender} · {sample.age}岁 · {sample.patientId}</div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
+                          <User className="w-4 h-4 text-blue-600" />
+                        </div>
+                        <div>
+                          <div className="font-medium text-slate-800 text-sm">{sample.patientName}</div>
+                          <div className="text-xs text-slate-400">{sample.gender} · {sample.age}岁 · {sample.patientId}</div>
+                        </div>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-sm text-slate-600">{sample.items}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{sample.type}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{sample.dept}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{sample.collectTime}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{sample.receivedAt || '-'}</TableCell>
-                  <TableCell>{getStatusBadge(sample.status)}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-xs h-7 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                        onClick={() => handleView(sample)}
-                      >
-                        <Eye className="w-3 h-3 mr-1" />
-                        查看
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-xs h-7 px-2 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
-                        onClick={() => handleEdit(sample)}
-                      >
-                        <Edit className="w-3 h-3 mr-1" />
-                        编辑
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-xs h-7 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
-                        onClick={() => handleDelete(sample)}
-                      >
-                        <Trash2 className="w-3 h-3 mr-1" />
-                        删除
-                      </Button>
-                      {sample.status === 'collected' && (
+                    </TableCell>
+                    <TableCell className="text-sm text-slate-600">{sample.items}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{sample.type}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{sample.dept}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{sample.collectTime}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{sample.receivedAt || '-'}</TableCell>
+                    <TableCell>{getStatusBadge(sample.status)}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1">
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="text-xs h-7 px-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                          onClick={() => handleReceive(sample)}
+                          className="text-xs h-7 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                          onClick={() => handleView(sample)}
                         >
-                          <PackageCheck className="w-3 h-3 mr-1" />
-                          签收
+                          <Eye className="w-3 h-3 mr-1" />
+                          查看
                         </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-xs h-7 px-2 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+                          onClick={() => handleEdit(sample)}
+                        >
+                          <Edit className="w-3 h-3 mr-1" />
+                          编辑
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-xs h-7 px-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+                          onClick={() => handleDelete(sample)}
+                        >
+                          <Trash2 className="w-3 h-3 mr-1" />
+                          删除
+                        </Button>
+                        {sample.status === 'collected' && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-xs h-7 px-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                            onClick={() => handleReceive(sample)}
+                          >
+                            <PackageCheck className="w-3 h-3 mr-1" />
+                            签收
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </div>
@@ -550,74 +724,108 @@ export default function SpecimenPage() {
 
       {/* 手工登记弹窗 */}
       <Dialog open={showRegister} onOpenChange={setShowRegister}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>手工标本登记</DialogTitle>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-4 py-4">
             <div className="space-y-2">
               <Label>患者姓名 <span className="text-red-500">*</span></Label>
-              <Input placeholder="请输入患者姓名" />
+              <PatientSelect
+                value={regPatient?.id || ''}
+                onChange={(p) => { setRegPatient(p); setRegPatientId(p.hospitalNo); }}
+                allowCreate
+                placeholder="搜索或输入患者姓名"
+              />
             </div>
             <div className="space-y-2">
               <Label>患者ID</Label>
-              <Input placeholder="自动生成或输入" />
+              <Input
+                placeholder="自动生成或输入"
+                value={regPatientId}
+                onChange={(e) => setRegPatientId(e.target.value)}
+              />
             </div>
             <div className="space-y-2">
               <Label>性别</Label>
-              <Select defaultValue="male">
+              <Select value={regGender} onValueChange={setRegGender}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="male">男</SelectItem>
-                  <SelectItem value="female">女</SelectItem>
+                  <SelectItem value="男">男</SelectItem>
+                  <SelectItem value="女">女</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
               <Label>年龄</Label>
-              <Input placeholder="岁" />
+              <Input
+                placeholder="岁"
+                value={regAge}
+                onChange={(e) => setRegAge(e.target.value)}
+              />
             </div>
             <div className="space-y-2">
               <Label>申请科室 <span className="text-red-500">*</span></Label>
-              <Select defaultValue="cardiology">
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="cardiology">心内科</SelectItem>
-                  <SelectItem value="respiratory">呼吸内科</SelectItem>
-                  <SelectItem value="neurology">神经内科</SelectItem>
-                  <SelectItem value="gi">消化内科</SelectItem>
-                  <SelectItem value="emergency">急诊科</SelectItem>
-                </SelectContent>
-              </Select>
+              <DepartmentSelect
+                value={regDept?.id || ''}
+                onChange={(d) => setRegDept(d)}
+                allowCreate
+                placeholder="搜索或选择科室"
+              />
             </div>
             <div className="space-y-2">
               <Label>标本类型</Label>
-              <Select defaultValue="venous">
+              <Select value={regType} onValueChange={setRegType}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="venous">静脉血</SelectItem>
                   <SelectItem value="arterial">动脉血</SelectItem>
                   <SelectItem value="urine">尿液</SelectItem>
                   <SelectItem value="stool">粪便</SelectItem>
+                  <SelectItem value="sputum">痰液</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2 col-span-2">
-              <Label>检验项目 <span className="text-red-500">*</span></Label>
-              <Input placeholder="请输入或选择检验项目" />
+              <Label>检验项目</Label>
+              <ExamItemSelect
+                value={regItems.map((i) => i.id)}
+                onChange={(items) => setRegItems(items)}
+                typeFilter="lab"
+                allowCreate
+                placeholder="搜索或选择检验项目"
+                enableModal={false}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>申请医生</Label>
+              <DoctorSelect
+                value={regDoctor?.id || ''}
+                onChange={(d) => setRegDoctor(d)}
+                allowCreate
+                placeholder="搜索或选择医生"
+              />
             </div>
             <div className="space-y-2">
               <Label>采集护士</Label>
-              <Input defaultValue="当前用户" />
+              <Input
+                placeholder="请输入采集护士姓名"
+                value={regCollector}
+                onChange={(e) => setRegCollector(e.target.value)}
+              />
             </div>
             <div className="space-y-2">
-              <Label>采集时间</Label>
-              <Input defaultValue="2024-01-15 14:30" />
+              <Label>标本条码</Label>
+              <Input
+                placeholder="留空自动生成"
+                value={regBarcode}
+                onChange={(e) => setRegBarcode(e.target.value)}
+              />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowRegister(false)}>取消</Button>
-            <Button onClick={() => { setShowRegister(false); toast.success('标本登记成功'); }}>
+            <Button variant="outline" onClick={() => { setShowRegister(false); resetRegisterForm(); }}>取消</Button>
+            <Button onClick={handleConfirmRegister}>
               <CheckCircle className="w-4 h-4 mr-1" />
               确认登记
             </Button>
@@ -629,30 +837,33 @@ export default function SpecimenPage() {
       <Dialog open={showScanner} onOpenChange={setShowScanner}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>扫码签收标本</DialogTitle>
+            <DialogTitle>扫码签收</DialogTitle>
+            <DialogDescription>
+              扫描或输入标本条码进行签收
+            </DialogDescription>
           </DialogHeader>
-          <div className="py-4">
-            <div className="bg-slate-900 rounded-lg p-8 flex items-center justify-center mb-4">
-              <div className="text-center text-white">
-                <Scan className="w-16 h-16 mx-auto mb-2 text-blue-400" />
-                <p className="text-sm text-slate-300">请将标本条形码对准扫描区域</p>
-              </div>
-            </div>
+          <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>或手动输入条形码</Label>
-              <Input placeholder="请输入标本条形码" autoFocus />
-            </div>
-            <div className="mt-4 p-3 bg-blue-50 rounded-lg border border-blue-200">
-              <div className="text-sm text-blue-700 flex items-center gap-2">
-                <AlertCircle className="w-4 h-4" />
-                扫描成功后自动签收，可连续扫描
+              <Label>标本条码</Label>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="请扫描或输入条码"
+                  value={scanBarcode}
+                  onChange={(e) => setScanBarcode(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleConfirmScan(); }}
+                  autoFocus
+                />
               </div>
+            </div>
+            <div className="text-xs text-slate-400">
+              <AlertCircle className="w-3 h-3 inline mr-1" />
+              仅"已采集"状态的标本可签收
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowScanner(false)}>关闭</Button>
-            <Button onClick={() => { setShowScanner(false); toast.success('标本签收成功'); }}>
-              <CheckCircle className="w-4 h-4 mr-1" />
+            <Button variant="outline" onClick={() => { setShowScanner(false); setScanBarcode(''); }}>取消</Button>
+            <Button onClick={handleConfirmScan}>
+              <PackageCheck className="w-4 h-4 mr-1" />
               确认签收
             </Button>
           </DialogFooter>
