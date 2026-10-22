@@ -48,6 +48,18 @@ const ClinicListPage = () => {
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadForm, setUploadForm] = useState({
+    recordName: '',
+    visitDate: '',
+    department: '',
+    diagnosis: '',
+    content: '',
+  });
+
+  const UPLOADED_KEY = 'clinic_uploaded_records';
+  const HIS_UPLOADED_KEY = 'his_uploaded_medical_records';
 
   const SYNCED_IDS_KEY = 'his_outpatient_synced_ids';
 
@@ -58,6 +70,67 @@ const ClinicListPage = () => {
 
     // 先读本地病历
     const localRecords: LocalClinicRecord[] = getLocalRecords();
+
+    // 读取手动上传的病历
+    let uploadedRecords: MergedRecord[] = [];
+    try {
+      const raw = localStorage.getItem(UPLOADED_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Array<{
+          id: string;
+          recordName: string;
+          visitDate: string;
+          department: string;
+          diagnosis: string;
+          content: string;
+          createdAt: number;
+        }>;
+        uploadedRecords = parsed.map((r): MergedRecord & { _isUploaded: boolean } => ({
+          id: r.id,
+          recordNo: r.recordName,
+          patientName: '我',
+          gender: '',
+          age: '',
+          phone: '',
+          department: r.department,
+          departments: [r.department],
+          visitDate: r.visitDate,
+          chiefComplaint: r.content.slice(0, 50),
+          presentIllness: r.content,
+          pastHistory: '',
+          personalHistory: '',
+          familyHistory: '',
+          physicalExam: {
+            consciousness: [],
+            orientation: [],
+            perception: [],
+            thinking: [],
+            emotion: [],
+            cognition: [],
+            behavior: [],
+            general: '',
+            notes: '',
+          },
+          auxiliaryExam: '',
+          diagnoses: r.diagnosis
+            ? [{ diseaseKey: r.diagnosis, displayName: r.diagnosis } as unknown as import('@shared/api.interface').ClinicRecord['diagnoses'][number]]
+            : [],
+          nonDrugTreatment: '',
+          healthEducation: '',
+          prescriptions: [],
+          treatmentPlan: [],
+          doctorName: '',
+          userId: '',
+          createdAt: new Date(r.createdAt).toISOString(),
+          updatedAt: new Date(r.createdAt).toISOString(),
+          _isLocal: true,
+          _isUploaded: true,
+        }));
+      }
+    } catch {
+      uploadedRecords = [];
+    }
+
     const localMerged: MergedRecord[] = localRecords
       .filter((r) => !UUID_REGEX.test(r.id))
       .map((r) => ({
@@ -116,12 +189,14 @@ const ClinicListPage = () => {
       cleanupOrphanServerRecords(serverIds);
 
       const localOnly = localMerged.filter((r) => !serverIds.has(r.id));
-      // 本地记录按创建时间倒序
-      localOnly.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      // 合并手动上传记录（去重）
+      const uploadedOnly = uploadedRecords.filter((r) => !serverIds.has(r.id) && !localOnly.find((l) => l.id === r.id));
+      const allLocal = [...uploadedOnly, ...localOnly];
+      allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-      const merged: MergedRecord[] = [...localOnly, ...result.items];
+      const merged: MergedRecord[] = [...allLocal, ...result.items];
       setRecords(merged);
-      setTotal(result.total + localOnly.length);
+      setTotal(result.total + allLocal.length);
     } catch (err: unknown) {
       logger.error('加载我的病历失败', err);
       const axiosErr = err as {
@@ -129,15 +204,17 @@ const ClinicListPage = () => {
       };
       if (axiosErr.response?.status === 401) {
         setIsUnauthorized(true);
-        // 未登录也展示本地记录
-        localMerged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        setRecords(localMerged);
-        setTotal(localMerged.length);
+        // 未登录也展示本地+上传记录
+        const allLocal = [...uploadedRecords, ...localMerged];
+        allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        setRecords(allLocal);
+        setTotal(allLocal.length);
       } else {
-        // 其他错误：仍展示本地记录
-        localMerged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        setRecords(localMerged);
-        setTotal(localMerged.length);
+        // 其他错误：仍展示本地+上传记录
+        const allLocal = [...uploadedRecords, ...localMerged];
+        allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        setRecords(allLocal);
+        setTotal(allLocal.length);
         setError(
           axiosErr.response?.data?.error?.message ||
             '加载云端病历失败，已显示本地记录',
@@ -478,6 +555,60 @@ const ClinicListPage = () => {
     }
   };
 
+  const handleSubmitUpload = async () => {
+    if (!uploadForm.recordName.trim()) {
+      toast.error('请填写病历名称');
+      return;
+    }
+    if (!uploadForm.visitDate) {
+      toast.error('请选择就诊日期');
+      return;
+    }
+    if (!uploadForm.content.trim()) {
+      toast.error('请填写病历内容');
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const newRecord = {
+        id: `upload_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        recordName: uploadForm.recordName.trim(),
+        visitDate: uploadForm.visitDate,
+        department: uploadForm.department.trim() || '未指定科室',
+        diagnosis: uploadForm.diagnosis.trim(),
+        content: uploadForm.content.trim(),
+        createdAt: Date.now(),
+      };
+
+      // 写入本地病历列表 key
+      const existingRaw = localStorage.getItem(UPLOADED_KEY);
+      const existing = existingRaw ? JSON.parse(existingRaw) : [];
+      existing.unshift(newRecord);
+      localStorage.setItem(UPLOADED_KEY, JSON.stringify(existing));
+
+      // 同步写入管理员后台 key（模拟HIS系统）
+      const hisRaw = localStorage.getItem(HIS_UPLOADED_KEY);
+      const hisRecords = hisRaw ? JSON.parse(hisRaw) : [];
+      hisRecords.unshift({
+        ...newRecord,
+        source: 'patient_upload',
+        syncedAt: Date.now(),
+      });
+      localStorage.setItem(HIS_UPLOADED_KEY, JSON.stringify(hisRecords));
+
+      toast.success('上传成功，病历已同步至医生工作站');
+      setUploadOpen(false);
+      setUploadForm({ recordName: '', visitDate: '', department: '', diagnosis: '', content: '' });
+      loadRecords();
+    } catch (err: unknown) {
+      logger.error('上传病历失败', err);
+      toast.error('上传失败，请稍后重试');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
@@ -551,8 +682,14 @@ const ClinicListPage = () => {
           </div>
          ) : records.length > 0 ? (
            <>
-              {/* 批量操作栏 */}
-              <div
+         {/* 上传提示 */}
+         <div className="mb-3 p-2.5 bg-[#f0fff4] border border-[#9ae6b4] rounded-[2px] text-xs text-[#276749] flex items-center gap-2">
+           <AlertCircle className="w-4 h-4 flex-shrink-0" />
+           <span>上传的病历将同步至医生工作站和管理员后台，供医师查阅。</span>
+         </div>
+
+         {/* 批量操作栏 */}
+               <div
                 className="mb-3 bg-white border border-[#bee3f8] rounded-[2px] px-4 py-3 flex items-center justify-between"
               >
                 <label className="flex items-center gap-2 cursor-pointer text-sm text-[#4a5568]">
@@ -571,9 +708,17 @@ const ClinicListPage = () => {
                     )}
                   </span>
                 </label>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={handleSyncToBackend}
+                 <div className="flex items-center gap-2">
+                   <button
+                     onClick={() => setUploadOpen(true)}
+                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors hover:opacity-90"
+                     style={{ backgroundColor: '#38a169' }}
+                   >
+                     <Plus className="w-3.5 h-3.5" />
+                     手动上传病历
+                   </button>
+                   <button
+                     onClick={handleSyncToBackend}
                     disabled={syncing}
                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
                     style={{ backgroundColor: syncing ? '#cbd5e0' : '#3182ce' }}
@@ -639,10 +784,15 @@ const ClinicListPage = () => {
                         >
                           {record.recordNo}
                           {record._isLocal && (
-                            <span className="ml-2 text-[10px] font-normal text-[#dd6b20] bg-[#fef3c7] border border-[#fbd38d] px-1.5 py-0.5 rounded-sm align-middle">
-                              本地
-                            </span>
-                          )}
+                             <span className="ml-2 text-[10px] font-normal text-[#dd6b20] bg-[#fef3c7] border border-[#fbd38d] px-1.5 py-0.5 rounded-sm align-middle">
+                               本地
+                             </span>
+                           )}
+                           {(record as MergedRecord & { _isUploaded?: boolean })._isUploaded && (
+                             <span className="ml-1 text-[10px] font-normal text-[#38a169] bg-[#f0fff4] border border-[#9ae6b4] px-1.5 py-0.5 rounded-sm align-middle">
+                               手动上传
+                             </span>
+                           )}
                         </p>
                         <p className="text-xs text-[#718096] mt-0.5">
                           {record.visitDate} · {getDepartmentDisplay(record.department, record.departments)}
@@ -762,6 +912,125 @@ const ClinicListPage = () => {
           </div>
          )}
        </main>
+
+       {/* 手动上传病历对话框 */}
+       {uploadOpen && (
+         <div
+           className="fixed inset-0 flex items-center justify-center z-50"
+           style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+           onClick={() => !uploading && setUploadOpen(false)}
+         >
+           <div
+             className="bg-white rounded-lg p-6 mx-4 w-full"
+             style={{
+               maxWidth: '520px',
+               boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+               maxHeight: '90vh',
+               overflowY: 'auto',
+             }}
+             onClick={(e) => e.stopPropagation()}
+           >
+             <h3 className="text-lg font-bold text-gray-800 mb-3">手动上传病历</h3>
+             <p className="text-xs text-[#718096] mb-4">
+               上传的病历将同步至医生工作站和管理员后台，供您的主治医生查阅。
+             </p>
+
+             <div className="space-y-3">
+               <div>
+                 <label className="block text-sm text-[#4a5568] mb-1">
+                   病历名称 <span className="text-red-500">*</span>
+                 </label>
+                 <input
+                   type="text"
+                   value={uploadForm.recordName}
+                   onChange={(e) => setUploadForm({ ...uploadForm, recordName: e.target.value })}
+                   placeholder="如：2024年复查报告、门诊初诊病历等"
+                   className="w-full px-3 py-2 text-sm border border-[#cbd5e0] rounded focus:border-[#3182ce] focus:outline-none transition-colors"
+                 />
+               </div>
+
+               <div>
+                 <label className="block text-sm text-[#4a5568] mb-1">
+                   就诊日期 <span className="text-red-500">*</span>
+                 </label>
+                 <input
+                   type="date"
+                   value={uploadForm.visitDate}
+                   onChange={(e) => setUploadForm({ ...uploadForm, visitDate: e.target.value })}
+                   className="w-full px-3 py-2 text-sm border border-[#cbd5e0] rounded focus:border-[#3182ce] focus:outline-none transition-colors"
+                 />
+               </div>
+
+               <div>
+                 <label className="block text-sm text-[#4a5568] mb-1">
+                   就诊科室
+                 </label>
+                 <input
+                   type="text"
+                   value={uploadForm.department}
+                   onChange={(e) => setUploadForm({ ...uploadForm, department: e.target.value })}
+                   placeholder="如：精神科、心理科、内科等"
+                   className="w-full px-3 py-2 text-sm border border-[#cbd5e0] rounded focus:border-[#3182ce] focus:outline-none transition-colors"
+                 />
+               </div>
+
+               <div>
+                 <label className="block text-sm text-[#4a5568] mb-1">
+                   诊断
+                 </label>
+                 <input
+                   type="text"
+                   value={uploadForm.diagnosis}
+                   onChange={(e) => setUploadForm({ ...uploadForm, diagnosis: e.target.value })}
+                   placeholder="如：抑郁状态、焦虑障碍等"
+                   className="w-full px-3 py-2 text-sm border border-[#cbd5e0] rounded focus:border-[#3182ce] focus:outline-none transition-colors"
+                 />
+               </div>
+
+               <div>
+                 <label className="block text-sm text-[#4a5568] mb-1">
+                   病历内容 <span className="text-red-500">*</span>
+                 </label>
+                 <textarea
+                   value={uploadForm.content}
+                   onChange={(e) => setUploadForm({ ...uploadForm, content: e.target.value })}
+                   placeholder="请粘贴或输入病历正文内容，包括主诉、现病史、检查结果、诊疗意见等..."
+                   rows={8}
+                   className="w-full px-3 py-2 text-sm border border-[#cbd5e0] rounded focus:border-[#3182ce] focus:outline-none transition-colors resize-y"
+                 />
+               </div>
+             </div>
+
+             <div className="flex items-center justify-end gap-3 mt-5">
+               <button
+                 onClick={() => setUploadOpen(false)}
+                 disabled={uploading}
+                 className="px-4 py-2 text-sm text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-all"
+               >
+                 取消
+               </button>
+               <button
+                 onClick={handleSubmitUpload}
+                 disabled={uploading}
+                 className="flex items-center gap-2 px-4 py-2 text-sm text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
+                 style={{ backgroundColor: '#38a169' }}
+               >
+                 {uploading ? (
+                   <>
+                     <Loader2 className="w-4 h-4 animate-spin" />
+                     上传中...
+                   </>
+                 ) : (
+                   <>
+                     <Plus className="w-4 h-4" />
+                     提交上传
+                   </>
+                 )}
+               </button>
+             </div>
+           </div>
+         </div>
+       )}
 
        {/* 批量删除确认弹窗 */}
        {batchDeleteOpen && (

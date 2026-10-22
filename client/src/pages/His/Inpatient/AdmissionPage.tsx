@@ -11,6 +11,7 @@ import {
   CalendarDays,
   Stethoscope,
   Search,
+  AlertCircle,
 } from 'lucide-react';
 import * as api from '@client/src/api';
 import * as hisApi from '@client/src/api/his';
@@ -53,6 +54,8 @@ const ADMISSION_SOURCE_OPTIONS = [
 
 // 住院证本地存储 key，与门诊工作站共享，实现数据流通
 const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
+// 转住院待入院列表 key（门诊开转住院医嘱后写入，入院登记页读取）
+const PENDING_ADMISSION_KEY = 'his_pending_admissions';
 
 // 住院证数据结构（与门诊端一致，用于跨页面数据流通）
 interface AdmissionCertificate {
@@ -72,6 +75,19 @@ interface AdmissionCertificate {
   campus?: string;
   admissionReason?: string;
   doctorSuggestion?: string;
+}
+
+// 转住院待入院记录（来自门诊转住院医嘱）
+interface PendingAdmissionRecord {
+  patientId: string;
+  patientName: string;
+  gender: string;
+  age: number;
+  fromDepartment: string;
+  fromDoctor: string;
+  diagnosis: string;
+  createdAt: string;
+  status: 'pending' | 'admitted';
 }
 
 export default function AdmissionPage() {
@@ -124,6 +140,11 @@ export default function AdmissionPage() {
   // 当前激活 tab
   const [activeTab, setActiveTab] = useState('pending');
 
+  // ========== 转住院待入院列表 ==========
+  const [pendingTransfers, setPendingTransfers] = useState<PendingAdmissionRecord[]>([]);
+  // 当前办理入院的转住院记录标识（patientId）
+  const [activeTransferPatientId, setActiveTransferPatientId] = useState<string | null>(null);
+
   /**
    * 从 localStorage 加载待入院住院证列表
    * 每次打开页面时读取，仅显示 status = 'pending' 的住院证
@@ -138,6 +159,41 @@ export default function AdmissionPage() {
     } catch (e: unknown) {
       logger.error('加载住院证列表失败', e);
       setPendingCerts([]);
+    }
+  };
+
+  /**
+   * 从 localStorage 加载转住院待入院列表
+   * 读取 his_pending_admissions，仅显示 status = 'pending' 的记录
+   */
+  const loadPendingTransfers = () => {
+    try {
+      const all: PendingAdmissionRecord[] = JSON.parse(
+        localStorage.getItem(PENDING_ADMISSION_KEY) || '[]'
+      );
+      const pending = all.filter((r) => r.status === 'pending');
+      setPendingTransfers(pending);
+    } catch (e: unknown) {
+      logger.error('加载转住院待入院列表失败', e);
+      setPendingTransfers([]);
+    }
+  };
+
+  /**
+   * 更新转住院待入院记录状态
+   */
+  const updateTransferStatus = (patientId: string, status: 'pending' | 'admitted') => {
+    try {
+      const all: PendingAdmissionRecord[] = JSON.parse(
+        localStorage.getItem(PENDING_ADMISSION_KEY) || '[]'
+      );
+      const updated = all.map((r) =>
+        r.patientId === patientId && r.status === 'pending' ? { ...r, status } : r
+      );
+      localStorage.setItem(PENDING_ADMISSION_KEY, JSON.stringify(updated));
+      setPendingTransfers(updated.filter((r) => r.status === 'pending'));
+    } catch (e: unknown) {
+      logger.error('更新转住院状态失败', e);
     }
   };
 
@@ -162,9 +218,10 @@ export default function AdmissionPage() {
     }
   };
 
-  // 页面加载时读取待入院住院证 + 后端入院申请
+  // 页面加载时读取待入院住院证 + 后端入院申请 + 转住院待入院
   useEffect(() => {
     loadPendingCertificates();
+    loadPendingTransfers();
     void loadAdmissionRequests();
   }, []);
 
@@ -296,14 +353,45 @@ export default function AdmissionPage() {
       hospitalNo: r.recordNo,
       diagnosis: r.diagnoses?.map((d) => d.displayName).join('、') || '',
     }));
-    return fromRecords;
-  }, [clinicRecords]);
+    // 加入转住院待入院患者
+    const fromTransfers = pendingTransfers.map((r) => ({
+      id: `transfer_${r.patientId}`,
+      name: r.patientName,
+      gender: r.gender as '男' | '女',
+      age: r.age,
+      department: r.fromDepartment,
+      bedNo: '',
+      hospitalNo: `ZZY${r.patientId.slice(-6).toUpperCase()}`,
+      diagnosis: r.diagnosis,
+    }));
+    // 去重（按姓名+性别+年龄）
+    const seen = new Set<string>();
+    const result: Patient[] = [];
+    for (const p of [...fromTransfers, ...fromRecords]) {
+      const key = `${p.name}_${p.gender}_${p.age}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push(p);
+      }
+    }
+    return result;
+  }, [clinicRecords, pendingTransfers]);
 
   const handlePatientSelectChange = (patient: Patient) => {
     const record = clinicRecords.find((r) => r.id === patient.id);
     if (record) {
       handleSelectPatient(record);
       return;
+    }
+    // 转住院待入院患者：直接走办理入院流程
+    if (patient.id.startsWith('transfer_')) {
+      const patientId = patient.id.replace('transfer_', '');
+      const transferRecord = pendingTransfers.find((r) => r.patientId === patientId);
+      if (transferRecord) {
+        handleAdmitFromTransfer(transferRecord);
+        setPatientSearchValue(patient.id);
+        return;
+      }
     }
     const pseudoRecord: ClinicRecord = {
       id: `patient_${patient.id}`,
@@ -469,6 +557,80 @@ export default function AdmissionPage() {
   };
 
   /**
+   * 从转住院待入院记录办理入院：自动填充表单
+   */
+  const handleAdmitFromTransfer = (record: PendingAdmissionRecord) => {
+    // 匹配科室
+    const matchedDept = departments.find(
+      (d) => d.name === record.fromDepartment || d.name.includes(record.fromDepartment)
+    );
+    if (matchedDept) {
+      setSelectedDeptId(matchedDept.id);
+    } else {
+      setSelectedDeptId('');
+    }
+
+    const pseudoRecord: ClinicRecord = {
+      id: `transfer_${record.patientId}`,
+      recordNo: `ZZY${record.patientId.slice(-6).toUpperCase()}`,
+      patientName: record.patientName,
+      gender: record.gender,
+      age: String(record.age),
+      phone: '',
+      department: record.fromDepartment,
+      departments: [record.fromDepartment],
+      visitDate: record.createdAt,
+      chiefComplaint: record.diagnosis || '',
+      presentIllness: '',
+      pastHistory: '',
+      personalHistory: '',
+      familyHistory: '',
+      physicalExam: {
+        consciousness: [],
+        orientation: [],
+        perception: [],
+        thinking: [],
+        emotion: [],
+        cognition: [],
+        behavior: [],
+        general: '',
+        notes: '',
+      },
+      auxiliaryExam: '',
+      diagnoses: record.diagnosis
+        ? [{ diseaseKey: '', displayName: record.diagnosis }]
+        : [],
+      treatmentPlan: [],
+      nonDrugTreatment: '',
+      healthEducation: '',
+      prescriptions: [],
+      doctorName: record.fromDoctor,
+      userId: '',
+      createdAt: record.createdAt,
+      updatedAt: record.createdAt,
+    };
+
+    setSelectedRecord(pseudoRecord);
+    setDiagnosis(record.diagnosis);
+    setAdmissionSource('门诊');
+    const g = record.gender || '男';
+    if ((GENDER_OPTIONS as readonly string[]).includes(g)) {
+      setGenderValue(g);
+      setGenderCustom('');
+    } else {
+      setGenderValue('其他');
+      setGenderCustom(g);
+    }
+    setActiveTransferPatientId(record.patientId);
+    setActiveCertId(null);
+
+    const formEl = document.getElementById('admission-form-section');
+    if (formEl) {
+      formEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  /**
    * 确认入院申请（后端接口）
    */
   const handleConfirmRequest = async (req: HisAdmissionRequest) => {
@@ -583,6 +745,11 @@ export default function AdmissionPage() {
         updateCertificateStatus(activeCertId, 'admitted');
       }
 
+      // 如果是从转住院待入院办理，更新状态为已入院
+      if (activeTransferPatientId) {
+        updateTransferStatus(activeTransferPatientId, 'admitted');
+      }
+
       toast(`入院登记成功，住院号：${result.inpatientNo}`);
       navigate('/his/inpatient/beds');
     } catch (e: unknown) {
@@ -607,8 +774,8 @@ export default function AdmissionPage() {
     }
   };
 
-  // 待入院数量徽标（后端 + 本地合并）
-  const pendingCount = admissionRequests.length + pendingCerts.length;
+  // 待入院数量徽标（后端 + 本地住院证 + 转住院）
+  const pendingCount = admissionRequests.length + pendingCerts.length + pendingTransfers.length;
 
   if (loading) {
     return (
@@ -618,7 +785,7 @@ export default function AdmissionPage() {
     );
   }
 
-  const allRequestsCount = admissionRequests.length + pendingCerts.length;
+  const allRequestsCount = admissionRequests.length + pendingCerts.length + pendingTransfers.length;
 
   if (loading) {
     return (
@@ -656,6 +823,30 @@ export default function AdmissionPage() {
         </div>
       )}
 
+      {/* 待入院患者提示横幅 */}
+      {allRequestsCount > 0 && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-lg text-sm flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <AlertCircle size={18} />
+            <span>
+              有 <span className="font-semibold">{allRequestsCount}</span> 位待入院患者待办理
+              {pendingTransfers.length > 0 && (
+                <span className="ml-2 text-amber-600">
+                  （转住院 {pendingTransfers.length} 位）
+                </span>
+              )}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('pending')}
+            className="text-amber-700 hover:text-amber-900 font-medium text-xs underline underline-offset-2"
+          >
+            前往办理
+          </button>
+        </div>
+      )}
+
       {/* ========== 待入院申请 Tab ========== */}
       {activeTab === 'pending' && (
         <div className="bg-white rounded-lg shadow-sm overflow-hidden">
@@ -682,7 +873,7 @@ export default function AdmissionPage() {
           <div className="px-6 py-4">
             {requestsLoading ? (
               <div className="py-8 text-center text-slate-400 text-sm">加载中...</div>
-            ) : admissionRequests.length === 0 && pendingCerts.length === 0 ? (
+             ) : admissionRequests.length === 0 && pendingCerts.length === 0 && pendingTransfers.length === 0 ? (
               <div className="py-12 text-center text-slate-400 text-sm">
                 暂无待入院申请
               </div>
@@ -783,6 +974,48 @@ export default function AdmissionPage() {
                             className="px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700 transition-colors"
                             onClick={() => {
                               handleAdmitFromCertificate(cert);
+                              setActiveTab('admission');
+                            }}
+                          >
+                            办理入院
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {/* 转住院待入院记录（来自门诊转住院医嘱） */}
+                    {pendingTransfers.map((record) => (
+                      <tr
+                        key={`transfer_${record.patientId}`}
+                        className="border-t border-slate-100 hover:bg-slate-50 transition-colors bg-orange-50/30"
+                      >
+                        <td className="px-3 py-2 text-slate-800 font-medium">
+                          {record.patientName}
+                          <span className="ml-1.5 text-[10px] text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded">转住院</span>
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {record.gender}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {record.age} 岁
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          来自：{record.fromDepartment}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
+                          {record.diagnosis || '-'}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {record.fromDoctor}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">
+                          {formatDate(record.createdAt)}
+                        </td>
+                        <td className="px-3 py-2">
+                          <button
+                            type="button"
+                            className="px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700 transition-colors"
+                            onClick={() => {
+                              handleAdmitFromTransfer(record);
                               setActiveTab('admission');
                             }}
                           >
@@ -1008,15 +1241,36 @@ export default function AdmissionPage() {
                    </SelectContent>
                  </Select>
               </div>
-              <div className="col-span-2">
-                <IcdSearchInput
-                  label="入院诊断"
-                  value={diagnosis}
-                  onChange={setDiagnosis}
-                  placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、F32、I10"
-                  rows={2}
-                />
-              </div>
+               {/* 门诊诊断参考（转住院患者） */}
+               {activeTransferPatientId && (() => {
+                 const t = pendingTransfers.find(
+                   (r) => r.patientId === activeTransferPatientId
+                 );
+                 if (!t?.diagnosis) return null;
+                 return (
+                   <div className="col-span-2">
+                     <div className="bg-blue-50 border border-blue-200 rounded-md px-3 py-2 mb-2 flex items-start gap-2">
+                       <FileText size={14} className="text-blue-600 mt-0.5 flex-shrink-0" />
+                       <div className="text-xs text-blue-800">
+                         <span className="font-medium">门诊诊断：</span>
+                         <span>{t.diagnosis}</span>
+                         <span className="ml-2 text-blue-500">
+                           （来自 {t.fromDepartment} / {t.fromDoctor}）
+                         </span>
+                       </div>
+                     </div>
+                   </div>
+                 );
+               })()}
+               <div className="col-span-2">
+                 <IcdSearchInput
+                   label="入院诊断"
+                   value={diagnosis}
+                   onChange={setDiagnosis}
+                   placeholder="搜索诊断名称或ICD编码，如：高血压、糖尿病、F32、I10"
+                   rows={2}
+                 />
+               </div>
               <div className="col-span-2">
                 <label className="block text-sm text-slate-600 mb-1">住院原因</label>
                 <textarea

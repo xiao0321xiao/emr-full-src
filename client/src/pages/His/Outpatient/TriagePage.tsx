@@ -159,7 +159,6 @@ export default function TriagePage() {
   const doneCount = filtered.filter((p) => p.status === 'done').length;
 
   const deptOptions = Array.from(new Set(registrations.map((p) => p.department)));
-  const doctorOptions = Array.from(new Set(registrations.map((p) => p.doctorName)));
 
   // 重置表单
   const resetForm = () => {
@@ -271,11 +270,42 @@ export default function TriagePage() {
     );
   };
 
-  // 按科室过滤医生
+  // 按科室过滤医生（弹窗内使用）
   const filteredDoctors = useMemo(() => {
     if (!selectedDept) return doctors;
-    return doctors.filter((d) => d.department === selectedDept.name);
+    return doctors.filter((d) => {
+      const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
+      return depts.includes(selectedDept.name);
+    });
   }, [doctors, selectedDept]);
+
+  // 顶部筛选区：按科室过滤的医生姓名列表
+  const filteredDoctorNames = useMemo(() => {
+    const nameSet = new Set(registrations.map((r) => r.doctorName));
+    let docList = nameSet.size > 0
+      ? doctors.filter((d) => nameSet.has(d.name))
+      : doctors;
+    if (department) {
+      docList = docList.filter((d) => {
+        const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
+        return depts.includes(department);
+      });
+    }
+    return docList.map((d) => d.name);
+  }, [doctors, registrations, department]);
+
+  // 科室变化时，如果当前选中的医生不在新科室里，清空医生选择
+  useEffect(() => {
+    if (!department || !doctor) return;
+    const doctorInDept = doctors.some((d) => {
+      if (d.name !== doctor) return false;
+      const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
+      return depts.includes(department);
+    });
+    if (!doctorInDept) {
+      setDoctor('');
+    }
+  }, [department, doctor, doctors]);
 
   // 显示的候诊队列：waiting + calling + missed
   const queuePatients = filtered.filter(
@@ -368,11 +398,8 @@ export default function TriagePage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">全部医生</SelectItem>
-                  {doctorOptions.map((d) => (
+                  {filteredDoctorNames.map((d) => (
                     <SelectItem key={d} value={d}>{d}</SelectItem>
-                  ))}
-                  {doctorOptions.length === 0 && doctors.map((d) => (
-                    <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -540,6 +567,7 @@ export default function TriagePage() {
                   onChange={setSelectedDoctor}
                   placeholder={selectedDept ? '请选择医生' : '请先选择科室'}
                   disabled={!selectedDept}
+                  deptFilter={selectedDept?.name}
                 />
                 {selectedDept && filteredDoctors.length === 0 && (
                   <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
@@ -624,6 +652,7 @@ export default function TriagePage() {
                   onChange={setSelectedDoctor}
                   placeholder={selectedDept ? '请选择医生' : '请先选择科室'}
                   disabled={!selectedDept}
+                  deptFilter={selectedDept?.name}
                 />
               </div>
             </div>

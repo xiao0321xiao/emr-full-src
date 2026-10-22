@@ -759,8 +759,9 @@ const ClinicRecordPage = () => {
         qrCodeHtml = `
           <div class="treatment-qr">
             ${qrSvgString}
-            <div class="treatment-qr-text">扫码完成心理测评</div>
+            <div class="treatment-qr-text">扫码查看完整测评报告</div>
           </div>
+          <div style="clear:both;"></div>
         `;
       }
     }
@@ -770,12 +771,12 @@ const ClinicRecordPage = () => {
       ? `<div class="section">
            <div class="section-label">诊 疗 意 见：</div>
            <div class="section-body indent-list">
-             ${qrCodeHtml}
              ${treatmentItems.join('')}
              ${psychAssessmentHtml}
+             ${qrCodeHtml}
            </div>
          </div>`
-      : '';
+       : '';
 
     // 处方 HTML
     const prescriptionHtml = record.prescriptions.length > 0
@@ -1037,12 +1038,22 @@ const ClinicRecordPage = () => {
     .whitespace-pre-wrap {
       white-space: pre-wrap;
     }
-    /* 心理测评二维码 */
+    /* 心理测评二维码：诊疗意见左下角 */
     .treatment-qr {
-      float: right;
+      float: left;
       text-align: center;
-      margin-left: 16px;
-      margin-bottom: 8px;
+      margin-right: 16px;
+      margin-top: 8px;
+      margin-bottom: 4px;
+    }
+    /* 量表免责声明 */
+    .scale-disclaimer {
+      font-size: 10pt;
+      color: #999;
+      text-align: center;
+      margin-top: 20px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
     }
     .treatment-qr svg {
       width: 80px;
@@ -1105,11 +1116,15 @@ const ClinicRecordPage = () => {
   ${treatmentHtml}
   ${prescriptionHtml}
 
-  <div class="signature-block">
-    <span>医师签名：</span><span class="signature-line"></span>
-  </div>
+   <div class="signature-block">
+     <span>医师签名：</span><span class="signature-line"></span>
+   </div>
 
-  <div class="footer">
+   <div class="scale-disclaimer">
+     本测评结果仅供参考，不作为诊断依据。如有疑问请咨询专业医师。
+   </div>
+
+   <div class="footer">
     <div class="footer-left"></div>
     <div class="footer-center"></div>
     <div class="footer-right">打印时间：${printTimeStr}</div>

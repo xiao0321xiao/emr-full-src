@@ -1091,8 +1091,34 @@ export default function ClinicWorkstationPage() {
 
   const handleTransferSubmit = () => {
     if (!selectedPatient) return;
+
+    // 将转住院申请写入 localStorage，供入院登记页读取
+    try {
+      const PENDING_KEY = 'his_pending_admissions';
+      const existing: Array<Record<string, unknown>> = JSON.parse(
+        localStorage.getItem(PENDING_KEY) || '[]'
+      );
+      const record = {
+        patientId: selectedPatient.id,
+        patientName: selectedPatient.name,
+        gender: selectedPatient.gender,
+        age: selectedPatient.age,
+        fromDepartment: currentDept,
+        fromDoctor: currentDoctorName,
+        diagnosis: admissionDx || '',
+        createdAt: new Date().toISOString(),
+        status: 'pending' as const,
+      };
+      existing.push(record);
+      localStorage.setItem(PENDING_KEY, JSON.stringify(existing));
+    } catch (e: unknown) {
+      logger.error('写入待入院列表失败', e);
+    }
+
     setTransferOpen(false);
-    toast(`转住院医嘱已下达成功！\n患者：${selectedPatient.name}\n接收科室：${receiveDept || '未填写'}`);
+    toast.success(
+      `已开具转住院申请\n患者：${selectedPatient.name}\n接收科室：${receiveDept || '未填写'}`
+    );
   };
 
   // ========== 加号：手动添加患者到候诊队列 ==========

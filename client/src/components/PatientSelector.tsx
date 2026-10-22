@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, ChevronDown, User } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
@@ -7,7 +7,8 @@ import {
   PopoverTrigger,
   PopoverContent,
 } from '@client/src/components/ui/popover';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { usePatients } from '@client/src/hooks/usePatients';
+import type { Patient } from '@client/src/data/patients';
 
 interface PatientSelectorProps {
   selectedPatientId: string;
@@ -15,20 +16,30 @@ interface PatientSelectorProps {
 }
 
 export function PatientSelector({ selectedPatientId, onSelect }: PatientSelectorProps) {
+  const { patients } = usePatients();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const selectedPatient = PATIENT_LIST.find((p) => p.id === selectedPatientId);
+  const selectedPatient = patients.find((p) => p.id === selectedPatientId);
 
-  const filteredPatients = search.trim()
-    ? PATIENT_LIST.filter(
-        (p) =>
-          p.name.includes(search.trim()) ||
-          p.hospitalNo.includes(search.trim()) ||
-          p.department.includes(search.trim())
-      )
-    : PATIENT_LIST;
+  const filteredPatients = useMemo(() => {
+    const keyword = search.trim();
+    if (!keyword) return patients;
+    const matched = patients.filter(
+      (p) =>
+        p.name.includes(keyword) ||
+        p.hospitalNo.includes(keyword)
+    );
+    // 按姓名匹配优先排序
+    matched.sort((a, b) => {
+      const aNameMatch = a.name.includes(keyword) ? 1 : 0;
+      const bNameMatch = b.name.includes(keyword) ? 1 : 0;
+      if (aNameMatch !== bNameMatch) return bNameMatch - aNameMatch;
+      return a.name.localeCompare(b.name);
+    });
+    return matched;
+  }, [patients, search]);
 
   const handleSelect = (patient: Patient) => {
     onSelect(patient);
@@ -74,7 +85,7 @@ export function PatientSelector({ selectedPatientId, onSelect }: PatientSelector
                 ref={searchInputRef}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="搜索姓名、住院号、科室..."
+                 placeholder="搜索姓名、住院号..."
                 className="border-0 shadow-none h-8 px-0 text-sm focus-visible:ring-0"
               />
             </div>

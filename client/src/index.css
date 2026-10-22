@@ -466,6 +466,47 @@
     background: transparent !important;
   }
 
+  /* 消除卡片类元素的 page-break-inside: avoid 造成的大块空白 */
+  #print-content .card,
+  #print-content [class*="card"],
+  #print-content > div {
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+    margin-bottom: 0 !important;
+  }
+
+  /* section 间距紧凑 */
+  #print-content .section,
+  #print-content section,
+  #print-content [class*="section"] {
+    margin-bottom: 6px !important;
+  }
+
+  /* 列表紧凑排版 */
+  #print-content ul,
+  #print-content ol,
+  #print-content li {
+    margin-top: 2px !important;
+    margin-bottom: 2px !important;
+    line-height: 1.45 !important;
+  }
+
+  /* 段落行高收紧 */
+  #print-content p,
+  #print-content div {
+    line-height: 1.5 !important;
+  }
+
+  /* 量表免责声明（打印版底部） */
+  #print-content .scale-disclaimer {
+    font-size: 9pt !important;
+    color: #999 !important;
+    text-align: center !important;
+    margin-top: 16px !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
   /* 表格跨页处理 */
   #print-content table {
     page-break-inside: auto;
