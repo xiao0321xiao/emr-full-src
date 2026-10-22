@@ -232,7 +232,7 @@ export default function LoginPage() {
           <div className="bg-white/95 backdrop-blur-sm rounded-xl shadow-2xl p-8 border border-white/50">
             <div className="text-center mb-6">
               <div className="inline-flex items-center justify-center w-20 h-20 mb-3">
-                <Image src={hospitalEmblem} alt="医院院徽" className="w-full h-full object-contain" />
+                <Image src={hospitalEmblem} alt="医院院徽" className="w-full h-full rounded-full object-cover" />
               </div>
               <h1 className="text-xl font-bold" style={{ color: '#dd6b20' }}>
                 奶龙国第一人民医院HIS系统

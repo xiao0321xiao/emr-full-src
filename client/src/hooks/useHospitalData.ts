@@ -39,7 +39,7 @@ export function usePatientSearch() {
             patientNo: item.patientNo,
             name: item.name,
             gender: (item.gender as '男' | '女' | '其他') || '男',
-            age: Number(item.age) || 0,
+            age: Number(item.age) ?? 0,
             phone: item.phone || '',
             idCard: item.idCard || '',
             address: item.address || '',

@@ -296,7 +296,8 @@ export default function EmrTemporaryOrdersPage() {
             <Image
               src={hospitalLogo}
               alt="医院院徽"
-              style={{ height: '52px', width: 'auto' }}
+              className="rounded-full object-cover"
+              style={{ height: '52px', width: '52px' }}
             />
             <div>
               <div className="text-xl font-bold text-slate-800 tracking-wide">

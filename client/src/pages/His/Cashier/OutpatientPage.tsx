@@ -191,7 +191,7 @@ export default function OutpatientPage() {
       patientNo: ip.inpatientNo || ip.id,
       name: ip.patientName,
       gender: (ip.gender as '男' | '女' | '其他') || '男',
-      age: ip.age ? Number(ip.age) : 0,
+      age: ip.age != null ? Number(ip.age) : 0,
       phone: '',
       idCard: '',
       address: '',
@@ -213,7 +213,7 @@ export default function OutpatientPage() {
     patientNo: item.patientNo,
     name: item.name,
     gender: (item.gender as '男' | '女' | '其他') || '男',
-    age: Number(item.age) || 0,
+    age: Number(item.age) ?? 0,
     phone: item.phone || '',
     idCard: '',
     address: '',
@@ -581,11 +581,11 @@ export default function OutpatientPage() {
               </div>
               <div className="space-y-1.5">
                 <Label>性别 / 年龄</Label>
-                <div className="h-9 px-3 flex items-center text-sm text-slate-700 bg-white border border-slate-200 rounded-md">
-                  {selectedPatient
-                    ? `${selectedPatient.gender} / ${selectedPatient.age}岁`
-                    : <span className="text-slate-400">选择患者后自动带出</span>}
-                </div>
+                  <div className="h-9 px-3 flex items-center text-sm text-slate-700 bg-white border border-slate-200 rounded-md">
+                    {selectedPatient
+                      ? `${selectedPatient.gender} / ${selectedPatient.age ?? '—'}岁`
+                      : <span className="text-slate-400">选择患者后自动带出</span>}
+                  </div>
               </div>
               <div className="space-y-1.5">
                 <Label>手机号</Label>

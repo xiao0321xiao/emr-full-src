@@ -80,7 +80,7 @@ export function PatientSelect({
             <div className="text-sm font-medium">
               {item.name}
               <span className="text-xs text-slate-400 ml-2">
-                {item.gender} · {item.age}岁
+                {item.gender} · {item.age != null && item.age !== undefined ? `${item.age}岁` : '—'}
               </span>
             </div>
             <div className="text-xs text-slate-500 truncate">

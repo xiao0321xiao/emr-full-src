@@ -252,7 +252,7 @@ export default function InpatientEmrPage() {
               {/* 打印抬头 */}
               <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
                 <div className="flex items-center gap-3">
-                  <Image src={hospitalEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', objectFit: 'contain' }} />
+                  <Image src={hospitalEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
                   <div>
                     <div className="text-xl font-bold text-slate-900">奶龙国第一人民医院</div>
                     <div className="text-xs text-slate-600">The First People's Hospital of Nailong Kingdom</div>

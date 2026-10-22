@@ -216,7 +216,8 @@ export default function ConsentSelfPayPage() {
             <Image
               src={hospitalLogo}
               alt="医院院徽"
-              style={{ height: '52px', width: 'auto' }}
+              className="print-header-logo rounded-full object-cover"
+              style={{ height: '52px', width: '52px' }}
             />
             <div>
               <div className="text-xl font-bold text-slate-800 tracking-wide">
@@ -516,6 +517,12 @@ export default function ConsentSelfPayPage() {
             display: flex !important;
             align-items: center;
             justify-content: space-between;
+          }
+          .print-header-logo {
+            height: 52px !important;
+            width: 52px !important;
+            border-radius: 50% !important;
+            object-fit: cover !important;
           }
           * {
             -webkit-print-color-adjust: exact !important;

@@ -504,7 +504,7 @@ export default function ClinicWorkstationPage() {
 
   // 加号弹窗状态
   const [addPatientOpen, setAddPatientOpen] = useState(false);
-  const { patients: patientList, addPatient: addPatientToList } = usePatients();
+  const { patients: patientList, addPatient: addPatientToList, updatePatient: updatePatientInStore } = usePatients();
   const [addPatient, setAddPatient] = useState<import('@client/src/data/patients').Patient | null>(null);
   const [addPatientDiagnosis, setAddPatientDiagnosis] = useState('');
   const [addPatientPhone, setAddPatientPhone] = useState('');
@@ -1239,6 +1239,18 @@ export default function ClinicWorkstationPage() {
     (newPt as any).regType = addRegType;
     (newPt as any).doctor = addPatientDoctor || currentDoctorName;
     setPatients((prev) => [...prev, newPt]);
+    // 同步更新患者基础库中的性别、年龄、电话、诊断信息
+    try {
+      updatePatientInStore(addPatient.id, {
+        gender: (addPatient.gender as '男' | '女' | '其他') || '男',
+        age: addPatient.age ?? 0,
+        phone: addPatientPhone,
+        diagnosis: addPatientDiagnosis.trim(),
+        department: dept,
+      });
+    } catch {
+      // ignore
+    }
     setAddPatientOpen(false);
     setAddPatient(null);
     setAddPatientDiagnosis('');
@@ -2948,8 +2960,8 @@ export default function ClinicWorkstationPage() {
                   <Image
                     src={hospitalEmblem}
                     alt="医院院徽"
-                    className="object-contain print:h-12 h-12"
-                    style={{ height: '48px', width: 'auto' }}
+                    className="rounded-full object-cover print:h-12 h-12"
+                    style={{ height: '48px', width: '48px', borderRadius: '50%' }}
                   />
                  <div>
                    <div className="text-lg font-bold text-slate-800 tracking-wide print:text-xl">

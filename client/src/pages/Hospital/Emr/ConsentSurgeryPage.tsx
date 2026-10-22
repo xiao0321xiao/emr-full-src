@@ -343,7 +343,9 @@ export default function ConsentSurgeryPage() {
           }
           .print-header-logo {
             height: 44px !important;
-            width: auto !important;
+            width: 44px !important;
+            border-radius: 50% !important;
+            object-fit: cover !important;
           }
           .print-header-hospital {
             font-size: 18px !important;
@@ -419,8 +421,8 @@ export default function ConsentSurgeryPage() {
             <Image
               src={hospitalEmblem}
               alt="医院logo"
-              className="print-header-logo"
-              style={{ height: '44px', width: 'auto' }}
+              className="print-header-logo rounded-full object-cover"
+              style={{ height: '44px', width: '44px' }}
             />
             <div>
               <div className="text-lg font-bold text-slate-800 tracking-wide">

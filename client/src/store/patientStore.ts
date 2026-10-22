@@ -3,6 +3,8 @@ import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 
 const STORAGE_KEY = 'emr_patients';
 const SELECTED_KEY = 'emr_selected_patient_id';
+const DATA_VERSION = 2;
+const VERSION_KEY = 'emr_patients_version';
 
 type Listener = (patients: Patient[]) => void;
 const listeners = new Set<Listener>();
@@ -11,8 +13,38 @@ const listeners = new Set<Listener>();
 
 let inMemoryPatients: Patient[] | null = null;
 
+function checkVersion(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    const v = localStorage.getItem(VERSION_KEY);
+    return v === String(DATA_VERSION);
+  } catch {
+    return false;
+  }
+}
+
+function saveVersion(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(VERSION_KEY, String(DATA_VERSION));
+  } catch {
+    // ignore
+  }
+}
+
 function loadPatients(): Patient[] {
   if (typeof window === 'undefined') return PATIENT_LIST;
+  // 版本不匹配时丢弃旧数据，从 PATIENT_LIST 重新加载
+  const versionOk = checkVersion();
+  if (!versionOk) {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    saveVersion();
+    return PATIENT_LIST;
+  }
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
@@ -38,6 +70,7 @@ function persistPatients(patients: Patient[]) {
   if (typeof window === 'undefined') return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+    saveVersion();
   } catch {
     // ignore
   }
@@ -68,14 +101,14 @@ export function addPatient(data: Partial<Patient> & { name: string }): Patient {
     id: data.id || `p_${Date.now()}`,
     patientNo: data.patientNo || `MZ${Date.now().toString().slice(-8)}`,
     name: data.name,
-    gender: data.gender || '男',
+    gender: (data.gender as Patient['gender']) || '男',
     age: data.age ?? 0,
     phone: data.phone || '',
     idCard: data.idCard || '',
     address: data.address || '',
     department: data.department || '',
     bedNo: data.bedNo || '',
-    patientType: data.patientType || '门诊',
+    patientType: (data.patientType as Patient['patientType']) || '门诊',
     admissionDate: data.admissionDate,
     diagnosis: data.diagnosis || '',
   };
@@ -83,6 +116,23 @@ export function addPatient(data: Partial<Patient> & { name: string }): Patient {
   persistPatients(inMemoryPatients);
   notifyListeners(inMemoryPatients);
   return newPatient;
+}
+
+export function updatePatient(id: string, updates: Partial<Patient>): Patient | null {
+  const patients = getPatients();
+  let updated: Patient | null = null;
+  inMemoryPatients = patients.map((p) => {
+    if (p.id === id) {
+      updated = { ...p, ...updates };
+      return updated;
+    }
+    return p;
+  });
+  if (updated) {
+    persistPatients(inMemoryPatients);
+    notifyListeners(inMemoryPatients);
+  }
+  return updated;
 }
 
 export function subscribe(listener: Listener): () => void {
@@ -102,6 +152,11 @@ export function usePatientStore() {
       return null;
     }
   });
+
+  // 订阅中心化 store 的变化，保持与 imperative API (addPatient/updatePatient) 同步
+  useEffect(() => {
+    return subscribe((ps) => setPatients([...ps]));
+  }, []);
 
   const selectedPatient = patients.find((p) => p.id === selectedPatientId) ?? null;
 

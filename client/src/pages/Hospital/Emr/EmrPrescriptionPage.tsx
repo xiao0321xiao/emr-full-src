@@ -780,7 +780,8 @@ export default function EmrPrescriptionPage() {
           .print-logo {
             width: 44px !important;
             height: 44px !important;
-            object-fit: contain !important;
+            border-radius: 50% !important;
+            object-fit: cover !important;
           }
           .print-hospital-name {
             font-size: 18px !important;
