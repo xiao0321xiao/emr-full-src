@@ -78,16 +78,19 @@ import type {
 export class HisController {
   constructor(private readonly hisService: HisService) {}
 
+  // 获取院区列表
   @Get('campuses')
   async listCampuses() {
     return this.hisService.listCampuses();
   }
 
+  // 获取科室列表，deptType 可按类型过滤（clinical/medical_tech/functional）
   @Get('departments')
   async listDepartments(@Query('deptType') deptType?: string) {
     return this.hisService.listDepartments(deptType);
   }
 
+  // 获取床位列表，可按科室 deptId 和状态 status 过滤
   @Get('beds')
   async listBeds(
     @Query('deptId') deptId?: string,
@@ -96,6 +99,7 @@ export class HisController {
     return this.hisService.listBeds(deptId, status);
   }
 
+  // 分页查询住院患者列表，支持按姓名、科室、状态筛选
   @Get('inpatients')
   async listInpatients(
     @Query('page') page: string = '1',
@@ -113,16 +117,19 @@ export class HisController {
     });
   }
 
+  // 获取单个住院患者详情
   @Get('inpatients/:id')
   async getInpatient(@Param('id') id: string) {
     return this.hisService.getInpatient(id);
   }
 
+  // 办理入院登记，返回患者 id 和住院号
   @Post('inpatients')
   async admitInpatient(@Body() dto: CreateHisInpatientRequest) {
     return this.hisService.admitInpatient(dto);
   }
 
+  // 患者出院，更新状态、释放床位、写入出院小结
   @Post('inpatients/:id/discharge')
   async dischargeInpatient(
     @Param('id') id: string,
@@ -132,6 +139,7 @@ export class HisController {
     return { success: true };
   }
 
+  // 患者转科或转床，记录流转记录
   @Post('inpatients/:id/transfer')
   async transferInpatient(
     @Param('id') id: string,
@@ -141,6 +149,7 @@ export class HisController {
     return { success: true };
   }
 
+  // 查询医嘱列表，可按患者、状态、类型过滤
   @Get('orders')
   async listOrders(
     @Query('inpatientId') inpatientId?: string,
@@ -150,11 +159,13 @@ export class HisController {
     return this.hisService.listOrders(inpatientId, status, orderType);
   }
 
+  // 创建新医嘱（长期或临时）
   @Post('orders')
   async createOrder(@Body() dto: CreateHisOrderRequest) {
     return this.hisService.createOrder(dto);
   }
 
+  // 执行医嘱，记录执行护士和执行时间
   @Post('orders/:id/execute')
   async executeOrder(
     @Param('id') id: string,
@@ -164,22 +175,26 @@ export class HisController {
     return { success: true };
   }
 
+  // 停止（作废）医嘱
   @Post('orders/:id/stop')
   async stopOrder(@Param('id') id: string) {
     await this.hisService.stopOrder(id);
     return { success: true };
   }
 
+  // 查询病程记录列表（按患者）
   @Get('progress-notes')
   async listProgressNotes(@Query('inpatientId') inpatientId: string) {
     return this.hisService.listProgressNotes(inpatientId);
   }
 
+  // 创建病程记录（首次病程、日常病程、上级查房等）
   @Post('progress-notes')
   async createProgressNote(@Body() dto: CreateHisProgressNoteRequest) {
     return this.hisService.createProgressNote(dto);
   }
 
+  // 查询生命体征记录，可按日期过滤
   @Get('vital-signs')
   async listVitalSigns(
     @Query('inpatientId') inpatientId: string,
@@ -188,21 +203,25 @@ export class HisController {
     return this.hisService.listVitalSigns(inpatientId, date);
   }
 
+  // 录入生命体征（体温、脉搏、呼吸、血压等）
   @Post('vital-signs')
   async createVitalSign(@Body() dto: CreateHisVitalSignRequest) {
     return this.hisService.createVitalSign(dto);
   }
 
+  // 查询护理记录列表（按患者）
   @Get('nursing-records')
   async listNursingRecords(@Query('inpatientId') inpatientId: string) {
     return this.hisService.listNursingRecords(inpatientId);
   }
 
+  // 创建护理记录（含出入量、护理措施等）
   @Post('nursing-records')
   async createNursingRecord(@Body() dto: CreateHisNursingRecordRequest) {
     return this.hisService.createNursingRecord(dto);
   }
 
+  // 查询药品库存，支持关键词搜索和低库存过滤
   @Get('drug-inventory')
   async listDrugInventory(
     @Query('keyword') keyword?: string,
@@ -211,16 +230,19 @@ export class HisController {
     return this.hisService.listDrugInventory(keyword, lowStockOnly === 'true');
   }
 
+  // 查询发药单列表，可按状态过滤
   @Get('dispenses')
   async listDispenses(@Query('status') status?: string) {
     return this.hisService.listDispenses(status);
   }
 
+  // 创建发药单（药房发药申请）
   @Post('dispenses')
   async createDispense(@Body() dto: CreatePharmacyDispenseRequest) {
     return this.hisService.createDispense(dto);
   }
 
+  // 确认发药，更新状态并记录药师和发药时间
   @Post('dispenses/:id/dispense')
   async dispenseDrug(
     @Param('id') id: string,
@@ -230,6 +252,7 @@ export class HisController {
     return { success: true };
   }
 
+  // 查询检查申请单列表，可按类型、状态、患者过滤
   @Get('exam-requests')
   async listExamRequests(
     @Query('requestType') requestType?: string,
@@ -239,11 +262,13 @@ export class HisController {
     return this.hisService.listExamRequests(requestType, status, inpatientId);
   }
 
+  // 创建检查申请（检验/影像/病理等）
   @Post('exam-requests')
   async createExamRequest(@Body() dto: CreateExamRequestRequest) {
     return this.hisService.createExamRequest(dto);
   }
 
+  // 回填检查结果，更新状态为已出结果
   @Patch('exam-requests/:id/result')
   async updateExamResult(
     @Param('id') id: string,
@@ -253,6 +278,7 @@ export class HisController {
     return { success: true };
   }
 
+  // 查询费用记录，可按来源、患者、费用类型过滤
   @Get('fee-records')
   async listFeeRecords(
     @Query('sourceType') sourceType?: string,
@@ -262,31 +288,37 @@ export class HisController {
     return this.hisService.listFeeRecords(sourceType, inpatientId, feeType);
   }
 
+  // 创建费用记录（挂号、药品、检查、床位费等），住院费用自动累加
   @Post('fee-records')
   async createFeeRecord(@Body() dto: CreateFeeRecordRequest) {
     return this.hisService.createFeeRecord(dto);
   }
 
+  // 查询预交金记录（按患者）
   @Get('deposits')
   async listDeposits(@Query('inpatientId') inpatientId: string) {
     return this.hisService.listDeposits(inpatientId);
   }
 
+  // 新增预交金（缴费/退款），自动更新患者预交金余额
   @Post('deposits')
   async createDeposit(@Body() dto: CreateDepositRequest) {
     return this.hisService.createDeposit(dto);
   }
 
+  // 获取出院小结
   @Get('discharge-summary/:inpatientId')
   async getDischargeSummary(@Param('inpatientId') inpatientId: string) {
     return this.hisService.getDischargeSummary(inpatientId);
   }
 
+  // 获取病案首页信息
   @Get('record-home/:inpatientId')
   async getInpatientRecordHome(@Param('inpatientId') inpatientId: string) {
     return this.hisService.getInpatientRecordHome(inpatientId);
   }
 
+  // 保存/更新病案首页（upsert，不存在则创建）
   @Post('record-home/:inpatientId')
   async upsertInpatientRecordHome(
     @Param('inpatientId') inpatientId: string,
@@ -296,6 +328,7 @@ export class HisController {
     return { success: true };
   }
 
+  // 获取 HIS 统计概览（患者数、在院数、费用等指标）
   @Get('statistics/overview')
   async getStatisticsOverview() {
     return this.hisService.getStatisticsOverview();
@@ -303,6 +336,7 @@ export class HisController {
 
   // ========== HIS 登录 / 登出 ==========
 
+  // HIS 系统登录，验证用户名密码，返回 token 和用户信息
   @Post('login')
   @HttpCode(HttpStatus.OK)
   async login(@Body() dto: HisLoginRequest): Promise<HisLoginResponse> {
@@ -312,6 +346,7 @@ export class HisController {
     return this.hisService.login(dto.username.trim(), dto.password);
   }
 
+  // HIS 系统登出，销毁 session token
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(@Req() req: Request): Promise<{ success: boolean }> {
@@ -339,6 +374,7 @@ export class HisController {
     return { success: true };
   }
 
+  // 获取当前登录用户信息（通过 token）
   @Get('auth/me')
   async authMe(@Req() req: Request): Promise<HisUser> {
     const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
@@ -347,6 +383,7 @@ export class HisController {
 
   // ========== HIS 账号管理 ==========
 
+  // 分页查询用户列表，可按角色、科室过滤
   @Get('users')
   async listUsers(
     @Query('role') role?: string,
@@ -355,11 +392,13 @@ export class HisController {
     return this.hisService.listUsers(role, departmentId);
   }
 
+  // 创建新用户（医生/护士/药师/管理员等）
   @Post('users')
   async createUser(@Body() dto: HisCreateUserRequest): Promise<HisUser> {
     return this.hisService.createUser(dto);
   }
 
+  // 更新用户信息（基本信息 + 角色/科室/职称等扩展字段）
   @Patch('users/:id')
   async updateUser(
     @Param('id') id: string,
@@ -368,6 +407,7 @@ export class HisController {
     return this.hisService.updateUser(id, dto);
   }
 
+  // 删除用户
   @Delete('users/:id')
   async deleteUser(@Param('id') id: string): Promise<{ success: boolean }> {
     await this.hisService.deleteUser(id);
@@ -376,6 +416,7 @@ export class HisController {
 
   // ========== 患者批量删除 ==========
 
+  // 批量删除住院患者（级联删除关联数据，释放床位）
   @Delete('inpatients')
   async batchDeleteInpatients(
     @Body() dto: HisBatchDeleteRequest,
@@ -383,6 +424,7 @@ export class HisController {
     return this.hisService.deleteInpatients(dto.ids || []);
   }
 
+  // 删除单个住院患者
   @Delete('inpatients/:id')
   async deleteInpatient(@Param('id') id: string): Promise<{ success: boolean }> {
     await this.hisService.deleteInpatient(id);
@@ -391,11 +433,13 @@ export class HisController {
 
   // ========== 科室管理 ==========
 
+  // 新增科室
   @Post('departments')
   async createDepartment(@Body() dto: HisCreateDepartmentRequest): Promise<HisDepartment> {
     return this.hisService.createDepartment(dto);
   }
 
+  // 更新科室信息
   @Patch('departments/:id')
   async updateDepartment(
     @Param('id') id: string,
@@ -404,6 +448,7 @@ export class HisController {
     return this.hisService.updateDepartment(id, dto);
   }
 
+  // 删除科室
   @Delete('departments/:id')
   async deleteDepartment(@Param('id') id: string): Promise<{ success: boolean }> {
     await this.hisService.deleteDepartment(id);
@@ -412,11 +457,13 @@ export class HisController {
 
   // ========== 药品库存管理 ==========
 
+  // 新增药品库存
   @Post('drug-inventory')
   async createDrug(@Body() dto: HisCreateDrugRequest): Promise<HisDrugInventory> {
     return this.hisService.createDrug(dto);
   }
 
+  // 更新药品信息和库存
   @Patch('drug-inventory/:id')
   async updateDrug(
     @Param('id') id: string,
@@ -425,6 +472,7 @@ export class HisController {
     return this.hisService.updateDrug(id, dto);
   }
 
+  // 手动调整药品库存（增加/减少/设置）
   @Post('drug-inventory/:id/adjust-stock')
   async adjustStock(
     @Param('id') id: string,
@@ -435,6 +483,7 @@ export class HisController {
 
   // ========== 库存单据（统一单据） ==========
 
+  // 查询库存单据列表（采购/出库/盘点），支持按类型和状态过滤
   @Get('inventory-orders')
   async listInventoryOrders(
     @Query('page') page: string = '1',
@@ -450,11 +499,13 @@ export class HisController {
     );
   }
 
+  // 创建库存单据（草稿状态）
   @Post('inventory-orders')
   async createInventoryOrder(@Body() dto: HisCreateInventoryOrderRequest): Promise<HisInventoryOrder> {
     return this.hisService.createInventoryOrder(dto);
   }
 
+  // 更新库存单据（仅草稿状态可编辑）
   @Patch('inventory-orders/:id')
   async updateInventoryOrder(
     @Param('id') id: string,
@@ -463,17 +514,20 @@ export class HisController {
     return this.hisService.updateInventoryOrder(id, dto);
   }
 
+  // 删除库存单据
   @Delete('inventory-orders/:id')
   async deleteInventoryOrder(@Param('id') id: string): Promise<{ success: boolean }> {
     await this.hisService.deleteInventoryOrder(id);
     return { success: true };
   }
 
+  // 提交库存单据（采购入库/出库生效，库存同步变更）
   @Post('inventory-orders/:id/submit')
   async submitInventoryOrder(@Param('id') id: string): Promise<HisInventoryOrder> {
     return this.hisService.submitInventoryOrder(id);
   }
 
+  // 查询采购入库单列表（旧接口，兼容用）
   @Get('purchase-orders')
   async listPurchaseOrders(
     @Query('page') page: string = '1',
@@ -485,11 +539,13 @@ export class HisController {
     );
   }
 
+  // 创建采购入库单（旧接口，兼容用）
   @Post('purchase-orders')
   async createPurchaseOrder(@Body() dto: HisCreatePurchaseOrderRequest): Promise<HisPurchaseOrder> {
     return this.hisService.createPurchaseOrder(dto);
   }
 
+  // 查询请领单列表（旧接口，兼容用）
   @Get('requisitions')
   async listRequisitions(
     @Query('page') page: string = '1',
@@ -501,11 +557,13 @@ export class HisController {
     );
   }
 
+  // 创建请领单（旧接口，兼容用）
   @Post('requisitions')
   async createRequisition(@Body() dto: HisCreateRequisitionRequest): Promise<HisRequisition> {
     return this.hisService.createRequisition(dto);
   }
 
+  // 查询盘点单列表（旧接口，兼容用）
   @Get('stocktakes')
   async listStocktakes(
     @Query('page') page: string = '1',
@@ -517,6 +575,7 @@ export class HisController {
     );
   }
 
+  // 创建盘点单（旧接口，兼容用）
   @Post('stocktakes')
   async createStocktake(@Body() dto: HisCreateStocktakeRequest): Promise<HisStocktake> {
     return this.hisService.createStocktake(dto);
@@ -524,6 +583,7 @@ export class HisController {
 
   // ========== 公告管理 ==========
 
+  // 查询公告列表（分页）
   @Get('announcements')
   async listAnnouncements(
     @Query('page') page: string = '1',
@@ -535,11 +595,13 @@ export class HisController {
     );
   }
 
+  // 创建公告
   @Post('announcements')
   async createAnnouncement(@Body() dto: HisCreateAnnouncementRequest): Promise<Announcement> {
     return this.hisService.createAnnouncement(dto);
   }
 
+  // 更新公告
   @Patch('announcements/:id')
   async updateAnnouncement(
     @Param('id') id: string,
@@ -548,6 +610,7 @@ export class HisController {
     return this.hisService.updateAnnouncement(id, dto);
   }
 
+  // 删除公告
   @Delete('announcements/:id')
   async deleteAnnouncement(@Param('id') id: string): Promise<{ success: boolean }> {
     await this.hisService.deleteAnnouncement(id);
@@ -556,6 +619,7 @@ export class HisController {
 
   // ========== 审计日志 ==========
 
+  // 分页查询审计日志
   @Get('audit-logs')
   async listAuditLogs(
     @Query('page') page: string = '1',
@@ -567,6 +631,7 @@ export class HisController {
     );
   }
 
+  // 清空审计日志
   @Delete('audit-logs')
   async clearAuditLogs(): Promise<{ success: boolean }> {
     await this.hisService.clearAuditLogs();
@@ -575,16 +640,19 @@ export class HisController {
 
   // ========== 系统字典 ==========
 
+  // 获取指定分类的系统字典项
   @Get('dict/:category')
   async getDictItems(@Param('category') category: string): Promise<{ items: HisDictItem[]; total: number }> {
     return this.hisService.listDictItems(category);
   }
 
+  // 新增字典项
   @Post('dict')
   async createDictItem(@Body() dto: HisCreateDictItemRequest): Promise<HisDictItem> {
     return this.hisService.createDictItem(dto);
   }
 
+  // 更新字典项
   @Patch('dict/:id')
   async updateDictItem(
     @Param('id') id: string,
@@ -593,6 +661,7 @@ export class HisController {
     return this.hisService.updateDictItem(id, dto);
   }
 
+  // 删除字典项
   @Delete('dict/:id')
   async deleteDictItem(@Param('id') id: string): Promise<{ success: boolean }> {
     await this.hisService.deleteDictItem(id);
@@ -601,6 +670,7 @@ export class HisController {
 
   // ========== 医保结算 ==========
 
+  // 查询医保结算记录列表（分页）
   @Get('insurance/settlements')
   async listInsuranceSettlements(
     @Query('page') page: string = '1',
@@ -612,17 +682,20 @@ export class HisController {
     );
   }
 
+  // 获取单条医保结算记录详情
   @Get('insurance/settlements/:id')
   async getInsuranceSettlement(@Param('id') id: string): Promise<HisInsuranceSettlement> {
     return this.hisService.getInsuranceSettlement(id);
   }
 
+  // 删除医保结算记录
   @Delete('insurance/settlements/:id')
   async deleteInsuranceSettlement(@Param('id') id: string): Promise<{ success: boolean }> {
     await this.hisService.deleteInsuranceSettlement(id);
     return { success: true };
   }
 
+  // 查询医保药品目录，支持关键词搜索
   @Get('insurance/drug-directory')
   async listInsuranceDrugDirectory(
     @Query('page') page: string = '1',
@@ -636,6 +709,7 @@ export class HisController {
     );
   }
 
+  // 获取医保政策列表（报销比例、起付线等）
   @Get('insurance/policies')
   async listInsurancePolicies(): Promise<HisInsurancePoliciesResponse> {
     return this.hisService.listInsurancePolicies();
@@ -643,6 +717,7 @@ export class HisController {
 
   // ========== 运维 / 日志 ==========
 
+  // 查询系统日志（分页，可按级别/模块过滤）
   @Get('ops/logs')
   async listSystemLogs(
     @Query('page') page: string = '1',
@@ -658,6 +733,7 @@ export class HisController {
     );
   }
 
+  // 导出系统日志为 CSV 文件
   @Get('ops/logs/export')
   async exportSystemLogs(
     @Res() res: Response,
@@ -670,6 +746,7 @@ export class HisController {
     res.send(csv);
   }
 
+  // 获取系统运行指标（CPU、内存、请求量等）
   @Get('ops/metrics')
   async getSystemMetrics(): Promise<HisSystemMetrics> {
     return this.hisService.getSystemMetrics();
@@ -677,6 +754,7 @@ export class HisController {
 
   // ========== 管理员：业务数据重置 ==========
 
+  // 管理员重置业务数据（清空患者/医嘱/费用等，保留基础字典和用户）
   @Post('admin/reset-business-data')
   async resetBusinessData(): Promise<HisResetBusinessDataResponse> {
     return this.hisService.resetBusinessData();

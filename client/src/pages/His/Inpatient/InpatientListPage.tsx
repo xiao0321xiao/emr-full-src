@@ -632,6 +632,7 @@ export default function InpatientListPage() {
                   onChange={(dept) => setNewDeptId(dept.id)}
                   departments={departments}
                   placeholder="请选择科室"
+                  allowCreate
                 />
               </div>
               <div className="space-y-2">

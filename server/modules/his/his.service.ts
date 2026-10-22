@@ -185,6 +185,7 @@ export class HisService implements OnModuleInit {
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
 
+  // 系统初始化：建表、创建初始管理员、预置字典和医保政策
   async onModuleInit(): Promise<void> {
     // 确保数据库 schema 完整（用户扩展列 + 库存单据表）
     try {
@@ -439,10 +440,13 @@ export class HisService implements OnModuleInit {
 
   // ========== 用户扩展字段（优先真实列，兼容 app_settings 旧数据） ==========
 
+  // 批量读取用户扩展档案（角色/科室/职称等）
+  // 优先从 app_users 真实列读取，列不存在时 fallback 到 app_settings JSON
   private async getUserProfileMap(userIds: string[]): Promise<Map<string, {
-    role: string[];
+    roles: string[];
     department: string;
     departmentId: string;
+    titles: string[];
     title: string;
     level: string;
     signatureUrl: string;
@@ -451,7 +455,7 @@ export class HisService implements OnModuleInit {
     const map = new Map<string, any>();
     if (userIds.length === 0) return map;
     try {
-      // 先从真实列读取（role / department_id / title / level / signature_url / is_active）
+      // 从真实列读取（role / department_id / title / titles / level / signature_url / is_active）
       const userRows = await this.db
         .select()
         .from(appUsers)
@@ -462,15 +466,41 @@ export class HisService implements OnModuleInit {
       if (hasRealRole) {
         for (const row of userRows) {
           const r = row as Record<string, unknown>;
+          const rawTitles = r.titles as string[] | undefined;
+          const titlesArr = Array.isArray(rawTitles) && rawTitles.length > 0
+            ? rawTitles
+            : (r.title ? [r.title as string] : []);
           map.set(r.id as string, {
             roles: Array.isArray(r.role) ? (r.role as string[]) : (r.role ? [r.role as string] : ['user']),
             department: '',
             departmentId: (r.departmentId as string) || '',
-            title: (r.title as string) || '',
+            titles: titlesArr,
+            title: titlesArr[0] || '',
             level: (r.level as string) || '',
             signatureUrl: (r.signatureUrl as string) || '',
             isActive: r.isActive !== false,
           });
+        }
+        // 通过 departmentId 回填科室名称
+        const deptIds = Array.from(map.values())
+          .map((p) => p.departmentId)
+          .filter(Boolean) as string[];
+        if (deptIds.length > 0) {
+          try {
+            const deptRows = await this.db
+              .select({ id: hisDepartments.id, name: hisDepartments.name })
+              .from(hisDepartments)
+              .where(inArray(hisDepartments.id, deptIds));
+            const deptMap = new Map<string, string>();
+            for (const d of deptRows) deptMap.set(d.id, d.name);
+            for (const [uid, p] of map.entries()) {
+              if (p.departmentId && deptMap.has(p.departmentId)) {
+                p.department = deptMap.get(p.departmentId);
+              }
+            }
+          } catch {
+            // 科室表不存在时忽略，保持部门名为空
+          }
         }
         return map;
       }
@@ -507,10 +537,13 @@ export class HisService implements OnModuleInit {
     return map;
   }
 
+  // 写入用户扩展档案（角色/科室/职称等）
+  // 优先写入 app_users 真实列，失败则 fallback 到 app_settings JSON
   private async setUserProfile(userId: string, profile: Partial<{
     roles: string[];
     department: string;
     departmentId: string;
+    titles: string[];
     title: string;
     level: string;
     signatureUrl: string;
@@ -521,7 +554,12 @@ export class HisService implements OnModuleInit {
       const patch: Record<string, unknown> = {};
       if (profile.roles !== undefined) patch.role = profile.roles;
       if (profile.departmentId !== undefined) patch.departmentId = profile.departmentId || null;
-      if (profile.title !== undefined) patch.title = profile.title || null;
+      if (profile.titles !== undefined) {
+        patch.titles = profile.titles;
+        patch.title = profile.titles[0] || null;
+      } else if (profile.title !== undefined) {
+        patch.title = profile.title || null;
+      }
       if (profile.level !== undefined) patch.level = profile.level || null;
       if (profile.signatureUrl !== undefined) patch.signatureUrl = profile.signatureUrl || null;
       if (profile.isActive !== undefined) patch.isActive = profile.isActive;
@@ -546,8 +584,12 @@ export class HisService implements OnModuleInit {
     }
   }
 
+  // 将数据库行 + 扩展档案映射为前端使用的 HisUser 对象
   private mapToHisUser(row: any, profile?: any): HisUser {
-    const p = profile || { roles: ['user'], department: '', departmentId: '', title: '', level: '', signatureUrl: '', isActive: true };
+    const p = profile || { roles: ['user'], department: '', departmentId: '', titles: [], title: '', level: '', signatureUrl: '', isActive: true };
+    const titles: string[] = Array.isArray(p.titles) && p.titles.length > 0
+      ? p.titles
+      : (p.title ? [p.title] : []);
     return {
       id: row.id,
       username: row.username,
@@ -560,7 +602,7 @@ export class HisService implements OnModuleInit {
       roles: (p.roles && p.roles.length > 0 ? p.roles : ['user']) as HisUserRole[],
       departmentId: p.departmentId || undefined,
       department: p.department || '',
-      title: p.title || '',
+      title: titles.join('、') || '',
       level: p.level || '',
       signatureUrl: p.signatureUrl || '',
       isActive: p.isActive !== false,
@@ -568,11 +610,13 @@ export class HisService implements OnModuleInit {
     };
   }
 
+  // 获取院区列表
   async listCampuses(): Promise<HisCampus[]> {
     const rows = await this.db.select().from(hisCampuses).orderBy(hisCampuses.code);
     return rows as unknown as HisCampus[];
   }
 
+  // 获取科室列表，deptType 可按类型过滤
   async listDepartments(deptType?: string): Promise<HisDepartment[]> {
     const rows = deptType
       ? await this.db.select().from(hisDepartments).where(eq(hisDepartments.deptType, deptType))
@@ -580,6 +624,7 @@ export class HisService implements OnModuleInit {
     return rows as unknown as HisDepartment[];
   }
 
+  // 获取床位列表，可按科室 deptId 和状态 status 过滤
   async listBeds(deptId?: string, status?: string): Promise<HisBed[]> {
     const conditions = [];
     if (deptId) conditions.push(eq(hisBeds.deptId, deptId));
@@ -600,6 +645,7 @@ export class HisService implements OnModuleInit {
     }));
   }
 
+  // 分页查询住院患者列表，支持姓名模糊、科室、状态筛选
   async listInpatients(params: {
     page: number;
     pageSize: number;
@@ -652,6 +698,7 @@ export class HisService implements OnModuleInit {
     };
   }
 
+  // 获取单个住院患者详情（含床位、科室、费用合计等）
   async getInpatient(id: string): Promise<HisInpatient> {
     const rows = await this.db
       .select({
@@ -678,6 +725,7 @@ export class HisService implements OnModuleInit {
     } as HisInpatient;
   }
 
+  // 办理入院登记：生成住院号、关联床位、写入费用记录和预交金
   async admitInpatient(dto: CreateHisInpatientRequest): Promise<{ id: string; inpatientNo: string }> {
     const inpatientNo = `ZY${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 100).toString().padStart(2, '0')}`;
     const [result] = await this.db
@@ -709,6 +757,7 @@ export class HisService implements OnModuleInit {
     return { id: result.id, inpatientNo: result.inpatientNo };
   }
 
+  // 办理出院：更新状态、释放床位、写入出院小结和结算费用
   async dischargeInpatient(id: string, dto: DischargeRequest): Promise<void> {
     const ip = await this.getInpatient(id);
     const hospitalDays = ip.admissionDate
@@ -749,6 +798,7 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  // 患者转科/转床：记录流转记录，释放原床位占用新床位
   async transferInpatient(id: string, dto: TransferRequest): Promise<void> {
     const ip = await this.getInpatient(id);
     await this.db.transaction(async (tx) => {
@@ -781,6 +831,7 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  // 查询医嘱列表，可按患者、状态、类型过滤
   async listOrders(inpatientId?: string, status?: string, orderType?: string): Promise<HisOrder[]> {
     const conditions = [];
     if (inpatientId) conditions.push(eq(hisOrders.inpatientId, inpatientId));
@@ -814,6 +865,7 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  // 创建新医嘱，同步生成对应费用记录
   async createOrder(dto: CreateHisOrderRequest & { type?: string; category?: string; itemName?: string; notes?: string }): Promise<{ id: string }> {
     const orderType = (dto.orderType ?? dto.type ?? 'long_term') as 'long_term' | 'temporary';
     const orderCategory = (dto.orderCategory ?? dto.category ?? 'drug') as string;
@@ -838,6 +890,7 @@ export class HisService implements OnModuleInit {
     return { id: result.id };
   }
 
+  // 执行医嘱，记录执行护士和执行时间
   async executeOrder(id: string, nurseName: string): Promise<void> {
     const result = await this.db
       .update(hisOrders)
@@ -847,6 +900,7 @@ export class HisService implements OnModuleInit {
     if (result.length === 0) throw new NotFoundException('医嘱不存在');
   }
 
+  // 停止（作废）医嘱，更新状态为 stopped
   async stopOrder(id: string): Promise<void> {
     const result = await this.db
       .update(hisOrders)
@@ -856,6 +910,7 @@ export class HisService implements OnModuleInit {
     if (result.length === 0) throw new NotFoundException('医嘱不存在');
   }
 
+  // 查询病程记录列表（按患者）
   async listProgressNotes(inpatientId: string): Promise<HisProgressNote[]> {
     const rows = await this.db
       .select()
@@ -868,6 +923,7 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  // 创建病程记录（首次病程/日常病程/上级医师查房等）
   async createProgressNote(dto: CreateHisProgressNoteRequest): Promise<{ id: string }> {
     const [result] = await this.db
       .insert(hisProgressNotes)
@@ -883,6 +939,7 @@ export class HisService implements OnModuleInit {
     return { id: result.id };
   }
 
+  // 查询生命体征记录，可按日期过滤
   async listVitalSigns(inpatientId: string, date?: string): Promise<HisVitalSign[]> {
     const conditions = [eq(hisVitalSigns.inpatientId, inpatientId)];
     if (date) conditions.push(eq(hisVitalSigns.recordDate, date));
@@ -904,6 +961,7 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  // 录入生命体征（体温、脉搏、呼吸、血压、血氧等）
   async createVitalSign(dto: CreateHisVitalSignRequest): Promise<{ id: string }> {
     const [result] = await this.db
       .insert(hisVitalSigns)
@@ -926,6 +984,7 @@ export class HisService implements OnModuleInit {
     return { id: result.id };
   }
 
+  // 查询护理记录列表（按患者）
   async listNursingRecords(inpatientId: string): Promise<HisNursingRecord[]> {
     const rows = await this.db
       .select()
@@ -938,6 +997,7 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  // 创建护理记录（含出入量、护理措施、病情观察等）
   async createNursingRecord(dto: CreateHisNursingRecordRequest): Promise<{ id: string }> {
     const [result] = await this.db
       .insert(hisNursingRecords)
@@ -954,6 +1014,7 @@ export class HisService implements OnModuleInit {
     return { id: result.id };
   }
 
+  // 查询药品库存，支持关键词搜索和低库存过滤
   async listDrugInventory(keyword?: string, lowStockOnly?: boolean): Promise<HisDrugInventory[]> {
     const conditions = [];
     if (keyword) conditions.push(ilike(hisDrugInventory.drugName, `%${keyword}%`));
@@ -969,6 +1030,7 @@ export class HisService implements OnModuleInit {
     return list;
   }
 
+  // 查询发药单列表，可按状态过滤
   async listDispenses(status?: string): Promise<HisPharmacyDispense[]> {
     const where = status ? eq(hisPharmacyDispenses.status, status) : undefined;
     const rows = await this.db
@@ -983,6 +1045,7 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  // 创建发药单（药房发药申请），状态初始为 pending
   async createDispense(dto: CreatePharmacyDispenseRequest): Promise<{ id: string }> {
     const [result] = await this.db
       .insert(hisPharmacyDispenses)
@@ -1001,6 +1064,7 @@ export class HisService implements OnModuleInit {
     return { id: result.id };
   }
 
+  // 确认发药，扣减库存并记录药师和发药时间
   async dispenseDrug(id: string, pharmacistName: string): Promise<void> {
     const result = await this.db
       .update(hisPharmacyDispenses)
@@ -1010,6 +1074,7 @@ export class HisService implements OnModuleInit {
     if (result.length === 0) throw new NotFoundException('发药单不存在');
   }
 
+  // 查询检查申请单列表，可按类型、状态、患者过滤
   async listExamRequests(requestType?: string, status?: string, inpatientId?: string): Promise<HisExamRequest[]> {
     const conditions = [];
     if (requestType) conditions.push(eq(hisExaminationRequests.requestType, requestType));
@@ -1038,6 +1103,7 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  // 创建检查申请单（检验/影像/病理/心电等）
   async createExamRequest(dto: CreateExamRequestRequest): Promise<{ id: string }> {
     const [result] = await this.db
       .insert(hisExaminationRequests)
@@ -1056,6 +1122,7 @@ export class HisService implements OnModuleInit {
     return { id: result.id };
   }
 
+  // 回填检查结果，更新状态为已出结果
   async updateExamResult(id: string, dto: UpdateExamResultRequest): Promise<void> {
     const result = await this.db
       .update(hisExaminationRequests)
@@ -1070,6 +1137,7 @@ export class HisService implements OnModuleInit {
     if (result.length === 0) throw new NotFoundException('申请单不存在');
   }
 
+  // 查询费用记录，可按来源、患者、费用类型过滤
   async listFeeRecords(sourceType?: string, inpatientId?: string, feeType?: string): Promise<HisFeeRecord[]> {
     const conditions = [];
     if (sourceType) conditions.push(eq(hisFeeRecords.sourceType, sourceType));
@@ -1092,6 +1160,7 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  // 创建费用记录，住院患者自动累加到总费用和预交金余额
   async createFeeRecord(dto: CreateFeeRecordRequest): Promise<{ id: string }> {
     const [result] = await this.db
       .insert(hisFeeRecords)
@@ -1119,6 +1188,7 @@ export class HisService implements OnModuleInit {
     return { id: result.id };
   }
 
+  // 查询预交金记录（按患者，按时间倒序）
   async listDeposits(inpatientId: string): Promise<HisDeposit[]> {
     const rows = await this.db
       .select()
@@ -1135,6 +1205,7 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  // 新增预交金，同步更新患者余额（depositAmount 正为缴费负为退款）
   async createDeposit(dto: CreateDepositRequest): Promise<{ id: string }> {
     const [result] = await this.db
       .insert(hisDeposits)
@@ -1155,6 +1226,7 @@ export class HisService implements OnModuleInit {
     return { id: result.id };
   }
 
+  // 获取出院小结（按住院患者 ID）
   async getDischargeSummary(inpatientId: string): Promise<HisDischargeSummary | null> {
     const rows = await this.db
       .select()
@@ -1168,6 +1240,7 @@ export class HisService implements OnModuleInit {
     } as HisDischargeSummary;
   }
 
+  // 获取病案首页信息
   async getInpatientRecordHome(inpatientId: string): Promise<HisInpatientRecordHome | null> {
     const rows = await this.db
       .select()
@@ -1184,6 +1257,7 @@ export class HisService implements OnModuleInit {
     } as HisInpatientRecordHome;
   }
 
+  // 保存/更新病案首页（upsert 语义，不存在则创建）
   async upsertInpatientRecordHome(inpatientId: string, data: Partial<HisInpatientRecordHome>): Promise<void> {
     const ip = await this.getInpatient(inpatientId);
     const [existing] = await this.db.select().from(hisInpatientRecordsHome)
@@ -1221,6 +1295,7 @@ export class HisService implements OnModuleInit {
 
   // ========== HIS 登录 ==========
 
+  // HIS 系统登录：验证用户名密码，返回 token 和用户信息
   async login(username: string, password: string): Promise<HisLoginResponse> {
     const [user] = await this.db
       .select()
@@ -1261,12 +1336,14 @@ export class HisService implements OnModuleInit {
     return { token, user: hisUser };
   }
 
+  // HIS 登出：销毁 session token
   async logout(token: string): Promise<void> {
     if (token) {
       await this.db.delete(adminSessions).where(eq(adminSessions.sessionToken, token));
     }
   }
 
+  // 验证 HIS token 是否有效，返回用户 ID，无效返回 null
   async verifyHisToken(token: string): Promise<string | null> {
     if (!token) return null;
     const [row] = await this.db
@@ -1280,6 +1357,7 @@ export class HisService implements OnModuleInit {
   }
 
   // 根据 token 获取当前登录用户信息（用于 auth/me）
+  // 获取当前登录用户完整信息
   async getCurrentUser(token: string): Promise<HisUser> {
     if (!token) {
       throw new UnauthorizedException('未登录');
@@ -1303,6 +1381,7 @@ export class HisService implements OnModuleInit {
 
   // ========== HIS 账号管理 ==========
 
+  // 分页查询用户列表，可按角色、科室过滤
   async listUsers(role?: string, departmentId?: string): Promise<HisUserListResponse> {
     const rows = await this.db.select().from(appUsers).orderBy(desc(appUsers.createdAt));
     const ids = rows.map((r: any) => r.id);
@@ -1318,6 +1397,7 @@ export class HisService implements OnModuleInit {
     return { items, total: items.length };
   }
 
+  // 创建新用户（医生/护士/药师/管理员等），含角色和职称信息
   async createUser(dto: {
     username: string;
     password: string;
@@ -1392,6 +1472,7 @@ export class HisService implements OnModuleInit {
     return user;
   }
 
+  // 更新用户信息：基本信息 + 角色/科室/职称等扩展字段
   async updateUser(id: string, dto: HisUpdateUserRequest & { updaterUsername?: string }): Promise<HisUser> {
     const [existing] = await this.db
       .select()
@@ -1441,6 +1522,7 @@ export class HisService implements OnModuleInit {
     return user;
   }
 
+  // 删除用户，同时清理用户扩展配置
   async deleteUser(id: string): Promise<void> {
     const deleted = await this.db.delete(appUsers).where(eq(appUsers.id, id)).returning({ id: appUsers.id, username: appUsers.username });
     if (deleted.length === 0) throw new NotFoundException('用户不存在');
@@ -1461,6 +1543,7 @@ export class HisService implements OnModuleInit {
 
   // ========== 患者批量删除 ==========
 
+  // 批量删除住院患者：级联删除关联数据，释放床位（事务保证）
   async deleteInpatients(ids: string[]): Promise<HisBatchDeleteResponse> {
     if (!ids || ids.length === 0) {
       return { deletedCount: 0 };
@@ -1506,6 +1589,7 @@ export class HisService implements OnModuleInit {
     return { deletedCount };
   }
 
+  // 删除单个住院患者
   async deleteInpatient(id: string): Promise<void> {
     const result = await this.deleteInpatients([id]);
     if (result.deletedCount === 0) {
@@ -1515,6 +1599,7 @@ export class HisService implements OnModuleInit {
 
   // ========== 科室管理 ==========
 
+  // 新增科室，校验编码唯一性
   async createDepartment(dto: HisCreateDepartmentRequest): Promise<HisDepartment> {
     if (!dto.code || !dto.name) {
       throw new BadRequestException('科室编码和名称不能为空');
@@ -1547,6 +1632,7 @@ export class HisService implements OnModuleInit {
     return row as unknown as HisDepartment;
   }
 
+  // 更新科室信息（名称、类型、描述）
   async updateDepartment(id: string, dto: HisUpdateDepartmentRequest): Promise<HisDepartment> {
     const [existing] = await this.db
       .select()
@@ -1576,6 +1662,7 @@ export class HisService implements OnModuleInit {
     return row as unknown as HisDepartment;
   }
 
+  // 删除科室
   async deleteDepartment(id: string): Promise<void> {
     const deleted = await this.db
       .delete(hisDepartments)
@@ -1593,6 +1680,7 @@ export class HisService implements OnModuleInit {
 
   // ========== 药品库存管理 ==========
 
+  // 新增药品库存记录
   async createDrug(dto: HisCreateDrugRequest): Promise<HisDrugInventory> {
     if (!dto.drugKey || !dto.drugName) {
       throw new BadRequestException('药品编码和名称不能为空');
@@ -1628,6 +1716,7 @@ export class HisService implements OnModuleInit {
     } as HisDrugInventory;
   }
 
+  // 更新药品信息和库存数量
   async updateDrug(id: string, dto: HisUpdateDrugRequest): Promise<HisDrugInventory> {
     const [existing] = await this.db
       .select()
@@ -1669,11 +1758,13 @@ export class HisService implements OnModuleInit {
   }
 
   // 采购入库单
+  // 分页查询采购入库单列表（旧接口，兼容用）
   async listPurchaseOrders(page: number = 1, pageSize: number = 20): Promise<HisPurchaseOrderListResponse> {
     const items = this.store.purchaseOrders.slice((page - 1) * pageSize, page * pageSize);
     return { items, total: this.store.purchaseOrders.length };
   }
 
+  // 创建采购入库单（旧接口，兼容用），同步增加药品库存
   async createPurchaseOrder(dto: HisCreatePurchaseOrderRequest): Promise<HisPurchaseOrder> {
     const orderNo = `CG${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
     const totalAmount = dto.items.reduce((sum: number, item: any) => sum + (item.quantity * item.unitPrice), 0);
@@ -1728,11 +1819,13 @@ export class HisService implements OnModuleInit {
   }
 
   // 请领单
+  // 分页查询请领单列表（旧接口，兼容用）
   async listRequisitions(page: number = 1, pageSize: number = 20): Promise<HisRequisitionListResponse> {
     const items = this.store.requisitions.slice((page - 1) * pageSize, page * pageSize);
     return { items, total: this.store.requisitions.length };
   }
 
+  // 创建请领单（旧接口，兼容用）
   async createRequisition(dto: HisCreateRequisitionRequest): Promise<HisRequisition> {
     const requisitionNo = `QL${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
 
@@ -1773,11 +1866,13 @@ export class HisService implements OnModuleInit {
   }
 
   // 盘点单
+  // 分页查询盘点单列表（旧接口，兼容用）
   async listStocktakes(page: number = 1, pageSize: number = 20): Promise<HisStocktakeListResponse> {
     const items = this.store.stocktakes.slice((page - 1) * pageSize, page * pageSize);
     return { items, total: this.store.stocktakes.length };
   }
 
+  // 创建盘点单（旧接口，兼容用），自动计算盈亏
   async createStocktake(dto: HisCreateStocktakeRequest): Promise<HisStocktake> {
     const stocktakeNo = `PD${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
 
@@ -1812,6 +1907,7 @@ export class HisService implements OnModuleInit {
 
   // ========== 公告管理 ==========
 
+  // 分页查询公告列表，按创建时间倒序
   async listAnnouncements(
     page: number = 1,
     pageSize: number = 20,
@@ -1837,6 +1933,7 @@ export class HisService implements OnModuleInit {
     };
   }
 
+  // 创建公告
   async createAnnouncement(dto: HisCreateAnnouncementRequest): Promise<Announcement> {
     const [row] = await this.db
       .insert(announcements)
@@ -1864,6 +1961,7 @@ export class HisService implements OnModuleInit {
     };
   }
 
+  // 更新公告
   async updateAnnouncement(id: string, dto: HisUpdateAnnouncementRequest): Promise<Announcement> {
     const [existing] = await this.db.select().from(announcements).where(eq(announcements.id, id)).limit(1);
     if (!existing) throw new NotFoundException('公告不存在');
@@ -1896,6 +1994,7 @@ export class HisService implements OnModuleInit {
     };
   }
 
+  // 删除公告
   async deleteAnnouncement(id: string): Promise<void> {
     const deleted = await this.db
       .delete(announcements)
@@ -1913,6 +2012,7 @@ export class HisService implements OnModuleInit {
 
   // ========== 审计日志 ==========
 
+  // 分页查询审计日志
   async listAuditLogs(
     page: number = 1,
     pageSize: number = 20,
@@ -1926,6 +2026,7 @@ export class HisService implements OnModuleInit {
     };
   }
 
+  // 清空审计日志
   async clearAuditLogs(): Promise<void> {
     this.store.auditLogs = [];
     this.addSystemLog('warn', 'audit', '审计日志已被清空');
@@ -1933,6 +2034,7 @@ export class HisService implements OnModuleInit {
 
   // ========== 系统字典 ==========
 
+  // 获取指定分类的系统字典项（按排序号升序）
   async listDictItems(category: string): Promise<{ items: HisDictItem[]; total: number }> {
     const items = this.store.dictItems
       .filter((item: HisDictItem) => item.category === category && item.isActive)
@@ -1940,6 +2042,7 @@ export class HisService implements OnModuleInit {
     return { items, total: items.length };
   }
 
+  // 新增字典项
   async createDictItem(dto: HisCreateDictItemRequest): Promise<HisDictItem> {
     const item: HisDictItem = {
       id: genId(),
@@ -1962,6 +2065,7 @@ export class HisService implements OnModuleInit {
     return item;
   }
 
+  // 更新字典项
   async updateDictItem(id: string, dto: HisUpdateDictItemRequest): Promise<HisDictItem> {
     const item = this.store.dictItems.find((i: HisDictItem) => i.id === id);
     if (!item) throw new NotFoundException('字典项不存在');
@@ -1980,6 +2084,7 @@ export class HisService implements OnModuleInit {
     return item;
   }
 
+  // 删除字典项
   async deleteDictItem(id: string): Promise<void> {
     const index = this.store.dictItems.findIndex((i: HisDictItem) => i.id === id);
     if (index === -1) throw new NotFoundException('字典项不存在');
@@ -1996,6 +2101,7 @@ export class HisService implements OnModuleInit {
 
   // ========== 医保结算 ==========
 
+  // 分页查询医保结算记录
   async listInsuranceSettlements(
     page: number = 1,
     pageSize: number = 20,
@@ -2004,12 +2110,14 @@ export class HisService implements OnModuleInit {
     return { items, total: this.store.insuranceSettlements.length, page, pageSize };
   }
 
+  // 获取单条医保结算记录详情
   async getInsuranceSettlement(id: string): Promise<HisInsuranceSettlement> {
     const item = this.store.insuranceSettlements.find((s: HisInsuranceSettlement) => s.id === id);
     if (!item) throw new NotFoundException('结算记录不存在');
     return item;
   }
 
+  // 删除医保结算记录
   async deleteInsuranceSettlement(id: string): Promise<void> {
     const index = this.store.insuranceSettlements.findIndex((s: HisInsuranceSettlement) => s.id === id);
     if (index === -1) throw new NotFoundException('结算记录不存在');
@@ -2023,6 +2131,7 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  // 查询医保药品目录，支持关键词搜索和分页
   async listInsuranceDrugDirectory(
     page: number = 1,
     pageSize: number = 20,
@@ -2040,12 +2149,14 @@ export class HisService implements OnModuleInit {
     return { items: paginated, total };
   }
 
+  // 获取医保政策（报销比例、起付线、封顶线等）
   async listInsurancePolicies(): Promise<HisInsurancePoliciesResponse> {
     return { items: this.store.insurancePolicies };
   }
 
   // ========== 运维 / 日志导出 ==========
 
+  // 分页查询系统日志，可按级别/模块过滤
   async listSystemLogs(
     page: number = 1,
     pageSize: number = 50,
@@ -2060,6 +2171,7 @@ export class HisService implements OnModuleInit {
     return { items: paginated, total, page, pageSize };
   }
 
+  // 导出系统日志为 CSV 字符串，带 BOM 头兼容 Excel
   async exportSystemLogs(level?: string, module?: string): Promise<string> {
     let items = this.store.systemLogs;
     if (level) items = items.filter((l: HisSystemLog) => l.level === level);
@@ -2079,6 +2191,7 @@ export class HisService implements OnModuleInit {
     return '\uFEFF' + lines.join('\n');
   }
 
+  // 获取系统运行指标（CPU/内存/请求量/错误率/响应时间等）
   async getSystemMetrics(): Promise<HisSystemMetrics> {
     const uptimeSeconds = Math.floor((Date.now() - this.store.startTime) / 1000);
     const errorRate = this.store.requestCount > 0
@@ -2112,6 +2225,7 @@ export class HisService implements OnModuleInit {
 
   // ========== 业务数据重置（仅保留基础字典） ==========
 
+  // 重置业务数据：清空患者/医嘱/费用等业务表，保留基础字典和用户
   async resetBusinessData(): Promise<HisResetBusinessDataResponse> {
     const clearedTables: string[] = [];
     let resetBeds = 0;
@@ -2204,6 +2318,7 @@ export class HisService implements OnModuleInit {
 
   // ========== 库存调整 ==========
 
+  // 手动调整药品库存：increase 增加/decrease 减少/set 设置，原子更新
   async adjustStock(drugId: string, dto: HisAdjustStockRequest): Promise<HisDrugInventory> {
     const [existing] = await this.db
       .select()
@@ -2257,6 +2372,7 @@ export class HisService implements OnModuleInit {
 
   // ========== 库存单据（统一单据表 his_inventory_orders） ==========
 
+  // 分页查询库存单据（采购/出库/盘点统一表），支持类型和状态筛选
   async listInventoryOrders(
     page: number = 1,
     pageSize: number = 20,
@@ -2302,6 +2418,7 @@ export class HisService implements OnModuleInit {
     return { items, total, page, pageSize };
   }
 
+  // 创建库存单据（草稿状态），可后续提交生效
   async createInventoryOrder(dto: HisCreateInventoryOrderRequest): Promise<HisInventoryOrder> {
     const orderNo = this.generateOrderNo(dto.type);
     const totalAmount = dto.items.reduce(
@@ -2339,6 +2456,7 @@ export class HisService implements OnModuleInit {
     };
   }
 
+  // 更新库存单据（仅草稿状态可编辑）
   async updateInventoryOrder(id: string, dto: HisUpdateInventoryOrderRequest): Promise<HisInventoryOrder> {
     const check = await this.db.execute(sql`
       SELECT id, status FROM his_inventory_orders WHERE id = ${id}::uuid LIMIT 1
@@ -2398,6 +2516,7 @@ export class HisService implements OnModuleInit {
     };
   }
 
+  // 删除库存单据
   async deleteInventoryOrder(id: string): Promise<void> {
     const result = await this.db.execute(sql`
       DELETE FROM his_inventory_orders WHERE id = ${id}::uuid RETURNING order_no
@@ -2413,6 +2532,7 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  // 提交库存单据：采购入库增加库存、出库扣减库存，事务保证
   async submitInventoryOrder(id: string): Promise<HisInventoryOrder> {
     const check = await this.db.execute(sql`
       SELECT id, type, status, items FROM his_inventory_orders WHERE id = ${id}::uuid LIMIT 1
@@ -2504,6 +2624,7 @@ export class HisService implements OnModuleInit {
 
   // HIS 统计概览数据聚合：汇总今日运营核心指标与科室收入排行
   // 所有"今日"数据按自然日（00:00 ~ 次日 00:00）统计，使用半开区间避免重复/遗漏
+  // 获取 HIS 统计概览：在院/出院人次、费用等核心指标
   async getStatisticsOverview(): Promise<HisStatisticsOverview> {
     const today = new Date();
     const todayStr = today.toISOString().slice(0, 10);

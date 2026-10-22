@@ -115,7 +115,7 @@ export default function TriagePage() {
           age: r.age,
           department: r.department,
           status:
-            r.status === 'examining'
+            r.status === 'calling' || r.status === 'examining'
               ? '接诊中'
               : r.status === 'done'
                 ? '已完成'

@@ -23,6 +23,8 @@ import { Card, CardContent } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Skeleton } from '@client/src/components/ui/skeleton';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { DoctorSelect, NurseSelect } from '@client/src/components/selectors';
+import type { Doctor } from '@client/src/data/doctors';
 import {
   searchSurgeries,
   type SurgeryItem,
@@ -723,27 +725,39 @@ export default function RecordHomePage() {
                 iconColor="text-cyan-600"
               >
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <FieldInput
-                    label="主治医师"
-                    value={signatures.attendingDoctor}
-                    onChange={(v) =>
-                      setSignatures({ ...signatures, attendingDoctor: v })
-                    }
-                  />
-                  <FieldInput
-                    label="住院医师"
-                    value={signatures.residentDoctor}
-                    onChange={(v) =>
-                      setSignatures({ ...signatures, residentDoctor: v })
-                    }
-                  />
-                  <FieldInput
-                    label="责任护士"
-                    value={signatures.chargeNurse}
-                    onChange={(v) =>
-                      setSignatures({ ...signatures, chargeNurse: v })
-                    }
-                  />
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-500 font-medium">主治医师</label>
+                    <DoctorSelect
+                      value={signatures.attendingDoctor ? `name_${signatures.attendingDoctor}` : ''}
+                      onChange={(doc: Doctor) =>
+                        setSignatures({ ...signatures, attendingDoctor: doc.name })
+                      }
+                      placeholder="搜索并选择主治医师"
+                      allowCreate
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-500 font-medium">住院医师</label>
+                    <DoctorSelect
+                      value={signatures.residentDoctor ? `name_${signatures.residentDoctor}` : ''}
+                      onChange={(doc: Doctor) =>
+                        setSignatures({ ...signatures, residentDoctor: doc.name })
+                      }
+                      placeholder="搜索并选择住院医师"
+                      allowCreate
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-xs text-slate-500 font-medium">责任护士</label>
+                    <NurseSelect
+                      value={signatures.chargeNurse ? `name_${signatures.chargeNurse}` : ''}
+                      onChange={(nurse) =>
+                        setSignatures({ ...signatures, chargeNurse: nurse.name })
+                      }
+                      placeholder="搜索并选择责任护士"
+                      allowCreate
+                    />
+                  </div>
                 </div>
               </SectionCard>
             </>

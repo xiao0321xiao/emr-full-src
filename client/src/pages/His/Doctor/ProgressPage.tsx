@@ -5,6 +5,8 @@ import type { HisInpatient, HisProgressNote } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { DoctorSelect } from '@client/src/components/selectors';
+import type { Doctor } from '@client/src/data/doctors';
 import {
   FileText,
   ChevronRight,
@@ -89,6 +91,11 @@ export default function ProgressPage() {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [doctorName, setDoctorName] = useState(profile.name);
+
+  // 医生下拉选中回调：从 Doctor 对象中提取姓名
+  const handleDoctorChange = (doc: Doctor) => {
+    setDoctorName(doc.name);
+  };
   const [showSignature, setShowSignature] = useState(false);
   const [admissionForm, setAdmissionForm] = useState<AdmissionFormData>(EMPTY_ADMISSION_FORM);
 
@@ -655,36 +662,37 @@ export default function ProgressPage() {
                         />
                       </div>
 
-                      {/* 医师签名 + 操作按钮 */}
-                      <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
-                        <div className="flex items-center gap-4">
-                          <div>
-                            <label className="block text-sm text-slate-600 mb-1">医师签名</label>
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="text"
-                                value={doctorName}
-                                onChange={(e) => setDoctorName(e.target.value)}
-                                placeholder="请输入医师姓名"
-                                className="w-32 px-3 py-1.5 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                              />
-                              <label className="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={showSignature}
-                                  onChange={(e) => setShowSignature(e.target.checked)}
-                                  className="rounded"
-                                />
-                                显示电子签名
-                              </label>
-                            </div>
-                          </div>
-                          {showSignature && (
-                            <div className="mt-5">
-                              <DoctorSignature doctorName={doctorName} showImage={true} label="" />
-                            </div>
-                          )}
-                        </div>
+                       {/* 医师签名 + 操作按钮 */}
+                       <div className="pt-4 border-t border-slate-200 flex items-center justify-between">
+                         <div className="flex items-center gap-4">
+                           <div>
+                             <label className="block text-sm text-slate-600 mb-1">医师签名</label>
+                             <div className="flex items-center gap-2">
+                               <div className="w-48">
+                                 <DoctorSelect
+                                   value={doctorName ? `name_${doctorName}` : ''}
+                                   onChange={handleDoctorChange}
+                                   placeholder="搜索并选择医师"
+                                   allowCreate
+                                 />
+                               </div>
+                               <label className="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
+                                 <input
+                                   type="checkbox"
+                                   checked={showSignature}
+                                   onChange={(e) => setShowSignature(e.target.checked)}
+                                   className="rounded"
+                                 />
+                                 显示电子签名
+                               </label>
+                             </div>
+                           </div>
+                           {showSignature && (
+                             <div className="mt-5">
+                               <DoctorSignature doctorName={doctorName} showImage={true} label="" />
+                             </div>
+                           )}
+                         </div>
                         <div className="flex gap-3">
                           <button
                             type="button"
@@ -736,17 +744,18 @@ export default function ProgressPage() {
                       </div>
                       <div className="flex items-center justify-between pt-3 border-t border-slate-200">
                         <div className="flex items-center gap-4">
-                          <div>
-                            <label className="block text-sm text-slate-600 mb-1">医师签名</label>
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="text"
-                                value={doctorName}
-                                onChange={(e) => setDoctorName(e.target.value)}
-                                placeholder="请输入医师姓名"
-                                className="w-32 px-3 py-1.5 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                              />
-                              <label className="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
+                              <div>
+                                <label className="block text-sm text-slate-600 mb-1">医师签名</label>
+                                <div className="flex items-center gap-2">
+                                  <div className="w-48">
+                                    <DoctorSelect
+                                      value={doctorName ? `name_${doctorName}` : ''}
+                                      onChange={handleDoctorChange}
+                                      placeholder="搜索并选择医师"
+                                      allowCreate
+                                    />
+                                  </div>
+                                  <label className="flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer">
                                 <input
                                   type="checkbox"
                                   checked={showSignature}

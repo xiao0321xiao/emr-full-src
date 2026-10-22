@@ -19,6 +19,8 @@ import {
   SelectValue,
 } from '@client/src/components/ui/select';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
 import {
   Dialog,
   DialogContent,
@@ -44,7 +46,8 @@ interface ManagedPatient {
   name: string;
   gender: string;
   genderCustom?: string;
-  age: string;
+  /** 年龄，数字类型 */
+  age: number;
   idCard?: string;
   phone: string;
   campusId?: string;
@@ -162,18 +165,18 @@ export default function PatientManagementPage() {
       if (raw) {
         const records = JSON.parse(raw);
         // 将门诊记录转换为 ManagedPatient 格式
-        const patients: ManagedPatient[] = records.map((r: { id: string; name?: string; patientName?: string; gender?: string; age?: string; phone?: string; idCard?: string; departmentName?: string; deptName?: string; clinicNo?: string }) => ({
-          patientId: r.id,
-          inpatientNo: r.clinicNo || r.id,
-          name: r.name || r.patientName || '未知',
-          gender: (r.gender === '男' || r.gender === '女') ? r.gender : '男',
-          age: r.age || '',
-          idCard: r.idCard,
-          phone: r.phone || '',
-          departmentName: r.departmentName || r.deptName,
-          status: 'outpatient' as const,
-          isLocal: true,
-        }));
+         const patients: ManagedPatient[] = records.map((r: { id: string; name?: string; patientName?: string; gender?: string; age?: number | string; phone?: string; idCard?: string; departmentName?: string; deptName?: string; clinicNo?: string }) => ({
+           patientId: r.id,
+           inpatientNo: r.clinicNo || r.id,
+           name: r.name || r.patientName || '未知',
+           gender: (r.gender === '男' || r.gender === '女') ? r.gender : '男',
+           age: Number(r.age) || 0,
+           idCard: r.idCard,
+           phone: r.phone || '',
+           departmentName: r.departmentName || r.deptName,
+           status: 'outpatient' as const,
+           isLocal: true,
+         }));
         setOutpatientPatients(patients);
       }
     } catch (e: unknown) {
@@ -222,7 +225,7 @@ export default function PatientManagementPage() {
     inpatientNo: ip.inpatientNo,
     name: ip.patientName,
     gender: ip.gender === 'male' ? '男' : ip.gender === 'female' ? '女' : '男',
-    age: ip.age || '',
+    age: Number(ip.age) || 0,
     idCard: ip.idCard,
     phone: ip.phone || '',
     departmentId: ip.currentDeptId,
@@ -305,7 +308,7 @@ export default function PatientManagementPage() {
     setFormData({
       name: '',
       gender: '男',
-      age: '',
+      age: 0,
       phone: '',
       status: 'admitted',
     });
@@ -332,7 +335,7 @@ export default function PatientManagementPage() {
       toast.error('请选择性别');
       return;
     }
-    if (!formData.age || Number(formData.age) <= 0) {
+    if (!formData.age || formData.age <= 0) {
       toast.error('请输入有效年龄');
       return;
     }
@@ -371,7 +374,7 @@ export default function PatientManagementPage() {
         name: formData.name.trim(),
         gender: finalGender,
         genderCustom: formData.gender === '其他' ? genderCustomInput : undefined,
-        age: formData.age || '',
+        age: Number(formData.age) || 0,
         idCard: formData.idCard?.trim() || undefined,
         phone: formData.phone.trim(),
         campusId: formData.campusId || undefined,
@@ -445,9 +448,43 @@ export default function PatientManagementPage() {
   };
 
   // 更新表单字段
-  const updateForm = (field: keyof ManagedPatient, value: string) => {
+  const updateForm = (field: keyof ManagedPatient, value: unknown) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
+
+  // 医生下拉选项（优先localStorage，其次doctors.ts内置数据）
+  const doctorOptions: { name: string; value: string }[] = useMemo(() => {
+    const options: { name: string; value: string }[] = [];
+    const seen = new Set<string>();
+
+    // 从 localStorage 的医生列表读取（如果有）
+    try {
+      const raw = localStorage.getItem('his_doctor_list');
+      if (raw) {
+        const list: Doctor[] = JSON.parse(raw);
+        for (const d of list) {
+          const name = d.name.trim();
+          if (name && !seen.has(name)) {
+            seen.add(name);
+            options.push({ name: `${d.title ? d.title + ' ' : ''}${name}（${d.department}）`, value: name });
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    // 内置 mock 医生列表
+    for (const d of DEFAULT_DOCTORS) {
+      const name = d.name.trim();
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        options.push({ name: `${d.title ? d.title + ' ' : ''}${name}（${d.department}）`, value: name });
+      }
+    }
+
+    return options;
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -569,7 +606,9 @@ export default function PatientManagementPage() {
                       <td className="py-3 px-3 font-mono text-blue-600">{p.inpatientNo}</td>
                       <td className="py-3 px-3 font-medium text-slate-800">{p.name}</td>
                       <td className="py-3 px-3 text-slate-600">{displayGender(p)}</td>
-                      <td className="py-3 px-3 text-slate-600">{p.age}岁</td>
+                       <td className="py-3 px-3 text-slate-600">
+                         {p.age && Number(p.age) > 0 ? `${Number(p.age)}岁` : '-'}
+                       </td>
                       <td className="py-3 px-3 text-slate-600 font-mono text-xs">
                         {p.idCard || '-'}
                       </td>
@@ -647,14 +686,14 @@ export default function PatientManagementPage() {
 
       {/* 新增/编辑患者弹窗 */}
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
+        <DialogContent className="sm:max-w-5xl max-w-[90vw] max-h-[85vh] flex flex-col p-0">
+          <DialogHeader className="px-6 pt-6 pb-4 shrink-0">
             <DialogTitle>{editingPatient ? '编辑患者' : '添加患者'}</DialogTitle>
             <DialogDescription>
               {editingPatient ? '修改患者基本信息' : '填写患者基本信息，带 * 为必填项'}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2 max-h-[60vh] overflow-y-auto">
+          <div className="space-y-4 px-6 py-2 overflow-y-auto flex-1">
             <div className="grid grid-cols-2 gap-4">
               {/* 姓名 */}
               <div className="space-y-2">
@@ -703,13 +742,17 @@ export default function PatientManagementPage() {
                 <Label htmlFor="fm-age">
                   年龄 <span className="text-red-500">*</span>
                 </Label>
-                <Input
-                  id="fm-age"
-                  type="number"
-                  value={formData.age || ''}
-                  onChange={(e) => updateForm('age', e.target.value)}
-                  placeholder="请输入年龄"
-                />
+                 <Input
+                   id="fm-age"
+                   type="number"
+                   min="0"
+                   value={formData.age ?? ''}
+                   onChange={(e) => {
+                     const val = e.target.value;
+                     updateForm('age', val === '' ? undefined : Number(val));
+                   }}
+                   placeholder="请输入年龄"
+                 />
               </div>
               {/* 身份证号 */}
               <div className="space-y-2">
@@ -765,11 +808,21 @@ export default function PatientManagementPage() {
               {/* 主治医生 */}
               <div className="space-y-2">
                 <Label htmlFor="fm-doctor">主治医生</Label>
-                <Input
-                  id="fm-doctor"
+                <SearchableSelect<{ name: string; value: string }>
+                  items={doctorOptions}
                   value={formData.attendingDoctor || ''}
-                  onChange={(e) => updateForm('attendingDoctor', e.target.value)}
-                  placeholder="请输入主治医生"
+                  onChange={(v) => {
+                    const val = v as { name: string; value: string };
+                    updateForm('attendingDoctor', val.value || '');
+                  }}
+                  searchKeys={['name']}
+                  labelKey="name"
+                  valueKey="value"
+                  placeholder="搜索或输入主治医生姓名"
+                  allowCreate
+                  onCreate={(kw) => updateForm('attendingDoctor', kw.trim())}
+                  emptyText="无匹配医生，可直接输入自定义值"
+                  createText={(kw) => `使用：${kw}`}
                 />
               </div>
               {/* 医保类型 */}
@@ -890,7 +943,7 @@ export default function PatientManagementPage() {
               </div>
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="px-6 py-4 border-t border-slate-100 shrink-0">
             <Button variant="outline" onClick={() => setFormOpen(false)}>
               取消
             </Button>
@@ -960,7 +1013,12 @@ export default function PatientManagementPage() {
                 </h4>
                 <div className="grid grid-cols-2 gap-3 pl-3">
                   <DetailItem label="性别" value={displayGender(viewingPatient)} />
-                  <DetailItem label="年龄" value={`${viewingPatient.age}岁`} />
+                   <DetailItem
+                     label="年龄"
+                     value={viewingPatient.age && viewingPatient.age > 0
+                       ? `${viewingPatient.age}岁`
+                       : '-'}
+                   />
                   <DetailItem label="身份证号" value={viewingPatient.idCard} />
                   <DetailItem label="联系电话" value={viewingPatient.phone} />
                   <DetailItem label="医保类型" value={viewingPatient.medicalInsurance} />

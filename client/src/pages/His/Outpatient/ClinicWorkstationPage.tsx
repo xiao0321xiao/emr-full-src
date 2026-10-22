@@ -106,7 +106,8 @@ const CLINIC_DEPARTMENTS: HisDepartment[] = [
   { id: 'dept-cardio', code: 'CAR', name: '心血管科', deptType: 'clinical' },
   { id: 'dept-respiratory', code: 'RES', name: '呼吸科', deptType: 'clinical' },
   { id: 'dept-gastro', code: 'GAS', name: '消化科', deptType: 'clinical' },
-  { id: 'dept-psychiatry', code: 'PSY', name: '精神科（精神心理科）', deptType: 'clinical' },
+  { id: 'dept-psychiatry', code: 'PSY', name: '精神科', deptType: 'clinical' },
+  { id: 'dept-psychology', code: 'PSYP', name: '精神心理科', deptType: 'clinical' },
   { id: 'dept-clin-psych', code: 'CPS', name: '临床心理科', deptType: 'clinical' },
   { id: 'dept-psychosomatic', code: 'PSM', name: '心身医学科', deptType: 'clinical' },
   { id: 'dept-mental-health', code: 'MHC', name: '精神卫生中心', deptType: 'clinical' },
@@ -615,10 +616,11 @@ export default function ClinicWorkstationPage() {
       .map((k) => ({ key: k, name: scales[k].name }));
   }, []);
 
-  const totalCount = patients.length;
-  const waitingCount = patients.filter((p) => p.status === '待诊').length;
-  const inProgressCount = patients.filter((p) => p.status === '接诊中').length;
-  const completedCount = patients.filter((p) => p.status === '已完成').length;
+  const deptPatients = patients.filter((p) => p.department === currentDept);
+  const totalCount = deptPatients.length;
+  const waitingCount = deptPatients.filter((p) => p.status === '待诊').length;
+  const inProgressCount = deptPatients.filter((p) => p.status === '接诊中').length;
+  const completedCount = deptPatients.filter((p) => p.status === '已完成').length;
 
   const surgeryResults = useMemo(() => {
     if (!surgeryQuery.trim()) return [];
