@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Search,
   MapPin,
@@ -17,6 +18,8 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import { Badge } from '@client/src/components/ui/badge';
+import * as api from '@client/src/api/his';
+import type { HisDepartment, HisUser } from '@shared/api.interface';
 
 const quickEntries = [
   { icon: CalendarCheck, label: '预约挂号', color: 'bg-blue-500' },
@@ -30,37 +33,49 @@ const quickEntries = [
   { icon: MoreHorizontal, label: '更多', color: 'bg-slate-400' },
 ];
 
-const departments = [
-  { name: '内科', icon: '🫀' },
-  { name: '外科', icon: '🩺' },
-  { name: '妇产科', icon: '🤰' },
-  { name: '儿科', icon: '👶' },
-  { name: '眼科', icon: '👁️' },
-  { name: '耳鼻喉', icon: '👂' },
-  { name: '皮肤科', icon: '🧴' },
-  { name: '精神科', icon: '🧠' },
-];
-
-const doctors = [
-  { id: 1, name: '张明华', title: '主任医师', dept: '心血管内科', specialty: '冠心病、高血压、心律失常', rating: 4.9, consults: 1256 },
-  { id: 2, name: '李医生', title: '副主任医师', dept: '呼吸内科', specialty: '慢性阻塞性肺病、哮喘', rating: 4.8, consults: 986 },
-  { id: 3, name: '王医生', title: '主治医师', dept: '消化内科', specialty: '胃肠疾病、肝病', rating: 4.7, consults: 758 },
-  { id: 4, name: '赵医生', title: '主任医师', dept: '骨科', specialty: '关节置换、脊柱疾病', rating: 4.9, consults: 1120 },
-];
-
 const articles = [
   { id: 1, title: '冬季如何预防心脑血管疾病', category: '健康科普', date: '01-15', cover: 'from-blue-400 to-blue-600' },
   { id: 2, title: '糖尿病患者饮食管理指南', category: '慢病管理', date: '01-14', cover: 'from-emerald-400 to-emerald-600' },
   { id: 3, title: '儿童冬季常见病预防', category: '儿科知识', date: '01-13', cover: 'from-pink-400 to-pink-600' },
 ];
 
+function getDeptIcon(name: string): string {
+  const map: Record<string, string> = {
+    '内科': '🫀', '外科': '🩺', '妇产科': '🤰', '儿科': '👶',
+    '骨科': '🦴', '眼科': '👁️', '耳鼻喉': '👂', '皮肤科': '🧴',
+    '口腔科': '🦷', '中医科': '🌿', '神经内科': '🧠', '心血管内科': '❤️',
+    '呼吸内科': '🫁', '消化内科': '🟢', '内分泌科': '💊', '急诊科': '🚑',
+  };
+  return map[name] || '🏥';
+}
+
 export default function MhHomePage() {
+  const navigate = useNavigate();
   const [bannerIndex, setBannerIndex] = useState(0);
+  const [departments, setDepartments] = useState<HisDepartment[]>([]);
+  const [doctors, setDoctors] = useState<HisUser[]>([]);
+  const [loading, setLoading] = useState(true);
+
   const banners = [
     { title: '冬春季流感疫苗接种', desc: '预约接种，守护健康', color: 'from-blue-500 to-blue-700' },
     { title: '健康体检特惠套餐', desc: '全面体检，关爱自己', color: 'from-emerald-500 to-emerald-700' },
     { title: '互联网医院在线问诊', desc: '足不出户，专家问诊', color: 'from-purple-500 to-purple-700' },
   ];
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      api.listDepartments().catch(() => [] as HisDepartment[]),
+      api.listUsers({ role: 'doctor' }).then((r) => r.items.filter((u) => u.isActive)).catch(() => [] as HisUser[]),
+    ]).then(([depts, docs]) => {
+      if (!cancelled) {
+        setDepartments(depts.filter((d) => d.deptType === 'clinical').slice(0, 8));
+        setDoctors(docs.slice(0, 4));
+        setLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   return (
     <div className="h-full overflow-y-auto bg-slate-50">
@@ -107,7 +122,14 @@ export default function MhHomePage() {
             {quickEntries.map((entry) => {
               const Icon = entry.icon;
               return (
-                <button key={entry.label} className="flex flex-col items-center gap-1.5 py-2">
+                <button
+                  key={entry.label}
+                  onClick={() => {
+                    if (entry.label === '在线问诊') navigate('/hospital/mobile/consult');
+                    if (entry.label === '报告查询') navigate('/hospital/mobile/report');
+                  }}
+                  className="flex flex-col items-center gap-1.5 py-2"
+                >
                   <div className={`w-11 h-11 rounded-xl ${entry.color} flex items-center justify-center`}>
                     <Icon className="w-5 h-5 text-white" />
                   </div>
@@ -126,56 +148,75 @@ export default function MhHomePage() {
               全部科室 <ChevronRight size={12} />
             </button>
           </div>
-          <div className="grid grid-cols-4 gap-2">
-            {departments.map((dept) => (
-              <button key={dept.name} className="flex flex-col items-center gap-1 py-1">
-                <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-lg">
-                  {dept.icon}
-                </div>
-                <span className="text-xs text-slate-600">{dept.name}</span>
-              </button>
-            ))}
-          </div>
+          {loading ? (
+            <div className="text-center py-4 text-slate-400 text-xs">加载中...</div>
+          ) : departments.length === 0 ? (
+            <div className="text-center py-4 text-slate-400 text-xs">暂无科室</div>
+          ) : (
+            <div className="grid grid-cols-4 gap-2">
+              {departments.map((dept) => (
+                <button key={dept.id} className="flex flex-col items-center gap-1 py-1">
+                  <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center text-lg">
+                    {getDeptIcon(dept.name)}
+                  </div>
+                  <span className="text-xs text-slate-600 truncate w-full text-center">{dept.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* 推荐医生 */}
         <div className="bg-white rounded-xl p-3 mb-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-bold text-slate-800">推荐医生</h3>
-            <button className="text-xs text-blue-600 flex items-center">
+            <button className="text-xs text-blue-600 flex items-center" onClick={() => navigate('/hospital/mobile/consult')}>
               更多 <ChevronRight size={12} />
             </button>
           </div>
-          <div className="space-y-3">
-            {doctors.map((doc) => (
-              <div key={doc.id} className="flex gap-3 p-2 rounded-lg bg-slate-50">
-                <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                  <User className="w-6 h-6 text-blue-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-slate-800">{doc.name}</span>
-                    <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-600 border-blue-200">
-                      {doc.title}
-                    </Badge>
+          {loading ? (
+            <div className="text-center py-6 text-slate-400 text-xs">加载中...</div>
+          ) : doctors.length === 0 ? (
+            <div className="text-center py-6 text-slate-400 text-xs">暂无医生数据</div>
+          ) : (
+            <div className="space-y-3">
+              {doctors.map((doc) => (
+                <div key={doc.id} className="flex gap-3 p-2 rounded-lg bg-slate-50">
+                  <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                    <User className="w-6 h-6 text-blue-600" />
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">{doc.dept}</p>
-                  <p className="text-xs text-slate-400 mt-0.5 truncate">擅长：{doc.specialty}</p>
-                  <div className="flex items-center gap-3 mt-1">
-                    <span className="text-xs text-amber-500 flex items-center gap-0.5">
-                      <Star size={10} className="fill-current" />
-                      {doc.rating}
-                    </span>
-                    <span className="text-xs text-slate-400">问诊 {doc.consults}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-medium text-slate-800">{doc.realName}</span>
+                      {doc.title && (
+                        <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-600 border-blue-200">
+                          {doc.title}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">{doc.department || '临床科室'}</p>
+                    {doc.level && (
+                      <p className="text-xs text-slate-400 mt-0.5 truncate">擅长：{doc.level}</p>
+                    )}
+                    <div className="flex items-center gap-3 mt-1">
+                      <span className="text-xs text-amber-500 flex items-center gap-0.5">
+                        <Star size={10} className="fill-current" />
+                        4.8
+                      </span>
+                      <span className="text-xs text-slate-400">问诊 328</span>
+                    </div>
                   </div>
+                  <button
+                    className="self-center px-2.5 py-1.5 bg-blue-600 text-white text-xs rounded-full flex items-center gap-1 flex-shrink-0"
+                    onClick={() => navigate('/hospital/mobile/consult')}
+                  >
+                    <MessageCircle size={10} />
+                    问诊
+                  </button>
                 </div>
-                <button className="self-center px-2.5 py-1.5 bg-blue-600 text-white text-xs rounded-full flex items-center gap-1 flex-shrink-0">
-                  <MessageCircle size={10} />
-                  问诊
-                </button>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* 健康资讯 */}

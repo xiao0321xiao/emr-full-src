@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Thermometer, Plus, Search, Download, Save, Printer } from 'lucide-react';
+import { Thermometer, Plus, Search, Download, Save, Printer, Edit, X, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -14,33 +14,37 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from '@client/src/components/ui/select';
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Label } from '@client/src/components/ui/label';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
-const MOCK_VITAL_SIGNS = [
-  { id: 1, patient: '张大爷', bed: '201-1', time: '06:00', temp: 36.5, pulse: 78, breath: 18, bp: '130/85', spo2: 96, nurse: '张护士' },
-  { id: 2, patient: '张大爷', bed: '201-1', time: '10:00', temp: 36.7, pulse: 80, breath: 19, bp: '128/82', spo2: 97, nurse: '张护士' },
-  { id: 3, patient: '张大爷', bed: '201-1', time: '14:00', temp: 36.6, pulse: 76, breath: 18, bp: '132/86', spo2: 96, nurse: '李护士' },
-  { id: 4, patient: '李阿姨', bed: '201-2', time: '06:00', temp: 36.4, pulse: 72, breath: 17, bp: '140/90', spo2: 98, nurse: '张护士' },
-  { id: 5, patient: '李阿姨', bed: '201-2', time: '10:00', temp: 36.5, pulse: 74, breath: 18, bp: '138/88', spo2: 97, nurse: '张护士' },
-  { id: 6, patient: '王大爷', bed: '202-1', time: '06:00', temp: 37.2, pulse: 92, breath: 22, bp: '110/70', spo2: 93, nurse: '李护士' },
-  { id: 7, patient: '王大爷', bed: '202-1', time: '10:00', temp: 37.5, pulse: 98, breath: 24, bp: '105/65', spo2: 92, nurse: '李护士' },
-  { id: 8, patient: '刘大爷', bed: '203-1', time: '06:00', temp: 36.8, pulse: 88, breath: 20, bp: '120/75', spo2: 95, nurse: '王护士' },
-  { id: 9, patient: '刘大爷', bed: '203-1', time: '08:00', temp: 37.0, pulse: 90, breath: 21, bp: '118/72', spo2: 94, nurse: '王护士' },
-  { id: 10, patient: '刘大爷', bed: '203-1', time: '10:00', temp: 36.9, pulse: 86, breath: 20, bp: '122/76', spo2: 95, nurse: '王护士' },
-];
+interface VitalRecord {
+  id: number;
+  patient: string;
+  bed: string;
+  time: string;
+  temp: number;
+  pulse: number;
+  breath: number;
+  bp: string;
+  spo2: number;
+  nurse: string;
+}
+
+const INITIAL_RECORDS: VitalRecord[] = [];
 
 export default function NisVitalSignsPage() {
   const [search, setSearch] = useState('');
   const [patientFilter, setPatientFilter] = useState('all');
-  const [records, setRecords] = useState(MOCK_VITAL_SIGNS);
+  const [records, setRecords] = useState<VitalRecord[]>(INITIAL_RECORDS);
   const [newRecord, setNewRecord] = useState({
-    patient: '张大爷',
-    bed: '201-1',
+    patient: '',
+    bed: '',
     time: '',
     temp: '',
     pulse: '',
@@ -48,6 +52,20 @@ export default function NisVitalSignsPage() {
     bp: '',
     spo2: '',
   });
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<VitalRecord | null>(null);
+  const [editForm, setEditForm] = useState({
+    temp: '',
+    pulse: '',
+    breath: '',
+    bp: '',
+    spo2: '',
+  });
+
+  const patientOptions = Array.from(new Set(records.map((r) => r.patient))).map((p) => ({
+    value: p,
+    label: p,
+  }));
 
   const filtered = records.filter((r) => {
     const matchKw = r.patient.includes(search) || r.bed.includes(search);
@@ -68,14 +86,18 @@ export default function NisVitalSignsPage() {
   };
 
   const handleSave = () => {
+    if (!newRecord.patient) {
+      toast.error('请选择患者');
+      return;
+    }
     if (!newRecord.temp || !newRecord.pulse) {
       toast.error('请填写体温和脉搏');
       return;
     }
-    const record = {
+    const record: VitalRecord = {
       id: records.length + 1,
       patient: newRecord.patient,
-      bed: newRecord.bed,
+      bed: newRecord.bed || '—',
       time: newRecord.time || new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' }),
       temp: parseFloat(newRecord.temp) || 36.5,
       pulse: parseInt(newRecord.pulse, 10) || 75,
@@ -86,18 +108,73 @@ export default function NisVitalSignsPage() {
     };
     setRecords((prev) => [record, ...prev]);
     toast.success(`已录入 ${record.patient} 的生命体征`);
-    setNewRecord({ patient: '张大爷', bed: '201-1', time: '', temp: '', pulse: '', breath: '', bp: '', spo2: '' });
+    setNewRecord({ patient: '', bed: '', time: '', temp: '', pulse: '', breath: '', bp: '', spo2: '' });
   };
 
   const handlePrint = () => {
-    toast.success('体温单已提交打印');
+    window.print();
   };
 
   const handleExport = () => {
+    const headers = ['患者', '床号', '测量时间', '体温(℃)', '脉搏(次/分)', '呼吸(次/分)', '血压(mmHg)', 'SpO2(%)', '护士'];
+    const rows = filtered.map((r) => [
+      r.patient,
+      r.bed,
+      r.time,
+      r.temp.toFixed(1),
+      String(r.pulse),
+      String(r.breath),
+      r.bp,
+      String(r.spo2),
+      r.nurse,
+    ]);
+    const csvContent = [headers, ...rows].map((row) => row.join(',')).join('\n');
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `生命体征_${new Date().toLocaleDateString('zh-CN')}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
     toast.success('生命体征数据已导出');
   };
 
+  const handleEdit = (r: VitalRecord) => {
+    setEditingRecord(r);
+    setEditForm({
+      temp: r.temp.toString(),
+      pulse: r.pulse.toString(),
+      breath: r.breath.toString(),
+      bp: r.bp,
+      spo2: r.spo2.toString(),
+    });
+    setEditDialogOpen(true);
+  };
+
+  const confirmEdit = () => {
+    if (!editingRecord) return;
+    setRecords((prev) =>
+      prev.map((r) =>
+        r.id === editingRecord.id
+          ? {
+              ...r,
+              temp: parseFloat(editForm.temp) || r.temp,
+              pulse: parseInt(editForm.pulse, 10) || r.pulse,
+              breath: parseInt(editForm.breath, 10) || r.breath,
+              bp: editForm.bp || r.bp,
+              spo2: parseInt(editForm.spo2, 10) || r.spo2,
+            }
+          : r
+      )
+    );
+    toast.success('体征记录已更新');
+    setEditDialogOpen(false);
+    setEditingRecord(null);
+  };
+
   const abnormalCount = records.filter((r) => r.temp >= 37.3 || r.spo2 < 95).length;
+  const patientCount = new Set(records.map((r) => r.patient)).size;
+  const timeliness = records.length > 0 ? '98%' : '0%';
 
   return (
     <div className="space-y-4">
@@ -136,13 +213,13 @@ export default function NisVitalSignsPage() {
         </Card>
         <Card>
           <CardContent className="p-4">
-            <div className="text-2xl font-bold text-blue-600">8</div>
+            <div className="text-2xl font-bold text-blue-600">{patientCount}</div>
             <div className="text-xs text-slate-500 mt-1">监测患者数</div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-4">
-            <div className="text-2xl font-bold text-emerald-600">98%</div>
+            <div className="text-2xl font-bold text-emerald-600">{timeliness}</div>
             <div className="text-xs text-slate-500 mt-1">录入及时率</div>
           </CardContent>
         </Card>
@@ -158,17 +235,15 @@ export default function NisVitalSignsPage() {
           <div className="grid grid-cols-2 md:grid-cols-8 gap-3">
             <div>
               <label className="text-xs text-slate-500 mb-1 block">患者</label>
-              <Select value={newRecord.patient} onValueChange={(v) => setNewRecord((p) => ({ ...p, patient: v }))}>
-                <SelectTrigger className="h-9 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="张大爷">张大爷</SelectItem>
-                  <SelectItem value="李阿姨">李阿姨</SelectItem>
-                  <SelectItem value="王大爷">王大爷</SelectItem>
-                  <SelectItem value="刘大爷">刘大爷</SelectItem>
-                </SelectContent>
-              </Select>
+              <ComboboxSelect
+                value={newRecord.patient}
+                onChange={(v) => setNewRecord((p) => ({ ...p, patient: v }))}
+                options={patientOptions}
+                placeholder="请选择患者"
+                searchPlaceholder="搜索患者姓名"
+                allowCustom
+                size="default"
+              />
             </div>
             <div>
               <label className="text-xs text-slate-500 mb-1 block">时间</label>
@@ -238,28 +313,92 @@ export default function NisVitalSignsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((r) => (
-                <TableRow key={r.id} className="hover:bg-slate-50">
-                  <TableCell className="text-sm font-medium text-slate-800">{r.patient}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.bed}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.time}</TableCell>
-                  <TableCell className={`text-sm ${getTempColor(r.temp)}`}>{r.temp.toFixed(1)}</TableCell>
-                  <TableCell className="text-sm text-slate-700">{r.pulse}</TableCell>
-                  <TableCell className="text-sm text-slate-700">{r.breath}</TableCell>
-                  <TableCell className="text-sm text-slate-700">{r.bp}</TableCell>
-                  <TableCell className={`text-sm ${getSpo2Color(r.spo2)}`}>{r.spo2}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.nurse}</TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="sm" className="h-7 text-xs text-blue-600 hover:text-blue-700" onClick={() => toast.info(`编辑 ${r.patient} 的体征记录`)}>
-                      编辑
-                    </Button>
+              {filtered.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={10} className="text-center py-12 text-slate-400 text-sm">
+                    <Thermometer className="w-8 h-8 mx-auto mb-2 opacity-40" />
+                    暂无体征记录
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                filtered.map((r) => (
+                  <TableRow key={r.id} className="hover:bg-slate-50">
+                    <TableCell className="text-sm font-medium text-slate-800">{r.patient}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.bed}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.time}</TableCell>
+                    <TableCell className={`text-sm ${getTempColor(r.temp)}`}>{r.temp.toFixed(1)}</TableCell>
+                    <TableCell className="text-sm text-slate-700">{r.pulse}</TableCell>
+                    <TableCell className="text-sm text-slate-700">{r.breath}</TableCell>
+                    <TableCell className="text-sm text-slate-700">{r.bp}</TableCell>
+                    <TableCell className={`text-sm ${getSpo2Color(r.spo2)}`}>{r.spo2}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.nurse}</TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs text-blue-600 hover:text-blue-700"
+                        onClick={() => handleEdit(r)}
+                      >
+                        <Edit className="w-3.5 h-3.5 mr-1" />
+                        编辑
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </div>
       </Card>
+
+      {/* 编辑弹窗 */}
+      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>编辑体征记录</DialogTitle>
+          </DialogHeader>
+          {editingRecord && (
+            <div className="space-y-3">
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm">
+                <div className="font-medium text-slate-800">{editingRecord.patient} · {editingRecord.bed}</div>
+                <div className="text-xs text-slate-500">测量时间：{editingRecord.time}</div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-xs text-slate-400">体温(℃)</Label>
+                  <Input className="h-9 text-sm mt-1" value={editForm.temp} onChange={(e) => setEditForm((p) => ({ ...p, temp: e.target.value }))} />
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-400">脉搏(次/分)</Label>
+                  <Input className="h-9 text-sm mt-1" value={editForm.pulse} onChange={(e) => setEditForm((p) => ({ ...p, pulse: e.target.value }))} />
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-400">呼吸(次/分)</Label>
+                  <Input className="h-9 text-sm mt-1" value={editForm.breath} onChange={(e) => setEditForm((p) => ({ ...p, breath: e.target.value }))} />
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-400">血压(mmHg)</Label>
+                  <Input className="h-9 text-sm mt-1" value={editForm.bp} onChange={(e) => setEditForm((p) => ({ ...p, bp: e.target.value }))} />
+                </div>
+                <div className="col-span-2">
+                  <Label className="text-xs text-slate-400">SpO2(%)</Label>
+                  <Input className="h-9 text-sm mt-1" value={editForm.spo2} onChange={(e) => setEditForm((p) => ({ ...p, spo2: e.target.value }))} />
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDialogOpen(false)}>
+              <X className="w-4 h-4 mr-1" />
+              取消
+            </Button>
+            <Button onClick={confirmEdit}>
+              <CheckCircle className="w-4 h-4 mr-1" />
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

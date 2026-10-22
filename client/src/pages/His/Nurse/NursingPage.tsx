@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as api from '@client/src/api';
 import type { HisInpatient, HisNursingRecord } from '@shared/api.interface';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
 const recordTypeOptions: { value: HisNursingRecord['recordType']; label: string }[] = [
   { value: 'general', label: '基础护理' },
@@ -199,19 +200,17 @@ export default function NursingPage() {
               <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm text-slate-600 mb-1">记录类型</label>
-                  <select
+                  <ComboboxSelect
                     value={recordType}
-                    onChange={(e) =>
-                      setRecordType(e.target.value as HisNursingRecord['recordType'])
+                    onChange={(v) =>
+                      setRecordType(v as HisNursingRecord['recordType'])
                     }
-                    className="w-full border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce] focus:border-transparent"
-                  >
-                    {recordTypeOptions.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                    options={recordTypeOptions}
+                    placeholder="请选择类型"
+                    searchPlaceholder="搜索类型..."
+                    allowCustom={false}
+                    size="sm"
+                  />
                 </div>
                 <div>
                   <label className="block text-sm text-slate-600 mb-1">护士签名</label>

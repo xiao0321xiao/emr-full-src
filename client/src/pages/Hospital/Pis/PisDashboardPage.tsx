@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import {
   Pill,
   Clock,
@@ -8,43 +9,117 @@ import {
   ShieldAlert,
   ChevronRight,
 } from 'lucide-react';
-
-const stats = [
-  { label: '今日处方数', value: '386', unit: '张', icon: FileText, color: 'bg-blue-500', change: '+12%' },
-  { label: '待审核', value: '23', unit: '张', icon: Clock, color: 'bg-amber-500', change: '待处理' },
-  { label: '待发药', value: '18', unit: '张', icon: Package, color: 'bg-emerald-500', change: '排队中' },
-  { label: '库存预警品种', value: '7', unit: '种', icon: AlertTriangle, color: 'bg-red-500', change: '需处理' },
-  { label: '特殊药品使用量', value: '45', unit: '次', icon: ShieldAlert, color: 'bg-purple-500', change: '正常' },
-];
-
-const trendData = [65, 72, 58, 80, 76, 88, 95];
-const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-const maxTrend = Math.max(...trendData);
-
-const windowStats = [
-  { window: '1号窗口', count: 85, avgTime: '2.3分' },
-  { window: '2号窗口', count: 78, avgTime: '2.5分' },
-  { window: '3号窗口', count: 92, avgTime: '2.1分' },
-  { window: '4号窗口', count: 71, avgTime: '2.6分' },
-  { window: '5号窗口', count: 60, avgTime: '2.8分' },
-];
-const maxWindowCount = Math.max(...windowStats.map((w) => w.count));
-
-const inventoryAlerts = [
-  { name: '阿莫西林胶囊', spec: '0.25g*24粒', stock: 42, safe: 100, unit: '盒', status: '库存不足' },
-  { name: '头孢呋辛酯片', spec: '0.25g*12片', stock: 28, safe: 80, unit: '盒', status: '库存不足' },
-  { name: '布洛芬缓释胶囊', spec: '0.3g*20粒', stock: 15, safe: 60, unit: '盒', status: '紧急缺货' },
-  { name: '二甲双胍片', spec: '0.5g*30片', stock: 36, safe: 120, unit: '瓶', status: '库存不足' },
-  { name: '奥美拉唑肠溶胶囊', spec: '20mg*14粒', stock: 8, safe: 50, unit: '盒', status: '紧急缺货' },
-];
+import { listDrugInventory } from '@client/src/api/his';
+import type { HisDrugInventory } from '@shared/api.interface';
 
 const efficiencyMetrics = [
-  { label: '平均发药时间', value: '2.4', unit: '分钟/张', icon: Clock },
-  { label: '人均日处方量', value: '96.5', unit: '张/人', icon: TrendingUp },
-  { label: '处方合格率', value: '99.2', unit: '%', icon: ShieldAlert },
+  { label: '平均发药时间', value: '—', unit: '分钟/张', icon: Clock },
+  { label: '人均日处方量', value: '—', unit: '张/人', icon: TrendingUp },
+  { label: '处方合格率', value: '—', unit: '%', icon: ShieldAlert },
 ];
 
+const windowStats = [
+  { window: '1号窗口', count: 0, avgTime: '—' },
+  { window: '2号窗口', count: 0, avgTime: '—' },
+  { window: '3号窗口', count: 0, avgTime: '—' },
+  { window: '4号窗口', count: 0, avgTime: '—' },
+];
+
+const emptyTrend = [0, 0, 0, 0, 0, 0, 0];
+const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+
 export default function PisDashboardPage() {
+  const [drugs, setDrugs] = useState<HisDrugInventory[]>([]);
+  const [lowStockDrugs, setLowStockDrugs] = useState<HisDrugInventory[]>([]);
+  const [prescriptions, setPrescriptions] = useState<any[]>([]);
+  const [dispenses, setDispenses] = useState<any[]>([]);
+
+  useEffect(() => {
+    const fetchDrugs = async () => {
+      try {
+        const data = await listDrugInventory();
+        setDrugs(data || []);
+        setLowStockDrugs(data.filter((d) => d.quantity < d.lowStockThreshold).slice(0, 5));
+      } catch {
+        setDrugs([]);
+      }
+    };
+    fetchDrugs();
+  }, []);
+
+  useEffect(() => {
+    try {
+      const p = localStorage.getItem('pis_prescriptions');
+      if (p) setPrescriptions(JSON.parse(p));
+    } catch { /* ignore */ }
+    try {
+      const d = localStorage.getItem('pis_dispense_orders');
+      if (d) setDispenses(JSON.parse(d));
+    } catch { /* ignore */ }
+  }, []);
+
+  const today = new Date().toISOString().slice(0, 10);
+  const todayPrescriptions = prescriptions.filter((p) => p.createdAt?.startsWith(today));
+  const pendingReview = prescriptions.filter((p) => p.status === '待审核').length;
+  const pendingDispense = dispenses.filter((o) => o.status === 'pending').length;
+  const todayDispensed = dispenses.filter((o) => {
+    return o.status === 'dispensed' && o.dispensedAt?.startsWith(today);
+  }).length;
+
+  const stats = [
+    {
+      label: '今日处方数',
+      value: String(todayPrescriptions.length),
+      unit: '张',
+      icon: FileText,
+      color: 'bg-blue-500',
+      change: todayPrescriptions.length > 0 ? `已审核 ${todayPrescriptions.filter(p => p.status !== '待审核').length}` : '暂无数据',
+    },
+    {
+      label: '待审核',
+      value: String(pendingReview),
+      unit: '张',
+      icon: Clock,
+      color: 'bg-amber-500',
+      change: pendingReview > 0 ? '待处理' : '全部完成',
+    },
+    {
+      label: '待发药',
+      value: String(pendingDispense),
+      unit: '张',
+      icon: Package,
+      color: 'bg-emerald-500',
+      change: pendingDispense > 0 ? '排队中' : '全部完成',
+    },
+    {
+      label: '库存预警品种',
+      value: String(lowStockDrugs.length),
+      unit: '种',
+      icon: AlertTriangle,
+      color: 'bg-red-500',
+      change: lowStockDrugs.length > 0 ? '需处理' : '正常',
+    },
+    {
+      label: '今日已发药',
+      value: String(todayDispensed),
+      unit: '张',
+      icon: Pill,
+      color: 'bg-purple-500',
+      change: '实时统计',
+    },
+  ];
+
+  // 发药窗口统计（从本地发药记录聚合）
+  const computedWindowStats = windowStats.map((w) => {
+    const count = dispenses.filter((o) =>
+      o.windowNo === w.window && o.status === 'dispensed' && o.dispensedAt?.startsWith(today)
+    ).length;
+    return { ...w, count };
+  });
+  const maxWindowCount = Math.max(...computedWindowStats.map((w) => w.count), 1);
+
+  const maxTrend = Math.max(...emptyTrend, 1);
+
   return (
     <div className="space-y-4">
       {/* 顶部统计卡 */}
@@ -81,16 +156,19 @@ export default function PisDashboardPage() {
             </button>
           </div>
           <div className="h-48 flex items-end gap-2 px-2">
-            {trendData.map((v, i) => (
+            {emptyTrend.map((v, i) => (
               <div key={i} className="flex-1 flex flex-col items-center">
                 <div
-                  className="w-full bg-gradient-to-t from-blue-500 to-blue-400 rounded-t-sm"
-                  style={{ height: `${(v / maxTrend) * 100}%` }}
+                  className="w-full bg-gradient-to-t from-blue-500 to-blue-400 rounded-t-sm min-h-[4px]"
+                  style={{ height: `${Math.max((v / maxTrend) * 100, 4)}%` }}
                 />
                 <span className="text-[10px] text-slate-400 mt-1">{days[i]}</span>
               </div>
             ))}
           </div>
+          {prescriptions.length === 0 && (
+            <p className="text-xs text-slate-400 text-center mt-2">暂无历史处方数据</p>
+          )}
         </div>
 
         {/* 发药效率 */}
@@ -128,15 +206,15 @@ export default function PisDashboardPage() {
             <span className="text-xs text-slate-400">单位：张</span>
           </div>
           <div className="space-y-3">
-            {windowStats.map((w) => (
+            {computedWindowStats.map((w) => (
               <div key={w.window} className="flex items-center gap-3">
                 <span className="text-xs text-slate-600 w-16 flex-shrink-0">{w.window}</span>
                 <div className="flex-1 h-5 bg-slate-100 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-full flex items-center justify-end pr-2"
-                    style={{ width: `${(w.count / maxWindowCount) * 100}%` }}
+                    style={{ width: `${Math.max((w.count / maxWindowCount) * 100, w.count > 0 ? 8 : 0)}%` }}
                   >
-                    <span className="text-[10px] text-white font-medium">{w.count}</span>
+                    {w.count > 0 && <span className="text-[10px] text-white font-medium">{w.count}</span>}
                   </div>
                 </div>
                 <span className="text-xs text-slate-400 w-16 text-right flex-shrink-0">{w.avgTime}</span>
@@ -168,29 +246,40 @@ export default function PisDashboardPage() {
             </tr>
           </thead>
           <tbody>
-            {inventoryAlerts.map((item) => (
-              <tr key={item.name} className="border-b border-slate-50 hover:bg-slate-50">
-                <td className="py-2.5 text-slate-700">{item.name}</td>
-                <td className="py-2.5 text-slate-500 text-xs">{item.spec}</td>
-                <td className="py-2.5 text-right text-slate-700">
-                  {item.stock} {item.unit}
-                </td>
-                <td className="py-2.5 text-right text-slate-400 text-xs">
-                  {item.safe} {item.unit}
-                </td>
-                <td className="py-2.5 text-center">
-                  <span
-                    className={`text-xs px-2 py-0.5 rounded-full ${
-                      item.status === '紧急缺货'
-                        ? 'bg-red-100 text-red-600'
-                        : 'bg-amber-100 text-amber-600'
-                    }`}
-                  >
-                    {item.status}
-                  </span>
+            {lowStockDrugs.length === 0 ? (
+              <tr>
+                <td colSpan={5} className="py-8 text-center text-slate-400 text-sm">
+                  {drugs.length === 0 ? '正在加载库存数据...' : '暂无库存预警'}
                 </td>
               </tr>
-            ))}
+            ) : (
+              lowStockDrugs.map((item) => {
+                const isCritical = item.quantity === 0 || item.quantity < item.lowStockThreshold / 2;
+                return (
+                  <tr key={item.id} className="border-b border-slate-50 hover:bg-slate-50">
+                    <td className="py-2.5 text-slate-700">{item.drugName}</td>
+                    <td className="py-2.5 text-slate-500 text-xs">{item.specLabel || '—'}</td>
+                    <td className="py-2.5 text-right text-slate-700">
+                      {item.quantity} {item.unit}
+                    </td>
+                    <td className="py-2.5 text-right text-slate-400 text-xs">
+                      {item.lowStockThreshold} {item.unit}
+                    </td>
+                    <td className="py-2.5 text-center">
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded-full ${
+                          isCritical
+                            ? 'bg-red-100 text-red-600'
+                            : 'bg-amber-100 text-amber-600'
+                        }`}
+                      >
+                        {isCritical ? '紧急缺货' : '库存不足'}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>

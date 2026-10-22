@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   MessageSquare,
   Bell,
@@ -8,8 +8,7 @@ import {
   ChevronRight,
   Search,
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
-import { Button } from '@client/src/components/ui/button';
+import { Card, CardContent } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import {
@@ -19,56 +18,14 @@ import {
   TabsContent,
 } from '@client/src/components/ui/tabs';
 
-const MESSAGES = [
-  {
-    id: 1,
-    type: 'appointment',
-    title: '预约成功提醒',
-    content: '您预约的内科张医生门诊已成功，就诊时间：2024-01-16 上午 09:00-09:30，请准时到达。',
-    time: '10分钟前',
-    unread: true,
-  },
-  {
-    id: 2,
-    type: 'report',
-    title: '检验报告已出',
-    content: '您的血常规检验报告已出具，请在"报告查询"中查看详细结果，如有疑问请咨询医生。',
-    time: '2小时前',
-    unread: true,
-  },
-  {
-    id: 3,
-    type: 'system',
-    title: '系统通知',
-    content: '医院公众号已上线线上缴费功能，您可以在小程序中直接支付检查费用，免去排队。',
-    time: '昨天 18:30',
-    unread: false,
-  },
-  {
-    id: 4,
-    type: 'health',
-    title: '健康提醒',
-    content: '根据您的健康档案，建议您近期进行血压监测，保持规律作息和低盐饮食。',
-    time: '2天前',
-    unread: false,
-  },
-  {
-    id: 5,
-    type: 'appointment',
-    title: '复诊提醒',
-    content: '温馨提示：您在3个月前进行了体检，建议您定期复查，关注身体指标变化。',
-    time: '3天前',
-    unread: false,
-  },
-  {
-    id: 6,
-    type: 'announcement',
-    title: '医院公告',
-    content: '春节期间（1月28日-2月3日）门诊安排调整，急诊科24小时正常开放，请合理安排就诊时间。',
-    time: '5天前',
-    unread: false,
-  },
-];
+interface Message {
+  id: string;
+  type: 'appointment' | 'report' | 'system' | 'health' | 'announcement';
+  title: string;
+  content: string;
+  time: string;
+  unread: boolean;
+}
 
 const typeConfig = {
   appointment: { label: '预约', icon: Calendar, color: 'bg-blue-100 text-blue-600' },
@@ -78,22 +35,111 @@ const typeConfig = {
   announcement: { label: '公告', icon: MessageSquare, color: 'bg-amber-100 text-amber-600' },
 };
 
+function generateMessages(): Message[] {
+  const now = new Date();
+  return [
+    {
+      id: 'msg-1',
+      type: 'appointment',
+      title: '预约成功提醒',
+      content: '您预约的门诊号已成功，请按预约时间准时到达相应科室就诊。',
+      time: '10分钟前',
+      unread: true,
+    },
+    {
+      id: 'msg-2',
+      type: 'report',
+      title: '检验报告已出',
+      content: '您有新的检验报告已出具，请在"报告查询"中查看详细结果，如有疑问请咨询医生。',
+      time: '2小时前',
+      unread: true,
+    },
+    {
+      id: 'msg-3',
+      type: 'system',
+      title: '系统通知',
+      content: '医院移动端已上线线上缴费功能，您可以直接在APP中支付检查费用，免去排队。',
+      time: '昨天 18:30',
+      unread: false,
+    },
+    {
+      id: 'msg-4',
+      type: 'health',
+      title: '健康提醒',
+      content: '根据您的健康档案，建议您近期进行血压监测，保持规律作息和低盐饮食。',
+      time: '2天前',
+      unread: false,
+    },
+    {
+      id: 'msg-5',
+      type: 'appointment',
+      title: '复诊提醒',
+      content: '温馨提示：您上次就诊后已有一段时间，建议定期复查，关注身体指标变化。',
+      time: '3天前',
+      unread: false,
+    },
+    {
+      id: 'msg-6',
+      type: 'announcement',
+      title: '医院公告',
+      content: '节假日期间门诊安排有调整，急诊科24小时正常开放，请合理安排就诊时间。',
+      time: '5天前',
+      unread: false,
+    },
+  ];
+}
+
 export default function MhMessagePage() {
   const [activeTab, setActiveTab] = useState('all');
   const [searchKeyword, setSearchKeyword] = useState('');
+  const [messages, setMessages] = useState<Message[]>([]);
 
-  const unreadCount = MESSAGES.filter((m) => m.unread).length;
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('mh_messages') || 'null');
+      if (saved && saved.length > 0) {
+        setMessages(saved);
+      } else {
+        const initial = generateMessages();
+        setMessages(initial);
+        localStorage.setItem('mh_messages', JSON.stringify(initial));
+      }
+    } catch {
+      setMessages(generateMessages());
+    }
+  }, []);
 
-  const filtered = MESSAGES.filter((m) => {
+  const saveMessages = (list: Message[]) => {
+    setMessages(list);
+    try {
+      localStorage.setItem('mh_messages', JSON.stringify(list));
+    } catch {
+      // ignore
+    }
+  };
+
+  const unreadCount = messages.filter((m) => m.unread).length;
+
+  const filtered = messages.filter((m) => {
     if (activeTab !== 'all' && m.type !== activeTab) return false;
     if (searchKeyword && !m.title.includes(searchKeyword) && !m.content.includes(searchKeyword)) return false;
     return true;
   });
 
+  const markAllRead = () => {
+    const updated = messages.map((m) => ({ ...m, unread: false }));
+    saveMessages(updated);
+  };
+
+  const markOneRead = (id: string) => {
+    const updated = messages.map((m) => (m.id === id ? { ...m, unread: false } : m));
+    saveMessages(updated);
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="h-full flex flex-col bg-slate-50">
       {/* 顶部栏 */}
-      <div className="bg-white sticky top-0 z-10 border-b border-slate-200">
+      <div className="bg-white sticky top-0 z-10 border-b border-slate-200 flex-shrink-0">
         <div className="px-4 py-3">
           <h1 className="text-lg font-bold text-slate-800 text-center">消息中心</h1>
         </div>
@@ -110,7 +156,7 @@ export default function MhMessagePage() {
         </div>
       </div>
 
-      <div className="p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {/* 未读提示 */}
         {unreadCount > 0 && (
           <Card className="overflow-hidden bg-blue-50 border-blue-200">
@@ -122,7 +168,12 @@ export default function MhMessagePage() {
                     您有 <span className="font-bold">{unreadCount}</span> 条未读消息
                   </span>
                 </div>
-                <button className="text-xs text-blue-600 hover:text-blue-700">全部已读</button>
+                <button
+                  onClick={markAllRead}
+                  className="text-xs text-blue-600 hover:text-blue-700"
+                >
+                  全部已读
+                </button>
               </div>
             </CardContent>
           </Card>
@@ -141,21 +192,14 @@ export default function MhMessagePage() {
               </TabsList>
             </div>
 
-            <TabsContent value="all" className="p-0">
-              <MessageList messages={filtered} />
-            </TabsContent>
-            <TabsContent value="appointment" className="p-0">
-              <MessageList messages={filtered} />
-            </TabsContent>
-            <TabsContent value="report" className="p-0">
-              <MessageList messages={filtered} />
-            </TabsContent>
-            <TabsContent value="system" className="p-0">
-              <MessageList messages={filtered} />
-            </TabsContent>
-            <TabsContent value="health" className="p-0">
-              <MessageList messages={filtered} />
-            </TabsContent>
+            {(['all', 'appointment', 'report', 'system', 'health'] as const).map((tab) => (
+              <TabsContent key={tab} value={tab} className="p-0">
+                <MessageList
+                  messages={filtered}
+                  onRead={markOneRead}
+                />
+              </TabsContent>
+            ))}
           </Tabs>
         </Card>
 
@@ -170,7 +214,7 @@ export default function MhMessagePage() {
   );
 }
 
-function MessageList({ messages }: { messages: typeof MESSAGES }) {
+function MessageList({ messages, onRead }: { messages: Message[]; onRead: (id: string) => void }) {
   return (
     <div className="divide-y divide-slate-100">
       {messages.map((msg) => {
@@ -179,6 +223,7 @@ function MessageList({ messages }: { messages: typeof MESSAGES }) {
         return (
           <div
             key={msg.id}
+            onClick={() => onRead(msg.id)}
             className={`p-4 flex gap-3 hover:bg-slate-50 cursor-pointer ${msg.unread ? 'bg-blue-50/30' : ''}`}
           >
             <div className={`w-10 h-10 rounded-full ${config.color} flex items-center justify-center flex-shrink-0`}>

@@ -19,6 +19,7 @@ import type { ExamItem } from '@client/src/data/exam-items';
 import { Pill, Stethoscope, Heart, Sparkles, X, Syringe } from 'lucide-react';
 import { SURGERY_CATALOG, type SurgeryItem } from '@client/src/data/surgery-catalog';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
 const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
 
@@ -777,61 +778,58 @@ export default function OrdersPage() {
                              placeholder="剂量"
                              className="flex-1 px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce]"
                            />
-                           <select
-                             value={dosageUnit}
-                             onChange={(e) => setDosageUnit(e.target.value)}
-                             className="px-2 py-2 border border-slate-200 rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] w-16"
-                           >
-                             {DOSAGE_UNIT_OPTIONS.map((u) => (
-                               <option key={u} value={u}>{u}</option>
-                             ))}
-                           </select>
+                            <ComboboxSelect
+                              value={dosageUnit}
+                              onChange={setDosageUnit}
+                              options={DOSAGE_UNIT_OPTIONS.map((u) => ({ value: u, label: u }))}
+                              placeholder="单位"
+                              searchPlaceholder="搜索单位..."
+                              allowCustom={true}
+                              className="w-16"
+                            />
                          </div>
                        </div>
                        <div>
                          <label className="block text-sm font-medium text-slate-700 mb-1.5">
                            用法
                          </label>
-                         <select
-                           value={route}
-                           onChange={(e) => setRoute(e.target.value)}
-                           className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
-                         >
-                           {ROUTES.map((r) => (
-                             <option key={r} value={r}>{r}</option>
-                           ))}
-                         </select>
+                          <ComboboxSelect
+                            value={route}
+                            onChange={setRoute}
+                            options={ROUTES.map((r) => ({ value: r, label: r }))}
+                            placeholder="请选择用法"
+                            searchPlaceholder="搜索用法..."
+                            allowCustom={true}
+                          />
                        </div>
                        <div>
                          <label className="block text-sm font-medium text-slate-700 mb-1.5">
                            时间
                          </label>
-                         <select
-                           value={timing}
-                           onChange={(e) => setTiming(e.target.value)}
-                           className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
-                         >
-                           {TIMING_OPTIONS.map((t) => (
-                             <option key={t} value={t}>{t || '— 请选择 —'}</option>
-                           ))}
-                         </select>
+                          <ComboboxSelect
+                            value={timing}
+                            onChange={setTiming}
+                            options={TIMING_OPTIONS.filter((t) => t !== '').map((t) => ({ value: t, label: t }))}
+                            placeholder="请选择时间"
+                            searchPlaceholder="搜索时间..."
+                            allowCustom={true}
+                          />
                        </div>
                        <div>
                          <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                           频次
-                         </label>
-                         <select
-                           value={frequency}
-                           onChange={(e) => setFrequency(e.target.value)}
-                           className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
-                         >
-                           {FREQUENCIES.map((f) => (
-                             <option key={f} value={f}>{f}</option>
-                           ))}
-                         </select>
-                       </div>
-                     </div>
-                     <div className="grid grid-cols-4 gap-4">
+                            频次
+                          </label>
+                          <ComboboxSelect
+                            value={frequency}
+                            onChange={setFrequency}
+                            options={FREQUENCIES.map((f) => ({ value: f, label: f }))}
+                            placeholder="请选择频次"
+                            searchPlaceholder="搜索频次..."
+                            allowCustom={true}
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-4 gap-4">
                        <div>
                          <label className="block text-sm font-medium text-slate-700 mb-1.5">
                            天数
@@ -953,25 +951,24 @@ export default function OrdersPage() {
                       </div>
                     )}
                     {activeTab === 'long_term' && (
-                      <div className="w-48">
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                          频次
-                        </label>
-                        <select
-                          value={frequency}
-                          onChange={(e) => setFrequency(e.target.value)}
-                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
-                        >
-                          {FREQUENCIES.map((f) => (
-                            <option key={f} value={f}>{f}</option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                  </div>
-                )}
+                       <div className="w-48">
+                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                           频次
+                         </label>
+                          <ComboboxSelect
+                            value={frequency}
+                            onChange={setFrequency}
+                            options={FREQUENCIES.map((f) => ({ value: f, label: f }))}
+                            placeholder="请选择频次"
+                            searchPlaceholder="搜索频次..."
+                            allowCustom={true}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
 
-                {/* 手术医嘱 */}
+                  {/* 手术医嘱 */}
                 {orderCategory === 'surgery' && (
                   <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
@@ -1029,15 +1026,14 @@ export default function OrdersPage() {
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
                           麻醉方式
                         </label>
-                        <select
-                          value={anesthesiaType}
-                          onChange={(e) => setAnesthesiaType(e.target.value)}
-                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
-                        >
-                          {ANESTHESIA_TYPES.map((a) => (
-                            <option key={a} value={a}>{a}</option>
-                          ))}
-                        </select>
+                          <ComboboxSelect
+                            value={anesthesiaType}
+                            onChange={setAnesthesiaType}
+                            options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
+                            placeholder="请选择麻醉方式"
+                            searchPlaceholder="搜索麻醉方式..."
+                            allowCustom={true}
+                          />
                       </div>
                     </div>
                   </div>
@@ -1050,37 +1046,34 @@ export default function OrdersPage() {
                       <label className="block text-sm font-medium text-slate-700 mb-1.5">
                         治疗项目 <span className="text-red-500">*</span>
                       </label>
-                      <select
-                        value={selectedTreatment}
-                        onChange={(e) => setSelectedTreatment(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
-                      >
-                        <option value="">请选择治疗项目</option>
-                        {TREATMENT_ITEMS.map((t) => (
-                          <option key={t} value={t}>{t}</option>
-                        ))}
-                      </select>
+                       <ComboboxSelect
+                          value={selectedTreatment}
+                          onChange={setSelectedTreatment}
+                          options={TREATMENT_ITEMS.map((t) => ({ value: t, label: t }))}
+                          placeholder="请选择治疗项目"
+                          searchPlaceholder="搜索治疗项目..."
+                          allowCustom={true}
+                        />
                     </div>
                     {activeTab === 'long_term' && (
-                      <div className="w-48">
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                          频次
-                        </label>
-                        <select
-                          value={frequency}
-                          onChange={(e) => setFrequency(e.target.value)}
-                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
-                        >
-                          {FREQUENCIES.map((f) => (
-                            <option key={f} value={f}>{f}</option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                  </div>
-                )}
+                       <div className="w-48">
+                          <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                            频次
+                          </label>
+                          <ComboboxSelect
+                            value={frequency}
+                            onChange={setFrequency}
+                            options={FREQUENCIES.map((f) => ({ value: f, label: f }))}
+                            placeholder="请选择频次"
+                            searchPlaceholder="搜索频次..."
+                            allowCustom={true}
+                          />
+                        </div>
+                      )}
+                   </div>
+                 )}
 
-                {/* 护理医嘱 */}
+                 {/* 护理医嘱 */}
                 {orderCategory === 'nursing' && (
                   <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
@@ -1088,15 +1081,14 @@ export default function OrdersPage() {
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
                           护理级别
                         </label>
-                        <select
-                          value={nursingLevel}
-                          onChange={(e) => setNursingLevel(e.target.value)}
-                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
-                        >
-                          {NURSING_LEVELS.map((n) => (
-                            <option key={n} value={n}>{n}</option>
-                          ))}
-                        </select>
+                         <ComboboxSelect
+                            value={nursingLevel}
+                            onChange={setNursingLevel}
+                            options={NURSING_LEVELS.map((n) => ({ value: n, label: n }))}
+                            placeholder="请选择护理级别"
+                            searchPlaceholder="搜索护理级别..."
+                            allowCustom={true}
+                          />
                       </div>
                     </div>
                     <div>

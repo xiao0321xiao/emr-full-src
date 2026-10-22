@@ -137,6 +137,10 @@ import NisDashboardPage from './pages/Hospital/Nis/NisDashboardPage';
 import OrderExecutePage from './pages/Hospital/Nis/OrderExecutePage';
 import NursingDocPage from './pages/Hospital/Nis/NursingDocPage';
 import NisSchedulePage from './pages/Hospital/Nis/SchedulePage';
+import NisPatientListPage from './pages/Hospital/Nis/NisPatientListPage';
+import NisVitalSignsPage from './pages/Hospital/Nis/NisVitalSignsPage';
+import NisQualityPage from './pages/Hospital/Nis/NisQualityPage';
+import NisPerformancePage from './pages/Hospital/Nis/NisPerformancePage';
 import OrLayout from './pages/Hospital/Or/OrLayout';
 import OrDashboardPage from './pages/Hospital/Or/OrDashboardPage';
 import OrSchedulePage from './pages/Hospital/Or/SchedulePage';
@@ -144,6 +148,11 @@ import AnesthesiaPage from './pages/Hospital/Or/AnesthesiaPage';
 import BillingPage from './pages/Hospital/Or/BillingPage';
 import ConsumablesPage from './pages/Hospital/Or/ConsumablesPage';
 import RoomsPage from './pages/Hospital/Or/RoomsPage';
+import SurgeryRequestPage from './pages/Hospital/Or/SurgeryRequestPage';
+import PreopVisitPage from './pages/Hospital/Or/PreopVisitPage';
+import SurgeryRecordPage from './pages/Hospital/Or/SurgeryRecordPage';
+import PacuPage from './pages/Hospital/Or/PacuPage';
+import OrStatisticsPage from './pages/Hospital/Or/OrStatisticsPage';
 import IcuLayout from './pages/Hospital/Icu/IcuLayout';
 import IcuDashboardPage from './pages/Hospital/Icu/IcuDashboardPage';
 import MonitorPage from './pages/Hospital/Icu/MonitorPage';
@@ -157,6 +166,7 @@ import PisDispensePage from './pages/Hospital/Pis/DispensePage';
 import PisInventoryPage from './pages/Hospital/Pis/InventoryPage';
 import StocktakePage from './pages/Hospital/Pis/StocktakePage';
 import SpecialPage from './pages/Hospital/Pis/SpecialPage';
+import DrugCatalogPage from './pages/Hospital/Pis/DrugCatalogPage';
 import HrpLayout from './pages/Hospital/Hrp/HrpLayout';
 import HrpDashboardPage from './pages/Hospital/Hrp/HrpDashboardPage';
 import HrPage from './pages/Hospital/Hrp/HrPage';
@@ -164,6 +174,9 @@ import FinancePage from './pages/Hospital/Hrp/FinancePage';
 import MaterialPage from './pages/Hospital/Hrp/MaterialPage';
 import HrpEquipmentPage from './pages/Hospital/Hrp/HrpEquipmentPage';
 import HrpCostPage from './pages/Hospital/Hrp/HrpCostPage';
+import HrpMaterialInventoryPage from './pages/Hospital/Hrp/HrpMaterialInventoryPage';
+import HrpPurchasePage from './pages/Hospital/Hrp/HrpPurchasePage';
+import HrpWarehousePage from './pages/Hospital/Hrp/HrpWarehousePage';
 import InsuranceLayout from './pages/Hospital/Insurance/InsuranceLayout';
 import InsuranceDashboardPage from './pages/Hospital/Insurance/InsuranceDashboardPage';
 import SettlementPage from './pages/Hospital/Insurance/SettlementPage';
@@ -191,6 +204,8 @@ import AppointmentSchedulePage from './pages/Hospital/Appointment/SchedulePage';
 import RecordsPage from './pages/Hospital/Appointment/RecordsPage';
 import DoctorsPage from './pages/Hospital/Appointment/DoctorsPage';
 import AppointmentStatsPage from './pages/Hospital/Appointment/AppointmentStatsPage';
+import AppointmentPatientsPage from './pages/Hospital/Appointment/PatientsPage';
+import AppointmentNoShowPage from './pages/Hospital/Appointment/NoShowPage';
 import KioskLayout from './pages/Hospital/Kiosk/KioskLayout';
 import KioskHomePage from './pages/Hospital/Kiosk/KioskHomePage';
 import KioskRegPage from './pages/Hospital/Kiosk/KioskRegPage';
@@ -366,9 +381,13 @@ const RoutesComponent = () => {
           <Route path="nis" element={<NisLayout />}>
             <Route index element={<NisDashboardPage />} />
             <Route path="dashboard" element={<NisDashboardPage />} />
+            <Route path="patient-list" element={<NisPatientListPage />} />
             <Route path="order-execute" element={<OrderExecutePage />} />
             <Route path="nursing-doc" element={<NursingDocPage />} />
+            <Route path="vital-signs" element={<NisVitalSignsPage />} />
             <Route path="schedule" element={<NisSchedulePage />} />
+            <Route path="quality" element={<NisQualityPage />} />
+            <Route path="performance" element={<NisPerformancePage />} />
           </Route>
           <Route path="or" element={<OrLayout />}>
             <Route index element={<OrDashboardPage />} />
@@ -378,6 +397,11 @@ const RoutesComponent = () => {
             <Route path="billing" element={<BillingPage />} />
             <Route path="consumables" element={<ConsumablesPage />} />
             <Route path="rooms" element={<RoomsPage />} />
+            <Route path="surgery-request" element={<SurgeryRequestPage />} />
+            <Route path="preop-visit" element={<PreopVisitPage />} />
+            <Route path="surgery-record" element={<SurgeryRecordPage />} />
+            <Route path="pacu" element={<PacuPage />} />
+            <Route path="statistics" element={<OrStatisticsPage />} />
           </Route>
           <Route path="icu" element={<IcuLayout />}>
             <Route index element={<IcuDashboardPage />} />
@@ -395,6 +419,7 @@ const RoutesComponent = () => {
             <Route path="inventory" element={<PisInventoryPage />} />
             <Route path="stocktake" element={<StocktakePage />} />
             <Route path="special" element={<SpecialPage />} />
+            <Route path="drug-catalog" element={<DrugCatalogPage />} />
           </Route>
           <Route path="hrp" element={<HrpLayout />}>
             <Route index element={<HrpDashboardPage />} />
@@ -402,6 +427,9 @@ const RoutesComponent = () => {
             <Route path="hr" element={<HrPage />} />
             <Route path="finance" element={<FinancePage />} />
             <Route path="material" element={<MaterialPage />} />
+            <Route path="inventory" element={<HrpMaterialInventoryPage />} />
+            <Route path="purchase" element={<HrpPurchasePage />} />
+            <Route path="warehouse" element={<HrpWarehousePage />} />
             <Route path="equipment" element={<HrpEquipmentPage />} />
             <Route path="cost" element={<HrpCostPage />} />
           </Route>
@@ -439,6 +467,8 @@ const RoutesComponent = () => {
             <Route path="records" element={<RecordsPage />} />
             <Route path="doctors" element={<DoctorsPage />} />
             <Route path="stats" element={<AppointmentStatsPage />} />
+            <Route path="patients" element={<AppointmentPatientsPage />} />
+            <Route path="no-show" element={<AppointmentNoShowPage />} />
           </Route>
           <Route path="kiosk" element={<KioskLayout />}>
             <Route index element={<KioskHomePage />} />

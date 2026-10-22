@@ -12,6 +12,7 @@ import {
   Building2,
   Activity,
 } from 'lucide-react';
+import CurrentUserSwitcher from '@client/src/components/CurrentUserSwitcher';
 
 interface MenuItem {
   key: string;
@@ -129,8 +130,13 @@ export default function PacsLayout() {
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
           <span className="text-sm text-slate-500">当前位置：PACS 医学影像系统</span>
           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
-            <span>影像医师：王影像</span>
-            <span>科室：放射科</span>
+            <span className="text-slate-500">科室：放射科</span>
+            <CurrentUserSwitcher
+              roleLabel="影像医师"
+              storageKey="pacs_current_staff"
+              defaultName="乐可"
+              source="doctor"
+            />
           </div>
         </header>
         <main className="flex-1 overflow-auto p-4"><Outlet /></main>

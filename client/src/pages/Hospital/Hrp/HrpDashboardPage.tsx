@@ -1,341 +1,328 @@
+import { useMemo } from 'react';
 import {
-  LayoutDashboard,
-  TrendingUp,
-  TrendingDown,
-  DollarSign,
   Users,
+  Wallet,
   Package,
   Wrench,
+  TrendingUp,
+  DollarSign,
   AlertTriangle,
-  CheckCircle,
-  Clock,
-  Bell,
-  BarChart3,
+  FileText,
+  ArrowUpRight,
+  ArrowDownRight,
+  PieChart,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
-
-interface StatCardProps {
-  icon: React.ReactNode;
-  value: number | string;
-  label: string;
-  change?: number;
-  iconBg: string;
-  iconColor: string;
-}
-
-function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardProps) {
-  const changePositive = (change ?? 0) >= 0;
-  return (
-    <Card className="overflow-hidden hover:shadow-md transition-shadow">
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between">
-          <div className={`w-10 h-10 rounded-lg ${iconBg} flex items-center justify-center`}>
-            <span className={iconColor}>{icon}</span>
-          </div>
-          {change !== undefined && (
-            <span
-              className={`flex items-center gap-0.5 text-xs font-medium ${
-                changePositive ? 'text-emerald-600' : 'text-red-500'
-              }`}
-            >
-              {changePositive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-              {Math.abs(change).toFixed(1)}%
-            </span>
-          )}
-        </div>
-        <div className="mt-3">
-          <div className="text-2xl font-bold text-slate-800">{value}</div>
-          <div className="text-sm text-slate-500 mt-0.5">{label}</div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-const MONTHLY_DATA = [
-  { month: '7月', income: 1850, expense: 1620 },
-  { month: '8月', income: 1920, expense: 1680 },
-  { month: '9月', income: 2050, expense: 1750 },
-  { month: '10月', income: 1980, expense: 1720 },
-  { month: '11月', income: 2100, expense: 1800 },
-  { month: '12月', income: 2280, expense: 1950 },
-  { month: '1月', income: 2350, expense: 2010 },
-];
-
-const LOW_STOCK_ITEMS = [
-  { id: 1, name: '一次性注射器 5ml', stock: 120, safety: 500, dept: '护理部' },
-  { id: 2, name: '无菌手套 7.5号', stock: 45, safety: 200, dept: '手术室' },
-  { id: 3, name: '医用纱布敷料', stock: 80, safety: 300, dept: '外科' },
-  { id: 4, name: '动脉留置针 20G', stock: 5, safety: 30, dept: 'ICU' },
-  { id: 5, name: '一次性引流袋', stock: 60, safety: 150, dept: '内科' },
-];
-
-const DEPT_STATS = [
-  { dept: '临床科室', count: 285, percent: 58 },
-  { dept: '医技科室', count: 86, percent: 17 },
-  { dept: '护理人员', count: 68, percent: 14 },
-  { dept: '行政后勤', count: 52, percent: 11 },
-];
-
-const TITLE_STATS = [
-  { title: '主任医师', count: 28, color: 'bg-red-500' },
-  { title: '副主任医师', count: 56, color: 'bg-orange-500' },
-  { title: '主治医师', count: 98, color: 'bg-amber-500' },
-  { title: '住院医师', count: 103, color: 'bg-blue-500' },
-];
-
-const TODOS = [
-  { id: 1, type: 'purchase', title: '待审批采购单', desc: '检验科设备采购申请', count: 3, priority: 'high' },
-  { id: 2, type: 'invoice', title: '待入账发票', desc: '本月共12张发票待处理', count: 12, priority: 'medium' },
-  { id: 3, type: 'attendance', title: '考勤异常', desc: '5名员工考勤异常需处理', count: 5, priority: 'medium' },
-  { id: 4, type: 'maintenance', title: '设备维保提醒', desc: '3台设备本月需维保', count: 3, priority: 'low' },
-  { id: 5, type: 'contract', title: '合同到期提醒', desc: '2份采购合同即将到期', count: 2, priority: 'high' },
-];
+import { useHrpStorage } from './storage';
+import type { HrpUser, Equipment, InventoryItem, PurchaseOrder, CostItem } from './storage';
 
 export default function HrpDashboardPage() {
-  const maxIncome = Math.max(...MONTHLY_DATA.map((d) => d.income));
-  const totalIncome = MONTHLY_DATA[MONTHLY_DATA.length - 1].income;
-  const totalExpense = MONTHLY_DATA[MONTHLY_DATA.length - 1].expense;
-  const totalStaff = DEPT_STATS.reduce((s, d) => s + d.count, 0);
+  const [employees] = useHrpStorage<HrpUser[]>('employees', []);
+  const [equipment] = useHrpStorage<Equipment[]>('equipment', []);
+  const [inventory] = useHrpStorage<InventoryItem[]>('inventory', []);
+  const [purchaseOrders] = useHrpStorage<PurchaseOrder[]>('purchase_orders', []);
+  const [costs] = useHrpStorage<CostItem[]>('costs', []);
+
+  // 人事统计
+  const activeEmployees = employees.filter((e) => e.status !== '离职').length;
+  const deptCount = useMemo(() => {
+    const depts = new Set(employees.map((e) => e.department));
+    return depts.size;
+  }, [employees]);
+
+  // 财务统计
+  const totalBudget = costs.reduce((s, c) => s + c.budget, 0);
+  const totalCost = costs.reduce((s, c) => s + c.amount, 0);
+  const budgetVariance = totalBudget > 0 ? ((totalCost - totalBudget) / totalBudget) * 100 : 0;
+
+  // 物资统计
+  const totalMaterialValue = inventory.reduce((s, i) => s + i.stock * i.price, 0);
+  const lowStockCount = inventory.filter((i) => i.stock < i.safety).length;
+
+  // 设备统计
+  const normalEquipment = equipment.filter((e) => e.status === 'normal').length;
+  const totalEquipmentValue = equipment.reduce((s, e) => s + e.value, 0);
+
+  // 采购待审批
+  const pendingPurchase = purchaseOrders.filter((p) => p.status === '待审批').length;
+
+  const hrStats = [
+    { label: '在职员工', value: activeEmployees, unit: '人', icon: Users, color: 'bg-blue-500', trend: '+0' },
+    { label: '部门数', value: deptCount, unit: '个', icon: PieChart, color: 'bg-emerald-500', trend: '' },
+  ];
+
+  const financeStats = [
+    { label: '本期成本', value: (totalCost / 10000).toFixed(1), unit: '万元', icon: Wallet, color: 'bg-amber-500', trend: budgetVariance > 0 ? `+${budgetVariance.toFixed(1)}%` : `${budgetVariance.toFixed(1)}%` },
+    { label: '预算执行率', value: totalBudget > 0 ? ((totalCost / totalBudget) * 100).toFixed(1) : '0', unit: '%', icon: FileText, color: 'bg-purple-500', trend: '' },
+  ];
+
+  const materialStats = [
+    { label: '库存总值', value: (totalMaterialValue / 10000).toFixed(1), unit: '万元', icon: Package, color: 'bg-cyan-500', trend: '' },
+    { label: '低库存预警', value: lowStockCount, unit: '项', icon: AlertTriangle, color: 'bg-red-500', trend: '' },
+  ];
+
+  const equipmentStats = [
+    { label: '设备总数', value: equipment.length, unit: '台', icon: Wrench, color: 'bg-indigo-500', trend: '' },
+    { label: '资产总值', value: (totalEquipmentValue / 10000).toFixed(0), unit: '万元', icon: DollarSign, color: 'bg-pink-500', trend: '' },
+  ];
+
+  // 成本分类分布
+  const costByCategory = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const c of costs) {
+      map[c.category] = (map[c.category] || 0) + c.amount;
+    }
+    return Object.entries(map).map(([name, value]) => ({ name, value }));
+  }, [costs]);
+
+  const colorList = ['bg-blue-500', 'bg-emerald-500', 'bg-amber-500', 'bg-purple-500', 'bg-pink-500', 'bg-cyan-500', 'bg-orange-500'];
+  const totalCategoryValue = Math.max(costByCategory.reduce((s, c) => s + c.value, 0), 1);
+
+  // 最近采购单
+  const recentPurchases = purchaseOrders.slice(0, 5);
+
+  const statusColors: Record<string, string> = {
+    '待审批': 'bg-amber-100 text-amber-700',
+    '已审批': 'bg-blue-100 text-blue-700',
+    '已入库': 'bg-emerald-100 text-emerald-700',
+    '已驳回': 'bg-red-100 text-red-700',
+  };
+
+  const renderStatCards = (stats: { label: string; value: string | number; unit: string; icon: any; color: string; trend: string }[]) => (
+    <div className="grid grid-cols-2 gap-3">
+      {stats.map((stat) => {
+        const Icon = stat.icon;
+        return (
+          <div key={stat.label} className="p-3">
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <div className={`w-7 h-7 rounded ${stat.color} flex items-center justify-center`}>
+                <Icon className="w-4 h-4 text-white" />
+              </div>
+              {stat.label}
+            </div>
+            <div className="text-xl font-bold text-slate-800 mt-2 ml-9">
+              {stat.value}
+              <span className="text-xs font-normal text-slate-500 ml-0.5">{stat.unit}</span>
+            </div>
+            {stat.trend && (
+              <div className="text-xs text-slate-400 mt-1 ml-9">
+                {stat.trend.startsWith('-') ? (
+                  <span className="text-emerald-500 inline-flex items-center">
+                    <ArrowDownRight size={12} /> {stat.trend}
+                  </span>
+                ) : stat.trend.startsWith('+') ? (
+                  <span className="text-red-500 inline-flex items-center">
+                    <ArrowUpRight size={12} /> {stat.trend}
+                  </span>
+                ) : null}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
-          <LayoutDashboard className="w-5 h-5 text-white" />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold text-slate-800">HRP 医院资源规划</h1>
-          <p className="text-sm text-slate-500">综合运营概览 · 人财物一体化管理</p>
-        </div>
-      </div>
-
-      {/* 顶部统计卡 */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <StatCard
-          icon={<DollarSign className="w-5 h-5" />}
-          value={`¥${totalIncome}万`}
-          label="本月收入"
-          change={8.5}
-          iconBg="bg-emerald-100"
-          iconColor="text-emerald-600"
-        />
-        <StatCard
-          icon={<TrendingDown className="w-5 h-5" />}
-          value={`¥${totalExpense}万`}
-          label="本月支出"
-          change={5.2}
-          iconBg="bg-red-100"
-          iconColor="text-red-600"
-        />
-        <StatCard
-          icon={<Users className="w-5 h-5" />}
-          value={totalStaff}
-          label="在职员工"
-          change={1.2}
-          iconBg="bg-blue-100"
-          iconColor="text-blue-600"
-        />
-        <StatCard
-          icon={<Package className="w-5 h-5" />}
-          value="¥285万"
-          label="物资库存金额"
-          change={-2.1}
-          iconBg="bg-amber-100"
-          iconColor="text-amber-600"
-        />
-        <StatCard
-          icon={<Wrench className="w-5 h-5" />}
-          value={186}
-          label="设备总数（台）"
-          iconBg="bg-purple-100"
-          iconColor="text-purple-600"
-        />
-      </div>
-
-      {/* 中部：收支趋势 + 待办事项 */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* 收支趋势 */}
-        <Card className="overflow-hidden lg:col-span-2">
-          <CardHeader className="py-3 px-4 border-b border-slate-200">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-blue-600" />
-              月度收支趋势
-              <Badge variant="secondary" className="ml-auto text-xs">近7个月（单位：万元）</Badge>
+      {/* 四大模块概览卡 */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="overflow-hidden border-t-4 border-t-blue-500">
+          <CardHeader className="py-2 px-4 border-b border-slate-100">
+            <CardTitle className="text-sm font-medium text-slate-700 flex items-center gap-2">
+              <Users className="w-4 h-4 text-blue-500" />
+              人事管理
             </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {renderStatCards(hrStats)}
+          </CardContent>
+        </Card>
+
+        <Card className="overflow-hidden border-t-4 border-t-amber-500">
+          <CardHeader className="py-2 px-4 border-b border-slate-100">
+            <CardTitle className="text-sm font-medium text-slate-700 flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-amber-500" />
+              财务管理
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {renderStatCards(financeStats)}
+          </CardContent>
+        </Card>
+
+        <Card className="overflow-hidden border-t-4 border-t-cyan-500">
+          <CardHeader className="py-2 px-4 border-b border-slate-100">
+            <CardTitle className="text-sm font-medium text-slate-700 flex items-center gap-2">
+              <Package className="w-4 h-4 text-cyan-500" />
+              物资管理
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {renderStatCards(materialStats)}
+          </CardContent>
+        </Card>
+
+        <Card className="overflow-hidden border-t-4 border-t-indigo-500">
+          <CardHeader className="py-2 px-4 border-b border-slate-100">
+            <CardTitle className="text-sm font-medium text-slate-700 flex items-center gap-2">
+              <Wrench className="w-4 h-4 text-indigo-500" />
+              设备管理
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {renderStatCards(equipmentStats)}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* 成本分类饼图 */}
+        <Card>
+          <CardHeader className="py-3 px-4 border-b border-slate-200">
+            <CardTitle className="text-base font-medium">成本构成分析</CardTitle>
           </CardHeader>
           <CardContent className="p-4">
-            <div className="flex items-end justify-between h-52 gap-3">
-              {MONTHLY_DATA.map((item) => (
-                <div key={item.month} className="flex-1 flex flex-col items-center">
-                  <div className="w-full flex gap-1 items-end h-44">
-                    <div className="flex-1 flex flex-col items-center">
-                      <div className="text-xs text-emerald-600 font-medium mb-0.5">{item.income}</div>
-                      <div
-                        className="w-full bg-emerald-500 rounded-t transition-all hover:bg-emerald-600"
-                        style={{ height: `${(item.income / maxIncome) * 100}%` }}
-                      />
-                    </div>
-                    <div className="flex-1 flex flex-col items-center">
-                      <div className="text-xs text-red-500 font-medium mb-0.5">{item.expense}</div>
-                      <div
-                        className="w-full bg-red-400 rounded-t transition-all hover:bg-red-500"
-                        style={{ height: `${(item.expense / maxIncome) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                  <div className="text-xs text-slate-500 mt-2">{item.month}</div>
-                </div>
-              ))}
-            </div>
-            <div className="flex items-center justify-center gap-6 mt-3 pt-3 border-t border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 bg-emerald-500 rounded" />
-                <span className="text-sm text-slate-600">收入</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 bg-red-400 rounded" />
-                <span className="text-sm text-slate-600">支出</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-slate-600">本月结余：</span>
-                <span className="text-sm font-bold text-emerald-600">¥{totalIncome - totalExpense}万</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* 待办事项 */}
-        <Card className="overflow-hidden">
-          <CardHeader className="py-3 px-4 border-b border-slate-200">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <Bell className="w-4 h-4 text-amber-500" />
-              待办事项
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-3 space-y-2">
-            {TODOS.map((todo) => (
-              <div
-                key={todo.id}
-                className="flex items-start gap-3 p-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors"
-              >
-                <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${
-                  todo.priority === 'high' ? 'bg-red-500' :
-                  todo.priority === 'medium' ? 'bg-amber-500' :
-                  'bg-blue-500'
-                }`} />
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-slate-800">{todo.title}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">{todo.desc}</div>
-                </div>
-                <Badge variant="outline" className="text-xs flex-shrink-0">
-                  {todo.count}项
-                </Badge>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* 下部：库存预警 + 人员概况 */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* 物资库存预警 */}
-        <Card className="overflow-hidden">
-          <CardHeader className="py-3 px-4 border-b border-slate-200">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
-              库存预警
-              <Badge variant="destructive" className="ml-auto text-xs">
-                {LOW_STOCK_ITEMS.length}项
-              </Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-3 space-y-2">
-            {LOW_STOCK_ITEMS.map((item) => (
-              <div
-                key={item.id}
-                className="p-2.5 rounded-lg border border-amber-200 bg-amber-50/50"
-              >
-                <div className="flex justify-between items-center">
-                  <span className="text-sm font-medium text-slate-800">{item.name}</span>
-                  <Badge
-                    className={`text-xs ${item.stock < item.safety * 0.2 ? 'bg-red-500' : 'bg-amber-500'}`}
+            {costByCategory.length === 0 ? (
+              <div className="py-12 text-center text-slate-400 text-sm">暂无成本数据</div>
+            ) : (
+              <>
+                <div className="flex items-center justify-center mb-4">
+                  <div
+                    className="relative w-36 h-36 rounded-full flex items-center justify-center"
+                    style={{
+                      background: `conic-gradient(${costByCategory
+                        .map((item, i, arr) => {
+                          const prev = arr.slice(0, i).reduce((s, x) => s + x.value, 0);
+                          const start = (prev / totalCategoryValue) * 100;
+                          const end = ((prev + item.value) / totalCategoryValue) * 100;
+                          const colorMap: Record<string, string> = {
+                            'bg-blue-500': '#3b82f6',
+                            'bg-emerald-500': '#10b981',
+                            'bg-amber-500': '#f59e0b',
+                            'bg-purple-500': '#a855f7',
+                            'bg-pink-500': '#ec4899',
+                            'bg-cyan-500': '#06b6d4',
+                            'bg-orange-500': '#f97316',
+                          };
+                          return `${colorMap[colorList[i % colorList.length]] || '#3b82f6'} ${start}% ${end}%`;
+                        })
+                        .join(', ')})`,
+                    }}
                   >
-                    {item.stock < item.safety * 0.2 ? '紧缺' : '不足'}
-                  </Badge>
-                </div>
-                <div className="flex items-center gap-2 mt-1.5">
-                  <div className="flex-1 h-2 bg-amber-100 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${item.stock < item.safety * 0.2 ? 'bg-red-500' : 'bg-amber-500'}`}
-                      style={{ width: `${Math.min((item.stock / item.safety) * 100, 100)}%` }}
-                    />
+                    <div className="absolute inset-3 bg-white rounded-full flex items-center justify-center">
+                      <div className="text-center">
+                        <p className="text-lg font-bold text-slate-800">
+                          {(totalCategoryValue / 10000).toFixed(0)}
+                        </p>
+                        <p className="text-xs text-slate-500">万元</p>
+                      </div>
+                    </div>
                   </div>
-                  <span className="text-xs text-slate-500 flex-shrink-0">
-                    {item.stock}/{item.safety}
+                </div>
+                <div className="space-y-2 max-h-40 overflow-y-auto">
+                  {costByCategory.map((item, idx) => (
+                    <div key={item.name} className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2">
+                        <span className={`w-2.5 h-2.5 rounded-full ${colorList[idx % colorList.length]}`} />
+                        <span className="text-slate-600">{item.name}</span>
+                      </div>
+                      <span className="text-slate-800 font-medium">
+                        {((item.value / totalCategoryValue) * 100).toFixed(0)}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* 最近采购 */}
+        <Card>
+          <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between">
+            <CardTitle className="text-base font-medium">最近采购申请</CardTitle>
+            <Badge variant="outline" className="text-xs bg-amber-50 text-amber-700 border-amber-200">
+              待审批 {pendingPurchase}
+            </Badge>
+          </CardHeader>
+          <CardContent className="p-0">
+            {recentPurchases.length === 0 ? (
+              <div className="py-12 text-center text-slate-400 text-sm">暂无采购记录</div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {recentPurchases.map((p) => (
+                  <div key={p.id} className="px-4 py-3 hover:bg-slate-50 cursor-pointer">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-slate-700">{p.name}</span>
+                      <Badge className={`text-xs ${statusColors[p.status] || ''}`}>{p.status}</Badge>
+                    </div>
+                    <div className="flex items-center justify-between mt-1 text-xs text-slate-500">
+                      <span>{p.department} · {p.applicant}</span>
+                      <span>¥{p.price * p.qty}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* 设备状态分布 */}
+        <Card>
+          <CardHeader className="py-3 px-4 border-b border-slate-200">
+            <CardTitle className="text-base font-medium">设备运行状态</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4">
+            {equipment.length === 0 ? (
+              <div className="py-12 text-center text-slate-400 text-sm">暂无设备数据</div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3 mb-4">
+                  <div className="bg-emerald-50 rounded-lg p-3 text-center">
+                    <div className="text-2xl font-bold text-emerald-600">{normalEquipment}</div>
+                    <div className="text-xs text-emerald-700">正常运行</div>
+                  </div>
+                  <div className="bg-amber-50 rounded-lg p-3 text-center">
+                    <div className="text-2xl font-bold text-amber-600">
+                      {equipment.filter((e) => e.status === 'warning').length}
+                    </div>
+                    <div className="text-xs text-amber-700">待维护</div>
+                  </div>
+                  <div className="bg-blue-50 rounded-lg p-3 text-center">
+                    <div className="text-2xl font-bold text-blue-600">
+                      {equipment.filter((e) => e.status === 'maintenance').length}
+                    </div>
+                    <div className="text-xs text-blue-700">维修中</div>
+                  </div>
+                  <div className="bg-red-50 rounded-lg p-3 text-center">
+                    <div className="text-2xl font-bold text-red-600">
+                      {equipment.filter((e) => e.status === 'fault').length}
+                    </div>
+                    <div className="text-xs text-red-700">故障</div>
+                  </div>
+                </div>
+                <div className="h-2 bg-slate-100 rounded-full overflow-hidden flex">
+                  {[
+                    { status: 'normal', color: 'bg-emerald-500' },
+                    { status: 'warning', color: 'bg-amber-500' },
+                    { status: 'maintenance', color: 'bg-blue-500' },
+                    { status: 'fault', color: 'bg-red-500' },
+                  ].map((s) => {
+                    const count = equipment.filter((e) => e.status === s.status).length;
+                    const pct = equipment.length > 0 ? (count / equipment.length) * 100 : 0;
+                    return <div key={s.status} className={s.color} style={{ width: `${pct}%` }} />;
+                  })}
+                </div>
+                <div className="flex items-center justify-between mt-2 text-xs text-slate-500">
+                  <span>设备完好率</span>
+                  <span className="font-medium text-emerald-600">
+                    {equipment.length > 0 ? ((normalEquipment / equipment.length) * 100).toFixed(1) : 0}%
                   </span>
                 </div>
-                <div className="text-xs text-slate-400 mt-1">使用科室：{item.dept}</div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        {/* 人员概况 - 部门分布 */}
-        <Card className="overflow-hidden">
-          <CardHeader className="py-3 px-4 border-b border-slate-200">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <Users className="w-4 h-4 text-blue-600" />
-              人员部门分布
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-4 space-y-3">
-            {DEPT_STATS.map((dept) => (
-              <div key={dept.dept}>
-                <div className="flex justify-between text-sm mb-1">
-                  <span className="text-slate-600">{dept.dept}</span>
-                  <span className="text-slate-500">{dept.count}人 · {dept.percent}%</span>
-                </div>
-                <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-blue-500 rounded-full"
-                    style={{ width: `${dept.percent}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        {/* 人员概况 - 职称分布 */}
-        <Card className="overflow-hidden">
-          <CardHeader className="py-3 px-4 border-b border-slate-200">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-blue-600" />
-              职称分布统计
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-4">
-            <div className="relative h-36 flex items-end justify-center gap-6">
-              {TITLE_STATS.map((item) => (
-                <div key={item.title} className="flex flex-col items-center">
-                  <div className="text-sm font-bold text-slate-700 mb-1">{item.count}</div>
-                  <div
-                    className={`w-12 ${item.color} rounded-t transition-all hover:opacity-80`}
-                    style={{ height: `${(item.count / 110) * 100}px` }}
-                  />
-                  <div className="text-xs text-slate-500 mt-1.5">{item.title}</div>
-                </div>
-              ))}
-            </div>
-            <div className="mt-3 pt-3 border-t border-slate-100 text-center">
-              <span className="text-sm text-slate-500">卫生技术人员共 </span>
-              <span className="text-lg font-bold text-blue-600">
-                {TITLE_STATS.reduce((s, t) => s + t.count, 0)}
-              </span>
-              <span className="text-sm text-slate-500"> 人</span>
-            </div>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>

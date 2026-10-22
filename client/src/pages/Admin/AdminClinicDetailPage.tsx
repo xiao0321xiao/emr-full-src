@@ -27,19 +27,20 @@ import {
   Undo2,
   X,
 } from 'lucide-react';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
 const DEPARTMENT_OPTIONS = [
-  '精神科',
-  '心理科',
-  '儿童精神科',
-  '内科',
-  '外科',
-  '儿科',
-  '妇科',
-  '皮肤科',
-  '眼科',
-  '耳鼻喉科',
-  '口腔科',
+  { value: '精神科', label: '精神科' },
+  { value: '心理科', label: '心理科' },
+  { value: '儿童精神科', label: '儿童精神科' },
+  { value: '内科', label: '内科' },
+  { value: '外科', label: '外科' },
+  { value: '儿科', label: '儿科' },
+  { value: '妇科', label: '妇科' },
+  { value: '皮肤科', label: '皮肤科' },
+  { value: '眼科', label: '眼科' },
+  { value: '耳鼻喉科', label: '耳鼻喉科' },
+  { value: '口腔科', label: '口腔科' },
 ];
 
 const AdminClinicDetailPage: React.FC = () => {
@@ -524,15 +525,18 @@ const AdminClinicDetailPage: React.FC = () => {
                 <div>
                   <label className={labelClass}>性别</label>
                   {isEditing ? (
-                    <select
+                    <ComboboxSelect
                       value={editForm.gender || ''}
-                      onChange={(e) => updateField('gender', e.target.value)}
-                      className={selectClass}
-                    >
-                      <option value="">请选择</option>
-                      <option value="男">男</option>
-                      <option value="女">女</option>
-                    </select>
+                      onChange={(val) => updateField('gender', val)}
+                      options={[
+                        { value: '男', label: '男' },
+                        { value: '女', label: '女' },
+                      ]}
+                      placeholder="请选择"
+                      searchPlaceholder="搜索性别..."
+                      allowCustom={false}
+                      size="default"
+                    />
                   ) : (
                     <p className="text-[14px] text-gray-800 py-2">
                       {record.gender || '-'}
@@ -572,20 +576,15 @@ const AdminClinicDetailPage: React.FC = () => {
                 <div>
                   <label className={labelClass}>科室</label>
                   {isEditing ? (
-                    <select
+                    <ComboboxSelect
                       value={editForm.department || ''}
-                      onChange={(e) =>
-                        updateField('department', e.target.value)
-                      }
-                      className={selectClass}
-                    >
-                      <option value="">请选择</option>
-                      {DEPARTMENT_OPTIONS.map((dept) => (
-                        <option key={dept} value={dept}>
-                          {dept}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => updateField('department', val)}
+                      options={DEPARTMENT_OPTIONS}
+                      placeholder="请选择"
+                      searchPlaceholder="搜索科室..."
+                      allowCustom={true}
+                      size="default"
+                    />
                   ) : (
                     <p className="text-[14px] text-gray-800 py-2">
                       {record.department}

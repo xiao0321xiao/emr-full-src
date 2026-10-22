@@ -1,62 +1,108 @@
+import { useMemo } from 'react';
 import {
   CalendarCheck,
   Users,
   UserX,
   Building,
   TrendingUp,
-  AlertTriangle,
-  ChevronRight,
+  CalendarClock,
+  Stethoscope,
   Clock,
+  AlertCircle,
 } from 'lucide-react';
-
-const stats = [
-  { label: '今日预约数', value: '286', unit: '人次', icon: CalendarCheck, color: 'bg-blue-500', change: '+8.5%' },
-  { label: '预约率', value: '76.3', unit: '%', icon: TrendingUp, color: 'bg-emerald-500', change: '+2.1%' },
-  { label: '爽约数', value: '12', unit: '人', icon: UserX, color: 'bg-red-500', change: '4.2%' },
-  { label: '放号科室数', value: '28', unit: '个', icon: Building, color: 'bg-purple-500', change: '全部开放' },
-];
-
-const deptRanking = [
-  { name: '内科', count: 68 },
-  { name: '外科', count: 52 },
-  { name: '儿科', count: 48 },
-  { name: '妇产科', count: 42 },
-  { name: '骨科', count: 38 },
-  { name: '眼科', count: 35 },
-  { name: '口腔科', count: 32 },
-  { name: '皮肤科', count: 28 },
-  { name: '耳鼻喉', count: 25 },
-  { name: '中医科', count: 22 },
-];
-const maxDept = Math.max(...deptRanking.map((d) => d.count));
-
-const channels = [
-  { name: '微信公众号', value: 38, color: 'bg-green-500' },
-  { name: 'APP', value: 25, color: 'bg-blue-500' },
-  { name: '小程序', value: 18, color: 'bg-purple-500' },
-  { name: '自助机', value: 12, color: 'bg-amber-500' },
-  { name: '电话', value: 5, color: 'bg-pink-500' },
-  { name: '现场', value: 2, color: 'bg-slate-400' },
-];
-
-const deptAvailability = [
-  { dept: '内科', expert: 8, expertTotal: 20, normal: 45, normalTotal: 60 },
-  { dept: '外科', expert: 5, expertTotal: 15, normal: 38, normalTotal: 50 },
-  { dept: '儿科', expert: 3, expertTotal: 12, normal: 42, normalTotal: 50 },
-  { dept: '妇产科', expert: 6, expertTotal: 16, normal: 30, normalTotal: 40 },
-  { dept: '骨科', expert: 4, expertTotal: 10, normal: 28, normalTotal: 35 },
-  { dept: '眼科', expert: 7, expertTotal: 14, normal: 24, normalTotal: 30 },
-];
-
-const noShows = [
-  { name: '张**', count: 5, lastTime: '2026-01-14 09:30' },
-  { name: '李**', count: 4, lastTime: '2026-01-13 14:00' },
-  { name: '王**', count: 3, lastTime: '2026-01-12 10:15' },
-  { name: '赵**', count: 3, lastTime: '2026-01-11 15:30' },
-  { name: '钱**', count: 2, lastTime: '2026-01-10 08:45' },
-];
+import { useSchedules, useAppointments } from './storage';
+import { useDoctors } from '@client/src/hooks/useDoctors';
 
 export default function AppointmentDashboardPage() {
+  const { schedules } = useSchedules();
+  const { appointments } = useAppointments();
+  const { doctors, loading: doctorsLoading } = useDoctors();
+
+  const stats = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const todaySchedules = schedules.filter((s) => s.date === today && s.status === '可预约');
+    const todayTotalSlots = todaySchedules.reduce((sum, s) => sum + s.total, 0);
+    const todayBooked = appointments.filter(
+      (a) => a.date === today && a.status !== '已取消'
+    ).length;
+    const noShowCount = appointments.filter((a) => a.status === '爽约').length;
+    const deptSet = new Set(schedules.filter((s) => s.status === '可预约').map((s) => s.dept));
+
+    return [
+      { label: '今日号源', value: todayTotalSlots, unit: '个', icon: CalendarCheck, color: 'bg-blue-500' },
+      { label: '今日预约', value: todayBooked, unit: '人次', icon: Users, color: 'bg-emerald-500' },
+      { label: '爽约数', value: noShowCount, unit: '人', icon: UserX, color: 'bg-red-500' },
+      { label: '出诊科室', value: deptSet.size, unit: '个', icon: Building, color: 'bg-purple-500' },
+    ];
+  }, [schedules, appointments]);
+
+  // 科室预约排行
+  const deptRanking = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const a of appointments) {
+      if (a.status === '已取消') continue;
+      map.set(a.dept, (map.get(a.dept) || 0) + 1);
+    }
+    const arr = Array.from(map.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+    return arr;
+  }, [appointments]);
+  const maxDept = deptRanking.length > 0 ? Math.max(...deptRanking.map((d) => d.count)) : 0;
+
+  // 科室号源实时监控
+  const deptAvailability = useMemo(() => {
+    const map = new Map<string, { total: number; booked: number }>();
+    for (const s of schedules) {
+      if (!map.has(s.dept)) map.set(s.dept, { total: 0, booked: 0 });
+      const d = map.get(s.dept)!;
+      d.total += s.total;
+    }
+    for (const a of appointments) {
+      if (a.status === '已取消') continue;
+      const d = map.get(a.dept);
+      if (d) d.booked += 1;
+    }
+    return Array.from(map.entries())
+      .map(([dept, { total, booked }]) => ({
+        dept,
+        remaining: Math.max(0, total - booked),
+        total,
+        booked,
+      }))
+      .slice(0, 6);
+  }, [schedules, appointments]);
+
+  // 今日出诊医生
+  const todayDoctors = useMemo(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const docIds = new Set(
+      schedules.filter((s) => s.date === today && s.status === '可预约').map((s) => s.doctorId)
+    );
+    return doctors.filter((d) => docIds.has(d.id));
+  }, [schedules, doctors]);
+
+  // 爽约名单
+  const noShows = useMemo(() => {
+    const map = new Map<string, { name: string; count: number; lastTime: string }>();
+    for (const a of appointments) {
+      if (a.status !== '爽约') continue;
+      const key = a.patientName;
+      if (!map.has(key)) {
+        map.set(key, { name: key, count: 0, lastTime: a.noShowTime || a.createdAt });
+      }
+      const entry = map.get(key)!;
+      entry.count += 1;
+      if ((a.noShowTime || a.createdAt) > entry.lastTime) {
+        entry.lastTime = a.noShowTime || a.createdAt;
+      }
+    }
+    return Array.from(map.values())
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
+  }, [appointments]);
+
   return (
     <div className="space-y-4">
       {/* 顶部统计卡 */}
@@ -72,7 +118,9 @@ export default function AppointmentDashboardPage() {
                     <span className="text-2xl font-bold text-slate-800">{stat.value}</span>
                     <span className="text-xs text-slate-400">{stat.unit}</span>
                   </div>
-                  <p className="text-xs text-emerald-600 mt-1">{stat.change}</p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    共 {schedules.length} 个排班
+                  </p>
                 </div>
                 <div className={`w-10 h-10 rounded-lg ${stat.color} flex items-center justify-center`}>
                   <Icon size={20} className="text-white" />
@@ -88,125 +136,106 @@ export default function AppointmentDashboardPage() {
         <div className="bg-white rounded-lg p-4 shadow-sm border border-slate-100">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-sm font-semibold text-slate-700">科室预约排行TOP10</h3>
-            <button className="text-xs text-blue-600 flex items-center">
-              详情 <ChevronRight size={12} />
-            </button>
           </div>
           <div className="space-y-2">
-            {deptRanking.map((dept, i) => (
-              <div key={dept.name} className="flex items-center gap-2">
-                <span className={`text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 ${
-                  i < 3 ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-500'
-                }`}>
-                  {i + 1}
-                </span>
-                <span className="text-xs text-slate-600 w-16 flex-shrink-0">{dept.name}</span>
-                <div className="flex-1 h-5 bg-slate-100 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full ${
-                      i < 3 ? 'bg-gradient-to-r from-blue-500 to-blue-400' : 'bg-gradient-to-r from-slate-300 to-slate-200'
-                    } flex items-center justify-end pr-2`}
-                    style={{ width: `${(dept.count / maxDept) * 100}%` }}
-                  >
-                    <span className="text-[10px] text-white font-medium">{dept.count}</span>
+            {deptRanking.length === 0 ? (
+              <p className="text-xs text-slate-400 text-center py-6">暂无预约数据</p>
+            ) : (
+              deptRanking.map((dept, i) => (
+                <div key={dept.name} className="flex items-center gap-2">
+                  <span className={`text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 ${
+                    i < 3 ? 'bg-blue-500 text-white' : 'bg-slate-100 text-slate-500'
+                  }`}>
+                    {i + 1}
+                  </span>
+                  <span className="text-xs text-slate-600 w-16 flex-shrink-0">{dept.name}</span>
+                  <div className="flex-1 h-5 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full ${
+                        i < 3 ? 'bg-gradient-to-r from-blue-500 to-blue-400' : 'bg-gradient-to-r from-slate-300 to-slate-200'
+                      } flex items-center justify-end pr-2`}
+                      style={{ width: `${maxDept > 0 ? (dept.count / maxDept) * 100 : 0}%` }}
+                    >
+                      <span className="text-[10px] text-white font-medium">{dept.count}</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 
-        {/* 预约渠道分布 */}
+        {/* 今日出诊医生 */}
         <div className="bg-white rounded-lg p-4 shadow-sm border border-slate-100">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-sm font-semibold text-slate-700">预约渠道分布</h3>
-            <span className="text-xs text-slate-400">今日</span>
+            <h3 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
+              <Stethoscope size={16} className="text-emerald-500" />
+              今日出诊医生
+            </h3>
+            <span className="text-xs text-slate-400">
+              {todayDoctors.length} 位
+            </span>
           </div>
-          <div className="flex items-center gap-4">
-            {/* 饼图模拟 */}
-            <div className="relative w-36 h-36 flex-shrink-0">
-              <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
-                {(() => {
-                  let offset = 0;
-                  const total = channels.reduce((sum, c) => sum + c.value, 0);
-                  const radius = 40;
-                  const circumference = 2 * Math.PI * radius;
-                  return channels.map((c) => {
-                    const dash = (c.value / total) * circumference;
-                    const el = (
-                      <circle
-                        key={c.name}
-                        cx="50"
-                        cy="50"
-                        r={radius}
-                        fill="transparent"
-                        strokeWidth="20"
-                        stroke={
-                          c.color === 'bg-green-500' ? '#22c55e' :
-                          c.color === 'bg-blue-500' ? '#3b82f6' :
-                          c.color === 'bg-purple-500' ? '#a855f7' :
-                          c.color === 'bg-amber-500' ? '#f59e0b' :
-                          c.color === 'bg-pink-500' ? '#ec4899' : '#94a3b8'
-                        }
-                        strokeDasharray={`${dash} ${circumference - dash}`}
-                        strokeDashoffset={-offset}
-                      />
-                    );
-                    offset += dash;
-                    return el;
-                  });
-                })()}
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-lg font-bold text-slate-700">286</span>
-                <span className="text-xs text-slate-400">总预约</span>
-              </div>
+          {doctorsLoading ? (
+            <div className="py-8 text-center">
+              <div className="inline-block w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
             </div>
-            <div className="flex-1 space-y-1.5">
-              {channels.map((c) => (
-                <div key={c.name} className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-1.5">
-                    <span className={`w-2.5 h-2.5 rounded-sm ${c.color}`} />
-                    <span className="text-slate-600">{c.name}</span>
+          ) : todayDoctors.length === 0 ? (
+            <p className="text-xs text-slate-400 text-center py-6">今日暂无排班</p>
+          ) : (
+            <div className="space-y-2 max-h-[240px] overflow-y-auto">
+              {todayDoctors.map((doc) => (
+                <div key={doc.id} className="flex items-center gap-2 p-2 bg-slate-50 rounded-lg">
+                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
+                    <Stethoscope size={14} className="text-blue-600" />
                   </div>
-                  <span className="text-slate-500 font-medium">{c.value}%</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm text-slate-700 font-medium truncate">{doc.name}</p>
+                    <p className="text-[10px] text-slate-400 truncate">
+                      {doc.department} · {doc.title}
+                    </p>
+                  </div>
+                  <span className="text-[10px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full flex-shrink-0">
+                    出诊中
+                  </span>
                 </div>
               ))}
             </div>
-          </div>
+          )}
         </div>
 
         {/* 爽约名单 */}
         <div className="bg-white rounded-lg p-4 shadow-sm border border-slate-100">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
-              <AlertTriangle size={16} className="text-red-500" />
+              <AlertCircle size={16} className="text-red-500" />
               爽约名单
             </h3>
-            <button className="text-xs text-blue-600 hover:underline">
-              更多
-            </button>
           </div>
           <div className="space-y-2">
-            {noShows.map((p, i) => (
-              <div key={i} className="flex items-center justify-between p-2 bg-slate-50 rounded-lg">
-                <div className="flex items-center gap-2">
-                  <span className="w-7 h-7 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-xs font-bold">
-                    {p.name.charAt(0)}
-                  </span>
-                  <div>
-                    <p className="text-sm text-slate-700">{p.name}</p>
-                    <p className="text-[10px] text-slate-400 flex items-center gap-1">
-                      <Clock size={10} />
-                      {p.lastTime}
-                    </p>
+            {noShows.length === 0 ? (
+              <p className="text-xs text-slate-400 text-center py-6">暂无爽约记录</p>
+            ) : (
+              noShows.map((p, i) => (
+                <div key={i} className="flex items-center justify-between p-2 bg-slate-50 rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <span className="w-7 h-7 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-xs font-bold">
+                      {p.name.charAt(0)}
+                    </span>
+                    <div>
+                      <p className="text-sm text-slate-700">{p.name}</p>
+                      <p className="text-[10px] text-slate-400 flex items-center gap-1">
+                        <Clock size={10} />
+                        {p.lastTime.slice(0, 16).replace('T', ' ')}
+                      </p>
+                    </div>
                   </div>
+                  <span className="text-xs font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded-full">
+                    爽约{p.count}次
+                  </span>
                 </div>
-                <span className="text-xs font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded-full">
-                  爽约{p.count}次
-                </span>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       </div>
@@ -215,44 +244,42 @@ export default function AppointmentDashboardPage() {
       <div className="bg-white rounded-lg p-4 shadow-sm border border-slate-100">
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-sm font-semibold text-slate-700 flex items-center gap-2">
-            <Users size={16} className="text-blue-600" />
+            <CalendarClock size={16} className="text-blue-600" />
             号源实时监控
           </h3>
-          <span className="text-xs text-slate-400">今日剩余号源</span>
+          <span className="text-xs text-slate-400">全部排班剩余号源</span>
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          {deptAvailability.map((dept) => (
-            <div key={dept.dept} className="p-3 bg-slate-50 rounded-lg">
-              <p className="text-sm font-medium text-slate-700 mb-2">{dept.dept}</p>
-              <div className="space-y-2">
-                <div>
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="text-purple-600">专家号</span>
-                    <span className="text-slate-500">{dept.expert}/{dept.expertTotal}</span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-purple-500 rounded-full"
-                      style={{ width: `${(dept.expert / dept.expertTotal) * 100}%` }}
-                    />
+        {deptAvailability.length === 0 ? (
+          <p className="text-xs text-slate-400 text-center py-8">暂无排班数据</p>
+        ) : (
+          <div className="grid grid-cols-3 gap-3">
+            {deptAvailability.map((dept) => {
+              const rate = dept.total > 0 ? (dept.booked / dept.total) * 100 : 0;
+              return (
+                <div key={dept.dept} className="p-3 bg-slate-50 rounded-lg">
+                  <p className="text-sm font-medium text-slate-700 mb-2">{dept.dept}</p>
+                  <div className="space-y-2">
+                    <div>
+                      <div className="flex items-center justify-between text-xs mb-1">
+                        <span className="text-blue-600">号源</span>
+                        <span className="text-slate-500">{dept.booked}/{dept.total}</span>
+                      </div>
+                      <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-blue-500 rounded-full"
+                          style={{ width: `${rate}%` }}
+                        />
+                      </div>
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      剩余 <span className="text-emerald-600 font-medium">{dept.remaining}</span> 号
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="text-blue-600">普通号</span>
-                    <span className="text-slate-500">{dept.normal}/{dept.normalTotal}</span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-blue-500 rounded-full"
-                      style={{ width: `${(dept.normal / dept.normalTotal) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

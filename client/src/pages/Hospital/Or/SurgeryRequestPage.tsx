@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import { ClipboardList, Plus, Search, Eye, Edit, Trash2, Download, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -21,6 +22,13 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -30,6 +38,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
+import { Label } from '@client/src/components/ui/label';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { ANESTHESIA_TYPES, SURGERY_DEPARTMENTS } from '@client/src/data/surgery-library';
+import { exportToCsv } from '@client/src/utils/csv-export';
 
 interface SurgeryRequest {
   id: string;
@@ -43,18 +58,51 @@ interface SurgeryRequest {
   doctor: string;
   status: string;
   urgency: string;
+  anesthesiaType: string;
 }
 
 const MOCK_REQUESTS: SurgeryRequest[] = [];
+
+interface FormData {
+  patient: string;
+  gender: string;
+  age: string;
+  dept: string;
+  surgery: string;
+  level: string;
+  date: string;
+  doctor: string;
+  urgency: string;
+  anesthesiaType: string;
+}
+
+const emptyForm: FormData = {
+  patient: '',
+  gender: '男',
+  age: '',
+  dept: '普通外科',
+  surgery: '',
+  level: '二级',
+  date: new Date().toISOString().split('T')[0],
+  doctor: '',
+  urgency: '择期',
+  anesthesiaType: '全身麻醉（气管插管全麻）',
+};
 
 export default function SurgeryRequestPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [levelFilter, setLevelFilter] = useState('all');
-  const [requests, setRequests] = useState(MOCK_REQUESTS);
-  const [deleteTarget, setDeleteTarget] = useState<typeof MOCK_REQUESTS[0] | null>(null);
+  const [requests, setRequests] = useLocalStorage<SurgeryRequest[]>('or_surgery_requests', MOCK_REQUESTS);
+  const [deleteTarget, setDeleteTarget] = useState<SurgeryRequest | null>(null);
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showViewDialog, setShowViewDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [viewItem, setViewItem] = useState<SurgeryRequest | null>(null);
+  const [editItem, setEditItem] = useState<SurgeryRequest | null>(null);
+  const [formData, setFormData] = useState<FormData>(emptyForm);
 
-  const filtered = requests.filter((r) => {
+  const filtered = requests.filter((r: SurgeryRequest) => {
     const matchKw = r.patient.includes(search) || r.id.includes(search) || r.surgery.includes(search);
     const matchStatus = statusFilter === 'all' || r.status === statusFilter;
     const matchLevel = levelFilter === 'all' || r.level === levelFilter;
@@ -81,16 +129,108 @@ export default function SurgeryRequestPage() {
     return <Badge variant="outline" className={`text-xs ${map[level] || ''}`}>{level}手术</Badge>;
   };
 
-  const handleAdd = () => toast.success('打开新增手术申请单');
-  const handleView = (r: typeof MOCK_REQUESTS[0]) => toast.info(`查看手术申请：${r.patient} - ${r.surgery}`);
-  const handleEdit = (r: typeof MOCK_REQUESTS[0]) => toast.success(`编辑手术申请：${r.patient}`);
+  const resetForm = () => {
+    setFormData(emptyForm);
+  };
 
-  const handleApprove = (r: typeof MOCK_REQUESTS[0]) => {
+  const handleAdd = () => {
+    resetForm();
+    setShowAddDialog(true);
+  };
+
+  const handleView = (r: SurgeryRequest) => {
+    setViewItem(r);
+    setShowViewDialog(true);
+  };
+
+  const handleEdit = (r: SurgeryRequest) => {
+    setEditItem(r);
+    setFormData({
+      patient: r.patient,
+      gender: r.gender,
+      age: String(r.age),
+      dept: r.dept,
+      surgery: r.surgery,
+      level: r.level,
+      date: r.date,
+      doctor: r.doctor,
+      urgency: r.urgency,
+      anesthesiaType: r.anesthesiaType,
+    });
+    setShowEditDialog(true);
+  };
+
+  const validateForm = (): boolean => {
+    if (!formData.patient.trim()) {
+      toast.error('请输入患者姓名');
+      return false;
+    }
+    if (!formData.surgery.trim()) {
+      toast.error('请输入手术名称');
+      return false;
+    }
+    if (!formData.doctor.trim()) {
+      toast.error('请选择主刀医生');
+      return false;
+    }
+    return true;
+  };
+
+  const handleSubmitAdd = () => {
+    if (!validateForm()) return;
+    const newRequest: SurgeryRequest = {
+      id: `SR${Date.now()}`,
+      patient: formData.patient,
+      gender: formData.gender,
+      age: Number(formData.age) || 0,
+      dept: formData.dept,
+      surgery: formData.surgery,
+      level: formData.level,
+      date: formData.date,
+      doctor: formData.doctor,
+      status: 'pending',
+      urgency: formData.urgency,
+      anesthesiaType: formData.anesthesiaType,
+    };
+    setRequests((prev) => [...prev, newRequest]);
+    setShowAddDialog(false);
+    resetForm();
+    toast.success(`手术申请已提交：${formData.patient} - ${formData.surgery}`);
+  };
+
+  const handleSubmitEdit = () => {
+    if (!validateForm() || !editItem) return;
+    setRequests((prev) =>
+      prev.map((item) =>
+        item.id === editItem.id
+          ? {
+              ...item,
+              patient: formData.patient,
+              gender: formData.gender,
+              age: Number(formData.age) || 0,
+              dept: formData.dept,
+              surgery: formData.surgery,
+              level: formData.level,
+              date: formData.date,
+              doctor: formData.doctor,
+              urgency: formData.urgency,
+              anesthesiaType: formData.anesthesiaType,
+            }
+          : item,
+      ),
+    );
+    setShowEditDialog(false);
+    setEditItem(null);
+    resetForm();
+    toast.success('手术申请已更新');
+  };
+
+  const handleApprove = (r: SurgeryRequest) => {
     setRequests((prev) => prev.map((item) => (item.id === r.id ? { ...item, status: 'approved' } : item)));
     toast.success(`已批准 ${r.patient} 的手术申请`);
   };
 
-  const handleReject = (r: typeof MOCK_REQUESTS[0]) => {
+  const handleReject = (r: SurgeryRequest) => {
     setRequests((prev) => prev.map((item) => (item.id === r.id ? { ...item, status: 'rejected' } : item)));
     toast.error(`已驳回 ${r.patient} 的手术申请`);
   };
@@ -103,7 +243,27 @@ export default function SurgeryRequestPage() {
     }
   };
 
-  const handleExport = () => toast.success('手术申请单已导出');
+  const handleExport = () => {
+    exportToCsv(
+      filtered as unknown as Record<string, unknown>[],
+      [
+        { key: 'id', label: '申请单号' },
+        { key: 'patient', label: '患者' },
+        { key: 'gender', label: '性别' },
+        { key: 'age', label: '年龄' },
+        { key: 'dept', label: '申请科室' },
+        { key: 'surgery', label: '手术名称' },
+        { key: 'level', label: '手术级别' },
+        { key: 'date', label: '拟手术日期' },
+        { key: 'doctor', label: '主刀医生' },
+        { key: 'anesthesiaType', label: '麻醉方式' },
+        { key: 'urgency', label: '急诊类型' },
+        { key: 'status', label: '状态' },
+      ],
+      `手术申请单_${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    toast.success(`已导出 ${filtered.length} 条手术申请记录`);
+  };
 
   const stats = {
     total: requests.length,
@@ -111,6 +271,123 @@ export default function SurgeryRequestPage() {
     approved: requests.filter((r) => r.status === 'approved').length,
     rejected: requests.filter((r) => r.status === 'rejected').length,
   };
+
+  const renderForm = () => (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label className="text-xs">患者姓名</Label>
+          <PatientSelect
+            value={formData.patient}
+            onChange={(p) => setFormData({ ...formData, patient: p.name })}
+            placeholder="搜索或输入患者姓名"
+            allowCreate
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">性别</Label>
+          <Select value={formData.gender} onValueChange={(v) => setFormData({ ...formData, gender: v })}>
+            <SelectTrigger className="h-9 text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="男">男</SelectItem>
+              <SelectItem value="女">女</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">年龄</Label>
+          <Input
+            className="h-9 text-sm"
+            value={formData.age}
+            onChange={(e) => setFormData({ ...formData, age: e.target.value })}
+            placeholder="请输入年龄"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">手术科室</Label>
+          <DepartmentSelect
+            value={formData.dept}
+            onChange={(d) => setFormData({ ...formData, dept: d.name })}
+            allowCreate
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label className="text-xs">手术名称</Label>
+          <ComboboxSelect
+            value={formData.surgery}
+            onChange={(v) => setFormData({ ...formData, surgery: v })}
+            options={SURGERY_DEPARTMENTS.slice(0, 10).map((d) => ({ value: d + '手术', label: d + '手术' }))}
+            placeholder="请输入或选择手术名称"
+            searchPlaceholder="搜索手术名称"
+            allowCustom
+            size="default"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">主刀医生</Label>
+          <DoctorSelect
+            value={formData.doctor}
+            onChange={(d) => setFormData({ ...formData, doctor: d.name })}
+            placeholder="搜索或输入主刀医生姓名"
+            allowCreate
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">手术级别</Label>
+          <Select value={formData.level} onValueChange={(v) => setFormData({ ...formData, level: v })}>
+            <SelectTrigger className="h-9 text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="一级">一级</SelectItem>
+              <SelectItem value="二级">二级</SelectItem>
+              <SelectItem value="三级">三级</SelectItem>
+              <SelectItem value="四级">四级</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">麻醉方式</Label>
+          <ComboboxSelect
+            value={formData.anesthesiaType}
+            onChange={(v) => setFormData({ ...formData, anesthesiaType: v })}
+            options={ANESTHESIA_TYPES.map((t) => ({ value: t, label: t }))}
+            placeholder="请选择麻醉方式"
+            searchPlaceholder="搜索麻醉方式"
+            allowCustom
+            size="default"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">拟手术日期</Label>
+          <Input
+            type="date"
+            className="h-9 text-sm"
+            value={formData.date}
+            onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">急诊类型</Label>
+          <Select value={formData.urgency} onValueChange={(v) => setFormData({ ...formData, urgency: v })}>
+            <SelectTrigger className="h-9 text-sm">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="择期">择期</SelectItem>
+              <SelectItem value="急诊">急诊</SelectItem>
+              <SelectItem value="加急">加急</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-4">
@@ -213,46 +490,144 @@ export default function SurgeryRequestPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((r) => (
-                <TableRow key={r.id} className="hover:bg-slate-50">
-                  <TableCell className="font-mono text-xs text-slate-600">{r.id}</TableCell>
-                  <TableCell className="text-sm font-medium text-slate-800">{r.patient}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.gender} / {r.age}岁</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.dept}</TableCell>
-                  <TableCell className="text-sm text-slate-700">{r.surgery}</TableCell>
-                  <TableCell>{getLevelBadge(r.level)}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.date}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{r.doctor}</TableCell>
-                  <TableCell>{getStatusBadge(r.status)}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleView(r)} aria-label="查看">
-                        <Eye size={14} className="text-blue-600" />
-                      </Button>
-                      {r.status === 'pending' && (
-                        <>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleApprove(r)} aria-label="批准">
-                            <Check size={14} className="text-emerald-600" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleReject(r)} aria-label="驳回">
-                            <X size={14} className="text-red-500" />
-                          </Button>
-                        </>
-                      )}
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(r)} aria-label="编辑">
-                        <Edit size={14} className="text-amber-600" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setDeleteTarget(r)} aria-label="删除">
-                        <Trash2 size={14} className="text-red-500" />
-                      </Button>
-                    </div>
+              {filtered.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={10} className="py-8 text-center text-slate-400">
+                    暂无手术申请记录
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                filtered.map((r: SurgeryRequest) => (
+                  <TableRow key={r.id} className="hover:bg-slate-50">
+                    <TableCell className="font-mono text-xs text-slate-600">{r.id}</TableCell>
+                    <TableCell className="text-sm font-medium text-slate-800">{r.patient}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.gender} / {r.age}岁</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.dept}</TableCell>
+                    <TableCell className="text-sm text-slate-700">{r.surgery}</TableCell>
+                    <TableCell>{getLevelBadge(r.level)}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.date}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{r.doctor}</TableCell>
+                    <TableCell>{getStatusBadge(r.status)}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleView(r)} aria-label="查看">
+                          <Eye size={14} className="text-blue-600" />
+                        </Button>
+                        {r.status === 'pending' && (
+                          <>
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleApprove(r)} aria-label="批准">
+                              <Check size={14} className="text-emerald-600" />
+                            </Button>
+                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleReject(r)} aria-label="驳回">
+                              <X size={14} className="text-red-500" />
+                            </Button>
+                          </>
+                        )}
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(r)} aria-label="编辑">
+                          <Edit size={14} className="text-amber-600" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setDeleteTarget(r)} aria-label="删除">
+                          <Trash2 size={14} className="text-red-500" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </div>
       </Card>
+
+      {/* 新增弹窗 */}
+      <Dialog open={showAddDialog} onOpenChange={(o) => { setShowAddDialog(o); if (!o) resetForm(); }}>
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>新增手术申请</DialogTitle>
+          </DialogHeader>
+          {renderForm()}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
+            <Button onClick={handleSubmitAdd}>提交申请</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 查看弹窗 */}
+      <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>手术申请详情</DialogTitle>
+          </DialogHeader>
+          {viewItem && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">申请单号</div>
+                  <div className="text-slate-800 font-mono">{viewItem.id}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">状态</div>
+                  <div>{getStatusBadge(viewItem.status)}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">患者</div>
+                  <div className="text-slate-800 font-medium">{viewItem.patient}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">性别 / 年龄</div>
+                  <div className="text-slate-800">{viewItem.gender} / {viewItem.age}岁</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">申请科室</div>
+                  <div className="text-slate-800">{viewItem.dept}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">主刀医生</div>
+                  <div className="text-slate-800">{viewItem.doctor}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">手术名称</div>
+                  <div className="text-slate-800">{viewItem.surgery}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">手术级别</div>
+                  <div>{getLevelBadge(viewItem.level)}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">拟手术日期</div>
+                  <div className="text-slate-800">{viewItem.date}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">急诊类型</div>
+                  <div className="text-slate-800">{viewItem.urgency}</div>
+                </div>
+                <div className="space-y-1">
+                  <div className="text-xs text-slate-400">麻醉方式</div>
+                  <div className="text-slate-800">{viewItem.anesthesiaType}</div>
+                </div>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 编辑弹窗 */}
+      <Dialog open={showEditDialog} onOpenChange={(o) => { setShowEditDialog(o); if (!o) setEditItem(null); }}>
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>编辑手术申请</DialogTitle>
+          </DialogHeader>
+          {renderForm()}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowEditDialog(false); setEditItem(null); }}>取消</Button>
+            <Button onClick={handleSubmitEdit}>保存修改</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <AlertDialogContent>

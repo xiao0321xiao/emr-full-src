@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import {
   CalendarCheck,
   Clock,
@@ -14,15 +15,15 @@ import {
 } from 'lucide-react';
 
 const services = [
-  { icon: CalendarCheck, label: '预约挂号', color: 'from-blue-500 to-blue-600', desc: '在线预约专家号', path: '/kiosk/reg' },
-  { icon: Clock, label: '当日挂号', color: 'from-emerald-500 to-emerald-600', desc: '当天科室挂号', path: '/kiosk/reg' },
-  { icon: CreditCard, label: '门诊缴费', color: 'from-amber-500 to-amber-600', desc: '门诊费用支付', path: '/kiosk/payment' },
-  { icon: FileText, label: '报告打印', color: 'from-purple-500 to-purple-600', desc: '检验检查报告', path: '/kiosk/report' },
-  { icon: BedDouble, label: '住院预交', color: 'from-pink-500 to-pink-600', desc: '住院押金缴纳', path: '/kiosk/payment' },
-  { icon: Receipt, label: '发票打印', color: 'from-cyan-500 to-cyan-600', desc: '电子发票打印', path: '/kiosk/report' },
-  { icon: Wallet, label: '就诊卡充值', color: 'from-orange-500 to-orange-600', desc: '账户余额充值', path: '/kiosk/payment' },
-  { icon: Search, label: '信息查询', color: 'from-indigo-500 to-indigo-600', desc: '费用/就诊查询', path: '/kiosk/report' },
-  { icon: Star, label: '满意度评价', color: 'from-rose-500 to-rose-600', desc: '服务评价反馈', path: '/kiosk/reg' },
+  { icon: CalendarCheck, label: '预约挂号', color: 'from-blue-500 to-blue-600', desc: '在线预约专家号', path: '/hospital/kiosk/register' },
+  { icon: Clock, label: '当日挂号', color: 'from-emerald-500 to-emerald-600', desc: '当天科室挂号', path: '/hospital/kiosk/register' },
+  { icon: CreditCard, label: '门诊缴费', color: 'from-amber-500 to-amber-600', desc: '门诊费用支付', path: '/hospital/kiosk/payment' },
+  { icon: FileText, label: '报告打印', color: 'from-purple-500 to-purple-600', desc: '检验检查报告', path: '/hospital/kiosk/report' },
+  { icon: BedDouble, label: '住院预交', color: 'from-pink-500 to-pink-600', desc: '住院押金缴纳', path: '/hospital/kiosk/payment' },
+  { icon: Receipt, label: '发票打印', color: 'from-cyan-500 to-cyan-600', desc: '电子发票打印', path: '/hospital/kiosk/report' },
+  { icon: Wallet, label: '就诊卡充值', color: 'from-orange-500 to-orange-600', desc: '账户余额充值', path: '/hospital/kiosk/payment' },
+  { icon: Search, label: '信息查询', color: 'from-indigo-500 to-indigo-600', desc: '费用/就诊查询', path: '/hospital/kiosk/report' },
+  { icon: Star, label: '满意度评价', color: 'from-rose-500 to-rose-600', desc: '服务评价反馈', path: '/hospital/kiosk/register' },
 ];
 
 export default function KioskHomePage() {
@@ -51,7 +52,10 @@ export default function KioskHomePage() {
             return (
               <button
                 key={s.label}
-                onClick={() => navigate(s.path)}
+                onClick={() => {
+                  navigate(s.path);
+                  toast.success(`正在进入${s.label}`);
+                }}
                 className="flex flex-col items-center bg-white rounded-2xl p-3 shadow-md active:scale-95 transition-transform border border-slate-100"
               >
                 <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${s.color} flex items-center justify-center mb-2 shadow-lg`}>
@@ -90,7 +94,10 @@ export default function KioskHomePage() {
 
       {/* 紧急呼叫 */}
       <div className="px-4 pb-4">
-        <button className="w-full bg-red-50 text-red-600 rounded-xl py-3 flex items-center justify-center gap-2 font-bold border border-red-200 active:bg-red-100">
+        <button
+          onClick={() => toast.info('正在呼叫工作人员，请稍候...')}
+          className="w-full bg-red-50 text-red-600 rounded-xl py-3 flex items-center justify-center gap-2 font-bold border border-red-200 active:bg-red-100"
+        >
           <PhoneCall size={20} />
           紧急呼叫工作人员
         </button>

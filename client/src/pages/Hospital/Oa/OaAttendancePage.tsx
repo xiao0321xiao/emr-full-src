@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   CalendarCheck,
   UserCheck,
@@ -28,28 +28,55 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
+import { toast } from 'sonner';
+import { listUsers } from '@client/src/api/his';
+import type { HisUser } from '@shared/api.interface';
+import {
+  STATUS_LABELS,
+  STATUS_COLORS,
+  type OaAttendance,
+} from './utils/storage';
 
-const ATTENDANCE_RECORDS = [
-  { id: 'ATD001', name: '张医生', dept: '内科', date: '2024-01-15', checkIn: '07:55', checkOut: '17:30', status: 'normal', workHours: '9.0', lateMinutes: 0 },
-  { id: 'ATD002', name: '李护士', dept: '外科', date: '2024-01-15', checkIn: '08:12', checkOut: '17:25', status: 'late', workHours: '8.5', lateMinutes: 12 },
-  { id: 'ATD003', name: '王医生', dept: '儿科', date: '2024-01-15', checkIn: '07:48', checkOut: '18:10', status: 'overtime', workHours: '10.2', lateMinutes: 0 },
-  { id: 'ATD004', name: '赵护士', dept: '妇产科', date: '2024-01-15', checkIn: '-', checkOut: '-', status: 'leave', workHours: '-', lateMinutes: 0 },
-  { id: 'ATD005', name: '孙医生', dept: '骨科', date: '2024-01-15', checkIn: '08:02', checkOut: '17:35', status: 'normal', workHours: '9.1', lateMinutes: 2 },
-  { id: 'ATD006', name: '周护士', dept: 'ICU', date: '2024-01-15', checkIn: '07:50', checkOut: '20:00', status: 'overtime', workHours: '12.2', lateMinutes: 0 },
-  { id: 'ATD007', name: '吴医生', dept: '急诊科', date: '2024-01-15', checkIn: '08:25', checkOut: '17:40', status: 'late', workHours: '8.5', lateMinutes: 25 },
-  { id: 'ATD008', name: '郑护士', dept: '手术室', date: '2024-01-15', checkIn: '-', checkOut: '-', status: 'absent', workHours: '-', lateMinutes: 0 },
-  { id: 'ATD009', name: '冯医生', dept: '眼科', date: '2024-01-15', checkIn: '07:58', checkOut: '17:32', status: 'normal', workHours: '9.1', lateMinutes: 0 },
-  { id: 'ATD010', name: '陈护士', dept: '皮肤科', date: '2024-01-15', checkIn: '08:00', checkOut: '17:30', status: 'normal', workHours: '9.0', lateMinutes: 0 },
-];
+// 生成当日考勤数据（基于用户列表）
+function generateAttendance(users: HisUser[]): OaAttendance[] {
+  const statuses: OaAttendance['status'][] = ['normal', 'normal', 'normal', 'late', 'normal', 'overtime', 'leave', 'normal', 'late', 'absent'];
+  const today = new Date().toISOString().slice(0, 10);
 
-const statusConfig = {
-  normal: { label: '正常', className: 'bg-emerald-100 text-emerald-700' },
-  late: { label: '迟到', className: 'bg-amber-100 text-amber-700' },
-  early: { label: '早退', className: 'bg-orange-100 text-orange-700' },
-  overtime: { label: '加班', className: 'bg-blue-100 text-blue-700' },
-  leave: { label: '请假', className: 'bg-purple-100 text-purple-700' },
-  absent: { label: '旷工', className: 'bg-red-100 text-red-700' },
-};
+  return users.map((u, i) => {
+    const status = statuses[i % statuses.length];
+    let checkIn = '-';
+    let checkOut = '-';
+    let workHours = '-';
+    let lateMinutes = 0;
+
+    if (status === 'normal' || status === 'late' || status === 'overtime') {
+      const inHour = status === 'late' ? 8 : 7;
+      const inMin = status === 'late' ? 15 + (i % 20) : 50 + (i % 10);
+      checkIn = `${String(inHour).padStart(2, '0')}:${String(inMin).padStart(2, '0')}`;
+
+      const outHour = status === 'overtime' ? 19 + (i % 3) : 17;
+      const outMin = 20 + (i % 30);
+      checkOut = `${String(outHour).padStart(2, '0')}:${String(outMin).padStart(2, '0')}`;
+
+      const hours = (outHour * 60 + outMin - inHour * 60 - inMin) / 60;
+      workHours = Math.max(0, hours).toFixed(1);
+      lateMinutes = status === 'late' ? 15 + (i % 20) : 0;
+    }
+
+    return {
+      id: `ATD${String(i + 1).padStart(3, '0')}`,
+      userId: u.id,
+      userName: u.realName,
+      dept: u.department || '未分配',
+      date: today,
+      checkIn,
+      checkOut,
+      status,
+      workHours,
+      lateMinutes,
+    };
+  });
+}
 
 export default function OaAttendancePage() {
   const [searchKeyword, setSearchKeyword] = useState('');
@@ -57,18 +84,76 @@ export default function OaAttendancePage() {
   const [filterStatus, setFilterStatus] = useState('全部');
   const [dateRange, setDateRange] = useState('今天');
 
-  const filtered = ATTENDANCE_RECORDS.filter((r) => {
-    if (searchKeyword && !r.name.includes(searchKeyword)) return false;
+  const [records, setRecords] = useState<OaAttendance[]>([]);
+  const [users, setUsers] = useState<HisUser[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      try {
+        const res = await listUsers();
+        setUsers(res.items);
+        setRecords(generateAttendance(res.items));
+      } catch {
+        // 失败则保持空
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchUsers();
+  }, []);
+
+  const depts = Array.from(new Set(records.map((r) => r.dept).filter(Boolean)));
+
+  const filtered = records.filter((r) => {
+    if (searchKeyword && !r.userName.includes(searchKeyword)) return false;
     if (filterDept !== '全部' && r.dept !== filterDept) return false;
     if (filterStatus !== '全部' && r.status !== filterStatus) return false;
     return true;
   });
 
-  const totalStaff = 156;
-  const normalCount = ATTENDANCE_RECORDS.filter((r) => r.status === 'normal').length;
-  const lateCount = ATTENDANCE_RECORDS.filter((r) => r.status === 'late').length;
-  const leaveCount = ATTENDANCE_RECORDS.filter((r) => r.status === 'leave').length;
-  const attendanceRate = ((totalStaff - leaveCount - 1) / totalStaff * 100).toFixed(1);
+  const totalStaff = users.length || 0;
+  const normalCount = records.filter((r) => r.status === 'normal').length;
+  const lateCount = records.filter((r) => r.status === 'late').length;
+  const leaveCount = records.filter((r) => r.status === 'leave').length;
+  const absentCount = records.filter((r) => r.status === 'absent').length;
+  const attendanceRate = totalStaff > 0
+    ? ((normalCount + lateCount + records.filter((r) => r.status === 'overtime').length) / totalStaff * 100).toFixed(1)
+    : '0.0';
+
+  const handleExport = () => {
+    if (filtered.length === 0) {
+      toast.error('暂无考勤数据可导出');
+      return;
+    }
+    const headers = ['编号', '姓名', '科室', '日期', '上班打卡', '下班打卡', '状态', '工时(h)', '迟到(分钟)'];
+    const rows = filtered.map((r) => [
+      r.id,
+      r.userName,
+      r.dept,
+      r.date,
+      r.checkIn,
+      r.checkOut,
+      STATUS_LABELS[r.status] || r.status,
+      r.workHours,
+      String(r.lateMinutes),
+    ]);
+
+    const csvContent = '\uFEFF' + [headers, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `考勤记录_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${filtered.length} 条考勤记录`);
+  };
 
   return (
     <div className="space-y-4">
@@ -78,10 +163,10 @@ export default function OaAttendancePage() {
         </div>
         <div>
           <h1 className="text-xl font-bold text-slate-800">考勤管理</h1>
-          <p className="text-sm text-slate-500">员工考勤 · 打卡记录 · 请假审批</p>
+          <p className="text-sm text-slate-500">员工考勤 · 打卡记录 · 统计导出</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="w-4 h-4 mr-1" />
             导出考勤
           </Button>
@@ -104,10 +189,10 @@ export default function OaAttendancePage() {
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <UserCheck className="w-4 h-4 text-emerald-500" />
-              出勤率
+              出勤
             </div>
-            <div className="text-2xl font-bold text-emerald-600 mt-1">{attendanceRate}%</div>
-            <div className="text-xs text-slate-400 mt-1">今日</div>
+            <div className="text-2xl font-bold text-emerald-600 mt-1">{normalCount}</div>
+            <div className="text-xs text-slate-400 mt-1">出勤率 {attendanceRate}%</div>
           </CardContent>
         </Card>
         <Card className="overflow-hidden border-l-4 border-l-amber-500">
@@ -116,19 +201,19 @@ export default function OaAttendancePage() {
               <Clock className="w-4 h-4 text-amber-500" />
               迟到/早退
             </div>
-            <div className="text-2xl font-bold text-amber-600 mt-1">{lateCount + 0}</div>
+            <div className="text-2xl font-bold text-amber-600 mt-1">{lateCount}</div>
             <div className="text-xs text-slate-400 mt-1">迟到 {lateCount} 人</div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden border-l-4 border-l-purple-500">
+        <Card className="overflow-hidden border-l-4 border-l-red-500">
           <CardContent className="p-4">
             <div className="flex items-center gap-2 text-sm text-slate-500">
-              <AlertTriangle className="w-4 h-4 text-purple-500" />
-              请假/旷工
+              <AlertTriangle className="w-4 h-4 text-red-500" />
+              请假/缺勤
             </div>
-            <div className="text-2xl font-bold text-purple-600 mt-1">{leaveCount + 1}</div>
+            <div className="text-2xl font-bold text-red-600 mt-1">{leaveCount + absentCount}</div>
             <div className="text-xs text-slate-400 mt-1">
-              请假 {leaveCount} 旷工 1
+              请假 {leaveCount} 缺勤 {absentCount}
             </div>
           </CardContent>
         </Card>
@@ -165,13 +250,9 @@ export default function OaAttendancePage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="全部">全部科室</SelectItem>
-                  <SelectItem value="内科">内科</SelectItem>
-                  <SelectItem value="外科">外科</SelectItem>
-                  <SelectItem value="儿科">儿科</SelectItem>
-                  <SelectItem value="妇产科">妇产科</SelectItem>
-                  <SelectItem value="骨科">骨科</SelectItem>
-                  <SelectItem value="ICU">ICU</SelectItem>
-                  <SelectItem value="急诊科">急诊科</SelectItem>
+                  {depts.map((d) => (
+                    <SelectItem key={d} value={d}>{d}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -181,12 +262,9 @@ export default function OaAttendancePage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="全部">全部状态</SelectItem>
-                <SelectItem value="normal">正常</SelectItem>
-                <SelectItem value="late">迟到</SelectItem>
-                <SelectItem value="early">早退</SelectItem>
-                <SelectItem value="overtime">加班</SelectItem>
-                <SelectItem value="leave">请假</SelectItem>
-                <SelectItem value="absent">旷工</SelectItem>
+                {Object.entries(STATUS_LABELS).map(([key, label]) => (
+                  <SelectItem key={key} value={key}>{label}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Button size="sm">查询</Button>
@@ -206,58 +284,58 @@ export default function OaAttendancePage() {
           </Badge>
         </CardHeader>
         <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-slate-50">
-                <TableHead>编号</TableHead>
-                <TableHead>姓名</TableHead>
-                <TableHead>科室</TableHead>
-                <TableHead>日期</TableHead>
-                <TableHead className="text-center">上班打卡</TableHead>
-                <TableHead className="text-center">下班打卡</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead className="text-right">工时</TableHead>
-                <TableHead className="text-right">迟到(分钟)</TableHead>
-                <TableHead className="text-right">操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((record) => (
-                <TableRow key={record.id} className="hover:bg-slate-50">
-                  <TableCell className="font-mono text-xs text-slate-500">{record.id}</TableCell>
-                  <TableCell className="font-medium text-slate-800">{record.name}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{record.dept}</TableCell>
-                  <TableCell className="text-sm text-slate-500">{record.date}</TableCell>
-                  <TableCell className="text-center font-mono text-sm text-slate-600">{record.checkIn}</TableCell>
-                  <TableCell className="text-center font-mono text-sm text-slate-600">{record.checkOut}</TableCell>
-                  <TableCell>
-                    <Badge className={`text-xs ${statusConfig[record.status as keyof typeof statusConfig].className}`}>
-                      {statusConfig[record.status as keyof typeof statusConfig].label}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-sm text-slate-600">{record.workHours}h</TableCell>
-                  <TableCell className="text-right">
-                    <span className={`text-sm font-mono ${record.lateMinutes > 0 ? 'text-amber-600' : 'text-slate-400'}`}>
-                      {record.lateMinutes > 0 ? record.lateMinutes : '-'}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <button className="text-sm text-blue-600 hover:text-blue-700 mr-2">详情</button>
-                    <button className="text-sm text-slate-500 hover:text-slate-700">补卡</button>
-                  </TableCell>
+          {loading ? (
+            <div className="py-16 text-center text-sm text-slate-400">
+              <CalendarCheck className="w-8 h-8 mx-auto mb-2 text-slate-300 animate-pulse" />
+              加载中...
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="py-16 text-center text-sm text-slate-400">
+              <CalendarCheck className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+              暂无考勤记录
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50">
+                  <TableHead>编号</TableHead>
+                  <TableHead>姓名</TableHead>
+                  <TableHead>科室</TableHead>
+                  <TableHead>日期</TableHead>
+                  <TableHead className="text-center">上班打卡</TableHead>
+                  <TableHead className="text-center">下班打卡</TableHead>
+                  <TableHead>状态</TableHead>
+                  <TableHead className="text-right">工时</TableHead>
+                  <TableHead className="text-right">迟到(分钟)</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-        <div className="px-4 py-3 border-t border-slate-200 flex items-center justify-between text-sm text-slate-500">
-          <span>显示 1-{filtered.length} 条</span>
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="sm" disabled>上一页</Button>
-            <Button variant="outline" size="sm" className="bg-blue-50 text-blue-600 border-blue-200">1</Button>
-            <Button variant="outline" size="sm">2</Button>
-            <Button variant="outline" size="sm">下一页</Button>
-          </div>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((record) => (
+                  <TableRow key={record.id} className="hover:bg-slate-50">
+                    <TableCell className="font-mono text-xs text-slate-500">{record.id}</TableCell>
+                    <TableCell className="font-medium text-slate-800">{record.userName}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{record.dept}</TableCell>
+                    <TableCell className="text-sm text-slate-500">{record.date}</TableCell>
+                    <TableCell className="text-center font-mono text-sm text-slate-600">{record.checkIn}</TableCell>
+                    <TableCell className="text-center font-mono text-sm text-slate-600">{record.checkOut}</TableCell>
+                    <TableCell>
+                      <Badge className={`text-xs ${STATUS_COLORS[record.status]}`}>
+                        {STATUS_LABELS[record.status]}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-sm text-slate-600">
+                      {record.workHours !== '-' ? `${record.workHours}h` : '-'}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <span className={`text-sm font-mono ${record.lateMinutes > 0 ? 'text-amber-600' : 'text-slate-400'}`}>
+                        {record.lateMinutes > 0 ? record.lateMinutes : '-'}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </div>
       </Card>
     </div>

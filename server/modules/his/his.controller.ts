@@ -75,6 +75,8 @@ import type {
   ClinicRecord,
   ClinicRecordListResponse,
   UpdateClinicRecordRequest,
+  UpdateHisInpatientDiagnosisRequest,
+  HisInpatient,
 } from '@shared/api.interface';
 
 @Controller('api/his')
@@ -150,6 +152,15 @@ export class HisController {
   ) {
     await this.hisService.transferInpatient(id, dto);
     return { success: true };
+  }
+
+  // 更新住院患者诊断
+  @Patch('inpatients/:id/diagnosis')
+  async updateInpatientDiagnosis(
+    @Param('id') id: string,
+    @Body() dto: UpdateHisInpatientDiagnosisRequest,
+  ): Promise<HisInpatient> {
+    return this.hisService.updateInpatientDiagnosis(id, dto.diagnosis);
   }
 
   // 查询医嘱列表，可按患者、状态、类型过滤

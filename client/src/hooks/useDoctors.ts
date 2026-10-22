@@ -1,37 +1,52 @@
 import { useState, useEffect } from 'react';
-import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
+import { listUsers } from '@client/src/api/his';
+import type { HisUser } from '@shared/api.interface';
+import type { Doctor } from '@client/src/data/doctors';
 
-const STORAGE_KEY = 'his_doctors';
+function hisUserToDoctor(user: HisUser): Doctor {
+  const dept = user.department || '未分配';
+  const depts = user.department ? [user.department] : ['未分配'];
+  const deptIds = user.departmentId ? [user.departmentId] : undefined;
+  return {
+    id: user.id,
+    name: user.realName,
+    department: dept,
+    departments: depts,
+    deptId: user.departmentId,
+    deptIds,
+    title: user.title || '医师',
+    level: user.level,
+    hasSignature: !!user.signatureUrl,
+    signatureData: user.signatureUrl,
+  };
+}
 
 export function useDoctors() {
-  const [doctors, setDoctors] = useState<Doctor[]>(() => {
-    if (typeof window === 'undefined') return DEFAULT_DOCTORS;
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const loadDoctors = async () => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Doctor[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
+      setLoading(true);
+      const res = await listUsers({ role: 'doctor' });
+      const users: HisUser[] = res.items || [];
+      const active = users.filter((u: HisUser) => u.isActive);
+      setDoctors(active.map(hisUserToDoctor));
     } catch {
-      // ignore
+      setDoctors([]);
+    } finally {
+      setLoading(false);
     }
-    return DEFAULT_DOCTORS;
-  });
+  };
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(doctors));
-    } catch {
-      // ignore
-    }
-  }, [doctors]);
+    loadDoctors();
+  }, []);
 
   const addDoctor = (doctor: Omit<Doctor, 'id'>) => {
     const newDoctor: Doctor = {
       ...doctor,
-      id: Date.now().toString(),
+      id: `custom_${Date.now()}`,
     };
     setDoctors((prev) => [...prev, newDoctor]);
     return newDoctor;
@@ -51,9 +66,11 @@ export function useDoctors() {
 
   return {
     doctors,
+    loading,
     addDoctor,
     removeDoctor,
     updateDoctor,
     defaultDoctor,
+    refresh: loadDoctors,
   };
 }

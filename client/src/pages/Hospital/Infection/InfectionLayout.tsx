@@ -110,10 +110,9 @@ export default function InfectionLayout() {
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
           <span className="text-sm text-slate-500">当前位置：医院感染控制系统</span>
-          <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
-            <span>感控医师：李感控</span>
-            <span>科室：院感科</span>
-          </div>
+           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
+             <span>科室：院感科</span>
+           </div>
         </header>
         <main className="flex-1 overflow-auto p-4"><Outlet /></main>
       </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Pill,
   Percent,
@@ -8,10 +8,16 @@ import {
   Search,
   User,
   Eye,
+  Plus,
+  X,
+  FileText,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
+import { Button } from '@client/src/components/ui/button';
+import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Table,
   TableHeader,
@@ -27,39 +33,39 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
-
-const usageStats = [
-  { label: '抗菌药物使用率', value: '58.6', unit: '%', target: '≤60%', icon: Percent, color: 'text-emerald-600', pass: true },
-  { label: '使用强度(DDDs)', value: '42.3', unit: 'DDD/100人天', target: '≤40', icon: Activity, color: 'text-amber-600', pass: false },
-  { label: '微生物送检率', value: '48.2', unit: '%', target: '≥50%', icon: BarChart3, color: 'text-amber-600', pass: false },
-  { label: '特殊使用级 DDDs', value: '8.6', unit: 'DDD/100人天', target: '≤10%', icon: TrendingUp, color: 'text-emerald-600', pass: true },
-];
-
-const topDrugs = [
-  { rank: 1, name: '头孢哌酮舒巴坦', usage: 1258, ddds: 856, dept: 'ICU' },
-  { rank: 2, name: '哌拉西林他唑巴坦', usage: 1086, ddds: 724, dept: '呼吸内科' },
-  { rank: 3, name: '左氧氟沙星', usage: 968, ddds: 642, dept: '呼吸内科' },
-  { rank: 4, name: '莫西沙星', usage: 856, ddds: 570, dept: '感染科' },
-  { rank: 5, name: '美罗培南', usage: 768, ddds: 512, dept: 'ICU' },
-  { rank: 6, name: '万古霉素', usage: 652, ddds: 434, dept: 'ICU' },
-  { rank: 7, name: '头孢他啶', usage: 586, ddds: 390, dept: '普外科' },
-  { rank: 8, name: '阿莫西林克拉维酸', usage: 520, ddds: 346, dept: '儿科' },
-  { rank: 9, name: '阿奇霉素', usage: 468, ddds: 312, dept: '呼吸内科' },
-  { rank: 10, name: '头孢呋辛', usage: 420, ddds: 280, dept: '骨科' },
-];
+import { DoctorSelect } from '@client/src/components/selectors';
+import { DepartmentSelect } from '@client/src/components/selectors';
+import { DrugSelect } from '@client/src/components/selectors';
+import type { Doctor } from '@client/src/data/doctors';
+import type { HisDepartment } from '@shared/api.interface';
+import type { DrugSpecItem } from '@client/src/data/drugs';
 
 interface AntibioticPrescription {
   id: string;
-  patient: string;
+  patientName: string;
+  patientId: string;
   drug: string;
+  drugId: string;
+  deptId: string;
   dept: string;
-  doctor: string;
-  result: string;
+  doctorId: string;
+  doctorName: string;
+  result: 'reasonable' | 'unreasonable' | 'pending';
   issue: string;
+  dosage: string;
+  duration: string;
+  createdAt: string;
 }
 
-const prescriptionReviews: AntibioticPrescription[] = [];
+const STORAGE_KEY = 'antibiotic_prescriptions';
 
 const drugClasses = [
   {
@@ -70,34 +76,148 @@ const drugClasses = [
   {
     level: '限制级',
     color: 'bg-amber-500',
-    drugs: ['头孢哌酮舒巴坦', '哌拉西林他唑巴坦', '头孢他啶', '头孢吡肟', '莫西沙星', '阿奇霉素', '万古霉素(口服)'],
+    drugs: ['头孢哌酮舒巴坦', '哌拉西林他唑巴坦', '头孢他啶', '头孢吡肟', '莫西沙星', '阿奇霉素'],
   },
   {
     level: '特殊使用级',
     color: 'bg-red-500',
-    drugs: ['美罗培南', '亚胺培南', '万古霉素(静滴)', '利奈唑胺', '卡泊芬净', '伏立康唑', '多黏菌素B'],
+    drugs: ['美罗培南', '亚胺培南', '万古霉素', '利奈唑胺', '卡泊芬净', '伏立康唑', '多黏菌素B'],
   },
 ];
 
+function generateId(): string {
+  return `ABX${Date.now()}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
+}
+
 export default function AntibioticPage() {
+  const [prescriptions, setPrescriptions] = useState<AntibioticPrescription[]>([]);
   const [activeTab, setActiveTab] = useState('statistics');
   const [searchKeyword, setSearchKeyword] = useState('');
+  const [resultFilter, setResultFilter] = useState('all');
+  const [showReviewDialog, setShowReviewDialog] = useState(false);
+  const [currentPrescription, setCurrentPrescription] = useState<AntibioticPrescription | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
 
-  const maxUsage = Math.max(...topDrugs.map((d) => d.usage));
-  const filteredReviews = prescriptionReviews.filter(
-    (r) => r.patient.includes(searchKeyword) || r.drug.includes(searchKeyword)
-  );
+  // 表单
+  const [patientName, setPatientName] = useState('');
+  const [selectedDrug, setSelectedDrug] = useState<{ id: string; name: string } | null>(null);
+  const [selectedDept, setSelectedDept] = useState<HisDepartment | null>(null);
+  const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
+  const [dosage, setDosage] = useState('');
+  const [duration, setDuration] = useState('');
+  const [reviewResult, setReviewResult] = useState<'reasonable' | 'unreasonable'>('reasonable');
+  const [reviewIssue, setReviewIssue] = useState('');
+
+  useEffect(() => {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      try { setPrescriptions(JSON.parse(saved)); } catch { /* ignore */ }
+    }
+  }, []);
+
+  const savePrescriptions = (data: AntibioticPrescription[]) => {
+    setPrescriptions(data);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  };
+
+  // 统计指标
+  const totalCount = prescriptions.length;
+  const reviewedCount = prescriptions.filter((p) => p.result !== 'pending').length;
+  const reasonableCount = prescriptions.filter((p) => p.result === 'reasonable').length;
+  const unreasonableCount = prescriptions.filter((p) => p.result === 'unreasonable').length;
+  const usageRate = reviewedCount > 0 ? ((reasonableCount / reviewedCount) * 100).toFixed(1) : '0.0';
+  const pendingCount = prescriptions.filter((p) => p.result === 'pending').length;
+
+  const usageStats = [
+    { label: '处方总数', value: String(totalCount), unit: '张', target: '-', icon: Pill, color: 'text-blue-600', pass: true },
+    { label: '合理使用率', value: usageRate, unit: '%', target: '≥60%', icon: Percent, color: 'text-emerald-600', pass: Number(usageRate) >= 60 },
+    { label: '已点评', value: String(reviewedCount), unit: '张', target: '-', icon: BarChart3, color: 'text-purple-600', pass: true },
+    { label: '待点评', value: String(pendingCount), unit: '张', target: '-', icon: Activity, color: 'text-amber-600', pass: pendingCount === 0 },
+  ];
+
+  // 药品使用排行
+  const drugCountMap = new Map<string, number>();
+  prescriptions.forEach((p) => {
+    drugCountMap.set(p.drug, (drugCountMap.get(p.drug) || 0) + 1);
+  });
+  const topDrugs = Array.from(drugCountMap.entries())
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 10);
+  const maxUsage = topDrugs.length > 0 ? Math.max(...topDrugs.map((d) => d.count)) : 1;
+
+  const filteredReviews = prescriptions.filter((r) => {
+    const matchKw = !searchKeyword || r.patientName.includes(searchKeyword) || r.drug.includes(searchKeyword);
+    const matchResult = resultFilter === 'all' || r.result === resultFilter;
+    return matchKw && matchResult;
+  });
+
+  const resetForm = () => {
+    setPatientName('');
+    setSelectedDrug(null);
+    setSelectedDept(null);
+    setSelectedDoctor(null);
+    setDosage('');
+    setDuration('');
+  };
+
+  const handleAddPrescription = () => {
+    if (!patientName || !selectedDrug) return;
+    const newRx: AntibioticPrescription = {
+      id: generateId(),
+      patientName,
+      patientId: '',
+      drug: selectedDrug.name,
+      drugId: selectedDrug.id,
+      deptId: selectedDept?.id || '',
+      dept: selectedDept?.name || '',
+      doctorId: selectedDoctor?.id || '',
+      doctorName: selectedDoctor?.name || '',
+      result: 'pending',
+      issue: '',
+      dosage,
+      duration,
+      createdAt: new Date().toISOString(),
+    };
+    savePrescriptions([newRx, ...prescriptions]);
+    setShowAdd(false);
+    resetForm();
+  };
+
+  const handleViewReview = (rx: AntibioticPrescription) => {
+    setCurrentPrescription(rx);
+    setReviewResult(rx.result === 'pending' ? 'reasonable' : rx.result);
+    setReviewIssue(rx.issue);
+    setShowReviewDialog(true);
+  };
+
+  const handleSaveReview = () => {
+    if (!currentPrescription) return;
+    const updated = prescriptions.map((p) =>
+      p.id === currentPrescription.id
+        ? { ...p, result: reviewResult, issue: reviewIssue }
+        : p
+    );
+    savePrescriptions(updated);
+    setShowReviewDialog(false);
+  };
+
+  const handleDrugSelect = (drug: DrugSpecItem) => {
+    setSelectedDrug({ id: drug.id, name: drug.genericName });
+  };
 
   return (
     <div className="space-y-4">
       {/* 页面标题 */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
-          <Pill className="w-5 h-5 text-white" />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold text-slate-800">抗菌药物管理</h1>
-          <p className="text-sm text-slate-500">抗菌药物使用监测与管理</p>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
+            <Pill className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-800">抗菌药物管理</h1>
+            <p className="text-sm text-slate-500">抗菌药物使用监测与处方点评</p>
+          </div>
         </div>
       </div>
 
@@ -116,10 +236,12 @@ export default function AntibioticPage() {
                       <span className="text-xs font-normal text-slate-500 ml-1">{stat.unit}</span>
                     </p>
                     <div className="flex items-center gap-1 mt-1">
-                      <span className="text-[10px] text-slate-400">目标：{stat.target}</span>
-                      <Badge variant={stat.pass ? 'default' : 'destructive'} className="text-[10px] px-1.5 py-0">
-                        {stat.pass ? '达标' : '未达标'}
-                      </Badge>
+                      {stat.target !== '-' && <span className="text-[10px] text-slate-400">目标：{stat.target}</span>}
+                      {totalCount > 0 && (
+                        <Badge variant={stat.pass ? 'default' : 'destructive'} className="text-[10px] px-1.5 py-0">
+                          {stat.pass ? '达标' : '未达标'}
+                        </Badge>
+                      )}
                     </div>
                   </div>
                   <Icon className={`w-5 h-5 ${stat.color}`} />
@@ -143,32 +265,38 @@ export default function AntibioticPage() {
             </div>
 
             <TabsContent value="statistics" className="p-0 pt-2">
-              <CardHeader className="py-3 px-4 border-b border-slate-200">
-                <CardTitle className="text-base font-medium">抗菌药物使用排行 TOP10</CardTitle>
+              <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between">
+                <CardTitle className="text-base font-medium">抗菌药物使用排行</CardTitle>
+                <Badge variant="secondary" className="text-xs">共 {topDrugs.length} 种</Badge>
               </CardHeader>
               <div className="p-4">
-                <div className="space-y-2">
-                  {topDrugs.map((drug) => (
-                    <div key={drug.rank} className="flex items-center gap-3">
-                      <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white ${
-                        drug.rank <= 3 ? 'bg-blue-500' : 'bg-slate-400'
-                      }`}>
-                        {drug.rank}
-                      </span>
-                      <div className="w-32 text-sm text-slate-700 truncate">{drug.name}</div>
-                      <div className="flex-1 h-5 bg-slate-100 rounded overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-blue-400 to-blue-600 rounded flex items-center justify-end pr-2"
-                          style={{ width: `${(drug.usage / maxUsage) * 100}%` }}
-                        >
-                          <span className="text-xs text-white font-medium">{drug.usage}</span>
+                {topDrugs.length === 0 ? (
+                  <div className="h-40 flex items-center justify-center text-sm text-slate-400">
+                    暂无数据，到"处方点评"页签添加处方
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {topDrugs.map((drug, idx) => (
+                      <div key={drug.name} className="flex items-center gap-3">
+                        <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white ${
+                          idx < 3 ? 'bg-blue-500' : 'bg-slate-400'
+                        }`}>
+                          {idx + 1}
+                        </span>
+                        <div className="w-40 text-sm text-slate-700 truncate">{drug.name}</div>
+                        <div className="flex-1 h-5 bg-slate-100 rounded overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-blue-400 to-blue-600 rounded flex items-center justify-end pr-2"
+                            style={{ width: `${(drug.count / maxUsage) * 100}%` }}
+                          >
+                            <span className="text-xs text-white font-medium">{drug.count}</span>
+                          </div>
                         </div>
+                        <span className="text-xs text-slate-500 w-16 text-right">次</span>
                       </div>
-                      <span className="text-xs text-slate-500 w-20 text-right">DDDs: {drug.ddds}</span>
-                      <Badge variant="outline" className="text-xs w-16 justify-center">{drug.dept}</Badge>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </TabsContent>
 
@@ -183,7 +311,7 @@ export default function AntibioticPage() {
                     onChange={(e) => setSearchKeyword(e.target.value)}
                   />
                 </div>
-                <Select defaultValue="all">
+                <Select value={resultFilter} onValueChange={setResultFilter}>
                   <SelectTrigger className="w-28 h-9 text-sm">
                     <SelectValue placeholder="点评结果" />
                   </SelectTrigger>
@@ -191,8 +319,13 @@ export default function AntibioticPage() {
                     <SelectItem value="all">全部</SelectItem>
                     <SelectItem value="reasonable">合理</SelectItem>
                     <SelectItem value="unreasonable">不合理</SelectItem>
+                    <SelectItem value="pending">待点评</SelectItem>
                   </SelectContent>
                 </Select>
+                <Button size="sm" onClick={() => setShowAdd(true)}>
+                  <Plus className="w-4 h-4 mr-1" />
+                  新增处方
+                </Button>
               </div>
               <div className="overflow-x-auto">
                 <Table>
@@ -202,43 +335,59 @@ export default function AntibioticPage() {
                       <TableHead>患者</TableHead>
                       <TableHead>药品</TableHead>
                       <TableHead>科室</TableHead>
-                      <TableHead>医生</TableHead>
+                      <TableHead>开方医生</TableHead>
+                      <TableHead>剂量/疗程</TableHead>
                       <TableHead>点评结果</TableHead>
                       <TableHead>问题类型</TableHead>
                       <TableHead className="text-right">操作</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredReviews.map((r) => (
-                      <TableRow key={r.id} className="hover:bg-slate-50">
-                        <TableCell className="font-mono text-xs text-slate-600">{r.id}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
-                              <User className="w-3.5 h-3.5 text-blue-600" />
-                            </div>
-                            <span className="text-sm text-slate-700">{r.patient}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm text-slate-600">{r.drug}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{r.dept}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{r.doctor}</TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={r.result === 'reasonable' ? 'default' : 'destructive'}
-                            className={`text-xs ${r.result === 'reasonable' ? 'bg-emerald-500' : ''}`}
-                          >
-                            {r.result === 'reasonable' ? '合理' : '不合理'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-sm text-slate-600">{r.issue}</TableCell>
-                        <TableCell className="text-right">
-                          <button className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-1 ml-auto">
-                            <Eye size={14} /> 查看
-                          </button>
+                    {filteredReviews.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={9} className="text-center py-12 text-sm text-slate-400">
+                          <FileText className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+                          暂无处方，点击"新增处方"添加
                         </TableCell>
                       </TableRow>
-                    ))}
+                    ) : (
+                      filteredReviews.map((r) => (
+                        <TableRow key={r.id} className="hover:bg-slate-50">
+                          <TableCell className="font-mono text-xs text-slate-600">{r.id}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
+                                <User className="w-3.5 h-3.5 text-blue-600" />
+                              </div>
+                              <span className="text-sm text-slate-700">{r.patientName}</span>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm text-slate-600">{r.drug}</TableCell>
+                          <TableCell className="text-sm text-slate-600">{r.dept || '-'}</TableCell>
+                          <TableCell className="text-sm text-slate-600">{r.doctorName || '-'}</TableCell>
+                          <TableCell className="text-xs text-slate-500">
+                            {r.dosage || '-'} / {r.duration || '-'}
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={r.result === 'reasonable' ? 'default' : r.result === 'unreasonable' ? 'destructive' : 'secondary'}
+                              className={`text-xs ${r.result === 'reasonable' ? 'bg-emerald-500' : ''}`}
+                            >
+                              {r.result === 'reasonable' ? '合理' : r.result === 'unreasonable' ? '不合理' : '待点评'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-sm text-slate-600 max-w-[120px] truncate">{r.issue || '-'}</TableCell>
+                          <TableCell className="text-right">
+                            <button
+                              onClick={() => handleViewReview(r)}
+                              className="text-sm text-blue-600 hover:text-blue-700 flex items-center gap-1 ml-auto"
+                            >
+                              <Eye size={14} /> {r.result === 'pending' ? '点评' : '查看'}
+                            </button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
                   </TableBody>
                 </Table>
               </div>
@@ -271,6 +420,142 @@ export default function AntibioticPage() {
           </Tabs>
         </CardContent>
       </Card>
+
+      {/* 新增处方弹窗 */}
+      <Dialog open={showAdd} onOpenChange={(o) => { setShowAdd(o); if (!o) resetForm(); }}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>新增抗菌药物处方</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
+                <Input
+                  className="h-9 text-sm"
+                  value={patientName}
+                  onChange={(e) => setPatientName(e.target.value)}
+                  placeholder="请输入患者姓名"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">抗菌药物 <span className="text-red-500">*</span></Label>
+                <DrugSelect
+                  value={selectedDrug?.id || ''}
+                  onChange={handleDrugSelect}
+                  allowCustom
+                  placeholder="选择药物"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">开方科室</Label>
+                <DepartmentSelect
+                  value={selectedDept?.id || ''}
+                  onChange={setSelectedDept}
+                  allowCreate
+                  placeholder="选择科室"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">开方医生</Label>
+                <DoctorSelect
+                  value={selectedDoctor?.id || ''}
+                  onChange={setSelectedDoctor}
+                  allowCreate
+                  placeholder="选择医生"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">剂量</Label>
+                <Input
+                  className="h-9 text-sm"
+                  value={dosage}
+                  onChange={(e) => setDosage(e.target.value)}
+                  placeholder="如：1g q12h"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">疗程</Label>
+                <Input
+                  className="h-9 text-sm"
+                  value={duration}
+                  onChange={(e) => setDuration(e.target.value)}
+                  placeholder="如：7天"
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => { setShowAdd(false); resetForm(); }}>取消</Button>
+            <Button size="sm" onClick={handleAddPrescription} disabled={!patientName || !selectedDrug}>
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 处方点评弹窗 */}
+      <Dialog open={showReviewDialog} onOpenChange={setShowReviewDialog}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>处方点评</span>
+              <button onClick={() => setShowReviewDialog(false)} className="text-slate-400 hover:text-slate-600">
+                <X size={18} />
+              </button>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="bg-blue-50 rounded-lg p-3 space-y-1 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">处方号</span>
+                <span className="font-mono text-slate-800">{currentPrescription?.id}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">患者</span>
+                <span className="text-slate-800">{currentPrescription?.patientName}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">药品</span>
+                <span className="text-slate-800">{currentPrescription?.drug}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">开方医生</span>
+                <span className="text-slate-800">{currentPrescription?.doctorName || '-'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">剂量/疗程</span>
+                <span className="text-slate-800">{currentPrescription?.dosage || '-'} / {currentPrescription?.duration || '-'}</span>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">点评结果 <span className="text-red-500">*</span></Label>
+              <Select value={reviewResult} onValueChange={(v: 'reasonable' | 'unreasonable') => setReviewResult(v)}>
+                <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="reasonable">合理</SelectItem>
+                  <SelectItem value="unreasonable">不合理</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">{reviewResult === 'unreasonable' ? '问题类型 / 原因' : '点评意见'}</Label>
+              <Textarea
+                className="text-sm min-h-[80px]"
+                placeholder={reviewResult === 'unreasonable' ? '请描述不合理原因，如：选药不当、剂量过大、疗程过长等' : '请输入点评意见'}
+                value={reviewIssue}
+                onChange={(e) => setReviewIssue(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setShowReviewDialog(false)}>取消</Button>
+            <Button size="sm" onClick={handleSaveReview}>保存点评</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

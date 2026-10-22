@@ -1,25 +1,23 @@
 import { useState } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import {
   CalendarDays,
   Plus,
   Filter,
   Scissors,
-  User,
-  Clock,
   AlertTriangle,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { Button } from '@client/src/components/ui/button';
 import {
-  SURGERY_DEPARTMENTS,
   ANESTHESIA_TYPES,
   INCISION_GRADES,
   HEALING_GRADES,
 } from '@client/src/data/surgery-library';
 import {
   searchSurgeries,
-  getAllChapters,
   type SurgeryItem,
 } from '@client/src/data/surgery-catalog';
 import { Badge } from '@client/src/components/ui/badge';
@@ -39,6 +37,10 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 
 const ROOMS = ['OR-01', 'OR-02', 'OR-03', 'OR-04', 'OR-05', 'OR-06', 'OR-07', 'OR-08'];
 
@@ -51,19 +53,17 @@ interface Surgery {
   id: string;
   room: string;
   startTime: string;
-  duration: number; // hours
+  duration: number;
   patient: string;
   surgery: string;
   surgeon: string;
   type: string;
   anesthesiaType: string;
+  surgeryDate: string;
 }
 
-const MOCK_SURGERIES: Surgery[] = [];
-
-const SURGEONS = ['王主任', '李主任', '孙主任', '钱主任', '赵医生', '郑医生', '冯医生', '陈医生'];
-
 export default function SchedulePage() {
+  const [surgeries, setSurgeries] = useLocalStorage<Surgery[]>('or_surgeries', []);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState('all');
   const [surgerySearch, setSurgerySearch] = useState('');
@@ -73,8 +73,8 @@ export default function SchedulePage() {
     gender: '男',
     age: '',
     surgeryName: '',
-    surgeryType: '普通外科',
-    surgeon: '王主任',
+    surgeryType: '',
+    surgeon: '',
     assistant: '',
     anesthesiaType: '全身麻醉（气管插管全麻）',
     duration: '2',
@@ -88,8 +88,8 @@ export default function SchedulePage() {
   });
 
   const filteredSurgeries = selectedRoom === 'all'
-    ? MOCK_SURGERIES
-    : MOCK_SURGERIES.filter((s) => s.room === selectedRoom);
+    ? surgeries
+    : surgeries.filter((s) => s.room === selectedRoom);
 
   const getTimePosition = (time: string) => {
     const [hour, min] = time.split(':').map(Number);
@@ -138,6 +138,60 @@ export default function SchedulePage() {
     return colors[type] || 'bg-slate-500';
   };
 
+  const resetForm = () => {
+    setFormData({
+      patientName: '',
+      gender: '男',
+      age: '',
+      surgeryName: '',
+       surgeryType: '',
+      surgeon: '',
+      assistant: '',
+      anesthesiaType: '全身麻醉（气管插管全麻）',
+      duration: '2',
+      room: 'OR-01',
+      appointmentTime: '08:00',
+      diagnosis: '',
+      postopDiagnosis: '',
+      incisionGrade: 'I类切口（清洁切口）',
+      healingGrade: '甲级愈合',
+      surgeryDate: new Date().toISOString().split('T')[0],
+    });
+    setSurgerySearch('');
+    setShowSuggestions(false);
+  };
+
+  const handleSubmit = () => {
+    if (!formData.patientName.trim()) {
+      toast.error('请输入患者姓名');
+      return;
+    }
+    if (!formData.surgeryName.trim()) {
+      toast.error('请输入手术名称');
+      return;
+    }
+    if (!formData.surgeon.trim()) {
+      toast.error('请选择主刀医生');
+      return;
+    }
+    const newSurgery: Surgery = {
+      id: `S${Date.now()}`,
+      room: formData.room,
+      startTime: formData.appointmentTime,
+      duration: Number(formData.duration) || 2,
+      patient: formData.patientName,
+      surgery: formData.surgeryName,
+      surgeon: formData.surgeon,
+       type: formData.surgeryType,
+       anesthesiaType: formData.anesthesiaType,
+       surgeryDate: formData.surgeryDate,
+     };
+    setSurgeries((prev) => [...prev, newSurgery]);
+    setShowAddDialog(false);
+    resetForm();
+    toast.success(`手术申请已提交：${formData.patientName} - ${formData.surgeryName}`);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -147,7 +201,7 @@ export default function SchedulePage() {
           </div>
           <div>
             <h1 className="text-xl font-bold text-slate-800">手术排班</h1>
-            <p className="text-sm text-slate-500">手术室排班表 · 2024年1月15日</p>
+            <p className="text-sm text-slate-500">手术室排班表</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -268,32 +322,43 @@ export default function SchedulePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {MOCK_SURGERIES.map((s, idx) => (
-                <tr key={s.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-2 text-slate-500">{idx + 1}</td>
-                  <td className="px-4 py-2">
-                    <Badge variant="outline" className="text-xs">{s.room}</Badge>
+              {surgeries.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
+                    暂无手术安排
                   </td>
-                  <td className="px-4 py-2 text-slate-600">{s.startTime}</td>
-                  <td className="px-4 py-2 font-medium text-slate-800">{s.patient}</td>
-                  <td className="px-4 py-2 text-slate-600">{s.surgery}</td>
-                  <td className="px-4 py-2 text-slate-600 text-xs">{s.anesthesiaType || '-'}</td>
-                  <td className="px-4 py-2">
-                    <span className={`inline-block px-2 py-0.5 rounded text-xs text-white ${getTypeColor(s.type)}`}>
-                      {s.type}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2 text-slate-600">{s.surgeon}</td>
-                  <td className="px-4 py-2 text-slate-500">{s.duration}h</td>
                 </tr>
-              ))}
+              ) : (
+                surgeries.map((s, idx) => (
+                  <tr key={s.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-2 text-slate-500">{idx + 1}</td>
+                    <td className="px-4 py-2">
+                      <Badge variant="outline" className="text-xs">{s.room}</Badge>
+                    </td>
+                    <td className="px-4 py-2 text-slate-600">{s.startTime}</td>
+                    <td className="px-4 py-2 font-medium text-slate-800">{s.patient}</td>
+                    <td className="px-4 py-2 text-slate-600">{s.surgery}</td>
+                    <td className="px-4 py-2 text-slate-600 text-xs">{s.anesthesiaType || '-'}</td>
+                    <td className="px-4 py-2">
+                      <span className={`inline-block px-2 py-0.5 rounded text-xs text-white ${getTypeColor(s.type)}`}>
+                        {s.type}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2 text-slate-600">{s.surgeon}</td>
+                    <td className="px-4 py-2 text-slate-500">{s.duration}h</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </Card>
 
       {/* 新增手术申请弹窗 */}
-      <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+      <Dialog open={showAddDialog} onOpenChange={(open) => {
+        setShowAddDialog(open);
+        if (!open) resetForm();
+      }}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>新增手术申请</DialogTitle>
@@ -302,11 +367,11 @@ export default function SchedulePage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">患者姓名</Label>
-                <Input
-                  className="h-9 text-sm"
+                <PatientSelect
                   value={formData.patientName}
-                  onChange={(e) => setFormData({ ...formData, patientName: e.target.value })}
-                  placeholder="请输入患者姓名"
+                  onChange={(p) => setFormData({ ...formData, patientName: p.name })}
+                  placeholder="搜索或输入患者姓名"
+                  allowCreate
                 />
               </div>
               <div className="space-y-1">
@@ -346,25 +411,18 @@ export default function SchedulePage() {
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs">手术科室</Label>
-                <Select
-                  value={formData.surgeryType}
-                  onValueChange={(v) => {
-                    setFormData({ ...formData, surgeryType: v });
-                    setSurgerySearch('');
-                  }}
-                >
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SURGERY_DEPARTMENTS.map((t) => (
-                      <SelectItem key={t} value={t}>{t}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+               <div className="space-y-1">
+                 <Label className="text-xs">手术科室</Label>
+                 <DepartmentSelect
+                   value={formData.surgeryType}
+                   onChange={(d) => {
+                     setFormData({ ...formData, surgeryType: d.name });
+                     setSurgerySearch('');
+                   }}
+                   placeholder="请选择手术科室"
+                   allowCreate
+                 />
+               </div>
               <div className="space-y-1 relative">
                 <Label className="text-xs">手术名称（可搜索）</Label>
                 <Input
@@ -412,39 +470,34 @@ export default function SchedulePage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">麻醉方式</Label>
-                <Select value={formData.anesthesiaType} onValueChange={(v) => setFormData({ ...formData, anesthesiaType: v })}>
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ANESTHESIA_TYPES.map((t) => (
-                      <SelectItem key={t} value={t}>{t}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <ComboboxSelect
+                  value={formData.anesthesiaType}
+                  onChange={(v) => setFormData({ ...formData, anesthesiaType: v })}
+                  options={ANESTHESIA_TYPES.map((t) => ({ value: t, label: t }))}
+                  placeholder="请选择麻醉方式"
+                  searchPlaceholder="搜索麻醉方式"
+                  allowCustom
+                  size="default"
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">主刀医生</Label>
-                <Select value={formData.surgeon} onValueChange={(v) => setFormData({ ...formData, surgeon: v })}>
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SURGEONS.map((s) => (
-                      <SelectItem key={s} value={s}>{s}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">助手</Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={formData.assistant}
-                  onChange={(e) => setFormData({ ...formData, assistant: e.target.value })}
-                  placeholder="请输入助手姓名"
+                <DoctorSelect
+                  value={formData.surgeon}
+                  onChange={(d) => setFormData({ ...formData, surgeon: d.name })}
+                  placeholder="搜索或输入主刀医生姓名"
+                  allowCreate
                 />
               </div>
+               <div className="space-y-1">
+                 <Label className="text-xs">助手</Label>
+                 <DoctorSelect
+                   value={formData.assistant}
+                   onChange={(d) => setFormData({ ...formData, assistant: d.name })}
+                   placeholder="搜索或输入助手姓名"
+                   allowCreate
+                 />
+               </div>
               <div className="space-y-1">
                 <Label className="text-xs">预约时间</Label>
                 <Select value={formData.appointmentTime} onValueChange={(v) => setFormData({ ...formData, appointmentTime: v })}>
@@ -467,8 +520,6 @@ export default function SchedulePage() {
                   placeholder="2"
                 />
               </div>
-            </div>
-
               <div className="space-y-1">
                 <Label className="text-xs">手术日期</Label>
                 <Input
@@ -530,10 +581,11 @@ export default function SchedulePage() {
                   </SelectContent>
                 </Select>
               </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
-            <Button onClick={() => setShowAddDialog(false)}>提交申请</Button>
+            <Button onClick={handleSubmit}>提交申请</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

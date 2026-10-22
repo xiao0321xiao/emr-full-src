@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   CalendarCheck,
   Search,
@@ -14,6 +14,7 @@ import {
   Phone,
   FileText,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -39,8 +40,84 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { EXAM_ITEMS, type ExamItem } from '@client/src/data/exam-items';
+import type { Patient } from '@client/src/data/patients';
+import type { HisDepartment } from '@shared/api.interface';
+import type { Doctor } from '@client/src/data/doctors';
+
+// 影像检查项目选择器（本地封装以避免 JSX 泛型类型问题）
+function ImagingItemSelect({
+  items,
+  value,
+  onChange,
+  placeholder,
+}: {
+  items: ExamItem[];
+  value: string;
+  onChange: (item: ExamItem) => void;
+  placeholder?: string;
+}) {
+  const searchKeys: (keyof ExamItem)[] = ['name', 'code', 'category'];
+  const labelKey: keyof ExamItem = 'name';
+  const valueKey: keyof ExamItem = 'id';
+  const subLabelKey: keyof ExamItem = 'category';
+
+  const handleCreate = (kw: string) => {
+    const newItem: ExamItem = {
+      id: `custom_${Date.now()}`,
+      name: kw,
+      code: 'CUSTOM',
+      category: '自定义',
+      type: 'imaging',
+      price: 0,
+      unit: '项',
+    };
+    onChange(newItem);
+  };
+
+  const handleChange = (v: ExamItem | ExamItem[]) => {
+    onChange(v as ExamItem);
+  };
+
+  const SelectComp = SearchableSelect as unknown as React.FC<{
+    items: ExamItem[];
+    value: string;
+    onChange: (v: ExamItem | ExamItem[]) => void;
+    searchKeys: (keyof ExamItem)[];
+    labelKey: keyof ExamItem;
+    valueKey: keyof ExamItem;
+    subLabelKey?: keyof ExamItem;
+    placeholder?: string;
+    allowCreate?: boolean;
+    onCreate?: (keyword: string) => void;
+    createText?: (kw: string) => string;
+    emptyText?: string;
+  }>;
+
+  return (
+    <SelectComp
+      items={items}
+      value={value}
+      onChange={handleChange}
+      searchKeys={searchKeys}
+      labelKey={labelKey}
+      valueKey={valueKey}
+      subLabelKey={subLabelKey}
+      placeholder={placeholder}
+      allowCreate
+      onCreate={handleCreate}
+      createText={(kw) => `新建项目：${kw}`}
+      emptyText="无匹配项目"
+    />
+  );
+}
 
 interface RisAppointment {
   id: string;
@@ -58,25 +135,37 @@ interface RisAppointment {
   status: string;
 }
 
-const MOCK_APPOINTMENTS: RisAppointment[] = [];
+const INITIAL_APPOINTMENTS: RisAppointment[] = [];
 
 export default function AppointmentPage() {
+  const [appointments, setAppointments] = useState<RisAppointment[]>(INITIAL_APPOINTMENTS);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [showEditDialog, setShowEditDialog] = useState(false);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [currentAppt, setCurrentAppt] = useState<RisAppointment | null>(null);
   const [formData, setFormData] = useState({
     patientName: '',
     patientId: '',
+    gender: '男',
+    age: 30,
+    phone: '',
     type: 'CT',
     item: '',
     dept: '',
     doctor: '',
-    date: '2024-01-16',
+    date: new Date().toISOString().slice(0, 10),
     time: '09:00',
   });
 
-  const filtered = MOCK_APPOINTMENTS.filter((a) => {
+  const imagingItems = useMemo(
+    () => EXAM_ITEMS.filter((it) => it.type === 'imaging'),
+    []
+  );
+
+  const filtered = appointments.filter((a) => {
     const matchKw = a.patientName.includes(searchKeyword) || a.patientId.includes(searchKeyword);
     const matchType = typeFilter === 'all' || a.type === typeFilter;
     const matchStatus = statusFilter === 'all' || a.status === statusFilter;
@@ -100,6 +189,128 @@ export default function AppointmentPage() {
       default:
         return null;
     }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      patientName: '',
+      patientId: '',
+      gender: '男',
+      age: 30,
+      phone: '',
+      type: 'CT',
+      item: '',
+      dept: '',
+      doctor: '',
+      date: new Date().toISOString().slice(0, 10),
+      time: '09:00',
+    });
+  };
+
+  const handleConfirmAppointment = () => {
+    if (!formData.patientName.trim()) {
+      toast.error('请填写患者姓名');
+      return;
+    }
+    if (!formData.item.trim()) {
+      toast.error('请选择检查项目');
+      return;
+    }
+    const newAppt: RisAppointment = {
+      id: `A${Date.now().toString().slice(-8)}`,
+      patientName: formData.patientName,
+      patientId: formData.patientId || `P${Math.floor(Math.random() * 9000 + 1000)}`,
+      gender: formData.gender,
+      age: formData.age,
+      phone: formData.phone,
+      type: formData.type,
+      item: formData.item,
+      dept: formData.dept || '未填写',
+      doctor: formData.doctor || '未填写',
+      date: formData.date,
+      time: formData.time,
+      status: 'confirmed',
+    };
+    setAppointments((prev) => [newAppt, ...prev]);
+    setShowAddDialog(false);
+    resetForm();
+    toast.success(`已为 ${newAppt.patientName} 预约 ${newAppt.item}`);
+  };
+
+  const handleConfirmArrival = (appt: RisAppointment) => {
+    setAppointments((prev) =>
+      prev.map((a) => (a.id === appt.id ? { ...a, status: 'arrived' as const } : a))
+    );
+    toast.success(`${appt.patientName} 已确认到诊`);
+  };
+
+  const handleEditAppt = (appt: RisAppointment) => {
+    setCurrentAppt(appt);
+    setFormData({
+      patientName: appt.patientName,
+      patientId: appt.patientId,
+      gender: appt.gender,
+      age: appt.age,
+      phone: appt.phone,
+      type: appt.type,
+      item: appt.item,
+      dept: appt.dept,
+      doctor: appt.doctor,
+      date: appt.date,
+      time: appt.time,
+    });
+    setShowEditDialog(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (!currentAppt) return;
+    setAppointments((prev) =>
+      prev.map((a) => (a.id === currentAppt.id ? { ...a, ...formData } : a))
+    );
+    setShowEditDialog(false);
+    setCurrentAppt(null);
+    toast.success('预约信息已更新');
+  };
+
+  const handleCancelAppt = (appt: RisAppointment) => {
+    setCurrentAppt(appt);
+    setShowCancelDialog(true);
+  };
+
+  const confirmCancel = () => {
+    if (!currentAppt) return;
+    setAppointments((prev) =>
+      prev.map((a) => (a.id === currentAppt.id ? { ...a, status: 'cancelled' as const } : a))
+    );
+    setShowCancelDialog(false);
+    setCurrentAppt(null);
+    toast.success(`已取消 ${currentAppt.patientName} 的预约`);
+  };
+
+  const handlePatientChange = (patient: Patient) => {
+    setFormData({
+      ...formData,
+      patientName: patient.name,
+      patientId: patient.hospitalNo,
+      gender: patient.gender || '男',
+      age: patient.age || 30,
+    });
+  };
+
+  const handleDeptChange = (dept: HisDepartment) => {
+    setFormData({ ...formData, dept: dept.name });
+  };
+
+  const handleDoctorChange = (doctor: Doctor) => {
+    setFormData({ ...formData, doctor: doctor.name });
+  };
+
+  const handleExamItemChange = (item: ExamItem) => {
+    setFormData({
+      ...formData,
+      item: item.name,
+      type: item.category === '放射科' ? 'CT' : item.category === '超声科' ? 'US' : 'DR',
+    });
   };
 
   const getTypeBadge = (type: string) => {
@@ -174,14 +385,14 @@ export default function AppointmentPage() {
               <SelectItem value="cancelled">已取消</SelectItem>
             </SelectContent>
           </Select>
-          <Button variant="outline" size="sm" className="h-9">
-            <Calendar className="w-4 h-4 mr-1" />
-            选择日期
-          </Button>
-          <Button variant="outline" size="sm" className="h-9 ml-auto">
-            <Filter className="w-4 h-4 mr-1" />
-            高级筛选
-          </Button>
+           <Button variant="outline" size="sm" className="h-9" onClick={() => toast.info('日期选择功能开发中')}>
+             <Calendar className="w-4 h-4 mr-1" />
+             选择日期
+           </Button>
+           <Button variant="outline" size="sm" className="h-9 ml-auto" onClick={() => toast.info('高级筛选功能开发中')}>
+             <Filter className="w-4 h-4 mr-1" />
+             高级筛选
+           </Button>
         </CardContent>
       </Card>
 
@@ -231,17 +442,34 @@ export default function AppointmentPage() {
                   <TableCell className="text-sm text-slate-600">{appt.date}</TableCell>
                   <TableCell className="text-sm text-slate-600">{appt.time}</TableCell>
                   <TableCell>{getStatusBadge(appt.status)}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      {appt.status === 'pending' && (
-                        <button className="text-sm text-emerald-600 hover:text-emerald-700">确认</button>
-                      )}
-                      <button className="text-sm text-blue-600 hover:text-blue-700">编辑</button>
-                      {appt.status !== 'completed' && appt.status !== 'cancelled' && (
-                        <button className="text-sm text-red-500 hover:text-red-600">取消</button>
-                      )}
-                    </div>
-                  </TableCell>
+                   <TableCell className="text-right">
+                     <div className="flex justify-end gap-2">
+                       {appt.status === 'pending' && (
+                         <button
+                           className="text-sm text-emerald-600 hover:text-emerald-700 font-medium"
+                           onClick={() => handleConfirmArrival(appt)}
+                         >
+                           确认
+                         </button>
+                       )}
+                       {appt.status !== 'cancelled' && appt.status !== 'completed' && (
+                         <button
+                           className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                           onClick={() => handleEditAppt(appt)}
+                         >
+                           编辑
+                         </button>
+                       )}
+                       {appt.status !== 'completed' && appt.status !== 'cancelled' && (
+                         <button
+                           className="text-sm text-red-500 hover:text-red-600 font-medium"
+                           onClick={() => handleCancelAppt(appt)}
+                         >
+                           取消
+                         </button>
+                       )}
+                     </div>
+                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -250,25 +478,24 @@ export default function AppointmentPage() {
       </Card>
 
       {/* 新增预约弹窗 */}
-      <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+      <Dialog open={showAddDialog} onOpenChange={(o) => { if (!o) resetForm(); setShowAddDialog(o); }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>新增检查预约</DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
-              <Input
-                size={14}
-                className="h-9 text-sm"
-                value={formData.patientName}
-                onChange={(e) => setFormData({ ...formData, patientName: e.target.value })}
+              <PatientSelect
+                value={formData.patientName ? formData.patientName : ''}
+                onChange={handlePatientChange}
+                allowCreate
+                placeholder="搜索或输入患者姓名"
               />
             </div>
             <div className="space-y-1">
               <Label className="text-xs">患者ID</Label>
               <Input
-                size={14}
                 className="h-9 text-sm"
                 value={formData.patientId}
                 onChange={(e) => setFormData({ ...formData, patientId: e.target.value })}
@@ -290,37 +517,36 @@ export default function AppointmentPage() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">检查项目 <span className="text-red-500">*</span></Label>
-              <Input
-                size={14}
-                className="h-9 text-sm"
+              <Label className="text-xs">申请项目 <span className="text-red-500">*</span></Label>
+              <ImagingItemSelect
+                items={imagingItems}
                 value={formData.item}
-                onChange={(e) => setFormData({ ...formData, item: e.target.value })}
+                onChange={handleExamItemChange}
+                placeholder="搜索检查项目"
               />
             </div>
             <div className="space-y-1">
               <Label className="text-xs">申请科室</Label>
-              <Input
-                size={14}
-                className="h-9 text-sm"
+              <DepartmentSelect
                 value={formData.dept}
-                onChange={(e) => setFormData({ ...formData, dept: e.target.value })}
+                onChange={handleDeptChange}
+                allowCreate
+                placeholder="搜索或输入科室"
               />
             </div>
             <div className="space-y-1">
               <Label className="text-xs">申请医生</Label>
-              <Input
-                size={14}
-                className="h-9 text-sm"
+              <DoctorSelect
                 value={formData.doctor}
-                onChange={(e) => setFormData({ ...formData, doctor: e.target.value })}
+                onChange={handleDoctorChange}
+                allowCreate
+                placeholder="搜索或输入医生"
               />
             </div>
             <div className="space-y-1">
               <Label className="text-xs">预约日期 <span className="text-red-500">*</span></Label>
               <Input
                 type="date"
-                size={14}
                 className="h-9 text-sm"
                 value={formData.date}
                 onChange={(e) => setFormData({ ...formData, date: e.target.value })}
@@ -342,8 +568,130 @@ export default function AppointmentPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
-            <Button onClick={() => setShowAddDialog(false)}>确认预约</Button>
+            <Button variant="outline" onClick={() => { setShowAddDialog(false); resetForm(); }}>取消</Button>
+            <Button onClick={handleConfirmAppointment}>确认预约</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 编辑预约弹窗 */}
+      <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>编辑检查预约</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs">患者姓名 <span className="text-red-500">*</span></Label>
+              <PatientSelect
+                value={formData.patientName}
+                onChange={handlePatientChange}
+                allowCreate
+                placeholder="搜索或输入患者姓名"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">患者ID</Label>
+              <Input
+                className="h-9 text-sm"
+                value={formData.patientId}
+                onChange={(e) => setFormData({ ...formData, patientId: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">检查类型 <span className="text-red-500">*</span></Label>
+              <Select value={formData.type} onValueChange={(v) => setFormData({ ...formData, type: v })}>
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CT">CT</SelectItem>
+                  <SelectItem value="MRI">MRI</SelectItem>
+                  <SelectItem value="DR">DR/X光</SelectItem>
+                  <SelectItem value="US">超声</SelectItem>
+                  <SelectItem value="MG">钼靶</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">申请项目 <span className="text-red-500">*</span></Label>
+              <ImagingItemSelect
+                items={imagingItems}
+                value={formData.item}
+                onChange={handleExamItemChange}
+                placeholder="搜索检查项目"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">申请科室</Label>
+              <DepartmentSelect
+                value={formData.dept}
+                onChange={handleDeptChange}
+                allowCreate
+                placeholder="搜索或输入科室"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">申请医生</Label>
+              <DoctorSelect
+                value={formData.doctor}
+                onChange={handleDoctorChange}
+                allowCreate
+                placeholder="搜索或输入医生"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">预约日期 <span className="text-red-500">*</span></Label>
+              <Input
+                type="date"
+                className="h-9 text-sm"
+                value={formData.date}
+                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">预约时段 <span className="text-red-500">*</span></Label>
+              <Select value={formData.time} onValueChange={(v) => setFormData({ ...formData, time: v })}>
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
+                    '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00'].map((t) => (
+                    <SelectItem key={t} value={t}>{t}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowEditDialog(false); setCurrentAppt(null); }}>取消</Button>
+            <Button onClick={handleSaveEdit}>保存修改</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 取消预约确认弹窗 */}
+      <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>确认取消预约</DialogTitle>
+            <DialogDescription>
+              确定要取消该患者的检查预约吗？取消后预约状态将变更为已取消。
+            </DialogDescription>
+          </DialogHeader>
+          {currentAppt && (
+            <div className="py-2 p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700">
+              <div className="font-medium">{currentAppt.patientName} - {currentAppt.item}</div>
+              <div className="text-xs mt-1">预约号：{currentAppt.id} · 日期：{currentAppt.date} {currentAppt.time}</div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowCancelDialog(false); setCurrentAppt(null); }}>返回</Button>
+            <Button variant="destructive" onClick={confirmCancel}>
+              <XCircle className="w-4 h-4 mr-1" />
+              确认取消
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

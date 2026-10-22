@@ -7,10 +7,14 @@ import {
   HeartHandshake,
   Moon,
   Utensils,
-  UserCheck,
   CalendarClock,
   Edit3,
+  Save,
+  Eye,
+  Inbox,
+  Plus,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
@@ -23,6 +27,74 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { NurseSelect } from '@client/src/components/selectors';
+import type { NurseItem } from '@client/src/components/selectors';
+import { useIcuStorage } from './hooks/useIcuStorage';
+
+interface NursingRecord {
+  id: string;
+  time: string;
+  problem: string;
+  measure: string;
+  effect: string;
+  nurseId: string;
+  nurseName: string;
+}
+
+interface IcuAssessData {
+  diagnosis: string;
+  allergy: string;
+  pastHistory: string;
+  consciousness: string;
+  airway: string;
+  breathing: string;
+  circulation: string;
+  skin: string;
+  drains: string;
+  catheter: string;
+  nutrition: string;
+  bradenScore: string;
+}
+
+interface PainAssessData {
+  score: number;
+  location: string;
+  nature: string;
+  duration: string;
+  trigger: string;
+  plan: string;
+}
+
+interface PressureAssessData {
+  sensory: number;
+  moisture: number;
+  activity: number;
+  mobility: number;
+  nutrition: number;
+  friction: number;
+}
+
+interface RassAssessData {
+  score: number;
+  target: string;
+  medication: string;
+}
+
+interface NutritionAssessData {
+  bmiScore: number;
+  weightScore: number;
+  intakeScore: number;
+  diseaseScore: number;
+  ageScore: number;
+  supportPlan: string;
+}
 
 const DOC_TYPES = [
   { key: 'nursing-record', label: '护理记录单', icon: <FileText className="w-4 h-4" /> },
@@ -33,35 +105,142 @@ const DOC_TYPES = [
   { key: 'nutrition-assess', label: '营养评估', icon: <Utensils className="w-4 h-4" /> },
 ];
 
-const NURSING_RECORDS = [
-  { time: '2024-01-15 08:00', problem: '气体交换受损', measure: '呼吸机辅助通气，SIMV模式，PEEP 5cmH2O，吸痰q2h', effect: '血氧饱和度维持97%，气道通畅', nurse: '李护士' },
-  { time: '2024-01-15 09:00', problem: '心输出量减少', measure: '监测有创动脉血压，去甲肾上腺素0.05μg/kg/min维持', effect: '血压维持130/80mmHg左右', nurse: '李护士' },
-  { time: '2024-01-15 10:00', problem: '体温过高', measure: '物理降温（冰毯），遵医嘱给予退热药物', effect: '体温由38.5°C降至37.8°C', nurse: '王护士' },
-  { time: '2024-01-15 12:00', problem: '营养失调：低于机体需要量', measure: '肠内营养支持，瑞素500ml 管饲 30ml/h', effect: '耐受良好，无返流腹泻', nurse: '王护士' },
-  { time: '2024-01-15 14:00', problem: '有皮肤完整性受损的危险', measure: '每2小时翻身一次，气垫床使用，骨隆突处保护', effect: '皮肤完整，无压红破损', nurse: '赵护士' },
-  { time: '2024-01-15 16:00', problem: '焦虑/恐惧', measure: '心理护理，解释病情及治疗，家属探视', effect: '患者情绪较前稳定', nurse: '赵护士' },
-];
-
 export default function IcuNursingPage() {
   const [selectedDoc, setSelectedDoc] = useState('nursing-record');
+  const [isEditing, setIsEditing] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+
+  // 护理记录
+  const [nursingRecords, setNursingRecords] = useIcuStorage<NursingRecord[]>('icu_nursing_records', []);
   const [newRecord, setNewRecord] = useState({
     problem: '',
     measure: '',
     effect: '',
-    nurse: '李护士',
+    nurseId: '',
+    nurseName: '',
   });
-  const [records, setRecords] = useState(NURSING_RECORDS);
+
+  // ICU入科评估
+  const [icuAssess, setIcuAssess] = useIcuStorage<IcuAssessData>('icu_admission_assess', {
+    diagnosis: '',
+    allergy: '',
+    pastHistory: '',
+    consciousness: '清醒',
+    airway: '',
+    breathing: '',
+    circulation: '',
+    skin: '',
+    drains: '',
+    catheter: '',
+    nutrition: '',
+    bradenScore: '',
+  });
+  const [icuAssessNurse, setIcuAssessNurse] = useIcuStorage<{ id: string; name: string }>('icu_admission_assess_nurse', { id: '', name: '' });
+
+  // 疼痛评估
+  const [painAssess, setPainAssess] = useIcuStorage<PainAssessData>('icu_pain_assess', {
+    score: 0,
+    location: '',
+    nature: '',
+    duration: '',
+    trigger: '',
+    plan: '',
+  });
+  const [painAssessNurse, setPainAssessNurse] = useIcuStorage<{ id: string; name: string }>('icu_pain_assess_nurse', { id: '', name: '' });
+
+  // 压疮评估
+  const [pressureAssess, setPressureAssess] = useIcuStorage<PressureAssessData>('icu_pressure_assess', {
+    sensory: 4,
+    moisture: 4,
+    activity: 4,
+    mobility: 4,
+    nutrition: 3,
+    friction: 3,
+  });
+  const [pressureAssessNurse, setPressureAssessNurse] = useIcuStorage<{ id: string; name: string }>('icu_pressure_assess_nurse', { id: '', name: '' });
+
+  // 镇静评估
+  const [rassAssess, setRassAssess] = useIcuStorage<RassAssessData>('icu_rass_assess', {
+    score: 0,
+    target: '',
+    medication: '',
+  });
+  const [rassAssessNurse, setRassAssessNurse] = useIcuStorage<{ id: string; name: string }>('icu_rass_assess_nurse', { id: '', name: '' });
+
+  // 营养评估
+  const [nutritionAssess, setNutritionAssess] = useIcuStorage<NutritionAssessData>('icu_nutrition_assess', {
+    bmiScore: 0,
+    weightScore: 0,
+    intakeScore: 0,
+    diseaseScore: 0,
+    ageScore: 0,
+    supportPlan: '',
+  });
+  const [nutritionAssessNurse, setNutritionAssessNurse] = useIcuStorage<{ id: string; name: string }>('icu_nutrition_assess_nurse', { id: '', name: '' });
 
   const handleAddRecord = () => {
-    if (!newRecord.problem || !newRecord.measure) return;
+    if (!newRecord.problem || !newRecord.measure) {
+      toast.error('请填写护理问题和措施');
+      return;
+    }
+    if (!newRecord.nurseId) {
+      toast.error('请选择责任护士');
+      return;
+    }
     const now = new Date();
-    const timeStr = `2024-01-15 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    setRecords([
-      { time: timeStr, ...newRecord },
-      ...records,
-    ]);
-    setNewRecord({ problem: '', measure: '', effect: '', nurse: '李护士' });
+    const timeStr = now.toLocaleString('zh-CN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const record: NursingRecord = {
+      id: `nr_${Date.now()}`,
+      time: timeStr,
+      problem: newRecord.problem,
+      measure: newRecord.measure,
+      effect: newRecord.effect,
+      nurseId: newRecord.nurseId,
+      nurseName: newRecord.nurseName,
+    };
+    setNursingRecords((prev) => [record, ...prev]);
+    setNewRecord({ problem: '', measure: '', effect: '', nurseId: '', nurseName: '' });
+    toast.success('护理记录已添加');
   };
+
+  const bradenTotal = pressureAssess.sensory + pressureAssess.moisture + pressureAssess.activity
+    + pressureAssess.mobility + pressureAssess.nutrition + pressureAssess.friction;
+
+  const getBradenLevel = (score: number) => {
+    if (score >= 19) return { label: '无风险', className: 'bg-emerald-500' };
+    if (score >= 15) return { label: '轻度危险', className: 'bg-amber-500' };
+    if (score >= 13) return { label: '中度危险', className: 'bg-orange-500' };
+    return { label: '高度危险', className: 'bg-red-500' };
+  };
+
+  const nrsTotal = nutritionAssess.bmiScore + nutritionAssess.weightScore
+    + nutritionAssess.intakeScore + nutritionAssess.diseaseScore + nutritionAssess.ageScore;
+
+  const rassLevels = [
+    { score: 4, label: '有攻击性', desc: '明显攻击性或暴力行为' },
+    { score: 3, label: '躁动', desc: '拉扯管子、攻击性' },
+    { score: 2, label: '焦虑', desc: '焦虑、轻度躁动' },
+    { score: 1, label: '不安', desc: '不安但无攻击性' },
+    { score: 0, label: '清醒平静', desc: '清醒自然状态' },
+    { score: -1, label: '嗜睡', desc: '声音刺激可唤醒≥10秒' },
+    { score: -2, label: '轻度镇静', desc: '声音刺激可唤醒＜10秒' },
+    { score: -3, label: '中度镇静', desc: '对触摸有反应' },
+    { score: -4, label: '深度镇静', desc: '对物理刺激有反应' },
+    { score: -5, label: '镇静过度', desc: '对任何刺激无反应' },
+  ];
+
+  const handleSave = () => {
+    toast.success('已保存');
+    setIsEditing(false);
+  };
+
+  const getNurseName = (n: { name: string } | null | undefined) => n?.name || '未填写';
 
   return (
     <div className="space-y-4">
@@ -71,7 +250,7 @@ export default function IcuNursingPage() {
         </div>
         <div>
           <h1 className="text-xl font-bold text-slate-800">护理文书</h1>
-          <p className="text-sm text-slate-500">ICU护理文书管理 · 护理记录单</p>
+          <p className="text-sm text-slate-500">ICU护理文书管理 · 评估量表</p>
         </div>
       </div>
 
@@ -111,46 +290,38 @@ export default function IcuNursingPage() {
               {DOC_TYPES.find((d) => d.key === selectedDoc)?.label}
             </CardTitle>
             <div className="ml-auto flex items-center gap-2">
-              <Button variant="outline" size="sm">预览</Button>
-              <Button size="sm">保存</Button>
+              <Button variant="outline" size="sm" onClick={() => setShowPreview(true)}>
+                <Eye className="w-3.5 h-3.5 mr-1" />预览
+              </Button>
+              {!isEditing ? (
+                <Button size="sm" variant="outline" onClick={() => setIsEditing(true)}>
+                  <Edit3 className="w-3.5 h-3.5 mr-1" />编辑
+                </Button>
+              ) : (
+                <Button size="sm" onClick={handleSave}>
+                  <Save className="w-3.5 h-3.5 mr-1" />保存
+                </Button>
+              )}
             </div>
           </CardHeader>
           <CardContent className="p-4 space-y-4">
+
+            {/* ============ 护理记录单 ============ */}
             {selectedDoc === 'nursing-record' && (
               <>
-                {/* 患者信息 */}
-                <div className="bg-blue-50/50 rounded-lg p-3 border border-blue-100">
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                    <div>
-                      <span className="text-slate-400">患者：</span>
-                      <span className="text-slate-800 font-medium">张大爷</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400">床号：</span>
-                      <span className="text-slate-800 font-medium">ICU-01</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400">诊断：</span>
-                      <span className="text-slate-800">冠心病 心功能不全</span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400">入科日期：</span>
-                      <span className="text-slate-800">2024-01-10</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 新增护理记录表单 */}
                 <div className="bg-slate-50 rounded-lg p-4 border border-slate-200">
                   <div className="text-sm font-medium text-slate-700 mb-3 flex items-center gap-2">
-                    <Edit3 className="w-4 h-4 text-blue-500" />
+                    <Plus className="w-4 h-4 text-blue-500" />
                     新增护理记录
                   </div>
                   <div className="space-y-3">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <Label className="text-xs">护理问题</Label>
-                        <Select value={newRecord.problem} onValueChange={(v) => setNewRecord({ ...newRecord, problem: v })}>
+                        <Select
+                          value={newRecord.problem}
+                          onValueChange={(v) => setNewRecord({ ...newRecord, problem: v })}
+                        >
                           <SelectTrigger className="h-8 text-sm">
                             <SelectValue placeholder="请选择护理问题" />
                           </SelectTrigger>
@@ -168,17 +339,14 @@ export default function IcuNursingPage() {
                       </div>
                       <div className="space-y-1">
                         <Label className="text-xs">责任护士</Label>
-                        <Select value={newRecord.nurse} onValueChange={(v) => setNewRecord({ ...newRecord, nurse: v })}>
-                          <SelectTrigger className="h-8 text-sm">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="李护士">李护士</SelectItem>
-                            <SelectItem value="王护士">王护士</SelectItem>
-                            <SelectItem value="赵护士">赵护士</SelectItem>
-                            <SelectItem value="钱护士">钱护士</SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <NurseSelect
+                          value={newRecord.nurseId}
+                          onChange={(nurse: NurseItem) => {
+                            setNewRecord({ ...newRecord, nurseId: nurse.id, nurseName: nurse.name });
+                          }}
+                          placeholder="请选择责任护士"
+                          allowCreate={true}
+                        />
                       </div>
                     </div>
                     <div className="space-y-1">
@@ -207,118 +375,149 @@ export default function IcuNursingPage() {
                   </div>
                 </div>
 
-                {/* 护理记录单表格 */}
                 <div>
                   <div className="text-sm font-medium text-slate-700 mb-2 flex items-center gap-2">
                     <CalendarClock className="w-4 h-4 text-blue-500" />
                     护理记录
                     <Badge variant="secondary" className="ml-auto text-xs">
-                      共 {records.length} 条
+                      共 {nursingRecords.length} 条
                     </Badge>
                   </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
-                      <thead>
-                        <tr className="bg-slate-50">
-                          <th className="px-3 py-2 text-left text-xs font-medium text-slate-500 w-40">日期时间</th>
-                          <th className="px-3 py-2 text-left text-xs font-medium text-slate-500 w-36">护理问题</th>
-                          <th className="px-3 py-2 text-left text-xs font-medium text-slate-500">护理措施</th>
-                          <th className="px-3 py-2 text-left text-xs font-medium text-slate-500">效果评价</th>
-                          <th className="px-3 py-2 text-center text-xs font-medium text-slate-500 w-20">签名</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {records.map((record, idx) => (
-                          <tr key={idx} className="hover:bg-slate-50">
-                            <td className="px-3 py-2 text-xs text-slate-500 font-mono">{record.time}</td>
-                            <td className="px-3 py-2 text-slate-700">{record.problem}</td>
-                            <td className="px-3 py-2 text-slate-600">{record.measure}</td>
-                            <td className="px-3 py-2 text-slate-600">{record.effect}</td>
-                            <td className="px-3 py-2 text-center">
-                              <span className="text-xs text-slate-500">{record.nurse}</span>
-                            </td>
+                  {nursingRecords.length === 0 ? (
+                    <div className="py-8 text-center text-slate-400 border border-dashed border-slate-200 rounded-lg">
+                      <Inbox className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                      <p className="text-sm">暂无护理记录</p>
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
+                        <thead>
+                          <tr className="bg-slate-50">
+                            <th className="px-3 py-2 text-left text-xs font-medium text-slate-500 w-40">日期时间</th>
+                            <th className="px-3 py-2 text-left text-xs font-medium text-slate-500 w-36">护理问题</th>
+                            <th className="px-3 py-2 text-left text-xs font-medium text-slate-500">护理措施</th>
+                            <th className="px-3 py-2 text-left text-xs font-medium text-slate-500">效果评价</th>
+                            <th className="px-3 py-2 text-center text-xs font-medium text-slate-500 w-20">签名</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* 签名区 */}
-                <div className="pt-4 border-t border-slate-200 flex justify-end items-center gap-8">
-                  <div className="text-center">
-                    <div className="text-xs text-slate-400 mb-1">护士长审核</div>
-                    <div className="w-24 h-8 border-b border-slate-300 text-right text-slate-500 text-sm">
-                      张护士长
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {nursingRecords.map((record) => (
+                            <tr key={record.id} className="hover:bg-slate-50">
+                              <td className="px-3 py-2 text-xs text-slate-500 font-mono">{record.time}</td>
+                              <td className="px-3 py-2 text-slate-700">{record.problem}</td>
+                              <td className="px-3 py-2 text-slate-600">{record.measure}</td>
+                              <td className="px-3 py-2 text-slate-600">{record.effect}</td>
+                              <td className="px-3 py-2 text-center">
+                                <span className="text-xs text-slate-500">{record.nurseName}</span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-xs text-slate-400 mb-1">责任护士</div>
-                    <div className="w-24 h-8 border-b border-slate-300 text-right text-slate-500 text-sm">
-                      李护士
-                    </div>
-                  </div>
+                  )}
                 </div>
               </>
             )}
 
+            {/* ============ ICU入科评估 ============ */}
             {selectedDoc === 'icu-assess' && (
               <div className="space-y-4">
-                <div className="bg-blue-50/50 rounded-lg p-3 border border-blue-100">
-                  <div className="text-sm font-medium text-slate-700 mb-2">ICU入科评估</div>
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                    <div><span className="text-slate-400">患者：</span><span className="text-slate-800">张大爷</span></div>
-                    <div><span className="text-slate-400">床号：</span><span className="text-slate-800">ICU-01</span></div>
-                    <div><span className="text-slate-400">入科时间：</span><span className="text-slate-800">2024-01-10 14:30</span></div>
-                    <div><span className="text-slate-400">入科方式：</span><span className="text-slate-800">平车推入</span></div>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {[
-                    { label: '入科诊断', value: '冠心病 急性心肌梗死 心功能IV级' },
-                    { label: '过敏史', value: '青霉素过敏' },
-                    { label: '既往史', value: '高血压10年，糖尿病5年' },
-                    { label: '意识状态', value: '清醒' },
-                    { label: '气道情况', value: '经口气管插管，深度22cm' },
-                    { label: '呼吸方式', value: '呼吸机辅助通气 SIMV' },
-                    { label: '循环状态', value: '去甲肾上腺素维持' },
-                    { label: '皮肤情况', value: '完好，无压疮' },
-                    { label: '引流管', value: '心包引流、纵隔引流各1根' },
-                    { label: '留置尿管', value: '是，尿液清' },
-                    { label: '营养方式', value: '暂禁食' },
-                    { label: '压疮风险评估', value: '高危（Braden 12分）' },
-                  ].map((item, idx) => (
-                    <div key={idx} className="flex border-b border-slate-100 pb-2">
+                    { label: '入科诊断', key: 'diagnosis' },
+                    { label: '过敏史', key: 'allergy' },
+                    { label: '既往史', key: 'pastHistory' },
+                    { label: '气道情况', key: 'airway' },
+                    { label: '呼吸方式', key: 'breathing' },
+                    { label: '循环状态', key: 'circulation' },
+                    { label: '皮肤情况', key: 'skin' },
+                    { label: '引流管', key: 'drains' },
+                    { label: '留置尿管', key: 'catheter' },
+                    { label: '营养方式', key: 'nutrition' },
+                    { label: '压疮风险(Braden分)', key: 'bradenScore' },
+                  ].map((item) => (
+                    <div key={item.key} className="flex items-center gap-2">
                       <div className="w-28 text-sm text-slate-400 flex-shrink-0">{item.label}：</div>
-                      <div className="text-sm text-slate-700">{item.value}</div>
+                      {isEditing ? (
+                        <Input
+                          className="h-8 text-sm flex-1"
+                          value={(icuAssess as unknown as Record<string, string>)[item.key] || ''}
+                          onChange={(e) => setIcuAssess({ ...icuAssess, [item.key]: e.target.value })}
+                        />
+                      ) : (
+                        <div className="text-sm text-slate-700 flex-1">
+                          {(icuAssess as unknown as Record<string, string>)[item.key] || '—'}
+                        </div>
+                      )}
                     </div>
                   ))}
+                  <div className="flex items-center gap-2">
+                    <div className="w-28 text-sm text-slate-400 flex-shrink-0">意识状态：</div>
+                    {isEditing ? (
+                      <Select value={icuAssess.consciousness} onValueChange={(v) => setIcuAssess({ ...icuAssess, consciousness: v })}>
+                        <SelectTrigger className="h-8 text-sm flex-1"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="清醒">清醒</SelectItem>
+                          <SelectItem value="嗜睡">嗜睡</SelectItem>
+                          <SelectItem value="昏睡">昏睡</SelectItem>
+                          <SelectItem value="昏迷">昏迷</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <div className="text-sm text-slate-700 flex-1">{icuAssess.consciousness || '—'}</div>
+                    )}
+                  </div>
                 </div>
-                <div className="pt-4 border-t border-slate-200 flex justify-end gap-8">
+                <div className="pt-4 border-t border-slate-200 flex justify-end">
                   <div className="text-center">
                     <div className="text-xs text-slate-400 mb-1">评估护士</div>
-                    <div className="w-24 h-8 border-b border-slate-300 text-right text-slate-500 text-sm">李护士</div>
+                    {isEditing ? (
+                      <div className="w-48">
+                        <NurseSelect
+                          value={icuAssessNurse.id}
+                          onChange={(nurse: NurseItem) => setIcuAssessNurse({ id: nurse.id, name: nurse.name })}
+                          placeholder="请选择评估护士"
+                          allowCreate={true}
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-24 h-8 border-b border-slate-300 text-right text-slate-500 text-sm">
+                        {icuAssessNurse.name || '—'}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
             )}
 
+            {/* ============ 疼痛评估 ============ */}
             {selectedDoc === 'pain-assess' && (
               <div className="space-y-4">
                 <div className="text-sm font-medium text-slate-700">疼痛评估（NRS评分）</div>
                 <div className="bg-amber-50 rounded-lg p-4 border border-amber-200">
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-sm text-slate-600">疼痛评分：</span>
-                    <Badge className="bg-amber-500">4 分（中度疼痛）</Badge>
+                    <Badge className={`${painAssess.score < 4 ? 'bg-emerald-500' : painAssess.score < 7 ? 'bg-amber-500' : 'bg-red-500'}`}>
+                      {painAssess.score} 分
+                      （{painAssess.score < 4 ? '轻度疼痛' : painAssess.score < 7 ? '中度疼痛' : '重度疼痛'}）
+                    </Badge>
                   </div>
                   <div className="flex gap-1">
                     {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((score) => (
-                      <div
+                      <button
                         key={score}
-                        className={`flex-1 h-8 rounded flex items-center justify-center text-xs font-medium ${score < 4 ? 'bg-emerald-200 text-emerald-800' : score < 7 ? 'bg-amber-200 text-amber-800' : 'bg-red-200 text-red-800'} ${score === 4 ? 'ring-2 ring-amber-500' : ''}`}
+                        type="button"
+                        disabled={!isEditing}
+                        onClick={() => setPainAssess({ ...painAssess, score })}
+                        className={`flex-1 h-8 rounded flex items-center justify-center text-xs font-medium transition-colors
+                          ${score < 4 ? 'bg-emerald-200 text-emerald-800' : score < 7 ? 'bg-amber-200 text-amber-800' : 'bg-red-200 text-red-800'}
+                          ${painAssess.score === score ? 'ring-2 ring-slate-700' : ''}
+                          ${isEditing ? 'cursor-pointer hover:opacity-80' : 'cursor-default'}
+                        `}
                       >
                         {score}
-                      </div>
+                      </button>
                     ))}
                   </div>
                   <div className="flex justify-between text-xs text-slate-500 mt-1">
@@ -329,99 +528,214 @@ export default function IcuNursingPage() {
                     <span>剧痛</span>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div className="border-b border-slate-100 pb-2"><span className="text-slate-400">疼痛部位：</span>胸骨后</div>
-                  <div className="border-b border-slate-100 pb-2"><span className="text-slate-400">疼痛性质：</span>压榨样</div>
-                  <div className="border-b border-slate-100 pb-2"><span className="text-slate-400">持续时间：</span>间断发作</div>
-                  <div className="border-b border-slate-100 pb-2"><span className="text-slate-400">诱发因素：</span>活动后加重</div>
-                  <div className="border-b border-slate-100 pb-2"><span className="text-slate-400">镇痛方案：</span>PCA镇痛泵</div>
-                  <div className="border-b border-slate-100 pb-2"><span className="text-slate-400">评估时间：</span>2024-01-15 14:00</div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {[
+                    { label: '疼痛部位', key: 'location' },
+                    { label: '疼痛性质', key: 'nature' },
+                    { label: '持续时间', key: 'duration' },
+                    { label: '诱发因素', key: 'trigger' },
+                  ].map((item) => (
+                    <div key={item.key} className="flex items-center gap-2">
+                      <div className="w-24 text-sm text-slate-400 flex-shrink-0">{item.label}：</div>
+                      {isEditing ? (
+                        <Input
+                          className="h-8 text-sm flex-1"
+                          value={(painAssess as unknown as Record<string, string>)[item.key] || ''}
+                          onChange={(e) => setPainAssess({ ...painAssess, [item.key]: e.target.value })}
+                        />
+                      ) : (
+                        <div className="text-sm text-slate-700 flex-1">
+                          {(painAssess as unknown as Record<string, string>)[item.key] || '—'}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-24 text-sm text-slate-400 flex-shrink-0">镇痛方案：</div>
+                  {isEditing ? (
+                    <Input
+                      className="h-8 text-sm flex-1"
+                      value={painAssess.plan}
+                      onChange={(e) => setPainAssess({ ...painAssess, plan: e.target.value })}
+                    />
+                  ) : (
+                    <div className="text-sm text-slate-700 flex-1">{painAssess.plan || '—'}</div>
+                  )}
                 </div>
                 <div className="pt-4 border-t border-slate-200 flex justify-end">
                   <div className="text-center">
                     <div className="text-xs text-slate-400 mb-1">评估护士</div>
-                    <div className="w-24 h-8 border-b border-slate-300 text-right text-slate-500 text-sm">李护士</div>
+                    {isEditing ? (
+                      <div className="w-48">
+                        <NurseSelect
+                          value={painAssessNurse.id}
+                          onChange={(nurse: NurseItem) => setPainAssessNurse({ id: nurse.id, name: nurse.name })}
+                          placeholder="请选择评估护士"
+                          allowCreate={true}
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-24 h-8 border-b border-slate-300 text-right text-slate-500 text-sm">
+                        {painAssessNurse.name || '—'}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
             )}
 
+            {/* ============ 压疮评估 ============ */}
             {selectedDoc === 'pressure-assess' && (
               <div className="space-y-4">
                 <div className="text-sm font-medium text-slate-700">压疮风险评估（Braden评分）</div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {[
-                    { item: '感知能力', score: 3, max: 4 },
-                    { item: '潮湿程度', score: 2, max: 4 },
-                    { item: '活动能力', score: 1, max: 4 },
-                    { item: '移动能力', score: 1, max: 4 },
-                    { item: '营养摄取', score: 2, max: 4 },
-                    { item: '摩擦力剪切力', score: 2, max: 3 },
-                  ].map((item, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-2 bg-slate-50 rounded">
-                      <span className="text-sm text-slate-600">{item.item}</span>
-                      <Badge variant="outline" className="text-xs">{item.score} / {item.max} 分</Badge>
+                    { label: '感知能力', key: 'sensory', max: 4 },
+                    { label: '潮湿程度', key: 'moisture', max: 4 },
+                    { label: '活动能力', key: 'activity', max: 4 },
+                    { label: '移动能力', key: 'mobility', max: 4 },
+                    { label: '营养摄取', key: 'nutrition', max: 4 },
+                    { label: '摩擦力剪切力', key: 'friction', max: 3 },
+                  ].map((item) => (
+                    <div key={item.key} className="flex items-center justify-between p-2 bg-slate-50 rounded">
+                      <span className="text-sm text-slate-600">{item.label}</span>
+                      {isEditing ? (
+                        <Select
+                          value={String((pressureAssess as unknown as Record<string, number>)[item.key])}
+                          onValueChange={(v) => setPressureAssess({ ...pressureAssess, [item.key]: Number(v) })}
+                        >
+                          <SelectTrigger className="h-7 text-xs w-24">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Array.from({ length: item.max }, (_, i) => i + 1).map((n) => (
+                              <SelectItem key={n} value={String(n)}>{n} 分</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <Badge variant="outline" className="text-xs">
+                          {(pressureAssess as unknown as Record<string, number>)[item.key]} / {item.max} 分
+                        </Badge>
+                      )}
                     </div>
                   ))}
                 </div>
-                <div className="bg-amber-50 rounded-lg p-3 border border-amber-200 flex justify-between items-center">
-                  <span className="text-sm text-amber-700">总分：11分 → 高度危险，需落实压疮预防措施</span>
-                  <Badge className="bg-red-500">高危</Badge>
+                <div className={`rounded-lg p-3 border flex justify-between items-center
+                  ${bradenTotal >= 15 ? 'bg-emerald-50 border-emerald-200' :
+                    bradenTotal >= 13 ? 'bg-amber-50 border-amber-200' : 'bg-red-50 border-red-200'}`}>
+                  <span className={`text-sm ${bradenTotal >= 15 ? 'text-emerald-700' : bradenTotal >= 13 ? 'text-amber-700' : 'text-red-700'}`}>
+                    总分：{bradenTotal}分 → {getBradenLevel(bradenTotal).label.replace('危险', '风险')}
+                  </span>
+                  <Badge className={getBradenLevel(bradenTotal).className}>
+                    {getBradenLevel(bradenTotal).label}
+                  </Badge>
                 </div>
-                <div className="text-sm">
-                  <div className="text-slate-600 mb-2">预防措施：</div>
-                  <ul className="list-disc list-inside text-slate-700 space-y-1 text-sm">
-                    <li>每2小时翻身一次，建立翻身卡</li>
-                    <li>使用气垫床，骨隆突处贴减压贴</li>
-                    <li>保持皮肤清洁干燥，及时更换汗湿衣物</li>
-                    <li>加强营养支持</li>
-                    <li>每班评估皮肤情况并记录</li>
-                  </ul>
+                <div className="pt-4 border-t border-slate-200 flex justify-end">
+                  <div className="text-center">
+                    <div className="text-xs text-slate-400 mb-1">评估护士</div>
+                    {isEditing ? (
+                      <div className="w-48">
+                        <NurseSelect
+                          value={pressureAssessNurse.id}
+                          onChange={(nurse: NurseItem) => setPressureAssessNurse({ id: nurse.id, name: nurse.name })}
+                          placeholder="请选择评估护士"
+                          allowCreate={true}
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-24 h-8 border-b border-slate-300 text-right text-slate-500 text-sm">
+                        {pressureAssessNurse.name || '—'}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
 
+            {/* ============ 镇静评估 ============ */}
             {selectedDoc === 'rass-assess' && (
               <div className="space-y-4">
                 <div className="text-sm font-medium text-slate-700">镇静评估（RASS评分）</div>
                 <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-sm text-slate-600">当前RASS评分：</span>
-                    <Badge className="bg-blue-500">-2 分（轻度镇静）</Badge>
+                    <Badge className="bg-blue-500">
+                      {rassAssess.score > 0 ? '+' : ''}{rassAssess.score} 分（{rassLevels.find((r) => r.score === rassAssess.score)?.label}）
+                    </Badge>
                   </div>
                   <div className="space-y-1">
-                    {[
-                      { score: '+4', label: '有攻击性', desc: '明显攻击性或暴力行为' },
-                      { score: '+3', label: '躁动', desc: '拉扯管子、攻击性' },
-                      { score: '+2', label: '焦虑', desc: '焦虑、轻度躁动' },
-                      { score: '+1', label: '不安', desc: '不安但无攻击性' },
-                      { score: '0', label: '清醒平静', desc: '清醒自然状态' },
-                      { score: '-1', label: '嗜睡', desc: '声音刺激可唤醒≥10秒' },
-                      { score: '-2', label: '轻度镇静', desc: '声音刺激可唤醒＜10秒' },
-                      { score: '-3', label: '中度镇静', desc: '对触摸有反应' },
-                      { score: '-4', label: '深度镇静', desc: '对物理刺激有反应' },
-                      { score: '-5', label: '镇静过度', desc: '对任何刺激无反应' },
-                    ].map((item) => (
-                      <div
+                    {rassLevels.map((item) => (
+                      <button
                         key={item.score}
-                        className={`flex items-center gap-2 p-1.5 rounded text-sm ${item.score === '-2' ? 'bg-blue-200 font-medium' : 'hover:bg-blue-100/50'}`}
+                        type="button"
+                        disabled={!isEditing}
+                        onClick={() => setRassAssess({ ...rassAssess, score: item.score })}
+                        className={`w-full flex items-center gap-2 p-1.5 rounded text-sm text-left transition-colors
+                          ${rassAssess.score === item.score ? 'bg-blue-200 font-medium' : 'hover:bg-blue-100/50'}
+                          ${isEditing ? 'cursor-pointer' : 'cursor-default'}
+                        `}
                       >
-                        <span className="w-10 text-center font-mono font-bold text-slate-700">{item.score}</span>
+                        <span className="w-10 text-center font-mono font-bold text-slate-700">
+                          {item.score > 0 ? '+' : ''}{item.score}
+                        </span>
                         <span className="w-20 text-slate-700">{item.label}</span>
                         <span className="text-slate-500 text-xs">{item.desc}</span>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3 text-sm">
-                  <div className="border-b border-slate-100 pb-2"><span className="text-slate-400">镇静目标：</span>RASS -1 ~ -3</div>
-                  <div className="border-b border-slate-100 pb-2"><span className="text-slate-400">镇静药物：</span>咪达唑仑 + 瑞芬太尼</div>
-                  <div className="border-b border-slate-100 pb-2"><span className="text-slate-400">评估时间：</span>2024-01-15 14:00</div>
-                  <div className="border-b border-slate-100 pb-2"><span className="text-slate-400">评估护士：</span>王护士</div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-24 text-sm text-slate-400 flex-shrink-0">镇静目标：</div>
+                    {isEditing ? (
+                      <Input
+                        className="h-8 text-sm flex-1"
+                        value={rassAssess.target}
+                        onChange={(e) => setRassAssess({ ...rassAssess, target: e.target.value })}
+                        placeholder="如 RASS -1 ~ -3"
+                      />
+                    ) : (
+                      <div className="text-sm text-slate-700 flex-1">{rassAssess.target || '—'}</div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-24 text-sm text-slate-400 flex-shrink-0">镇静药物：</div>
+                    {isEditing ? (
+                      <Input
+                        className="h-8 text-sm flex-1"
+                        value={rassAssess.medication}
+                        onChange={(e) => setRassAssess({ ...rassAssess, medication: e.target.value })}
+                      />
+                    ) : (
+                      <div className="text-sm text-slate-700 flex-1">{rassAssess.medication || '—'}</div>
+                    )}
+                  </div>
+                </div>
+                <div className="pt-4 border-t border-slate-200 flex justify-end">
+                  <div className="text-center">
+                    <div className="text-xs text-slate-400 mb-1">评估护士</div>
+                    {isEditing ? (
+                      <div className="w-48">
+                        <NurseSelect
+                          value={rassAssessNurse.id}
+                          onChange={(nurse: NurseItem) => setRassAssessNurse({ id: nurse.id, name: nurse.name })}
+                          placeholder="请选择评估护士"
+                          allowCreate={true}
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-24 h-8 border-b border-slate-300 text-right text-slate-500 text-sm">
+                        {rassAssessNurse.name || '—'}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
 
+            {/* ============ 营养评估 ============ */}
             {selectedDoc === 'nutrition-assess' && (
               <div className="space-y-4">
                 <div className="text-sm font-medium text-slate-700">营养评估（NRS2002）</div>
@@ -429,31 +743,110 @@ export default function IcuNursingPage() {
                   <Card className="border border-slate-200">
                     <CardHeader className="py-2 px-3"><CardTitle className="text-sm">营养状态评分</CardTitle></CardHeader>
                     <CardContent className="pt-0 space-y-2">
-                      <div className="flex justify-between text-sm"><span className="text-slate-600">BMI</span><Badge variant="outline" className="text-xs">1分（18.5-20.5）</Badge></div>
-                      <div className="flex justify-between text-sm"><span className="text-slate-600">近期体重变化</span><Badge variant="outline" className="text-xs">2分（1月内下降＞5%）</Badge></div>
-                      <div className="flex justify-between text-sm"><span className="text-slate-600">进食量变化</span><Badge variant="outline" className="text-xs">2分（较需求少50-75%）</Badge></div>
+                      {[
+                        { label: 'BMI', key: 'bmiScore', max: 3 },
+                        { label: '近期体重变化', key: 'weightScore', max: 3 },
+                        { label: '进食量变化', key: 'intakeScore', max: 3 },
+                      ].map((item) => (
+                        <div key={item.key} className="flex justify-between text-sm items-center">
+                          <span className="text-slate-600">{item.label}</span>
+                          {isEditing ? (
+                            <Select
+                              value={String((nutritionAssess as unknown as Record<string, number>)[item.key])}
+                              onValueChange={(v) => setNutritionAssess({ ...nutritionAssess, [item.key]: Number(v) })}
+                            >
+                              <SelectTrigger className="h-7 text-xs w-20">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {Array.from({ length: item.max + 1 }, (_, i) => i).map((n) => (
+                                  <SelectItem key={n} value={String(n)}>{n} 分</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <Badge variant="outline" className="text-xs">
+                              {(nutritionAssess as unknown as Record<string, number>)[item.key]} 分
+                            </Badge>
+                          )}
+                        </div>
+                      ))}
                     </CardContent>
                   </Card>
                   <Card className="border border-slate-200">
                     <CardHeader className="py-2 px-3"><CardTitle className="text-sm">疾病严重程度评分</CardTitle></CardHeader>
                     <CardContent className="pt-0 space-y-2">
-                      <div className="flex justify-between text-sm"><span className="text-slate-600">疾病状态</span><Badge variant="outline" className="text-xs">3分（ICU监护）</Badge></div>
-                      <div className="flex justify-between text-sm"><span className="text-slate-600">年龄评分</span><Badge variant="outline" className="text-xs">1分（≥70岁）</Badge></div>
+                      {[
+                        { label: '疾病状态', key: 'diseaseScore', max: 3 },
+                        { label: '年龄评分', key: 'ageScore', max: 1 },
+                      ].map((item) => (
+                        <div key={item.key} className="flex justify-between text-sm items-center">
+                          <span className="text-slate-600">{item.label}</span>
+                          {isEditing ? (
+                            <Select
+                              value={String((nutritionAssess as unknown as Record<string, number>)[item.key])}
+                              onValueChange={(v) => setNutritionAssess({ ...nutritionAssess, [item.key]: Number(v) })}
+                            >
+                              <SelectTrigger className="h-7 text-xs w-20">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {Array.from({ length: item.max + 1 }, (_, i) => i).map((n) => (
+                                  <SelectItem key={n} value={String(n)}>{n} 分</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          ) : (
+                            <Badge variant="outline" className="text-xs">
+                              {(nutritionAssess as unknown as Record<string, number>)[item.key]} 分
+                            </Badge>
+                          )}
+                        </div>
+                      ))}
                     </CardContent>
                   </Card>
                 </div>
-                <div className="bg-amber-50 rounded-lg p-3 border border-amber-200 flex justify-between items-center">
-                  <span className="text-sm text-amber-700">NRS2002总分：9分 → 存在营养风险，需营养支持</span>
-                  <Badge className="bg-red-500">高风险</Badge>
+                <div className={`rounded-lg p-3 border flex justify-between items-center
+                  ${nrsTotal >= 3 ? 'bg-red-50 border-red-200' : 'bg-emerald-50 border-emerald-200'}`}>
+                  <span className={`text-sm ${nrsTotal >= 3 ? 'text-red-700' : 'text-emerald-700'}`}>
+                    NRS2002总分：{nrsTotal}分 → {nrsTotal >= 3 ? '存在营养风险，需营养支持' : '暂无明显营养风险'}
+                  </span>
+                  <Badge className={nrsTotal >= 3 ? 'bg-red-500' : 'bg-emerald-500'}>
+                    {nrsTotal >= 3 ? '高风险' : '低风险'}
+                  </Badge>
                 </div>
                 <div>
                   <div className="text-sm font-medium text-slate-700 mb-2">营养支持方案</div>
-                  <div className="bg-slate-50 rounded-lg p-3 space-y-2 text-sm text-slate-700">
-                    <div>• 支持方式：肠内营养（管饲）</div>
-                    <div>• 营养制剂：瑞素（整蛋白型）</div>
-                    <div>• 初始剂量：500ml/d，逐步加量至1500ml/d</div>
-                    <div>• 输注方式：持续泵入，速度20-80ml/h</div>
-                    <div>• 监测：胃残余量q4h，血糖q6h，电解质每日监测</div>
+                  {isEditing ? (
+                    <textarea
+                      className="w-full min-h-[80px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"
+                      placeholder="请输入营养支持方案..."
+                      value={nutritionAssess.supportPlan}
+                      onChange={(e) => setNutritionAssess({ ...nutritionAssess, supportPlan: e.target.value })}
+                    />
+                  ) : (
+                    <div className="bg-slate-50 rounded-lg p-3 space-y-2 text-sm text-slate-700 whitespace-pre-wrap min-h-[60px]">
+                      {nutritionAssess.supportPlan || '— 暂无方案 —'}
+                    </div>
+                  )}
+                </div>
+                <div className="pt-4 border-t border-slate-200 flex justify-end">
+                  <div className="text-center">
+                    <div className="text-xs text-slate-400 mb-1">评估护士</div>
+                    {isEditing ? (
+                      <div className="w-48">
+                        <NurseSelect
+                          value={nutritionAssessNurse.id}
+                          onChange={(nurse: NurseItem) => setNutritionAssessNurse({ id: nurse.id, name: nurse.name })}
+                          placeholder="请选择评估护士"
+                          allowCreate={true}
+                        />
+                      </div>
+                    ) : (
+                      <div className="w-24 h-8 border-b border-slate-300 text-right text-slate-500 text-sm">
+                        {nutritionAssessNurse.name || '—'}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -461,6 +854,70 @@ export default function IcuNursingPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* 预览对话框 */}
+      <Dialog open={showPreview} onOpenChange={setShowPreview}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{DOC_TYPES.find((d) => d.key === selectedDoc)?.label} - 预览</DialogTitle>
+          </DialogHeader>
+          <div className="text-sm text-slate-600 space-y-3">
+            {selectedDoc === 'nursing-record' && (
+              <div>
+                {nursingRecords.length === 0 ? (
+                  <p className="text-slate-400">暂无护理记录</p>
+                ) : (
+                  <div className="space-y-2">
+                    {nursingRecords.slice(0, 3).map((r) => (
+                      <div key={r.id} className="p-2 bg-slate-50 rounded">
+                        <div className="font-medium">{r.problem}</div>
+                        <div className="text-xs text-slate-500">措施：{r.measure}</div>
+                        <div className="text-xs text-slate-500">效果：{r.effect || '—'}</div>
+                        <div className="text-xs text-slate-400 text-right">{r.time} · {r.nurseName}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {selectedDoc === 'icu-assess' && (
+              <div className="space-y-1">
+                <p><span className="text-slate-400">诊断：</span>{icuAssess.diagnosis || '—'}</p>
+                <p><span className="text-slate-400">意识：</span>{icuAssess.consciousness || '—'}</p>
+                <p><span className="text-slate-400">评估护士：</span>{getNurseName(icuAssessNurse as { name: string })}</p>
+              </div>
+            )}
+            {selectedDoc === 'pain-assess' && (
+              <div className="space-y-1">
+                <p><span className="text-slate-400">NRS评分：</span>{painAssess.score} 分</p>
+                <p><span className="text-slate-400">部位：</span>{painAssess.location || '—'}</p>
+                <p><span className="text-slate-400">评估护士：</span>{getNurseName(painAssessNurse as { name: string })}</p>
+              </div>
+            )}
+            {selectedDoc === 'pressure-assess' && (
+              <div className="space-y-1">
+                <p><span className="text-slate-400">Braden总分：</span>{bradenTotal} 分（{getBradenLevel(bradenTotal).label}）</p>
+                <p><span className="text-slate-400">评估护士：</span>{getNurseName(pressureAssessNurse as { name: string })}</p>
+              </div>
+            )}
+            {selectedDoc === 'rass-assess' && (
+              <div className="space-y-1">
+                <p><span className="text-slate-400">RASS评分：</span>{rassAssess.score > 0 ? '+' : ''}{rassAssess.score} 分</p>
+                <p><span className="text-slate-400">评估护士：</span>{getNurseName(rassAssessNurse as { name: string })}</p>
+              </div>
+            )}
+            {selectedDoc === 'nutrition-assess' && (
+              <div className="space-y-1">
+                <p><span className="text-slate-400">NRS2002总分：</span>{nrsTotal} 分</p>
+                <p><span className="text-slate-400">评估护士：</span>{getNurseName(nutritionAssessNurse as { name: string })}</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setShowPreview(false)}>关闭</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -36,6 +36,14 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { ExamItemSelect } from '@client/src/components/selectors/ExamItemSelect';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import type { Patient } from '@client/src/data/patients';
+import type { HisDepartment } from '@shared/api.interface';
+import type { ExamItem } from '@client/src/data/exam-items';
+import type { Doctor } from '@client/src/data/doctors';
 
 type ReportStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 
@@ -88,9 +96,13 @@ export default function ReportPage() {
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [showNewDialog, setShowNewDialog] = useState(false);
+  const [newPatient, setNewPatient] = useState<Patient | null>(null);
   const [newPatientName, setNewPatientName] = useState('');
+  const [newDeptObj, setNewDeptObj] = useState<HisDepartment | null>(null);
   const [newDept, setNewDept] = useState('');
+  const [newExamItems, setNewExamItems] = useState<ExamItem[]>([]);
   const [newItem, setNewItem] = useState('');
+  const [newDoctor, setNewDoctor] = useState<Doctor | null>(null);
   const [newGender, setNewGender] = useState('男');
 
   const filtered = reports.filter((r) => {
@@ -282,21 +294,27 @@ export default function ReportPage() {
   };
 
   const handleCreateReport = () => {
-    if (!newPatientName.trim()) {
+    const patientName = newPatient?.name || newPatientName;
+    if (!patientName.trim()) {
       toast.error('请输入患者姓名');
       return;
     }
+    const deptName = newDeptObj?.name || newDept || '未填写';
+    const itemNames = newExamItems.length > 0
+      ? newExamItems.map((i) => i.name).join('、')
+      : (newItem || '生化全项');
+    const doctorName = newDoctor?.name || '';
     const newId = `R${Date.now().toString().slice(-10)}`;
     const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
     const newReport: Report = {
       id: newId,
-      patientName: newPatientName,
-      patientId: `P${Math.floor(Math.random() * 900 + 100)}`,
+      patientName,
+      patientId: newPatient?.hospitalNo || `P${Math.floor(Math.random() * 900 + 100)}`,
       gender: newGender,
-      age: 30,
-      dept: newDept || '未填写',
-      bedNo: '',
-      item: newItem || '生化全项',
+      age: newPatient?.age || 30,
+      dept: deptName,
+      bedNo: newPatient?.bedNo || '',
+      item: itemNames,
       sampleType: '静脉血清',
       sampleNo: `S${Date.now().toString().slice(-10)}`,
       collectTime: now,
@@ -305,7 +323,7 @@ export default function ReportPage() {
       status: 'draft' as ReportStatus,
       inspector: '李检验',
       reviewer: '张主任',
-      doctor: '',
+      doctor: doctorName,
       diagnosis: '',
       hasAbnormal: false,
       items: [
@@ -319,9 +337,13 @@ export default function ReportPage() {
     setReports((prev) => [newReport, ...prev]);
     setSelectedId(newId);
     setShowNewDialog(false);
+    setNewPatient(null);
     setNewPatientName('');
+    setNewDeptObj(null);
     setNewDept('');
+    setNewExamItems([]);
     setNewItem('');
+    setNewDoctor(null);
     toast.success('报告已创建');
   };
 
@@ -758,7 +780,7 @@ export default function ReportPage() {
 
       {/* 新增报告 Dialog */}
       <Dialog open={showNewDialog} onOpenChange={setShowNewDialog}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>新增检验报告</DialogTitle>
             <DialogDescription>请填写患者基本信息</DialogDescription>
@@ -766,11 +788,16 @@ export default function ReportPage() {
           <div className="space-y-3 py-2">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label htmlFor="new-patient-name">患者姓名 <span className="text-red-500">*</span></Label>
-                <Input id="new-patient-name" value={newPatientName} onChange={(e) => setNewPatientName(e.target.value)} placeholder="请输入姓名" />
+                <Label>患者姓名 <span className="text-red-500">*</span></Label>
+                <PatientSelect
+                  value={newPatient?.id || ''}
+                  onChange={(p) => { setNewPatient(p); setNewPatientName(p.name); }}
+                  allowCreate
+                  placeholder="搜索或输入患者姓名"
+                />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="new-gender">性别</Label>
+                <Label>性别</Label>
                 <div className="flex gap-2 h-9 items-center">
                   <label className="flex items-center gap-1 text-sm">
                     <input type="radio" checked={newGender === '男'} onChange={() => setNewGender('男')} /> 男
@@ -782,16 +809,46 @@ export default function ReportPage() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-dept">科室</Label>
-              <Input id="new-dept" value={newDept} onChange={(e) => setNewDept(e.target.value)} placeholder="如：心内科" />
+              <Label>申请科室</Label>
+              <DepartmentSelect
+                value={newDeptObj?.id || ''}
+                onChange={(d) => { setNewDeptObj(d); setNewDept(d.name); }}
+                allowCreate
+                placeholder="搜索或选择科室"
+              />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-item">检验项目</Label>
-              <Input id="new-item" value={newItem} onChange={(e) => setNewItem(e.target.value)} placeholder="如：生化全项" />
+              <Label>检验项目</Label>
+              <ExamItemSelect
+                value={newExamItems.map((i) => i.id)}
+                onChange={(items) => setNewExamItems(items)}
+                typeFilter="lab"
+                allowCreate
+                placeholder="搜索或选择检验项目"
+                enableModal={false}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>申请医生</Label>
+              <DoctorSelect
+                value={newDoctor?.id || ''}
+                onChange={(d) => setNewDoctor(d)}
+                allowCreate
+                placeholder="搜索或选择医生"
+              />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setShowNewDialog(false); setNewPatientName(''); setNewDept(''); setNewItem(''); }}>取消</Button>
+            <Button variant="outline" onClick={() => {
+              setShowNewDialog(false);
+              setNewPatient(null);
+              setNewPatientName('');
+              setNewDeptObj(null);
+              setNewDept('');
+              setNewExamItems([]);
+              setNewItem('');
+              setNewDoctor(null);
+            }}>取消</Button>
             <Button variant="default" onClick={handleCreateReport}>
               <Plus className="w-4 h-4 mr-1" />
               创建报告

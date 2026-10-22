@@ -1,19 +1,20 @@
 import { useState } from 'react';
+import { useLocalStorage } from './utils/useLocalStorage';
 import {
+  Activity,
+  Pill,
   FileText,
   Plus,
-  User,
   Heart,
-  Activity,
-  Thermometer,
-  Pill,
   Droplets,
+  Wind,
+  Thermometer,
   AlertTriangle,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
-import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { Button } from '@client/src/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -30,262 +31,296 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { DrugSelect } from '@client/src/components/selectors/DrugSelect';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
+import type { DrugSpecItem } from '@client/src/data/drugs';
 
-const PATIENT_INFO = {
-  name: '张大爷',
-  age: 72,
-  gender: '男',
-  bed: 'OR-01',
-  surgery: '冠状动脉旁路移植术',
-  surgeon: '王主任',
-  anesthesiologist: '李麻醉师',
-  asaLevel: 'III级',
-  allergy: '青霉素过敏',
-  history: '高血压病史10年，糖尿病5年，冠心病3年',
-  airway: 'Mallampati II级，张口度3指',
-};
+interface PatientInfo {
+  name: string;
+  gender: string;
+  age: number;
+  dept: string;
+  surgery: string;
+  surgeon: string;
+  anesthetist: string;
+  anesthesiaType: string;
+  room: string;
+}
 
-const VITAL_RECORDS = [
-  { time: '08:30', hr: 78, sbp: 135, dbp: 85, spo2: 98, rr: 18, temp: 36.5, depth: '清醒', drug: '咪达唑仑2mg', infusion: '林格氏液200ml', urine: '-', remark: '入室，开放静脉通路' },
-  { time: '08:45', hr: 75, sbp: 130, dbp: 80, spo2: 99, rr: 16, temp: 36.4, depth: '镇静', drug: '丙泊酚100mg+舒芬太尼20μg', infusion: '林格氏液300ml', urine: '-', remark: '诱导完成，气管插管' },
-  { time: '09:00', hr: 70, sbp: 120, dbp: 75, spo2: 100, rr: 12, temp: 36.3, depth: '全麻', drug: '罗库溴铵50mg', infusion: '林格氏液400ml', urine: '-', remark: '切皮' },
-  { time: '09:30', hr: 72, sbp: 125, dbp: 78, spo2: 100, rr: 12, temp: 36.1, depth: '全麻', drug: '-', infusion: '林格氏液500ml', urine: '50ml', remark: '手术进行中' },
-  { time: '10:00', hr: 75, sbp: 128, dbp: 80, spo2: 99, rr: 12, temp: 35.9, depth: '全麻', drug: '七氟烷1.5%', infusion: '红细胞悬液2U', urine: '100ml', remark: '搭桥进行中' },
-  { time: '10:30', hr: 80, sbp: 130, dbp: 82, spo2: 99, rr: 12, temp: 35.8, depth: '全麻', drug: '-', infusion: '林格氏液800ml', urine: '150ml', remark: '血流动力学稳定' },
-  { time: '11:00', hr: 78, sbp: 125, dbp: 78, spo2: 100, rr: 12, temp: 36.0, depth: '全麻', drug: '新斯的明2mg', infusion: '林格氏液1000ml', urine: '200ml', remark: '关胸，拮抗肌松' },
-  { time: '11:30', hr: 82, sbp: 132, dbp: 85, spo2: 99, rr: 16, temp: 36.2, depth: '苏醒期', drug: '-', infusion: '累计1200ml', urine: '250ml', remark: '自主呼吸恢复，准备拔管' },
-];
+interface VitalRecord {
+  id: string;
+  time: string;
+  hr: number;
+  sbp: number;
+  dbp: number;
+  spo2: number;
+  rr: number;
+  temp: number;
+  depth: string;
+  drug: string;
+  infusion: string;
+  urine: string;
+  remark: string;
+}
 
-const DRUG_RECORDS = [
-  { name: '咪达唑仑', dose: '2mg', route: '静推', time: '08:35', admin: '李麻醉师' },
-  { name: '丙泊酚', dose: '150mg', route: '静推', time: '08:40', admin: '李麻醉师' },
-  { name: '舒芬太尼', dose: '25μg', route: '静推', time: '08:40', admin: '李麻醉师' },
-  { name: '罗库溴铵', dose: '50mg', route: '静推', time: '08:45', admin: '李麻醉师' },
-  { name: '七氟烷', dose: '1.5%', route: '吸入', time: '09:00-11:00', admin: '李麻醉师' },
-  { name: '瑞芬太尼', dose: '0.1μg/kg/min', route: '静脉泵注', time: '09:00-11:00', admin: '李麻醉师' },
-  { name: '新斯的明', dose: '2mg', route: '静推', time: '11:00', admin: '李麻醉师' },
-  { name: '阿托品', dose: '0.5mg', route: '静推', time: '11:00', admin: '李麻醉师' },
-];
+interface DrugRecord {
+  id: string;
+  name: string;
+  dose: string;
+  route: string;
+  time: string;
+  admin: string;
+}
+
+const PATIENT_INFO: PatientInfo | null = null;
+const VITAL_RECORDS: VitalRecord[] = [];
+const DRUG_RECORDS: DrugRecord[] = [];
 
 export default function AnesthesiaPage() {
+  const [patient, setPatient] = useLocalStorage<PatientInfo | null>('or_anesthesia_patient', PATIENT_INFO);
+  const [vitalRecords, setVitalRecords] = useLocalStorage<VitalRecord[]>('or_anesthesia_vitals', VITAL_RECORDS);
+  const [drugRecords, setDrugRecords] = useLocalStorage<DrugRecord[]>('or_anesthesia_drugs', DRUG_RECORDS);
   const [showAddVitalDialog, setShowAddVitalDialog] = useState(false);
   const [showAddDrugDialog, setShowAddDrugDialog] = useState(false);
+  const [showSelectPatientDialog, setShowSelectPatientDialog] = useState(false);
+  const [selectedPatient, setSelectedPatient] = useState('');
+
+  const [vitalForm, setVitalForm] = useState({
+    time: '12:00',
+    hr: '',
+    sbp: '',
+    dbp: '',
+    spo2: '',
+    rr: '',
+    temp: '',
+    depth: '全麻',
+    drug: '',
+    remark: '',
+  });
+
+  const [drugForm, setDrugForm] = useState({
+    drug: '',
+    dose: '',
+    route: '静推',
+    time: '12:00',
+    admin: '',
+  });
+
+  const handleSelectPatient = () => {
+    if (!selectedPatient.trim()) {
+      toast.error('请选择患者');
+      return;
+    }
+    setPatient({
+      name: selectedPatient,
+      gender: '男',
+      age: 0,
+      dept: '普通外科',
+      surgery: '',
+      surgeon: '',
+      anesthetist: '',
+      anesthesiaType: '全身麻醉（气管插管全麻）',
+      room: 'OR-01',
+    });
+    setShowSelectPatientDialog(false);
+    setSelectedPatient('');
+    toast.success(`已选择患者：${selectedPatient}`);
+  };
+
+  const handleAddVital = () => {
+    if (!vitalForm.hr && !vitalForm.sbp) {
+      toast.error('请至少填写一项生命体征');
+      return;
+    }
+    const newRecord: VitalRecord = {
+      id: `V${Date.now()}`,
+      time: vitalForm.time,
+      hr: Number(vitalForm.hr) || 0,
+      sbp: Number(vitalForm.sbp) || 0,
+      dbp: Number(vitalForm.dbp) || 0,
+      spo2: Number(vitalForm.spo2) || 0,
+      rr: Number(vitalForm.rr) || 0,
+      temp: Number(vitalForm.temp) || 0,
+      depth: vitalForm.depth,
+      drug: vitalForm.drug,
+      infusion: '-',
+      urine: '-',
+      remark: vitalForm.remark,
+    };
+    setVitalRecords((prev) => [...prev, newRecord]);
+    setShowAddVitalDialog(false);
+    setVitalForm({
+      time: '12:00', hr: '', sbp: '', dbp: '', spo2: '', rr: '', temp: '',
+      depth: '全麻', drug: '', remark: '',
+    });
+    toast.success('生命体征记录已添加');
+  };
+
+  const handleAddDrug = () => {
+    if (!drugForm.drug.trim()) {
+      toast.error('请选择药品');
+      return;
+    }
+    if (!drugForm.dose.trim()) {
+      toast.error('请输入剂量');
+      return;
+    }
+    const newDrug: DrugRecord = {
+      id: `D${Date.now()}`,
+      name: drugForm.drug,
+      dose: drugForm.dose,
+      route: drugForm.route,
+      time: drugForm.time,
+      admin: drugForm.admin || '未填写',
+    };
+    setDrugRecords((prev) => [...prev, newDrug]);
+    setShowAddDrugDialog(false);
+    setDrugForm({ drug: '', dose: '', route: '静推', time: '12:00', admin: '' });
+    toast.success(`已追加用药：${drugForm.drug} ${drugForm.dose}`);
+  };
+
+  const latestVital = vitalRecords.length > 0 ? vitalRecords[vitalRecords.length - 1] : null;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg bg-purple-600 flex items-center justify-center">
             <Activity className="w-5 h-5 text-white" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-800">麻醉记录单</h1>
-            <p className="text-sm text-slate-500">术中生命体征监测 · 麻醉用药记录</p>
+            <h1 className="text-xl font-bold text-slate-800">麻醉记录</h1>
+            <p className="text-sm text-slate-500">术中麻醉管理 · 生命体征监测</p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowAddDrugDialog(true)}>
-            <Pill className="w-4 h-4 mr-1" />
-            追加用药
-          </Button>
-          <Button size="sm" onClick={() => setShowAddVitalDialog(true)}>
-            <Plus className="w-4 h-4 mr-1" />
-            新增记录
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowSelectPatientDialog(true)}>
+            选择患者
           </Button>
         </div>
       </div>
 
-      {/* 患者基本信息栏 */}
+      {/* 患者信息卡 */}
       <Card className="overflow-hidden">
         <CardContent className="p-4">
-          <div className="flex items-center gap-4 flex-wrap">
-            <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-              <User className="w-7 h-7 text-blue-600" />
-            </div>
-            <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-3 min-w-[400px]">
+          {patient ? (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div>
                 <div className="text-xs text-slate-400">患者姓名</div>
-                <div className="text-sm font-medium text-slate-800">{PATIENT_INFO.name}</div>
+                <div className="text-base font-medium text-slate-800 mt-1">{patient.name}</div>
+                <div className="text-xs text-slate-500">{patient.gender} · {patient.age || '--'}岁</div>
               </div>
               <div>
-                <div className="text-xs text-slate-400">性别 / 年龄</div>
-                <div className="text-sm font-medium text-slate-800">{PATIENT_INFO.gender} / {PATIENT_INFO.age}岁</div>
-              </div>
-              <div>
-                <div className="text-xs text-slate-400">手术间</div>
-                <div className="text-sm font-medium text-slate-800">{PATIENT_INFO.bed}</div>
+                <div className="text-xs text-slate-400">科室 / 手术间</div>
+                <div className="text-sm text-slate-800 mt-1">{patient.dept}</div>
+                <div className="text-xs text-slate-500">{patient.room}</div>
               </div>
               <div>
                 <div className="text-xs text-slate-400">手术名称</div>
-                <div className="text-sm font-medium text-slate-800">{PATIENT_INFO.surgery}</div>
+                <div className="text-sm text-slate-800 mt-1">{patient.surgery || '未填写'}</div>
               </div>
               <div>
-                <div className="text-xs text-slate-400">主刀医生</div>
-                <div className="text-sm text-slate-600">{PATIENT_INFO.surgeon}</div>
-              </div>
-              <div>
-                <div className="text-xs text-slate-400">麻醉医生</div>
-                <div className="text-sm text-slate-600">{PATIENT_INFO.anesthesiologist}</div>
-              </div>
-              <div>
-                <div className="text-xs text-slate-400">ASA分级</div>
-                <Badge className="text-xs bg-amber-500">{PATIENT_INFO.asaLevel}</Badge>
-              </div>
-              <div>
-                <div className="text-xs text-slate-400">过敏史</div>
-                <div className="text-sm text-red-500">{PATIENT_INFO.allergy}</div>
+                <div className="text-xs text-slate-400">麻醉方式</div>
+                <Badge className="mt-1 text-xs bg-purple-100 text-purple-700">{patient.anesthesiaType}</Badge>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="py-6 text-center text-slate-400">
+              请先选择患者开始麻醉记录
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* 麻醉前评估 */}
-      <Card className="overflow-hidden">
-        <CardHeader className="py-3 px-4 border-b border-slate-200">
-          <CardTitle className="text-base font-medium flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-500" />
-            麻醉前评估
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <div className="flex">
-                <div className="w-24 text-sm text-slate-500 flex-shrink-0">ASA分级：</div>
-                <div className="text-sm text-slate-800 font-medium">{PATIENT_INFO.asaLevel}（严重系统性疾病，有功能受限）</div>
+      {/* 生命体征概览 */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-red-100 flex items-center justify-center">
+                <Heart className="w-5 h-5 text-red-600" />
               </div>
-              <div className="flex">
-                <div className="w-24 text-sm text-slate-500 flex-shrink-0">过敏史：</div>
-                <div className="text-sm text-red-600">{PATIENT_INFO.allergy}</div>
-              </div>
-              <div className="flex">
-                <div className="w-24 text-sm text-slate-500 flex-shrink-0">既往病史：</div>
-                <div className="text-sm text-slate-700">{PATIENT_INFO.history}</div>
+              <div>
+                <div className="text-2xl font-bold text-slate-800">
+                  {latestVital?.hr || '--'}
+                </div>
+                <div className="text-xs text-slate-500">心率 bpm</div>
               </div>
             </div>
-            <div className="space-y-2">
-              <div className="flex">
-                <div className="w-24 text-sm text-slate-500 flex-shrink-0">气道评估：</div>
-                <div className="text-sm text-slate-700">{PATIENT_INFO.airway}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
+                <Droplets className="w-5 h-5 text-blue-600" />
               </div>
-              <div className="flex">
-                <div className="w-24 text-sm text-slate-500 flex-shrink-0">牙齿情况：</div>
-                <div className="text-sm text-slate-700">部分缺牙，无松动，无义齿</div>
-              </div>
-              <div className="flex">
-                <div className="w-24 text-sm text-slate-500 flex-shrink-0">评估意见：</div>
-                <div className="text-sm text-slate-700">可耐受全麻手术，术中需加强循环管理</div>
+              <div>
+                <div className="text-2xl font-bold text-slate-800">
+                  {latestVital ? `${latestVital.sbp}/${latestVital.dbp}` : '--/--'}
+                </div>
+                <div className="text-xs text-slate-500">血压 mmHg</div>
               </div>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center">
+                <Wind className="w-5 h-5 text-emerald-600" />
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-slate-800">
+                  {latestVital?.spo2 ? `${latestVital.spo2}%` : '--%'}
+                </div>
+                <div className="text-xs text-slate-500">血氧饱和度</div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg bg-amber-100 flex items-center justify-center">
+                <Thermometer className="w-5 h-5 text-amber-600" />
+              </div>
+              <div>
+                <div className="text-2xl font-bold text-slate-800">
+                  {latestVital?.temp || '--'}
+                </div>
+                <div className="text-xs text-slate-500">体温 °C</div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
-      {/* 生命体征趋势图 */}
+      {/* 生命体征记录表格 */}
       <Card className="overflow-hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200">
-          <CardTitle className="text-base font-medium flex items-center gap-2">
-            <Heart className="w-4 h-4 text-red-500" />
-            生命体征趋势
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-4">
-          <div className="grid grid-cols-2 gap-4">
-            {/* 心率 */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-700">心率 (bpm)</span>
-                <span className="text-xs text-slate-400">60-100</span>
-              </div>
-              <div className="h-24 bg-slate-50 rounded border border-slate-200 relative flex items-end p-1 gap-0.5">
-                {VITAL_RECORDS.map((r, i) => (
-                  <div
-                    key={i}
-                    className="flex-1 bg-red-400 rounded-t transition-all hover:bg-red-500"
-                    style={{ height: `${Math.min((r.hr / 150) * 100, 100)}%` }}
-                    title={`${r.time}: ${r.hr} bpm`}
-                  />
-                ))}
-              </div>
-            </div>
-            {/* 血压 */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-700">血压 (mmHg)</span>
-                <span className="text-xs text-slate-400">90-140 / 60-90</span>
-              </div>
-              <div className="h-24 bg-slate-50 rounded border border-slate-200 relative flex items-end p-1 gap-0.5">
-                {VITAL_RECORDS.map((r, i) => (
-                  <div key={i} className="flex-1 flex flex-col gap-0.5 items-center">
-                    <div
-                      className="w-full bg-blue-500 rounded-t"
-                      style={{ height: `${(r.sbp / 200) * 100}%` }}
-                      title={`${r.time}: 收缩压 ${r.sbp}`}
-                    />
-                    <div
-                      className="w-full bg-blue-300"
-                      style={{ height: `${((r.dbp - 40) / 200) * 100}%` }}
-                      title={`${r.time}: 舒张压 ${r.dbp}`}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-            {/* 血氧 */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-700">血氧饱和度 (%)</span>
-                <span className="text-xs text-slate-400">≥95</span>
-              </div>
-              <div className="h-24 bg-slate-50 rounded border border-slate-200 relative flex items-end p-1 gap-0.5">
-                {VITAL_RECORDS.map((r, i) => (
-                  <div
-                    key={i}
-                    className="flex-1 bg-emerald-500 rounded-t"
-                    style={{ height: `${((r.spo2 - 80) / 20) * 100}%` }}
-                    title={`${r.time}: ${r.spo2}%`}
-                  />
-                ))}
-              </div>
-            </div>
-            {/* 体温 */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-700">体温 (°C)</span>
-                <span className="text-xs text-slate-400">36.0-37.2</span>
-              </div>
-              <div className="h-24 bg-slate-50 rounded border border-slate-200 relative flex items-end p-1 gap-0.5">
-                {VITAL_RECORDS.map((r, i) => (
-                  <div
-                    key={i}
-                    className="flex-1 bg-amber-500 rounded-t"
-                    style={{ height: `${((r.temp - 34) / 4) * 100}%` }}
-                    title={`${r.time}: ${r.temp}°C`}
-                  />
-                ))}
-              </div>
-            </div>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-base font-medium flex items-center gap-2">
+              <Activity className="w-4 h-4 text-blue-600" />
+              生命体征记录
+            </CardTitle>
+            <Button size="sm" variant="outline" onClick={() => setShowAddVitalDialog(true)}>
+              <Plus className="w-4 h-4 mr-1" />
+              新增记录
+            </Button>
           </div>
-        </CardContent>
-      </Card>
-
-      {/* 麻醉记录单表格 */}
-      <Card className="overflow-hidden">
-        <CardHeader className="py-3 px-4 border-b border-slate-200">
-          <CardTitle className="text-base font-medium flex items-center gap-2">
-            <FileText className="w-4 h-4 text-blue-600" />
-            麻醉记录单
-          </CardTitle>
         </CardHeader>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[1200px]">
+          <table className="w-full text-xs">
             <thead>
               <tr className="bg-slate-50">
-                <th className="px-2 py-2 text-left text-xs font-medium text-slate-500 w-16">时间</th>
+                <th className="px-2 py-2 text-left text-xs font-medium text-slate-500">时间</th>
                 <th className="px-2 py-2 text-center text-xs font-medium text-slate-500">心率</th>
                 <th className="px-2 py-2 text-center text-xs font-medium text-slate-500">血压</th>
-                <th className="px-2 py-2 text-center text-xs font-medium text-slate-500">血氧</th>
+                <th className="px-2 py-2 text-center text-xs font-medium text-slate-500">SpO₂</th>
                 <th className="px-2 py-2 text-center text-xs font-medium text-slate-500">呼吸</th>
                 <th className="px-2 py-2 text-center text-xs font-medium text-slate-500">体温</th>
                 <th className="px-2 py-2 text-center text-xs font-medium text-slate-500">麻醉深度</th>
@@ -296,23 +331,31 @@ export default function AnesthesiaPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {VITAL_RECORDS.map((record, idx) => (
-                <tr key={idx} className="hover:bg-slate-50">
-                  <td className="px-2 py-2 font-mono text-xs text-slate-600">{record.time}</td>
-                  <td className="px-2 py-2 text-center text-slate-700">{record.hr}</td>
-                  <td className="px-2 py-2 text-center text-slate-700">{record.sbp}/{record.dbp}</td>
-                  <td className="px-2 py-2 text-center text-slate-700">{record.spo2}%</td>
-                  <td className="px-2 py-2 text-center text-slate-700">{record.rr}</td>
-                  <td className="px-2 py-2 text-center text-slate-700">{record.temp}</td>
-                  <td className="px-2 py-2 text-center">
-                    <Badge variant="outline" className="text-xs">{record.depth}</Badge>
+              {vitalRecords.length === 0 ? (
+                <tr>
+                  <td colSpan={11} className="px-2 py-8 text-center text-slate-400 text-sm">
+                    暂无生命体征记录
                   </td>
-                  <td className="px-2 py-2 text-xs text-slate-600">{record.drug}</td>
-                  <td className="px-2 py-2 text-xs text-slate-600">{record.infusion}</td>
-                  <td className="px-2 py-2 text-center text-xs text-slate-600">{record.urine}</td>
-                  <td className="px-2 py-2 text-xs text-slate-500">{record.remark}</td>
                 </tr>
-              ))}
+              ) : (
+                vitalRecords.map((record, idx) => (
+                  <tr key={record.id + idx} className="hover:bg-slate-50">
+                    <td className="px-2 py-2 font-mono text-xs text-slate-600">{record.time}</td>
+                    <td className="px-2 py-2 text-center text-slate-700">{record.hr}</td>
+                    <td className="px-2 py-2 text-center text-slate-700">{record.sbp}/{record.dbp}</td>
+                    <td className="px-2 py-2 text-center text-slate-700">{record.spo2}%</td>
+                    <td className="px-2 py-2 text-center text-slate-700">{record.rr}</td>
+                    <td className="px-2 py-2 text-center text-slate-700">{record.temp}</td>
+                    <td className="px-2 py-2 text-center">
+                      <Badge variant="outline" className="text-xs">{record.depth}</Badge>
+                    </td>
+                    <td className="px-2 py-2 text-xs text-slate-600">{record.drug || '-'}</td>
+                    <td className="px-2 py-2 text-xs text-slate-600">{record.infusion}</td>
+                    <td className="px-2 py-2 text-center text-xs text-slate-600">{record.urine}</td>
+                    <td className="px-2 py-2 text-xs text-slate-500">{record.remark || '-'}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -322,10 +365,16 @@ export default function AnesthesiaPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="overflow-hidden">
           <CardHeader className="py-3 px-4 border-b border-slate-200">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <Pill className="w-4 h-4 text-purple-500" />
-              麻醉用药记录
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base font-medium flex items-center gap-2">
+                <Pill className="w-4 h-4 text-purple-500" />
+                麻醉用药记录
+              </CardTitle>
+              <Button size="sm" variant="outline" onClick={() => setShowAddDrugDialog(true)}>
+                <Plus className="w-4 h-4 mr-1" />
+                追加用药
+              </Button>
+            </div>
           </CardHeader>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -339,15 +388,23 @@ export default function AnesthesiaPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
-                {DRUG_RECORDS.map((drug, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50">
-                    <td className="px-3 py-2 text-slate-800">{drug.name}</td>
-                    <td className="px-3 py-2 text-center text-slate-600">{drug.dose}</td>
-                    <td className="px-3 py-2 text-center text-slate-600">{drug.route}</td>
-                    <td className="px-3 py-2 text-center text-slate-500 text-xs">{drug.time}</td>
-                    <td className="px-3 py-2 text-xs text-slate-500">{drug.admin}</td>
+                {drugRecords.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-3 py-8 text-center text-slate-400 text-sm">
+                      暂无用药记录
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  drugRecords.map((drug) => (
+                    <tr key={drug.id} className="hover:bg-slate-50">
+                      <td className="px-3 py-2 text-slate-800">{drug.name}</td>
+                      <td className="px-3 py-2 text-center text-slate-600">{drug.dose}</td>
+                      <td className="px-3 py-2 text-center text-slate-600">{drug.route}</td>
+                      <td className="px-3 py-2 text-center text-slate-500 text-xs">{drug.time}</td>
+                      <td className="px-3 py-2 text-xs text-slate-500">{drug.admin}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -361,44 +418,74 @@ export default function AnesthesiaPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-4 space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <div className="text-xs text-slate-400 mb-1">麻醉方式</div>
-                <div className="text-sm text-slate-800">全身麻醉（静吸复合）+ 气管插管</div>
+            {patient ? (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-xs text-slate-400 mb-1">麻醉方式</div>
+                    <div className="text-sm text-slate-800">{patient.anesthesiaType}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-400 mb-1">麻醉效果</div>
+                    <Badge className="text-xs bg-slate-200 text-slate-600">待评估</Badge>
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-400 mb-1">主刀医生</div>
+                    <div className="text-sm text-slate-800">{patient.surgeon || '未填写'}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-400 mb-1">麻醉医师</div>
+                    <div className="text-sm text-slate-800">{patient.anesthetist || '未填写'}</div>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">术中并发症</div>
+                  <div className="text-sm text-slate-700">待记录</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">术后镇痛方案</div>
+                  <div className="text-sm text-slate-700">待制定</div>
+                </div>
+                <div>
+                  <div className="text-xs text-slate-400 mb-1">苏醒情况</div>
+                  <div className="text-sm text-slate-700">待记录</div>
+                </div>
+              </>
+            ) : (
+              <div className="py-8 text-center text-slate-400 text-sm">
+                请先选择患者
               </div>
-              <div>
-                <div className="text-xs text-slate-400 mb-1">麻醉效果</div>
-                <Badge className="text-xs bg-emerald-500">满意</Badge>
-              </div>
-              <div>
-                <div className="text-xs text-slate-400 mb-1">麻醉时间</div>
-                <div className="text-sm text-slate-800">08:30 - 11:45 (3h15min)</div>
-              </div>
-              <div>
-                <div className="text-xs text-slate-400 mb-1">手术时间</div>
-                <div className="text-sm text-slate-800">09:00 - 11:15 (2h15min)</div>
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-400 mb-1">术中并发症</div>
-              <div className="text-sm text-slate-700">无明显并发症，血流动力学平稳</div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-400 mb-1">术后镇痛方案</div>
-              <div className="text-sm text-slate-700">患者自控静脉镇痛（PCIA）：舒芬太尼100μg + 托烷司琼5mg + 生理盐水至100ml，背景剂量2ml/h，PCA剂量1ml，锁定时间15min</div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-400 mb-1">苏醒情况</div>
-              <div className="text-sm text-slate-700">术后15分钟苏醒，呼之能应，肌力恢复，拔除气管导管后送PACU观察</div>
-            </div>
-            <div className="pt-4 border-t border-slate-200">
-              <div className="flex justify-end">
-                <DoctorSignature doctorName="乐可" showImage label="麻醉医师签名" />
-              </div>
-            </div>
+            )}
           </CardContent>
         </Card>
       </div>
+
+      {/* 选择患者弹窗 */}
+      <Dialog open={showSelectPatientDialog} onOpenChange={(o) => {
+        setShowSelectPatientDialog(o);
+        if (!o) setSelectedPatient('');
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>选择麻醉患者</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label className="text-xs">患者姓名</Label>
+              <PatientSelect
+                value={selectedPatient}
+                onChange={(p) => setSelectedPatient(p.name)}
+                placeholder="搜索或输入患者姓名"
+                allowCreate
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setShowSelectPatientDialog(false); setSelectedPatient(''); }}>取消</Button>
+            <Button onClick={handleSelectPatient}>确认选择</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 新增记录弹窗 */}
       <Dialog open={showAddVitalDialog} onOpenChange={setShowAddVitalDialog}>
@@ -410,38 +497,71 @@ export default function AnesthesiaPage() {
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">记录时间</Label>
-                <Input className="h-9 text-sm" defaultValue="12:00" />
+                <Input
+                  type="time"
+                  className="h-9 text-sm"
+                  value={vitalForm.time}
+                  onChange={(e) => setVitalForm({ ...vitalForm, time: e.target.value })}
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">心率</Label>
-                <Input className="h-9 text-sm" placeholder="bpm" />
+                <Input
+                  className="h-9 text-sm"
+                  value={vitalForm.hr}
+                  onChange={(e) => setVitalForm({ ...vitalForm, hr: e.target.value })}
+                  placeholder="bpm"
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">收缩压</Label>
-                <Input className="h-9 text-sm" placeholder="mmHg" />
+                <Input
+                  className="h-9 text-sm"
+                  value={vitalForm.sbp}
+                  onChange={(e) => setVitalForm({ ...vitalForm, sbp: e.target.value })}
+                  placeholder="mmHg"
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">舒张压</Label>
-                <Input className="h-9 text-sm" placeholder="mmHg" />
+                <Input
+                  className="h-9 text-sm"
+                  value={vitalForm.dbp}
+                  onChange={(e) => setVitalForm({ ...vitalForm, dbp: e.target.value })}
+                  placeholder="mmHg"
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">血氧饱和度</Label>
-                <Input className="h-9 text-sm" placeholder="%" />
+                <Input
+                  className="h-9 text-sm"
+                  value={vitalForm.spo2}
+                  onChange={(e) => setVitalForm({ ...vitalForm, spo2: e.target.value })}
+                  placeholder="%"
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">呼吸频率</Label>
-                <Input className="h-9 text-sm" placeholder="次/分" />
+                <Input
+                  className="h-9 text-sm"
+                  value={vitalForm.rr}
+                  onChange={(e) => setVitalForm({ ...vitalForm, rr: e.target.value })}
+                  placeholder="次/分"
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">体温</Label>
-                <Input className="h-9 text-sm" placeholder="°C" />
+                <Input
+                  className="h-9 text-sm"
+                  value={vitalForm.temp}
+                  onChange={(e) => setVitalForm({ ...vitalForm, temp: e.target.value })}
+                  placeholder="°C"
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">麻醉深度</Label>
-                <Select defaultValue="全麻">
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
+                <Select value={vitalForm.depth} onValueChange={(v) => setVitalForm({ ...vitalForm, depth: v })}>
+                  <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="清醒">清醒</SelectItem>
                     <SelectItem value="镇静">镇静</SelectItem>
@@ -453,16 +573,26 @@ export default function AnesthesiaPage() {
             </div>
             <div className="space-y-1">
               <Label className="text-xs">用药</Label>
-              <Input className="h-9 text-sm" placeholder="如：舒芬太尼10μg" />
+              <Input
+                className="h-9 text-sm"
+                value={vitalForm.drug}
+                onChange={(e) => setVitalForm({ ...vitalForm, drug: e.target.value })}
+                placeholder="如：舒芬太尼10μg"
+              />
             </div>
             <div className="space-y-1">
               <Label className="text-xs">备注</Label>
-              <Input className="h-9 text-sm" placeholder="备注说明" />
+              <Input
+                className="h-9 text-sm"
+                value={vitalForm.remark}
+                onChange={(e) => setVitalForm({ ...vitalForm, remark: e.target.value })}
+                placeholder="备注说明"
+              />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAddVitalDialog(false)}>取消</Button>
-            <Button onClick={() => setShowAddVitalDialog(false)}>保存记录</Button>
+            <Button onClick={handleAddVital}>保存记录</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -476,46 +606,60 @@ export default function AnesthesiaPage() {
           <div className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs">药品名称</Label>
-              <Select defaultValue="丙泊酚">
-                <SelectTrigger className="h-9 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="丙泊酚">丙泊酚</SelectItem>
-                  <SelectItem value="舒芬太尼">舒芬太尼</SelectItem>
-                  <SelectItem value="瑞芬太尼">瑞芬太尼</SelectItem>
-                  <SelectItem value="罗库溴铵">罗库溴铵</SelectItem>
-                  <SelectItem value="咪达唑仑">咪达唑仑</SelectItem>
-                </SelectContent>
-              </Select>
+              <DrugSelect
+                value={drugForm.drug}
+                onChange={(d: DrugSpecItem) => setDrugForm({ ...drugForm, drug: d.genericName + (d.spec ? ` ${d.spec}` : '') })}
+                placeholder="搜索或选择药品"
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">剂量</Label>
-                <Input className="h-9 text-sm" placeholder="如：50mg" />
+                <Input
+                  className="h-9 text-sm"
+                  value={drugForm.dose}
+                  onChange={(e) => setDrugForm({ ...drugForm, dose: e.target.value })}
+                  placeholder="如：50mg"
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">给药方式</Label>
-                <Select defaultValue="静推">
-                  <SelectTrigger className="h-9 text-sm">
-                    <SelectValue />
-                  </SelectTrigger>
+                <Select value={drugForm.route} onValueChange={(v) => setDrugForm({ ...drugForm, route: v })}>
+                  <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="静推">静推</SelectItem>
                     <SelectItem value="静脉泵注">静脉泵注</SelectItem>
                     <SelectItem value="吸入">吸入</SelectItem>
+                    <SelectItem value="肌注">肌注</SelectItem>
+                    <SelectItem value="口服">口服</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">给药时间</Label>
-              <Input className="h-9 text-sm" defaultValue="12:00" />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs">给药时间</Label>
+                <Input
+                  type="time"
+                  className="h-9 text-sm"
+                  value={drugForm.time}
+                  onChange={(e) => setDrugForm({ ...drugForm, time: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">给药人</Label>
+                <DoctorSelect
+                  value={drugForm.admin}
+                  onChange={(d) => setDrugForm({ ...drugForm, admin: d.name })}
+                  placeholder="选择给药人"
+                  allowCreate
+                />
+              </div>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAddDrugDialog(false)}>取消</Button>
-            <Button onClick={() => setShowAddDrugDialog(false)}>确认给药</Button>
+            <Button onClick={handleAddDrug}>确认给药</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

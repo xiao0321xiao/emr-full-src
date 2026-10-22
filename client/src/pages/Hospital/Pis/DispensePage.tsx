@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   QrCode,
   CheckCircle2,
@@ -11,82 +11,154 @@ import {
   CheckSquare,
   Square,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
+import { useLocalStorage, genId } from './utils/useLocalStorage';
 
-interface WaitingItem {
+interface DispenseDrug {
+  id: string;
+  name: string;
+  spec: string;
+  qty: number;
+  unit: string;
+}
+
+interface DispenseOrder {
   id: string;
   patient: string;
-  drugCount: number;
-  waitTime: string;
+  dept: string;
+  doctorName: string;
   windowNo: string;
+  drugs: DispenseDrug[];
+  status: 'pending' | 'dispensing' | 'dispensed';
+  pharmacistName?: string;
+  dispensedAt?: string;
+  createdAt: string;
 }
 
-interface WindowStatus {
-  windowNo: string;
-  currentPatient: string | null;
-  dispensed: number;
-  avgTime: string;
-  status: '工作中' | '空闲' | '暂停';
-}
+const STORAGE_KEY = 'pis_dispense_orders';
 
-const waitingList: WaitingItem[] = [
-  { id: 'RX20260115021', patient: '张三', drugCount: 3, waitTime: '5分', windowNo: '1号' },
-  { id: 'RX20260115022', patient: '李四', drugCount: 2, waitTime: '3分', windowNo: '1号' },
-  { id: 'RX20260115023', patient: '王五', drugCount: 5, waitTime: '8分', windowNo: '2号' },
-  { id: 'RX20260115024', patient: '赵六', drugCount: 2, waitTime: '2分', windowNo: '3号' },
-  { id: 'RX20260115025', patient: '钱七', drugCount: 4, waitTime: '6分', windowNo: '2号' },
-  { id: 'RX20260115026', patient: '孙八', drugCount: 1, waitTime: '1分', windowNo: '4号' },
-];
-
-const windowList: WindowStatus[] = [
-  { windowNo: '1号窗口', currentPatient: '张三', dispensed: 85, avgTime: '2.3分', status: '工作中' },
-  { windowNo: '2号窗口', currentPatient: '王五', dispensed: 78, avgTime: '2.5分', status: '工作中' },
-  { windowNo: '3号窗口', currentPatient: '赵六', dispensed: 92, avgTime: '2.1分', status: '工作中' },
-  { windowNo: '4号窗口', currentPatient: null, dispensed: 60, avgTime: '2.8分', status: '空闲' },
-  { windowNo: '5号窗口', currentPatient: null, dispensed: 0, avgTime: '—', status: '暂停' },
-  { windowNo: '6号窗口', currentPatient: null, dispensed: 45, avgTime: '2.6分', status: '空闲' },
-];
-
-const currentDispense = {
-  id: 'RX20260115021',
-  patient: '张三',
-  dept: '内科',
-  doctor: '李主任',
-  window: '1号窗口',
-  drugs: [
-    { id: 1, name: '阿莫西林胶囊', spec: '0.25g*24粒', qty: 2, unit: '盒', checked: false },
-    { id: 2, name: '布洛芬缓释胶囊', spec: '0.3g*20粒', qty: 1, unit: '盒', checked: false },
-    { id: 3, name: '复方甘草片', spec: '100片', qty: 1, unit: '瓶', checked: false },
-  ],
-};
-
-const dispenseHistory = [
-  { id: 'RX20260115015', patient: '周**', time: '10:45:32', drugs: 2, window: '1号窗口', pharmacist: '王药师' },
-  { id: 'RX20260115014', patient: '吴**', time: '10:42:18', drugs: 4, window: '2号窗口', pharmacist: '李药师' },
-  { id: 'RX20260115013', patient: '郑**', time: '10:38:56', drugs: 1, window: '3号窗口', pharmacist: '张药师' },
-  { id: 'RX20260115012', patient: '冯**', time: '10:35:20', drugs: 3, window: '1号窗口', pharmacist: '王药师' },
-  { id: 'RX20260115011', patient: '陈**', time: '10:31:45', drugs: 2, window: '4号窗口', pharmacist: '刘药师' },
-];
-
-const statusColor: Record<string, string> = {
-  工作中: 'bg-emerald-100 text-emerald-600',
-  空闲: 'bg-blue-100 text-blue-600',
-  暂停: 'bg-slate-100 text-slate-500',
-};
+const WINDOWS = ['1号窗口', '2号窗口', '3号窗口', '4号窗口'];
 
 export default function DispensePage() {
+  const [orders, setOrders] = useLocalStorage<DispenseOrder[]>(STORAGE_KEY, []);
   const [scanCode, setScanCode] = useState('');
-  const [drugs, setDrugs] = useState(currentDispense.drugs);
-  const allChecked = drugs.every((d) => d.checked);
+  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [drugs, setDrugs] = useState<(DispenseDrug & { checked: boolean })[]>([]);
+  const [currentPharmacist, setCurrentPharmacist] = useState(() => {
+    try {
+      const raw = localStorage.getItem('pis_current_staff');
+      if (raw) return JSON.parse(raw).name || '';
+    } catch { /* ignore */ }
+    return '';
+  });
 
-  const toggleDrug = (id: number) => {
+  const waiting = useMemo(() => orders.filter((o) => o.status === 'pending'), [orders]);
+  const dispensed = useMemo(() => orders.filter((o) => o.status === 'dispensed'), [orders]);
+  const currentOrder = useMemo(() => orders.find((o) => o.id === currentId) || null, [orders, currentId]);
+
+  const allChecked = drugs.length > 0 && drugs.every((d) => d.checked);
+
+  const windowStats = useMemo(() => {
+    return WINDOWS.map((w) => {
+      const todayDispensed = dispensed.filter((o) => {
+        const d = o.dispensedAt || '';
+        return o.windowNo === w && d.startsWith(new Date().toISOString().slice(0, 10));
+      }).length;
+      const working = waiting.some((o) => o.windowNo === w);
+      return {
+        windowNo: w,
+        count: todayDispensed,
+        status: working ? '工作中' : (todayDispensed > 0 ? '工作中' : '空闲'),
+      };
+    });
+  }, [waiting, dispensed]);
+
+  const handleScan = () => {
+    if (!scanCode.trim()) {
+      toast.error('请输入处方单号');
+      return;
+    }
+    // 查找匹配的处方
+    const found = waiting.find((o) => o.id === scanCode.trim());
+    if (found) {
+      setCurrentId(found.id);
+      setDrugs(found.drugs.map((d) => ({ ...d, checked: false })));
+      setOrders((prev) => prev.map((o) => (o.id === found.id ? { ...o, status: 'dispensing' } : o)));
+      toast.success(`已载入处方 ${found.id}`);
+    } else {
+      toast.error('未找到该处方号');
+    }
+    setScanCode('');
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') handleScan();
+  };
+
+  const toggleDrug = (id: string) => {
     setDrugs((prev) => prev.map((d) => (d.id === id ? { ...d, checked: !d.checked } : d)));
   };
 
   const checkAll = () => {
     setDrugs((prev) => prev.map((d) => ({ ...d, checked: true })));
+  };
+
+  const handleDispense = () => {
+    if (!currentId) return;
+    if (!allChecked) {
+      toast.error('请先核对所有药品');
+      return;
+    }
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === currentId
+          ? {
+              ...o,
+              status: 'dispensed',
+              pharmacistName: currentPharmacist || '药师',
+              dispensedAt: new Date().toISOString(),
+            }
+          : o,
+      ),
+    );
+    toast.success('发药确认完成');
+    setCurrentId(null);
+    setDrugs([]);
+  };
+
+  // 点击排队列表中的项载入
+  const handlePickFromQueue = (order: DispenseOrder) => {
+    setCurrentId(order.id);
+    setDrugs(order.drugs.map((d) => ({ ...d, checked: false })));
+    setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status: 'dispensing' } : o)));
+  };
+
+  // 演示：新增一张待发药处方
+  const handleAddDemo = () => {
+    const demo: DispenseOrder = {
+      id: 'RX' + Date.now().toString().slice(-8),
+      patient: '演示患者',
+      dept: '内科',
+      doctorName: '—',
+      windowNo: WINDOWS[Math.floor(Math.random() * WINDOWS.length)],
+      drugs: [
+        { id: genId('d'), name: '阿莫西林胶囊', spec: '0.25g*24粒', qty: 2, unit: '盒' },
+        { id: genId('d'), name: '布洛芬缓释胶囊', spec: '0.3g*20粒', qty: 1, unit: '盒' },
+      ],
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    setOrders((prev) => [demo, ...prev]);
+    toast.success('已新增一张待发药处方');
+  };
+
+  const waitTime = (createdAt: string): string => {
+    const diff = Math.floor((Date.now() - new Date(createdAt).getTime()) / 60000);
+    if (diff < 1) return '刚刚';
+    return `${diff}分`;
   };
 
   return (
@@ -97,8 +169,8 @@ export default function DispensePage() {
           <PackageCheck size={16} className="text-blue-600" />
           发药窗口状态
         </h3>
-        <div className="grid grid-cols-6 gap-3">
-          {windowList.map((w) => (
+        <div className="grid grid-cols-4 gap-3">
+          {windowStats.map((w) => (
             <div
               key={w.windowNo}
               className={`bg-white rounded-lg p-3 shadow-sm border ${
@@ -107,20 +179,28 @@ export default function DispensePage() {
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="text-sm font-bold text-slate-700">{w.windowNo}</span>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full ${statusColor[w.status]}`}>
+                <span
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full ${
+                    w.status === '工作中' ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
                   {w.status}
                 </span>
               </div>
               <div className="text-xs text-slate-500 mb-1 flex items-center gap-1">
                 <User size={12} />
-                {w.currentPatient || '—'}
+                {w.status === '工作中' ? '发药中' : '—'}
               </div>
               <div className="flex items-center justify-between text-xs text-slate-400">
-                <span>已发 {w.dispensed}</span>
-                <span>平均 {w.avgTime}</span>
+                <span>今日 {w.count}</span>
               </div>
             </div>
           ))}
+        </div>
+        <div className="mt-2">
+          <Button size="sm" variant="outline" onClick={handleAddDemo}>
+            + 新增待发药处方（演示）
+          </Button>
         </div>
       </div>
 
@@ -132,34 +212,41 @@ export default function DispensePage() {
               <Clock size={16} className="text-amber-500" />
               待发药排队
             </h3>
-            <Badge className="bg-amber-100 text-amber-700 border-0">{waitingList.length} 张</Badge>
+            <Badge className="bg-amber-100 text-amber-700 border-0">{waiting.length} 张</Badge>
           </div>
           <div className="divide-y divide-slate-50 max-h-[500px] overflow-y-auto">
-            {waitingList.map((item, index) => (
-              <div
-                key={item.id}
-                className={`p-3 hover:bg-slate-50 cursor-pointer ${index === 0 ? 'bg-blue-50' : ''}`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-mono text-blue-600">{item.id}</span>
-                  <span className="text-xs text-slate-400">{item.windowNo}窗口</span>
+            {waiting.length === 0 ? (
+              <div className="py-16 text-center text-slate-400 text-sm">暂无待发药处方</div>
+            ) : (
+              waiting.map((item) => (
+                <div
+                  key={item.id}
+                  onClick={() => handlePickFromQueue(item)}
+                  className={`p-3 hover:bg-slate-50 cursor-pointer ${
+                    currentId === item.id ? 'bg-blue-50' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-xs font-mono text-blue-600">{item.id}</span>
+                    <span className="text-xs text-slate-400">{item.windowNo}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
+                      <User size={14} className="text-slate-400" />
+                      {item.patient}
+                    </span>
+                    <span className="text-xs text-amber-600 flex items-center gap-1">
+                      <Clock size={12} />
+                      等候{waitTime(item.createdAt)}
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-400 mt-1">
+                    <Pill size={12} className="inline mr-1 -mt-0.5" />
+                    {item.drugs.length} 种药品
+                  </div>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
-                    <User size={14} className="text-slate-400" />
-                    {item.patient}
-                  </span>
-                  <span className="text-xs text-amber-600 flex items-center gap-1">
-                    <Clock size={12} />
-                    等候{item.waitTime}
-                  </span>
-                </div>
-                <div className="text-xs text-slate-400 mt-1">
-                  <Pill size={12} className="inline mr-1 -mt-0.5" />
-                  {item.drugCount} 种药品
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 
@@ -179,9 +266,10 @@ export default function DispensePage() {
                   className="pl-10 h-10 text-base"
                   value={scanCode}
                   onChange={(e) => setScanCode(e.target.value)}
+                  onKeyDown={handleKeyDown}
                 />
               </div>
-              <Button size="default">确认发药</Button>
+              <Button size="default" onClick={handleScan}>载入处方</Button>
             </div>
           </div>
 
@@ -192,75 +280,86 @@ export default function DispensePage() {
                 <CheckSquare size={16} className="text-emerald-600" />
                 药品核对 - 当前处方
               </h3>
-              <button onClick={checkAll} className="text-xs text-blue-600 hover:underline">
-                全部核对
-              </button>
+              {drugs.length > 0 && (
+                <button onClick={checkAll} className="text-xs text-blue-600 hover:underline">
+                  全部核对
+                </button>
+              )}
             </div>
 
-            {/* 处方信息 */}
-            <div className="px-3 py-2 bg-blue-50 text-sm grid grid-cols-4 gap-2">
-              <div>
-                <span className="text-slate-500 text-xs">处方号：</span>
-                <span className="text-blue-700 font-mono">{currentDispense.id}</span>
+            {!currentOrder ? (
+              <div className="py-16 text-center text-slate-400 text-sm">
+                请扫码或从左侧选择处方
               </div>
-              <div>
-                <span className="text-slate-500 text-xs">患者：</span>
-                <span className="text-slate-700">{currentDispense.patient}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 text-xs">科室：</span>
-                <span className="text-slate-700">{currentDispense.dept}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 text-xs">窗口：</span>
-                <span className="text-slate-700">{currentDispense.window}</span>
-              </div>
-            </div>
-
-            {/* 药品清单 */}
-            <div className="divide-y divide-slate-50">
-              {drugs.map((drug) => (
-                <div
-                  key={drug.id}
-                  onClick={() => toggleDrug(drug.id)}
-                  className={`px-3 py-3 flex items-center gap-3 cursor-pointer hover:bg-slate-50 ${
-                    drug.checked ? 'bg-emerald-50/50' : ''
-                  }`}
-                >
-                  {drug.checked ? (
-                    <CheckSquare size={20} className="text-emerald-600 flex-shrink-0" />
-                  ) : (
-                    <Square size={20} className="text-slate-300 flex-shrink-0" />
-                  )}
-                  <Pill size={18} className={drug.checked ? 'text-emerald-600' : 'text-blue-500'} />
-                  <div className="flex-1">
-                    <p className="text-sm text-slate-700 font-medium">{drug.name}</p>
-                    <p className="text-xs text-slate-400">{drug.spec}</p>
+            ) : (
+              <>
+                {/* 处方信息 */}
+                <div className="px-3 py-2 bg-blue-50 text-sm grid grid-cols-4 gap-2">
+                  <div>
+                    <span className="text-slate-500 text-xs">处方号：</span>
+                    <span className="text-blue-700 font-mono">{currentOrder.id}</span>
                   </div>
-                  <div className="text-right">
-                    <p className="text-sm font-bold text-slate-700">
-                      {drug.qty} <span className="text-xs font-normal text-slate-500">{drug.unit}</span>
-                    </p>
+                  <div>
+                    <span className="text-slate-500 text-xs">患者：</span>
+                    <span className="text-slate-700">{currentOrder.patient}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-xs">科室：</span>
+                    <span className="text-slate-700">{currentOrder.dept}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 text-xs">窗口：</span>
+                    <span className="text-slate-700">{currentOrder.windowNo}</span>
                   </div>
                 </div>
-              ))}
-            </div>
 
-            {/* 底部操作 */}
-            <div className="px-3 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
-              <span className="text-sm text-slate-600">
-                已核对 <span className="font-bold text-emerald-600">{drugs.filter((d) => d.checked).length}</span> / {drugs.length} 项
-              </span>
-              <Button
-                variant="default"
-                size="sm"
-                disabled={!allChecked}
-                className={allChecked ? 'bg-emerald-600 hover:bg-emerald-700' : ''}
-              >
-                <PackageCheck size={16} className="mr-1" />
-                确认发药
-              </Button>
-            </div>
+                {/* 药品清单 */}
+                <div className="divide-y divide-slate-50">
+                  {drugs.map((drug) => (
+                    <div
+                      key={drug.id}
+                      onClick={() => toggleDrug(drug.id)}
+                      className={`px-3 py-3 flex items-center gap-3 cursor-pointer hover:bg-slate-50 ${
+                        drug.checked ? 'bg-emerald-50/50' : ''
+                      }`}
+                    >
+                      {drug.checked ? (
+                        <CheckSquare size={20} className="text-emerald-600 flex-shrink-0" />
+                      ) : (
+                        <Square size={20} className="text-slate-300 flex-shrink-0" />
+                      )}
+                      <Pill size={18} className={drug.checked ? 'text-emerald-600' : 'text-blue-500'} />
+                      <div className="flex-1">
+                        <p className="text-sm text-slate-700 font-medium">{drug.name}</p>
+                        <p className="text-xs text-slate-400">{drug.spec}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-bold text-slate-700">
+                          {drug.qty} <span className="text-xs font-normal text-slate-500">{drug.unit}</span>
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* 底部操作 */}
+                <div className="px-3 py-3 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+                  <span className="text-sm text-slate-600">
+                    已核对 <span className="font-bold text-emerald-600">{drugs.filter((d) => d.checked).length}</span> / {drugs.length} 项
+                  </span>
+                  <Button
+                    variant="default"
+                    size="sm"
+                    disabled={!allChecked}
+                    className={allChecked ? 'bg-emerald-600 hover:bg-emerald-700' : ''}
+                    onClick={handleDispense}
+                  >
+                    <PackageCheck size={16} className="mr-1" />
+                    确认发药
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -286,19 +385,29 @@ export default function DispensePage() {
             </tr>
           </thead>
           <tbody>
-            {dispenseHistory.map((h) => (
-              <tr key={h.id} className="border-t border-slate-50 hover:bg-slate-50">
-                <td className="py-2 px-3 font-mono text-xs text-blue-600">{h.id}</td>
-                <td className="py-2 px-3 text-slate-700">{h.patient}</td>
-                <td className="py-2 px-3 text-center text-slate-600">{h.drugs}</td>
-                <td className="py-2 px-3 text-slate-600">{h.window}</td>
-                <td className="py-2 px-3 text-slate-600">{h.pharmacist}</td>
-                <td className="py-2 px-3 text-slate-500 text-xs">{h.time}</td>
-                <td className="py-2 px-3 text-center">
-                  <CheckCircle2 size={16} className="text-emerald-500 mx-auto" />
+            {dispensed.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="py-12 text-center text-slate-400 text-sm">
+                  暂无发药记录
                 </td>
               </tr>
-            ))}
+            ) : (
+              dispensed.map((h) => (
+                <tr key={h.id} className="border-t border-slate-50 hover:bg-slate-50">
+                  <td className="py-2 px-3 font-mono text-xs text-blue-600">{h.id}</td>
+                  <td className="py-2 px-3 text-slate-700">{h.patient}</td>
+                  <td className="py-2 px-3 text-center text-slate-600">{h.drugs.length}</td>
+                  <td className="py-2 px-3 text-slate-600">{h.windowNo}</td>
+                  <td className="py-2 px-3 text-slate-600">{h.pharmacistName || '—'}</td>
+                  <td className="py-2 px-3 text-slate-500 text-xs">
+                    {h.dispensedAt ? new Date(h.dispensedAt).toLocaleTimeString() : '—'}
+                  </td>
+                  <td className="py-2 px-3 text-center">
+                    <CheckCircle2 size={16} className="text-emerald-500 mx-auto" />
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

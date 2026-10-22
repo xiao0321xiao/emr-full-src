@@ -837,6 +837,16 @@ export class HisService implements OnModuleInit {
     });
   }
 
+  async updateInpatientDiagnosis(id: string, diagnosis: string) {
+    const updated = await this.db
+      .update(hisInpatients)
+      .set({ diagnosis })
+      .where(eq(hisInpatients.id, id))
+      .returning({ id: hisInpatients.id });
+    if (updated.length === 0) throw new NotFoundException('住院患者不存在');
+    return this.getInpatient(id);
+  }
+
   // 查询医嘱列表，可按患者、状态、类型过滤
   async listOrders(inpatientId?: string, status?: string, orderType?: string): Promise<HisOrder[]> {
     const conditions = [];

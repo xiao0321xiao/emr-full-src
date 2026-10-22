@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Pill, Search, Plus, Eye, Edit, Trash2, Download, Package, AlertTriangle, CheckCircle, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -45,14 +45,24 @@ interface PharmacyOrder {
   window: number;
 }
 
-const MOCK_ORDERS: PharmacyOrder[] = [];
+const STORAGE_KEY = 'pis_outpatient_orders';
 
 export default function OutpatientPharmacyPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [windowFilter, setWindowFilter] = useState('all');
-  const [orders, setOrders] = useState(MOCK_ORDERS);
-  const [deleteTarget, setDeleteTarget] = useState<typeof MOCK_ORDERS[0] | null>(null);
+  const [orders, setOrders] = useState<PharmacyOrder[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw) as PharmacyOrder[];
+    } catch { /* ignore */ }
+    return [];
+  });
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+  }, [orders]);
+  const [deleteTarget, setDeleteTarget] = useState<PharmacyOrder | null>(null);
 
   const filtered = orders.filter((o) => {
     const matchKw = o.patient.includes(search) || o.prescriptionNo.includes(search) || o.drugs.includes(search);
@@ -72,8 +82,8 @@ export default function OutpatientPharmacyPage() {
     return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
-  const handleView = (o: typeof MOCK_ORDERS[0]) => toast.info(`查看处方 ${o.prescriptionNo}`);
-  const handleDispense = (o: typeof MOCK_ORDERS[0]) => {
+  const handleView = (o: PharmacyOrder) => toast.info(`查看处方 ${o.prescriptionNo}`);
+  const handleDispense = (o: PharmacyOrder) => {
     setOrders((prev) => prev.map((x) => x.id === o.id ? { ...x, status: 'dispatched' } : x));
     toast.success(`处方 ${o.prescriptionNo} 发药完成`);
   };

@@ -74,6 +74,7 @@ import {
   type SurgeryItem,
 } from '@client/src/data/surgery-library';
 import { USAGE_OPTIONS } from '@client/src/data/drug-database';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import {
   Dialog,
   DialogContent,
@@ -2105,25 +2106,22 @@ const ClinicConsultPage = () => {
                                     >
                                       {item.name}
                                     </span>
-                                    <select
+                                    <ComboboxSelect
                                       value={result}
-                                      onChange={(e) =>
-                                        updateDraftAuxExamPreset(item.key, e.target.value)
+                                      onChange={(val) =>
+                                        updateDraftAuxExamPreset(item.key, val)
                                       }
                                       disabled={!checked}
-                                      className={`w-44 px-2 py-1 text-xs border rounded-[2px] focus:outline-none bg-white appearance-none cursor-pointer ${
-                                        checked
-                                          ? 'border-[#cbd5e0] focus:border-[#3182ce] text-[#1a202c]'
-                                          : 'border-[#e2e8f0] bg-[#f7fafc] text-[#cbd5e0] cursor-not-allowed'
-                                      }`}
-                                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                    >
-                                      {item.presetResults.map((pr, idx) => (
-                                        <option key={idx} value={pr}>
-                                          {pr || '-- 请选择结果 --'}
-                                        </option>
-                                      ))}
-                                    </select>
+                                      options={item.presetResults.map((pr) => ({
+                                        value: pr,
+                                        label: pr || '-- 请选择结果 --',
+                                      }))}
+                                      placeholder="-- 请选择结果 --"
+                                      searchPlaceholder="搜索结果..."
+                                      allowCustom={true}
+                                      size="sm"
+                                      className="w-44"
+                                    />
                                     <input
                                       type="text"
                                       value={result}
@@ -3015,19 +3013,18 @@ const ClinicConsultPage = () => {
                                <label className="text-[10px] text-[#718096] block mb-0.5">
                                  麻醉
                                </label>
-                               <select
+                               <ComboboxSelect
                                  value={item.anesthesia ?? ANESTHESIA_TYPES[0]}
-                                 onChange={(e) =>
-                                   updateSurgeryItemField(item.key, 'anesthesia', e.target.value)
+                                 onChange={(val) =>
+                                   updateSurgeryItemField(item.key, 'anesthesia', val)
                                  }
-                                 className="w-full px-1 py-0.5 text-[10px] border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white text-[#1a202c] appearance-none cursor-pointer"
-                               >
-                                 {ANESTHESIA_TYPES.map((a) => (
-                                   <option key={a} value={a}>
-                                     {a}
-                                   </option>
-                                 ))}
-                               </select>
+                                 options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
+                                 placeholder="请选择"
+                                 searchPlaceholder="搜索麻醉方式..."
+                                 allowCustom={true}
+                                 size="sm"
+                                 className="w-full"
+                               />
                              </div>
                              <div>
                                <label className="text-[10px] text-[#718096] block mb-0.5">
@@ -3140,16 +3137,16 @@ const ClinicConsultPage = () => {
                       <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                         剂型
                       </label>
-                      <select
-                        value={customDrugForm}
-                        onChange={(e) => setCustomDrugFormState(e.target.value)}
-                        className={selectClass}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                      >
-                        {Object.entries(MEDICATION_FORM_LABELS).map(([k, v]) => (
-                          <option key={k} value={k}>{v}</option>
-                        ))}
-                      </select>
+                       <ComboboxSelect
+                         value={customDrugForm}
+                         onChange={(val) => setCustomDrugFormState(val)}
+                         options={Object.entries(MEDICATION_FORM_LABELS).map(([k, v]) => ({ value: k, label: v }))}
+                         placeholder="请选择"
+                         searchPlaceholder="搜索剂型..."
+                         allowCustom={false}
+                         size="default"
+                         className="w-full"
+                       />
                     </div>
                     <div>
                       <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -3181,46 +3178,46 @@ const ClinicConsultPage = () => {
                        <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                          频次
                        </label>
-                       <select
+                       <ComboboxSelect
                          value={customDrugFrequency}
-                         onChange={(e) => setCustomDrugFrequency(e.target.value)}
-                         className={selectClass}
-                         style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                       >
-                         {FREQUENCY_OPTIONS.map((opt) => (
-                           <option key={opt} value={opt}>{opt}</option>
-                         ))}
-                       </select>
+                         onChange={(val) => setCustomDrugFrequency(val)}
+                         options={FREQUENCY_OPTIONS.map((opt) => ({ value: opt, label: opt }))}
+                         placeholder="请选择"
+                         searchPlaceholder="搜索频次..."
+                         allowCustom={true}
+                         size="default"
+                         className="w-full"
+                       />
                      </div>
                      <div>
                        <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                          用法
                        </label>
-                       <select
+                       <ComboboxSelect
                          value={customDrugUsage}
-                         onChange={(e) => setCustomDrugUsage(e.target.value)}
-                         className={selectClass}
-                         style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                       >
-                         {USAGE_OPTIONS.map((opt) => (
-                           <option key={opt} value={opt}>{opt}</option>
-                         ))}
-                       </select>
+                         onChange={(val) => setCustomDrugUsage(val)}
+                         options={USAGE_OPTIONS.map((opt) => ({ value: opt, label: opt }))}
+                         placeholder="请选择"
+                         searchPlaceholder="搜索用法..."
+                         allowCustom={true}
+                         size="default"
+                         className="w-full"
+                       />
                      </div>
                      <div>
                       <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                         途径
                       </label>
-                      <select
-                        value={customDrugRoute}
-                        onChange={(e) => setCustomDrugRoute(e.target.value)}
-                        className={selectClass}
-                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                      >
-                        {ROUTE_OPTIONS.map((opt) => (
-                          <option key={opt} value={opt}>{opt}</option>
-                        ))}
-                      </select>
+                       <ComboboxSelect
+                         value={customDrugRoute}
+                         onChange={(val) => setCustomDrugRoute(val)}
+                         options={ROUTE_OPTIONS.map((opt) => ({ value: opt, label: opt }))}
+                         placeholder="请选择"
+                         searchPlaceholder="搜索给药途径..."
+                         allowCustom={true}
+                         size="default"
+                         className="w-full"
+                       />
                     </div>
                     <div>
                       <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -3376,22 +3373,22 @@ const ClinicConsultPage = () => {
                                             className={`${inputClass} text-center`}
                                             style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                                           />
-                                          <select
-                                            value={p.dosageUnit || 'mg'}
-                                            onChange={(e) =>
-                                              updatePrescriptionField(
-                                                index,
-                                                'dosageUnit',
-                                                e.target.value,
-                                              )
-                                            }
-                                            className={selectClass}
-                                            style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
-                                          >
-                                            {DOSAGE_UNIT_OPTIONS.map((u) => (
-                                              <option key={u} value={u}>{u}</option>
-                                            ))}
-                                          </select>
+                                           <ComboboxSelect
+                                             value={p.dosageUnit || 'mg'}
+                                             onChange={(val) =>
+                                               updatePrescriptionField(
+                                                 index,
+                                                 'dosageUnit',
+                                                 val,
+                                               )
+                                             }
+                                             options={DOSAGE_UNIT_OPTIONS.map((u) => ({ value: u, label: u }))}
+                                             placeholder="单位"
+                                             searchPlaceholder="搜索单位..."
+                                             allowCustom={true}
+                                             size="default"
+                                             className="w-full"
+                                           />
                                         </div>
                                       </div>
                                     ))}
@@ -3402,23 +3399,21 @@ const ClinicConsultPage = () => {
                                    <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                      频次模板
                                    </label>
-                                   <select
+                                   <ComboboxSelect
                                      value={p.frequencyPreset || ''}
-                                     onChange={(e) =>
+                                     onChange={(val) =>
                                        handleFrequencyPresetChange(
                                          index,
-                                         e.target.value,
+                                         val,
                                        )
                                      }
-                                     className={selectClass}
-                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                                   >
-                                     {FREQUENCY_PRESETS.map((opt) => (
-                                       <option key={opt} value={opt}>
-                                         {opt}
-                                       </option>
-                                     ))}
-                                   </select>
+                                     options={FREQUENCY_PRESETS.map((opt) => ({ value: opt, label: opt }))}
+                                     placeholder="请选择频次模板"
+                                     searchPlaceholder="搜索频次..."
+                                     allowCustom={true}
+                                     size="default"
+                                     className="w-full"
+                                   />
                                  </div>
                                </>
                              ) : (
@@ -3443,70 +3438,68 @@ const ClinicConsultPage = () => {
                                         className={inputClass}
                                         style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                                       />
-                                      <select
-                                        value={p.dosageUnit || 'mg'}
-                                        onChange={(e) =>
-                                          updatePrescriptionField(
-                                            index,
-                                            'dosageUnit',
-                                            e.target.value,
-                                          )
-                                        }
-                                        className={selectClass}
-                                        style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '12px' }}
-                                      >
-                                        {DOSAGE_UNIT_OPTIONS.map((u) => (
-                                          <option key={u} value={u}>{u}</option>
-                                        ))}
-                                      </select>
-                                    </div>
-                                  </div>
-                                 <div>
-                                   <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                     频次
-                                   </label>
-                                   <select
-                                     value={p.frequency || ''}
-                                     onChange={(e) =>
-                                       updatePrescriptionField(
-                                         index,
-                                         'frequency',
-                                         e.target.value,
-                                       )
-                                     }
-                                     className={selectClass}
-                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                                   >
-                                     {FREQUENCY_OPTIONS.map((opt) => (
-                                       <option key={opt} value={opt}>
-                                         {opt}
-                                       </option>
-                                     ))}
-                                   </select>
+                                       <ComboboxSelect
+                                         value={p.dosageUnit || 'mg'}
+                                         onChange={(val) =>
+                                           updatePrescriptionField(
+                                             index,
+                                             'dosageUnit',
+                                             val,
+                                           )
+                                         }
+                                         options={DOSAGE_UNIT_OPTIONS.map((u) => ({ value: u, label: u }))}
+                                         placeholder="单位"
+                                         searchPlaceholder="搜索单位..."
+                                         allowCustom={true}
+                                         size="default"
+                                         className="w-full"
+                                       />
+                                     </div>
+                                   </div>
+                                  <div>
+                                    <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                      频次
+                                    </label>
+                                    <ComboboxSelect
+                                      value={p.frequency || ''}
+                                      onChange={(val) =>
+                                        updatePrescriptionField(
+                                          index,
+                                          'frequency',
+                                          val,
+                                        )
+                                      }
+                                      options={FREQUENCY_OPTIONS.map((opt) => ({ value: opt, label: opt }))}
+                                      placeholder="请选择频次"
+                                      searchPlaceholder="搜索频次..."
+                                      allowCustom={true}
+                                      size="default"
+                                      className="w-full"
+                                    />
                                  </div>
                                  <div>
                                    <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                      时间
                                    </label>
-                                   <select
-                                     value={p.timing || ''}
-                                     onChange={(e) =>
-                                       updatePrescriptionField(
-                                         index,
-                                         'timing',
-                                         e.target.value,
-                                       )
-                                     }
-                                     className={selectClass}
-                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                                   >
-                                     <option value="">不限</option>
-                                     {TIME_OPTIONS.map((opt) => (
-                                       <option key={opt} value={opt}>
-                                         {opt}
-                                       </option>
-                                     ))}
-                                   </select>
+                                    <ComboboxSelect
+                                      value={p.timing || ''}
+                                      onChange={(val) =>
+                                        updatePrescriptionField(
+                                          index,
+                                          'timing',
+                                          val,
+                                        )
+                                      }
+                                      options={[
+                                        { value: '', label: '不限' },
+                                        ...TIME_OPTIONS.map((opt) => ({ value: opt, label: opt })),
+                                      ]}
+                                      placeholder="不限"
+                                      searchPlaceholder="搜索用药时机..."
+                                      allowCustom={true}
+                                      size="default"
+                                      className="w-full"
+                                    />
                                  </div>
                                </div>
                              )}
@@ -3517,47 +3510,43 @@ const ClinicConsultPage = () => {
                                   <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                     用法
                                   </label>
-                                  <select
-                                    value={p.usage || ''}
-                                    onChange={(e) =>
-                                      updatePrescriptionField(
-                                        index,
-                                        'usage',
-                                        e.target.value,
-                                      )
-                                    }
-                                    className={selectClass}
-                                    style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                                  >
-                                    {USAGE_OPTIONS.map((opt) => (
-                                      <option key={opt} value={opt}>
-                                        {opt}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </div>
-                                <div>
-                                  <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                    途径
-                                  </label>
-                                  <select
-                                    value={p.route || ''}
-                                    onChange={(e) =>
-                                      updatePrescriptionField(
-                                        index,
-                                        'route',
-                                        e.target.value,
-                                      )
-                                    }
-                                    className={selectClass}
-                                    style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
-                                  >
-                                    {ROUTE_OPTIONS.map((opt) => (
-                                      <option key={opt} value={opt}>
-                                        {opt}
-                                      </option>
-                                    ))}
-                                  </select>
+                                   <ComboboxSelect
+                                     value={p.usage || ''}
+                                     onChange={(val) =>
+                                       updatePrescriptionField(
+                                         index,
+                                         'usage',
+                                         val,
+                                       )
+                                     }
+                                     options={USAGE_OPTIONS.map((opt) => ({ value: opt, label: opt }))}
+                                     placeholder="请选择用法"
+                                     searchPlaceholder="搜索用法..."
+                                     allowCustom={true}
+                                     size="default"
+                                     className="w-full"
+                                   />
+                                 </div>
+                                 <div>
+                                   <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                     途径
+                                   </label>
+                                   <ComboboxSelect
+                                     value={p.route || ''}
+                                     onChange={(val) =>
+                                       updatePrescriptionField(
+                                         index,
+                                         'route',
+                                         val,
+                                       )
+                                     }
+                                     options={ROUTE_OPTIONS.map((opt) => ({ value: opt, label: opt }))}
+                                     placeholder="请选择途径"
+                                     searchPlaceholder="搜索给药途径..."
+                                     allowCustom={true}
+                                     size="default"
+                                     className="w-full"
+                                   />
                                 </div>
                                <div>
                                  <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -4086,19 +4075,19 @@ const ClinicConsultPage = () => {
                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
                />
              </div>
-             <select
+             <ComboboxSelect
                value={surgeryDeptFilter}
-               onChange={(e) => setSurgeryDeptFilter(e.target.value)}
-               className="px-3 py-1.5 text-sm border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white appearance-none cursor-pointer"
-               style={{ fontFamily: '"SimSun", "宋体", serif' }}
-             >
-               <option value="all">全部科室</option>
-               {SURGERY_DEPARTMENTS.map((dept) => (
-                 <option key={dept} value={dept}>
-                   {dept}
-                 </option>
-               ))}
-             </select>
+               onChange={(val) => setSurgeryDeptFilter(val)}
+               options={[
+                 { value: 'all', label: '全部科室' },
+                 ...SURGERY_DEPARTMENTS.map((dept) => ({ value: dept, label: dept })),
+               ]}
+               placeholder="全部科室"
+               searchPlaceholder="搜索科室..."
+               allowCustom={false}
+               size="sm"
+               className="px-3 w-48"
+             />
            </div>
 
             {/* 已选计数 */}
@@ -4198,20 +4187,18 @@ const ClinicConsultPage = () => {
                                       <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                         麻醉方式
                                       </label>
-                                      <select
-                                        value={draft?.anesthesia ?? ''}
-                                        onChange={(e) =>
-                                          updateSurgeryDraftField(surgery.id, 'anesthesia', e.target.value)
-                                        }
-                                        className="w-full px-1.5 py-0.5 text-[10px] border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white appearance-none cursor-pointer"
-                                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                      >
-                                        {ANESTHESIA_TYPES.map((a) => (
-                                          <option key={a} value={a}>
-                                            {a}
-                                          </option>
-                                        ))}
-                                      </select>
+                                       <ComboboxSelect
+                                         value={draft?.anesthesia ?? ''}
+                                         onChange={(val) =>
+                                           updateSurgeryDraftField(surgery.id, 'anesthesia', val)
+                                         }
+                                         options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
+                                         placeholder="请选择麻醉方式"
+                                         searchPlaceholder="搜索麻醉方式..."
+                                         allowCustom={true}
+                                         size="sm"
+                                         className="w-full"
+                                       />
                                     </div>
                                     <div>
                                       <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>

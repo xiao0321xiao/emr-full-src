@@ -29,7 +29,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
-import { DRUG_LIST, type DrugItem } from '@client/src/data/drug-database';
+import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 import * as hisApi from '@client/src/api/his';
 import type { HisDrugInventory } from '@shared/api.interface';
 
@@ -201,7 +201,7 @@ export default function PharmacyWarehousePage() {
     setFormDialogOpen(true);
   };
 
-  const handleAddDrug = (drug: DrugItem) => {
+  const handleAddDrug = (drug: DrugSpecItem) => {
     const exists = formData.items.find((i) => i.drugId === drug.id);
     if (exists) {
       toast('该药品已在明细中');
@@ -325,15 +325,17 @@ export default function PharmacyWarehousePage() {
     toast('已删除');
   };
 
-  const filteredDrugs = DRUG_LIST.filter((d) => {
+  const filteredDrugs = DRUG_SPEC_LIST.filter((d) => {
     if (!drugSearch.trim()) return true;
     const kw = drugSearch.toLowerCase().trim();
     return (
       d.genericName.toLowerCase().includes(kw) ||
       d.brandName.toLowerCase().includes(kw) ||
+      d.spec.toLowerCase().includes(kw) ||
+      d.dosageForm.toLowerCase().includes(kw) ||
       d.manufacturer.toLowerCase().includes(kw)
     );
-  }).slice(0, 50);
+  }).slice(0, 80);
 
   const formTotal = formData.items.reduce((sum, i) => sum + i.amount, 0);
 
@@ -625,7 +627,8 @@ export default function PharmacyWarehousePage() {
                       <span className="text-xs text-slate-400 ml-2">{drug.brandName}</span>
                     </div>
                     <div className="text-xs text-slate-500">
-                      {drug.spec} · {drug.manufacturer}
+                      {drug.dosageForm} · {drug.spec} · {drug.manufacturer}
+                      {drug.category ? <span className="text-slate-400 ml-1">[{drug.category}]</span> : null}
                     </div>
                   </div>
                   <div className="text-sm font-medium text-amber-600">

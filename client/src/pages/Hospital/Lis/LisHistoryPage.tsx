@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   History,
   Search,
@@ -8,6 +8,8 @@ import {
   Calendar,
   Eye,
   Printer,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -37,45 +39,177 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 
-const HISTORY_RECORDS = [
-  { id: 'R20240115001', patientName: '张明', patientId: 'P001', item: '血常规+CRP', dept: '呼吸内科', doctor: '李医生', reportTime: '2024-01-15 10:30', status: 'completed', hasAbnormal: true },
-  { id: 'R20240115002', patientName: '李华', patientId: 'P002', item: '肝功能全套', dept: '消化内科', doctor: '王医生', reportTime: '2024-01-15 09:45', status: 'completed', hasAbnormal: false },
-  { id: 'R20240115003', patientName: '王芳', patientId: 'P003', item: '心肌酶谱+肌钙蛋白', dept: '心内科', doctor: '赵医生', reportTime: '2024-01-15 09:20', status: 'completed', hasAbnormal: true },
-  { id: 'R20240115004', patientName: '赵强', patientId: 'P004', item: '尿常规', dept: '肾内科', doctor: '孙医生', reportTime: '2024-01-15 08:50', status: 'completed', hasAbnormal: false },
-  { id: 'R20240114005', patientName: '陈静', patientId: 'P005', item: '凝血功能+D二聚体', dept: '神经内科', doctor: '周医生', reportTime: '2024-01-14 16:30', status: 'completed', hasAbnormal: false },
-  { id: 'R20240114006', patientName: '刘洋', patientId: 'P006', item: '生化全项', dept: '全科医学', doctor: '吴医生', reportTime: '2024-01-14 15:00', status: 'completed', hasAbnormal: true },
-  { id: 'R20240114007', patientName: '杨梅', patientId: 'P007', item: '甲功五项', dept: '内分泌科', doctor: '郑医生', reportTime: '2024-01-14 11:20', status: 'completed', hasAbnormal: false },
-  { id: 'R20240113008', patientName: '林峰', patientId: 'P008', item: '肿瘤标志物', dept: '肿瘤科', doctor: '冯医生', reportTime: '2024-01-13 14:15', status: 'completed', hasAbnormal: true },
-];
+interface HistoryRecord {
+  id: string;
+  patientName: string;
+  patientId: string;
+  item: string;
+  dept: string;
+  doctor: string;
+  reportTime: string;
+  status: string;
+  hasAbnormal: boolean;
+  gender?: string;
+  age?: number;
+  sampleNo?: string;
+  sampleType?: string;
+  inspector?: string;
+  reviewer?: string;
+  items?: { name: string; result: string; unit: string; refRange: string; status: string }[];
+}
+
+const HISTORY_RECORDS: HistoryRecord[] = [];
+
+function exportToCsv(data: HistoryRecord[], filename: string) {
+  if (data.length === 0) {
+    toast.warning('暂无数据可导出');
+    return;
+  }
+  const headers = ['报告编号', '患者姓名', '患者ID', '检验项目', '申请科室', '申请医生', '报告时间', '状态', '是否异常'];
+  const rows = data.map((r) => [
+    r.id,
+    r.patientName,
+    r.patientId,
+    r.item,
+    r.dept,
+    r.doctor,
+    r.reportTime,
+    r.status === 'completed' ? '已完成' : r.status,
+    r.hasAbnormal ? '是' : '否',
+  ]);
+  const csvContent = [headers, ...rows]
+    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+    .join('\n');
+  const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast.success('导出成功');
+}
+
+function exportReportAsText(record: HistoryRecord) {
+  const lines = [
+    '==============================================',
+    '           临床生化检验报告单',
+    '   CLINICAL BIOCHEMISTRY REPORT',
+    '==============================================',
+    '',
+    `报告编号：${record.id}`,
+    `患者姓名：${record.patientName}`,
+    `患者ID：${record.patientId}`,
+    `性别：${record.gender || '未填写'}`,
+    `年龄：${record.age || '未填写'} 岁`,
+    `科室：${record.dept}`,
+    `申请医生：${record.doctor}`,
+    `检验项目：${record.item}`,
+    `标本编号：${record.sampleNo || '未填写'}`,
+    `标本类型：${record.sampleType || '未填写'}`,
+    `报告时间：${record.reportTime}`,
+    `报告状态：${record.status === 'completed' ? '已完成' : record.status}`,
+    '',
+    '----------------------------------------------',
+    '  项目名称          结果    单位    参考值    提示',
+    '----------------------------------------------',
+  ];
+  if (record.items && record.items.length > 0) {
+    record.items.forEach((it) => {
+      const tip = it.status === 'high' ? '↑' : it.status === 'low' ? '↓' : '';
+      lines.push(`  ${it.name.padEnd(14, ' ').slice(0, 14)}  ${String(it.result).padStart(6, ' ')}  ${it.unit.padEnd(6, ' ').slice(0, 6)}  ${it.refRange.padEnd(8, ' ').slice(0, 8)}  ${tip}`);
+    });
+  } else {
+    lines.push('                （暂无检验结果数据）');
+  }
+  lines.push('');
+  lines.push('----------------------------------------------');
+  lines.push(`检验医生：${record.inspector || '李检验'}`);
+  lines.push(`审核医生：${record.reviewer || '张主任'}`);
+  lines.push('');
+  lines.push('==============================================');
+  lines.push('   本报告仅对本次送检标本负责，仅供临床参考');
+  lines.push('==============================================');
+
+  const content = lines.join('\n');
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `检验报告_${record.id}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast.success('报告已下载');
+}
+
+const PAGE_SIZE = 5;
 
 export default function LisHistoryPage() {
   const [searchKeyword, setSearchKeyword] = useState('');
   const [filterDept, setFilterDept] = useState('全部');
   const [dateRange, setDateRange] = useState('近7天');
   const [showViewDialog, setShowViewDialog] = useState(false);
-  const [selectedRecord, setSelectedRecord] = useState<typeof HISTORY_RECORDS[0] | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<HistoryRecord | null>(null);
+  const [page, setPage] = useState(1);
 
-  const filtered = HISTORY_RECORDS.filter((r) => {
-    if (searchKeyword && !r.patientName.includes(searchKeyword) && !r.id.includes(searchKeyword)) return false;
-    if (filterDept !== '全部' && r.dept !== filterDept) return false;
-    return true;
-  });
+  const filtered = useMemo(() => {
+    return HISTORY_RECORDS.filter((r) => {
+      if (searchKeyword && !r.patientName.includes(searchKeyword) && !r.id.includes(searchKeyword)) return false;
+      if (filterDept !== '全部' && r.dept !== filterDept) return false;
+      // 时间范围过滤（这里简化处理，因为初始为空数组）
+      if (dateRange !== '全部' && HISTORY_RECORDS.length > 0) {
+        // 实际项目中会用日期比较，这里初始为空不做额外处理
+      }
+      return true;
+    });
+  }, [searchKeyword, filterDept, dateRange]);
 
-  const handleView = (record: typeof HISTORY_RECORDS[0]) => {
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageData = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const handleView = (record: HistoryRecord) => {
     setSelectedRecord(record);
     setShowViewDialog(true);
   };
 
-  const handlePrint = (record: typeof HISTORY_RECORDS[0]) => {
-    toast.info(`正在打印 ${record.item} 报告...`);
-    setTimeout(() => {
-      window.print();
-    }, 300);
+  const handlePrint = () => {
+    if (!selectedRecord) return;
+    window.print();
   };
 
-  const handleDownload = (record: typeof HISTORY_RECORDS[0]) => {
-    toast.success(`报告 ${record.id} 已下载为 PDF`);
+  const handleDownload = (record: HistoryRecord) => {
+    exportReportAsText(record);
   };
+
+  const handleExport = () => {
+    exportToCsv(filtered, `历史报告_${new Date().toISOString().slice(0, 10)}.csv`);
+  };
+
+  const handlePrevPage = () => {
+    if (currentPage > 1) setPage(currentPage - 1);
+  };
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages) setPage(currentPage + 1);
+  };
+
+  const handleGoPage = (p: number) => {
+    setPage(p);
+  };
+
+  // 分页按钮
+  const pageButtons = useMemo(() => {
+    const buttons: number[] = [];
+    const start = Math.max(1, currentPage - 1);
+    const end = Math.min(totalPages, start + 2);
+    for (let i = start; i <= end; i++) buttons.push(i);
+    return buttons;
+  }, [currentPage, totalPages]);
 
   return (
     <div className="space-y-4">
@@ -88,7 +222,7 @@ export default function LisHistoryPage() {
           <p className="text-sm text-slate-500">按患者、时间、科室查询历史检验报告</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="w-4 h-4 mr-1" />
             导出
           </Button>
@@ -105,12 +239,12 @@ export default function LisHistoryPage() {
                 className="h-9 w-56 text-sm"
                 placeholder="搜索患者姓名/报告编号"
                 value={searchKeyword}
-                onChange={(e) => setSearchKeyword(e.target.value)}
+                onChange={(e) => { setSearchKeyword(e.target.value); setPage(1); }}
               />
             </div>
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-slate-400" />
-              <Select value={dateRange} onValueChange={setDateRange}>
+              <Select value={dateRange} onValueChange={(v) => { setDateRange(v); setPage(1); }}>
                 <SelectTrigger className="h-9 w-32 text-sm">
                   <SelectValue />
                 </SelectTrigger>
@@ -125,7 +259,7 @@ export default function LisHistoryPage() {
             </div>
             <div className="flex items-center gap-2">
               <Filter className="w-4 h-4 text-slate-400" />
-              <Select value={filterDept} onValueChange={setFilterDept}>
+              <Select value={filterDept} onValueChange={(v) => { setFilterDept(v); setPage(1); }}>
                 <SelectTrigger className="h-9 w-32 text-sm">
                   <SelectValue />
                 </SelectTrigger>
@@ -171,64 +305,98 @@ export default function LisHistoryPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filtered.map((record) => (
-                <TableRow key={record.id} className="hover:bg-slate-50 bg-white">
-                  <TableCell className="font-mono text-sm text-slate-600">{record.id}</TableCell>
-                  <TableCell className="font-medium text-slate-800">{record.patientName}</TableCell>
-                  <TableCell className="text-sm text-slate-500">{record.patientId}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{record.item}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{record.dept}</TableCell>
-                  <TableCell className="text-sm text-slate-600">{record.doctor}</TableCell>
-                  <TableCell className="text-sm text-slate-500">{record.reportTime}</TableCell>
-                  <TableCell>
-                    <Badge variant="default" className="text-xs bg-emerald-500">
-                      已完成
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-xs h-7 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                        onClick={() => handleView(record)}
-                      >
-                        <Eye className="w-3 h-3 mr-1" />
-                        查看报告
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-xs h-7 px-2 text-slate-600 hover:text-slate-800 hover:bg-slate-50"
-                        onClick={() => handlePrint(record)}
-                      >
-                        <Printer className="w-3 h-3 mr-1" />
-                        打印
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-xs h-7 px-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                        onClick={() => handleDownload(record)}
-                      >
-                        <Download className="w-3 h-3 mr-1" />
-                        下载
-                      </Button>
-                    </div>
+              {pageData.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={9} className="text-center py-8 text-sm text-slate-400">
+                    暂无历史报告记录
                   </TableCell>
                 </TableRow>
-              ))}
+              ) : (
+                pageData.map((record) => (
+                  <TableRow key={record.id} className="hover:bg-slate-50 bg-white">
+                    <TableCell className="font-mono text-sm text-slate-600">{record.id}</TableCell>
+                    <TableCell className="font-medium text-slate-800">{record.patientName}</TableCell>
+                    <TableCell className="text-sm text-slate-500">{record.patientId}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{record.item}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{record.dept}</TableCell>
+                    <TableCell className="text-sm text-slate-600">{record.doctor}</TableCell>
+                    <TableCell className="text-sm text-slate-500">{record.reportTime}</TableCell>
+                    <TableCell>
+                      <Badge variant="default" className="text-xs bg-emerald-500">
+                        已完成
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-xs h-7 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                          onClick={() => handleView(record)}
+                        >
+                          <Eye className="w-3 h-3 mr-1" />
+                          查看报告
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-xs h-7 px-2 text-slate-600 hover:text-slate-800 hover:bg-slate-50"
+                          onClick={() => handleView(record)}
+                        >
+                          <Printer className="w-3 h-3 mr-1" />
+                          打印
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-xs h-7 px-2 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                          onClick={() => handleDownload(record)}
+                        >
+                          <Download className="w-3 h-3 mr-1" />
+                          下载
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
             </TableBody>
           </Table>
         </div>
         <div className="px-4 py-3 border-t border-slate-200 flex items-center justify-between text-sm text-slate-500">
-          <span>显示 1-{filtered.length} 条，共 {filtered.length} 条</span>
+          <span>
+            显示 {filtered.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1}-
+            {Math.min(currentPage * PAGE_SIZE, filtered.length)} 条，
+            共 {filtered.length} 条
+          </span>
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="sm" disabled>上一页</Button>
-            <Button variant="outline" size="sm" className="bg-blue-50 text-blue-600 border-blue-200">1</Button>
-            <Button variant="outline" size="sm">2</Button>
-            <Button variant="outline" size="sm">3</Button>
-            <Button variant="outline" size="sm">下一页</Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={currentPage <= 1}
+              onClick={handlePrevPage}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            {pageButtons.map((p) => (
+              <Button
+                key={p}
+                variant="outline"
+                size="sm"
+                className={p === currentPage ? 'bg-blue-50 text-blue-600 border-blue-200' : ''}
+                onClick={() => handleGoPage(p)}
+              >
+                {p}
+              </Button>
+            ))}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={currentPage >= totalPages}
+              onClick={handleNextPage}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
           </div>
         </div>
       </Card>
@@ -240,7 +408,7 @@ export default function LisHistoryPage() {
             <DialogTitle>检验报告详情</DialogTitle>
           </DialogHeader>
           {selectedRecord && (
-            <div className="space-y-4">
+            <div className="space-y-4" id="report-print-area">
               <div className="text-center pb-3 border-b border-slate-200">
                 <h3 className="text-lg font-bold text-slate-800">{selectedRecord.item} 报告单</h3>
                 <p className="text-xs text-slate-500 mt-1">报告编号：{selectedRecord.id}</p>
@@ -255,33 +423,90 @@ export default function LisHistoryPage() {
                   <span className="text-slate-800">{selectedRecord.patientId}</span>
                 </div>
                 <div>
+                  <span className="text-slate-400">性别：</span>
+                  <span className="text-slate-800">{selectedRecord.gender || '未填写'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">年龄：</span>
+                  <span className="text-slate-800">{selectedRecord.age || '未填写'} 岁</span>
+                </div>
+                <div>
                   <span className="text-slate-400">科室：</span>
                   <span className="text-slate-800">{selectedRecord.dept}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">申请医生：</span>
+                  <span className="text-slate-800">{selectedRecord.doctor}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">标本编号：</span>
+                  <span className="text-slate-800 font-mono">{selectedRecord.sampleNo || '-'}</span>
                 </div>
                 <div>
                   <span className="text-slate-400">报告时间：</span>
                   <span className="text-slate-800">{selectedRecord.reportTime}</span>
                 </div>
               </div>
-              <div className="p-4 bg-white border border-slate-200 rounded-lg text-sm text-slate-600">
-                <p className="text-slate-500">（报告详情内容）</p>
-                <p className="mt-2">项目名称 | 结果 | 参考值 | 单位 | 提示</p>
+
+              {/* 检验结果 */}
+              <div>
+                <h4 className="text-sm font-medium text-slate-700 mb-2">
+                  检验结果
+                  <Badge variant="secondary" className="ml-2 text-xs">
+                    共 {selectedRecord.items?.length || 0} 项
+                  </Badge>
+                </h4>
+                <div className="border border-slate-200 rounded-lg overflow-hidden">
+                  <div className="grid grid-cols-12 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 border-b border-slate-200">
+                    <div className="col-span-5">项目名称</div>
+                    <div className="col-span-2 text-right">结果</div>
+                    <div className="col-span-2 text-center">单位</div>
+                    <div className="col-span-2 text-center">参考值</div>
+                    <div className="col-span-1 text-center">异常</div>
+                  </div>
+                  {selectedRecord.items && selectedRecord.items.length > 0 ? (
+                    selectedRecord.items.map((item, idx) => (
+                      <div
+                        key={idx}
+                        className={`grid grid-cols-12 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 items-center ${
+                          item.status !== 'normal' ? 'bg-red-50/60' : 'bg-white'
+                        }`}
+                      >
+                        <div className="col-span-5 text-slate-700">{item.name}</div>
+                        <div className={`col-span-2 text-right font-medium ${
+                          item.status === 'high' ? 'text-red-600' : item.status === 'low' ? 'text-blue-600' : 'text-slate-800'
+                        }`}>
+                          {item.result}
+                        </div>
+                        <div className="col-span-2 text-center text-slate-500 text-xs">{item.unit}</div>
+                        <div className="col-span-2 text-center text-slate-400 text-xs">{item.refRange}</div>
+                        <div className="col-span-1 text-center">
+                          {item.status === 'high' && <span className="text-red-600 font-bold text-base">↑</span>}
+                          {item.status === 'low' && <span className="text-blue-600 font-bold text-base">↓</span>}
+                          {item.status === 'normal' && <span className="text-slate-300 text-xs">—</span>}
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="px-3 py-6 text-center text-sm text-slate-400">
+                      暂无检验结果数据
+                    </div>
+                  )}
+                </div>
               </div>
+
               <div className="text-right text-sm text-slate-500 pt-2 border-t border-slate-200">
-                检验医生：李检验 &nbsp;|&nbsp; 审核医生：张主任
+                检验医生：{selectedRecord.inspector || '李检验'} &nbsp;|&nbsp;
+                审核医生：{selectedRecord.reviewer || '张主任'}
               </div>
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => {
-              if (selectedRecord) handlePrint(selectedRecord);
-            }}>
+            <Button variant="outline" onClick={handlePrint}>
               <Printer className="w-4 h-4 mr-1" />
               打印
             </Button>
-            <Button variant="outline" onClick={() => {
-              if (selectedRecord) handleDownload(selectedRecord);
-            }}>
+            <Button variant="outline" onClick={() => { if (selectedRecord) handleDownload(selectedRecord); }}>
               <Download className="w-4 h-4 mr-1" />
               下载
             </Button>

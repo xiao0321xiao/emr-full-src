@@ -1,16 +1,18 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Package,
-  Search,
-  Plus,
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  ClipboardCheck,
-  ShoppingCart,
   AlertTriangle,
+  ArrowDownCircle,
+  ArrowUpCircle,
+  ArrowLeftRight,
+  Search,
   Filter,
+  Plus,
   Download,
+  TrendingDown,
+  TrendingUp,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
@@ -23,6 +25,14 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@client/src/components/ui/table';
+import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -31,531 +41,581 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from '@client/src/components/ui/table';
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from '@client/src/components/ui/tabs';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { useHrpStorage, genId, exportToCSV } from './storage';
+import type { InventoryItem, WarehouseRecord } from './storage';
 
-const MATERIALS = [
-  { code: 'M001', name: '一次性注射器', spec: '5ml', unit: '支', stock: 3200, safety: 1000, price: 0.85, status: '正常' },
-  { code: 'M002', name: '一次性注射器', spec: '10ml', unit: '支', stock: 850, safety: 1000, price: 1.20, status: '不足' },
-  { code: 'M003', name: '无菌手套', spec: '7.5号', unit: '副', stock: 45, safety: 200, price: 2.50, status: '紧缺' },
-  { code: 'M004', name: '无菌手套', spec: '7号', unit: '副', stock: 320, safety: 200, price: 2.50, status: '正常' },
-  { code: 'M005', name: '医用纱布敷料', spec: '8×10cm', unit: '块', stock: 80, safety: 300, price: 0.65, status: '不足' },
-  { code: 'M006', name: '动脉留置针', spec: '20G', unit: '支', stock: 5, safety: 30, price: 28.00, status: '紧缺' },
-  { code: 'M007', name: '静脉留置针', spec: '22G', unit: '支', stock: 560, safety: 300, price: 8.50, status: '正常' },
-  { code: 'M008', name: '一次性引流袋', spec: '1000ml', unit: '个', stock: 60, safety: 150, price: 3.20, status: '不足' },
-  { code: 'M009', name: '医用口罩', spec: '医用外科', unit: '只', stock: 8500, safety: 2000, price: 0.35, status: '超储' },
-  { code: 'M010', name: '输液器', spec: '一次性使用', unit: '支', stock: 2100, safety: 1500, price: 1.80, status: '正常' },
-  { code: 'M011', name: '一次性手术衣', spec: '标准', unit: '件', stock: 180, safety: 200, price: 15.00, status: '不足' },
-  { code: 'M012', name: '棉签', spec: '10cm 100支/包', unit: '包', stock: 560, safety: 200, price: 5.50, status: '正常' },
-];
-
-const PURCHASE_ORDERS = [
-  { id: 'PO202401001', name: '无菌手套 7.5号', qty: 500, applicant: '手术室-王护士', applyDate: '2024-01-14', status: '待审批' },
-  { id: 'PO202401002', name: '动脉留置针 20G', qty: 100, applicant: 'ICU-李护士长', applyDate: '2024-01-14', status: '待审批' },
-  { id: 'PO202401003', name: '医用纱布敷料', qty: 1000, applicant: '外科-赵护士', applyDate: '2024-01-13', status: '审批中' },
-  { id: 'PO202401004', name: '一次性注射器 10ml', qty: 2000, applicant: '护理部-张护士长', applyDate: '2024-01-12', status: '已采购' },
-  { id: 'PO202401005', name: '一次性引流袋', qty: 500, applicant: '内科-陈护士', applyDate: '2024-01-11', status: '已入库' },
-];
-
-const STATUS_COLORS: Record<string, string> = {
-  正常: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  不足: 'bg-amber-100 text-amber-700 border-amber-200',
-  紧缺: 'bg-red-100 text-red-700 border-red-200',
-  超储: 'bg-blue-100 text-blue-700 border-blue-200',
-};
-
-const PURCHASE_STATUS_COLORS: Record<string, string> = {
-  待审批: 'bg-amber-100 text-amber-700 border-amber-200',
-  审批中: 'bg-blue-100 text-blue-700 border-blue-200',
-  已采购: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  已入库: 'bg-slate-100 text-slate-600 border-slate-200',
-  已驳回: 'bg-red-100 text-red-700 border-red-200',
-};
+const CATEGORIES = ['药品类', '耗材类', '试剂类', '器械类', '办公用品', '后勤物资'];
+const WAREHOUSES = ['西药库', '中药库', '耗材库', '试剂库', '总务库'];
 
 export default function MaterialPage() {
-  const [searchCode, setSearchCode] = useState('');
-  const [filterStatus, setFilterStatus] = useState('全部');
-  const [filterCategory, setFilterCategory] = useState('全部');
-  const [activeTab, setActiveTab] = useState<'stock' | 'purchase'>('stock');
-  const [showInboundDialog, setShowInboundDialog] = useState(false);
-  const [showOutboundDialog, setShowOutboundDialog] = useState(false);
-  const [showPurchaseDialog, setShowPurchaseDialog] = useState(false);
+  const [inventory, setInventory] = useHrpStorage<InventoryItem[]>('inventory', []);
+  const [warehouseRecords, setWarehouseRecords] = useHrpStorage<WarehouseRecord[]>('warehouse_records', []);
 
-  const filteredMaterials = MATERIALS.filter((m) => {
-    if (searchCode && !m.name.includes(searchCode) && !m.code.includes(searchCode)) return false;
-    if (filterStatus !== '全部' && m.status !== filterStatus) return false;
-    return true;
+  const [activeTab, setActiveTab] = useState('inventory');
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('全部');
+  const [showDialog, setShowDialog] = useState(false);
+  const [recordType, setRecordType] = useState<'in' | 'out' | 'transfer'>('in');
+  const [recordForm, setRecordForm] = useState({
+    name: '',
+    spec: '',
+    qty: 1,
+    unit: '个',
+    batchNo: '',
+    warehouse: WAREHOUSES[0],
+    targetWarehouse: WAREHOUSES[1],
+    person: '',
+    personId: '',
+    date: new Date().toISOString().slice(0, 10),
+    remark: '',
   });
 
-  const totalAmount = MATERIALS.reduce((s, m) => s + m.stock * m.price, 0);
-  const lowStockCount = MATERIALS.filter((m) => m.status === '不足' || m.status === '紧缺').length;
-  const shortageCount = MATERIALS.filter((m) => m.status === '紧缺').length;
+  const totalValue = inventory.reduce((s, i) => s + i.stock * i.price, 0);
+  const lowStockCount = inventory.filter((i) => i.stock < i.safety).length;
+  const totalItems = inventory.length;
+
+  const filteredInventory = useMemo(() => inventory.filter((item) => {
+    if (searchKeyword && !item.name.includes(searchKeyword) && !item.code.includes(searchKeyword)) return false;
+    if (categoryFilter !== '全部' && item.category !== categoryFilter) return false;
+    return true;
+  }), [inventory, searchKeyword, categoryFilter]);
+
+  const inRecords = warehouseRecords.filter((r) => r.type === 'in');
+  const outRecords = warehouseRecords.filter((r) => r.type === 'out');
+  const transferRecords = warehouseRecords.filter((r) => r.type === 'transfer');
+
+  const formatMoney = (num: number) => {
+    if (num >= 10000) return `¥${(num / 10000).toFixed(1)}万`;
+    return `¥${num.toLocaleString()}`;
+  };
+
+  const openRecordDialog = (type: 'in' | 'out' | 'transfer') => {
+    setRecordType(type);
+    setRecordForm({
+      name: '',
+      spec: '',
+      qty: 1,
+      unit: '个',
+      batchNo: '',
+      warehouse: WAREHOUSES[0],
+      targetWarehouse: WAREHOUSES[1],
+      person: '',
+      personId: '',
+      date: new Date().toISOString().slice(0, 10),
+      remark: '',
+    });
+    setShowDialog(true);
+  };
+
+  const handleRecordSubmit = () => {
+    if (!recordForm.name.trim()) {
+      toast.error('请输入物资名称');
+      return;
+    }
+    if (recordForm.qty <= 0) {
+      toast.error('数量必须大于0');
+      return;
+    }
+
+    const record: WarehouseRecord = {
+      id: genId('WH'),
+      code: recordType === 'in' ? `RK${Date.now()}` : recordType === 'out' ? `CK${Date.now()}` : `DB${Date.now()}`,
+      type: recordType,
+      name: recordForm.name,
+      spec: recordForm.spec,
+      qty: recordForm.qty,
+      unit: recordForm.unit,
+      batchNo: recordForm.batchNo,
+      warehouse: recordForm.warehouse,
+      targetWarehouse: recordForm.targetWarehouse,
+      person: recordForm.person,
+      personId: recordForm.personId,
+      date: recordForm.date,
+      remark: recordForm.remark,
+    };
+
+    setWarehouseRecords([record, ...warehouseRecords]);
+
+    // 同步更新库存
+    setInventory((prev) => {
+      const next = [...prev];
+      const idx = next.findIndex((i) => i.name === recordForm.name && i.warehouse === recordForm.warehouse);
+
+      if (recordType === 'in') {
+        if (idx >= 0) {
+          next[idx] = { ...next[idx], stock: next[idx].stock + recordForm.qty };
+        } else {
+          next.unshift({
+            id: genId('INV'),
+            code: `M${Date.now().toString(36).toUpperCase()}`,
+            name: recordForm.name,
+            spec: recordForm.spec,
+            unit: recordForm.unit,
+            category: '耗材类',
+            warehouse: recordForm.warehouse,
+            stock: recordForm.qty,
+            safety: 10,
+            price: 0,
+            supplier: '待录入',
+          });
+        }
+      } else if (recordType === 'out') {
+        if (idx >= 0) {
+          next[idx] = { ...next[idx], stock: Math.max(0, next[idx].stock - recordForm.qty) };
+        }
+      } else if (recordType === 'transfer') {
+        // 调出
+        if (idx >= 0) {
+          next[idx] = { ...next[idx], stock: Math.max(0, next[idx].stock - recordForm.qty) };
+        }
+        // 调入
+        const targetIdx = next.findIndex(
+          (i) => i.name === recordForm.name && i.warehouse === recordForm.targetWarehouse
+        );
+        if (targetIdx >= 0) {
+          next[targetIdx] = { ...next[targetIdx], stock: next[targetIdx].stock + recordForm.qty };
+        }
+      }
+      return next;
+    });
+
+    toast.success(
+      recordType === 'in' ? '入库登记成功' : recordType === 'out' ? '出库登记成功' : '调拨成功'
+    );
+    setShowDialog(false);
+  };
+
+  const handleExportInventory = () => {
+    if (filteredInventory.length === 0) {
+      toast.warning('暂无数据可导出');
+      return;
+    }
+    const headers = ['物资编号', '物资名称', '规格', '单位', '分类', '仓库', '库存数量', '安全库存', '单价', '供应商'];
+    const rows = filteredInventory.map((i) => [
+      i.code,
+      i.name,
+      i.spec,
+      i.unit,
+      i.category,
+      i.warehouse,
+      i.stock,
+      i.safety,
+      i.price.toFixed(2),
+      i.supplier,
+    ]);
+    exportToCSV(`物资库存_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+    toast.success('导出成功');
+  };
+
+  const typeColors: Record<string, string> = {
+    in: 'bg-emerald-100 text-emerald-700',
+    out: 'bg-amber-100 text-amber-700',
+    transfer: 'bg-blue-100 text-blue-700',
+  };
+
+  const typeLabels: Record<string, string> = {
+    in: '入库',
+    out: '出库',
+    transfer: '调拨',
+  };
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
-          <Package className="w-5 h-5 text-white" />
-        </div>
-        <div>
-          <h1 className="text-xl font-bold text-slate-800">物资管理</h1>
-          <p className="text-sm text-slate-500">库存管理 · 出入库 · 采购申请</p>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg bg-cyan-600 flex items-center justify-center">
+            <Package className="w-5 h-5 text-white" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-slate-800">物资管理</h1>
+            <p className="text-sm text-slate-500">库存管理 · 出入库登记 · 库存预警</p>
+          </div>
         </div>
       </div>
 
-      {/* 统计卡 */}
+      {/* 顶部指标 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden border-l-4 border-l-cyan-500">
           <CardContent className="p-4">
-            <div className="text-sm text-slate-500">物资总种类</div>
-            <div className="text-2xl font-bold text-slate-800 mt-1">{MATERIALS.length} 种</div>
+            <div className="flex items-center gap-2 text-sm text-slate-500">
+              <Package className="w-4 h-4 text-cyan-500" />
+              物资种类
+            </div>
+            <div className="text-2xl font-bold text-cyan-600 mt-1">{totalItems}</div>
+            <div className="text-xs text-slate-400 mt-1">库存总值 {formatMoney(totalValue)}</div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden border-l-4 border-l-red-500">
           <CardContent className="p-4">
-            <div className="text-sm text-slate-500">库存总金额</div>
-            <div className="text-2xl font-bold text-blue-600 mt-1">
-              ¥{(totalAmount / 10000).toFixed(2)}万
+            <div className="flex items-center gap-2 text-sm text-slate-500">
+              <AlertTriangle className="w-4 h-4 text-red-500" />
+              低库存预警
+            </div>
+            <div className="text-2xl font-bold text-red-600 mt-1">{lowStockCount}</div>
+            <div className="text-xs text-slate-400 mt-1">需及时补货</div>
+          </CardContent>
+        </Card>
+        <Card className="overflow-hidden border-l-4 border-l-emerald-500">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-2 text-sm text-slate-500">
+              <ArrowDownCircle className="w-4 h-4 text-emerald-500" />
+              本月入库
+            </div>
+            <div className="text-2xl font-bold text-emerald-600 mt-1">{inRecords.length}</div>
+            <div className="text-xs text-slate-400 mt-1 flex items-center gap-1">
+              <TrendingUp size={12} className="text-emerald-500" /> 较上月
             </div>
           </CardContent>
         </Card>
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden border-l-4 border-l-amber-500">
           <CardContent className="p-4">
-            <div className="text-sm text-slate-500">库存不足</div>
-            <div className="text-2xl font-bold text-amber-500 mt-1">{lowStockCount} 种</div>
-          </CardContent>
-        </Card>
-        <Card className="overflow-hidden">
-          <CardContent className="p-4">
-            <div className="text-sm text-slate-500">紧急缺货</div>
-            <div className="text-2xl font-bold text-red-500 mt-1">{shortageCount} 种</div>
+            <div className="flex items-center gap-2 text-sm text-slate-500">
+              <ArrowUpCircle className="w-4 h-4 text-amber-500" />
+              本月出库
+            </div>
+            <div className="text-2xl font-bold text-amber-600 mt-1">{outRecords.length}</div>
+            <div className="text-xs text-slate-400 mt-1 flex items-center gap-1">
+              <TrendingDown size={12} className="text-emerald-500" /> 较上月
+            </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* 操作栏 + Tab */}
       <Card className="overflow-hidden">
-        <CardContent className="p-4 space-y-3">
-          <div className="flex flex-wrap gap-3 items-center">
-            <div className="flex bg-slate-100 rounded-lg p-0.5">
-              <button
-                onClick={() => setActiveTab('stock')}
-                className={`px-4 py-1.5 rounded-md text-sm transition-colors ${
-                  activeTab === 'stock' ? 'bg-white text-blue-600 font-medium shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                <Package className="w-3.5 h-3.5 inline mr-1" />
-                库存管理
-              </button>
-              <button
-                onClick={() => setActiveTab('purchase')}
-                className={`px-4 py-1.5 rounded-md text-sm transition-colors ${
-                  activeTab === 'purchase' ? 'bg-white text-blue-600 font-medium shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                }`}
-              >
-                <ShoppingCart className="w-3.5 h-3.5 inline mr-1" />
-                采购申请
-              </button>
+        <CardContent className="p-0">
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <div className="px-4 pt-3 border-b border-slate-200 flex items-center justify-between">
+              <TabsList>
+                <TabsTrigger value="inventory">库存总览</TabsTrigger>
+                <TabsTrigger value="inout">出入库记录</TabsTrigger>
+                <TabsTrigger value="low">低库存预警</TabsTrigger>
+              </TabsList>
+              {activeTab === 'inventory' && (
+                <div className="flex items-center gap-2 pb-2">
+                  <Button variant="outline" size="sm" onClick={handleExportInventory}>
+                    <Download className="w-4 h-4 mr-1" />
+                    导出
+                  </Button>
+                  <Button size="sm" onClick={() => openRecordDialog('in')}>
+                    <Plus className="w-4 h-4 mr-1" />
+                    入库登记
+                  </Button>
+                </div>
+              )}
+              {activeTab === 'inout' && (
+                <div className="flex items-center gap-2 pb-2">
+                  <Button variant="outline" size="sm" onClick={() => openRecordDialog('transfer')}>
+                    <ArrowLeftRight className="w-4 h-4 mr-1" />
+                    库存调拨
+                  </Button>
+                  <Button size="sm" onClick={() => openRecordDialog('out')}>
+                    <ArrowUpCircle className="w-4 h-4 mr-1" />
+                    出库登记
+                  </Button>
+                </div>
+              )}
             </div>
 
-            {activeTab === 'stock' && (
-              <>
-                <div className="flex items-center gap-2">
-                  <Search className="w-4 h-4 text-slate-400" />
+            {/* 库存总览 */}
+            <TabsContent value="inventory" className="p-0 pt-0 m-0">
+              <div className="px-4 py-3 flex items-center gap-3 flex-wrap border-b border-slate-100">
+                <div className="relative flex-1 min-w-[200px] max-w-md">
+                  <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <Input
-                    className="h-9 w-56 text-sm"
-                    placeholder="搜索物资名称/编码"
-                    value={searchCode}
-                    onChange={(e) => setSearchCode(e.target.value)}
+                    placeholder="搜索物资名称/编号"
+                    className="pl-8 text-sm h-9"
+                    value={searchKeyword}
+                    onChange={(e) => setSearchKeyword(e.target.value)}
                   />
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-500">状态：</span>
-                  <Select value={filterStatus} onValueChange={setFilterStatus}>
-                    <SelectTrigger className="h-9 w-28 text-sm">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="全部">全部</SelectItem>
-                      <SelectItem value="正常">正常</SelectItem>
-                      <SelectItem value="不足">不足</SelectItem>
-                      <SelectItem value="紧缺">紧缺</SelectItem>
-                      <SelectItem value="超储">超储</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-500">分类：</span>
-                  <Select value={filterCategory} onValueChange={setFilterCategory}>
-                    <SelectTrigger className="h-9 w-28 text-sm">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="全部">全部</SelectItem>
-                      <SelectItem value="注射器类">注射器类</SelectItem>
-                      <SelectItem value="敷料类">敷料类</SelectItem>
-                      <SelectItem value="穿刺类">穿刺类</SelectItem>
-                      <SelectItem value="防护用品">防护用品</SelectItem>
-                      <SelectItem value="其他">其他</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="ml-auto flex items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={() => setShowInboundDialog(true)}>
-                    <ArrowDownToLine className="w-4 h-4 mr-1 text-emerald-600" />
-                    入库
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => setShowOutboundDialog(true)}>
-                    <ArrowUpFromLine className="w-4 h-4 mr-1 text-amber-600" />
-                    出库
-                  </Button>
-                  <Button variant="outline" size="sm">
-                    <ClipboardCheck className="w-4 h-4 mr-1 text-blue-600" />
-                    盘点
-                  </Button>
-                  <Button size="sm" onClick={() => setShowPurchaseDialog(true)}>
-                    <ShoppingCart className="w-4 h-4 mr-1" />
-                    采购申请
-                  </Button>
-                </div>
-              </>
-            )}
-
-            {activeTab === 'purchase' && (
-              <div className="ml-auto flex items-center gap-2">
-                <Button variant="outline" size="sm">
+                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                  <SelectTrigger className="w-28 h-9 text-sm">
+                    <SelectValue placeholder="分类" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="全部">全部分类</SelectItem>
+                    {CATEGORIES.map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button variant="outline" size="sm" className="h-9">
                   <Filter className="w-4 h-4 mr-1" />
                   筛选
                 </Button>
-                <Button size="sm" onClick={() => setShowPurchaseDialog(true)}>
-                  <Plus className="w-4 h-4 mr-1" />
-                  新增申请
-                </Button>
               </div>
-            )}
-          </div>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50">
+                      <TableHead>物资编号</TableHead>
+                      <TableHead>物资名称</TableHead>
+                      <TableHead>规格</TableHead>
+                      <TableHead>分类</TableHead>
+                      <TableHead>仓库</TableHead>
+                      <TableHead className="text-right">库存数量</TableHead>
+                      <TableHead className="text-right">安全库存</TableHead>
+                      <TableHead className="text-right">单价</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredInventory.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-12 text-slate-400 text-sm">
+                          暂无库存数据，点击右上角"入库登记"开始
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredInventory.slice(0, 20).map((item) => (
+                        <TableRow key={item.id} className="hover:bg-slate-50">
+                          <TableCell className="font-mono text-xs text-slate-600">{item.code}</TableCell>
+                          <TableCell className="font-medium text-slate-800">{item.name}</TableCell>
+                          <TableCell className="text-sm text-slate-600">{item.spec}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-xs">{item.category}</Badge>
+                          </TableCell>
+                          <TableCell className="text-sm text-slate-600">{item.warehouse}</TableCell>
+                          <TableCell className={`text-right font-mono text-sm ${item.stock < item.safety ? 'text-red-600 font-medium' : 'text-slate-700'}`}>
+                            {item.stock}
+                          </TableCell>
+                          <TableCell className="text-right text-sm text-slate-500">{item.safety}</TableCell>
+                          <TableCell className="text-right text-sm text-slate-700 font-mono">¥{item.price.toFixed(2)}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </TabsContent>
+
+            {/* 出入库记录 */}
+            <TabsContent value="inout" className="p-0 pt-0 m-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50">
+                      <TableHead>单号</TableHead>
+                      <TableHead>类型</TableHead>
+                      <TableHead>物资名称</TableHead>
+                      <TableHead>规格</TableHead>
+                      <TableHead className="text-right">数量</TableHead>
+                      <TableHead>仓库</TableHead>
+                      <TableHead>经办人</TableHead>
+                      <TableHead>日期</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {warehouseRecords.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-12 text-slate-400 text-sm">
+                          暂无出入库记录
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      warehouseRecords.map((r) => (
+                        <TableRow key={r.id} className="hover:bg-slate-50">
+                          <TableCell className="font-mono text-xs text-slate-600">{r.code}</TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className={`text-xs ${typeColors[r.type]}`}>
+                              {typeLabels[r.type]}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-medium text-slate-800">{r.name}</TableCell>
+                          <TableCell className="text-sm text-slate-600">{r.spec}</TableCell>
+                          <TableCell className="text-right font-mono text-sm text-slate-700">
+                            {r.qty}
+                          </TableCell>
+                          <TableCell className="text-sm text-slate-600">
+                            {r.type === 'transfer' ? `${r.warehouse} → ${r.targetWarehouse}` : r.warehouse}
+                          </TableCell>
+                          <TableCell className="text-sm text-slate-600">{r.person || '-'}</TableCell>
+                          <TableCell className="text-sm text-slate-500">{r.date}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </TabsContent>
+
+            {/* 低库存预警 */}
+            <TabsContent value="low" className="p-0 pt-0 m-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-slate-50">
+                      <TableHead>物资编号</TableHead>
+                      <TableHead>物资名称</TableHead>
+                      <TableHead>规格</TableHead>
+                      <TableHead>分类</TableHead>
+                      <TableHead>仓库</TableHead>
+                      <TableHead className="text-right">当前库存</TableHead>
+                      <TableHead className="text-right">安全库存</TableHead>
+                      <TableHead className="text-right">缺口</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {inventory.filter((i) => i.stock < i.safety).length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="text-center py-12 text-slate-400 text-sm">
+                          暂无低库存预警
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      inventory
+                        .filter((i) => i.stock < i.safety)
+                        .map((item) => (
+                          <TableRow key={item.id} className="hover:bg-red-50/30">
+                            <TableCell className="font-mono text-xs text-slate-600">{item.code}</TableCell>
+                            <TableCell className="font-medium text-slate-800">{item.name}</TableCell>
+                            <TableCell className="text-sm text-slate-600">{item.spec}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="text-xs">{item.category}</Badge>
+                            </TableCell>
+                            <TableCell className="text-sm text-slate-600">{item.warehouse}</TableCell>
+                            <TableCell className="text-right font-mono text-sm text-red-600 font-medium">
+                              {item.stock}
+                            </TableCell>
+                            <TableCell className="text-right text-sm text-slate-500">{item.safety}</TableCell>
+                            <TableCell className="text-right font-mono text-sm text-red-600">
+                              {item.safety - item.stock}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </TabsContent>
+          </Tabs>
         </CardContent>
       </Card>
 
-      {/* 库存列表 */}
-      {activeTab === 'stock' && (
-        <Card className="overflow-hidden">
-          <CardHeader className="py-3 px-4 border-b border-slate-200">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <Package className="w-4 h-4 text-blue-600" />
-              物资库存列表
-              <Badge variant="secondary" className="ml-auto text-xs">
-                共 {filteredMaterials.length} 种
-              </Badge>
-            </CardTitle>
-          </CardHeader>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50">
-                  <TableHead className="w-20">物资编码</TableHead>
-                  <TableHead>物资名称</TableHead>
-                  <TableHead className="text-center">规格</TableHead>
-                  <TableHead className="text-center">单位</TableHead>
-                  <TableHead className="text-right">库存数量</TableHead>
-                  <TableHead className="text-right">安全库存</TableHead>
-                  <TableHead className="text-right">单价(元)</TableHead>
-                  <TableHead className="text-right">库存金额</TableHead>
-                  <TableHead className="text-center">库存状态</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredMaterials.map((item) => (
-                  <TableRow key={item.code} className="hover:bg-slate-50">
-                    <TableCell className="font-mono text-xs text-slate-500">{item.code}</TableCell>
-                    <TableCell className="font-medium text-slate-800">{item.name}</TableCell>
-                    <TableCell className="text-center text-slate-600">{item.spec}</TableCell>
-                    <TableCell className="text-center text-slate-600">{item.unit}</TableCell>
-                    <TableCell className="text-right font-mono text-slate-700">
-                      <span className={item.stock < item.safety * 0.2 ? 'text-red-600 font-bold' : ''}>
-                        {item.stock.toLocaleString()}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-slate-500">{item.safety.toLocaleString()}</TableCell>
-                    <TableCell className="text-right font-mono text-slate-600">¥{item.price.toFixed(2)}</TableCell>
-                    <TableCell className="text-right font-mono text-slate-700">
-                      ¥{(item.stock * item.price).toFixed(2)}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Badge
-                        variant="outline"
-                        className={`text-xs ${STATUS_COLORS[item.status]}`}
-                      >
-                        {item.status === '紧缺' && <AlertTriangle className="w-3 h-3 mr-0.5 inline" />}
-                        {item.status}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <div className="px-4 py-3 border-t border-slate-200 flex items-center justify-between text-sm text-slate-500">
-            <span>显示 1-{filteredMaterials.length} 条，共 {filteredMaterials.length} 条</span>
-            <div className="flex items-center gap-1">
-              <Button variant="outline" size="sm" disabled>上一页</Button>
-              <Button variant="outline" size="sm" className="bg-blue-50 text-blue-600 border-blue-200">1</Button>
-              <Button variant="outline" size="sm">2</Button>
-              <Button variant="outline" size="sm">下一页</Button>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      {/* 采购申请列表 */}
-      {activeTab === 'purchase' && (
-        <Card className="overflow-hidden">
-          <CardHeader className="py-3 px-4 border-b border-slate-200">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <ShoppingCart className="w-4 h-4 text-blue-600" />
-              采购申请列表
-              <Badge variant="secondary" className="ml-auto text-xs">
-                共 {PURCHASE_ORDERS.length} 条
-              </Badge>
-            </CardTitle>
-          </CardHeader>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-slate-50">
-                  <TableHead className="w-32">申请单号</TableHead>
-                  <TableHead>物资名称</TableHead>
-                  <TableHead className="text-center">数量</TableHead>
-                  <TableHead>申请人</TableHead>
-                  <TableHead className="text-center">申请日期</TableHead>
-                  <TableHead className="text-center">状态</TableHead>
-                  <TableHead className="text-right w-28">操作</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {PURCHASE_ORDERS.map((order) => (
-                  <TableRow key={order.id} className="hover:bg-slate-50">
-                    <TableCell className="font-mono text-xs text-slate-500">{order.id}</TableCell>
-                    <TableCell className="font-medium text-slate-800">{order.name}</TableCell>
-                    <TableCell className="text-center text-slate-700">{order.qty}</TableCell>
-                    <TableCell className="text-slate-600">{order.applicant}</TableCell>
-                    <TableCell className="text-center text-sm text-slate-500">{order.applyDate}</TableCell>
-                    <TableCell className="text-center">
-                      <Badge
-                        variant="outline"
-                        className={`text-xs ${PURCHASE_STATUS_COLORS[order.status]}`}
-                      >
-                        {order.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="ghost" size="sm" className="h-7 text-xs text-blue-600">
-                        查看
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </Card>
-      )}
-
-      {/* 入库弹窗 */}
-      <Dialog open={showInboundDialog} onOpenChange={setShowInboundDialog}>
+      {/* 出入库弹窗 */}
+      <Dialog open={showDialog} onOpenChange={setShowDialog}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>物资入库</DialogTitle>
+            <DialogTitle>
+              {recordType === 'in' ? '入库登记' : recordType === 'out' ? '出库登记' : '库存调拨'}
+            </DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1">
-              <Label className="text-xs">物资名称</Label>
-              <Select defaultValue="M003">
-                <SelectTrigger className="h-9 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {MATERIALS.map((m) => (
-                    <SelectItem key={m.code} value={m.code}>{m.name}（{m.spec}）</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label className="text-xs">物资名称 <span className="text-red-500">*</span></Label>
+              <Input
+                className="h-9 text-sm"
+                value={recordForm.name}
+                onChange={(e) => setRecordForm({ ...recordForm, name: e.target.value })}
+                placeholder="输入物资名称"
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs">入库数量</Label>
-                <Input className="h-9 text-sm" type="number" placeholder="请输入数量" />
+                <Label className="text-xs">规格</Label>
+                <Input
+                  className="h-9 text-sm"
+                  value={recordForm.spec}
+                  onChange={(e) => setRecordForm({ ...recordForm, spec: e.target.value })}
+                  placeholder="规格型号"
+                />
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs">单价(元)</Label>
-                <Input className="h-9 text-sm" type="number" placeholder="请输入单价" />
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-xs">数量</Label>
+                  <Input
+                    type="number"
+                    className="h-9 text-sm"
+                    value={recordForm.qty}
+                    onChange={(e) => setRecordForm({ ...recordForm, qty: Number(e.target.value) })}
+                    min={1}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">单位</Label>
+                  <Input
+                    className="h-9 text-sm"
+                    value={recordForm.unit}
+                    onChange={(e) => setRecordForm({ ...recordForm, unit: e.target.value })}
+                  />
+                </div>
               </div>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">入库类型</Label>
-              <Select defaultValue="采购入库">
-                <SelectTrigger className="h-9 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="采购入库">采购入库</SelectItem>
-                  <SelectItem value="调拨入库">调拨入库</SelectItem>
-                  <SelectItem value="盘盈入库">盘盈入库</SelectItem>
-                  <SelectItem value="其他入库">其他入库</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">供应商</Label>
-              <Input className="h-9 text-sm" placeholder="请输入供应商" />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">备注</Label>
-              <Input className="h-9 text-sm" placeholder="请输入备注" />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowInboundDialog(false)}>取消</Button>
-            <Button onClick={() => setShowInboundDialog(false)}>确认入库</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* 出库弹窗 */}
-      <Dialog open={showOutboundDialog} onOpenChange={setShowOutboundDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>物资出库</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <Label className="text-xs">物资名称</Label>
-              <Select defaultValue="M001">
-                <SelectTrigger className="h-9 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {MATERIALS.map((m) => (
-                    <SelectItem key={m.code} value={m.code}>{m.name}（{m.spec}）</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs">出库数量</Label>
-                <Input className="h-9 text-sm" type="number" placeholder="请输入数量" />
+                <Label className="text-xs">批号</Label>
+                <Input
+                  className="h-9 text-sm"
+                  value={recordForm.batchNo}
+                  onChange={(e) => setRecordForm({ ...recordForm, batchNo: e.target.value })}
+                  placeholder="批次号"
+                />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">当前库存</Label>
-                <Input className="h-9 text-sm bg-slate-50" value="3,200" readOnly />
+                <Label className="text-xs">日期</Label>
+                <Input
+                  type="date"
+                  className="h-9 text-sm"
+                  value={recordForm.date}
+                  onChange={(e) => setRecordForm({ ...recordForm, date: e.target.value })}
+                />
               </div>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">出库类型</Label>
-              <Select defaultValue="科室领用">
-                <SelectTrigger className="h-9 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="科室领用">科室领用</SelectItem>
-                  <SelectItem value="调拨出库">调拨出库</SelectItem>
-                  <SelectItem value="报损出库">报损出库</SelectItem>
-                  <SelectItem value="盘亏出库">盘亏出库</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">领用科室</Label>
-              <Select defaultValue="心内科">
-                <SelectTrigger className="h-9 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="心内科">心内科</SelectItem>
-                  <SelectItem value="呼吸内科">呼吸内科</SelectItem>
-                  <SelectItem value="普外科">普外科</SelectItem>
-                  <SelectItem value="ICU">ICU</SelectItem>
-                  <SelectItem value="手术室">手术室</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">领用人</Label>
-              <Input className="h-9 text-sm" placeholder="请输入领用人" />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowOutboundDialog(false)}>取消</Button>
-            <Button onClick={() => setShowOutboundDialog(false)}>确认出库</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* 采购申请弹窗 */}
-      <Dialog open={showPurchaseDialog} onOpenChange={setShowPurchaseDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>新增采购申请</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <Label className="text-xs">申请部门</Label>
-              <Select defaultValue="护理部">
-                <SelectTrigger className="h-9 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="护理部">护理部</SelectItem>
-                  <SelectItem value="手术室">手术室</SelectItem>
-                  <SelectItem value="ICU">ICU</SelectItem>
-                  <SelectItem value="检验科">检验科</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">物资名称</Label>
-              <Select defaultValue="M003">
-                <SelectTrigger className="h-9 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {MATERIALS.map((m) => (
-                    <SelectItem key={m.code} value={m.code}>{m.name}（{m.spec}）</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs">申请数量</Label>
-                <Input className="h-9 text-sm" type="number" placeholder="请输入数量" />
+                <Label className="text-xs">
+                  {recordType === 'transfer' ? '调出仓库' : '仓库'}
+                </Label>
+                <Select
+                  value={recordForm.warehouse}
+                  onValueChange={(v) => setRecordForm({ ...recordForm, warehouse: v })}
+                >
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {WAREHOUSES.map((w) => (
+                      <SelectItem key={w} value={w}>{w}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-              <div className="space-y-1">
-                <Label className="text-xs">预计单价</Label>
-                <Input className="h-9 text-sm" type="number" placeholder="元" />
-              </div>
+              {recordType === 'transfer' && (
+                <div className="space-y-1">
+                  <Label className="text-xs">调入仓库</Label>
+                  <Select
+                    value={recordForm.targetWarehouse}
+                    onValueChange={(v) => setRecordForm({ ...recordForm, targetWarehouse: v })}
+                  >
+                    <SelectTrigger className="h-9 text-sm">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {WAREHOUSES.map((w) => (
+                        <SelectItem key={w} value={w}>{w}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">需求日期</Label>
-              <Input className="h-9 text-sm" type="date" defaultValue="2024-01-20" />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">申请理由</Label>
-              <textarea
-                className="w-full min-h-[60px] px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"
-                placeholder="请说明采购理由..."
+              <Label className="text-xs">经办人</Label>
+              <DoctorSelect
+                value={recordForm.personId || ''}
+                onChange={(doc) => setRecordForm({ ...recordForm, person: doc.name, personId: doc.id })}
+                placeholder="选择经办人"
               />
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowPurchaseDialog(false)}>取消</Button>
-            <Button onClick={() => setShowPurchaseDialog(false)}>提交申请</Button>
+          <DialogFooter className="mt-4">
+            <Button variant="outline" onClick={() => setShowDialog(false)}>取消</Button>
+            <Button onClick={handleRecordSubmit}>确认提交</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

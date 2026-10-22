@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Search,
   Filter,
@@ -8,8 +8,10 @@ import {
   AlertTriangle,
   Package,
   Pill,
-  X,
+  TrendingUp,
+  TrendingDown,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
@@ -27,53 +29,237 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from '@client/src/components/ui/tabs';
+import { Label } from '@client/src/components/ui/label';
+import { listDrugInventory, adjustDrugStock, updateDrugInventory } from '@client/src/api/his';
+import type { HisDrugInventory } from '@shared/api.interface';
 
-interface DrugItem {
-  code: string;
-  genericName: string;
-  tradeName: string;
-  spec: string;
-  form: string;
-  unit: string;
-  stock: number;
-  safeStock: number;
-  price: number;
-  status: '正常' | '不足' | '缺货' | '超限';
+const STORAGE_KEY = 'pis_inventory_logs';
+
+interface StockLog {
+  id: string;
+  drugId: string;
+  drugName: string;
+  type: 'inbound' | 'outbound' | 'adjust' | 'loss';
+  quantity: number;
+  batchNo?: string;
+  operator?: string;
+  remark?: string;
+  createdAt: string;
 }
 
-const mockDrugs: DrugItem[] = [
-  { code: 'YP001', genericName: '阿莫西林胶囊', tradeName: '阿莫灵', spec: '0.25g*24粒', form: '胶囊剂', unit: '盒', stock: 42, safeStock: 100, price: 18.5, status: '不足' },
-  { code: 'YP002', genericName: '头孢呋辛酯片', tradeName: '西力欣', spec: '0.25g*12片', form: '片剂', unit: '盒', stock: 28, safeStock: 80, price: 45.0, status: '不足' },
-  { code: 'YP003', genericName: '布洛芬缓释胶囊', tradeName: '芬必得', spec: '0.3g*20粒', form: '胶囊剂', unit: '盒', stock: 15, safeStock: 60, price: 22.8, status: '缺货' },
-  { code: 'YP004', genericName: '二甲双胍片', tradeName: '格华止', spec: '0.5g*30片', form: '片剂', unit: '瓶', stock: 36, safeStock: 120, price: 29.9, status: '不足' },
-  { code: 'YP005', genericName: '奥美拉唑肠溶胶囊', tradeName: '洛赛克', spec: '20mg*14粒', form: '胶囊剂', unit: '盒', stock: 8, safeStock: 50, price: 58.6, status: '缺货' },
-  { code: 'YP006', genericName: '氨氯地平片', tradeName: '络活喜', spec: '5mg*7片', form: '片剂', unit: '盒', stock: 156, safeStock: 80, price: 35.0, status: '正常' },
-  { code: 'YP007', genericName: '阿托伐他汀钙片', tradeName: '立普妥', spec: '20mg*7片', form: '片剂', unit: '盒', stock: 210, safeStock: 100, price: 68.0, status: '正常' },
-  { code: 'YP008', genericName: '阿司匹林肠溶片', tradeName: '拜阿司匹灵', spec: '100mg*30片', form: '片剂', unit: '盒', stock: 180, safeStock: 100, price: 15.8, status: '正常' },
-  { code: 'YP009', genericName: '感冒灵颗粒', tradeName: '999感冒灵', spec: '10g*9袋', form: '颗粒剂', unit: '盒', stock: 95, safeStock: 50, price: 12.5, status: '正常' },
-  { code: 'YP010', genericName: '云南白药气雾剂', tradeName: '云南白药', spec: '85g', form: '气雾剂', unit: '瓶', stock: 65, safeStock: 30, price: 38.0, status: '正常' },
-  { code: 'YP011', genericName: '黄芪注射液', tradeName: '—', spec: '10ml*5支', form: '注射剂', unit: '盒', stock: 500, safeStock: 200, price: 25.0, status: '超限' },
-  { code: 'YP012', genericName: '维生素C片', tradeName: '—', spec: '0.1g*100片', form: '片剂', unit: '瓶', stock: 320, safeStock: 150, price: 3.5, status: '正常' },
-];
+function getStatus(stock: number, threshold: number): '正常' | '不足' | '缺货' {
+  if (stock <= 0) return '缺货';
+  if (stock < threshold) return '不足';
+  return '正常';
+}
 
 const statusColors: Record<string, string> = {
   正常: 'bg-emerald-100 text-emerald-600',
   不足: 'bg-amber-100 text-amber-600',
   缺货: 'bg-red-100 text-red-600',
-  超限: 'bg-blue-100 text-blue-600',
 };
 
 export default function InventoryPage() {
-  const [category, setCategory] = useState('全部');
-  const [status, setStatus] = useState('全部');
+  const [drugs, setDrugs] = useState<HisDrugInventory[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('全部');
   const [keyword, setKeyword] = useState('');
-  const [showInbound, setShowInbound] = useState(false);
-
-  const filtered = mockDrugs.filter((drug) => {
-    if (status !== '全部' && drug.status !== status) return false;
-    if (keyword && !drug.genericName.includes(keyword) && !drug.code.includes(keyword)) return false;
-    return true;
+  const [logs, setLogs] = useState<StockLog[]>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as StockLog[]) : [];
+    } catch {
+      return [];
+    }
   });
+
+  // Dialog state
+  const [dialogType, setDialogType] = useState<'inbound' | 'outbound' | 'adjust' | 'loss' | null>(null);
+  const [selectedDrug, setSelectedDrug] = useState<HisDrugInventory | null>(null);
+  const [formQty, setFormQty] = useState('');
+  const [formBatch, setFormBatch] = useState('');
+  const [formRemark, setFormRemark] = useState('');
+  const [operator, setOperator] = useState(() => {
+    try {
+      const raw = localStorage.getItem('pis_current_staff');
+      if (raw) return JSON.parse(raw).name || '';
+    } catch { /* ignore */ }
+    return '';
+  });
+
+  // Price adjust dialog
+  const [priceDialogOpen, setPriceDialogOpen] = useState(false);
+  const [priceDrug, setPriceDrug] = useState<HisDrugInventory | null>(null);
+  const [priceInput, setPriceInput] = useState('');
+
+  const fetchDrugs = async () => {
+    try {
+      setLoading(true);
+      const data = await listDrugInventory();
+      setDrugs(data || []);
+    } catch {
+      setDrugs([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDrugs();
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+  }, [logs]);
+
+  const filtered = useMemo(() => {
+    return drugs.filter((drug) => {
+      const status = getStatus(drug.quantity, drug.lowStockThreshold);
+      if (statusFilter !== '全部' && status !== statusFilter) return false;
+      if (keyword) {
+        const kw = keyword.toLowerCase();
+        if (
+          !drug.drugName.toLowerCase().includes(kw) &&
+          !drug.drugKey.toLowerCase().includes(kw) &&
+          !(drug.specLabel || '').toLowerCase().includes(kw)
+        ) return false;
+      }
+      return true;
+    });
+  }, [drugs, statusFilter, keyword]);
+
+  const stats = useMemo(() => {
+    const total = drugs.length;
+    let normal = 0;
+    let low = 0;
+    let out = 0;
+    for (const d of drugs) {
+      const s = getStatus(d.quantity, d.lowStockThreshold);
+      if (s === '正常') normal++;
+      else if (s === '不足') low++;
+      else out++;
+    }
+    return { total, normal, low, out };
+  }, [drugs]);
+
+  const openDialog = (type: 'inbound' | 'outbound' | 'adjust' | 'loss', drug: HisDrugInventory) => {
+    setDialogType(type);
+    setSelectedDrug(drug);
+    setFormQty('');
+    setFormBatch('');
+    setFormRemark('');
+  };
+
+  const handleConfirmStock = async () => {
+    if (!selectedDrug || !dialogType) return;
+    const qty = Number(formQty);
+    if (!qty || qty <= 0) {
+      toast.error('请输入有效数量');
+      return;
+    }
+
+    let adjustType: 'increase' | 'decrease' | 'set' = 'increase';
+    let logType: StockLog['type'] = 'inbound';
+    let msg = '';
+
+    switch (dialogType) {
+      case 'inbound':
+        adjustType = 'increase';
+        logType = 'inbound';
+        msg = '入库成功';
+        break;
+      case 'outbound':
+        adjustType = 'decrease';
+        logType = 'outbound';
+        msg = '出库成功';
+        if (qty > selectedDrug.quantity) {
+          toast.error('出库数量不能大于库存');
+          return;
+        }
+        break;
+      case 'adjust':
+        adjustType = 'set';
+        logType = 'adjust';
+        msg = '调整成功';
+        break;
+      case 'loss':
+        adjustType = 'decrease';
+        logType = 'loss';
+        msg = '报损成功';
+        if (qty > selectedDrug.quantity) {
+          toast.error('报损数量不能大于库存');
+          return;
+        }
+        break;
+    }
+
+    try {
+      const updated = await adjustDrugStock(selectedDrug.id, {
+        quantity: qty,
+        adjustType,
+        operator,
+        remark: formRemark,
+      });
+      setDrugs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+
+      // 写日志
+      const log: StockLog = {
+        id: 'LOG' + Date.now().toString(36).toUpperCase(),
+        drugId: selectedDrug.id,
+        drugName: selectedDrug.drugName,
+        type: logType,
+        quantity: qty,
+        batchNo: formBatch || undefined,
+        operator,
+        remark: formRemark || undefined,
+        createdAt: new Date().toISOString(),
+      };
+      setLogs((prev) => [log, ...prev].slice(0, 500));
+
+      toast.success(msg);
+      setDialogType(null);
+      setSelectedDrug(null);
+    } catch {
+      toast.error('操作失败，请重试');
+    }
+  };
+
+  const openPriceDialog = (drug: HisDrugInventory) => {
+    setPriceDrug(drug);
+    setPriceInput(String(drug.unitPrice));
+    setPriceDialogOpen(true);
+  };
+
+  const handlePriceAdjust = async () => {
+    if (!priceDrug) return;
+    const price = Number(priceInput);
+    if (isNaN(price) || price < 0) {
+      toast.error('请输入有效价格');
+      return;
+    }
+    try {
+      await updateDrugInventory(priceDrug.id, { unitPrice: price });
+      setDrugs((prev) => prev.map((d) => (d.id === priceDrug.id ? { ...d, unitPrice: price } : d)));
+      toast.success('调价成功');
+      setPriceDialogOpen(false);
+      setPriceDrug(null);
+    } catch {
+      toast.error('调价失败');
+    }
+  };
+
+  const dialogTitle: Record<string, string> = {
+    inbound: '药品入库',
+    outbound: '药品出库',
+    adjust: '库存调整',
+    loss: '药品报损',
+  };
 
   return (
     <div className="space-y-3">
@@ -82,26 +268,14 @@ export default function InventoryPage() {
         <div className="relative flex-1 min-w-[200px]">
           <Search size={16} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
           <Input
-            placeholder="搜索药品编码/名称..."
+            placeholder="搜索药品编码/名称/规格..."
             className="pl-8 h-8 text-sm"
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
           />
         </div>
         <Filter size={16} className="text-slate-400" />
-        <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger className="w-36 h-8 text-sm">
-            <SelectValue placeholder="药品分类" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="全部">全部</SelectItem>
-            <SelectItem value="西药">西药</SelectItem>
-            <SelectItem value="中成药">中成药</SelectItem>
-            <SelectItem value="中药饮片">中药饮片</SelectItem>
-            <SelectItem value="耗材">耗材</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={status} onValueChange={setStatus}>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
           <SelectTrigger className="w-32 h-8 text-sm">
             <SelectValue placeholder="库存状态" />
           </SelectTrigger>
@@ -110,7 +284,6 @@ export default function InventoryPage() {
             <SelectItem value="正常">正常</SelectItem>
             <SelectItem value="不足">库存不足</SelectItem>
             <SelectItem value="缺货">缺货</SelectItem>
-            <SelectItem value="超限">库存超限</SelectItem>
           </SelectContent>
         </Select>
         <Button size="sm" variant="outline" className="gap-1">
@@ -128,135 +301,271 @@ export default function InventoryPage() {
       </div>
 
       {/* 统计条 */}
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4 flex-wrap">
         <Badge className="bg-blue-100 text-blue-700 border-0 gap-1">
-          <Package size={12} /> 总品种数：{mockDrugs.length}
+          <Package size={12} /> 总品种数：{stats.total}
         </Badge>
-        <Badge className="bg-emerald-100 text-emerald-700 border-0">
-          正常：{mockDrugs.filter((d) => d.status === '正常').length}
-        </Badge>
-        <Badge className="bg-amber-100 text-amber-700 border-0">
-          库存不足：{mockDrugs.filter((d) => d.status === '不足').length}
-        </Badge>
-        <Badge className="bg-red-100 text-red-700 border-0">
-          缺货：{mockDrugs.filter((d) => d.status === '缺货').length}
-        </Badge>
-        <Badge className="bg-purple-100 text-purple-700 border-0">
-          超限：{mockDrugs.filter((d) => d.status === '超限').length}
-        </Badge>
+        <Badge className="bg-emerald-100 text-emerald-700 border-0">正常：{stats.normal}</Badge>
+        <Badge className="bg-amber-100 text-amber-700 border-0">库存不足：{stats.low}</Badge>
+        <Badge className="bg-red-100 text-red-700 border-0">缺货：{stats.out}</Badge>
       </div>
 
-      {/* 库存列表 */}
-      <div className="bg-white rounded-lg shadow-sm border border-slate-100 overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 border-b border-slate-100">
-            <tr className="text-xs text-slate-500">
-              <th className="text-left py-2.5 px-3 font-medium">药品编码</th>
-              <th className="text-left py-2.5 px-3 font-medium">通用名</th>
-              <th className="text-left py-2.5 px-3 font-medium">商品名</th>
-              <th className="text-left py-2.5 px-3 font-medium">规格</th>
-              <th className="text-center py-2.5 px-3 font-medium">剂型</th>
-              <th className="text-center py-2.5 px-3 font-medium">单位</th>
-              <th className="text-right py-2.5 px-3 font-medium">库存数量</th>
-              <th className="text-right py-2.5 px-3 font-medium">安全库存</th>
-              <th className="text-right py-2.5 px-3 font-medium">单价</th>
-              <th className="text-center py-2.5 px-3 font-medium">库存状态</th>
-              <th className="text-center py-2.5 px-3 font-medium">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((drug) => (
-              <tr key={drug.code} className="border-b border-slate-50 hover:bg-slate-50">
-                <td className="py-2.5 px-3 font-mono text-xs text-slate-500">{drug.code}</td>
-                <td className="py-2.5 px-3 text-slate-700 font-medium flex items-center gap-1.5">
-                  <Pill size={14} className="text-blue-500" />
-                  {drug.genericName}
-                </td>
-                <td className="py-2.5 px-3 text-slate-600">{drug.tradeName}</td>
-                <td className="py-2.5 px-3 text-slate-500 text-xs">{drug.spec}</td>
-                <td className="py-2.5 px-3 text-center text-slate-600">{drug.form}</td>
-                <td className="py-2.5 px-3 text-center text-slate-600">{drug.unit}</td>
-                <td className={`py-2.5 px-3 text-right font-medium ${
-                  drug.status === '缺货' ? 'text-red-600' :
-                  drug.status === '不足' ? 'text-amber-600' :
-                  drug.status === '超限' ? 'text-blue-600' : 'text-slate-700'
-                }`}>
-                  {drug.stock}
-                </td>
-                <td className="py-2.5 px-3 text-right text-slate-400 text-xs">{drug.safeStock}</td>
-                <td className="py-2.5 px-3 text-right text-slate-700">¥{drug.price.toFixed(2)}</td>
-                <td className="py-2.5 px-3 text-center">
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${statusColors[drug.status]}`}>
-                    {drug.status}
-                  </span>
-                </td>
-                <td className="py-2.5 px-3 text-center">
-                  <button
-                    onClick={() => setShowInbound(true)}
-                    className="text-blue-600 text-xs hover:underline"
-                  >
-                    入库
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Tabs defaultValue="stock" className="w-full">
+        <TabsList className="mb-2">
+          <TabsTrigger value="stock">库存列表</TabsTrigger>
+          <TabsTrigger value="logs">出入库记录</TabsTrigger>
+        </TabsList>
 
-      {/* 入库弹窗 */}
-      <Dialog open={showInbound} onOpenChange={setShowInbound}>
+        <TabsContent value="stock">
+          {/* 库存列表 */}
+          <div className="bg-white rounded-lg shadow-sm border border-slate-100 overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 border-b border-slate-100">
+                <tr className="text-xs text-slate-500">
+                  <th className="text-left py-2.5 px-3 font-medium">药品编码</th>
+                  <th className="text-left py-2.5 px-3 font-medium">药品名称</th>
+                  <th className="text-left py-2.5 px-3 font-medium">规格</th>
+                  <th className="text-left py-2.5 px-3 font-medium">厂家</th>
+                  <th className="text-center py-2.5 px-3 font-medium">单位</th>
+                  <th className="text-right py-2.5 px-3 font-medium">库存数量</th>
+                  <th className="text-right py-2.5 px-3 font-medium">安全库存</th>
+                  <th className="text-right py-2.5 px-3 font-medium">单价</th>
+                  <th className="text-center py-2.5 px-3 font-medium">库存状态</th>
+                  <th className="text-center py-2.5 px-3 font-medium">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr>
+                    <td colSpan={10} className="py-16 text-center text-slate-400 text-sm">加载中...</td>
+                  </tr>
+                ) : filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="py-16 text-center text-slate-400 text-sm">暂无药品库存数据</td>
+                  </tr>
+                ) : (
+                  filtered.map((drug) => {
+                    const status = getStatus(drug.quantity, drug.lowStockThreshold);
+                    return (
+                      <tr key={drug.id} className="border-b border-slate-50 hover:bg-slate-50">
+                        <td className="py-2.5 px-3 font-mono text-xs text-slate-500">{drug.drugKey}</td>
+                        <td className="py-2.5 px-3 text-slate-700 font-medium flex items-center gap-1.5">
+                          <Pill size={14} className="text-blue-500" />
+                          {drug.drugName}
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-500 text-xs">{drug.specLabel || '—'}</td>
+                        <td className="py-2.5 px-3 text-slate-500 text-xs">{drug.manufacturer || '—'}</td>
+                        <td className="py-2.5 px-3 text-center text-slate-600">{drug.unit}</td>
+                        <td className={`py-2.5 px-3 text-right font-medium ${
+                          status === '缺货' ? 'text-red-600' :
+                          status === '不足' ? 'text-amber-600' : 'text-slate-700'
+                        }`}>
+                          {drug.quantity}
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-slate-400 text-xs">{drug.lowStockThreshold}</td>
+                        <td className="py-2.5 px-3 text-right text-slate-700">¥{drug.unitPrice.toFixed(2)}</td>
+                        <td className="py-2.5 px-3 text-center">
+                          <span className={`text-xs px-2 py-0.5 rounded-full ${statusColors[status]}`}>
+                            {status}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-center">
+                          <div className="flex items-center justify-center gap-1">
+                            <button
+                              onClick={() => openDialog('inbound', drug)}
+                              className="text-blue-600 text-xs hover:underline"
+                            >
+                              入库
+                            </button>
+                            <span className="text-slate-200">|</span>
+                            <button
+                              onClick={() => openPriceDialog(drug)}
+                              className="text-amber-600 text-xs hover:underline"
+                            >
+                              调价
+                            </button>
+                            <span className="text-slate-200">|</span>
+                            <button
+                              onClick={() => openDialog('loss', drug)}
+                              className="text-red-600 text-xs hover:underline"
+                            >
+                              报损
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="logs">
+          <div className="bg-white rounded-lg shadow-sm border border-slate-100 overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="bg-slate-50 border-b border-slate-100">
+                <tr className="text-xs text-slate-500">
+                  <th className="text-left py-2.5 px-3 font-medium">时间</th>
+                  <th className="text-left py-2.5 px-3 font-medium">药品</th>
+                  <th className="text-center py-2.5 px-3 font-medium">类型</th>
+                  <th className="text-right py-2.5 px-3 font-medium">数量</th>
+                  <th className="text-left py-2.5 px-3 font-medium">批号</th>
+                  <th className="text-left py-2.5 px-3 font-medium">经办人</th>
+                  <th className="text-left py-2.5 px-3 font-medium">备注</th>
+                </tr>
+              </thead>
+              <tbody>
+                {logs.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-16 text-center text-slate-400 text-sm">暂无出入库记录</td>
+                  </tr>
+                ) : (
+                  logs.map((log) => (
+                    <tr key={log.id} className="border-b border-slate-50 hover:bg-slate-50">
+                      <td className="py-2 px-3 text-xs text-slate-500">
+                        {new Date(log.createdAt).toLocaleString()}
+                      </td>
+                      <td className="py-2 px-3 text-slate-700">{log.drugName}</td>
+                      <td className="py-2 px-3 text-center">
+                        {log.type === 'inbound' && <Badge className="bg-emerald-100 text-emerald-600 border-0">入库</Badge>}
+                        {log.type === 'outbound' && <Badge className="bg-blue-100 text-blue-600 border-0">出库</Badge>}
+                        {log.type === 'adjust' && <Badge className="bg-amber-100 text-amber-600 border-0">调整</Badge>}
+                        {log.type === 'loss' && <Badge className="bg-red-100 text-red-600 border-0">报损</Badge>}
+                      </td>
+                      <td className="py-2 px-3 text-right font-medium">
+                        {log.type === 'outbound' || log.type === 'loss' ? (
+                          <span className="text-red-600">-{log.quantity}</span>
+                        ) : log.type === 'inbound' ? (
+                          <span className="text-emerald-600">+{log.quantity}</span>
+                        ) : (
+                          <span className="text-amber-600">{log.quantity}</span>
+                        )}
+                      </td>
+                      <td className="py-2 px-3 text-xs text-slate-500">{log.batchNo || '—'}</td>
+                      <td className="py-2 px-3 text-slate-600 text-xs">{log.operator || '—'}</td>
+                      <td className="py-2 px-3 text-slate-500 text-xs">{log.remark || '—'}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* 库存操作弹窗 */}
+      <Dialog open={!!dialogType} onOpenChange={(open) => !open && setDialogType(null)}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Plus size={20} className="text-blue-600" />
-              药品入库
+              {dialogType === 'inbound' && <TrendingUp size={20} className="text-emerald-600" />}
+              {(dialogType === 'outbound' || dialogType === 'loss') && <TrendingDown size={20} className="text-red-600" />}
+              {dialogType === 'adjust' && <Edit3 size={20} className="text-amber-600" />}
+              {dialogType ? dialogTitle[dialogType] : ''}
             </DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div className="col-span-2">
-              <label className="text-xs text-slate-500 mb-1 block">药品</label>
-              <Select defaultValue="YP001">
-                <SelectTrigger className="h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {mockDrugs.map((d) => (
-                    <SelectItem key={d.code} value={d.code}>
-                      {d.genericName} - {d.spec}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          {selectedDrug && (
+            <div className="space-y-3 text-sm">
+              <div className="bg-slate-50 rounded-lg p-3">
+                <div className="text-slate-700 font-medium">{selectedDrug.drugName}</div>
+                <div className="text-xs text-slate-500 mt-1">
+                  {selectedDrug.specLabel || '—'} · 当前库存：{selectedDrug.quantity} {selectedDrug.unit}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>{dialogType === 'adjust' ? '调整后数量' : '数量'}</Label>
+                  <Input
+                    type="number"
+                    className="h-9 mt-1"
+                    value={formQty}
+                    onChange={(e) => setFormQty(e.target.value)}
+                    placeholder="请输入数量"
+                  />
+                </div>
+                <div>
+                  <Label>批号</Label>
+                  <Input
+                    className="h-9 mt-1"
+                    value={formBatch}
+                    onChange={(e) => setFormBatch(e.target.value)}
+                    placeholder="可选"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label>备注</Label>
+                <Input
+                  className="h-9 mt-1"
+                  value={formRemark}
+                  onChange={(e) => setFormRemark(e.target.value)}
+                  placeholder="请输入备注（可选）"
+                />
+              </div>
+              <div>
+                <Label>经办人</Label>
+                <Input
+                  className="h-9 mt-1"
+                  value={operator}
+                  onChange={(e) => setOperator(e.target.value)}
+                  placeholder="请输入经办人"
+                />
+              </div>
             </div>
-            <div>
-              <label className="text-xs text-slate-500 mb-1 block">入库数量</label>
-              <Input className="h-9" defaultValue="100" />
-            </div>
-            <div>
-              <label className="text-xs text-slate-500 mb-1 block">批号</label>
-              <Input className="h-9" defaultValue="B202601001" />
-            </div>
-            <div>
-              <label className="text-xs text-slate-500 mb-1 block">有效期至</label>
-              <Input className="h-9" defaultValue="2028-01-31" />
-            </div>
-            <div>
-              <label className="text-xs text-slate-500 mb-1 block">生产厂家</label>
-              <Input className="h-9" defaultValue="华北制药" />
-            </div>
-            <div>
-              <label className="text-xs text-slate-500 mb-1 block">入库单号</label>
-              <Input className="h-9" defaultValue="RK20260115001" />
-            </div>
-            <div>
-              <label className="text-xs text-slate-500 mb-1 block">经办人</label>
-              <Input className="h-9" defaultValue="王药师" />
-            </div>
-          </div>
+          )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowInbound(false)}>取消</Button>
-            <Button variant="default">确认入库</Button>
+            <Button variant="outline" onClick={() => setDialogType(null)}>取消</Button>
+            <Button variant="default" onClick={handleConfirmStock}>
+              确认{dialogType ? dialogTitle[dialogType].slice(2) : ''}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 调价弹窗 */}
+      <Dialog open={priceDialogOpen} onOpenChange={setPriceDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>药品调价</DialogTitle>
+          </DialogHeader>
+          {priceDrug && (
+            <div className="space-y-3 text-sm">
+              <div className="bg-slate-50 rounded-lg p-3">
+                <div className="text-slate-700 font-medium">{priceDrug.drugName}</div>
+                <div className="text-xs text-slate-500 mt-1">{priceDrug.specLabel || '—'}</div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>原单价</Label>
+                  <div className="h-9 mt-1 flex items-center text-slate-500">
+                    ¥{priceDrug.unitPrice.toFixed(2)}
+                  </div>
+                </div>
+                <div>
+                  <Label>新单价（元）</Label>
+                  <Input
+                    type="number"
+                    className="h-9 mt-1"
+                    value={priceInput}
+                    onChange={(e) => setPriceInput(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label>经办人</Label>
+                <Input
+                  className="h-9 mt-1"
+                  value={operator}
+                  onChange={(e) => setOperator(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPriceDialogOpen(false)}>取消</Button>
+            <Button variant="default" onClick={handlePriceAdjust}>确认调价</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
