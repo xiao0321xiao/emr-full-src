@@ -48,6 +48,7 @@ const ClinicListPage = () => {
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [syncingSelected, setSyncingSelected] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadForm, setUploadForm] = useState({
@@ -342,6 +343,183 @@ const ClinicListPage = () => {
       return '未填写诊断';
     }
     return record.diagnoses[0].displayName || record.diagnoses[0].diseaseKey;
+  };
+
+  // 同步选中的本地病历到后台（一键上传选中）
+  const handleSyncSelected = async () => {
+    if (selectedIds.size === 0) {
+      toast.info('请先勾选要同步的病历');
+      return;
+    }
+    setSyncingSelected(true);
+    try {
+      const raw = localStorage.getItem('his_outpatient_records');
+      const allLocal = raw ? (JSON.parse(raw) as Array<{ id: string; [k: string]: unknown }>) : [];
+      const syncedRaw = localStorage.getItem(SYNCED_IDS_KEY);
+      const syncedIds = new Set<string>(syncedRaw ? JSON.parse(syncedRaw) : []);
+
+      const toSync = allLocal.filter((r) => selectedIds.has(r.id) && !syncedIds.has(r.id));
+      // 同时把选中的手动上传记录也同步到 HIS 后台
+      const uploadedRaw = localStorage.getItem(UPLOADED_KEY);
+      const uploaded = uploadedRaw ? JSON.parse(uploadedRaw) as Array<{ id: string; [k: string]: unknown }> : [];
+      const selectedUploaded = uploaded.filter((r) => selectedIds.has(r.id) && !syncedIds.has(r.id));
+
+      if (toSync.length === 0 && selectedUploaded.length === 0) {
+        toast.info('选中的病历均已同步，无需重复上传');
+        return;
+      }
+
+      let successCount = 0;
+      let failCount = 0;
+      const newlySynced: string[] = [];
+
+      // 同步 HIS 本地病历
+      for (const rec of toSync) {
+        try {
+          const diagLines = (String(rec.diagnosis || ''))
+            .split(/\n|，|；|,|;/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const diagnoses = diagLines.length > 0
+            ? diagLines.map((line) => ({ diseaseKey: line, displayName: line }))
+            : [{ diseaseKey: '未填写', displayName: '未填写' }];
+          const planLines = String(rec.treatmentOpinion || '').split(/\n/).map((s) => s.trim()).filter(Boolean);
+          const treatmentPlan = planLines.map((line, idx) => ({ key: `plan_${idx}`, name: line }));
+          const ph = rec.pastHistory as
+            | { diseaseHistory?: string; surgeryHistory?: string; transfusionHistory?: string; allergyHistory?: string }
+            | undefined;
+          const pastHistoryParts: string[] = [];
+          if (ph?.diseaseHistory) pastHistoryParts.push(`既往病史：${ph.diseaseHistory}`);
+          if (ph?.surgeryHistory) pastHistoryParts.push(`手术史：${ph.surgeryHistory}`);
+          if (ph?.transfusionHistory) pastHistoryParts.push(`输血史：${ph.transfusionHistory}`);
+          if (ph?.allergyHistory) pastHistoryParts.push(`过敏史：${ph.allergyHistory}`);
+          const pastHistoryStr = pastHistoryParts.join('；') || '无';
+          const prescriptions = Array.isArray(rec.prescriptions) ? (rec.prescriptions as Array<{ [k: string]: unknown }>).map((p) => ({
+            drugKey: String(p.drugId || p.genericName || ''),
+            drugName: String(p.genericName || ''),
+            form: String(p.dosageForm || ''),
+            specLabel: String(p.spec || ''),
+            manufacturer: String(p.manufacturer || ''),
+            dosage: `${p.dosage || ''}${p.dosageUnit || ''}`,
+            frequency: String(p.frequency || ''),
+            usage: String(p.usage || ''),
+            durationDays: Number(p.days) || 0,
+            quantity: Number(p.quantity) || 0,
+          })) : [];
+          const pe = rec.physicalExam as
+            | { general?: string; head?: string; neck?: string; chest?: string; abdomen?: string; extremities?: string; nervous?: string }
+            | undefined;
+          const physicalExam = {
+            consciousness: pe?.general ? ['一般情况：' + pe.general] : [],
+            orientation: [] as string[],
+            perception: pe?.head ? ['头部：' + pe.head] : [],
+            thinking: pe?.neck ? ['颈部：' + pe.neck] : [],
+            emotion: pe?.chest ? ['胸部：' + pe.chest] : [],
+            cognition: pe?.abdomen ? ['腹部：' + pe.abdomen] : [],
+            behavior: pe?.extremities ? ['四肢：' + pe.extremities] : [],
+            general: pe?.nervous || '',
+            notes: '',
+          };
+          const dateStr = rec.visitTime ? String(rec.visitTime).slice(0, 10).replace(/-/g, '') : new Date().toISOString().slice(0, 10).replace(/-/g, '');
+          const recordNo = `MZ${dateStr}${Math.floor(Math.random() * 9000 + 1000)}`;
+          const payload: CreateClinicRecordRequest = {
+            recordNo,
+            patientName: String(rec.patientName || ''),
+            gender: String(rec.gender || ''),
+            age: String(rec.age || ''),
+            phone: '',
+            department: String(rec.department || ''),
+            departments: [String(rec.department || '')],
+            visitDate: String(rec.visitTime || ''),
+            chiefComplaint: String(rec.chiefComplaint || ''),
+            presentIllness: String(rec.presentIllness || ''),
+            pastHistory: pastHistoryStr,
+            personalHistory: String(rec.personalHistory || ''),
+            familyHistory: String(rec.familyHistory || ''),
+            physicalExam,
+            auxiliaryExam: '',
+            diagnoses,
+            treatmentPlan,
+            nonDrugTreatment: '',
+            healthEducation: '',
+            prescriptions,
+            doctorName: String(rec.doctorName || ''),
+          };
+          await createHisClinicRecord(payload);
+          successCount += 1;
+          newlySynced.push(String(rec.id));
+        } catch {
+          failCount += 1;
+        }
+      }
+
+      // 同步手动上传的病历（转成 HIS 门诊记录格式）
+      for (const rec of selectedUploaded) {
+        try {
+          const dateStr = rec.visitDate ? String(rec.visitDate).slice(0, 10).replace(/-/g, '') : new Date().toISOString().slice(0, 10).replace(/-/g, '');
+          const recordNo = `MZ${dateStr}${Math.floor(Math.random() * 9000 + 1000)}`;
+          const diagLines = String(rec.diagnosis || '').split(/\n|，|；|,|;/).map((s) => s.trim()).filter(Boolean);
+          const diagnoses = diagLines.length > 0
+            ? diagLines.map((line) => ({ diseaseKey: line, displayName: line }))
+            : [{ diseaseKey: '未填写', displayName: '未填写' }];
+          const payload: CreateClinicRecordRequest = {
+            recordNo,
+            patientName: '我',
+            gender: '',
+            age: '',
+            phone: '',
+            department: String(rec.department || ''),
+            departments: [String(rec.department || '')],
+            visitDate: String(rec.visitDate || ''),
+            chiefComplaint: String(rec.chiefComplaint || rec.recordName || ''),
+            presentIllness: String(rec.content || ''),
+            pastHistory: '无',
+            personalHistory: '',
+            familyHistory: '',
+            physicalExam: {
+              consciousness: [] as string[],
+              orientation: [] as string[],
+              perception: [] as string[],
+              thinking: [] as string[],
+              emotion: [] as string[],
+              cognition: [] as string[],
+              behavior: [] as string[],
+              general: '',
+              notes: '',
+            },
+            auxiliaryExam: '',
+            diagnoses,
+            treatmentPlan: [],
+            nonDrugTreatment: '',
+            healthEducation: '',
+            prescriptions: [],
+            doctorName: '',
+          };
+          await createHisClinicRecord(payload);
+          successCount += 1;
+          newlySynced.push(String(rec.id));
+        } catch {
+          failCount += 1;
+        }
+      }
+
+      if (newlySynced.length > 0) {
+        const allSynced = new Set([...syncedIds, ...newlySynced]);
+        localStorage.setItem(SYNCED_IDS_KEY, JSON.stringify([...allSynced]));
+      }
+      if (failCount === 0) {
+        toast.success(`一键同步成功，共上传 ${successCount} 条病历`);
+      } else {
+        toast.warning(`同步完成：成功 ${successCount} 条，失败 ${failCount} 条`);
+      }
+      setSelectedIds(new Set());
+      loadRecords();
+    } catch (err: unknown) {
+      logger.error('一键同步选中病历失败', err);
+      toast.error('同步失败，请稍后重试');
+    } finally {
+      setSyncingSelected(false);
+    }
   };
 
   // 同步本地 his_outpatient_records 到后台
@@ -717,24 +895,42 @@ const ClinicListPage = () => {
                      <Plus className="w-3.5 h-3.5" />
                      手动上传病历
                    </button>
-                   <button
-                     onClick={handleSyncToBackend}
-                    disabled={syncing}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
-                    style={{ backgroundColor: syncing ? '#cbd5e0' : '#3182ce' }}
-                  >
-                    {syncing ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        同步中...
-                      </>
-                    ) : (
-                      <>
-                        <Upload className="w-3.5 h-3.5" />
-                        同步到后台
-                      </>
-                    )}
-                  </button>
+                    <button
+                      onClick={handleSyncSelected}
+                      disabled={syncingSelected || selectedIds.size === 0}
+                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed font-medium"
+                      style={{ backgroundColor: syncingSelected ? '#9ae6b4' : selectedIds.size > 0 ? '#38a169' : '#cbd5e0' }}
+                    >
+                      {syncingSelected ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          同步中...
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-3.5 h-3.5" />
+                          一键同步选中
+                        </>
+                      )}
+                    </button>
+                    <button
+                      onClick={handleSyncToBackend}
+                     disabled={syncing}
+                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
+                     style={{ backgroundColor: syncing ? '#cbd5e0' : '#3182ce' }}
+                   >
+                     {syncing ? (
+                       <>
+                         <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                         同步中...
+                       </>
+                     ) : (
+                       <>
+                         <Upload className="w-3.5 h-3.5" />
+                         同步全部本地
+                       </>
+                     )}
+                   </button>
                   <button
                     onClick={() => selectedIds.size > 0 && setBatchDeleteOpen(true)}
                     disabled={selectedIds.size === 0}

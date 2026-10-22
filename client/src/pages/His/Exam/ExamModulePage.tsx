@@ -26,7 +26,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as hisApi from '@client/src/api/his';
@@ -241,6 +241,47 @@ export default function ExamModulePage({
     }));
     setCustomItemOpen(false);
     toast('已添加自定义检查项目');
+  };
+
+  const handleQuickSubmitFromItemDialog = async () => {
+    // 一键确认添加：先关闭项目弹窗，再直接提交申请
+    setItemDialogOpen(false);
+    if (createForm.examItemIds.length === 0) {
+      toast('请至少选择一个检查项目');
+      return;
+    }
+    if (!createForm.patientId) {
+      toast.info('请先选择患者');
+      return;
+    }
+    setCreating(true);
+    try {
+      for (let i = 0; i < createForm.examItemIds.length; i++) {
+        const requestData: Record<string, unknown> = {
+          requestType,
+          examItem: createForm.examItemNames[i],
+          examCategory: EXAM_ITEMS.find((e) => e.id === createForm.examItemIds[i])?.category,
+          clinicalIndication: createForm.clinicalIndication || undefined,
+          orderingDoctor: createForm.orderingDoctor || undefined,
+          departmentTo: departmentName,
+        };
+        if (createForm.patientId) {
+          requestData.inpatientId = createForm.patientId;
+        }
+        if (createForm.patientName) {
+          requestData.patientName = createForm.patientName;
+        }
+        await hisApi.createExamRequest(requestData as unknown as CreateExamRequestRequest);
+      }
+      setCreateDialogOpen(false);
+      await loadData();
+      toast.success(`已一键提交 ${createForm.examItemIds.length} 项${departmentName}申请`);
+    } catch (err) {
+      logger.error('一键提交检查申请失败', err);
+      toast('提交失败，请重试');
+    } finally {
+      setCreating(false);
+    }
   };
 
   const handleCreateRequest = async () => {
@@ -756,15 +797,23 @@ export default function ExamModulePage({
               </Button>
             </div>
           )}
-          <DialogFooter className="mt-3 pt-3 border-t">
-            <div className="flex-1 text-sm text-slate-500">
-              已选择 <span className="font-medium text-blue-600">{createForm.examItemIds.length}</span> 项
+          <DialogFooter className="mt-3 pt-3 border-t flex-wrap gap-2">
+            <div className="flex-1 text-sm text-slate-500 min-w-0">
+              已选择 <span className="font-medium text-emerald-600">{createForm.examItemIds.length}</span> 项
             </div>
             <Button variant="outline" onClick={() => setItemDialogOpen(false)}>
               取消
             </Button>
             <Button onClick={() => setItemDialogOpen(false)} className="bg-blue-600 hover:bg-blue-700">
-              确定
+              确定选择
+            </Button>
+            <Button
+              onClick={handleQuickSubmitFromItemDialog}
+              disabled={creating || createForm.examItemIds.length === 0}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              <Zap className="w-4 h-4 mr-1" />
+              一键确认添加
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -28,6 +28,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 
 interface LongTermOrder {
@@ -283,36 +284,44 @@ export default function EmrLongTermOrdersPage() {
               />
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <div>
-                <label className="text-sm text-slate-600 mb-1 block">用法</label>
-                <Select value={form.usage} onValueChange={(v) => setForm({ ...form, usage: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="口服">口服</SelectItem>
-                    <SelectItem value="皮下注射">皮下注射</SelectItem>
-                    <SelectItem value="肌内注射">肌内注射</SelectItem>
-                    <SelectItem value="静脉滴注">静脉滴注</SelectItem>
-                    <SelectItem value="静脉泵入">静脉泵入</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-sm text-slate-600 mb-1 block">频次</label>
-                <Select value={form.frequency} onValueChange={(v) => setForm({ ...form, frequency: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="每日一次">每日一次</SelectItem>
-                    <SelectItem value="每日两次">每日两次</SelectItem>
-                    <SelectItem value="每日三次">每日三次</SelectItem>
-                    <SelectItem value="每晚一次">每晚一次</SelectItem>
-                    <SelectItem value="每12小时一次">每12小时一次</SelectItem>
-                    <SelectItem value="每8小时一次">每8小时一次</SelectItem>
-                    <SelectItem value="持续">持续</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-sm text-slate-600 mb-1 block">类别</label>
+               <div>
+                 <label className="text-sm text-slate-600 mb-1 block">用法</label>
+                 <ComboboxSelect
+                   value={form.usage}
+                   onChange={(v) => setForm({ ...form, usage: v })}
+                   options={[
+                     { value: '口服', label: '口服' },
+                     { value: '皮下注射', label: '皮下注射' },
+                     { value: '肌内注射', label: '肌内注射' },
+                     { value: '静脉滴注', label: '静脉滴注' },
+                     { value: '静脉泵入', label: '静脉泵入' },
+                   ]}
+                   placeholder="请选择"
+                   searchPlaceholder="搜索用法"
+                   allowCustom
+                 />
+               </div>
+               <div>
+                 <label className="text-sm text-slate-600 mb-1 block">频次</label>
+                 <ComboboxSelect
+                   value={form.frequency}
+                   onChange={(v) => setForm({ ...form, frequency: v })}
+                   options={[
+                     { value: '每日一次', label: '每日一次' },
+                     { value: '每日两次', label: '每日两次' },
+                     { value: '每日三次', label: '每日三次' },
+                     { value: '每晚一次', label: '每晚一次' },
+                     { value: '每12小时一次', label: '每12小时一次' },
+                     { value: '每8小时一次', label: '每8小时一次' },
+                     { value: '持续', label: '持续' },
+                   ]}
+                   placeholder="请选择"
+                   searchPlaceholder="搜索频次"
+                   allowCustom
+                 />
+               </div>
+               <div>
+                 <label className="text-sm text-slate-600 mb-1 block">类别</label>
                 <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -353,36 +362,44 @@ export default function EmrLongTermOrdersPage() {
               />
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <div>
-                <label className="text-sm text-slate-600 mb-1 block">用法</label>
-                <Select value={form.usage} onValueChange={(v) => setForm({ ...form, usage: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="口服">口服</SelectItem>
-                    <SelectItem value="皮下注射">皮下注射</SelectItem>
-                    <SelectItem value="肌内注射">肌内注射</SelectItem>
-                    <SelectItem value="静脉滴注">静脉滴注</SelectItem>
-                    <SelectItem value="静脉泵入">静脉泵入</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-sm text-slate-600 mb-1 block">频次</label>
-                <Select value={form.frequency} onValueChange={(v) => setForm({ ...form, frequency: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="每日一次">每日一次</SelectItem>
-                    <SelectItem value="每日两次">每日两次</SelectItem>
-                    <SelectItem value="每日三次">每日三次</SelectItem>
-                    <SelectItem value="每晚一次">每晚一次</SelectItem>
-                    <SelectItem value="每12小时一次">每12小时一次</SelectItem>
-                    <SelectItem value="持续">持续</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-sm text-slate-600 mb-1 block">类别</label>
-                <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
+               <div>
+                 <label className="text-sm text-slate-600 mb-1 block">用法</label>
+                 <ComboboxSelect
+                   value={form.usage}
+                   onChange={(v) => setForm({ ...form, usage: v })}
+                   options={[
+                     { value: '口服', label: '口服' },
+                     { value: '皮下注射', label: '皮下注射' },
+                     { value: '肌内注射', label: '肌内注射' },
+                     { value: '静脉滴注', label: '静脉滴注' },
+                     { value: '静脉泵入', label: '静脉泵入' },
+                   ]}
+                   placeholder="请选择"
+                   searchPlaceholder="搜索用法"
+                   allowCustom
+                 />
+               </div>
+               <div>
+                 <label className="text-sm text-slate-600 mb-1 block">频次</label>
+                 <ComboboxSelect
+                   value={form.frequency}
+                   onChange={(v) => setForm({ ...form, frequency: v })}
+                   options={[
+                     { value: '每日一次', label: '每日一次' },
+                     { value: '每日两次', label: '每日两次' },
+                     { value: '每日三次', label: '每日三次' },
+                     { value: '每晚一次', label: '每晚一次' },
+                     { value: '每12小时一次', label: '每12小时一次' },
+                     { value: '持续', label: '持续' },
+                   ]}
+                   placeholder="请选择"
+                   searchPlaceholder="搜索频次"
+                   allowCustom
+                 />
+               </div>
+               <div>
+                 <label className="text-sm text-slate-600 mb-1 block">类别</label>
+                 <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="心血管">心血管</SelectItem>
