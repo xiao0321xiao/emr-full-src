@@ -15,7 +15,13 @@ import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
 import { EXTRA_DEPARTMENTS, mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import { DRUG_LIST, type DrugItem } from '@client/src/data/drug-database';
 import { EXAM_ITEMS, type ExamItem } from '@client/src/data/exam-items';
+import { ICD9_SURGERY_LIST, type Icd9SurgeryItem } from '@client/src/data/surgery-icd9cm3';
+import { ICD10_PCS_LIST, type Icd10PcsItem } from '@client/src/data/surgery-icd10pcs';
+import { CHARGE_ITEMS_FULL, type ChargeItem as FullChargeItem } from '@client/src/data/charge-items-full';
+import { EXAM_ITEMS_FULL } from '@client/src/data/exam-items-full';
 import type { HisUser, HisDepartment } from '@shared/api.interface';
+
+const DEFAULT_PAGE_SIZE = 50;
 
 // ========== 患者搜索 ==========
 
@@ -234,4 +240,125 @@ export function useExamItemSearch() {
   );
 
   return { search, examItems: EXAM_ITEMS };
+}
+
+// ========== 全量手术搜索（ICD-9-CM-3，分页） ==========
+
+export function useSurgerySearch() {
+  const search = useCallback(
+    (keyword: string, page = 1, pageSize = DEFAULT_PAGE_SIZE): { items: Icd9SurgeryItem[]; total: number; hasMore: boolean } => {
+      const kw = keyword.trim().toLowerCase();
+      let results: Icd9SurgeryItem[];
+      if (!kw) {
+        results = ICD9_SURGERY_LIST;
+      } else {
+        results = ICD9_SURGERY_LIST.filter((item: Icd9SurgeryItem) => {
+          if (item.name.toLowerCase().includes(kw)) return true;
+          if (item.code.toLowerCase().includes(kw)) return true;
+          if (item.chapter.toLowerCase().includes(kw)) return true;
+          if (item.system.toLowerCase().includes(kw)) return true;
+          if (item.aliases?.some((a: string) => a.toLowerCase().includes(kw))) return true;
+          return false;
+        });
+      }
+      const total = results.length;
+      const start = (page - 1) * pageSize;
+      const items = results.slice(start, start + pageSize);
+      return { items, total, hasMore: start + pageSize < total };
+    },
+    [],
+  );
+
+  const getById = useCallback((id: string): Icd9SurgeryItem | undefined => {
+    return ICD9_SURGERY_LIST.find((s) => s.id === id);
+  }, []);
+
+  return { search, getById, total: ICD9_SURGERY_LIST.length };
+}
+
+// ========== ICD-10-PCS 搜索（分页） ==========
+
+export function useIcd10PcsSearch() {
+  const search = useCallback(
+    (keyword: string, page = 1, pageSize = DEFAULT_PAGE_SIZE): { items: Icd10PcsItem[]; total: number; hasMore: boolean } => {
+      const kw = keyword.trim().toLowerCase();
+      let results: Icd10PcsItem[];
+      if (!kw) {
+        results = ICD10_PCS_LIST;
+      } else {
+        results = ICD10_PCS_LIST.filter((item: Icd10PcsItem) => {
+          if (item.name.toLowerCase().includes(kw)) return true;
+          if (item.code.toLowerCase().includes(kw)) return true;
+          if (item.section.toLowerCase().includes(kw)) return true;
+          if (item.system.toLowerCase().includes(kw)) return true;
+          return false;
+        });
+      }
+      const total = results.length;
+      const start = (page - 1) * pageSize;
+      const items = results.slice(start, start + pageSize);
+      return { items, total, hasMore: start + pageSize < total };
+    },
+    [],
+  );
+
+  return { search, total: ICD10_PCS_LIST.length };
+}
+
+// ========== 全量收费项目搜索（分页） ==========
+
+export function useChargeItemSearch() {
+  const search = useCallback(
+    (keyword: string, category?: string, page = 1, pageSize = DEFAULT_PAGE_SIZE): { items: FullChargeItem[]; total: number; hasMore: boolean } => {
+      const kw = keyword.trim().toLowerCase();
+      let results: FullChargeItem[] = CHARGE_ITEMS_FULL;
+      if (category && category !== '全部') {
+        results = results.filter((item) => item.category === category);
+      }
+      if (kw) {
+        results = results.filter((item: FullChargeItem) => {
+          if (item.name.toLowerCase().includes(kw)) return true;
+          if (item.code.toLowerCase().includes(kw)) return true;
+          if (item.category.toLowerCase().includes(kw)) return true;
+          return false;
+        });
+      }
+      const total = results.length;
+      const start = (page - 1) * pageSize;
+      const items = results.slice(start, start + pageSize);
+      return { items, total, hasMore: start + pageSize < total };
+    },
+    [],
+  );
+
+  return { search, total: CHARGE_ITEMS_FULL.length };
+}
+
+// ========== 全量检查检验搜索（分页） ==========
+
+export function useFullExamItemSearch() {
+  const search = useCallback(
+    (keyword: string, category?: string, page = 1, pageSize = DEFAULT_PAGE_SIZE): { items: ExamItem[]; total: number; hasMore: boolean } => {
+      const kw = keyword.trim().toLowerCase();
+      let results: ExamItem[] = EXAM_ITEMS_FULL;
+      if (category && category !== '全部') {
+        results = results.filter((item) => item.category === category);
+      }
+      if (kw) {
+        results = results.filter((item: ExamItem) => {
+          if (item.name.toLowerCase().includes(kw)) return true;
+          if (item.code.toLowerCase().includes(kw)) return true;
+          if (item.category.toLowerCase().includes(kw)) return true;
+          return false;
+        });
+      }
+      const total = results.length;
+      const start = (page - 1) * pageSize;
+      const items = results.slice(start, start + pageSize);
+      return { items, total, hasMore: start + pageSize < total };
+    },
+    [],
+  );
+
+  return { search, total: EXAM_ITEMS_FULL.length };
 }
