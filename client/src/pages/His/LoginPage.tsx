@@ -26,6 +26,10 @@ export default function LoginPage() {
     }
   }, [isAuthenticated, navigate, from]);
 
+  useEffect(() => {
+    document.title = '登录 - 奶龙国第一人民医院 HIS 系统';
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -65,7 +69,7 @@ export default function LoginPage() {
           <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-600 rounded-2xl mb-4 shadow-lg shadow-blue-200">
             <Heart className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-800">医院信息管理系统</h1>
+          <h1 className="text-2xl font-bold text-slate-800">奶龙国第一人民医院 HIS 系统</h1>
           <p className="text-sm text-slate-500 mt-2">Hospital Information System</p>
         </div>
 
@@ -132,7 +136,7 @@ export default function LoginPage() {
         </Card>
 
         <p className="text-center text-xs text-slate-400 mt-6">
-          © 2024 医院信息管理系统 · 仅供内部使用
+          © 2024 奶龙国第一人民医院 HIS 系统 · 仅供内部使用
         </p>
       </div>
     </div>

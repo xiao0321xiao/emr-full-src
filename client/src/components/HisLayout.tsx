@@ -115,6 +115,7 @@ const menuItems: MenuItem[] = [
     icon: <Ambulance size={18} />,
     children: [
       { key: 'outpatient-workstation', label: '门诊医生工作站', path: '/his/outpatient/workstation' },
+      { key: 'outpatient-clinic-records', label: '模拟门诊病历', path: '/his/outpatient/clinic-records' },
       { key: 'outpatient-triage', label: '分诊叫号', path: '/his/outpatient/triage' },
       { key: 'outpatient-cashier', label: '门诊收费', path: '/his/cashier/outpatient' },
       { key: 'pharmacy-dispense', label: '药房发药', path: '/his/pharmacy/dispense' },
@@ -218,6 +219,11 @@ export default function HisLayout() {
   const { user, logout } = useHisAuth();
   const location = useLocation();
   const { doctors, addDoctor, defaultDoctor } = useDoctors();
+
+  // 设置浏览器 tab 标题
+  useEffect(() => {
+    document.title = '奶龙国第一人民医院 HIS 系统';
+  }, []);
 
   // 从 localStorage 读取值班医生设置，默认选中乐可
   const [dutyDoctor, setDutyDoctor] = useState<DutyDoctorInfo>(() => {
@@ -372,7 +378,7 @@ export default function HisLayout() {
       <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0 print:hidden">
         <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
           <Building2 size={22} className="text-blue-400 mr-2" />
-          <span className="font-bold text-lg">HIS 住院系统</span>
+          <span className="font-bold text-lg">奶龙国第一人民医院 HIS</span>
         </div>
         <nav className="flex-1 overflow-y-auto py-2 min-h-0">
           {menuItems.map((item) => (
@@ -460,7 +466,7 @@ export default function HisLayout() {
           </div>
           <div className="ml-4 text-sm text-slate-400">|</div>
           <span className="ml-4 text-sm text-slate-500">
-            当前位置：HIS 住院管理系统
+            当前位置：奶龙国第一人民医院 HIS 系统
           </span>
           <div className="ml-auto flex items-center gap-3 text-sm text-slate-600">
             <div className="flex items-center gap-2">
