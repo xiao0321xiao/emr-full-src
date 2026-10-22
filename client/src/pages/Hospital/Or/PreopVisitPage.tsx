@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
-import { Stethoscope, Plus, Search, Eye, Edit, Download, AlertTriangle } from 'lucide-react';
+import { Stethoscope, Plus, Search, Eye, Edit, Download, AlertTriangle, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -39,6 +39,7 @@ import type { Patient } from '@client/src/data/patients';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { User } from 'lucide-react';
+import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 
 interface DiagnosisItem {
   key: string;
@@ -72,7 +73,7 @@ interface PreopVisit {
   hospitalNo: string;
   surgery: string;
   surgeryLevel: string;
-  diagnosis: string;
+  diagnosis: DiagnosisItem[];
   asa: string;
   risk: string;
   date: string;
@@ -94,7 +95,7 @@ interface FormData {
   hospitalNo: string;
   surgery: string;
   surgeryLevel: string;
-  diagnosis: string;
+  diagnosis: DiagnosisItem[];
   asa: string;
   risk: string;
   date: string;
@@ -114,7 +115,7 @@ const emptyForm: FormData = {
   hospitalNo: '',
   surgery: '',
   surgeryLevel: '',
-  diagnosis: '',
+  diagnosis: [],
   asa: 'ASA I级',
   risk: 'low',
   date: new Date().toISOString().split('T')[0],
@@ -138,6 +139,8 @@ export default function PreopVisitPage() {
   const [apiPatients, setApiPatients] = useState<Patient[]>([]);
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
   const [patientSearch, setPatientSearch] = useState('');
+  const [diagnosisSearch, setDiagnosisSearch] = useState('');
+  const [diagnosisCandidates, setDiagnosisCandidates] = useState<IcdEntry[]>([]);
 
   const surgeryOptions = SURGERY_CATALOG.map((item: SurgeryItem) => {
     const aliasPart = item.aliases && item.aliases.length > 0
@@ -197,13 +200,14 @@ export default function PreopVisitPage() {
     department: r.dept,
     bedNo: r.bedNo || '',
     diagnosis: Array.isArray(r.diagnosis) ? r.diagnosis.map((d) => d.name).join('、') : '',
+    diagnosisList: Array.isArray(r.diagnosis) ? r.diagnosis : [],
     surgery: r.surgery,
     level: r.level,
     anesthesiaType: r.anesthesiaType,
     doctor: r.doctor,
   }));
 
-  const handleSelectRequestPatient = (item: Patient & { surgery?: string; level?: string; anesthesiaType?: string; doctor?: string }) => {
+  const handleSelectRequestPatient = (item: Patient & { surgery?: string; level?: string; anesthesiaType?: string; doctor?: string; diagnosisList?: DiagnosisItem[] }) => {
     // 选中手术申请患者时，自动带出信息
     setFormData({
       ...formData,
@@ -215,7 +219,7 @@ export default function PreopVisitPage() {
       hospitalNo: item.hospitalNo || '',
       surgery: item.surgery || formData.surgery,
       surgeryLevel: item.level || '',
-      diagnosis: item.diagnosis || '',
+      diagnosis: item.diagnosisList && item.diagnosisList.length > 0 ? [...item.diagnosisList] : [],
       anesthesiaType: item.anesthesiaType || formData.anesthesiaType,
     });
   };
@@ -223,6 +227,43 @@ export default function PreopVisitPage() {
   const handleCreateCustomPatient = (keyword: string) => {
     setFormData({ ...formData, patient: keyword });
     setPatientSearch('');
+  };
+
+  const handleDiagnosisSearch = (kw: string) => {
+    setDiagnosisSearch(kw);
+    if (!kw.trim()) {
+      setDiagnosisCandidates([]);
+      return;
+    }
+    const results = searchIcd(kw, { limit: 20, version: 'ICD-10' });
+    setDiagnosisCandidates(results);
+  };
+
+  const handleAddCustomDiagnosis = (kw: string) => {
+    const custom: DiagnosisItem = {
+      key: `custom_${Date.now()}`,
+      name: kw,
+      code: '',
+    };
+    setFormData((prev) => ({ ...prev, diagnosis: [...prev.diagnosis, custom] }));
+    setDiagnosisSearch('');
+  };
+
+  const handleToggleDiagnosis = (entry: IcdEntry) => {
+    setFormData((prev) => {
+      const exists = prev.diagnosis.some((d) => d.key === entry.key);
+      if (exists) {
+        return { ...prev, diagnosis: prev.diagnosis.filter((d) => d.key !== entry.key) };
+      }
+      return {
+        ...prev,
+        diagnosis: [...prev.diagnosis, { key: entry.key, name: entry.name, code: entry.code }],
+      };
+    });
+  };
+
+  const handleRemoveDiagnosis = (key: string) => {
+    setFormData((prev) => ({ ...prev, diagnosis: prev.diagnosis.filter((d) => d.key !== key) }));
   };
 
   const filtered = visits.filter((v: PreopVisit) => {
@@ -273,7 +314,8 @@ export default function PreopVisitPage() {
       hospitalNo: v.hospitalNo || '',
       surgery: v.surgery,
       surgeryLevel: v.surgeryLevel || '',
-      diagnosis: v.diagnosis || '',
+      diagnosis: v.diagnosis && Array.isArray(v.diagnosis) ? [...v.diagnosis] : [],
+
       asa: v.asa,
       risk: v.risk,
       date: v.date,
@@ -520,13 +562,53 @@ export default function PreopVisitPage() {
           />
         </div>
         <div className="space-y-1 col-span-2">
-          <Label className="text-xs">术前诊断</Label>
-          <Textarea
-            className="min-h-[50px] text-sm"
-            value={formData.diagnosis}
-            onChange={(e) => setFormData({ ...formData, diagnosis: e.target.value })}
-            placeholder="术前诊断（从手术申请自动带出，可修改）"
+          <Label className="text-xs">术前诊断（ICD-10，支持多选、搜索、自定义）</Label>
+          <div className="flex flex-wrap gap-1.5 min-h-[36px] p-2 border border-slate-200 rounded-md bg-slate-50/50 mb-2">
+            {formData.diagnosis.map((d) => (
+              <Badge key={d.key} variant="secondary" className="text-xs font-normal gap-1">
+                {d.name}
+                {d.code && <span className="text-slate-400 font-mono">[{d.code}]</span>}
+                <button
+                  className="ml-0.5 hover:text-red-500"
+                  onClick={() => handleRemoveDiagnosis(d.key)}
+                  aria-label={`移除${d.name}`}
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </Badge>
+            ))}
+            {formData.diagnosis.length === 0 && (
+              <span className="text-xs text-slate-400 px-1">未选择诊断</span>
+            )}
+          </div>
+          <SearchableSelect<IcdEntry>
+            items={diagnosisCandidates}
+            value=""
+            onChange={(v) => {
+              const item = v as IcdEntry;
+              if (item) handleToggleDiagnosis(item);
+            }}
+            searchKeys={['name', 'code']}
+            labelKey="name"
+            valueKey="key"
+            subLabelKey="code"
+            placeholder="搜索ICD-10诊断名称或编码..."
+            emptyText="输入关键词搜索诊断"
+            allowCreate
+            onCreate={handleAddCustomDiagnosis}
+            createText={(kw) => `新增自定义诊断：${kw}`}
+            onSearch={handleDiagnosisSearch}
+            renderItem={(item) => (
+              <div className="flex flex-col gap-0.5">
+                <div className="text-sm font-medium">{item.name}</div>
+                <div className="text-xs text-slate-500 flex items-center gap-2">
+                  <span className="font-mono">{item.code}</span>
+                  <span className="text-slate-400">{item.version}</span>
+                </div>
+              </div>
+            )}
           />
+          <p className="text-xs text-slate-400">搜索后点击选择，输入自定义诊断名回车新增</p>
         </div>
         <div className="space-y-1">
           <Label className="text-xs">ASA分级</Label>
@@ -774,7 +856,18 @@ export default function PreopVisitPage() {
               </div>
               <div className="space-y-1">
                 <div className="text-xs text-slate-400">术前诊断</div>
-                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.diagnosis || '无'}</div>
+                <div className="flex flex-wrap gap-1 mt-1">
+                  {viewItem.diagnosis && viewItem.diagnosis.length > 0 ? (
+                    viewItem.diagnosis.map((d) => (
+                      <Badge key={d.key} variant="outline" className="text-xs font-normal">
+                        {d.name}
+                        {d.code && <span className="text-slate-400 font-mono ml-1">[{d.code}]</span>}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span className="text-sm text-slate-400">无</span>
+                  )}
+                </div>
               </div>
               <div className="space-y-1">
                 <div className="text-xs text-slate-400">麻醉评估</div>

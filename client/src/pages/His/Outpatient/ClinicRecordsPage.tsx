@@ -12,6 +12,8 @@ import {
    FileText,
    AlertCircle,
    Trash2,
+   CheckSquare,
+   Square,
  } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -40,6 +42,7 @@ import {
    getClinicRecord,
    updateClinicRecord,
    deleteClinicRecord,
+   batchDeleteClinicRecords,
  } from '@client/src/api/his/clinic-records';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import type {
@@ -96,6 +99,10 @@ export default function ClinicRecordsPage() {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deletingRecord, setDeletingRecord] = useState<ClinicRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
+  const [batchDeleting, setBatchDeleting] = useState(false);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -225,6 +232,54 @@ export default function ClinicRecordsPage() {
   const handleDeleteClick = (record: ClinicRecord) => {
     setDeletingRecord(record);
     setDeleteConfirmOpen(true);
+  };
+
+  const allSelected = records.length > 0 && selectedIds.size === records.length;
+  const someSelected = selectedIds.size > 0 && selectedIds.size < records.length;
+
+  const handleToggleAll = () => {
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(records.map((r: ClinicRecord) => r.id)));
+    }
+  };
+
+  const handleToggleOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleBatchDeleteClick = () => {
+    if (selectedIds.size === 0) return;
+    setBatchDeleteOpen(true);
+  };
+
+  const handleBatchDeleteConfirm = async () => {
+    if (selectedIds.size === 0) return;
+    setBatchDeleting(true);
+    try {
+      const result = await batchDeleteClinicRecords(Array.from(selectedIds));
+      toast.success(`已成功删除 ${result.deletedCount} 条病历`);
+      setBatchDeleteOpen(false);
+      setSelectedIds(new Set());
+      fetchRecords();
+    } catch (error: unknown) {
+      logger.error('批量删除病历失败', error);
+      const msg =
+        (error as { response?: { data?: { error?: { message?: string } } } }).response
+          ?.data?.error?.message || '删除失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setBatchDeleting(false);
+    }
   };
 
   const handleDeleteConfirm = async () => {
@@ -380,19 +435,27 @@ export default function ClinicRecordsPage() {
 
   return (
     <div className="space-y-4">
-      {/* 页面标题 */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-slate-800">模拟门诊病历</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            查看和管理所有模拟门诊系统的病历记录
-          </p>
-        </div>
-      </div>
+       <div className="flex items-center justify-between">
+         <div>
+           <h1 className="text-xl font-bold text-slate-800">模拟门诊病历</h1>
+           <p className="text-sm text-slate-500 mt-1">
+             查看和管理所有模拟门诊系统的病历记录
+           </p>
+         </div>
+         <Button
+           variant="destructive"
+           onClick={handleBatchDeleteClick}
+           disabled={selectedIds.size === 0 || loading}
+           className="gap-1"
+         >
+           <Trash2 className="w-4 h-4" />
+           批量删除（{selectedIds.size}条）
+         </Button>
+       </div>
 
-      {/* 筛选栏 */}
-      <Card>
-        <CardContent className="p-4 flex items-center gap-3 flex-wrap">
+       {/* 筛选栏 */}
+       <Card>
+         <CardContent className="p-4 flex items-center gap-3 flex-wrap">
           <div className="flex-1 min-w-[200px] max-w-md">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -430,8 +493,27 @@ export default function ClinicRecordsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50">
-                  <th className="text-left px-4 py-3 font-medium text-slate-600">
+                 <tr className="border-b border-slate-200 bg-slate-50">
+                   <th className="text-left px-4 py-3 w-10">
+                     <button
+                       type="button"
+                       onClick={handleToggleAll}
+                       className="text-slate-500 hover:text-slate-700 focus:outline-none"
+                       aria-label={allSelected ? '取消全选' : '全选'}
+                       disabled={records.length === 0}
+                     >
+                       {allSelected ? (
+                         <CheckSquare className="w-4 h-4 text-blue-600 fill-blue-100" />
+                       ) : someSelected ? (
+                         <div className="w-4 h-4 border-2 border-blue-600 bg-blue-100 rounded-sm flex items-center justify-center">
+                           <div className="w-2 h-0.5 bg-blue-600 rounded-full" />
+                         </div>
+                       ) : (
+                         <Square className="w-4 h-4 text-slate-300" />
+                       )}
+                     </button>
+                   </th>
+                   <th className="text-left px-4 py-3 font-medium text-slate-600">
                     病历号
                   </th>
                   <th className="text-left px-4 py-3 font-medium text-slate-600">
@@ -462,26 +544,40 @@ export default function ClinicRecordsPage() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr>
-                    <td colSpan={9} className="text-center py-12 text-slate-400">
-                      <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2" />
-                      加载中...
-                    </td>
-                  </tr>
+                   <tr>
+                     <td colSpan={10} className="text-center py-12 text-slate-400">
+                       <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2" />
+                       加载中...
+                     </td>
+                   </tr>
                 ) : records.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="text-center py-12 text-slate-400">
-                      <FileText className="w-10 h-10 mx-auto mb-2 opacity-50" />
-                      暂无病历记录
-                    </td>
-                  </tr>
+                   <tr>
+                     <td colSpan={10} className="text-center py-12 text-slate-400">
+                       <FileText className="w-10 h-10 mx-auto mb-2 opacity-50" />
+                       暂无病历记录
+                     </td>
+                   </tr>
                 ) : (
                   records.map((record) => (
-                    <tr
-                      key={record.id}
-                      className="border-b border-slate-100 hover:bg-slate-50 transition-colors"
-                    >
-                      <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                     <tr
+                       key={record.id}
+                       className="border-b border-slate-100 hover:bg-slate-50 transition-colors"
+                     >
+                       <td className="px-4 py-3">
+                         <button
+                           type="button"
+                           onClick={() => handleToggleOne(record.id)}
+                           className="text-slate-400 hover:text-slate-600 focus:outline-none"
+                           aria-label={selectedIds.has(record.id) ? '取消选中' : '选中'}
+                         >
+                           {selectedIds.has(record.id) ? (
+                             <CheckSquare className="w-4 h-4 text-blue-600 fill-blue-100" />
+                           ) : (
+                             <Square className="w-4 h-4" />
+                           )}
+                         </button>
+                       </td>
+                       <td className="px-4 py-3 font-mono text-xs text-slate-600">
                         {record.recordNo}
                       </td>
                       <td className="px-4 py-3 font-medium text-slate-800">
@@ -787,58 +883,108 @@ export default function ClinicRecordsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 删除确认弹窗 */}
-      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-red-500" />
-              确认删除
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-2">
-            <p className="text-sm text-slate-600">
-              确定要删除患者{' '}
-              <span className="font-medium text-slate-900">
-                {deletingRecord?.patientName}
-              </span>{' '}
-              的病历吗？
-            </p>
-            <p className="text-xs text-slate-400 mt-2">
-              病历编号：{deletingRecord?.recordNo}
-            </p>
-            <p className="text-xs text-red-500 mt-3">
-              此操作不可撤销，删除后数据无法恢复。
-            </p>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setDeleteConfirmOpen(false)}
-              disabled={deleting}
-            >
-              取消
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleDeleteConfirm}
-              disabled={deleting}
-            >
-              {deleting ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-1 animate-spin" />
-                  删除中...
-                </>
-              ) : (
-                <>
-                  <Trash2 className="w-4 h-4 mr-1" />
-                  确认删除
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+       {/* 删除确认弹窗 */}
+       <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+         <DialogContent className="max-w-md">
+           <DialogHeader>
+             <DialogTitle className="flex items-center gap-2">
+               <AlertCircle className="w-5 h-5 text-red-500" />
+               确认删除
+             </DialogTitle>
+           </DialogHeader>
+           <div className="py-2">
+             <p className="text-sm text-slate-600">
+               确定要删除患者{' '}
+               <span className="font-medium text-slate-900">
+                 {deletingRecord?.patientName}
+               </span>{' '}
+               的病历吗？
+             </p>
+             <p className="text-xs text-slate-400 mt-2">
+               病历编号：{deletingRecord?.recordNo}
+             </p>
+             <p className="text-xs text-red-500 mt-3">
+               此操作不可撤销，删除后数据无法恢复。
+             </p>
+           </div>
+           <DialogFooter>
+             <Button
+               variant="outline"
+               onClick={() => setDeleteConfirmOpen(false)}
+               disabled={deleting}
+             >
+               取消
+             </Button>
+             <Button
+               variant="destructive"
+               onClick={handleDeleteConfirm}
+               disabled={deleting}
+             >
+               {deleting ? (
+                 <>
+                   <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                   删除中...
+                 </>
+               ) : (
+                 <>
+                   <Trash2 className="w-4 h-4 mr-1" />
+                   确认删除
+                 </>
+               )}
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* 批量删除确认弹窗 */}
+       <Dialog open={batchDeleteOpen} onOpenChange={setBatchDeleteOpen}>
+         <DialogContent className="max-w-md">
+           <DialogHeader>
+             <DialogTitle className="flex items-center gap-2">
+               <AlertCircle className="w-5 h-5 text-red-500" />
+               确认批量删除
+             </DialogTitle>
+           </DialogHeader>
+           <div className="py-2">
+             <p className="text-sm text-slate-600">
+               确定要删除选中的{' '}
+               <span className="font-medium text-slate-900">
+                 {selectedIds.size}
+               </span>{' '}
+               条病历记录吗？
+             </p>
+             <p className="text-xs text-red-500 mt-3">
+               此操作不可撤销，删除后数据无法恢复。
+             </p>
+           </div>
+           <DialogFooter>
+             <Button
+               variant="outline"
+               onClick={() => setBatchDeleteOpen(false)}
+               disabled={batchDeleting}
+             >
+               取消
+             </Button>
+             <Button
+               variant="destructive"
+               onClick={handleBatchDeleteConfirm}
+               disabled={batchDeleting}
+             >
+               {batchDeleting ? (
+                 <>
+                   <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                   删除中...
+                 </>
+               ) : (
+                 <>
+                   <Trash2 className="w-4 h-4 mr-1" />
+                   确认删除
+                 </>
+               )}
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
     </div>
   );
 }

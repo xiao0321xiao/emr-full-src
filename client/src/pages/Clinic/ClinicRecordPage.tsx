@@ -948,11 +948,9 @@ const ClinicRecordPage = () => {
     .patient-row span {
       white-space: nowrap;
     }
-    /* section */
+    /* section — 允许跨页拆分，让内容自然流式排列 */
     .section {
-      margin-bottom: 12px;
-      break-inside: avoid;
-      page-break-inside: avoid;
+      margin-bottom: 10px;
     }
     .section-label {
       font-weight: normal;
@@ -970,8 +968,11 @@ const ClinicRecordPage = () => {
     .indent-list {
       padding-left: 2em;
     }
+    /* 列表条目内不拆分（单行条目，避免序号和名称拆到两页） */
     .indent-list > div {
       padding: 1px 0;
+      break-inside: avoid;
+      page-break-inside: avoid;
     }
     /* 处方 */
     .rx-label {

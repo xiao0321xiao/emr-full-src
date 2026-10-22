@@ -22,6 +22,7 @@ import {
   IsArray,
   IsObject,
   MaxLength,
+  ArrayMinSize,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import type { Request, Response } from 'express';
@@ -83,10 +84,12 @@ import type {
   HisCreateInventoryOrderRequest,
   HisUpdateInventoryOrderRequest,
   HisInventoryOrderType,
-  ClinicRecord,
-  ClinicRecordListResponse,
-  UpdateClinicRecordRequest,
-  UpdateHisInpatientDiagnosisRequest,
+   ClinicRecord,
+   ClinicRecordListResponse,
+   UpdateClinicRecordRequest,
+   BatchDeleteClinicRecordsRequest,
+   BatchDeleteClinicRecordsResponse,
+   UpdateHisInpatientDiagnosisRequest,
   HisInpatient,
   CreateClinicRecordRequest,
   PatientSearchResponse,
@@ -186,13 +189,20 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
   @IsOptional()
   prescriptions!: any[];
 
-  @IsString()
-  @IsOptional()
-  @MaxLength(50)
-  doctorName!: string;
-}
+   @IsString()
+   @IsOptional()
+   @MaxLength(50)
+   doctorName!: string;
+ }
 
-class CreateHisAdmissionRequestDto implements CreateHisAdmissionRequestRequest {
+ class BatchDeleteClinicRecordsDto implements BatchDeleteClinicRecordsRequest {
+   @IsArray()
+   @ArrayMinSize(1, { message: '至少选择一条记录' })
+   @IsString({ each: true })
+   ids!: string[];
+ }
+
+ class CreateHisAdmissionRequestDto implements CreateHisAdmissionRequestRequest {
   @IsString()
   @IsNotEmpty({ message: '患者ID不能为空' })
   patientId!: string;
@@ -1030,6 +1040,18 @@ export class HisController {
     await this.hisService.getCurrentUser(token);
     await this.hisService.deleteClinicRecord(id);
     return { success: true };
+  }
+
+  // 批量删除门诊病历
+  @Delete('clinic-records/batch')
+  async batchDeleteClinicRecords(
+    @Req() req: Request,
+    @Body() dto: BatchDeleteClinicRecordsDto,
+  ): Promise<BatchDeleteClinicRecordsResponse> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    const deletedCount = await this.hisService.batchDeleteClinicRecords(dto.ids);
+    return { deletedCount };
   }
 
   // 新增门诊病历

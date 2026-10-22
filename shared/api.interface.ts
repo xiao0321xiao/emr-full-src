@@ -1407,3 +1407,42 @@ export interface ExamItemListResponse {
   categories: string[];
 }
 
+// ========== 手术操作字典（ICD-9-CM-3）==========
+
+export interface SurgeryItem {
+  id: string;
+  name: string;
+  icd9Code: string;
+  chapter: string;
+  chapterCode: string;
+  system: string;
+  grade: '一级' | '二级' | '三级' | '四级';
+  price?: number;
+  aliases?: string[];
+}
+
+export interface SurgeryItemListResponse {
+  items: SurgeryItem[];
+  total: number;
+  chapters: { chapter: string; chapterCode: string; count: number }[];
+  grades: string[];
+}
+
+// ========== 医疗服务收费项目字典 ==========
+
+export interface FeeItem {
+  id: string;
+  name: string;
+  code: string;
+  category: string;
+  price: number;
+  unit: string;
+  grade?: string;
+}
+
+export interface FeeItemListResponse {
+  items: FeeItem[];
+  total: number;
+  categories: string[];
+}
+

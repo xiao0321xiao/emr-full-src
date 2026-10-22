@@ -261,6 +261,7 @@ const RoutesComponent = () => {
         <Route path="smart-report" element={<SmartReportPage />} />
         <Route path="clinic" element={<ClinicHomePage />} />
         <Route path="clinic/consult" element={<ClinicConsultPage />} />
+        <Route path="clinic/consult/:editId" element={<ClinicConsultPage />} />
         <Route path="clinic/record/:id" element={<ClinicRecordPage />} />
         <Route path="clinic/my-records" element={<ClinicListPage />} />
         <Route path="clinic/assessment-task" element={<ClinicAssessmentTaskPage />} />
