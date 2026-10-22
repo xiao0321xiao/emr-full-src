@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import {
   UserPlus,
   Search,
@@ -132,6 +132,12 @@ export default function TriagePage() {
   // 弹窗状态
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [appointmentOpen, setAppointmentOpen] = useState(false);
+  const [quickPatientOpen, setQuickPatientOpen] = useState(false);
+  const [quickPatientName, setQuickPatientName] = useState('');
+  const [quickPatientGender, setQuickPatientGender] = useState<'男' | '女' | '其他'>('男');
+  const [quickPatientAge, setQuickPatientAge] = useState<number | ''>('');
+  // 快捷新建完成后回调的目标（walk-in 或 appointment）
+  const quickPatientTarget = useRef<'walkin' | 'appointment'>('walkin');
 
   // 挂号表单
   const [selectedPatient, setSelectedPatient] = useState<PatientData | null>(null);
@@ -464,7 +470,7 @@ export default function TriagePage() {
                    <div className="flex items-center gap-2">
                      <span className="font-bold text-slate-800">{p.patientName}</span>
                      <Badge className="bg-blue-50 text-blue-600">{p.visitNo}</Badge>
-                     <span className="text-sm text-slate-500">{p.gender} / {p.age}岁</span>
+                      <span className="text-sm text-slate-500">{p.gender} / {p.age ?? '—'}岁</span>
                      <Badge variant="secondary" className="bg-slate-100 text-slate-600 text-[10px]">
                        {p.regType}
                      </Badge>
@@ -542,8 +548,11 @@ export default function TriagePage() {
                 allowCreate
                 items={patients}
                 onCreate={(kw) => {
-                  const newPt = addPatient({ name: kw, gender: '男', age: 0 });
-                  setSelectedPatient(newPt);
+                  setQuickPatientName(kw);
+                  setQuickPatientGender('男');
+                  setQuickPatientAge('');
+                  quickPatientTarget.current = 'walkin';
+                  setQuickPatientOpen(true);
                 }}
                 placeholder="搜索并选择患者，支持新建"
               />
@@ -627,8 +636,11 @@ export default function TriagePage() {
                 allowCreate
                 items={patients}
                 onCreate={(kw) => {
-                  const newPt = addPatient({ name: kw, gender: '男', age: 0 });
-                  setSelectedPatient(newPt);
+                  setQuickPatientName(kw);
+                  setQuickPatientGender('男');
+                  setQuickPatientAge('');
+                  quickPatientTarget.current = 'appointment';
+                  setQuickPatientOpen(true);
                 }}
                 placeholder="搜索并选择患者，支持新建"
               />
@@ -695,6 +707,86 @@ export default function TriagePage() {
             <Button onClick={() => handleRegistration(true)} className="bg-blue-600 hover:bg-blue-700">
               <CalendarDays size={14} className="mr-1.5" />
               确认预约
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* 快捷新建患者弹窗 */}
+      <Dialog open={quickPatientOpen} onOpenChange={setQuickPatientOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg text-center">新建患者</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">姓名</Label>
+              <Input
+                value={quickPatientName}
+                onChange={(e) => setQuickPatientName(e.target.value)}
+                placeholder="请输入患者姓名"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">性别</Label>
+                <Select
+                  value={quickPatientGender}
+                  onValueChange={(v) => setQuickPatientGender(v as '男' | '女' | '其他')}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="男">男</SelectItem>
+                    <SelectItem value="女">女</SelectItem>
+                    <SelectItem value="其他">其他</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">年龄</Label>
+                <Input
+                  type="number"
+                  value={quickPatientAge}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setQuickPatientAge(val === '' ? '' : Number(val));
+                  }}
+                  placeholder="请输入年龄"
+                  min={0}
+                  max={150}
+                />
+              </div>
+            </div>
+            <p className="text-xs text-amber-600 flex items-center gap-1">
+              <AlertCircle size={12} />
+              请填写真实性别和年龄，后续诊疗会用到这些信息
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setQuickPatientOpen(false)}>
+              取消
+            </Button>
+            <Button
+              onClick={() => {
+                if (!quickPatientName.trim()) {
+                  toast.error('请输入患者姓名');
+                  return;
+                }
+                const age = quickPatientAge === '' ? 0 : Number(quickPatientAge);
+                const newPt = addPatient({
+                  name: quickPatientName.trim(),
+                  gender: quickPatientGender,
+                  age,
+                });
+                setSelectedPatient(newPt);
+                setQuickPatientOpen(false);
+                toast.success(`已新建患者：${newPt.name}`);
+              }}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              <UserPlus size={14} className="mr-1.5" />
+              确认新建
             </Button>
           </DialogFooter>
         </DialogContent>

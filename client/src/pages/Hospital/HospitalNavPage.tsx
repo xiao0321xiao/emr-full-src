@@ -24,9 +24,21 @@ import {
   Bell,
   Clock,
   ChevronRight,
+  ClipboardList,
+  Gauge,
 } from 'lucide-react';
 import { Badge } from '@client/src/components/ui/badge';
 import { Card, CardContent } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
 
 interface SystemCard {
   name: string;
@@ -44,12 +56,29 @@ interface CategorySection {
   systems: SystemCard[];
 }
 
-const quickAccess = [
-  { name: 'HIS系统', path: '/his', icon: <Building2 size={20} />, color: 'bg-blue-600' },
-  { name: 'EMR电子病历', path: '/hospital/emr', icon: <FileText size={20} />, color: 'bg-indigo-600' },
-  { name: 'LIS检验', path: '/hospital/lis', icon: <FlaskConical size={20} />, color: 'bg-emerald-600' },
-  { name: 'PACS影像', path: '/hospital/pacs', icon: <Image size={20} />, color: 'bg-cyan-600' },
+const defaultQuickNames = ['HIS系统', 'EMR电子病历', 'LIS检验', 'PACS影像'];
+
+const allQuickSystems = [
+  { name: 'HIS系统', path: '/his', icon: <Building2 size={18} />, color: 'bg-blue-600' },
+  { name: 'EMR电子病历', path: '/hospital/emr', icon: <FileText size={18} />, color: 'bg-indigo-600' },
+  { name: 'LIS检验', path: '/hospital/lis', icon: <FlaskConical size={18} />, color: 'bg-emerald-600' },
+  { name: 'PACS影像', path: '/hospital/pacs', icon: <Image size={18} />, color: 'bg-cyan-600' },
+  { name: 'RIS放射系统', path: '/hospital/ris', icon: <Radio size={18} />, color: 'bg-teal-600' },
+  { name: 'NIS护理系统', path: '/hospital/nis', icon: <Heart size={18} />, color: 'bg-indigo-600' },
+  { name: '手术麻醉系统', path: '/hospital/or', icon: <Syringe size={18} />, color: 'bg-violet-600' },
+  { name: 'ICU重症监护', path: '/hospital/icu', icon: <Activity size={18} />, color: 'bg-red-600' },
+  { name: 'PIS药房系统', path: '/hospital/pis', icon: <Pill size={18} />, color: 'bg-sky-600' },
+  { name: 'HRP医院资源', path: '/hospital/hrp', icon: <Wallet size={18} />, color: 'bg-amber-600' },
+  { name: '院感管理', path: '/hospital/infection', icon: <AlertTriangle size={18} />, color: 'bg-green-600' },
+  { name: '医保管理', path: '/hospital/insurance', icon: <ShieldCheck size={18} />, color: 'bg-sky-600' },
+  { name: '体检中心', path: '/hospital/physical', icon: <Stethoscope size={18} />, color: 'bg-rose-600' },
+  { name: '互联网医院', path: '/hospital/mobile', icon: <Smartphone size={18} />, color: 'bg-orange-600' },
+  { name: '病案管理', path: '/hospital/records', icon: <ClipboardList size={18} />, color: 'bg-slate-600' },
+  { name: '质量控制', path: '/hospital/quality', icon: <Gauge size={18} />, color: 'bg-purple-600' },
 ];
+
+const QUICK_ACCESS_KEY = 'hospital_quick_access';
+const MAX_QUICK_ITEMS = 8;
 
 const statsData = [
   { label: '今日门诊量', value: '0', change: '—', positive: true, icon: <Stethoscope size={20} />, color: 'text-blue-600', bg: 'bg-blue-100' },
@@ -226,11 +255,61 @@ const categories: CategorySection[] = [
 
 export default function HospitalNavPage() {
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [customDialogOpen, setCustomDialogOpen] = useState(false);
+  const [selectedNames, setSelectedNames] = useState<string[]>([]);
+  const [quickItems, setQuickItems] = useState(() => {
+    try {
+      const saved = localStorage.getItem(QUICK_ACCESS_KEY);
+      if (saved) {
+        const names: string[] = JSON.parse(saved);
+        const items = names
+          .map((n: string) => allQuickSystems.find((s) => s.name === n))
+          .filter(Boolean) as typeof allQuickSystems;
+        if (items.length > 0) return items.slice(0, MAX_QUICK_ITEMS);
+      }
+    } catch {
+      // ignore parse errors
+    }
+    return defaultQuickNames
+      .map((n) => allQuickSystems.find((s) => s.name === n))
+      .filter(Boolean) as typeof allQuickSystems;
+  });
 
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
+
+  const openCustomDialog = () => {
+    setSelectedNames(quickItems.map((item) => item.name));
+    setCustomDialogOpen(true);
+  };
+
+  const toggleSystem = (name: string, checked: boolean) => {
+    if (checked) {
+      if (selectedNames.length >= MAX_QUICK_ITEMS) return;
+      setSelectedNames([...selectedNames, name]);
+    } else {
+      setSelectedNames(selectedNames.filter((n) => n !== name));
+    }
+  };
+
+  const handleConfirmCustom = () => {
+    let finalNames = selectedNames;
+    if (finalNames.length === 0) {
+      finalNames = defaultQuickNames;
+    }
+    const items = finalNames
+      .map((n) => allQuickSystems.find((s) => s.name === n))
+      .filter(Boolean) as typeof allQuickSystems;
+    setQuickItems(items);
+    try {
+      localStorage.setItem(QUICK_ACCESS_KEY, JSON.stringify(finalNames));
+    } catch {
+      // ignore storage errors
+    }
+    setCustomDialogOpen(false);
+  };
 
   const formatDate = (d: Date) => {
     return d.toLocaleDateString('zh-CN', {
@@ -252,7 +331,7 @@ export default function HospitalNavPage() {
         <div className="max-w-7xl mx-auto px-6 py-8">
           <div className="flex items-start justify-between">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-xl bg-white/10 backdrop-blur flex items-center justify-center">
+              <div className="w-14 h-14 rounded-full bg-white/10 backdrop-blur flex items-center justify-center">
                 <Building2 size={36} className="text-blue-300" />
               </div>
               <div>
@@ -309,12 +388,16 @@ export default function HospitalNavPage() {
               <span className="w-1 h-5 bg-blue-600 rounded-full" />
               我的快捷入口
             </h2>
-            <Link to="#" className="text-sm text-blue-600 hover:text-blue-700 flex items-center">
+            <button
+              type="button"
+              onClick={openCustomDialog}
+              className="text-sm text-blue-600 hover:text-blue-700 flex items-center"
+            >
               自定义 <ChevronRight size={14} />
-            </Link>
+            </button>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {quickAccess.map((item, index) => (
+            {quickItems.map((item, index) => (
               <Link
                 key={index}
                 to={item.path}
@@ -381,6 +464,60 @@ export default function HospitalNavPage() {
             </div>
           </section>
         ))}
+
+        {/* 自定义快捷入口弹窗 */}
+        <Dialog open={customDialogOpen} onOpenChange={setCustomDialogOpen}>
+          <DialogContent className="sm:max-w-xl">
+            <DialogHeader>
+              <DialogTitle>自定义快捷入口</DialogTitle>
+              <DialogDescription>
+                选择常用的系统添加到快捷入口（最多 {MAX_QUICK_ITEMS} 个，已选 {selectedNames.length} 个）
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid grid-cols-2 gap-2 max-h-96 overflow-y-auto py-2">
+              {allQuickSystems.map((sys) => {
+                const isChecked = selectedNames.includes(sys.name);
+                const isDisabled =
+                  !isChecked && selectedNames.length >= MAX_QUICK_ITEMS;
+                return (
+                  <label
+                    key={sys.name}
+                    className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                      isChecked
+                        ? 'border-blue-500 bg-blue-50'
+                        : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                    } ${isDisabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  >
+                    <Checkbox
+                      checked={isChecked}
+                      disabled={isDisabled}
+                      onCheckedChange={(checked) =>
+                        toggleSystem(sys.name, checked === true)
+                      }
+                    />
+                    <div
+                      className={`w-8 h-8 rounded-md ${sys.color} flex items-center justify-center text-white flex-shrink-0`}
+                    >
+                      {sys.icon}
+                    </div>
+                    <span className="text-sm font-medium text-slate-700 truncate">
+                      {sys.name}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <DialogFooter>
+              <Button
+                variant="outline"
+                onClick={() => setCustomDialogOpen(false)}
+              >
+                取消
+              </Button>
+              <Button onClick={handleConfirmCustom}>确定</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* 底部信息 */}
         <footer className="text-center text-xs text-slate-400 pt-4 pb-8">

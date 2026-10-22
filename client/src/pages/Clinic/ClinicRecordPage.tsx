@@ -873,26 +873,24 @@ const ClinicRecordPage = () => {
   <style>
     @page {
       size: A4 portrait;
-      margin: 18mm 18mm 20mm 18mm;
-      counter-increment: page;
+      margin: 14mm 16mm 16mm 16mm;
     }
     * {
       box-sizing: border-box;
     }
     body {
       font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
-      font-size: 12pt;
-      line-height: 1.5;
+      font-size: 11pt;
+      line-height: 1.45;
       color: #1a202c;
       margin: 0;
-      padding: 0;
-      counter-reset: page 0;
+      padding: 0 0 10mm 0;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
     /* 抬头 */
     .record-header {
-      margin-bottom: 10px;
+      margin-bottom: 6px;
     }
     .header-top {
       display: flex;
@@ -906,8 +904,10 @@ const ClinicRecordPage = () => {
     }
     .hospital-logo {
       height: 48px;
-      width: auto;
+      width: 48px;
       flex-shrink: 0;
+      border-radius: 50%;
+      object-fit: cover;
     }
     .hospital-name {
       font-size: 18pt;
@@ -929,19 +929,19 @@ const ClinicRecordPage = () => {
     }
     .record-title {
       text-align: center;
-      font-size: 20pt;
+      font-size: 18pt;
       font-weight: bold;
       letter-spacing: 0.3em;
       color: #1a202c;
-      margin-top: 12px;
+      margin-top: 6px;
     }
     /* 患者信息 */
     .patient-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 11pt;
-      padding: 6px 0;
+      font-size: 10.5pt;
+      padding: 4px 0;
       border-top: 1px solid #2d3748;
       border-bottom: 1px solid #2d3748;
     }
@@ -953,17 +953,20 @@ const ClinicRecordPage = () => {
     }
     /* section — 允许跨页拆分，让内容自然流式排列 */
     .section {
-      margin-bottom: 10px;
+      margin-bottom: 6px;
+      break-inside: auto;
+      page-break-inside: auto;
     }
     .section-label {
       font-weight: normal;
       color: #1a202c;
       display: inline-block;
+      margin-bottom: 1px;
     }
     .section-body {
-      font-size: 12pt;
+      font-size: 11pt;
       color: #1a202c;
-      line-height: 1.5;
+      line-height: 1.45;
     }
     .indent-text {
       text-indent: 2em;
@@ -980,15 +983,15 @@ const ClinicRecordPage = () => {
     /* 处方 */
     .rx-label {
       font-weight: bold;
-      font-size: 14pt;
-      margin: 8px 0 4px 0;
+      font-size: 13pt;
+      margin: 4px 0 2px 0;
       font-family: Georgia, serif;
     }
     .prescription-list {
       padding-left: 1.5em;
     }
     .rx-item {
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
     .rx-usage {
       padding-left: 2em;
@@ -996,8 +999,8 @@ const ClinicRecordPage = () => {
     /* 签名 */
     .signature-block {
       text-align: right;
-      margin-top: 30px;
-      margin-bottom: 20px;
+      margin-top: 14px;
+      margin-bottom: 10px;
       line-height: 1;
       break-inside: avoid;
       page-break-inside: avoid;
@@ -1008,32 +1011,27 @@ const ClinicRecordPage = () => {
     .signature-line {
       display: inline-block;
       border-bottom: 1px solid #333;
-      min-width: 150px;
-      padding-top: 20px;
+      min-width: 130px;
+      padding-top: 16px;
       margin-left: 4px;
       vertical-align: middle;
     }
     .signature-img {
-      height: 80px;
+      height: 64px;
       width: auto;
       vertical-align: middle;
       margin-left: 4px;
     }
-    /* 确保末页签名和打印时间不重叠：给 body 底部留足打印时间空间 */
-    body {
-      padding-bottom: 15mm;
-      box-sizing: border-box;
-    }
     /* 页脚：三栏布局，左空 / 中间页码 / 右边打印时间 */
     .footer {
       position: fixed;
-      bottom: 8mm;
-      left: 18mm;
-      right: 18mm;
+      bottom: 6mm;
+      left: 16mm;
+      right: 16mm;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 10pt;
+      font-size: 9pt;
       color: #666;
     }
     .footer-left {
@@ -1045,7 +1043,7 @@ const ClinicRecordPage = () => {
       text-align: center;
     }
     .footer-center::before {
-      content: "第 " counter(page) " 页 / 共 " attr(data-total) " 页";
+      content: "第 " counter(page) " 页";
     }
     .footer-right {
       width: 33%;
@@ -1136,29 +1134,10 @@ const ClinicRecordPage = () => {
     printWin.document.write(htmlContent);
     printWin.document.close();
 
-    // 计算总页数并注入页脚
-    const updateTotalPages = (): void => {
-      if (printWin.closed) return;
-      try {
-        const doc = printWin.document;
-        const bodyEl = doc.body;
-        if (!bodyEl) return;
-        const pageHeightPx = CONTENT_HEIGHT_PX;
-        const total = Math.max(1, Math.ceil(bodyEl.scrollHeight / pageHeightPx));
-        const footerCenters = doc.querySelectorAll('.footer-center');
-        footerCenters.forEach((el) => {
-          el.setAttribute('data-total', String(total));
-        });
-      } catch (e) {
-        logger.warn('计算打印总页数失败', e);
-      }
-    };
-
     // 等待内容和字体加载后打印
     const tryPrint = (): void => {
       if (printWin.closed) return;
       try {
-        updateTotalPages();
         printWin.focus();
         printWin.print();
       } catch (e) {
@@ -1420,7 +1399,8 @@ const ClinicRecordPage = () => {
              <Image
                src={hospitalEmblem}
                alt="医院院徽"
-               style={{ height: '48px', width: 'auto' }}
+               className="rounded-full object-cover"
+               style={{ height: '48px', width: '48px' }}
              />
             <div>
               <h1

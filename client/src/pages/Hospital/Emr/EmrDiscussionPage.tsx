@@ -487,7 +487,7 @@ export default function EmrDiscussionPage() {
             padding-bottom: 12px !important; margin-bottom: 20px !important;
             border-bottom: 2px solid #334155 !important;
           }
-          .print-logo { width: 48px !important; height: 48px !important; object-fit: contain !important; }
+          .print-logo { width: 48px !important; height: 48px !important; border-radius: 50% !important; object-fit: cover !important; }
           .print-hospital-name { font-size: 20px !important; font-weight: bold !important; color: #1a365d !important; line-height: 1.2 !important; }
           .print-hospital-en { font-size: 10px !important; color: #64748b !important; letter-spacing: 0.05em !important; margin-top: 2px !important; font-family: Georgia, serif !important; }
           .print-patient-info { text-align: right !important; font-size: 12px !important; color: #475569 !important; line-height: 1.8 !important; }

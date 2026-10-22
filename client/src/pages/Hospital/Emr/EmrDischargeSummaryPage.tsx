@@ -326,7 +326,8 @@ export default function EmrDischargeSummaryPage() {
           .print-logo {
             width: 48px !important;
             height: 48px !important;
-            object-fit: contain !important;
+            border-radius: 50% !important;
+            object-fit: cover !important;
           }
           .print-hospital-name {
             font-size: 20px !important;

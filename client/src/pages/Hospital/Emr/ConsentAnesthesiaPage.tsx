@@ -202,8 +202,8 @@ export default function ConsentAnesthesiaPage() {
             <Image
               src={hospitalEmblem}
               alt="医院logo"
-              className="print-header-logo"
-              style={{ height: '44px', width: 'auto' }}
+              className="print-header-logo rounded-full object-cover"
+              style={{ height: '44px', width: '44px' }}
             />
             <div>
               <div className="text-lg font-bold text-slate-800 tracking-wide">
@@ -453,6 +453,12 @@ export default function ConsentAnesthesiaPage() {
             display: flex !important;
             align-items: center;
             justify-content: space-between;
+          }
+          .print-header-logo {
+            height: 44px !important;
+            width: 44px !important;
+            border-radius: 50% !important;
+            object-fit: cover !important;
           }
           * {
             -webkit-print-color-adjust: exact !important;
