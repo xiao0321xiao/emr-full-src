@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { Pill, Plus, Search, Package } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Pill, Plus, Search, Package, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -19,8 +20,17 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { DRUG_LIST, type DrugItem } from '@client/src/data/drug-database';
+import { toast } from 'sonner';
 
-interface Drug {
+interface DrugRow {
   id: string;
   code: string;
   name: string;
@@ -31,41 +41,98 @@ interface Drug {
   price: number;
   stock: number;
   status: 'on' | 'off';
+  dosageForm?: string;
 }
 
-const drugs: Drug[] = [
-  { id: '1', code: 'YP00001', name: '阿莫西林胶囊', spec: '0.25g*24粒', unit: '盒', category: '抗生素', manufacturer: '华北制药', price: 15.80, stock: 1200, status: 'on' },
-  { id: '2', code: 'YP00002', name: '布洛芬缓释胶囊', spec: '0.3g*20粒', unit: '盒', category: '解热镇痛', manufacturer: '中美史克', price: 28.50, stock: 850, status: 'on' },
-  { id: '3', code: 'YP00003', name: '奥美拉唑肠溶胶囊', spec: '20mg*14粒', unit: '盒', category: '消化系统', manufacturer: '阿斯利康', price: 45.00, stock: 620, status: 'on' },
-  { id: '4', code: 'YP00004', name: '氨氯地平片', spec: '5mg*7片', unit: '盒', category: '心血管', manufacturer: '辉瑞制药', price: 35.60, stock: 430, status: 'on' },
-  { id: '5', code: 'YP00005', name: '二甲双胍片', spec: '0.5g*20片', unit: '盒', category: '糖尿病', manufacturer: '中美上海施贵宝', price: 22.00, stock: 1500, status: 'on' },
-  { id: '6', code: 'YP00006', name: '头孢曲松钠注射液', spec: '1.0g', unit: '支', category: '抗生素', manufacturer: '罗氏制药', price: 68.00, stock: 320, status: 'on' },
-  { id: '7', code: 'YP00007', name: '地塞米松磷酸钠注射液', spec: '5mg/1ml', unit: '支', category: '激素类', manufacturer: '天津金耀', price: 3.50, stock: 2000, status: 'on' },
-  { id: '8', code: 'YP00008', name: '甘露醇注射液', spec: '20% 250ml', unit: '瓶', category: '脱水药', manufacturer: '大冢制药', price: 12.80, stock: 680, status: 'on' },
-  { id: '9', code: 'YP00009', name: '维生素C片', spec: '100mg*100片', unit: '瓶', category: '维生素', manufacturer: '东北制药', price: 5.50, stock: 3000, status: 'on' },
-  { id: '10', code: 'YP00010', name: '左氧氟沙星片', spec: '0.5g*7片', unit: '盒', category: '抗生素', manufacturer: '第一三共', price: 58.00, stock: 0, status: 'off' },
-];
-
-const categories = ['抗生素', '解热镇痛', '消化系统', '心血管', '糖尿病', '激素类', '脱水药', '维生素'];
+function buildInitialDrugs(): DrugRow[] {
+  return DRUG_LIST.map((d: DrugItem, i: number) => ({
+    id: d.id,
+    code: `YP${String(i + 1).padStart(6, '0')}`,
+    name: d.genericName,
+    spec: d.spec,
+    unit: d.unit,
+    category: d.defaultUsage ? '处方药' : '常用药',
+    manufacturer: d.manufacturer,
+    price: d.price,
+    stock: Math.floor(Math.random() * 2000) + 100,
+    status: 'on' as const,
+    dosageForm: d.defaultUsage,
+  }));
+}
 
 export default function DrugDictPage() {
   const [searchText, setSearchText] = useState('');
   const [category, setCategory] = useState('');
+  const [drugs, setDrugs] = useState<DrugRow[]>(() => buildInitialDrugs());
 
-  const filtered = drugs.filter((d) => {
-    if (searchText && !d.name.includes(searchText) && !d.code.includes(searchText)) return false;
-    if (category && d.category !== category) return false;
-    return true;
+  // 新增弹窗
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [form, setForm] = useState({
+    name: '',
+    spec: '',
+    dosageForm: '',
+    unit: '',
+    price: '',
+    manufacturer: '',
   });
+
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    drugs.forEach((d) => set.add(d.category));
+    return Array.from(set).sort();
+  }, [drugs]);
+
+  const filtered = useMemo(() => {
+    return drugs.filter((d) => {
+      if (searchText) {
+        const kw = searchText.toLowerCase();
+        if (!d.name.toLowerCase().includes(kw) && !d.code.toLowerCase().includes(kw)) {
+          return false;
+        }
+      }
+      if (category && d.category !== category) return false;
+      return true;
+    });
+  }, [drugs, searchText, category]);
+
+  const handleAdd = () => {
+    if (!form.name.trim()) {
+      toast.error('请输入药品名称');
+      return;
+    }
+    const priceNum = Number(form.price);
+    if (isNaN(priceNum) || priceNum < 0) {
+      toast.error('请输入正确的单价');
+      return;
+    }
+    const newDrug: DrugRow = {
+      id: `custom_${Date.now()}`,
+      code: `YP${String(drugs.length + 1).padStart(6, '0')}`,
+      name: form.name.trim(),
+      spec: form.spec.trim() || '-',
+      unit: form.unit.trim() || '盒',
+      category: form.dosageForm.trim() || '其他',
+      manufacturer: form.manufacturer.trim() || '-',
+      price: priceNum,
+      stock: 0,
+      status: 'on',
+    };
+    setDrugs((prev) => [newDrug, ...prev]);
+    setDialogOpen(false);
+    setForm({ name: '', spec: '', dosageForm: '', unit: '', price: '', manufacturer: '' });
+    toast.success(`已添加药品：${newDrug.name}`);
+  };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">药品字典</h1>
-          <p className="text-sm text-slate-500 mt-1">管理全院药品目录，共 {filtered.length} 种药品</p>
+          <p className="text-sm text-slate-500 mt-1">
+            管理全院药品目录，共 {drugs.length} 种药品
+          </p>
         </div>
-        <Button>
+        <Button onClick={() => setDialogOpen(true)} className="bg-blue-600 hover:bg-blue-700">
           <Plus className="w-4 h-4 mr-2" />
           新增药品
         </Button>
@@ -105,6 +172,9 @@ export default function DrugDictPage() {
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <Pill className="w-4 h-4 text-blue-600" />
             药品目录
+            <Badge variant="secondary" className="ml-1">
+              显示 {filtered.length} 条
+            </Badge>
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
@@ -115,6 +185,7 @@ export default function DrugDictPage() {
                   <TableHead>药品编码</TableHead>
                   <TableHead>药品名称</TableHead>
                   <TableHead>规格</TableHead>
+                  <TableHead>剂型</TableHead>
                   <TableHead>单位</TableHead>
                   <TableHead>分类</TableHead>
                   <TableHead>生产厂家</TableHead>
@@ -124,29 +195,46 @@ export default function DrugDictPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.map((drug) => (
+                {filtered.slice(0, 200).map((drug) => (
                   <TableRow key={drug.id}>
                     <TableCell>
-                      <code className="bg-slate-100 px-2 py-0.5 rounded text-xs text-blue-600">{drug.code}</code>
+                      <code className="bg-slate-100 px-2 py-0.5 rounded text-xs text-blue-600">
+                        {drug.code}
+                      </code>
                     </TableCell>
                     <TableCell className="font-medium text-slate-700">{drug.name}</TableCell>
                     <TableCell className="text-slate-600">{drug.spec}</TableCell>
+                    <TableCell className="text-slate-600">{drug.dosageForm || '-'}</TableCell>
                     <TableCell className="text-slate-600">{drug.unit}</TableCell>
                     <TableCell>
                       <Badge className="bg-blue-50 text-blue-600">{drug.category}</Badge>
                     </TableCell>
                     <TableCell className="text-slate-600">{drug.manufacturer}</TableCell>
-                    <TableCell className="text-slate-700 font-medium">¥{drug.price.toFixed(2)}</TableCell>
+                    <TableCell className="text-slate-700 font-medium">
+                      ¥{drug.price.toFixed(2)}
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5">
                         <Package className="w-3.5 h-3.5 text-slate-400" />
-                        <span className={drug.stock < 100 ? 'text-red-600 font-medium' : 'text-slate-600'}>
+                        <span
+                          className={
+                            drug.stock < 100
+                              ? 'text-red-600 font-medium'
+                              : 'text-slate-600'
+                          }
+                        >
                           {drug.stock}
                         </span>
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge className={drug.status === 'on' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}>
+                      <Badge
+                        className={
+                          drug.status === 'on'
+                            ? 'bg-green-100 text-green-700'
+                            : 'bg-slate-100 text-slate-500'
+                        }
+                      >
                         {drug.status === 'on' ? '在售' : '停售'}
                       </Badge>
                     </TableCell>
@@ -154,9 +242,89 @@ export default function DrugDictPage() {
                 ))}
               </TableBody>
             </Table>
+            {filtered.length > 200 && (
+              <div className="text-center text-xs text-slate-400 py-3">
+                仅显示前 200 条，共 {filtered.length} 条，请使用搜索缩小范围
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
+
+      {/* 新增药品弹窗 */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-lg">新增药品</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">药品名称 *</Label>
+              <Input
+                placeholder="请输入药品名称"
+                value={form.name}
+                onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">规格</Label>
+                <Input
+                  placeholder="如：0.25g*24粒"
+                  value={form.spec}
+                  onChange={(e) => setForm((prev) => ({ ...prev, spec: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">剂型</Label>
+                <Input
+                  placeholder="如：胶囊剂、片剂、注射剂"
+                  value={form.dosageForm}
+                  onChange={(e) => setForm((prev) => ({ ...prev, dosageForm: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">单位</Label>
+                <Input
+                  placeholder="如：盒、瓶、支、袋"
+                  value={form.unit}
+                  onChange={(e) => setForm((prev) => ({ ...prev, unit: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">单价（元）*</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={form.price}
+                  onChange={(e) => setForm((prev) => ({ ...prev, price: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">生产厂家</Label>
+              <Input
+                placeholder="请输入生产厂家"
+                value={form.manufacturer}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, manufacturer: e.target.value }))
+                }
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleAdd} className="bg-blue-600 hover:bg-blue-700">
+              确认添加
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

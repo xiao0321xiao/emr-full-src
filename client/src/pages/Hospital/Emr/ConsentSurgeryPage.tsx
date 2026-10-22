@@ -31,7 +31,7 @@ import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { PatientSelector } from '@client/src/components/PatientSelector';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
-import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import {
   type SurgeryItem,
   searchSurgeries,
@@ -101,11 +101,11 @@ export default function ConsentSurgeryPage() {
   const firstPatient = PATIENT_LIST[0];
   const [selectedPatientId, setSelectedPatientId] = useState<string>(firstPatient?.id ?? '');
   const [patientName, setPatientName] = useState(firstPatient?.name ?? '');
-  const [patientGender, setPatientGender] = useState(firstPatient?.gender ?? '男');
+  const [patientGender, setPatientGender] = useState<string>(firstPatient?.gender ?? '男');
   const [patientAge, setPatientAge] = useState(String(firstPatient?.age ?? 0));
   const [department, setDepartment] = useState(firstPatient?.department ?? '');
   const [bedNo, setBedNo] = useState(firstPatient?.bedNo ?? '');
-  const [hospitalNo, setHospitalNo] = useState(firstPatient?.hospitalNo ?? '');
+  const [patientNo, setPatientNo] = useState(firstPatient?.patientNo ?? '');
 
   const [preDiagnosisItems, setPreDiagnosisItems] = useState<DiagnosisOption[]>(
     () => parseDiagnosisString(firstPatient?.diagnosis ?? '')
@@ -144,11 +144,56 @@ export default function ConsentSurgeryPage() {
   const [consentOpinion, setConsentOpinion] = useState<'agree' | 'disagree'>('agree');
   const [patientSignature, setPatientSignature] = useState('');
   const [familySignature, setFamilySignature] = useState('');
-  const [familyRelation, setFamilyRelation] = useState('');
+  const [familyRelation, setFamilyRelation] = useState('本人');
   const [consentDate, setConsentDate] = useState('');
   const [surgeonName, setSurgeonName] = useState('乐可');
   const [doctorSigned, setDoctorSigned] = useState(false);
+  const [seniorDoctorName, setSeniorDoctorName] = useState('张主任');
+  const [seniorDoctorSigned, setSeniorDoctorSigned] = useState(false);
 
+  const SIGNATURE_RELATIONS = ['本人', '配偶', '父母', '子女', '兄弟姐妹', '监护人', '其他'];
+
+  // localStorage 持久化
+  useEffect(() => {
+    const data = {
+      selectedPatientId,
+      patientName,
+      patientGender,
+      patientAge,
+      department,
+      bedNo,
+      patientNo,
+      surgeryName,
+      surgeryGrade,
+      surgeryIcd9,
+      anesthesia,
+      selectedRisks,
+      otherRisks,
+      alternative,
+      consentOpinion,
+      patientSignature,
+      familySignature,
+      familyRelation,
+      consentDate,
+      surgeonName,
+      doctorSigned,
+      seniorDoctorName,
+      seniorDoctorSigned,
+      preDiagnosisItems,
+      customDiagnoses,
+    };
+    try {
+      localStorage.setItem('consent_surgery_data', JSON.stringify(data));
+    } catch {
+      // ignore
+    }
+  }, [
+    selectedPatientId, patientName, patientGender, patientAge, department, bedNo, patientNo,
+    surgeryName, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
+    alternative, consentOpinion, patientSignature, familySignature, familyRelation,
+    consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
+    preDiagnosisItems, customDiagnoses,
+  ]);
 
   const handlePatientChange = (patient: Patient) => {
     setSelectedPatientId(patient.id);
@@ -157,7 +202,7 @@ export default function ConsentSurgeryPage() {
     setPatientAge(String(patient.age));
     setDepartment(patient.department);
     setBedNo(patient.bedNo);
-    setHospitalNo(patient.hospitalNo);
+    setPatientNo(patient.patientNo);
     const parsed = parseDiagnosisString(patient.diagnosis);
     setPreDiagnosisItems(parsed);
     setCustomDiagnoses(parsed);
@@ -190,10 +235,6 @@ export default function ConsentSurgeryPage() {
     );
   };
 
-  const handleSave = () => {
-    toast.success('手术同意书已保存');
-  };
-
   const handleSubmit = () => {
     if (!patientSignature.trim()) {
       toast.error('请填写患者签名');
@@ -208,9 +249,29 @@ export default function ConsentSurgeryPage() {
   };
 
   const handleDoctorSelect = (doctor: { name: string }) => {
-    const name = doctor.name;
-    setSurgeonName(name);
+    setSurgeonName(doctor.name);
     setDoctorSigned(true);
+  };
+
+  const handleSeniorDoctorSelect = (doctor: { name: string }) => {
+    setSeniorDoctorName(doctor.name);
+    setSeniorDoctorSigned(true);
+  };
+
+  const handleSave = () => {
+    try {
+      const data = {
+        selectedPatientId, patientName, patientGender, patientAge, department, bedNo, patientNo,
+        surgeryName, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
+        alternative, consentOpinion, patientSignature, familySignature, familyRelation,
+        consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
+        preDiagnosisItems, customDiagnoses,
+      };
+      localStorage.setItem('consent_surgery_data', JSON.stringify(data));
+      toast.success('手术同意书已保存至本地');
+    } catch {
+      toast.error('保存失败');
+    }
   };
 
   return (
@@ -356,7 +417,7 @@ export default function ConsentSurgeryPage() {
         <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
           <div className="flex items-center gap-3">
             <Image
-              src={hospitalLogo}
+              src={hospitalEmblem}
               alt="医院logo"
               className="print-header-logo"
               style={{ height: '44px', width: 'auto' }}
@@ -443,8 +504,8 @@ export default function ConsentSurgeryPage() {
                   <div className="flex items-center gap-1">
                     <span className="text-slate-500 flex-shrink-0">住院号：</span>
                     <Input
-                      value={hospitalNo}
-                      onChange={(e) => setHospitalNo(e.target.value)}
+                      value={patientNo}
+                      onChange={(e) => setPatientNo(e.target.value)}
                       className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
                     />
                   </div>
@@ -721,21 +782,25 @@ export default function ConsentSurgeryPage() {
                           placeholder={FULL_WIDTH_SPACES}
                         />
                       </div>
-                      <div className="w-24">
-                        <Input
-                          value={familyRelation}
-                          onChange={(e) => setFamilyRelation(e.target.value)}
-                          className="text-sm"
-                          placeholder="关系"
-                        />
-                      </div>
+                       <div className="w-28">
+                         <Select value={familyRelation} onValueChange={setFamilyRelation}>
+                           <SelectTrigger className="h-9 text-sm">
+                             <SelectValue />
+                           </SelectTrigger>
+                           <SelectContent>
+                             {SIGNATURE_RELATIONS.map((rel) => (
+                               <SelectItem key={rel} value={rel}>{rel}</SelectItem>
+                             ))}
+                           </SelectContent>
+                         </Select>
+                       </div>
                     </div>
                   </div>
                 </div>
 
                 {/* 医师签名 */}
                 <div className="mt-5 pt-4 border-t border-dashed border-slate-300">
-                  <div className="flex items-end justify-between">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                       <label className="text-sm text-slate-600 mb-1 block">
                         经治医师签名
@@ -748,17 +813,29 @@ export default function ConsentSurgeryPage() {
                         onSelect={handleDoctorSelect}
                       />
                     </div>
-                    <div className="text-right">
+                    <div>
                       <label className="text-sm text-slate-600 mb-1 block">
-                        <Calendar className="w-3.5 h-3.5 inline mr-1" />
-                        日期时间
+                        上级医师签名
+                        <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
                       </label>
-                      <Input
-                        value={consentDate}
-                        onChange={(e) => setConsentDate(e.target.value)}
-                        className="text-sm w-44"
+                      <DoctorSignature
+                        doctorName={seniorDoctorName}
+                        showImage={seniorDoctorSigned}
+                        editable
+                        onSelect={handleSeniorDoctorSelect}
                       />
                     </div>
+                  </div>
+                  <div className="text-right mt-4">
+                    <label className="text-sm text-slate-600 mb-1 block">
+                      <Calendar className="w-3.5 h-3.5 inline mr-1" />
+                      日期时间
+                    </label>
+                    <Input
+                      value={consentDate}
+                      onChange={(e) => setConsentDate(e.target.value)}
+                      className="text-sm w-44 ml-auto"
+                    />
                   </div>
                 </div>
               </div>

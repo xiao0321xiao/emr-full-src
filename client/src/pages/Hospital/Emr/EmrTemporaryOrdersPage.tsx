@@ -1,19 +1,20 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
 import {
   Syringe,
   Plus,
+  Trash2,
   Edit3,
-  CheckCircle,
   Printer,
   Search,
-  Clock,
-  User,
+  Save,
+  FileText,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
+import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Dialog,
   DialogContent,
@@ -28,37 +29,107 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import { Label } from '@client/src/components/ui/label';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
+import { Image } from '@client/src/components/ui/image';
+import hospitalLogo from '@client/src/assets/hospital/hospital-emblem.webp';
 
 interface TempOrder {
   id: string;
   content: string;
   usage: string;
+  dosage: string;
+  frequency: string;
   doctor: string;
-  date: string;
-  status: 'pending' | 'executed' | 'discontinued';
-  executedBy?: string;
-  executedAt?: string;
+  doctorSigned: boolean;
+  orderDate: string;
+  executionTime: string;
+  status: 'pending' | 'executed';
   category: string;
+  isRefused: boolean;
+  refuseType: string;
+  refuseReason: string;
+  remark: string;
 }
 
-const INITIAL_ORDERS: TempOrder[] = [];
+const STORAGE_KEY = 'emr_temporary_orders';
+const USAGE_OPTIONS = ['口服', '静脉滴注', '静脉注射', '肌肉注射', '皮下注射', '外用', '吸入', '舌下含服', '直肠给药'];
+const CATEGORY_OPTIONS = ['药物治疗', '检查化验', '术前准备', '对症处理', '其他'];
+const REFUSE_TYPES = ['拒绝手术', '拒绝药物', '拒绝治疗', '拒绝检查'];
 
 export default function EmrTemporaryOrdersPage() {
-  const [orders, setOrders] = useState<TempOrder[]>(INITIAL_ORDERS);
+  const [orders, setOrders] = useState<TempOrder[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore
+    }
+    return [];
+  });
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | 'pending' | 'executed' | 'discontinued'>('all');
+  const [filter, setFilter] = useState<'all' | 'pending' | 'executed'>('all');
   const [showAdd, setShowAdd] = useState(false);
-  const [form, setForm] = useState({ content: '', usage: '口服', category: '用药' });
+  const [editingOrder, setEditingOrder] = useState<TempOrder | null>(null);
+  const [patient, setPatient] = useState<Patient | null>(PATIENT_LIST[0]);
+  const [form, setForm] = useState({
+    content: '',
+    usage: '口服',
+    dosage: '',
+    frequency: '立即执行',
+    category: '药物治疗',
+    executionTime: '',
+    isRefused: false,
+    refuseType: '',
+    refuseReason: '',
+    remark: '',
+  });
+  const [drugSearch, setDrugSearch] = useState('');
+  const [showDrugDropdown, setShowDrugDropdown] = useState(false);
+  const drugInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+    } catch {
+      // ignore
+    }
+  }, [orders]);
+
+  const filteredDrugs = useMemo(() => {
+    if (!drugSearch.trim()) return [];
+    const kw = drugSearch.trim().toLowerCase();
+    return DRUG_SPEC_LIST.filter(
+      (d) =>
+        d.genericName.toLowerCase().includes(kw) ||
+        d.brandName.toLowerCase().includes(kw)
+    ).slice(0, 15);
+  }, [drugSearch]);
 
   const filtered = orders.filter((o) => {
-    if (filter !== 'all' && o.status !== filter) return false;
+    if (filter === 'pending' && o.status !== 'pending') return false;
+    if (filter === 'executed' && o.status !== 'executed') return false;
     if (search && !o.content.includes(search) && !o.doctor.includes(search)) return false;
     return true;
   });
 
   const pendingCount = orders.filter((o) => o.status === 'pending').length;
+
+  const selectDrug = (drug: typeof DRUG_SPEC_LIST[0]) => {
+    const content = `${drug.genericName} ${drug.spec}`;
+    setForm((prev) => ({
+      ...prev,
+      content,
+      dosage: drug.spec,
+      usage: drug.dosageForm === '注射液' ? '静脉滴注' : '口服',
+    }));
+    setDrugSearch(drug.genericName);
+    setShowDrugDropdown(false);
+  };
 
   const handleAdd = () => {
     if (!form.content.trim()) {
@@ -66,234 +137,536 @@ export default function EmrTemporaryOrdersPage() {
       return;
     }
     const newOrder: TempOrder = {
-      id: `T-${Date.now()}`,
+      id: `TEMP-${Date.now()}`,
       content: form.content,
       usage: form.usage,
+      dosage: form.dosage,
+      frequency: form.frequency,
       doctor: '乐可',
-      date: new Date().toLocaleString('zh-CN', { hour12: false }),
+      doctorSigned: false,
+      orderDate: new Date().toISOString().split('T')[0],
+      executionTime: form.executionTime,
       status: 'pending',
       category: form.category,
+      isRefused: form.isRefused,
+      refuseType: form.refuseType,
+      refuseReason: form.refuseReason,
+      remark: form.remark,
     };
     setOrders((prev) => [newOrder, ...prev]);
     setShowAdd(false);
-    setForm({ content: '', usage: '口服', category: '用药' });
+    setForm({
+      content: '', usage: '口服', dosage: '', frequency: '立即执行',
+      category: '药物治疗', executionTime: '',
+      isRefused: false, refuseType: '', refuseReason: '', remark: '',
+    });
+    setDrugSearch('');
     toast.success('临时医嘱已开具');
+  };
+
+  const handleEdit = (order: TempOrder) => {
+    setEditingOrder(order);
+    setForm({
+      content: order.content, usage: order.usage, dosage: order.dosage,
+      frequency: order.frequency, category: order.category,
+      executionTime: order.executionTime,
+      isRefused: order.isRefused, refuseType: order.refuseType,
+      refuseReason: order.refuseReason, remark: order.remark,
+    });
+    setDrugSearch(order.content);
+  };
+
+  const handleSaveEdit = () => {
+    if (!editingOrder || !form.content.trim()) return;
+    setOrders((prev) =>
+      prev.map((o) => (o.id === editingOrder.id ? {
+        ...o,
+        content: form.content,
+        usage: form.usage,
+        dosage: form.dosage,
+        frequency: form.frequency,
+        category: form.category,
+        executionTime: form.executionTime,
+        isRefused: form.isRefused,
+        refuseType: form.refuseType,
+        refuseReason: form.refuseReason,
+        remark: form.remark,
+      } : o))
+    );
+    setEditingOrder(null);
+    toast.success('医嘱已更新');
   };
 
   const handleExecute = (id: string) => {
     setOrders((prev) =>
       prev.map((o) =>
-        o.id === id
-          ? { ...o, status: 'executed' as const, executedBy: '执行护士', executedAt: new Date().toLocaleString('zh-CN', { hour12: false }) }
-          : o
+        o.id === id ? { ...o, status: 'executed' as const } : o
       )
     );
     toast.success('医嘱已执行');
   };
 
-  const handlePrint = () => {
-    toast.info('正在准备打印...');
-    window.print();
+  const handleDelete = (id: string) => {
+    setOrders((prev) => prev.filter((o) => o.id !== id));
   };
 
-  const statusConfig: Record<TempOrder['status'], { label: string; className: string }> = {
-    pending: { label: '待执行', className: 'bg-amber-100 text-amber-700 border-0' },
-    executed: { label: '已执行', className: 'bg-emerald-100 text-emerald-700 border-0' },
-    discontinued: { label: '已作废', className: 'bg-slate-200 text-slate-600 border-0' },
+  const handleSign = (id: string) => {
+    setOrders((prev) =>
+      prev.map((o) => (o.id === id ? { ...o, doctorSigned: true } : o))
+    );
+    toast.success('医师已签名');
+  };
+
+  const handlePrint = () => {
+    toast.info('正在准备打印...');
+    setTimeout(() => window.print(), 300);
+  };
+
+  const handleSave = () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+      toast.success('临时医嘱已保存');
+    } catch {
+      toast.error('保存失败');
+    }
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-amber-600 flex items-center justify-center">
+    <div className="emr-temp-page space-y-4 pb-8">
+      <div className="flex items-center justify-between gap-4 print:hidden">
+        <div className="flex items-center gap-3 flex-1 min-w-0">
+          <div className="w-10 h-10 rounded-lg bg-purple-600 flex items-center justify-center shrink-0">
             <Syringe className="w-5 h-5 text-white" />
           </div>
-          <div>
+          <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">临时医嘱</h2>
-            <p className="text-sm text-slate-500">
-              王建国 · 男 · 62岁 · 心内科 · 待执行 {pendingCount} 条
+            <p className="text-sm text-slate-500 truncate">
+              {patient?.name || '未选择'} · {patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'} · 待执行 {pendingCount} 条
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={handlePrint}>
-            <Printer className="w-4 h-4 mr-1" />
-            打印
+        <div className="flex items-center gap-2 shrink-0">
+          <Button variant="outline" onClick={handleSave}>
+            <Save className="w-4 h-4 mr-1" />保存
           </Button>
-          <Button variant="default" onClick={() => setShowAdd(true)}>
-            <Plus className="w-4 h-4 mr-1" />
-            新开医嘱
+          <Button variant="outline" onClick={handlePrint}>
+            <Printer className="w-4 h-4 mr-1" />打印
+          </Button>
+          <Button onClick={() => setShowAdd(true)}>
+            <Plus className="w-4 h-4 mr-1" />新开医嘱
           </Button>
         </div>
       </div>
 
-      <Card>
-        <CardContent className="py-3 flex items-center gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-              placeholder="搜索医嘱内容..."
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden">
+        <div className="mb-3">
+          <Label className="text-sm text-slate-600 mb-1 block">选择患者</Label>
+          <PatientSelect
+            value={patient?.id || ''}
+            onChange={(p) => setPatient(p)}
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3 print:hidden">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="搜索医嘱内容..."
+            className="pl-9"
+          />
+        </div>
+        <Select value={filter} onValueChange={(v) => setFilter(v as typeof filter)}>
+          <SelectTrigger className="w-32">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部</SelectItem>
+            <SelectItem value="pending">待执行</SelectItem>
+            <SelectItem value="executed">已执行</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="max-w-4xl mx-auto" data-print-content>
+        <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
+          <div className="flex items-center gap-3">
+            <Image
+              src={hospitalLogo}
+              alt="医院院徽"
+              style={{ height: '52px', width: 'auto' }}
             />
-          </div>
-          <div className="flex gap-1">
-            {[
-              { value: 'all', label: '全部' },
-              { value: 'pending', label: '待执行' },
-              { value: 'executed', label: '已执行' },
-              { value: 'discontinued', label: '已作废' },
-            ].map((f) => (
-              <Button
-                key={f.value}
-                size="sm"
-                variant={filter === f.value ? 'default' : 'outline'}
-                onClick={() => setFilter(f.value as typeof filter)}
-              >
-                {f.label}
-              </Button>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="p-0">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50 text-slate-600">
-                <th className="text-left py-2.5 px-4 font-medium">医嘱内容</th>
-                <th className="text-left py-2.5 px-4 font-medium w-24">类型</th>
-                <th className="text-left py-2.5 px-4 font-medium w-20">用法</th>
-                <th className="text-left py-2.5 px-4 font-medium w-20">开嘱医生</th>
-                <th className="text-left py-2.5 px-4 font-medium w-36">开嘱时间</th>
-                <th className="text-left py-2.5 px-4 font-medium w-28">执行信息</th>
-                <th className="text-left py-2.5 px-4 font-medium w-20">状态</th>
-                <th className="text-center py-2.5 px-4 font-medium w-28">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((order) => (
-                <tr key={order.id} className="border-t border-slate-100 hover:bg-slate-50">
-                  <td className="py-2.5 px-4 font-medium text-slate-800">{order.content}</td>
-                  <td className="py-2.5 px-4">
-                    <Badge variant="outline" className="bg-blue-50 text-blue-600 border-0 text-xs">
-                      {order.category}
-                    </Badge>
-                  </td>
-                  <td className="py-2.5 px-4 text-slate-600">{order.usage}</td>
-                  <td className="py-2.5 px-4 text-slate-600">{order.doctor}</td>
-                  <td className="py-2.5 px-4 text-slate-500 text-xs">{order.date}</td>
-                  <td className="py-2.5 px-4 text-slate-500 text-xs">
-                    {order.executedAt ? (
-                      <div>
-                        <div className="flex items-center gap-1">
-                          <User className="w-3 h-3" />
-                          {order.executedBy}
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Clock className="w-3 h-3" />
-                          {order.executedAt}
-                        </div>
-                      </div>
-                    ) : (
-                      <span className="text-slate-300">-</span>
-                    )}
-                  </td>
-                  <td className="py-2.5 px-4">
-                    <Badge variant="outline" className={statusConfig[order.status].className}>
-                      {statusConfig[order.status].label}
-                    </Badge>
-                  </td>
-                  <td className="py-2.5 px-4">
-                    <div className="flex items-center justify-center gap-1">
-                      {order.status === 'pending' && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleExecute(order.id)}
-                          className="h-7 px-2 text-xs text-emerald-600"
-                        >
-                          <CheckCircle className="w-3.5 h-3.5 mr-0.5" />执行
-                        </Button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {filtered.length === 0 && (
-            <div className="py-10 text-center text-slate-400 text-sm">暂无临时医嘱</div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="py-3 px-4 flex justify-end">
-          <DoctorSignature doctorName="乐可" showImage />
-        </CardContent>
-      </Card>
-
-      <Dialog open={showAdd} onOpenChange={setShowAdd}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>新开临时医嘱</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 py-3">
             <div>
-              <label className="text-sm text-slate-600 mb-1 block">医嘱内容</label>
-              <Input
-                value={form.content}
-                onChange={(e) => setForm({ ...form, content: e.target.value })}
-                placeholder="如：血常规"
-              />
+              <div className="text-xl font-bold text-slate-800 tracking-wide">
+                奶龙国第一人民医院
+              </div>
+              <div className="text-xs text-slate-500 mt-0.5">
+                Nailong First People&apos;s Hospital
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+          </div>
+          <div className="text-right text-xs text-slate-500">
+            <div>临时医嘱单</div>
+            <div>病案号：{patient?.patientNo || '-'}</div>
+          </div>
+        </div>
+
+        <div className="hidden print:block mb-4 p-3 border border-slate-300 bg-slate-50 text-sm">
+          <div className="grid grid-cols-4 gap-2">
+            <div>姓名：<span className="font-medium">{patient?.name || '-'}</span></div>
+            <div>性别：<span className="font-medium">{patient?.gender || '-'}</span></div>
+            <div>年龄：<span className="font-medium">{patient?.age || '-'}岁</span></div>
+            <div>科室：<span className="font-medium">{patient?.department || '-'}</span></div>
+            <div>床号：<span className="font-medium">{patient?.bedNo || '-'}</span></div>
+            <div>诊断：<span className="font-medium">{patient?.diagnosis || '-'}</span></div>
+          </div>
+        </div>
+
+        <Card className="overflow-hidden">
+          <CardHeader className="py-3 px-4 border-b bg-slate-50 print:bg-white">
+            <CardTitle className="text-base">
+              <FileText className="w-4 h-4 inline mr-2" />
+              临时医嘱单（共 {orders.length} 条，待执行 {pendingCount} 条）
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            {filtered.length === 0 ? (
+              <div className="py-16 text-center text-slate-400">
+                <Syringe className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                <p>暂无医嘱记录</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 print:bg-white border-b">
+                    <tr>
+                      <th className="text-left py-2 px-3 font-medium text-slate-600 w-16">序号</th>
+                      <th className="text-left py-2 px-3 font-medium text-slate-600">医嘱内容</th>
+                      <th className="text-left py-2 px-3 font-medium text-slate-600 w-20">用法</th>
+                      <th className="text-left py-2 px-3 font-medium text-slate-600 w-24">频次</th>
+                      <th className="text-left py-2 px-3 font-medium text-slate-600 w-24">开嘱日期</th>
+                      <th className="text-left py-2 px-3 font-medium text-slate-600 w-24">执行时间</th>
+                      <th className="text-left py-2 px-3 font-medium text-slate-600 w-20">医师</th>
+                      <th className="text-left py-2 px-3 font-medium text-slate-600 w-16">状态</th>
+                      <th className="py-2 px-3 w-24 print:hidden"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((order, idx) => (
+                      <tr
+                        key={order.id}
+                        className={`border-t border-slate-100 ${order.status === 'executed' ? 'bg-slate-50/50 text-slate-500' : ''} ${order.isRefused ? 'bg-red-50/30' : ''}`}
+                      >
+                        <td className="py-2 px-3 text-slate-400">{idx + 1}</td>
+                        <td className="py-2 px-3">
+                          <div className="font-medium">{order.content}</div>
+                          {order.dosage && (
+                            <div className="text-xs text-slate-500">剂量：{order.dosage}</div>
+                          )}
+                          {order.remark && (
+                            <div className="text-xs text-slate-500">备注：{order.remark}</div>
+                          )}
+                          {order.isRefused && (
+                            <Badge variant="destructive" className="mt-1 text-xs">
+                              患者拒绝{order.refuseType}
+                            </Badge>
+                          )}
+                          {order.isRefused && order.refuseReason && (
+                            <div className="text-xs text-red-500 mt-1">
+                              原因：{order.refuseReason}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2 px-3">{order.usage}</td>
+                        <td className="py-2 px-3">{order.frequency}</td>
+                        <td className="py-2 px-3 text-slate-500">{order.orderDate}</td>
+                        <td className="py-2 px-3 text-slate-500">{order.executionTime || '-'}</td>
+                        <td className="py-2 px-3">
+                          {order.doctorSigned ? (
+                            <div className="font-serif italic text-blue-700">{order.doctor}</div>
+                          ) : (
+                            <span className="text-slate-400">{order.doctor}</span>
+                          )}
+                        </td>
+                        <td className="py-2 px-3">
+                          {order.status === 'pending' ? (
+                            <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100">待执行</Badge>
+                          ) : (
+                            <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">已执行</Badge>
+                          )}
+                        </td>
+                        <td className="py-2 px-3 print:hidden">
+                          <div className="flex items-center gap-1">
+                            {order.status === 'pending' && !order.doctorSigned && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleSign(order.id)}
+                                className="h-7 text-blue-600 text-xs px-2"
+                              >
+                                签名
+                              </Button>
+                            )}
+                            {order.status === 'pending' && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleExecute(order.id)}
+                                className="h-7 text-emerald-600 text-xs px-2"
+                              >
+                                执行
+                              </Button>
+                            )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleEdit(order)}
+                              className="h-7 w-7 p-0"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleDelete(order.id)}
+                              className="h-7 w-7 p-0 text-red-500"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="hidden print:flex justify-end mt-6">
+          <div className="text-right">
+            <div className="text-sm text-slate-600 mb-1">医师签名：</div>
+            <div className="font-serif italic text-xl text-blue-700">乐可</div>
+            <div className="text-xs text-slate-500 mt-1">
+              {new Date().toLocaleDateString('zh-CN')}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <Dialog open={showAdd || !!editingOrder} onOpenChange={(open) => {
+        if (!open) {
+          setShowAdd(false);
+          setEditingOrder(null);
+          setDrugSearch('');
+        }
+      }}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{editingOrder ? '编辑医嘱' : '新开临时医嘱'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="relative">
+              <Label className="text-sm text-slate-700 mb-1 block">
+                医嘱内容（输入药品名可搜索）
+              </Label>
+              <Input
+                ref={drugInputRef}
+                value={drugSearch}
+                onChange={(e) => {
+                  setDrugSearch(e.target.value);
+                  setForm((prev) => ({ ...prev, content: e.target.value }));
+                  setShowDrugDropdown(true);
+                }}
+                onFocus={() => setShowDrugDropdown(true)}
+                onBlur={() => setTimeout(() => setShowDrugDropdown(false), 200)}
+                placeholder="输入药品名称搜索，或直接输入医嘱内容"
+              />
+              {showDrugDropdown && filteredDrugs.length > 0 && (
+                <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg max-h-60 overflow-y-auto shadow-lg">
+                  {filteredDrugs.map((drug) => (
+                    <div
+                      key={drug.id}
+                      className="px-3 py-2 hover:bg-blue-50 cursor-pointer text-sm"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => selectDrug(drug)}
+                    >
+                      <div className="font-medium text-slate-700">{drug.genericName}</div>
+                      <div className="text-xs text-slate-500">
+                        {drug.brandName} · {drug.spec}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="text-sm text-slate-600 mb-1 block">类别</label>
-                <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
+                <Label className="text-sm text-slate-700 mb-1 block">用法</Label>
+                <Select value={form.usage} onValueChange={(v) => setForm((p) => ({ ...p, usage: v }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="检验">检验</SelectItem>
-                    <SelectItem value="检查">检查</SelectItem>
-                    <SelectItem value="用药">用药</SelectItem>
-                    <SelectItem value="治疗">治疗</SelectItem>
-                    <SelectItem value="其他">其他</SelectItem>
+                    {USAGE_OPTIONS.map((u) => (
+                      <SelectItem key={u} value={u}>{u}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
-               <div>
-                 <label className="text-sm text-slate-600 mb-1 block">用法</label>
-                 <ComboboxSelect
-                   value={form.usage}
-                   onChange={(v) => setForm({ ...form, usage: v })}
-                   options={[
-                     { value: '口服', label: '口服' },
-                     { value: '化验检查', label: '化验检查' },
-                     { value: '辅助检查', label: '辅助检查' },
-                     { value: '肌内注射', label: '肌内注射' },
-                     { value: '静脉注射', label: '静脉注射' },
-                     { value: '静脉滴注', label: '静脉滴注' },
-                   ]}
-                   placeholder="请选择"
-                   searchPlaceholder="搜索用法"
-                   allowCustom
-                 />
-               </div>
+              <div>
+                <Label className="text-sm text-slate-700 mb-1 block">剂量</Label>
+                <Input
+                  value={form.dosage}
+                  onChange={(e) => setForm((p) => ({ ...p, dosage: e.target.value }))}
+                  placeholder="如 100mg"
+                />
+              </div>
+              <div>
+                <Label className="text-sm text-slate-700 mb-1 block">频次</Label>
+                <Input
+                  value={form.frequency}
+                  onChange={(e) => setForm((p) => ({ ...p, frequency: e.target.value }))}
+                  placeholder="如 立即执行"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label className="text-sm text-slate-700 mb-1 block">类别</Label>
+                <Select value={form.category} onValueChange={(v) => setForm((p) => ({ ...p, category: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {CATEGORY_OPTIONS.map((c) => (
+                      <SelectItem key={c} value={c}>{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-sm text-slate-700 mb-1 block">执行时间</Label>
+                <Input
+                  value={form.executionTime}
+                  onChange={(e) => setForm((p) => ({ ...p, executionTime: e.target.value }))}
+                  placeholder="如 立即 / 即刻"
+                />
+              </div>
+            </div>
+            <div>
+              <Label className="text-sm text-slate-700 mb-1 block">备注</Label>
+              <Textarea
+                value={form.remark}
+                onChange={(e) => setForm((p) => ({ ...p, remark: e.target.value }))}
+                className="min-h-[50px] text-sm"
+                placeholder="可选..."
+              />
+            </div>
+            <div className="p-3 border border-red-200 rounded-lg bg-red-50/30">
+              <div className="flex items-center gap-2 mb-2">
+                <Checkbox
+                  id="refuse-check-temp"
+                  checked={form.isRefused}
+                  onCheckedChange={(checked) =>
+                    setForm((p) => ({ ...p, isRefused: !!checked }))
+                  }
+                />
+                <Label htmlFor="refuse-check-temp" className="text-sm font-medium text-red-700">
+                  患者拒绝该医嘱
+                </Label>
+              </div>
+              {form.isRefused && (
+                <div className="space-y-2">
+                  <div>
+                    <Label className="text-xs text-slate-600 mb-1 block">拒绝类型</Label>
+                    <Select
+                      value={form.refuseType}
+                      onValueChange={(v) => setForm((p) => ({ ...p, refuseType: v }))}
+                    >
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {REFUSE_TYPES.map((r) => (
+                          <SelectItem key={r} value={r}>{r}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-xs text-slate-600 mb-1 block">拒绝原因</Label>
+                    <Textarea
+                      value={form.refuseReason}
+                      onChange={(e) => setForm((p) => ({ ...p, refuseReason: e.target.value }))}
+                      className="min-h-[50px] text-sm"
+                      placeholder="请记录患者拒绝原因..."
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAdd(false)}>取消</Button>
-            <Button variant="default" onClick={handleAdd}>
-              <Plus className="w-4 h-4 mr-1" />
-              开具
+            <Button variant="outline" onClick={() => {
+              setShowAdd(false);
+              setEditingOrder(null);
+            }}>取消</Button>
+            <Button onClick={editingOrder ? handleSaveEdit : handleAdd}>
+              {editingOrder ? '保存修改' : '确认开具'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <style>{`
+        @media print {
+          body {
+            overflow: visible !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fff !important;
+          }
+          .emr-temp-page > *:not([data-print-content]) {
+            display: none !important;
+          }
+          [data-print-content] {
+            display: block !important;
+            max-width: none !important;
+            margin: 0 !important;
+            width: 100% !important;
+            padding: 0 !important;
+          }
+          [data-print-content] .card,
+          [data-print-content] .overflow-hidden {
+            overflow: visible !important;
+            box-shadow: none !important;
+            border: 1px solid #e2e8f0 !important;
+          }
+          [data-print-content] .rounded-lg,
+          [data-print-content] .rounded-md {
+            border-radius: 0 !important;
+          }
+          [data-print-content] table {
+            border-collapse: collapse !important;
+            width: 100% !important;
+          }
+          [data-print-content] table th,
+          [data-print-content] table td {
+            border: 1px solid #cbd5e1 !important;
+          }
+          .print-header {
+            display: flex !important;
+            align-items: center;
+            justify-content: space-between;
+          }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          @page {
+            size: A4 portrait;
+            margin: 12mm 10mm;
+          }
+        }
+      `}</style>
     </div>
   );
 }

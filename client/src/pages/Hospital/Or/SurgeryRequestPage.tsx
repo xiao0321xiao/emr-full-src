@@ -64,7 +64,7 @@ interface SurgeryRequest {
   age: number;
   dept: string;
   bedNo: string;
-  hospitalNo: string;
+  patientNo: string;
   surgery: string;
   level: string;
   date: string;
@@ -83,7 +83,7 @@ interface FormData {
   age: string;
   dept: string;
   bedNo: string;
-  hospitalNo: string;
+  patientNo: string;
   surgery: string;
   level: string;
   date: string;
@@ -99,7 +99,7 @@ const emptyForm: FormData = {
   age: '',
   dept: '普通外科',
   bedNo: '',
-  hospitalNo: '',
+  patientNo: '',
   surgery: '',
   level: '二级',
   date: new Date().toISOString().split('T')[0],
@@ -144,11 +144,15 @@ export default function SurgeryRequestPage() {
           const mapped: Patient[] = data.items.map((item: Record<string, unknown>) => ({
             id: String(item.patientNo ?? ''),
             name: String(item.name ?? ''),
-            gender: String(item.gender ?? ''),
+            gender: (String(item.gender ?? '男') as '男' | '女' | '其他'),
             age: Number(item.age) || 0,
-            hospitalNo: String(item.patientNo ?? ''),
+            patientNo: String(item.patientNo ?? ''),
+            phone: '',
+            idCard: '',
+            address: '',
             department: '',
             bedNo: '',
+            patientType: '门诊',
             diagnosis: '',
           }));
           setHisPatients(mapped);
@@ -246,7 +250,7 @@ export default function SurgeryRequestPage() {
       age: String(r.age),
       dept: r.dept,
       bedNo: r.bedNo || '',
-      hospitalNo: r.hospitalNo || '',
+      patientNo: r.patientNo || '',
       surgery: r.surgery,
       level: r.level,
       date: r.date,
@@ -283,7 +287,7 @@ export default function SurgeryRequestPage() {
       age: Number(formData.age) || 0,
       dept: formData.dept,
       bedNo: formData.bedNo,
-      hospitalNo: formData.hospitalNo,
+      patientNo: formData.patientNo,
       surgery: formData.surgery,
       level: formData.level,
       date: formData.date,
@@ -311,7 +315,7 @@ export default function SurgeryRequestPage() {
           age: Number(formData.age) || 0,
           dept: formData.dept,
           bedNo: formData.bedNo,
-          hospitalNo: formData.hospitalNo,
+          patientNo: formData.patientNo,
           surgery: formData.surgery,
           level: formData.level,
           date: formData.date,
@@ -398,7 +402,7 @@ export default function SurgeryRequestPage() {
               patient: p.name,
               gender: p.gender || formData.gender,
               age: String(p.age) || formData.age,
-              hospitalNo: p.hospitalNo || formData.hospitalNo,
+              patientNo: p.patientNo || formData.patientNo,
               dept: p.department || formData.dept,
               bedNo: p.bedNo || formData.bedNo,
             })}
@@ -446,8 +450,8 @@ export default function SurgeryRequestPage() {
         <div className="space-y-1.5">
           <Label className="text-sm font-medium text-slate-700">住院号</Label>
           <Input
-            value={formData.hospitalNo}
-            onChange={(e) => setFormData({ ...formData, hospitalNo: e.target.value })}
+            value={formData.patientNo}
+            onChange={(e) => setFormData({ ...formData, patientNo: e.target.value })}
             placeholder="住院号"
           />
         </div>

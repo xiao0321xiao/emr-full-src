@@ -21,7 +21,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import hospitalLogo from '@client/src/assets/hospital/logo-yellow-nailong.png';
+import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {
@@ -252,7 +252,7 @@ export default function InpatientEmrPage() {
               {/* 打印抬头 */}
               <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
                 <div className="flex items-center gap-3">
-                  <Image src={hospitalLogo} alt="医院logo" className="w-12 h-12" />
+                  <Image src={hospitalEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', objectFit: 'contain' }} />
                   <div>
                     <div className="text-xl font-bold text-slate-900">奶龙国第一人民医院</div>
                     <div className="text-xs text-slate-600">The First People's Hospital of Nailong Kingdom</div>

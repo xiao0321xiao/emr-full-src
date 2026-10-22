@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -66,6 +67,7 @@ const statusColor: Record<EmrRecord['status'], string> = {
 };
 
 export default function EmrOutpatientListPage() {
+  const navigate = useNavigate();
   const [records, setRecords] = useState<EmrRecord[]>(INITIAL_DATA);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -118,7 +120,7 @@ export default function EmrOutpatientListPage() {
             <p className="text-sm text-slate-500">共 {filtered.length} 条记录</p>
           </div>
         </div>
-        <Button variant="default">
+        <Button variant="default" onClick={() => navigate('/hospital/emr/outpatient/new')}>
           <Plus className="w-4 h-4 mr-1" />
           新建病历
         </Button>

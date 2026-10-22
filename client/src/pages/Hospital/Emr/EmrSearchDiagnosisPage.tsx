@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
+import { PATIENT_LIST } from '@client/src/data/patients';
 
 interface DiagnosisRecord {
   id: string;
@@ -37,7 +38,7 @@ const MOCK_DATA: DiagnosisRecord[] = [
     icdCode: 'I25.900',
     count: 28,
     patients: [
-      { id: 'p1', name: '王建国', gender: '男', age: 62, department: '心内科', visitDate: '2024-01-10', emrType: '住院' },
+      { id: PATIENT_LIST[0].id, name: PATIENT_LIST[0].name, gender: PATIENT_LIST[0].gender, age: PATIENT_LIST[0].age, department: PATIENT_LIST[0].department, visitDate: PATIENT_LIST[0].admissionDate || '2024-01-10', emrType: PATIENT_LIST[0].patientType },
       { id: 'p2', name: '李国强', gender: '男', age: 58, department: '心内科', visitDate: '2024-01-08', emrType: '门诊' },
       { id: 'p3', name: '张建华', gender: '男', age: 65, department: '心内科', visitDate: '2024-01-05', emrType: '住院' },
     ],
@@ -48,8 +49,8 @@ const MOCK_DATA: DiagnosisRecord[] = [
     icdCode: 'E11.900',
     count: 35,
     patients: [
-      { id: 'p4', name: '刘美丽', gender: '女', age: 55, department: '内分泌科', visitDate: '2024-01-12', emrType: '门诊' },
-      { id: 'p5', name: '王建国', gender: '男', age: 62, department: '心内科', visitDate: '2024-01-10', emrType: '住院' },
+      { id: PATIENT_LIST[2].id, name: PATIENT_LIST[2].name, gender: PATIENT_LIST[2].gender, age: PATIENT_LIST[2].age, department: PATIENT_LIST[2].department, visitDate: PATIENT_LIST[2].admissionDate || '2024-01-12', emrType: PATIENT_LIST[2].patientType },
+      { id: PATIENT_LIST[21].id, name: PATIENT_LIST[21].name, gender: PATIENT_LIST[21].gender, age: PATIENT_LIST[21].age, department: PATIENT_LIST[21].department, visitDate: '2024-01-05', emrType: PATIENT_LIST[21].patientType },
     ],
   },
   {
@@ -58,8 +59,8 @@ const MOCK_DATA: DiagnosisRecord[] = [
     icdCode: 'I10.x00',
     count: 52,
     patients: [
-      { id: 'p6', name: '陈奶奶', gender: '女', age: 72, department: '心内科', visitDate: '2024-01-15', emrType: '门诊' },
-      { id: 'p7', name: '王建国', gender: '男', age: 62, department: '心内科', visitDate: '2024-01-10', emrType: '住院' },
+      { id: PATIENT_LIST[10].id, name: PATIENT_LIST[10].name, gender: PATIENT_LIST[10].gender, age: PATIENT_LIST[10].age, department: PATIENT_LIST[10].department, visitDate: '2024-01-15', emrType: PATIENT_LIST[10].patientType },
+      { id: PATIENT_LIST[0].id, name: PATIENT_LIST[0].name, gender: PATIENT_LIST[0].gender, age: PATIENT_LIST[0].age, department: PATIENT_LIST[0].department, visitDate: PATIENT_LIST[0].admissionDate || '2024-01-10', emrType: PATIENT_LIST[0].patientType },
     ],
   },
   {

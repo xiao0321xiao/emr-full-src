@@ -14,6 +14,7 @@ import {
   ChevronDown,
   ChevronRight,
   FileText,
+  MapPin,
 } from 'lucide-react';
 
 interface MenuItem {
@@ -124,6 +125,13 @@ export default function InsuranceLayout() {
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
           <span className="text-sm text-slate-500">当前位置：医保结算系统</span>
           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
+            <NavLink
+              to="/hospital/nav"
+              className="flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium"
+            >
+              <MapPin size={14} />
+              🏥 医院导航
+            </NavLink>
             <span>操作员：王医保</span>
             <span>科室：医保办</span>
           </div>

@@ -52,7 +52,7 @@ interface SurgeryRequestSource {
   age: number;
   dept: string;
   bedNo: string;
-  hospitalNo: string;
+  patientNo: string;
   surgery: string;
   level: string;
   diagnosis: DiagnosisItem[];
@@ -547,10 +547,10 @@ export default function AnesthesiaPage() {
                   const item = Array.isArray(v) ? v[0] : v;
                   if (item) handlePickRequestPatient(item);
                 }}
-                searchKeys={['patient', 'hospitalNo', 'dept', 'surgery']}
+                searchKeys={['patient', 'patientNo', 'dept', 'surgery']}
                 labelKey="patient"
                 valueKey="id"
-                subLabelKey="hospitalNo"
+                subLabelKey="patientNo"
                 placeholder="搜索患者姓名/住院号/科室/手术名称"
                 emptyText={availablePatients.length === 0 ? '暂无符合条件的患者（需已批准 + 已完成术前访视）' : '无匹配患者'}
                 allowCreate
@@ -570,7 +570,7 @@ export default function AnesthesiaPage() {
                         </span>
                       </div>
                       <div className="text-xs text-slate-500 truncate">
-                        {item.dept} · {item.bedNo || '-'}床 · {item.hospitalNo || '-'}
+                        {item.dept} · {item.bedNo || '-'}床 · {item.patientNo || '-'}
                       </div>
                       <div className="text-xs text-purple-600 truncate mt-0.5">
                         拟施：{item.surgery || '未填写'} · {item.anesthesiaType || '麻醉方式待确认'}

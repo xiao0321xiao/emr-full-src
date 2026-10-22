@@ -15,6 +15,7 @@ import {
   Wrench,
   ChevronDown,
   ChevronRight,
+  MapPin,
 } from 'lucide-react';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 
@@ -163,6 +164,13 @@ export default function IcuLayout() {
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
           <span className="text-sm text-slate-500">当前位置：ICU 重症监护系统</span>
           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
+            <NavLink
+              to="/hospital/nav"
+              className="flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium"
+            >
+              <MapPin size={14} />
+              🏥 医院导航
+            </NavLink>
             <span>ICU病区</span>
             <span>值班医生：{profile.name || '未设置'}</span>
           </div>

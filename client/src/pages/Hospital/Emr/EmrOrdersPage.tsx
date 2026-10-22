@@ -29,6 +29,8 @@ import {
   TableHead,
   TableCell,
 } from '@client/src/components/ui/table';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectTrigger,
@@ -69,7 +71,7 @@ const ORDER_CATEGORIES = [
 export default function EmrOrdersPage() {
   const [activeTab, setActiveTab] = useState('long-term');
   const [orderCategory, setOrderCategory] = useState('drug');
-  const [selectedPatient, setSelectedPatient] = useState('王建国');
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(PATIENT_LIST[0]);
   const [searchDrug, setSearchDrug] = useState('');
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
 
@@ -119,24 +121,29 @@ export default function EmrOrdersPage() {
             <User className="w-4 h-4 text-blue-600" />
             当前患者
           </CardTitle>
+          <PatientSelect
+            value={selectedPatient?.id}
+            onChange={setSelectedPatient}
+            placeholder="选择患者"
+          />
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
               <User className="w-6 h-6 text-blue-600" />
             </div>
             <div>
-              <div className="font-medium text-slate-800">{selectedPatient}</div>
-              <div className="text-xs text-slate-500">男 · 62岁 · 心内科</div>
-              <div className="text-xs text-slate-400">3F-302-01 床</div>
+              <div className="font-medium text-slate-800">{selectedPatient?.name || '未选择'}</div>
+              <div className="text-xs text-slate-500">{selectedPatient?.gender || '-'} · {selectedPatient?.age || '-'}岁 · {selectedPatient?.department || '-'}</div>
+              <div className="text-xs text-slate-400">{selectedPatient?.bedNo || '-'} 床</div>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
             <div className="bg-slate-50 rounded p-2">
               <div className="text-slate-400">住院号</div>
-              <div className="text-slate-700 font-medium">ZY202401001</div>
+              <div className="text-slate-700 font-medium">{selectedPatient?.patientNo || '-'}</div>
             </div>
             <div className="bg-slate-50 rounded p-2">
               <div className="text-slate-400">入院日期</div>
-              <div className="text-slate-700 font-medium">2024-01-10</div>
+              <div className="text-slate-700 font-medium">{selectedPatient?.admissionDate || '-'}</div>
             </div>
           </div>
         </CardHeader>

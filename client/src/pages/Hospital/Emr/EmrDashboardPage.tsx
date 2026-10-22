@@ -192,59 +192,66 @@ export default function EmrDashboardPage() {
           </CardHeader>
           <CardContent className="p-0">
             {activeTab === 'pending' && (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-slate-50">
-                      <TableHead>病历号</TableHead>
-                      <TableHead>患者姓名</TableHead>
-                      <TableHead>科室/病区</TableHead>
-                      <TableHead>病历类型</TableHead>
-                      <TableHead>截止时间</TableHead>
-                      <TableHead>状态</TableHead>
-                      <TableHead className="text-right">操作</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {MOCK_PENDING_EMR.map((item) => (
-                      <TableRow key={item.id} className="hover:bg-slate-50">
-                        <TableCell className="font-mono text-sm text-slate-600">{item.id}</TableCell>
-                        <TableCell className="font-medium text-slate-800">
-                          <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
-                              <User className="w-4 h-4 text-blue-600" />
-                            </div>
-                            {item.patientName}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-sm text-slate-600">
-                          <div>{item.dept}</div>
-                          <div className="text-xs text-slate-400">{item.ward}</div>
-                        </TableCell>
-                        <TableCell className="text-sm text-slate-600">{item.type}</TableCell>
-                        <TableCell className="text-sm text-slate-600">{item.deadline}</TableCell>
-                        <TableCell>
-                          {item.status === 'urgent' ? (
-                            <Badge variant="destructive" className="text-xs">紧急</Badge>
-                          ) : (
-                            <Badge variant="secondary" className="text-xs">待完成</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            variant="default"
-                            className="text-xs"
-                            onClick={() => handleWriteEmr(item.type)}
-                          >
-                            立即书写
-                          </Button>
-                        </TableCell>
+              MOCK_PENDING_EMR.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-slate-50">
+                        <TableHead>病历号</TableHead>
+                        <TableHead>患者姓名</TableHead>
+                        <TableHead>科室/病区</TableHead>
+                        <TableHead>病历类型</TableHead>
+                        <TableHead>截止时间</TableHead>
+                        <TableHead>状态</TableHead>
+                        <TableHead className="text-right">操作</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                    </TableHeader>
+                    <TableBody>
+                      {MOCK_PENDING_EMR.map((item) => (
+                        <TableRow key={item.id} className="hover:bg-slate-50">
+                          <TableCell className="font-mono text-sm text-slate-600">{item.id}</TableCell>
+                          <TableCell className="font-medium text-slate-800">
+                            <div className="flex items-center gap-2">
+                              <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
+                                <User className="w-4 h-4 text-blue-600" />
+                              </div>
+                              {item.patientName}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-sm text-slate-600">
+                            <div>{item.dept}</div>
+                            <div className="text-xs text-slate-400">{item.ward}</div>
+                          </TableCell>
+                          <TableCell className="text-sm text-slate-600">{item.type}</TableCell>
+                          <TableCell className="text-sm text-slate-600">{item.deadline}</TableCell>
+                          <TableCell>
+                            {item.status === 'urgent' ? (
+                              <Badge variant="destructive" className="text-xs">紧急</Badge>
+                            ) : (
+                              <Badge variant="secondary" className="text-xs">待完成</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              size="sm"
+                              variant="default"
+                              className="text-xs"
+                              onClick={() => handleWriteEmr(item.type)}
+                            >
+                              立即书写
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <div className="py-12 text-center text-sm text-slate-400">
+                  <FileText className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+                  暂无待完成病历
+                </div>
+              )
             )}
 
             {activeTab === 'quality' && (

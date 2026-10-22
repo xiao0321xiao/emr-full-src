@@ -60,6 +60,7 @@ import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import type { Patient } from '@client/src/data/patients';
+import { SEED_PATIENTS } from '@client/src/hooks/usePatientSearch';
 import type { HisDepartment } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 import * as hisApi from '@client/src/api/his';
@@ -187,12 +188,16 @@ export default function OutpatientPage() {
   const patientOptions = useMemo<Patient[]>(() => {
     const inpatientPatients: Patient[] = inpatients.map((ip) => ({
       id: ip.id,
+      patientNo: ip.inpatientNo || ip.id,
       name: ip.patientName,
-      gender: ip.gender || '男',
+      gender: (ip.gender as '男' | '女' | '其他') || '男',
       age: ip.age ? Number(ip.age) : 0,
+      phone: '',
+      idCard: '',
+      address: '',
       department: ip.currentDeptName || ip.admittingDeptName || '',
       bedNo: ip.bedNo || '',
-      hospitalNo: ip.inpatientNo || ip.id,
+      patientType: '住院',
       diagnosis: ip.diagnosis || '',
     }));
     return inpatientPatients;
@@ -205,15 +210,18 @@ export default function OutpatientPage() {
   // 将后端搜索结果转换为 Patient 格式
   const searchResultToPatient = (item: PatientSearchItem): Patient => ({
     id: item.id,
+    patientNo: item.patientNo,
     name: item.name,
-    gender: item.gender as '男' | '女' || '男',
+    gender: (item.gender as '男' | '女' | '其他') || '男',
     age: Number(item.age) || 0,
+    phone: item.phone || '',
+    idCard: '',
+    address: '',
     department: item.patientType || '',
     bedNo: '',
-    hospitalNo: item.patientNo,
+    patientType: '门诊',
     diagnosis: '',
-    phone: item.phone,
-  } as Patient & { phone?: string });
+  });
 
   const handlePatientSearch = async (keyword: string) => {
     const kw = keyword.trim();
@@ -239,12 +247,19 @@ export default function OutpatientPage() {
     }
   };
 
-  // 合并本地 + 后端搜索结果（去重）
+  // 合并本地 + 后端 + 种子患者（去重）
   const mergedPatientOptions = useMemo<Patient[]>(() => {
     const seen = new Set<string>();
     const result: Patient[] = [];
     // 后端结果优先（更全面）
     for (const p of backendPatients) {
+      if (!seen.has(p.id)) {
+        seen.add(p.id);
+        result.push(p);
+      }
+    }
+    // 种子患者（保证能搜到李仁杰等）
+    for (const p of SEED_PATIENTS) {
       if (!seen.has(p.id)) {
         seen.add(p.id);
         result.push(p);
@@ -549,7 +564,7 @@ export default function OutpatientPage() {
           {/* 患者信息区域 */}
           <div className="bg-blue-50/50 rounded-lg p-4">
             <h3 className="text-sm font-semibold text-[#1e3a8a] mb-3">患者信息</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="space-y-1.5">
                 <Label>患者姓名 <span className="text-red-500">*</span></Label>
                 <PatientSelect
@@ -573,12 +588,20 @@ export default function OutpatientPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <Label>科室 / 床号</Label>
+                <Label>手机号</Label>
+                <div className="h-9 px-3 flex items-center text-sm text-slate-700 bg-white border border-slate-200 rounded-md">
+                  {selectedPatient && (selectedPatient as { phone?: string }).phone
+                    ? (selectedPatient as { phone?: string }).phone
+                    : <span className="text-slate-400">选择患者后自动带出</span>}
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label>就诊科室</Label>
                 <div className="h-9 px-3 flex items-center text-sm text-slate-700 bg-white border border-slate-200 rounded-md">
                   {selectedPatient ? (
                     <span>
                       {selectedPatient.department}
-                      {selectedPatient.bedNo ? ` / ${selectedPatient.bedNo}` : ''}
+                      {selectedPatient.bedNo ? ` / ${selectedPatient.bedNo}床` : ''}
                     </span>
                   ) : (
                     <span className="text-slate-400">选择患者后自动带出</span>

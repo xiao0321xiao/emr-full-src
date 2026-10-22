@@ -29,7 +29,7 @@ export function PatientSelector({ selectedPatientId, onSelect }: PatientSelector
     const matched = patients.filter(
       (p) =>
         p.name.includes(keyword) ||
-        p.hospitalNo.includes(keyword)
+        p.patientNo.includes(keyword)
     );
     // 按姓名匹配优先排序
     matched.sort((a, b) => {
@@ -69,7 +69,7 @@ export function PatientSelector({ selectedPatientId, onSelect }: PatientSelector
                 <span className="truncate">
                   {selectedPatient.name}
                   <span className="text-slate-400 ml-2 text-xs">
-                    {selectedPatient.hospitalNo}
+                    {selectedPatient.patientNo}
                   </span>
                 </span>
               ) : (
@@ -117,7 +117,7 @@ export function PatientSelector({ selectedPatientId, onSelect }: PatientSelector
                           </span>
                         </div>
                         <div className="text-xs text-slate-500 truncate">
-                          {patient.department} · {patient.bedNo} · {patient.hospitalNo}
+                           {patient.department} · {patient.bedNo} · {patient.patientNo}
                         </div>
                       </div>
                     </div>
@@ -141,7 +141,7 @@ export function PatientSelector({ selectedPatientId, onSelect }: PatientSelector
           </span>
           <span>
             <span className="text-slate-400">住院号：</span>
-            <span className="text-slate-700">{selectedPatient.hospitalNo}</span>
+            <span className="text-slate-700">{selectedPatient.patientNo}</span>
           </span>
         </div>
       )}

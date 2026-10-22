@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Stethoscope, Plus, Search, Clock } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
 import {
   Table,
   TableHeader,
@@ -12,8 +13,17 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { EXAM_ITEMS, type ExamItem } from '@client/src/data/exam-items';
+import { toast } from 'sonner';
 
-interface TreatmentItem {
+interface TreatmentRow {
   id: string;
   code: string;
   name: string;
@@ -25,36 +35,82 @@ interface TreatmentItem {
   status: 'on' | 'off';
 }
 
-const treatments: TreatmentItem[] = [
-  { id: '1', code: 'ZL0001', name: '血常规检查', category: '检验', unit: '次', price: 25.00, duration: '10分钟', department: '检验科', status: 'on' },
-  { id: '2', code: 'ZL0002', name: '胸部CT平扫', category: '影像', unit: '部位', price: 320.00, duration: '15分钟', department: '放射科', status: 'on' },
-  { id: '3', code: 'ZL0003', name: '心电图检查', category: '功能检查', unit: '次', price: 30.00, duration: '5分钟', department: '心电图室', status: 'on' },
-  { id: '4', code: 'ZL0004', name: '腹部B超', category: '超声', unit: '部位', price: 120.00, duration: '10分钟', department: '超声科', status: 'on' },
-  { id: '5', code: 'ZL0005', name: '静脉输液', category: '治疗', unit: '次', price: 15.00, duration: '60分钟', department: '输液室', status: 'on' },
-  { id: '6', code: 'ZL0006', name: '肌肉注射', category: '治疗', unit: '次', price: 5.00, duration: '5分钟', department: '注射室', status: 'on' },
-  { id: '7', code: 'ZL0007', name: '换药', category: '治疗', unit: '次', price: 20.00, duration: '10分钟', department: '换药室', status: 'on' },
-  { id: '8', code: 'ZL0008', name: '核磁共振(MRI)', category: '影像', unit: '部位', price: 680.00, duration: '30分钟', department: '放射科', status: 'on' },
-  { id: '9', code: 'ZL0009', name: '肝功能检查', category: '检验', unit: '项', price: 60.00, duration: '10分钟', department: '检验科', status: 'on' },
-  { id: '10', code: 'ZL0010', name: '尿常规', category: '检验', unit: '次', price: 15.00, duration: '10分钟', department: '检验科', status: 'on' },
-  { id: '11', code: 'ZL0011', name: '胃镜检查', category: '内镜', unit: '次', price: 280.00, duration: '20分钟', department: '消化内科', status: 'on' },
-  { id: '12', code: 'ZL0012', name: '理疗/针灸', category: '理疗', unit: '次', price: 50.00, duration: '30分钟', department: '康复科', status: 'on' },
-];
+function buildInitialItems(): TreatmentRow[] {
+  return EXAM_ITEMS.map((e: ExamItem) => ({
+    id: e.id,
+    code: e.code,
+    name: e.name,
+    category: e.category,
+    unit: e.unit || '次',
+    price: e.price,
+    duration: e.type === 'lab' ? '10分钟' : '15分钟',
+    department: e.category,
+    status: 'on' as const,
+  }));
+}
 
 export default function TreatmentPage() {
   const [searchText, setSearchText] = useState('');
+  const [items, setItems] = useState<TreatmentRow[]>(() => buildInitialItems());
 
-  const filtered = treatments.filter(
-    (t) => t.name.includes(searchText) || t.code.includes(searchText),
-  );
+  // 新增弹窗
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [form, setForm] = useState({
+    name: '',
+    code: '',
+    category: '',
+    price: '',
+    unit: '次',
+  });
+
+  const filtered = useMemo(() => {
+    if (!searchText.trim()) return items;
+    const kw = searchText.toLowerCase().trim();
+    return items.filter(
+      (t) =>
+        t.name.toLowerCase().includes(kw) ||
+        t.code.toLowerCase().includes(kw) ||
+        t.category.toLowerCase().includes(kw),
+    );
+  }, [items, searchText]);
+
+  const handleAdd = () => {
+    if (!form.name.trim()) {
+      toast.error('请输入项目名称');
+      return;
+    }
+    const priceNum = Number(form.price);
+    if (isNaN(priceNum) || priceNum < 0) {
+      toast.error('请输入正确的单价');
+      return;
+    }
+    const newItem: TreatmentRow = {
+      id: `custom_${Date.now()}`,
+      code: form.code.trim() || `ZL${String(items.length + 1).padStart(5, '0')}`,
+      name: form.name.trim(),
+      category: form.category.trim() || '其他',
+      unit: form.unit.trim() || '次',
+      price: priceNum,
+      duration: '-',
+      department: form.category.trim() || '其他',
+      status: 'on',
+    };
+    setItems((prev) => [newItem, ...prev]);
+    setDialogOpen(false);
+    setForm({ name: '', code: '', category: '', price: '', unit: '次' });
+    toast.success(`已添加项目：${newItem.name}`);
+  };
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">诊疗项目字典</h1>
-          <p className="text-sm text-slate-500 mt-1">管理所有诊疗项目与收费标准，共 {filtered.length} 项</p>
+          <p className="text-sm text-slate-500 mt-1">
+            管理所有诊疗项目与收费标准，共 {items.length} 项
+          </p>
         </div>
-        <Button>
+        <Button onClick={() => setDialogOpen(true)} className="bg-blue-600 hover:bg-blue-700">
           <Plus className="w-4 h-4 mr-2" />
           新增项目
         </Button>
@@ -67,7 +123,7 @@ export default function TreatmentPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <Input
                 className="pl-9"
-                placeholder="搜索项目名称/编码..."
+                placeholder="搜索项目名称/编码/分类..."
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
               />
@@ -81,6 +137,9 @@ export default function TreatmentPage() {
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <Stethoscope className="w-4 h-4 text-blue-600" />
             项目列表
+            <Badge variant="secondary" className="ml-1">
+              显示 {filtered.length} 条
+            </Badge>
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
@@ -99,17 +158,21 @@ export default function TreatmentPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.map((item) => (
+                {filtered.slice(0, 200).map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
-                      <code className="bg-slate-100 px-2 py-0.5 rounded text-xs text-blue-600">{item.code}</code>
+                      <code className="bg-slate-100 px-2 py-0.5 rounded text-xs text-blue-600">
+                        {item.code}
+                      </code>
                     </TableCell>
                     <TableCell className="font-medium text-slate-700">{item.name}</TableCell>
                     <TableCell>
                       <Badge className="bg-blue-50 text-blue-600">{item.category}</Badge>
                     </TableCell>
                     <TableCell className="text-slate-600">{item.unit}</TableCell>
-                    <TableCell className="text-slate-700 font-medium">¥{item.price.toFixed(2)}</TableCell>
+                    <TableCell className="text-slate-700 font-medium">
+                      ¥{item.price.toFixed(2)}
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1.5 text-slate-600">
                         <Clock className="w-3.5 h-3.5 text-slate-400" />
@@ -118,7 +181,13 @@ export default function TreatmentPage() {
                     </TableCell>
                     <TableCell className="text-slate-600">{item.department}</TableCell>
                     <TableCell>
-                      <Badge className={item.status === 'on' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-500'}>
+                      <Badge
+                        className={
+                          item.status === 'on'
+                            ? 'bg-green-100 text-green-700'
+                            : 'bg-slate-100 text-slate-500'
+                        }
+                      >
                         {item.status === 'on' ? '启用' : '停用'}
                       </Badge>
                     </TableCell>
@@ -126,9 +195,79 @@ export default function TreatmentPage() {
                 ))}
               </TableBody>
             </Table>
+            {filtered.length > 200 && (
+              <div className="text-center text-xs text-slate-400 py-3">
+                仅显示前 200 条，共 {filtered.length} 条，请使用搜索缩小范围
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
+
+      {/* 新增项目弹窗 */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-lg">新增诊疗项目</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">项目名称 *</Label>
+              <Input
+                placeholder="请输入项目名称"
+                value={form.name}
+                onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">项目编码</Label>
+                <Input
+                  placeholder="如：ZL00001"
+                  value={form.code}
+                  onChange={(e) => setForm((prev) => ({ ...prev, code: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">所属分类</Label>
+                <Input
+                  placeholder="如：检验科、放射科"
+                  value={form.category}
+                  onChange={(e) => setForm((prev) => ({ ...prev, category: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">单价（元）*</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  placeholder="0.00"
+                  value={form.price}
+                  onChange={(e) => setForm((prev) => ({ ...prev, price: e.target.value }))}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">单位</Label>
+                <Input
+                  placeholder="如：次、项、部位"
+                  value={form.unit}
+                  onChange={(e) => setForm((prev) => ({ ...prev, unit: e.target.value }))}
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleAdd} className="bg-blue-600 hover:bg-blue-700">
+              确认添加
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

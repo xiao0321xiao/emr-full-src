@@ -117,12 +117,16 @@ export default function DispensePage() {
   const patientOptions = useMemo<Patient[]>(() => {
     const inpatientPatients: Patient[] = inpatients.map((ip) => ({
       id: ip.id,
+      patientNo: ip.inpatientNo || ip.id,
       name: ip.patientName,
-      gender: ip.gender || '男',
+      gender: (ip.gender as '男' | '女' | '其他') || '男',
       age: ip.age ? Number(ip.age) : 0,
+      phone: '',
+      idCard: '',
+      address: '',
       department: ip.currentDeptName || ip.admittingDeptName || '',
       bedNo: ip.bedNo || '',
-      hospitalNo: ip.inpatientNo || ip.id,
+      patientType: '住院',
       diagnosis: ip.diagnosis || '',
     }));
     return inpatientPatients;
@@ -134,12 +138,16 @@ export default function DispensePage() {
 
   const searchResultToPatient = (item: PatientSearchItem): Patient => ({
     id: item.id,
+    patientNo: item.patientNo,
     name: item.name,
-    gender: (item.gender as '男' | '女') || '男',
+    gender: (item.gender as '男' | '女' | '其他') || '男',
     age: Number(item.age) || 0,
+    phone: '',
+    idCard: '',
+    address: '',
     department: item.patientType || '',
     bedNo: '',
-    hospitalNo: item.patientNo,
+    patientType: '门诊',
     diagnosis: '',
   });
 

@@ -291,7 +291,7 @@ export default function AppointmentPage() {
     setFormData({
       ...formData,
       patientName: patient.name,
-      patientId: patient.hospitalNo,
+      patientId: patient.patientNo,
       gender: patient.gender || '男',
       age: patient.age || 30,
     });

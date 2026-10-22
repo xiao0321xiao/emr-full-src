@@ -1030,6 +1030,18 @@ export class HisController {
     return { success: true };
   }
 
+  // 批量删除门诊病历（必须在 /:id 之前，否则 batch 会被当作 id 匹配）
+  @Delete('clinic-records/batch')
+  async batchDeleteClinicRecords(
+    @Req() req: Request,
+    @Body() dto: BatchDeleteClinicRecordsDto,
+  ): Promise<BatchDeleteClinicRecordsResponse> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    const deletedCount = await this.hisService.batchDeleteClinicRecords(dto.ids);
+    return { deletedCount };
+  }
+
   // 删除门诊病历
   @Delete('clinic-records/:id')
   async deleteClinicRecord(
@@ -1040,18 +1052,6 @@ export class HisController {
     await this.hisService.getCurrentUser(token);
     await this.hisService.deleteClinicRecord(id);
     return { success: true };
-  }
-
-  // 批量删除门诊病历
-  @Delete('clinic-records/batch')
-  async batchDeleteClinicRecords(
-    @Req() req: Request,
-    @Body() dto: BatchDeleteClinicRecordsDto,
-  ): Promise<BatchDeleteClinicRecordsResponse> {
-    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
-    await this.hisService.getCurrentUser(token);
-    const deletedCount = await this.hisService.batchDeleteClinicRecords(dto.ids);
-    return { deletedCount };
   }
 
   // 新增门诊病历

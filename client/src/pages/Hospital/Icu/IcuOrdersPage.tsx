@@ -500,12 +500,16 @@ export default function IcuOrdersPage() {
                   }}
                   items={patients.map((p) => ({
                     id: p.id,
+                    patientNo: p.id,
                     name: p.name,
-                    gender: '',
+                    gender: '男',
                     age: 0,
-                    hospitalNo: '',
+                    phone: '',
+                    idCard: '',
+                    address: '',
                     department: 'ICU',
                     bedNo: p.bed,
+                    patientType: '住院',
                     diagnosis: '',
                   }))}
                   placeholder="搜索并选择患者"

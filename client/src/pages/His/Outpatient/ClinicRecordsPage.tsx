@@ -45,10 +45,12 @@ import {
    batchDeleteClinicRecords,
  } from '@client/src/api/his/clinic-records';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { Image } from '@client/src/components/ui/image';
 import type {
-  ClinicRecord,
-  UpdateClinicRecordRequest,
-} from '@shared/api.interface';
+   ClinicRecord,
+   UpdateClinicRecordRequest,
+ } from '@shared/api.interface';
 
 const PAGE_SIZE = 10;
 
@@ -264,14 +266,23 @@ export default function ClinicRecordsPage() {
 
   const handleBatchDeleteConfirm = async () => {
     if (selectedIds.size === 0) return;
+    const idsToDelete = Array.from(selectedIds);
+    const previousRecords = records;
+    const previousTotal = total;
+    // 乐观删除：先从列表移除
+    setRecords((prev) => prev.filter((r: ClinicRecord) => !selectedIds.has(r.id)));
+    setTotal((prev) => Math.max(0, prev - idsToDelete.length));
+    setBatchDeleteOpen(false);
+    setSelectedIds(new Set());
     setBatchDeleting(true);
     try {
-      const result = await batchDeleteClinicRecords(Array.from(selectedIds));
+      const result = await batchDeleteClinicRecords(idsToDelete);
       toast.success(`已成功删除 ${result.deletedCount} 条病历`);
-      setBatchDeleteOpen(false);
-      setSelectedIds(new Set());
       fetchRecords();
     } catch (error: unknown) {
+      // 失败回滚
+      setRecords(previousRecords);
+      setTotal(previousTotal);
       logger.error('批量删除病历失败', error);
       const msg =
         (error as { response?: { data?: { error?: { message?: string } } } }).response
@@ -284,14 +295,22 @@ export default function ClinicRecordsPage() {
 
   const handleDeleteConfirm = async () => {
     if (!deletingRecord) return;
+    const targetId = deletingRecord.id;
+    const previousRecords = records;
+    const previousTotal = total;
+    // 乐观删除
+    setRecords((prev) => prev.filter((r: ClinicRecord) => r.id !== targetId));
+    setTotal((prev) => Math.max(0, prev - 1));
+    setDeleteConfirmOpen(false);
+    setDeletingRecord(null);
     setDeleting(true);
     try {
-      await deleteClinicRecord(deletingRecord.id);
+      await deleteClinicRecord(targetId);
       toast.success('删除成功');
-      setDeleteConfirmOpen(false);
-      setDeletingRecord(null);
-      fetchRecords();
     } catch (error: unknown) {
+      // 失败回滚
+      setRecords(previousRecords);
+      setTotal(previousTotal);
       logger.error('删除病历失败', error);
       const msg =
         (error as { response?: { data?: { error?: { message?: string } } } }).response
@@ -849,14 +868,21 @@ export default function ClinicRecordsPage() {
                 </div>
 
                 {/* 医生签名 */}
-                <div className="pt-3 border-t border-slate-200 flex justify-end">
-                  <div className="text-right">
-                    <div className="text-sm text-slate-500">医生签名</div>
-                    <div className="text-base font-medium text-slate-700 mt-1">
-                      {detailRecord.doctorName || '-'}
-                    </div>
-                  </div>
-                </div>
+                 <div className="pt-3 border-t border-slate-200 flex justify-end items-end gap-4">
+                   <div className="text-right">
+                     <div className="text-sm text-slate-500">医师签名</div>
+                     <div className="text-base font-medium text-slate-700 mt-1">
+                       {detailRecord.doctorName || '-'}
+                     </div>
+                   </div>
+                   {detailRecord.doctorName && (
+                     <Image
+                       src={getDoctorSignature(detailRecord.doctorName)}
+                       alt="医师签名"
+                       className="h-14 w-auto"
+                     />
+                   )}
+                 </div>
               </div>
             )}
           </div>
