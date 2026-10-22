@@ -559,6 +559,7 @@ export interface HisInpatient {
   nursingGrade?: string;
   dietType?: string;
   diagnosis?: string;
+  allergyHistory?: string;
   dischargeDiagnosis?: string;
   daysHospitalized?: number;
   totalCost?: number;
@@ -627,6 +628,9 @@ export interface HisOrder {
   startTime?: string;
   stopTime?: string;
   status: 'pending' | 'active' | 'executed' | 'stopped' | 'cancelled';
+  orderUrgency?: 'normal' | 'stat';
+  billingStatus?: 'unbilled' | 'billed';
+  price?: number;
   doctorName?: string;
   nurseName?: string;
   executedAt?: string;
@@ -643,6 +647,8 @@ export interface CreateHisOrderRequest {
   dosage?: string;
   frequency?: string;
   route?: string;
+  orderUrgency?: 'normal' | 'stat';
+  price?: number;
   doctorName?: string;
   remark?: string;
 }

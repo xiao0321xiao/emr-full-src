@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { User, Lock, Eye, EyeOff, AlertCircle, ChevronRight } from 'lucide-react';
+import hospitalLogo from '@client/src/assets/hospital/n.png';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { toast } from 'sonner';
+import { Image } from '@client/src/components/ui/image';
 
 const ROLES = ['患者', '医生', '管理员'] as const;
 type RoleType = (typeof ROLES)[number];
@@ -229,12 +231,8 @@ export default function LoginPage() {
         <div className="w-full max-w-[400px]">
           <div className="bg-white/95 backdrop-blur-sm rounded-xl shadow-2xl p-8 border border-white/50">
             <div className="text-center mb-6">
-              <div className="inline-flex items-center justify-center w-14 h-14 mb-3">
-                <svg viewBox="0 0 48 48" className="w-14 h-14">
-                  <circle cx="24" cy="24" r="22" fill="#f687b3" />
-                  <rect x="20" y="12" width="8" height="24" fill="white" rx="2" />
-                  <rect x="12" y="20" width="24" height="8" fill="white" rx="2" />
-                </svg>
+              <div className="inline-flex items-center justify-center w-20 h-20 mb-3">
+                <Image src={hospitalLogo} alt="医院logo" className="w-full h-full object-contain" />
               </div>
               <h1 className="text-xl font-bold" style={{ color: '#dd6b20' }}>
                 奶龙国第一人民医院HIS系统

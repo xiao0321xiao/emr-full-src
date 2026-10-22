@@ -225,6 +225,7 @@ import NotFound from './pages/NotFound/NotFound';
 import { HisAuthProvider, HisAuthGuard } from './contexts/HisAuthContext';
 import HisLoginPage from './pages/His/LoginPage';
 import HisUserManagementPage from './pages/His/Platform/UserManagementPage';
+import UnderConstructionPage from './pages/His/UnderConstructionPage';
 
 const RoutesComponent = () => {
   return (
@@ -315,6 +316,17 @@ const RoutesComponent = () => {
           <Route path="emergency/triage" element={<EmergencyTriagePage />} />
           {/* 财务 */}
           <Route path="finance/dashboard" element={<FinanceDashboardPage />} />
+          {/* 电子病历 */}
+          <Route path="emr/inpatient" element={<UnderConstructionPage title="住院病历" />} />
+          <Route path="emr/discharge-summary" element={<UnderConstructionPage title="出院小结" />} />
+          <Route path="emr/prescription" element={<UnderConstructionPage title="处方管理" />} />
+          <Route path="emr/consent-surgery" element={<UnderConstructionPage title="手术知情同意书" />} />
+          <Route path="emr/consent-anesthesia" element={<UnderConstructionPage title="麻醉知情同意书" />} />
+          {/* 手术管理 */}
+          <Route path="surgery/schedule" element={<UnderConstructionPage title="手术排班" />} />
+          <Route path="surgery/request" element={<UnderConstructionPage title="手术申请" />} />
+          <Route path="surgery/record" element={<UnderConstructionPage title="手术记录" />} />
+          <Route path="surgery/preop-visit" element={<UnderConstructionPage title="术前访视" />} />
           {/* 接口运维 */}
           <Route path="integration/api-doc" element={<ApiDocPage />} />
           <Route path="integration/insurance" element={<InsuranceSettlePage />} />

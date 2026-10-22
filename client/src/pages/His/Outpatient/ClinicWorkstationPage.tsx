@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
   import {
     Stethoscope,
     Users,
@@ -25,6 +25,9 @@ import { useState, useMemo, useEffect } from 'react';
     ListChecks,
     Printer,
     Download,
+    Upload,
+    RotateCcw,
+    AlertTriangle,
   } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -546,6 +549,8 @@ export default function ClinicWorkstationPage() {
   const [transferType, setTransferType] = useState('');
   const [transferReason, setTransferReason] = useState('');
   const [receiveDept, setReceiveDept] = useState('');
+  // 上传历史病历的批量loading状态
+  const [uploadingHistoryIds, setUploadingHistoryIds] = useState<Set<string>>(new Set());
 
   // ========== 门诊接诊完整病历表单 ==========
   const [chiefComplaint, setChiefComplaint] = useState('');
@@ -639,6 +644,18 @@ export default function ClinicWorkstationPage() {
   // 医师签名状态：默认不显示，点击签名按钮后显示
   const [consultSigned, setConsultSigned] = useState(false);
   const [exporting, setExporting] = useState(false);
+
+  // ========== Bug修复：表单脏状态 & 编辑中记录ID ==========
+  // 标记当前接诊表单是否有未保存的修改，用于重新编辑/切换患者前的确认
+  const [isFormDirty, setIsFormDirty] = useState(false);
+  // 当前正在编辑的历史病历ID（null=新建病历），保存时用于更新而非新增
+  const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
+  // 上传后台loading状态
+  const [uploading, setUploading] = useState(false);
+  // 放弃当前编辑确认弹窗
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  // 待执行的加载操作（确认放弃后执行的回调）
+  const [pendingLoadAction, setPendingLoadAction] = useState<(() => void) | null>(null);
   const [admissionSigned, setAdmissionSigned] = useState(false);
   const [transferSigned, setTransferSigned] = useState(false);
 
@@ -760,6 +777,30 @@ export default function ClinicWorkstationPage() {
     }, 0);
   }, [prescriptions]);
 
+  // ========== Bug 2: 表单脏状态监听 ==========
+  // 监听关键字段变化，自动标记表单为未保存
+  // initialSnapshotRef 在 openConsultDialog / loadRecordIntoForm 时被写入快照
+  // 当字段值与快照不同即为脏状态
+  const formSnapshotRef = useRef<{
+    chiefComplaint: string;
+    presentIllness: string;
+    consultDiagnosis: string;
+    treatmentOpinion: string;
+    prescriptionsLen: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!consultOpen || !formSnapshotRef.current) return;
+    const snap = formSnapshotRef.current;
+    const isDirty =
+      chiefComplaint !== snap.chiefComplaint ||
+      presentIllness !== snap.presentIllness ||
+      consultDiagnosis !== snap.consultDiagnosis ||
+      treatmentOpinion !== snap.treatmentOpinion ||
+      prescriptions.length !== snap.prescriptionsLen;
+    setIsFormDirty(isDirty);
+  }, [chiefComplaint, presentIllness, consultDiagnosis, treatmentOpinion, prescriptions.length, consultOpen]);
+
   // 加载最新病历详情（用于右侧展示）
   const loadLatestRecordDetail = (patientId: string) => {
     try {
@@ -815,10 +856,12 @@ export default function ClinicWorkstationPage() {
   // ========== 保存病历到 localStorage ==========
   // 将当前填写的完整门诊病历（13个区块内容）序列化为 OutpatientRecord 并存入本地存储
   // complete 参数预留用于区分暂存/完成状态，当前两者均持久化完整数据
+  // 若 editingRecordId 存在则更新对应记录，否则新增一条
   const saveRecordToStorage = (complete: boolean) => {
     if (!selectedPatient) return;
+    const nowIso = new Date().toISOString();
     const record: OutpatientRecord = {
-      id: `record_${Date.now()}`,
+      id: editingRecordId || `record_${Date.now()}`,
       patientId: selectedPatient.id,
       patientName: selectedPatient.name,
       gender: selectedPatient.gender,
@@ -826,7 +869,7 @@ export default function ClinicWorkstationPage() {
       department: selectedPatient.department,
       visitNo: selectedPatient.visitNo,
       regNo: selectedPatient.regNo,
-      visitTime: new Date().toISOString(),
+      visitTime: nowIso,
       chiefComplaint,
       presentIllness,
       pastHistory: {
@@ -865,11 +908,37 @@ export default function ClinicWorkstationPage() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       const records: OutpatientRecord[] = raw ? JSON.parse(raw) : [];
-      records.push(record);
+      if (editingRecordId) {
+        // 重新编辑：更新现有记录
+        const idx = records.findIndex((r) => r.id === editingRecordId);
+        if (idx >= 0) {
+          records[idx] = record;
+        } else {
+          records.push(record);
+        }
+      } else {
+        records.push(record);
+      }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
     } catch {
       // ignore
     }
+
+    // 保存成功后：更新快照、清除脏状态、记录编辑ID
+    formSnapshotRef.current = {
+      chiefComplaint,
+      presentIllness,
+      consultDiagnosis: consultDiagnosis,
+      treatmentOpinion,
+      prescriptionsLen: prescriptions.length,
+    };
+    setIsFormDirty(false);
+    if (!editingRecordId) {
+      setEditingRecordId(record.id);
+    }
+    // 刷新历史病历列表
+    loadHistoryRecords(selectedPatient.id);
+    loadLatestRecordDetail(selectedPatient.id);
 
     return record;
   };
@@ -1201,20 +1270,31 @@ export default function ClinicWorkstationPage() {
      setTreatPsychology('');
      setTreatRehab('');
      setTreatOther('');
-     setSurgeryQuery('');
-     setSurgeryDropdownOpen(false);
-     setSurgeryOrders([]);
-     setPsychotherapyList([]);
-     setRehabList([]);
-     setLongTermOrders([]);
-     setTempOrders([]);
-     setOrderTab('long');
-     setNewOrderContent('');
-     setNewOrderUsage('');
-    setNewOrderFrequency('每日1次(QD)');
+    setSurgeryQuery('');
+    setSurgeryDropdownOpen(false);
+    setSurgeryOrders([]);
+    setPsychotherapyList([]);
+    setRehabList([]);
+    setLongTermOrders([]);
+    setTempOrders([]);
+    setOrderTab('long');
+    setNewOrderContent('');
+    setNewOrderUsage('');
+   setNewOrderFrequency('每日1次(QD)');
     setPrescriptions([]);
     setExpandedHistoryId(null);
     setConsultSigned(false);
+    // 重置编辑状态
+    setEditingRecordId(null);
+    setIsFormDirty(false);
+    // 设置初始快照（空白表单）
+    formSnapshotRef.current = {
+      chiefComplaint: '',
+      presentIllness: '',
+      consultDiagnosis: '',
+      treatmentOpinion: '',
+      prescriptionsLen: 0,
+    };
     // 加载历史病历
     loadHistoryRecords(patient.id);
     setConsultOpen(true);
@@ -1342,6 +1422,7 @@ export default function ClinicWorkstationPage() {
   };
 
   // ========== 保存病历到后端数据库 ==========
+  // 调用真实 POST /api/his/clinic-records 接口，失败时抛出异常供调用方展示错误
   const saveToBackend = async (): Promise<{ id: string; recordNo: string } | null> => {
     if (!selectedPatient) return null;
     try {
@@ -1451,24 +1532,38 @@ export default function ClinicWorkstationPage() {
         doctorName: currentDoctorName,
       });
       return result;
-    } catch (error: unknown) {
-      logger.error('保存病历到后端失败', error);
-      return null;
-    }
-  };
+     } catch (error: unknown) {
+       logger.error('保存病历到后端失败', error);
+       // 向上抛出，让调用方决定如何展示错误
+       throw error;
+     }
+   };
 
   // ========== 完成接诊 ==========
+  // Bug 1 修复：上传失败时真实展示错误原因，不再假装成功
   const handleConsultComplete = async () => {
     if (!selectedPatient) return;
     saveRecordToStorage(true);
-    await saveToBackend();
-    setPatients((prev) =>
-      prev.map((p) =>
-        p.id === selectedPatient.id ? { ...p, status: '已完成' as const } : p
-      )
-    );
-    setConsultOpen(false);
-    toast(`接诊完成！患者：${selectedPatient.name}，病历已保存`);
+    try {
+      const result = await saveToBackend();
+      setPatients((prev) =>
+        prev.map((p) =>
+          p.id === selectedPatient.id ? { ...p, status: '已完成' as const } : p
+        )
+      );
+      setConsultOpen(false);
+      toast.success(
+        result
+          ? `接诊完成！患者：${selectedPatient.name}，病历已上传后台`
+          : `接诊完成！患者：${selectedPatient.name}，病历已保存`
+      );
+    } catch (error: unknown) {
+      // 真实展示后端返回的错误信息
+      const errMsg = error && typeof error === 'object' && 'response' in error
+        ? (error as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error?.message
+        : error instanceof Error ? error.message : '未知错误';
+      toast.error(`上传后台失败：${errMsg || '请稍后重试'}`);
+    }
   };
 
   // ========== 辅助检查操作 ==========
@@ -1531,6 +1626,275 @@ export default function ClinicWorkstationPage() {
     toast('已引用历史病历内容');
   };
 
+  // ========== Bug 2: 重新编辑历史病历 ==========
+  // 将 localStorage 中某条历史病历的完整内容回填到右侧编辑表单
+  // 支持 13 个区块全部回填：主诉、现病史、既往史、个人史、家族史、体格检查、辅助检查、诊断、治疗计划、处方等
+  const loadRecordIntoForm = (record: OutpatientRecord) => {
+    setChiefComplaint(record.chiefComplaint || '');
+    setPresentIllness(record.presentIllness || '');
+    // 既往史
+    setPastDisease(record.pastHistory?.diseaseHistory || '');
+    setPastSurgery(record.pastHistory?.surgeryHistory || '');
+    setPastTransfusion(record.pastHistory?.transfusionHistory || '');
+    setPastAllergy(record.pastHistory?.allergyHistory || '');
+    setPastHistoryCollapsed(false);
+    // 个人史、家族史
+    setPersonalHistory(record.personalHistory || '');
+    setFamilyHistory(record.familyHistory || '');
+    // 体格检查
+    setPeGeneral(record.physicalExam?.general || '');
+    setPeHead(record.physicalExam?.head || '');
+    setPeNeck(record.physicalExam?.neck || '');
+    setPeChest(record.physicalExam?.chest || '');
+    setPeAbdomen(record.physicalExam?.abdomen || '');
+    setPeExtremities(record.physicalExam?.extremities || '');
+    setPeNervous(record.physicalExam?.nervous || '');
+    // 辅助检查：用 record.auxChecks 替换默认列表
+    if (record.auxChecks && record.auxChecks.length > 0) {
+      const savedNames = new Set(record.auxChecks.map((c) => c.name));
+      const merged = [
+        ...record.auxChecks.map((c) => ({ ...c, checked: true })),
+        ...DEFAULT_AUX_CHECKS.filter((c) => !savedNames.has(c.name)).map((c) => ({ ...c })),
+      ];
+      setAuxChecks(merged);
+    } else {
+      setAuxChecks(DEFAULT_AUX_CHECKS.map((c) => ({ ...c })));
+    }
+    setNewCheckName('');
+    // 诊断
+    setConsultDiagnosis(record.diagnosis || '');
+    // 诊疗意见
+    setTreatmentOpinion(record.treatmentOpinion || '');
+    // 治疗计划 Tab（5类）
+    setTreatDrug(record.treatmentPlan?.drug || '');
+    setTreatSurgery(record.treatmentPlan?.surgery || '');
+    setTreatPsychology(record.treatmentPlan?.psychology || '');
+    setTreatRehab(record.treatmentPlan?.rehab || '');
+    if (typeof record.treatmentPlan?.other === 'string') {
+      setTreatOther(record.treatmentPlan.other);
+      setOtherTreatmentList([]);
+    } else if (Array.isArray(record.treatmentPlan?.other)) {
+      setOtherTreatmentList(record.treatmentPlan.other as OtherTreatmentItem[]);
+      setTreatOther('');
+    } else {
+      setTreatOther('');
+      setOtherTreatmentList([]);
+    }
+    // 清空手术/心理/康复医嘱列表（简化处理，历史数据里可能不含这些结构化数据）
+    setSurgeryOrders([]);
+    setPsychotherapyList([]);
+    setRehabList([]);
+    setLongTermOrders([]);
+    setTempOrders([]);
+    // 处方
+    setPrescriptions(record.prescriptions || []);
+    // 签名状态重置
+    setConsultSigned(false);
+    // 记录当前编辑的病历ID，保存时更新而非新增
+    setEditingRecordId(record.id);
+    // 刚加载完，设为未修改，更新快照
+    setIsFormDirty(false);
+    formSnapshotRef.current = {
+      chiefComplaint: record.chiefComplaint || '',
+      presentIllness: record.presentIllness || '',
+      consultDiagnosis: record.diagnosis || '',
+      treatmentOpinion: record.treatmentOpinion || '',
+      prescriptionsLen: record.prescriptions?.length || 0,
+    };
+  };
+
+  // 从 localStorage 按ID获取完整 OutpatientRecord
+  const getOutpatientRecordById = (id: string): OutpatientRecord | null => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const records: OutpatientRecord[] = JSON.parse(raw);
+      return records.find((r) => r.id === id) || null;
+    } catch {
+      return null;
+    }
+  };
+
+  // 点击「重新编辑」按钮：检查脏状态 → 确认 → 加载
+  const handleReEditHistory = (recordId: string) => {
+    const record = getOutpatientRecordById(recordId);
+    if (!record) {
+      toast.error('未找到该病历记录');
+      return;
+    }
+    const doLoad = () => {
+      loadRecordIntoForm(record);
+      toast('已加载历史病历，可继续编辑');
+      setConfirmDiscardOpen(false);
+      setPendingLoadAction(null);
+    };
+    if (isFormDirty) {
+      setPendingLoadAction(() => doLoad);
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    doLoad();
+  };
+
+  // ========== Bug 1: 上传单条历史病历到后台 ==========
+  const uploadRecordToBackend = async (record: OutpatientRecord): Promise<{ id: string; recordNo: string }> => {
+    // 将 OutpatientRecord 格式转换为 CreateClinicRecordRequest 格式
+    const pastHistoryText = [
+      record.pastHistory?.diseaseHistory && `既往史：${record.pastHistory.diseaseHistory}`,
+      record.pastHistory?.surgeryHistory && `手术史：${record.pastHistory.surgeryHistory}`,
+      record.pastHistory?.transfusionHistory && `输血史：${record.pastHistory.transfusionHistory}`,
+      record.pastHistory?.allergyHistory && `过敏史：${record.pastHistory.allergyHistory}`,
+    ].filter(Boolean).join('；');
+
+    const auxExamText = (record.auxChecks || [])
+      .filter((c) => c.checked || c.result)
+      .map((c) => `${c.name}：${c.result || '未查'}${c.unit ? ` ${c.unit}` : ''}`)
+      .join('\n');
+
+    const diagnoses = record.diagnosis
+      ? record.diagnosis.split('\n')
+          .map((line) => line.replace(/^\d+\.\s*/, '').trim())
+          .filter(Boolean)
+          .map((name) => ({ diseaseKey: name, displayName: name }))
+      : [];
+
+    const treatmentPlan: { key: string; name: string; details?: string }[] = [];
+    if (record.treatmentPlan?.drug) treatmentPlan.push({ key: 'drug', name: '药物治疗', details: record.treatmentPlan.drug });
+    if (record.treatmentPlan?.surgery) treatmentPlan.push({ key: 'surgery', name: '手术治疗', details: record.treatmentPlan.surgery });
+    if (record.treatmentPlan?.psychology) treatmentPlan.push({ key: 'psychology', name: '心理治疗', details: record.treatmentPlan.psychology });
+    if (record.treatmentPlan?.rehab) treatmentPlan.push({ key: 'rehab', name: '康复治疗', details: record.treatmentPlan.rehab });
+
+    const mappedPrescriptions = (record.prescriptions || []).map((p) => ({
+      drugKey: p.drugId,
+      drugName: p.genericName,
+      form: p.dosageForm,
+      specLabel: p.spec,
+      manufacturer: p.manufacturer,
+      dosage: p.dosage + (p.dosageUnit || ''),
+      frequency: p.frequency,
+      route: p.usage,
+      durationDays: p.days,
+      quantity: p.quantity,
+    }));
+
+    const result = await createClinicRecord({
+      recordNo: record.visitNo || `MZ${Date.now()}`,
+      patientName: record.patientName,
+      gender: record.gender,
+      age: String(record.age),
+      phone: '',
+      department: record.department,
+      departments: [record.department],
+      visitDate: record.visitTime.split('T')[0],
+      chiefComplaint: record.chiefComplaint,
+      presentIllness: record.presentIllness,
+      pastHistory: pastHistoryText,
+      personalHistory: record.personalHistory,
+      familyHistory: record.familyHistory,
+      physicalExam: {
+        consciousness: [],
+        orientation: [],
+        perception: [],
+        thinking: [],
+        emotion: [],
+        cognition: [],
+        behavior: [],
+        general: record.physicalExam?.general || '',
+        notes: [
+          record.physicalExam?.head,
+          record.physicalExam?.neck,
+          record.physicalExam?.chest,
+          record.physicalExam?.abdomen,
+          record.physicalExam?.extremities,
+          record.physicalExam?.nervous,
+        ].filter(Boolean).join('\n'),
+      },
+      auxiliaryExam: auxExamText,
+      diagnoses,
+      treatmentPlan,
+      nonDrugTreatment: record.treatmentOpinion,
+      healthEducation: '',
+      prescriptions: mappedPrescriptions,
+      doctorName: record.doctorName || currentDoctorName,
+    });
+
+    return result;
+  };
+
+  // 上传某条历史病历（从列表点上传按钮）
+  const handleUploadHistoryRecord = async (recordId: string) => {
+    const record = getOutpatientRecordById(recordId);
+    if (!record) {
+      toast.error('未找到该病历记录');
+      return;
+    }
+    setUploadingHistoryIds((prev) => new Set(prev).add(recordId));
+    try {
+      await uploadRecordToBackend(record);
+      toast.success('病历已上传到后台');
+    } catch (error: unknown) {
+      const errMsg = error && typeof error === 'object' && 'response' in error
+        ? (error as { response?: { data?: { error?: { message?: string } } } }).response?.data?.error?.message
+        : error instanceof Error ? error.message : '未知错误';
+      toast.error(`上传失败：${errMsg || '请稍后重试'}`);
+    } finally {
+      setUploadingHistoryIds((prev) => {
+        const next = new Set(prev);
+        next.delete(recordId);
+        return next;
+      });
+    }
+  };
+
+  // 上传本地 localStorage 中全部历史病历
+  const handleUploadAllLocalRecords = async () => {
+    let allRecords: OutpatientRecord[] = [];
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) allRecords = JSON.parse(raw);
+    } catch {
+      allRecords = [];
+    }
+    if (allRecords.length === 0) {
+      toast.error('本地暂无历史病历可上传');
+      return;
+    }
+    setUploading(true);
+    let success = 0;
+    let failed = 0;
+    for (const record of allRecords) {
+      try {
+        await uploadRecordToBackend(record);
+        success += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    setUploading(false);
+    if (failed === 0) {
+      toast.success(`全部上传成功（${success} 条）`);
+    } else {
+      toast.error(`上传完成：成功 ${success} 条，失败 ${failed} 条`);
+    }
+  };
+
+  // ========== 放弃编辑确认 ==========
+  const confirmDiscardAndProceed = () => {
+    if (pendingLoadAction) {
+      pendingLoadAction();
+    }
+    setConfirmDiscardOpen(false);
+    setPendingLoadAction(null);
+  };
+
+  const cancelDiscard = () => {
+    setConfirmDiscardOpen(false);
+    setPendingLoadAction(null);
+  };
+
+  // ========== 表单脏状态监听 ==========
+  // 监听主要编辑字段的变化，标记为已修改
+  // 注：为避免每个 setXxx 都包一层，这里用副作用监听关键字段
   // ========== 手术治疗操作 ==========
   // 从手术搜索下拉中选择一个手术，创建手术申请条目并加入列表
   const addSurgeryOrder = (surgery: SurgeryItem) => {
@@ -3821,7 +4185,20 @@ export default function ClinicWorkstationPage() {
 
             {/* ===== 13. 历史病历 ===== */}
             <div>
-              <SectionTitle icon={<History size={14} />} title="历史病历" />
+               <div className="flex items-center justify-between">
+                 <SectionTitle icon={<History size={14} />} title="历史病历" />
+                 <Button
+                   type="button"
+                   variant="outline"
+                   size="sm"
+                   className="h-7 text-xs"
+                   onClick={handleUploadAllLocalRecords}
+                   disabled={uploading || historyRecords.length === 0}
+                 >
+                   <Upload size={12} className="mr-1" />
+                   {uploading ? '上传中...' : '上传全部到后台'}
+                 </Button>
+               </div>
               <div className="mt-3 space-y-2">
                 {historyRecords.length === 0 ? (
                   <div className="text-sm text-slate-400 py-4 text-center">
@@ -3844,31 +4221,52 @@ export default function ClinicWorkstationPage() {
                              </span>
                             <span className="text-slate-500 text-xs">接诊医生：{record.doctor}</span>
                           </div>
-                          <div className="flex items-center gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                              onClick={() => handleQuoteHistory(record)}
-                            >
-                              <Quote size={13} className="mr-1" />
-                              引用
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                              onClick={() =>
-                                setExpandedHistoryId(
-                                  expandedHistoryId === record.id ? null : record.id
-                                )
-                              }
-                            >
-                               {expandedHistoryId === record.id ? '收起' : '查看'}
+                            <div className="flex items-center gap-1">
+                             <Button
+                               type="button"
+                               variant="ghost"
+                               size="sm"
+                               className="h-7 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                               onClick={() => handleQuoteHistory(record)}
+                             >
+                               <Quote size={13} className="mr-1" />
+                               引用
                              </Button>
-                           </div>
+                             <Button
+                               type="button"
+                               variant="ghost"
+                               size="sm"
+                               className="h-7 text-violet-600 hover:text-violet-700 hover:bg-violet-50"
+                               onClick={() => handleReEditHistory(record.id)}
+                             >
+                               <RotateCcw size={13} className="mr-1" />
+                               重新编辑
+                             </Button>
+                             <Button
+                               type="button"
+                               variant="ghost"
+                               size="sm"
+                               className="h-7 text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                               onClick={() => handleUploadHistoryRecord(record.id)}
+                               disabled={uploadingHistoryIds.has(record.id)}
+                             >
+                               <Upload size={13} className="mr-1" />
+                               {uploadingHistoryIds.has(record.id) ? '上传中' : '上传'}
+                             </Button>
+                             <Button
+                               type="button"
+                               variant="ghost"
+                               size="sm"
+                               className="h-7 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                               onClick={() =>
+                                 setExpandedHistoryId(
+                                   expandedHistoryId === record.id ? null : record.id
+                                 )
+                               }
+                             >
+                                {expandedHistoryId === record.id ? '收起' : '查看'}
+                              </Button>
+                            </div>
                          </div>
                          {expandedHistoryId === record.id && (
                            <div className="px-3 py-2 space-y-2 text-sm border-t border-slate-100">
@@ -4065,6 +4463,29 @@ export default function ClinicWorkstationPage() {
           <DialogFooter className="px-6 py-3 border-t border-slate-200">
             <Button variant="outline" onClick={() => setExamResultListOpen(false)}>
               关闭
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ===== Bug 2: 放弃当前编辑确认弹窗 ===== */}
+      <Dialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-base flex items-center gap-2">
+              <AlertTriangle size={18} className="text-amber-500" />
+              未保存的修改
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-2 text-sm text-slate-600">
+            当前有未保存的病历，是否放弃并加载历史病历？
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={cancelDiscard}>
+              继续编辑
+            </Button>
+            <Button onClick={confirmDiscardAndProceed} className="bg-amber-500 hover:bg-amber-600">
+              放弃修改
             </Button>
           </DialogFooter>
         </DialogContent>
