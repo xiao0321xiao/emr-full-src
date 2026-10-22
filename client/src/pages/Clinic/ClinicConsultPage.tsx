@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { createClinicRecord } from '@client/src/api/clinic';
+import { createClinicRecord, updateClinicRecord } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import {
@@ -36,6 +36,7 @@ import {
   saveRecord,
   createEmptyRecord,
   deleteRecord,
+  getRecordById,
   getDiagnosisDisplay,
   getDiagnosisIcd10,
   getDiagnosisIcd11,
@@ -59,6 +60,8 @@ import {
   type TreatmentPlanItem,
 } from '@client/src/data/clinic';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import {
   DIAGNOSIS_CATEGORIES,
   type DiagnosisCombo,
@@ -221,9 +224,17 @@ const ClinicConsultPage = () => {
   const [surgeryDeptFilter, setSurgeryDeptFilter] = useState('all');
   const [surgeryDraft, setSurgeryDraft] = useState<Record<string, { selected: boolean; surgeryDate: string; anesthesia: string; surgeon: string }>>({});
 
-  // 初始化：从 localStorage 读取待接诊患者信息，创建空病历
-  // 无待接诊信息时说明用户直接进入了该页面，重定向回门诊首页
+  const { editId } = useParams<{ editId: string }>();
+
+  // 初始化：有 editId 时加载已有记录进入编辑模式；否则从待接诊信息创建新病历
   useEffect(() => {
+    if (editId) {
+      const existing = getRecordById(editId);
+      if (existing) {
+        setRecord(existing);
+        return;
+      }
+    }
     const pending = getPendingRegistration();
     if (!pending) {
       navigate('/clinic');
@@ -231,7 +242,7 @@ const ClinicConsultPage = () => {
     }
     setRecord(createEmptyRecord(pending));
     clearPendingRegistration();
-  }, [navigate]);
+  }, [navigate, editId]);
 
 
 
@@ -1563,39 +1574,44 @@ const ClinicConsultPage = () => {
 
   // 保存病历并跳转到预览页
   // 保存策略：优先写入后端数据库；后端失败时降级为本地 localStorage 保存（保证离线可用）
-  // 后端保存成功后，用服务端返回的正式 id 替换本地临时 id，并删除旧本地记录避免重复
+  // 编辑模式（有 editId）：走更新接口，保持原 id 不变
   const handleGenerate = async () => {
     if (!record) return;
 
+    const isEditMode = !!editId;
     let targetId = record.id;
     let serverSaved = false;
     let finalRecord: ClinicRecord = record;
 
     try {
       const payload = buildApiPayload();
-      const result = await createClinicRecord(payload);
-      // 后端保存成功：用服务端返回的 id 作为正式 id，同步写入本地存储
-      const oldLocalId = record.id;
-      const updatedRecord: ClinicRecord = { ...record, id: result.id };
-      saveRecord(updatedRecord);
-      // 清理旧的本地临时 id 记录，避免同一份病历出现两条
-      if (oldLocalId && oldLocalId !== result.id) {
-        deleteRecord(oldLocalId);
+      if (isEditMode && UUID_REGEX.test(record.id)) {
+        await updateClinicRecord(record.id, payload);
+        saveRecord(record);
+        targetId = record.id;
+        serverSaved = true;
+        logger.info('病历已更新到后端', record.id);
+      } else {
+        const result = await createClinicRecord(payload);
+        const oldLocalId = record.id;
+        const updatedRecord: ClinicRecord = { ...record, id: result.id };
+        saveRecord(updatedRecord);
+        if (oldLocalId && oldLocalId !== result.id) {
+          deleteRecord(oldLocalId);
+        }
+        targetId = result.id;
+        serverSaved = true;
+        finalRecord = updatedRecord;
+        logger.info('病历已保存到后端', result.id);
       }
-      targetId = result.id;
-      serverSaved = true;
-      finalRecord = updatedRecord;
-      logger.info('病历已保存到后端', result.id);
     } catch (err: unknown) {
-      // 后端保存失败，降级为本地保存，保证数据不丢失
       logger.warn('后端保存病历失败，使用本地保存', err);
       saveRecord(record);
     }
 
-    // 跳转到病历预览页，通过 state 告知预览页保存来源（后端/本地）
     setRecord(finalRecord);
     navigate(`/clinic/record/${targetId}`, {
-      state: { serverSaved, localId: record.id },
+      state: { serverSaved, localId: record.id, isEdit: isEditMode },
     });
   };
 

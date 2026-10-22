@@ -4,6 +4,8 @@ import type {
   ClinicRecordListResponse,
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
+  BatchDeleteClinicRecordsRequest,
+  BatchDeleteClinicRecordsResponse,
 } from '@shared/api.interface';
 
 function getHisToken(): string {
@@ -58,6 +60,16 @@ export async function deleteClinicRecord(
   id: string,
 ): Promise<{ success: boolean }> {
   const res = await axiosForBackend.delete(`/api/his/clinic-records/${id}`, {
+    headers: getAuthHeaders(),
+  });
+  return res.data;
+}
+
+export async function batchDeleteClinicRecords(
+  ids: string[],
+): Promise<BatchDeleteClinicRecordsResponse> {
+  const res = await axiosForBackend.delete('/api/his/clinic-records/batch', {
+    data: { ids } satisfies BatchDeleteClinicRecordsRequest,
     headers: getAuthHeaders(),
   });
   return res.data;

@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Loader2,
   Upload,
+  Edit3,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -1050,6 +1051,16 @@ const ClinicListPage = () => {
                        className="text-xs text-[#3182ce] hover:underline"
                     >
                       查看详情 →
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/clinic/consult/${record.id}`);
+                      }}
+                      className="flex items-center gap-1 text-xs text-[#dd6b20] hover:text-[#9c4221] transition-colors"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      重新编辑
                     </button>
                     {deleteConfirmId === record.id ? (
                       <div className="flex items-center gap-2">

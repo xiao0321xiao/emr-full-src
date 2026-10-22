@@ -3050,6 +3050,18 @@ export class HisService implements OnModuleInit {
     }
   }
 
+  // 批量删除门诊病历
+  async batchDeleteClinicRecords(ids: string[]): Promise<number> {
+    if (!ids || ids.length === 0) {
+      throw new BadRequestException('删除ID列表不能为空');
+    }
+    const result = await this.db
+      .delete(clinicRecords)
+      .where(inArray(clinicRecords.id, ids))
+      .returning({ id: clinicRecords.id });
+    return result.length;
+  }
+
   // 全局患者搜索
   async searchPatients(
     keyword: string | undefined,
