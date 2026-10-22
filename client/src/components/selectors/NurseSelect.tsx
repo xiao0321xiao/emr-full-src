@@ -1,6 +1,8 @@
-import { useState, useMemo } from 'react';
-import { UserCircle2, Search, X } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import { UserCircle2 } from 'lucide-react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import { listUsers } from '@client/src/api/his';
+import type { HisUser } from '@shared/api.interface';
 
 export interface NurseItem {
   id: string;
@@ -9,40 +11,13 @@ export interface NurseItem {
   title: string;
 }
 
-// 常见护士列表（本地静态数据，也支持新建）
-const DEFAULT_NURSES: NurseItem[] = [
-  { id: 'nurse_001', name: '张护士', department: '内科', title: '主管护师' },
-  { id: 'nurse_002', name: '李护士', department: '内科', title: '护师' },
-  { id: 'nurse_003', name: '王护士', department: '外科', title: '主管护师' },
-  { id: 'nurse_004', name: '赵护士', department: '外科', title: '护士' },
-  { id: 'nurse_005', name: '刘护士', department: '儿科', title: '护师' },
-  { id: 'nurse_006', name: '陈护士', department: '妇产科', title: '主管护师' },
-  { id: 'nurse_007', name: '杨护士', department: '急诊科', title: '护师' },
-  { id: 'nurse_008', name: '黄护士', department: '内科', title: '护士' },
-  { id: 'nurse_009', name: '周护士', department: '手术室', title: '主管护师' },
-  { id: 'nurse_010', name: '吴护士', department: 'ICU', title: '护师' },
-  { id: 'nurse_011', name: '徐护士', department: '神经内科', title: '护士' },
-  { id: 'nurse_012', name: '孙护士', department: '心内科', title: '主管护师' },
-];
-
-const STORAGE_KEY = 'his_custom_nurses';
-
-function loadCustomNurses(): NurseItem[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {
-    // ignore
-  }
-  return [];
-}
-
-function saveCustomNurses(nurses: NurseItem[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(nurses));
-  } catch {
-    // ignore
-  }
+function hisUserToNurse(user: HisUser): NurseItem {
+  return {
+    id: user.id,
+    name: user.realName,
+    department: user.department || '未分配',
+    title: user.title || '护士',
+  };
 }
 
 interface NurseSelectProps {
@@ -62,11 +37,33 @@ export function NurseSelect({
   disabled,
   allowCreate = true,
 }: NurseSelectProps) {
-  const [customNurses, setCustomNurses] = useState<NurseItem[]>(() => loadCustomNurses());
+  const [serverNurses, setServerNurses] = useState<NurseItem[]>([]);
+  const [customNurses, setCustomNurses] = useState<NurseItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const res = await listUsers({ role: 'nurse' });
+        const users: HisUser[] = res.items || [];
+        const active = users.filter((u: HisUser) => u.isActive);
+        if (mounted) {
+          setServerNurses(active.map(hisUserToNurse));
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const allNurses = useMemo(
-    () => [...DEFAULT_NURSES, ...customNurses],
-    [customNurses]
+    () => [...serverNurses, ...customNurses],
+    [serverNurses, customNurses]
   );
 
   const handleCreate = (keyword: string) => {
@@ -76,9 +73,7 @@ export function NurseSelect({
       department: '未分配',
       title: '护士',
     };
-    const updated = [...customNurses, newNurse];
-    setCustomNurses(updated);
-    saveCustomNurses(updated);
+    setCustomNurses((prev) => [...prev, newNurse]);
     onChange(newNurse);
   };
 
@@ -90,11 +85,11 @@ export function NurseSelect({
       searchKeys={['name', 'department', 'title']}
       labelKey="name"
       valueKey="id"
-      placeholder={placeholder}
+      placeholder={loading ? '加载中...' : placeholder}
       allowCreate={allowCreate}
       onCreate={handleCreate}
       width={width}
-      disabled={disabled}
+      disabled={disabled || loading}
       emptyText="无匹配护士"
       createText={(kw) => `新建护士：${kw}`}
       renderItem={(item) => (

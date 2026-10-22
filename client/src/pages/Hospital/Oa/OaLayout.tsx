@@ -10,6 +10,7 @@ import {
   Home as HomeIcon,
   Building2,
 } from 'lucide-react';
+import CurrentUserSwitcher from '@client/src/components/CurrentUserSwitcher';
 
 interface MenuItem {
   key: string;
@@ -62,9 +63,8 @@ export default function OaLayout() {
       <div className="flex-1 flex flex-col overflow-hidden">
         <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0">
           <span className="text-sm text-slate-500">当前位置：OA 办公自动化系统</span>
-          <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
-            <span>张医生</span>
-            <span>内科</span>
+          <div className="ml-auto">
+            <CurrentUserSwitcher roleLabel="行政人员" storageKey="oa_current_user" />
           </div>
         </header>
         <main className="flex-1 overflow-auto p-4"><Outlet /></main>

@@ -22,7 +22,7 @@ export function DoctorSelect({
   allowCreate = false,
   onCreate,
 }: DoctorSelectProps) {
-  const { doctors, addDoctor } = useDoctors();
+  const { doctors, loading, addDoctor } = useDoctors();
 
   const handleCreate = (keyword: string) => {
     if (onCreate) {
@@ -46,11 +46,11 @@ export function DoctorSelect({
       searchKeys={['name', 'department', 'title']}
       labelKey="name"
       valueKey="id"
-      placeholder={placeholder}
+      placeholder={loading ? '加载中...' : placeholder}
       allowCreate={allowCreate}
       onCreate={handleCreate}
       width={width}
-      disabled={disabled}
+      disabled={disabled || loading}
       emptyText="无匹配医生"
       createText={(kw) => `新建医生：${kw}`}
       renderItem={(item) => (
