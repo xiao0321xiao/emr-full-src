@@ -42,6 +42,8 @@ import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
 interface ManagedPatient {
   patientId: string;
   inpatientNo: string;
+  /** 门诊号（门诊患者有） */
+  outpatientNo?: string;
   name: string;
   gender: string;
   genderCustom?: string;
@@ -164,9 +166,10 @@ export default function PatientManagementPage() {
       if (raw) {
         const records = JSON.parse(raw);
         // 将门诊记录转换为 ManagedPatient 格式
-         const patients: ManagedPatient[] = records.map((r: { id: string; name?: string; patientName?: string; gender?: string; age?: number | string; phone?: string; idCard?: string; departmentName?: string; deptName?: string; clinicNo?: string }) => ({
+         const patients: ManagedPatient[] = records.map((r: { id: string; name?: string; patientName?: string; gender?: string; age?: number | string; phone?: string; idCard?: string; departmentName?: string; deptName?: string; clinicNo?: string; outpatientNo?: string }) => ({
            patientId: r.id,
            inpatientNo: r.clinicNo || r.id,
+           outpatientNo: r.outpatientNo || r.clinicNo || r.id,
            name: r.name || r.patientName || '未知',
            gender: (r.gender === '男' || r.gender === '女') ? r.gender : '男',
            age: Number(r.age) || 0,
@@ -257,10 +260,10 @@ export default function PatientManagementPage() {
   const filteredPatients: ManagedPatient[] = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
     return allPatients.filter((p) => {
-      // 关键字搜索：姓名/住院号/身份证/电话 模糊匹配
+      // 关键字搜索：姓名/住院号/门诊号/身份证/电话 模糊匹配
       if (kw) {
         const matchName = p.name.toLowerCase().includes(kw);
-        const matchNo = p.inpatientNo.toLowerCase().includes(kw);
+        const matchNo = p.inpatientNo?.toLowerCase().includes(kw) || p.outpatientNo?.toLowerCase().includes(kw);
         const matchIdCard = p.idCard?.toLowerCase().includes(kw);
         const matchPhone = p.phone?.toLowerCase().includes(kw);
         if (!matchName && !matchNo && !matchIdCard && !matchPhone) return false;
@@ -369,7 +372,8 @@ export default function PatientManagementPage() {
         : formData.gender || '男';
       const newPatient: ManagedPatient = {
         patientId: `local-${Date.now()}`,
-        inpatientNo: formData.inpatientNo?.trim() || `ZY${Date.now().toString().slice(-8)}`,
+         inpatientNo: formData.inpatientNo?.trim() || `ZY${Date.now().toString().slice(-8)}`,
+         outpatientNo: formData.outpatientNo?.trim() || `MZ${Date.now().toString().slice(-8)}`,
         name: formData.name.trim(),
         gender: finalGender,
         genderCustom: formData.gender === '其他' ? genderCustomInput : undefined,
@@ -501,7 +505,7 @@ export default function PatientManagementPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <Input
                   className="pl-9"
-                  placeholder="姓名 / 住院号 / 身份证 / 电话"
+                  placeholder="姓名 / 住院号 / 门诊号 / 身份证 / 电话"
                   value={keyword}
                   onChange={(e) => setKeyword(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
@@ -576,7 +580,7 @@ export default function PatientManagementPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600">
-                    <th className="text-left py-3 px-3 font-medium">住院号</th>
+                    <th className="text-left py-3 px-3 font-medium">就诊号</th>
                     <th className="text-left py-3 px-3 font-medium">姓名</th>
                     <th className="text-left py-3 px-3 font-medium">性别</th>
                     <th className="text-left py-3 px-3 font-medium">年龄</th>
@@ -594,7 +598,9 @@ export default function PatientManagementPage() {
                       key={p.patientId}
                       className="border-b border-slate-100 hover:bg-slate-50 transition-colors"
                     >
-                      <td className="py-3 px-3 font-mono text-blue-600">{p.inpatientNo}</td>
+                      <td className="py-3 px-3 font-mono text-blue-600">
+                        {p.status === 'outpatient' ? (p.outpatientNo || p.inpatientNo) : p.inpatientNo}
+                      </td>
                       <td className="py-3 px-3 font-medium text-slate-800">{p.name}</td>
                       <td className="py-3 px-3 text-slate-600">{displayGender(p)}</td>
                        <td className="py-3 px-3 text-slate-600">
@@ -728,6 +734,30 @@ export default function PatientManagementPage() {
                   />
                 )}
               </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              {/* 住院号 */}
+              <div className="space-y-2">
+                <Label htmlFor="fm-inpatient-no">住院号</Label>
+                <Input
+                  id="fm-inpatient-no"
+                  value={formData.inpatientNo || ''}
+                  onChange={(e) => updateForm('inpatientNo', e.target.value)}
+                  placeholder="留空则自动生成（ZY开头）"
+                />
+              </div>
+              {/* 门诊号 */}
+              <div className="space-y-2">
+                <Label htmlFor="fm-outpatient-no">门诊号</Label>
+                <Input
+                  id="fm-outpatient-no"
+                  value={formData.outpatientNo || ''}
+                  onChange={(e) => updateForm('outpatientNo', e.target.value)}
+                  placeholder="留空则自动生成（MZ开头）"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
               {/* 年龄 */}
               <div className="space-y-2">
                 <Label htmlFor="fm-age">
@@ -992,7 +1022,9 @@ export default function PatientManagementPage() {
                   {getStatusBadge(viewingPatient.status)}
                 </div>
                 <p className="text-slate-500 mt-1 font-mono text-xs">
-                  住院号：{viewingPatient.inpatientNo}
+                  {viewingPatient.status === 'outpatient'
+                    ? `门诊号：${viewingPatient.outpatientNo || viewingPatient.inpatientNo}`
+                    : `住院号：${viewingPatient.inpatientNo}`}
                 </p>
               </div>
 

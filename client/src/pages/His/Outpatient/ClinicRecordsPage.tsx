@@ -55,6 +55,27 @@ import type {
 
 const PAGE_SIZE = 10;
 
+const OUTPATIENT_STORAGE_KEY = 'his_outpatient_records';
+
+// 从 localStorage 的 his_outpatient_records 中删除指定 id 的记录
+// 用于保持本地存储与后端删除同步，避免刷新后本地记录复活
+function removeLocalRecordsByIds(ids: string[]): void {
+  if (!ids || ids.length === 0) return;
+  try {
+    const raw = localStorage.getItem(OUTPATIENT_STORAGE_KEY);
+    if (!raw) return;
+    const records = JSON.parse(raw) as Array<{ id: string }>;
+    if (!Array.isArray(records)) return;
+    const idSet = new Set(ids);
+    const remaining = records.filter((r) => !idSet.has(r.id));
+    if (remaining.length === records.length) return;
+    localStorage.setItem(OUTPATIENT_STORAGE_KEY, JSON.stringify(remaining));
+  } catch (e: unknown) {
+    // localStorage 操作失败不影响主流程
+    logger.error('清理本地病历记录失败', e);
+  }
+}
+
 const DEPARTMENT_OPTIONS = [
   { value: '', label: '全部科室' },
   { value: '精神科', label: '精神科' },
@@ -268,20 +289,28 @@ export default function ClinicRecordsPage() {
   const handleBatchDeleteConfirm = async () => {
     if (selectedIds.size === 0) return;
     const idsToDelete = Array.from(selectedIds);
+    const localIds = idsToDelete.filter((id) => id.startsWith('record_'));
+    const serverIds = idsToDelete.filter((id) => !id.startsWith('record_'));
     const previousRecords = records;
     const previousTotal = total;
-    // 乐观删除：先从列表移除
     setRecords((prev) => prev.filter((r: ClinicRecord) => !selectedIds.has(r.id)));
     setTotal((prev) => Math.max(0, prev - idsToDelete.length));
     setBatchDeleteOpen(false);
     setSelectedIds(new Set());
     setBatchDeleting(true);
     try {
-      const result = await batchDeleteClinicRecords(idsToDelete);
-      toast.success(`已成功删除 ${result.deletedCount} 条病历`);
+      let serverDeleted = 0;
+      if (serverIds.length > 0) {
+        const result = await batchDeleteClinicRecords(serverIds);
+        serverDeleted = result.deletedCount;
+      }
+      if (localIds.length > 0) {
+        removeLocalRecordsByIds(localIds);
+      }
+      const totalDeleted = serverDeleted + localIds.length;
+      toast.success(`已成功删除 ${totalDeleted} 条病历`);
       fetchRecords();
     } catch (error: unknown) {
-      // 失败回滚
       setRecords(previousRecords);
       setTotal(previousTotal);
       logger.error('批量删除病历失败', error);
@@ -299,14 +328,21 @@ export default function ClinicRecordsPage() {
     const targetId = deletingRecord.id;
     const previousRecords = records;
     const previousTotal = total;
-    // 乐观删除
+    const isLocal = targetId.startsWith('record_');
     setRecords((prev) => prev.filter((r: ClinicRecord) => r.id !== targetId));
     setTotal((prev) => Math.max(0, prev - 1));
     setDeleteConfirmOpen(false);
     setDeletingRecord(null);
     setDeleting(true);
     try {
-      await deleteClinicRecord(targetId);
+      if (isLocal) {
+        removeLocalRecordsByIds([targetId]);
+      } else {
+        await deleteClinicRecord(targetId);
+        removeLocalRecordsByIds([targetId]);
+      }
+      toast.success('删除成功');
+      removeLocalRecordsByIds([targetId]);
       toast.success('删除成功');
     } catch (error: unknown) {
       // 失败回滚

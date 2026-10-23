@@ -90,6 +90,8 @@ export function searchPatients(keyword: string): Patient[] {
     (p) =>
       p.name.toLowerCase().includes(kw) ||
       p.patientNo.toLowerCase().includes(kw) ||
+      (p.inpatientNo && p.inpatientNo.toLowerCase().includes(kw)) ||
+      (p.outpatientNo && p.outpatientNo.toLowerCase().includes(kw)) ||
       p.phone.includes(kw) ||
       p.department.toLowerCase().includes(kw),
   ).slice(0, 20);
@@ -97,9 +99,12 @@ export function searchPatients(keyword: string): Patient[] {
 
 export function addPatient(data: Partial<Patient> & { name: string }): Patient {
   const patients = getPatients();
+  const defaultNo = `MZ${Date.now().toString().slice(-8)}`;
   const newPatient: Patient = {
     id: data.id || `p_${Date.now()}`,
-    patientNo: data.patientNo || `MZ${Date.now().toString().slice(-8)}`,
+    patientNo: data.patientNo || defaultNo,
+    inpatientNo: data.inpatientNo,
+    outpatientNo: data.outpatientNo || (data.patientType === '门诊' ? defaultNo : undefined),
     name: data.name,
     gender: (data.gender as Patient['gender']) || '男',
     age: data.age ?? 0,
@@ -196,6 +201,8 @@ export function usePatientStore() {
         (p) =>
           p.name.toLowerCase().includes(kw) ||
           p.patientNo.toLowerCase().includes(kw) ||
+          (p.inpatientNo && p.inpatientNo.toLowerCase().includes(kw)) ||
+          (p.outpatientNo && p.outpatientNo.toLowerCase().includes(kw)) ||
           p.phone.includes(kw) ||
           p.department.toLowerCase().includes(kw),
       ).slice(0, 20);
