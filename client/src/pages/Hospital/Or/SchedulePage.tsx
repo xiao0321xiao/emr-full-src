@@ -17,9 +17,7 @@ import {
   HEALING_GRADES,
 } from '@client/src/data/surgery-library';
 import {
-  searchSurgeries,
-  type SurgeryItem,
-} from '@client/src/data/surgery-catalog';
+} from '@client/src/data/surgery-library';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Dialog,
@@ -37,10 +35,10 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { SurgerySelect } from '@client/src/components/selectors/SurgerySelect';
 
 const ROOMS = ['OR-01', 'OR-02', 'OR-03', 'OR-04', 'OR-05', 'OR-06', 'OR-07', 'OR-08'];
 
@@ -66,8 +64,6 @@ export default function SchedulePage() {
   const [surgeries, setSurgeries] = useLocalStorage<Surgery[]>('or_surgeries', []);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState('all');
-  const [surgerySearch, setSurgerySearch] = useState('');
-  const [showSuggestions, setShowSuggestions] = useState(false);
   const [formData, setFormData] = useState({
     patientName: '',
     gender: '男',
@@ -101,18 +97,8 @@ export default function SchedulePage() {
     return (duration / 9) * 100;
   };
 
-  const surgerySuggestions: SurgeryItem[] = surgerySearch
-    ? searchSurgeries(surgerySearch).slice(0, 20)
-    : [];
-
-  const gradeBadgeClass = (grade: string): string => {
-    switch (grade) {
-      case '一级': return 'bg-slate-100 text-slate-600';
-      case '二级': return 'bg-green-100 text-green-700';
-      case '三级': return 'bg-blue-100 text-blue-700';
-      case '四级': return 'bg-red-100 text-red-700';
-      default: return 'bg-slate-100 text-slate-600';
-    }
+  const gradeBadgeClass = (_grade: string): string => {
+    return 'bg-slate-100 text-slate-600';
   };
 
   const getTypeColor = (type: string) => {
@@ -157,8 +143,6 @@ export default function SchedulePage() {
       healingGrade: '甲级愈合',
       surgeryDate: new Date().toISOString().split('T')[0],
     });
-    setSurgerySearch('');
-    setShowSuggestions(false);
   };
 
   const handleSubmit = () => {
@@ -413,72 +397,40 @@ export default function SchedulePage() {
             <div className="grid grid-cols-2 gap-3">
                <div className="space-y-1">
                  <Label className="text-xs">手术科室</Label>
-                 <DepartmentSelect
-                   value={formData.surgeryType}
-                   onChange={(d) => {
-                     setFormData({ ...formData, surgeryType: d.name });
-                     setSurgerySearch('');
-                   }}
-                   placeholder="请选择手术科室"
-                   allowCreate
-                 />
+                  <DepartmentSelect
+                    value={formData.surgeryType}
+                    onChange={(d) => {
+                      setFormData({ ...formData, surgeryType: d.name });
+                    }}
+                    placeholder="请选择手术科室"
+                    allowCreate
+                  />
                </div>
-              <div className="space-y-1 relative">
-                <Label className="text-xs">手术名称（可搜索）</Label>
-                <Input
-                  className="h-9 text-sm"
-                  value={surgerySearch || formData.surgeryName}
-                  onChange={(e) => {
-                    setSurgerySearch(e.target.value);
-                    setFormData({ ...formData, surgeryName: e.target.value });
-                    setShowSuggestions(true);
+               <div className="space-y-1">
+                <Label className="text-xs">手术名称</Label>
+                <SurgerySelect
+                  value={formData.surgeryName}
+                  onChange={(item) => {
+                    const s = Array.isArray(item) ? item[0] : item;
+                    if (s) {
+                      setFormData({ ...formData, surgeryName: s.name, surgeryType: s.system });
+                    }
                   }}
-                  onFocus={() => setShowSuggestions(true)}
-                  onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-                  placeholder="搜索手术名称/ICD编码/章节/分级，如：阑尾切除、47.09..."
+                  placeholder="搜索或选择手术名称"
+                  allowCreate
                 />
-                {showSuggestions && surgerySuggestions.length > 0 && (
-                  <div className="absolute z-20 left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                    {surgerySuggestions.map((item) => (
-                      <div
-                        key={item.id}
-                        className="px-3 py-2 text-sm hover:bg-blue-50 cursor-pointer border-b border-slate-100 last:border-b-0"
-                        onMouseDown={() => {
-                          setFormData({ ...formData, surgeryName: item.name, surgeryType: item.system });
-                          setSurgerySearch('');
-                          setShowSuggestions(false);
-                        }}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-slate-800 truncate">{item.name}</span>
-                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0 ${gradeBadgeClass(item.grade)}`}>
-                            {item.grade}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-400">
-                          <span className="font-mono">{item.icd9Code}</span>
-                          <span>·</span>
-                          <span className="truncate">{item.chapter}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-xs">麻醉方式</Label>
-                <ComboboxSelect
-                  value={formData.anesthesiaType}
-                  onChange={(v) => setFormData({ ...formData, anesthesiaType: v })}
-                  options={ANESTHESIA_TYPES.map((t) => ({ value: t, label: t }))}
-                  placeholder="请选择麻醉方式"
-                  searchPlaceholder="搜索麻醉方式"
-                  allowCustom
-                  size="default"
-                />
+                <Select value={formData.anesthesiaType} onValueChange={(v) => setFormData({ ...formData, anesthesiaType: v })}>
+                  <SelectTrigger className="h-9 text-sm"><SelectValue placeholder="请选择麻醉方式" /></SelectTrigger>
+                  <SelectContent>
+                    {ANESTHESIA_TYPES.map((t) => (<SelectItem key={t} value={t}>{t}</SelectItem>))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">主刀医生</Label>

@@ -36,7 +36,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { NurseSelect } from '@client/src/components/selectors';
 
 interface Nurse {
   id: string;
@@ -375,14 +375,11 @@ export default function SchedulePage() {
           <div className="space-y-3">
             <div className="space-y-1">
               <Label className="text-xs">护士</Label>
-              <ComboboxSelect
+              <NurseSelect
                 value={selectedNurse}
-                onChange={setSelectedNurse}
-                options={INITIAL_NURSES.map((n) => ({ value: n.id, label: n.name }))}
+                onChange={(nurse) => setSelectedNurse(nurse.id)}
                 placeholder="请选择护士"
-                searchPlaceholder="搜索护士姓名"
-                allowCustom
-                size="default"
+                width="100%"
               />
             </div>
             <div className="space-y-1">

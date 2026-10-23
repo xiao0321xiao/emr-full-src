@@ -33,7 +33,7 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { PatientSelect } from '@client/src/components/selectors';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Label } from '@client/src/components/ui/label';
 import {
@@ -351,15 +351,11 @@ export default function NursingDocPage() {
             <div className="grid grid-cols-4 gap-4 bg-slate-50 p-3 rounded-lg text-sm">
               <div>
                 <Label className="text-xs text-slate-400">患者姓名</Label>
-                <ComboboxSelect
+                <PatientSelect
                   value={selectedPatient}
-                  onChange={setSelectedPatient}
-                  options={patientOptions}
+                  onChange={(p) => setSelectedPatient(p.id)}
                   placeholder="请选择患者"
-                  searchPlaceholder="搜索患者姓名"
-                  allowCustom
-                  className="h-8 text-sm mt-0.5"
-                  size="default"
+                  width="100%"
                 />
               </div>
               <div>

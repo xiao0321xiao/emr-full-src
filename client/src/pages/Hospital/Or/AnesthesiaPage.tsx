@@ -31,9 +31,8 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DrugSelect } from '@client/src/components/selectors/DrugSelect';
-import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
 import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
 import type { DrugSpecItem } from '@client/src/data/drugs';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
@@ -749,7 +748,7 @@ export default function AnesthesiaPage() {
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">给药人</Label>
-                <DoctorSelect
+                <AnesthesiologistSelect
                   value={drugForm.admin}
                   onChange={(d) => setDrugForm({ ...drugForm, admin: d.name })}
                   placeholder="选择给药人"

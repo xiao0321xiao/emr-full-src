@@ -32,8 +32,10 @@ import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { SurgerySelect } from '@client/src/components/selectors/SurgerySelect';
+import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
 import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
-import { SURGERY_CATALOG, type SurgeryItem } from '@client/src/data/surgery-catalog';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import type { Patient } from '@client/src/data/patients';
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
@@ -141,16 +143,6 @@ export default function PreopVisitPage() {
   const [patientSearch, setPatientSearch] = useState('');
   const [diagnosisSearch, setDiagnosisSearch] = useState('');
   const [diagnosisCandidates, setDiagnosisCandidates] = useState<IcdEntry[]>([]);
-
-  const surgeryOptions = SURGERY_CATALOG.map((item: SurgeryItem) => {
-    const aliasPart = item.aliases && item.aliases.length > 0
-      ? ` · 别名:${item.aliases.join('、')}`
-      : '';
-    return {
-      value: item.name,
-      label: `${item.name} · ${item.grade} · ${item.system} (ICD-9: ${item.icd9Code}${aliasPart})`,
-    };
-  });
 
   useEffect(() => {
     const loadPatients = async () => {
@@ -505,14 +497,11 @@ export default function PreopVisitPage() {
         </div>
         <div className="space-y-1">
           <Label className="text-xs">科室</Label>
-          <ComboboxSelect
+          <DepartmentSelect
             value={formData.dept}
-            onChange={(v) => setFormData({ ...formData, dept: v })}
-            options={['普通外科', '骨科', '心胸外科', '泌尿外科', '神经外科', '妇产科', '眼科', '耳鼻喉科'].map((d) => ({ value: d, label: d }))}
-            placeholder="请选择科室"
-            searchPlaceholder="搜索科室"
-            allowCustom
-            size="default"
+            onChange={(d) => setFormData({ ...formData, dept: d.name })}
+            placeholder="搜索或选择科室"
+            allowCreate
           />
         </div>
         <div className="space-y-1">
@@ -538,14 +527,14 @@ export default function PreopVisitPage() {
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1 col-span-2">
           <Label className="text-xs">手术名称</Label>
-          <ComboboxSelect
+          <SurgerySelect
             value={formData.surgery}
-            onChange={(v) => setFormData({ ...formData, surgery: v })}
-            options={surgeryOptions}
-            placeholder="请输入或选择手术名称"
-            searchPlaceholder="搜索手术名称/别名/ICD编码"
-            allowCustom
-            size="default"
+            onChange={(item) => {
+              const s = Array.isArray(item) ? item[0] : item;
+              if (s) setFormData({ ...formData, surgery: s.name });
+            }}
+            placeholder="搜索或选择手术名称"
+            allowCreate
           />
         </div>
         <div className="space-y-1">
@@ -653,7 +642,7 @@ export default function PreopVisitPage() {
         </div>
         <div className="space-y-1">
           <Label className="text-xs">麻醉医师</Label>
-          <DoctorSelect
+          <AnesthesiologistSelect
             value={formData.anesthetist}
             onChange={(d) => setFormData({ ...formData, anesthetist: d.name })}
             placeholder="搜索或输入麻醉医师姓名"

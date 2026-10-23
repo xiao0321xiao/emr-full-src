@@ -44,8 +44,8 @@ import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { SurgerySelect } from '@client/src/components/selectors/SurgerySelect';
 import { ANESTHESIA_TYPES, SURGERY_DEPARTMENTS } from '@client/src/data/surgery-library';
-import { SURGERY_CATALOG, type SurgeryItem } from '@client/src/data/surgery-catalog';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import type { Patient } from '@client/src/data/patients';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
@@ -124,16 +124,6 @@ export default function SurgeryRequestPage() {
   const [hisPatients, setHisPatients] = useState<Patient[] | undefined>(undefined);
   const [diagnosisSearch, setDiagnosisSearch] = useState('');
   const [diagnosisCandidates, setDiagnosisCandidates] = useState<IcdEntry[]>([]);
-
-  const surgeryOptions = SURGERY_CATALOG.map((item: SurgeryItem) => {
-    const aliasPart = item.aliases && item.aliases.length > 0
-      ? ` · 别名:${item.aliases.join('、')}`
-      : '';
-    return {
-      value: item.name,
-      label: `${item.name} · ${item.grade} · ${item.system} (ICD-9: ${item.icd9Code}${aliasPart})`,
-    };
-  });
 
   useEffect(() => {
     const loadPatients = async () => {
@@ -460,21 +450,20 @@ export default function SurgeryRequestPage() {
       <div className="grid grid-cols-2 gap-3 items-start">
         <div className="space-y-1.5">
           <Label className="text-sm font-medium text-slate-700">手术名称</Label>
-          <ComboboxSelect
+          <SurgerySelect
             value={formData.surgery}
-            onChange={(v) => {
-              const matched = SURGERY_CATALOG.find((item: SurgeryItem) => item.name === v);
-              setFormData({
-                ...formData,
-                surgery: v,
-                level: matched ? matched.grade : formData.level,
-              });
+            onChange={(item) => {
+              const s = Array.isArray(item) ? item[0] : item;
+              if (s) {
+                setFormData({
+                  ...formData,
+                  surgery: s.name,
+                  level: s.grade || formData.level,
+                });
+              }
             }}
-            options={surgeryOptions}
-            placeholder="请输入或选择手术名称"
-            searchPlaceholder="搜索手术名称/别名/ICD编码"
-            allowCustom
-            size="default"
+            placeholder="搜索或选择手术名称"
+            allowCreate
           />
         </div>
         <div className="space-y-1.5">

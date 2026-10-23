@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   ArrowRightLeft,
@@ -7,38 +7,20 @@ import {
   Plus,
   User,
   FileText,
-  Search,
-  X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
-import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@client/src/components/ui/popover';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import type { Doctor } from '@client/src/data/doctors';
-import { useDoctors } from '@client/src/hooks/useDoctors';
-import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
-import { cn } from '@client/src/lib/utils';
-
-const DEPARTMENTS = [
-  '心血管内科', '呼吸内科', '消化内科', '内分泌科', '神经内科',
-  '肾脏内科', '血液内科', '肿瘤科', '普外科', '骨科',
-  '神经外科', '心胸外科', '泌尿外科', '妇产科', '儿科',
-  '眼科', '耳鼻喉科', '口腔科', '皮肤科', '精神科',
-  '心理科', '中医科', '康复科', '急诊科', '重症医学科',
-  '麻醉科', '全科医学科',
-];
 
 interface TransferRecord {
   id: string;
@@ -54,301 +36,6 @@ interface TransferRecord {
 }
 
 const INITIAL_RECORDS: TransferRecord[] = [];
-
-function DoctorSearchSelect({
-  value,
-  onChange,
-  placeholder = '搜索选择医生',
-}: {
-  value: string;
-  onChange: (name: string) => void;
-  placeholder?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const { doctors, loading } = useDoctors();
-
-  const filtered = useMemo(() => {
-    const kw = search.trim().toLowerCase();
-    if (!kw) return doctors.slice(0, 10);
-    return doctors.filter(
-      (d) =>
-        d.name.toLowerCase().includes(kw) ||
-        d.department.toLowerCase().includes(kw) ||
-        d.title.toLowerCase().includes(kw),
-    ).slice(0, 20);
-  }, [doctors, search]);
-
-  const handleSelect = (doc: Doctor) => {
-    onChange(doc.name);
-    setOpen(false);
-    setSearch('');
-  };
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className={cn(
-            'w-full justify-between font-normal h-9',
-            !value && 'text-muted-foreground',
-            loading && 'opacity-60',
-          )}
-        >
-          <span className="truncate">{loading ? '加载中...' : (value || placeholder)}</span>
-          {value ? (
-            <X
-              className="w-3.5 h-3.5 shrink-0 opacity-50 hover:opacity-100"
-              onClick={(e) => {
-                e.stopPropagation();
-                onChange('');
-              }}
-            />
-          ) : (
-            <Search className="w-3.5 h-3.5 shrink-0 opacity-50" />
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-72 p-2" align="start">
-        <div className="relative mb-2">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜索医生姓名/科室"
-            className="pl-7 h-8 text-sm"
-            autoFocus
-          />
-        </div>
-        <div className="max-h-56 overflow-y-auto space-y-0.5">
-          {loading ? (
-            <div className="py-6 text-center text-xs text-slate-400">加载中...</div>
-          ) : filtered.length === 0 ? (
-            <div className="py-6 text-center text-xs text-slate-400">无匹配医生</div>
-          ) : (
-            filtered.map((doc) => (
-              <button
-                key={doc.id}
-                type="button"
-                onClick={() => handleSelect(doc)}
-                className={cn(
-                  'w-full text-left px-2 py-1.5 rounded text-sm hover:bg-blue-50 transition-colors',
-                  value === doc.name && 'bg-blue-50',
-                )}
-              >
-                <div className="font-medium text-slate-800">{doc.name}</div>
-                <div className="text-xs text-slate-400">{doc.title} · {doc.department}</div>
-              </button>
-            ))
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function DiagnosisSearchSelect({
-  value,
-  onChange,
-  placeholder = '搜索诊断',
-}: {
-  value: string;
-  onChange: (name: string) => void;
-  placeholder?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-
-  const filtered = useMemo(() => {
-    const kw = search.trim().toLowerCase();
-    if (!kw) return GENERAL_DIAGNOSES.slice(0, 15);
-    return GENERAL_DIAGNOSES.filter((d) => {
-      if (d.name.toLowerCase().includes(kw)) return true;
-      if (d.icd10?.toLowerCase().includes(kw)) return true;
-      if (d.aliases?.some((a) => a.toLowerCase().includes(kw))) return true;
-      return false;
-    }).slice(0, 20);
-  }, [search]);
-
-  const handleSelect = (name: string) => {
-    onChange(name);
-    setOpen(false);
-    setSearch('');
-  };
-
-  const handleCustomAdd = () => {
-    if (!search.trim()) return;
-    onChange(search.trim());
-    setOpen(false);
-    setSearch('');
-  };
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className={cn(
-            'w-full justify-between font-normal h-9',
-            !value && 'text-muted-foreground',
-          )}
-        >
-          <span className="truncate">{value || placeholder}</span>
-          {value ? (
-            <X
-              className="w-3.5 h-3.5 shrink-0 opacity-50 hover:opacity-100"
-              onClick={(e) => {
-                e.stopPropagation();
-                onChange('');
-              }}
-            />
-          ) : (
-            <Search className="w-3.5 h-3.5 shrink-0 opacity-50" />
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-72 p-2" align="start">
-        <div className="relative mb-2">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleCustomAdd();
-              }
-            }}
-            placeholder="搜索诊断名称/编码"
-            className="pl-7 h-8 text-sm"
-            autoFocus
-          />
-        </div>
-        <div className="max-h-56 overflow-y-auto space-y-0.5">
-          {filtered.length === 0 && search.trim() ? (
-            <button
-              type="button"
-              onClick={handleCustomAdd}
-              className="w-full text-left px-2 py-2 rounded text-sm hover:bg-blue-50 transition-colors text-blue-600"
-            >
-              + 自定义添加：{search}
-            </button>
-          ) : (
-            <>
-              {filtered.map((d) => (
-                <button
-                  key={d.key}
-                  type="button"
-                  onClick={() => handleSelect(d.name)}
-                  className={cn(
-                    'w-full text-left px-2 py-1.5 rounded text-sm hover:bg-blue-50 transition-colors',
-                    value === d.name && 'bg-blue-50',
-                  )}
-                >
-                  <div className="font-medium text-slate-800">{d.name}</div>
-                  <div className="text-xs text-slate-400">{d.icd10} · {d.department}</div>
-                </button>
-              ))}
-              {search.trim() && (
-                <button
-                  type="button"
-                  onClick={handleCustomAdd}
-                  className="w-full text-left px-2 py-2 rounded text-sm hover:bg-blue-50 transition-colors text-blue-600 border-t border-slate-100 mt-1 pt-2"
-                >
-                  + 自定义添加：{search}
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function DeptSearchSelect({
-  value,
-  onChange,
-  placeholder = '搜索选择科室',
-}: {
-  value: string;
-  onChange: (dept: string) => void;
-  placeholder?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-
-  const filtered = useMemo(() => {
-    const kw = search.trim().toLowerCase();
-    if (!kw) return DEPARTMENTS;
-    return DEPARTMENTS.filter((d) => d.toLowerCase().includes(kw));
-  }, [search]);
-
-  const handleSelect = (dept: string) => {
-    onChange(dept);
-    setOpen(false);
-    setSearch('');
-  };
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className={cn(
-            'w-full justify-between font-normal h-9',
-            !value && 'text-muted-foreground',
-          )}
-        >
-          <span className="truncate">{value || placeholder}</span>
-          {value ? (
-            <X
-              className="w-3.5 h-3.5 shrink-0 opacity-50 hover:opacity-100"
-              onClick={(e) => {
-                e.stopPropagation();
-                onChange('');
-              }}
-            />
-          ) : (
-            <Search className="w-3.5 h-3.5 shrink-0 opacity-50" />
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-64 p-2" align="start">
-        <div className="relative mb-2">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜索科室"
-            className="pl-7 h-8 text-sm"
-            autoFocus
-          />
-        </div>
-        <div className="max-h-56 overflow-y-auto space-y-0.5">
-          {filtered.length === 0 ? (
-            <div className="py-6 text-center text-xs text-slate-400">无匹配科室</div>
-          ) : (
-            filtered.map((dept) => (
-              <button
-                key={dept}
-                type="button"
-                onClick={() => handleSelect(dept)}
-                className={cn(
-                  'w-full text-left px-2 py-1.5 rounded text-sm hover:bg-blue-50 transition-colors',
-                  value === dept && 'bg-blue-50',
-                )}
-              >
-                {dept}
-              </button>
-            ))
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 export default function EmrTransferPage() {
   const [records, setRecords] = useState<TransferRecord[]>([]);
@@ -482,27 +169,28 @@ export default function EmrTransferPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="text-sm text-slate-600 mb-1 block">转出科室</label>
-                <DeptSearchSelect value={fromDept} onChange={setFromDept} placeholder="搜索选择转出科室" />
+                <DepartmentSelect value={fromDept} onChange={(d) => setFromDept(d.name)} placeholder="搜索选择转出科室" allowCreate />
               </div>
               <div>
                 <label className="text-sm text-slate-600 mb-1 block">转入科室</label>
-                <DeptSearchSelect value={toDept} onChange={setToDept} placeholder="搜索选择转入科室" />
+                <DepartmentSelect value={toDept} onChange={(d) => setToDept(d.name)} placeholder="搜索选择转入科室" allowCreate />
               </div>
               <div>
                 <label className="text-sm text-slate-600 mb-1 block">转出医师</label>
-                <DoctorSearchSelect value={fromDoctor} onChange={setFromDoctor} placeholder="搜索选择转出医师" />
+                <DoctorSelect value={fromDoctor} onChange={(d) => setFromDoctor(d.name)} placeholder="搜索选择转出医师" allowCreate />
               </div>
               <div>
                 <label className="text-sm text-slate-600 mb-1 block">转入医师</label>
-                <DoctorSearchSelect value={toDoctor} onChange={setToDoctor} placeholder="搜索选择转入医师" />
+                <DoctorSelect value={toDoctor} onChange={(d) => setToDoctor(d.name)} placeholder="搜索选择转入医师" allowCreate />
               </div>
             </div>
             <div>
               <label className="text-sm text-slate-600 mb-1 block">入院诊断</label>
-              <DiagnosisSearchSelect
+              <DiagnosisSelect
                 value={admissionDiagnosis}
-                onChange={setAdmissionDiagnosis}
+                onChange={(d) => setAdmissionDiagnosis(d.name)}
                 placeholder="搜索或输入入院诊断"
+                allowCreate
               />
             </div>
             <div>

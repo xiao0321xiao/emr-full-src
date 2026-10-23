@@ -1,6 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { EXAM_ITEMS, EXAM_CATEGORIES, searchExamItems, type ExamItem } from '@client/src/data/exam-items';
+import { EXAM_ITEMS, EXAM_CATEGORIES, type ExamItem } from '@client/src/data/exam-items';
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,9 @@ import {
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Search, Check, Grid3X3 } from 'lucide-react';
+import { listExamItems } from '@client/src/api/his';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import type { ExamItem as SharedExamItem } from '@shared/api.interface';
 
 interface ExamItemSelectProps {
   value: string[];
@@ -25,6 +28,22 @@ interface ExamItemSelectProps {
   enableModal?: boolean;
 }
 
+function sharedExamToLocal(item: SharedExamItem): ExamItem {
+  return {
+    id: item.id,
+    name: item.name,
+    code: item.code,
+    category: item.category,
+    type: item.type,
+    price: item.price,
+    unit: item.unit,
+    specimen: item.specimen,
+    description: item.description,
+    subCategory: item.subCategory,
+    aliases: item.aliases,
+  };
+}
+
 export function ExamItemSelect({
   value,
   onChange,
@@ -32,13 +51,55 @@ export function ExamItemSelect({
   placeholder = '请选择检查/检验项目',
   width,
   disabled,
-  allowCreate = false,
+  allowCreate = true,
   onCreate,
   enableModal = true,
 }: ExamItemSelectProps) {
-  const baseItems = typeFilter
-    ? EXAM_ITEMS.filter((item) => item.type === typeFilter)
-    : EXAM_ITEMS;
+  // API 加载
+  const [apiItems, setApiItems] = useState<ExamItem[] | null>(null);
+  const [apiCategories, setApiCategories] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const res = await listExamItems({ pageSize: 500 });
+        if (mounted) {
+          const items = res.items || [];
+          if (items.length > 0) {
+            setApiItems(items.map(sharedExamToLocal));
+            setApiCategories(res.categories || []);
+          } else {
+            setApiItems(null);
+          }
+        }
+      } catch (err) {
+        logger.error('加载检查项目失败，使用本地字典', err);
+        if (mounted) setApiItems(null);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const baseItems = useMemo(() => {
+    const source = apiItems && apiItems.length > 0 ? apiItems : EXAM_ITEMS;
+    if (typeFilter) {
+      return source.filter((item) => item.type === typeFilter);
+    }
+    return source;
+  }, [apiItems, typeFilter]);
+
+  const categories = useMemo(() => {
+    if (apiCategories.length > 0) return apiCategories;
+    return EXAM_CATEGORIES as unknown as string[];
+  }, [apiCategories]);
+
   const [customItems, setCustomItems] = useState<ExamItem[]>([]);
   const items = useMemo(
     () => [...baseItems, ...customItems],
@@ -51,7 +112,7 @@ export function ExamItemSelect({
   const [modalSearch, setModalSearch] = useState('');
   const [modalSelected, setModalSelected] = useState<ExamItem[]>([]);
 
-  const categoryTabs = useMemo(() => ['全部', ...EXAM_CATEGORIES], []);
+  const categoryTabs = useMemo(() => ['全部', ...categories], [categories]);
 
   const modalFilteredItems = useMemo(() => {
     const kw = modalSearch.trim().toLowerCase();
@@ -117,6 +178,8 @@ export function ExamItemSelect({
     }
   };
 
+  const displayPlaceholder = loading ? '加载中...' : placeholder;
+
   return (
     <div className="flex gap-2 items-start">
       <div className="flex-1 min-w-0">
@@ -128,11 +191,11 @@ export function ExamItemSelect({
           labelKey="name"
           valueKey="id"
           multiple
-          placeholder={placeholder}
+          placeholder={displayPlaceholder}
           allowCreate={allowCreate}
           onCreate={handleCreate}
           width={width}
-          disabled={disabled}
+          disabled={disabled || loading}
           emptyText="无匹配项目"
           createText={(kw) => `新建项目：${kw}`}
           renderItem={(item, selected) => (
@@ -167,7 +230,7 @@ export function ExamItemSelect({
           variant="outline"
           size="sm"
           onClick={handleOpenModal}
-          disabled={disabled}
+          disabled={disabled || loading}
           className="flex-shrink-0 h-9"
         >
           <Grid3X3 size={14} className="mr-1.5" />

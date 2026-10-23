@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   MessageSquare,
@@ -8,7 +8,6 @@ import {
   Users,
   Calendar,
   FileText,
-  Search,
   X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -16,20 +15,13 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@client/src/components/ui/popover';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import type { Doctor } from '@client/src/data/doctors';
-import { useDoctors } from '@client/src/hooks/useDoctors';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
-import { cn } from '@client/src/lib/utils';
 
 interface DiscussionRecord {
   id: string;
@@ -45,99 +37,6 @@ interface DiscussionRecord {
 }
 
 const INITIAL_RECORDS: DiscussionRecord[] = [];
-
-function DoctorSearchSelect({
-  value,
-  onChange,
-  placeholder = '搜索选择医生',
-}: {
-  value: string;
-  onChange: (name: string) => void;
-  placeholder?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const { doctors, loading } = useDoctors();
-
-  const filtered = useMemo(() => {
-    const kw = search.trim().toLowerCase();
-    if (!kw) return doctors.slice(0, 10);
-    return doctors.filter(
-      (d) =>
-        d.name.toLowerCase().includes(kw) ||
-        d.department.toLowerCase().includes(kw) ||
-        d.title.toLowerCase().includes(kw),
-    ).slice(0, 20);
-  }, [doctors, search]);
-
-  const handleSelect = (doc: Doctor) => {
-    onChange(doc.name);
-    setOpen(false);
-    setSearch('');
-  };
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className={cn(
-            'w-full justify-between font-normal h-9',
-            loading && 'opacity-60',
-            !value && 'text-muted-foreground',
-          )}
-        >
-          <span className="truncate">{loading ? '加载中...' : (value || placeholder)}</span>
-          {value ? (
-            <X
-              className="w-3.5 h-3.5 shrink-0 opacity-50 hover:opacity-100"
-              onClick={(e) => {
-                e.stopPropagation();
-                onChange('');
-              }}
-            />
-          ) : (
-            <Search className="w-3.5 h-3.5 shrink-0 opacity-50" />
-          )}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-72 p-2" align="start">
-        <div className="relative mb-2">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜索医生姓名/科室"
-            className="pl-7 h-8 text-sm"
-            autoFocus
-          />
-        </div>
-        <div className="max-h-56 overflow-y-auto space-y-0.5">
-          {loading ? (
-            <div className="py-6 text-center text-xs text-slate-400">加载中...</div>
-          ) : filtered.length === 0 ? (
-            <div className="py-6 text-center text-xs text-slate-400">无匹配医生</div>
-          ) : (
-            filtered.map((doc) => (
-              <button
-                key={doc.id}
-                type="button"
-                onClick={() => handleSelect(doc)}
-                className={cn(
-                  'w-full text-left px-2 py-1.5 rounded text-sm hover:bg-blue-50 transition-colors',
-                  value === doc.name && 'bg-blue-50',
-                )}
-              >
-                <div className="font-medium text-slate-800">{doc.name}</div>
-                <div className="text-xs text-slate-400">{doc.title} · {doc.department}</div>
-              </button>
-            ))
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 export default function EmrDiscussionPage() {
   const [records, setRecords] = useState<DiscussionRecord[]>([]);
@@ -293,18 +192,19 @@ export default function EmrDiscussionPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
                 <label className="text-sm text-slate-600 mb-1 block">主持人</label>
-                <DoctorSearchSelect value={chairman} onChange={setChairman} placeholder="搜索选择主持人" />
+                <DoctorSelect value={chairman} onChange={(d) => setChairman(d.name)} placeholder="搜索选择主持人" allowCreate />
               </div>
               <div>
                 <label className="text-sm text-slate-600 mb-1 block">参加人员（搜索添加）</label>
                 <div className="flex gap-2 mb-2">
                   <div className="flex-1">
-                    <DoctorSearchSelect
+                    <DoctorSelect
                       value={attendeeInput}
-                      onChange={(name) => {
-                        if (name) addAttendee(name);
+                      onChange={(d) => {
+                        if (d?.name) addAttendee(d.name);
                       }}
                       placeholder="搜索并添加医生"
+                      allowCreate
                     />
                   </div>
                 </div>

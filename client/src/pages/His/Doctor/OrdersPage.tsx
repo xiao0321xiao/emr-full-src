@@ -4,7 +4,7 @@ import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisInpatient, HisOrder } from '@shared/api.interface';
 import { showConfirm } from '@lark-apaas/client-toolkit';
-import { DrugSelect, ExamItemSelect } from '@client/src/components/selectors';
+import { DrugSelect, ExamItemSelect, SurgerySelect } from '@client/src/components/selectors';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import {
   DOSAGE_UNIT_OPTIONS,
@@ -20,8 +20,7 @@ import {
 } from '@client/src/data/drugs';
 import type { ExamItem } from '@client/src/data/exam-items';
 import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList } from 'lucide-react';
-import { SURGERY_CATALOG, type SurgeryItem } from '@client/src/data/surgery-catalog';
-import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import type { SurgeryItem } from '@client/src/data/surgery-catalog';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
 const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
@@ -283,16 +282,6 @@ export default function OrdersPage() {
   const [surgeryDate, setSurgeryDate] = useState('');
   const [anesthesiaType, setAnesthesiaType] = useState('全身麻醉');
   const [surgeryGrade, setSurgeryGrade] = useState('');
-
-  const gradeBadgeClass = (grade: string): string => {
-    switch (grade) {
-      case '一级': return 'bg-slate-100 text-slate-600';
-      case '二级': return 'bg-green-100 text-green-700';
-      case '三级': return 'bg-blue-100 text-blue-700';
-      case '四级': return 'bg-red-100 text-red-700';
-      default: return 'bg-slate-100 text-slate-600';
-    }
-  };
 
   // 护理医嘱状态
   const [nursingLevel, setNursingLevel] = useState('一级护理');
@@ -1343,30 +1332,12 @@ export default function OrdersPage() {
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
                           手术名称 <span className="text-red-500">*</span>
                         </label>
-                        <SearchableSelect<SurgeryItem>
-                          items={SURGERY_CATALOG}
-                          value={selectedSurgery?.id || ''}
-                          onChange={handleSurgeryItemSelect}
-                          searchKeys={['name', 'icd9Code', 'chapter', 'grade', 'system']}
-                          labelKey="name"
-                          valueKey="id"
-                          placeholder="搜索手术名称/ICD编码/章节/分级，如：阑尾切除、47.09..."
-                          renderItem={(item, selected) => (
-                            <div className="flex flex-col gap-0.5">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-medium text-sm truncate">{item.name}</span>
-                                <span className={`text-[10px] px-1.5 py-0.5 rounded font-medium flex-shrink-0 ${gradeBadgeClass(item.grade)}`}>
-                                  {item.grade}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-2 text-xs text-slate-500">
-                                <span className="font-mono">{item.icd9Code}</span>
-                                <span>·</span>
-                                <span className="truncate">{item.chapter}</span>
-                              </div>
-                            </div>
-                          )}
-                        />
+                        <SurgerySelect
+                           value={selectedSurgery?.id || ''}
+                           onChange={handleSurgeryItemSelect}
+                           placeholder="搜索手术名称/ICD编码/章节/分级，如：阑尾切除、47.09..."
+                           enableModal={false}
+                         />
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1.5">

@@ -1,6 +1,8 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { listDepartments } from '@client/src/api/his';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisDepartment } from '@shared/api.interface';
 
 interface DepartmentSelectBaseProps {
@@ -32,12 +34,41 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
     placeholder = '请选择科室',
     width,
     disabled,
-    allowCreate = false,
+    allowCreate = true,
     onCreate,
     multiple = false,
   } = props;
 
-  const baseItems = departments && departments.length > 0 ? departments : EXTRA_DEPARTMENTS;
+  const [serverDepts, setServerDepts] = useState<HisDepartment[] | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const res = await listDepartments();
+        if (mounted) {
+          setServerDepts(Array.isArray(res) ? res : []);
+        }
+      } catch (err) {
+        logger.error('加载科室列表失败，使用本地字典', err);
+        if (mounted) setServerDepts(null);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const baseItems = useMemo(() => {
+    if (departments && departments.length > 0) return departments;
+    if (serverDepts && serverDepts.length > 0) return serverDepts;
+    return EXTRA_DEPARTMENTS;
+  }, [departments, serverDepts]);
+
   const [customItems, setCustomItems] = useState<HisDepartment[]>([]);
   const items = useMemo(
     () => [...baseItems, ...customItems],
@@ -89,11 +120,11 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       labelKey="name"
       valueKey="id"
       subLabelKey="code"
-      placeholder={placeholder}
+      placeholder={loading ? '加载中...' : placeholder}
       allowCreate={allowCreate}
       onCreate={handleCreate}
       width={width}
-      disabled={disabled}
+      disabled={disabled || loading}
       multiple={multiple}
       emptyText="无匹配科室"
       createText={(kw) => `新建科室：${kw}`}

@@ -4,6 +4,7 @@ import { BedDouble, Filter, UserCheck } from 'lucide-react';
 import * as api from '@client/src/api';
 import type { HisDepartment, HisBed, HisInpatient } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { DepartmentSelect } from '@client/src/components/selectors';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
 // 将床位号统一格式化为「X号床位」
@@ -175,16 +176,14 @@ export default function BedsPage() {
         <Filter size={16} className="text-slate-500" />
         <div className="flex items-center gap-2">
           <label className="text-sm text-slate-600">科室：</label>
-           <ComboboxSelect
-             value={selectedDeptId}
-             onChange={setSelectedDeptId}
-             options={departments.map((dept) => ({ value: dept.id, label: dept.name }))}
-             placeholder="全部科室"
-             searchPlaceholder="搜索科室..."
-             allowCustom={true}
-             size="sm"
-             className="w-44"
-           />
+          <div className="w-44">
+            <DepartmentSelect
+              value={selectedDeptId}
+              onChange={(dept) => setSelectedDeptId(dept.id)}
+              placeholder="全部科室"
+              width="100%"
+            />
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <label className="text-sm text-slate-600">状态：</label>
