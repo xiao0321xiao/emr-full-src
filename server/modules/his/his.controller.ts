@@ -100,8 +100,12 @@ import type {
    CreateHisAdmissionRequestRequest,
    HisCreateBedRequest,
    HisUpdateBedRequest,
-   ExamItemListResponse,
-} from '@shared/api.interface';
+    ExamItemListResponse,
+   HisOutpatientSchedule,
+   HisInpatientSchedule,
+   HisNurseSchedule,
+   HisScheduleListResponse,
+ } from '@shared/api.interface';
 
 // ========== DTO ==========
 
@@ -1250,5 +1254,51 @@ export class HisController {
     await this.hisService.getCurrentUser(token);
     await this.hisService.rejectAdmissionRequest(id);
     return { success: true };
+  }
+
+  // 门诊排班列表，支持按科室、医生、星期几过滤
+  @Get('schedules/outpatient')
+  async listOutpatientSchedules(
+    @Query('departmentId') departmentId?: string,
+    @Query('doctorId') doctorId?: string,
+    @Query('dayOfWeek') dayOfWeek?: string,
+  ): Promise<HisScheduleListResponse<HisOutpatientSchedule>> {
+    return this.hisService.listOutpatientSchedules({
+      departmentId,
+      doctorId,
+      dayOfWeek: dayOfWeek !== undefined ? parseInt(dayOfWeek, 10) : undefined,
+    });
+  }
+
+  // 住院医生排班列表，支持按科室、医生、日期范围过滤
+  @Get('schedules/inpatient')
+  async listInpatientSchedules(
+    @Query('departmentId') departmentId?: string,
+    @Query('doctorId') doctorId?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ): Promise<HisScheduleListResponse<HisInpatientSchedule>> {
+    return this.hisService.listInpatientSchedules({
+      departmentId,
+      doctorId,
+      startDate,
+      endDate,
+    });
+  }
+
+  // 护士排班列表，支持按科室、护士、日期范围过滤
+  @Get('schedules/nurse')
+  async listNurseSchedules(
+    @Query('departmentId') departmentId?: string,
+    @Query('nurseId') nurseId?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ): Promise<HisScheduleListResponse<HisNurseSchedule>> {
+    return this.hisService.listNurseSchedules({
+      departmentId,
+      nurseId,
+      startDate,
+      endDate,
+    });
   }
 }

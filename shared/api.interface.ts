@@ -985,6 +985,7 @@ export interface HisUser {
   signatureUrl?: string;
   isActive: boolean;
   createdAt: string;
+  specialty?: string;
 }
 
 export interface HisLoginRequest {
@@ -1032,6 +1033,50 @@ export interface HisUpdateUserRequest {
 
 export interface HisUserListResponse {
   items: HisUser[];
+  total: number;
+}
+
+// ========== HIS 排班 ==========
+
+export interface HisOutpatientSchedule {
+  id: string;
+  doctorId: string;
+  doctorName?: string;
+  doctorTitle?: string;
+  departmentId: string;
+  departmentName?: string;
+  dayOfWeek: number;
+  period: string;
+  roomNo: string;
+  quota: number;
+  isActive: boolean;
+}
+
+export interface HisInpatientSchedule {
+  id: string;
+  doctorId: string;
+  doctorName?: string;
+  doctorTitle?: string;
+  departmentId: string;
+  departmentName?: string;
+  scheduleDate: string;
+  shiftType: string;
+  isActive: boolean;
+}
+
+export interface HisNurseSchedule {
+  id: string;
+  nurseId: string;
+  nurseName?: string;
+  departmentId: string;
+  departmentName?: string;
+  scheduleDate: string;
+  shiftType: string;
+  isActive: boolean;
+}
+
+export interface HisScheduleListResponse<T> {
+  items: T[];
   total: number;
 }
 

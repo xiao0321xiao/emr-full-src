@@ -23,7 +23,8 @@ import {
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
+import type { Doctor } from '@client/src/data/doctors';
+import { useDoctors } from '@client/src/hooks/useDoctors';
 import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
@@ -65,16 +66,18 @@ function DoctorSearchSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const { doctors, loading } = useDoctors();
 
   const filtered = useMemo(() => {
     const kw = search.trim().toLowerCase();
-    if (!kw) return DEFAULT_DOCTORS.slice(0, 10);
-    return DEFAULT_DOCTORS.filter(
+    if (!kw) return doctors.slice(0, 10);
+    return doctors.filter(
       (d) =>
         d.name.toLowerCase().includes(kw) ||
-        d.department.toLowerCase().includes(kw),
+        d.department.toLowerCase().includes(kw) ||
+        d.title.toLowerCase().includes(kw),
     ).slice(0, 20);
-  }, [search]);
+  }, [doctors, search]);
 
   const handleSelect = (doc: Doctor) => {
     onChange(doc.name);
@@ -90,9 +93,10 @@ function DoctorSearchSelect({
           className={cn(
             'w-full justify-between font-normal h-9',
             !value && 'text-muted-foreground',
+            loading && 'opacity-60',
           )}
         >
-          <span className="truncate">{value || placeholder}</span>
+          <span className="truncate">{loading ? '加载中...' : (value || placeholder)}</span>
           {value ? (
             <X
               className="w-3.5 h-3.5 shrink-0 opacity-50 hover:opacity-100"
@@ -118,7 +122,9 @@ function DoctorSearchSelect({
           />
         </div>
         <div className="max-h-56 overflow-y-auto space-y-0.5">
-          {filtered.length === 0 ? (
+          {loading ? (
+            <div className="py-6 text-center text-xs text-slate-400">加载中...</div>
+          ) : filtered.length === 0 ? (
             <div className="py-6 text-center text-xs text-slate-400">无匹配医生</div>
           ) : (
             filtered.map((doc) => (
