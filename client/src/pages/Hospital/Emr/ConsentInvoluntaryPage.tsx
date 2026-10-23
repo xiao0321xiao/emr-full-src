@@ -375,6 +375,21 @@ export default function ConsentInvoluntaryPage() {
 
         <Card>
           <CardContent className="p-8">
+            <div className="flex items-center gap-3 mb-6">
+              <Image
+                src={nailongEmblem}
+                alt="院徽"
+                className="w-12 h-12 rounded-full object-cover flex-shrink-0"
+              />
+              <div>
+                <div className="text-xl font-bold text-slate-800 tracking-wide">
+                  奶龙国第一人民医院
+                </div>
+                <div className="text-xs text-slate-500 mt-0.5">
+                  Nailong First People&apos;s Hospital
+                </div>
+              </div>
+            </div>
             <h1 className="text-2xl font-bold text-center text-slate-800 mb-2">非自愿住院治疗通知书</h1>
             <p className="text-center text-slate-500 text-xs mb-6">Involuntary Hospitalization Notice</p>
 
