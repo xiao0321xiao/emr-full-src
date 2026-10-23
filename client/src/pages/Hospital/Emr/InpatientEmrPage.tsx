@@ -21,7 +21,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {

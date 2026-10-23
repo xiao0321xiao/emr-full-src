@@ -16,7 +16,7 @@ import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, d
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { QRCodeSVG } from 'qrcode.react';

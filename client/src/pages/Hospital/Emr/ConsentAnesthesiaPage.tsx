@@ -30,7 +30,7 @@ import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { PatientSelector } from '@client/src/components/PatientSelector';
 import { Image } from '@client/src/components/ui/image';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
@@ -499,8 +499,23 @@ export default function ConsentAnesthesiaPage() {
                         placeholder={FULL_WIDTH_SPACES}
                       />
                     </div>
-                    <div className="w-20">
-                       <Input value={form.familyRelation} onChange={(e) => updateField('familyRelation', e.target.value)} className="text-sm" placeholder="关系" />
+                    <div className="w-28">
+                      <Select value={form.familyRelation} onValueChange={(v) => updateField('familyRelation', v)}>
+                        <SelectTrigger className="h-9 text-sm">
+                          <SelectValue placeholder="关系" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="本人">本人</SelectItem>
+                          <SelectItem value="配偶">配偶</SelectItem>
+                          <SelectItem value="父亲">父亲</SelectItem>
+                          <SelectItem value="母亲">母亲</SelectItem>
+                          <SelectItem value="儿子">儿子</SelectItem>
+                          <SelectItem value="女儿">女儿</SelectItem>
+                          <SelectItem value="兄弟姐妹">兄弟姐妹</SelectItem>
+                          <SelectItem value="法定监护人">法定监护人</SelectItem>
+                          <SelectItem value="其他">其他</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                 </div>

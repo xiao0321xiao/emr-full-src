@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   ArrowRightLeft,
@@ -24,6 +24,7 @@ import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
+import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
 import hospitalLogo from '@client/src/assets/hospital/hospital-logo-yellow.webp';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -141,6 +142,125 @@ function DoctorSearchSelect({
   );
 }
 
+function DiagnosisSearchSelect({
+  value,
+  onChange,
+  placeholder = '搜索诊断',
+}: {
+  value: string;
+  onChange: (name: string) => void;
+  placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+
+  const filtered = useMemo(() => {
+    const kw = search.trim().toLowerCase();
+    if (!kw) return GENERAL_DIAGNOSES.slice(0, 15);
+    return GENERAL_DIAGNOSES.filter((d) => {
+      if (d.name.toLowerCase().includes(kw)) return true;
+      if (d.icd10?.toLowerCase().includes(kw)) return true;
+      if (d.aliases?.some((a) => a.toLowerCase().includes(kw))) return true;
+      return false;
+    }).slice(0, 20);
+  }, [search]);
+
+  const handleSelect = (name: string) => {
+    onChange(name);
+    setOpen(false);
+    setSearch('');
+  };
+
+  const handleCustomAdd = () => {
+    if (!search.trim()) return;
+    onChange(search.trim());
+    setOpen(false);
+    setSearch('');
+  };
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="outline"
+          className={cn(
+            'w-full justify-between font-normal h-9',
+            !value && 'text-muted-foreground',
+          )}
+        >
+          <span className="truncate">{value || placeholder}</span>
+          {value ? (
+            <X
+              className="w-3.5 h-3.5 shrink-0 opacity-50 hover:opacity-100"
+              onClick={(e) => {
+                e.stopPropagation();
+                onChange('');
+              }}
+            />
+          ) : (
+            <Search className="w-3.5 h-3.5 shrink-0 opacity-50" />
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 p-2" align="start">
+        <div className="relative mb-2">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleCustomAdd();
+              }
+            }}
+            placeholder="搜索诊断名称/编码"
+            className="pl-7 h-8 text-sm"
+            autoFocus
+          />
+        </div>
+        <div className="max-h-56 overflow-y-auto space-y-0.5">
+          {filtered.length === 0 && search.trim() ? (
+            <button
+              type="button"
+              onClick={handleCustomAdd}
+              className="w-full text-left px-2 py-2 rounded text-sm hover:bg-blue-50 transition-colors text-blue-600"
+            >
+              + 自定义添加：{search}
+            </button>
+          ) : (
+            <>
+              {filtered.map((d) => (
+                <button
+                  key={d.key}
+                  type="button"
+                  onClick={() => handleSelect(d.name)}
+                  className={cn(
+                    'w-full text-left px-2 py-1.5 rounded text-sm hover:bg-blue-50 transition-colors',
+                    value === d.name && 'bg-blue-50',
+                  )}
+                >
+                  <div className="font-medium text-slate-800">{d.name}</div>
+                  <div className="text-xs text-slate-400">{d.icd10} · {d.department}</div>
+                </button>
+              ))}
+              {search.trim() && (
+                <button
+                  type="button"
+                  onClick={handleCustomAdd}
+                  className="w-full text-left px-2 py-2 rounded text-sm hover:bg-blue-50 transition-colors text-blue-600 border-t border-slate-100 mt-1 pt-2"
+                >
+                  + 自定义添加：{search}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function DeptSearchSelect({
   value,
   onChange,
@@ -225,8 +345,42 @@ function DeptSearchSelect({
 }
 
 export default function EmrTransferPage() {
-  const [records, setRecords] = useState<TransferRecord[]>(INITIAL_RECORDS);
-  const [patient, setPatient] = useState<Patient | null>(PATIENT_LIST[0]);
+  const [records, setRecords] = useState<TransferRecord[]>([]);
+  const [patient, setPatient] = useState<Patient | null>(null);
+
+  const STORAGE_KEY = 'emr_transfer';
+
+  // 切换患者时加载对应转科记录
+  useEffect(() => {
+    if (!patient) {
+      setRecords([]);
+      setShowNew(false);
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        setRecords(JSON.parse(saved));
+      } else {
+        setRecords([]);
+      }
+      setShowNew(false);
+    } catch {
+      setRecords([]);
+    }
+  }, [patient]);
+
+  // 保存到 localStorage
+  useEffect(() => {
+    if (!patient) return;
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(key, JSON.stringify(records));
+    } catch {
+      // ignore
+    }
+  }, [records, patient]);
   const [showNew, setShowNew] = useState(false);
   const [fromDept, setFromDept] = useState('');
   const [toDept, setToDept] = useState('');
@@ -245,6 +399,10 @@ export default function EmrTransferPage() {
     }
     if (!conditionSummary.trim()) {
       toast.error('请输入病情摘要');
+      return;
+    }
+    if (!patient) {
+      toast.error('请先选择患者');
       return;
     }
     const newRecord: TransferRecord = {
@@ -335,10 +493,10 @@ export default function EmrTransferPage() {
             </div>
             <div>
               <label className="text-sm text-slate-600 mb-1 block">入院诊断</label>
-              <Input
+              <DiagnosisSearchSelect
                 value={admissionDiagnosis}
-                onChange={(e) => setAdmissionDiagnosis(e.target.value)}
-                placeholder={patient?.diagnosis || '请输入入院诊断'}
+                onChange={setAdmissionDiagnosis}
+                placeholder="搜索或输入入院诊断"
               />
             </div>
             <div>

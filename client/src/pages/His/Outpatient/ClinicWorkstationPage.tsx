@@ -113,7 +113,8 @@ import * as api from '@client/src/api';
 import { createClinicRecord } from '@client/src/api/his/clinic-records';
 import * as hisApi from '@client/src/api/his';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+// 蓝色圆形奶龙院徽
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { Image } from '@client/src/components/ui/image';
 import { toPng } from 'html-to-image';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -127,6 +128,8 @@ interface Patient {
   status: '待诊' | '接诊中' | '已完成';
   regNo: string;
   visitNo: string;
+  phone?: string;
+  diagnosis?: string;
 }
 
 const mockPatients: Patient[] = [];
@@ -240,6 +243,26 @@ interface PrescriptionItem {
 const DOSAGE_UNIT_OPTIONS = [
   'mg', 'g', 'ml', '片', '粒', '袋', '支', 'IU', '瓶', '盒',
 ];
+
+// 年龄显示：0岁或空显示为"-"
+function displayAge(age?: number | string): string {
+  if (age === undefined || age === null || age === '' || age === 0 || age === '0') {
+    return '-';
+  }
+  return `${age} 岁`;
+}
+
+// 性别显示：空显示为"-"
+function displayGender(gender?: string): string {
+  if (!gender) return '-';
+  return gender;
+}
+
+// 手机号显示：空显示为"-"
+function displayPhone(phone?: string): string {
+  if (!phone) return '-';
+  return phone;
+}
 
 interface HistoryRecord {
   id: string;
@@ -471,7 +494,7 @@ function StatCard({ icon, value, label, iconBg, iconColor, active, onClick }: St
 
 function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string }) {
   return (
-    <h3 className="text-sm font-semibold text-slate-700 pb-1.5 border-b border-slate-200 flex items-center gap-2">
+    <h3 className="text-sm font-semibold text-slate-700 pb-1 border-b border-slate-200 flex items-center gap-2 print:text-[12px] print:pb-0.5">
       <span className="text-blue-600">{icon}</span>
       {title}
     </h3>
@@ -652,6 +675,17 @@ export default function ClinicWorkstationPage() {
 
   // 处方药品
   const [prescriptions, setPrescriptions] = useState<PrescriptionItem[]>([]);
+  // 加药弹窗
+  const [drugDialogOpen, setDrugDialogOpen] = useState(false);
+  const [drugDialogDrug, setDrugDialogDrug] = useState<DrugSpecItem | null>(null);
+  const [drugDialogDosage, setDrugDialogDosage] = useState('');
+  const [drugDialogDosageUnit, setDrugDialogDosageUnit] = useState('mg');
+  const [drugDialogUsage, setDrugDialogUsage] = useState('');
+  const [drugDialogFrequency, setDrugDialogFrequency] = useState('每日1次(QD)');
+  const [drugDialogDays, setDrugDialogDays] = useState(7);
+  const [drugDialogQuantity, setDrugDialogQuantity] = useState(1);
+  const [drugDialogUnit, setDrugDialogUnit] = useState('盒');
+  const [drugDialogNote, setDrugDialogNote] = useState('');
 
   // 历史病历
   const [historyRecords, setHistoryRecords] = useState<HistoryRecord[]>([]);
@@ -1233,6 +1267,8 @@ export default function ClinicWorkstationPage() {
       status: '待诊',
       regNo: `MZ${dateStr}${visitNo}`,
       visitNo,
+      phone: addPatientPhone || undefined,
+      diagnosis: addPatientDiagnosis.trim() || undefined,
     };
     if (addPatientDiagnosis.trim()) {
       (newPt as any).preliminaryDiagnosis = addPatientDiagnosis.trim();
@@ -2090,29 +2126,49 @@ export default function ClinicWorkstationPage() {
   };
 
   // ========== 处方操作 ==========
-  // 药品搜索与添加：从搜索结果中选中药品后，以药品默认用法/频次/用量初始化处方条目
-  // 医生可后续在列表中调整用法、用量、天数、数量等参数
+  // 选择药品后打开加药配置弹窗，让医生填写用法、用量、单位、天数、数量、备注等
   const addDrugToPrescription = (drug: DrugSpecItem) => {
+    setDrugDialogDrug(drug);
+    setDrugDialogDosage(drug.defaultDosage || '');
+    setDrugDialogDosageUnit(extractDoseUnitFromSpec(drug.spec) || 'mg');
+    setDrugDialogUsage(drug.defaultUsage || '口服');
+    setDrugDialogFrequency(drug.defaultFrequency || '每日1次(QD)');
+    setDrugDialogDays(7);
+    setDrugDialogQuantity(1);
+    setDrugDialogUnit(drug.unit || '盒');
+    setDrugDialogNote('');
+    setDrugDialogOpen(true);
+  };
+
+  const confirmDrugDialog = () => {
+    if (!drugDialogDrug) return;
     const newItem: PrescriptionItem = {
       id: `presc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      drugId: drug.id,
-      genericName: drug.genericName,
-      brandName: drug.brandName,
-      dosageForm: drug.dosageForm,
-      spec: drug.spec,
-      manufacturer: drug.manufacturer,
-      usage: drug.defaultUsage,
-      dosage: drug.defaultDosage,
-      dosageUnit: extractDoseUnitFromSpec(drug.spec),
-      frequency: drug.defaultFrequency,
-      days: 7,
-      quantity: 1,
-      unit: drug.unit,
-      price: drug.price,
-      note: '',
+      drugId: drugDialogDrug.id,
+      genericName: drugDialogDrug.genericName,
+      brandName: drugDialogDrug.brandName,
+      dosageForm: drugDialogDrug.dosageForm,
+      spec: drugDialogDrug.spec,
+      manufacturer: drugDialogDrug.manufacturer,
+      usage: drugDialogUsage,
+      dosage: drugDialogDosage,
+      dosageUnit: drugDialogDosageUnit,
+      frequency: drugDialogFrequency,
+      days: drugDialogDays,
+      quantity: drugDialogQuantity,
+      unit: drugDialogUnit,
+      price: drugDialogDrug.price,
+      note: drugDialogNote,
       patientRefused: false,
     };
     setPrescriptions((prev) => [...prev, newItem]);
+    setDrugDialogOpen(false);
+    setDrugDialogDrug(null);
+  };
+
+  const cancelDrugDialog = () => {
+    setDrugDialogOpen(false);
+    setDrugDialogDrug(null);
   };
 
   const updatePrescription = (id: string, field: keyof PrescriptionItem, value: string | number | boolean) => {
@@ -2247,7 +2303,7 @@ export default function ClinicWorkstationPage() {
                            {patient.name}
                          </TableCell>
                          <TableCell className="text-slate-600">{patient.gender}</TableCell>
-                         <TableCell className="text-slate-600">{patient.age}</TableCell>
+                         <TableCell className="text-slate-600">{displayAge(patient.age)}</TableCell>
                          <TableCell className="text-slate-600">{patient.department}</TableCell>
                           <TableCell>
                             <StatusBadge status={patient.status} />
@@ -2326,13 +2382,13 @@ export default function ClinicWorkstationPage() {
                     <div>
                       <div className="text-slate-500">性别</div>
                       <div className="font-medium text-slate-800 mt-0.5">
-                        {selectedPatient.gender}
+                        {displayGender(selectedPatient.gender)}
                       </div>
                     </div>
                     <div>
                       <div className="text-slate-500">年龄</div>
                       <div className="font-medium text-slate-800 mt-0.5">
-                        {selectedPatient.age} 岁
+                        {displayAge(selectedPatient.age)}
                       </div>
                     </div>
                     <div>
@@ -2499,7 +2555,7 @@ export default function ClinicWorkstationPage() {
 
       {/* 加号弹窗 */}
       <Dialog open={addPatientOpen} onOpenChange={setAddPatientOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto flex flex-col fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto flex flex-col fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 break-words">
           <DialogHeader>
             <DialogTitle className="text-lg text-center">新建就诊 / 加号</DialogTitle>
           </DialogHeader>
@@ -2615,6 +2671,151 @@ export default function ClinicWorkstationPage() {
             <Button onClick={handleAddPatient} className="bg-blue-600 hover:bg-blue-700">
               <Plus size={14} className="mr-1.5" />
               添加到候诊
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+       </Dialog>
+
+       {/* 加药配置弹窗 */}
+      <Dialog open={drugDialogOpen} onOpenChange={(o) => !o && cancelDrugDialog()}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="text-lg flex items-center gap-2">
+              <Pill size={18} className="text-blue-600" />
+              添加药品
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto space-y-4 py-2">
+            {/* 药品信息 */}
+            {drugDialogDrug && (
+              <div className="bg-blue-50/50 border border-blue-100 rounded-lg p-3 space-y-1">
+                <div className="font-semibold text-slate-800">
+                  {drugDialogDrug.genericName}
+                  {drugDialogDrug.brandName && drugDialogDrug.brandName !== drugDialogDrug.genericName && (
+                    <span className="text-slate-500 font-normal ml-1">
+                      （{drugDialogDrug.brandName}）
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-slate-500 flex flex-wrap gap-x-2 gap-y-0.5">
+                  <span>{drugDialogDrug.dosageForm}</span>
+                  <span className="text-slate-300">|</span>
+                  <span>{drugDialogDrug.spec}</span>
+                  <span className="text-slate-300">|</span>
+                  <span>{drugDialogDrug.manufacturer}</span>
+                  <span className="text-slate-300">|</span>
+                  <span className="text-blue-600 font-medium">¥{drugDialogDrug.price.toFixed(2)}/{drugDialogDrug.unit}</span>
+                </div>
+              </div>
+            )}
+
+            {/* 用法 */}
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">用法</Label>
+              <Select value={drugDialogUsage} onValueChange={setDrugDialogUsage}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {USAGE_OPTIONS.map((u) => (
+                    <SelectItem key={u} value={u}>{u}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* 用量 + 单位 */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">每次用量</Label>
+                <div className="flex gap-2">
+                  <Input
+                    value={drugDialogDosage}
+                    onChange={(e) => setDrugDialogDosage(e.target.value)}
+                    placeholder="用量"
+                    className="flex-1"
+                  />
+                  <Select
+                    value={drugDialogDosageUnit}
+                    onValueChange={setDrugDialogDosageUnit}
+                  >
+                    <SelectTrigger className="w-24">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DOSAGE_UNIT_OPTIONS.map((u) => (
+                        <SelectItem key={u} value={u}>{u}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">频次</Label>
+                <Select value={drugDialogFrequency} onValueChange={setDrugDialogFrequency}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FREQUENCY_OPTIONS.map((f) => (
+                      <SelectItem key={f} value={f}>{f}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* 天数 + 数量 + 单位 */}
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">用药天数</Label>
+                <Input
+                  type="number"
+                  value={drugDialogDays}
+                  onChange={(e) => setDrugDialogDays(parseInt(e.target.value) || 1)}
+                  min={1}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">数量</Label>
+                <Input
+                  type="number"
+                  value={drugDialogQuantity}
+                  onChange={(e) => setDrugDialogQuantity(parseInt(e.target.value) || 1)}
+                  min={1}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">计量单位</Label>
+                <Select value={drugDialogUnit} onValueChange={setDrugDialogUnit}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DOSAGE_UNIT_OPTIONS.map((u) => (
+                      <SelectItem key={u} value={u}>{u}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* 备注 */}
+            <div className="space-y-1.5">
+              <Label className="text-sm font-medium text-slate-700">备注 / 注意事项</Label>
+              <Textarea
+                value={drugDialogNote}
+                onChange={(e) => setDrugDialogNote(e.target.value)}
+                placeholder="如：饭后服用、睡前服用、皮试、注意过敏等"
+                rows={2}
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2 pt-2">
+            <Button variant="outline" onClick={cancelDrugDialog}>取消</Button>
+            <Button className="bg-blue-600 hover:bg-blue-700" onClick={confirmDrugDialog}>
+              <Plus size={14} className="mr-1.5" />
+              确认添加
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2822,11 +3023,11 @@ export default function ClinicWorkstationPage() {
               </div>
               <div>
                 <div className="text-slate-500 text-xs">性别</div>
-                <div className="font-medium text-slate-800">{selectedPatient?.gender}</div>
+                <div className="font-medium text-slate-800">{displayGender(selectedPatient?.gender)}</div>
               </div>
               <div>
                 <div className="text-slate-500 text-xs">年龄</div>
-                <div className="font-medium text-slate-800">{selectedPatient?.age} 岁</div>
+                <div className="font-medium text-slate-800">{displayAge(selectedPatient?.age)}</div>
               </div>
               <div>
                 <div className="text-slate-500 text-xs">科室</div>
@@ -2973,18 +3174,18 @@ export default function ClinicWorkstationPage() {
             </div>
            </DialogHeader>
 
-           <div id="print-content" className="space-y-3 print:space-y-2 py-2">
+           <div id="print-content" className="space-y-3 print:space-y-1.5 py-2 print:text-[11px] leading-relaxed">
              {/* ===== 打印抬头：医院logo + 名称 + 门诊病历标题 ===== */}
              <div className="print-header flex items-center justify-between pb-3 border-b-2 border-slate-700 mb-1">
                <div className="flex items-center gap-3">
                   <Image
                     src={hospitalEmblem}
                     alt="医院院徽"
-                    className="rounded-full object-cover print:h-12 h-12"
-                    style={{ height: '48px', width: '48px', borderRadius: '50%' }}
+                    className="rounded-full object-cover print:h-10 h-12"
+                     style={{ height: '48px', width: '48px', borderRadius: '50%' }}
                   />
                  <div>
-                   <div className="text-lg font-bold text-slate-800 tracking-wide print:text-xl">
+                   <div className="text-lg font-bold text-slate-800 tracking-wide print:text-base">
                      奶龙国第一人民医院
                    </div>
                    <div className="text-xs text-slate-500 mt-0.5">
@@ -2993,7 +3194,7 @@ export default function ClinicWorkstationPage() {
                  </div>
                </div>
                <div className="text-right">
-                 <div className="text-2xl font-bold text-slate-800 tracking-widest print:text-3xl">
+                  <div className="text-2xl font-bold text-slate-800 tracking-widest print:text-xl">
                    门 诊 病 历
                  </div>
                  <div className="text-xs text-slate-500 mt-1">
@@ -3003,34 +3204,38 @@ export default function ClinicWorkstationPage() {
              </div>
 
              {/* ===== 患者信息栏（紧凑2列网格） ===== */}
-             <div className="patient-info-bar grid grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-1 text-sm border-b border-slate-300 pb-2">
-               <div>
-                 <span className="text-slate-500">姓名：</span>
-                 <span className="font-medium text-slate-800">{selectedPatient?.name}</span>
-               </div>
-               <div>
-                 <span className="text-slate-500">性别：</span>
-                 <span className="font-medium text-slate-800">{selectedPatient?.gender}</span>
-               </div>
-               <div>
-                 <span className="text-slate-500">年龄：</span>
-                 <span className="font-medium text-slate-800">{selectedPatient?.age} 岁</span>
-               </div>
-               <div>
-                 <span className="text-slate-500">就诊号：</span>
-                 <span className="font-medium text-slate-800">{selectedPatient?.visitNo}</span>
-               </div>
-               <div>
-                 <span className="text-slate-500">就诊科室：</span>
-                 <span className="font-medium text-slate-800">{currentDept}</span>
-               </div>
-               <div>
-                 <span className="text-slate-500">就诊日期：</span>
-                 <span className="font-medium text-slate-800">
-                   {new Date().toLocaleDateString('zh-CN')}
-                 </span>
-               </div>
-             </div>
+               <div className="patient-info-bar grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-0.5 text-sm print:text-[11px] border-b border-slate-300 pb-1.5 print:pb-1">
+                <div>
+                  <span className="text-slate-500">姓名：</span>
+                  <span className="font-medium text-slate-800">{selectedPatient?.name}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">性别：</span>
+                  <span className="font-medium text-slate-800">{displayGender(selectedPatient?.gender)}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">年龄：</span>
+                  <span className="font-medium text-slate-800">{displayAge(selectedPatient?.age)}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">就诊号：</span>
+                  <span className="font-medium text-slate-800">{selectedPatient?.visitNo}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">手机号：</span>
+                  <span className="font-medium text-slate-800">{displayPhone(selectedPatient?.phone)}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500">就诊科室：</span>
+                  <span className="font-medium text-slate-800">{currentDept}</span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-slate-500">就诊日期：</span>
+                  <span className="font-medium text-slate-800">
+                    {new Date().toLocaleDateString('zh-CN')}
+                  </span>
+                </div>
+              </div>
 
             {/* ===== 2. 主诉 ===== */}
             <div>
@@ -3767,59 +3972,82 @@ export default function ClinicWorkstationPage() {
                     {rehabList.length > 0 && (
                       <div className="space-y-2">
                         {rehabList.map((item) => (
-                          <div
-                            key={item.id}
-                            className="border border-slate-200 rounded-md p-2 grid grid-cols-12 gap-2 items-center bg-slate-50/50"
-                          >
-                            <div className="col-span-4">
-                              <Select
-                                value={item.project}
-                                onValueChange={(v) => updateRehab(item.id, 'project', v)}
-                              >
-                                <SelectTrigger className="h-7 text-xs">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {REHAB_PROJECTS.map((p) => (
-                                    <SelectItem key={p} value={p} className="text-xs">
-                                      {p}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div className="col-span-3">
-                              <Input
-                                value={item.frequency}
-                                onChange={(e) =>
-                                  updateRehab(item.id, 'frequency', e.target.value)
-                                }
-                                placeholder="频次"
-                                className="h-7 text-xs"
-                              />
-                            </div>
-                            <div className="col-span-4">
-                              <Input
-                                value={item.course}
-                                onChange={(e) => updateRehab(item.id, 'course', e.target.value)}
-                                placeholder="疗程"
-                                className="h-7 text-xs"
-                              />
-                            </div>
-                            <div className="col-span-1 flex justify-end">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6 text-slate-400 hover:text-red-500"
-                                onClick={() => removeRehab(item.id)}
-                                aria-label="删除康复项目"
-                              >
-                                <Trash2 size={13} />
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
+                           <div
+                             key={item.id}
+                             className={`border border-slate-200 rounded-md p-2 grid grid-cols-12 gap-2 items-center bg-slate-50/50 ${item.patientRefused ? 'opacity-60' : ''}`}
+                           >
+                             <div className="col-span-4">
+                               <div className="flex items-center gap-2">
+                                 <Select
+                                   value={item.project}
+                                   onValueChange={(v) => updateRehab(item.id, 'project', v)}
+                                   disabled={item.patientRefused}
+                                 >
+                                   <SelectTrigger className="h-7 text-xs">
+                                     <SelectValue />
+                                   </SelectTrigger>
+                                   <SelectContent>
+                                     {REHAB_PROJECTS.map((p) => (
+                                       <SelectItem key={p} value={p} className="text-xs">
+                                         {p}
+                                       </SelectItem>
+                                     ))}
+                                   </SelectContent>
+                                 </Select>
+                                 {item.patientRefused && (
+                                   <Badge className="bg-red-50 text-red-600 text-[10px] h-5 flex-shrink-0 whitespace-nowrap">
+                                     患者拒绝
+                                   </Badge>
+                                 )}
+                               </div>
+                             </div>
+                             <div className="col-span-3">
+                               <Input
+                                 value={item.frequency}
+                                 onChange={(e) =>
+                                   updateRehab(item.id, 'frequency', e.target.value)
+                                 }
+                                 placeholder="频次"
+                                 className="h-7 text-xs"
+                                 disabled={item.patientRefused}
+                               />
+                             </div>
+                             <div className="col-span-3">
+                               <Input
+                                 value={item.course}
+                                 onChange={(e) => updateRehab(item.id, 'course', e.target.value)}
+                                 placeholder="疗程"
+                                 className="h-7 text-xs"
+                                 disabled={item.patientRefused}
+                               />
+                             </div>
+                             <div className="col-span-1 flex items-center justify-end gap-2">
+                               <div className="flex items-center gap-1">
+                                 <Checkbox
+                                   id={`rehab-refused-${item.id}`}
+                                   checked={item.patientRefused}
+                                   onCheckedChange={(v) =>
+                                     updateRehab(item.id, 'patientRefused', Boolean(v) as any)
+                                   }
+                                   className="h-3.5 w-3.5"
+                                 />
+                                 <label htmlFor={`rehab-refused-${item.id}`} className="text-[10px] text-slate-500 cursor-pointer whitespace-nowrap">
+                                   拒绝
+                                 </label>
+                               </div>
+                               <Button
+                                 type="button"
+                                 variant="ghost"
+                                 size="icon"
+                                 className="h-6 w-6 text-slate-400 hover:text-red-500"
+                                 onClick={() => removeRehab(item.id)}
+                                 aria-label="删除康复项目"
+                               >
+                                 <Trash2 size={13} />
+                               </Button>
+                             </div>
+                           </div>
+                         ))}
                       </div>
                     )}
                     <Button
@@ -3873,69 +4101,93 @@ export default function ClinicWorkstationPage() {
                     {otherTreatmentList.length > 0 && (
                       <div className="space-y-2">
                         {otherTreatmentList.map((item) => (
-                          <div
-                            key={item.id}
-                            className="border border-slate-200 rounded-md p-2 grid grid-cols-12 gap-2 items-center bg-slate-50/50"
-                          >
-                            <div className="col-span-4">
-                              <Input
-                                value={item.project}
-                                onChange={(e) =>
-                                  updateOtherTreatment(item.id, 'project', e.target.value)
-                                }
-                                placeholder="项目名称"
-                                className="h-7 text-xs"
-                              />
-                            </div>
-                            <div className="col-span-2">
-                              <Input
-                                value={item.frequency}
-                                onChange={(e) =>
-                                  updateOtherTreatment(item.id, 'frequency', e.target.value)
-                                }
-                                placeholder="频次"
-                                className="h-7 text-xs"
-                              />
-                            </div>
-                            <div className="col-span-2">
-                              <Input
-                                value={item.course}
-                                onChange={(e) =>
-                                  updateOtherTreatment(item.id, 'course', e.target.value)
-                                }
-                                placeholder="疗程"
-                                className="h-7 text-xs"
-                              />
-                            </div>
-                            <div className="col-span-3">
-                              <Input
-                                value={item.price ?? ''}
-                                onChange={(e) =>
-                                  updateOtherTreatment(
-                                    item.id,
-                                    'price',
-                                    e.target.value ? Number(e.target.value) : undefined,
-                                  )
-                                }
-                                placeholder="价格(元)"
-                                className="h-7 text-xs"
-                                type="number"
-                              />
-                            </div>
-                            <div className="col-span-1 flex justify-end">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-6 w-6 text-slate-400 hover:text-red-500"
-                                onClick={() => removeOtherTreatment(item.id)}
-                                aria-label="删除其他治疗"
-                              >
-                                <Trash2 size={13} />
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
+                           <div
+                             key={item.id}
+                             className={`border border-slate-200 rounded-md p-2 grid grid-cols-12 gap-2 items-center bg-slate-50/50 ${item.patientRefused ? 'opacity-60' : ''}`}
+                           >
+                             <div className="col-span-3">
+                               <div className="flex items-center gap-2">
+                                 <Input
+                                   value={item.project}
+                                   onChange={(e) =>
+                                     updateOtherTreatment(item.id, 'project', e.target.value)
+                                   }
+                                   placeholder="项目名称"
+                                   className="h-7 text-xs"
+                                   disabled={item.patientRefused}
+                                 />
+                                 {item.patientRefused && (
+                                   <Badge className="bg-red-50 text-red-600 text-[10px] h-5 flex-shrink-0 whitespace-nowrap">
+                                     患者拒绝
+                                   </Badge>
+                                 )}
+                               </div>
+                             </div>
+                             <div className="col-span-2">
+                               <Input
+                                 value={item.frequency}
+                                 onChange={(e) =>
+                                   updateOtherTreatment(item.id, 'frequency', e.target.value)
+                                 }
+                                 placeholder="频次"
+                                 className="h-7 text-xs"
+                                 disabled={item.patientRefused}
+                               />
+                             </div>
+                             <div className="col-span-2">
+                               <Input
+                                 value={item.course}
+                                 onChange={(e) =>
+                                   updateOtherTreatment(item.id, 'course', e.target.value)
+                                 }
+                                 placeholder="疗程"
+                                 className="h-7 text-xs"
+                                 disabled={item.patientRefused}
+                               />
+                             </div>
+                             <div className="col-span-2">
+                               <Input
+                                 value={item.price ?? ''}
+                                 onChange={(e) =>
+                                   updateOtherTreatment(
+                                     item.id,
+                                     'price',
+                                     e.target.value ? Number(e.target.value) : undefined,
+                                   )
+                                 }
+                                 placeholder="价格(元)"
+                                 className="h-7 text-xs"
+                                 type="number"
+                                 disabled={item.patientRefused}
+                               />
+                             </div>
+                             <div className="col-span-3 flex items-center justify-end gap-2">
+                               <div className="flex items-center gap-1">
+                                 <Checkbox
+                                   id={`other-refused-${item.id}`}
+                                   checked={item.patientRefused}
+                                   onCheckedChange={(v) =>
+                                     updateOtherTreatment(item.id, 'patientRefused', Boolean(v) as any)
+                                   }
+                                   className="h-3.5 w-3.5"
+                                 />
+                                 <label htmlFor={`other-refused-${item.id}`} className="text-[10px] text-slate-500 cursor-pointer whitespace-nowrap">
+                                   患者拒绝
+                                 </label>
+                               </div>
+                               <Button
+                                 type="button"
+                                 variant="ghost"
+                                 size="icon"
+                                 className="h-6 w-6 text-slate-400 hover:text-red-500"
+                                 onClick={() => removeOtherTreatment(item.id)}
+                                 aria-label="删除其他治疗"
+                               >
+                                 <Trash2 size={13} />
+                               </Button>
+                             </div>
+                           </div>
+                         ))}
                       </div>
                     )}
 
@@ -4503,12 +4755,11 @@ export default function ClinicWorkstationPage() {
             </div>
 
              {/* ===== 打印页脚 ===== */}
-             <div className="print-footer-block print:mt-4 text-center text-xs text-slate-400 border-t border-slate-200 pt-2">
-               <span>打印时间：{new Date().toLocaleString('zh-CN')}</span>
-             </div>
-
-             {/* ===== 14. 医师签名 ===== */}
-             <div className="pt-3 flex justify-end items-center gap-3 border-t border-slate-200 min-h-[60px]">
+             {/* ===== 14. 医师签名 + 打印时间（同一行，避免重叠） ===== */}
+              <div className="pt-3 flex justify-between items-end border-t border-slate-200 min-h-[60px] print:min-h-[50px] print:pt-2">
+                <div className="text-xs text-slate-400">
+                  打印时间：{new Date().toLocaleString('zh-CN')}
+                </div>
                {consultSigned ? (
                  <div className="flex items-center gap-2" role="group" aria-label="已签名，可取消">
                    <span className="text-sm text-slate-600">医师签名：</span>
@@ -4863,11 +5114,11 @@ export default function ClinicWorkstationPage() {
               </div>
               <div>
                 <div className="text-slate-500 text-xs">性别</div>
-                <div className="font-medium text-slate-800">{selectedPatient?.gender}</div>
+                <div className="font-medium text-slate-800">{displayGender(selectedPatient?.gender)}</div>
               </div>
               <div>
                 <div className="text-slate-500 text-xs">年龄</div>
-                <div className="font-medium text-slate-800">{selectedPatient?.age} 岁</div>
+                <div className="font-medium text-slate-800">{displayAge(selectedPatient?.age)}</div>
               </div>
               <div>
                 <div className="text-slate-500 text-xs">科室</div>

@@ -8964,7 +8964,9 @@ export const ICD9_SURGERY_LIST: Icd9SurgeryItem[] = [
   ...ICD9_SURGERY_CHUNK_20,
   ...ICD9_SURGERY_CHUNK_21,
   ...ICD9_SURGERY_CHUNK_22,
-  ...ICD9_SURGERY_CHUNK_23
+  ...ICD9_SURGERY_CHUNK_23,
+  {"id":"icd9_ext_001","code":"64.49","name":"阴茎延长术","chapter":"男性生殖器官手术","chapterCode":"60-64","system":"男性生殖系统","grade":"二级","aliases":["阴茎延长","延长术"]},
+  {"id":"icd9_ext_002","code":"64.41","name":"阴茎增粗术","chapter":"男性生殖器官手术","chapterCode":"60-64","system":"男性生殖系统","grade":"二级","aliases":["阴茎增粗","增粗术","阴茎加粗术"]},
 ];
 
 /** 按名称 / 编码 / 章节 / 系统 / 别名模糊搜索手术操作 */

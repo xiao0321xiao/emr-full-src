@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   MessageSquare,
@@ -25,7 +25,7 @@ import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { cn } from '@client/src/lib/utils';
@@ -134,8 +134,42 @@ function DoctorSearchSelect({
 }
 
 export default function EmrDiscussionPage() {
-  const [records, setRecords] = useState<DiscussionRecord[]>(INITIAL_RECORDS);
-  const [patient, setPatient] = useState<Patient | null>(PATIENT_LIST[0]);
+  const [records, setRecords] = useState<DiscussionRecord[]>([]);
+  const [patient, setPatient] = useState<Patient | null>(null);
+
+  const STORAGE_KEY = 'emr_discussion';
+
+  // 切换患者时加载对应讨论记录
+  useEffect(() => {
+    if (!patient) {
+      setRecords([]);
+      setShowNew(false);
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        setRecords(JSON.parse(saved));
+      } else {
+        setRecords([]);
+      }
+      setShowNew(false);
+    } catch {
+      setRecords([]);
+    }
+  }, [patient]);
+
+  // 保存到 localStorage
+  useEffect(() => {
+    if (!patient) return;
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(key, JSON.stringify(records));
+    } catch {
+      // ignore
+    }
+  }, [records, patient]);
   const [showNew, setShowNew] = useState(false);
   const [topic, setTopic] = useState('');
   const [location, setLocation] = useState('');
@@ -166,6 +200,10 @@ export default function EmrDiscussionPage() {
   const handleSave = () => {
     if (!topic.trim()) {
       toast.error('请输入讨论主题');
+      return;
+    }
+    if (!patient) {
+      toast.error('请先选择患者');
       return;
     }
     const newRecord: DiscussionRecord = {

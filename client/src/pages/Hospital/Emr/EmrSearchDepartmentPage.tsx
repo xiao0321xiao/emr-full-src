@@ -13,6 +13,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { PATIENT_LIST } from '@client/src/data/patients';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 
 interface DeptRecord {
   department: string;
@@ -31,9 +32,10 @@ interface DeptRecord {
   }[];
 }
 
-const DEPT_DATA: DeptRecord[] = [
-  {
-    department: '心血管内科',
+// 已有详细数据的科室（保留真实病历记录）
+const RICH_DEPT_DATA: Record<string, DeptRecord> = {
+  '心内科': {
+    department: '心内科',
     doctorCount: 12,
     emrCount: 156,
     inHospital: 28,
@@ -43,7 +45,7 @@ const DEPT_DATA: DeptRecord[] = [
       { id: '3', name: '陈奶奶', gender: '女', age: 72, doctor: '李医生', diagnosis: '高血压病3级', visitDate: '2024-01-15', emrType: '门诊' },
     ],
   },
-  {
+  '呼吸内科': {
     department: '呼吸内科',
     doctorCount: 8,
     emrCount: 98,
@@ -52,7 +54,7 @@ const DEPT_DATA: DeptRecord[] = [
       { id: '4', name: '李秀英', gender: '女', age: 68, doctor: '赵医生', diagnosis: '肺部感染', visitDate: '2024-01-15', emrType: '住院' },
     ],
   },
-  {
+  '神经内科': {
     department: '神经内科',
     doctorCount: 10,
     emrCount: 124,
@@ -61,42 +63,7 @@ const DEPT_DATA: DeptRecord[] = [
       { id: '5', name: '张志远', gender: '男', age: 65, doctor: '陈医生', diagnosis: '脑梗塞', visitDate: '2024-01-12', emrType: '住院' },
     ],
   },
-  {
-    department: '消化内科',
-    doctorCount: 7,
-    emrCount: 86,
-    inHospital: 15,
-    records: [],
-  },
-  {
-    department: '内分泌科',
-    doctorCount: 6,
-    emrCount: 72,
-    inHospital: 12,
-    records: [],
-  },
-  {
-    department: '内科',
-    doctorCount: 15,
-    emrCount: 210,
-    inHospital: 35,
-    records: [],
-  },
-  {
-    department: '外科',
-    doctorCount: 14,
-    emrCount: 180,
-    inHospital: 32,
-    records: [],
-  },
-  {
-    department: '骨科',
-    doctorCount: 8,
-    emrCount: 75,
-    inHospital: 16,
-    records: [],
-  },
-  {
+  '妇产科': {
     department: '妇产科',
     doctorCount: 10,
     emrCount: 132,
@@ -105,71 +72,8 @@ const DEPT_DATA: DeptRecord[] = [
       { id: '8', name: '孙丽华', gender: '女', age: 32, doctor: '李医生', diagnosis: '正常分娩', visitDate: '2024-01-16', emrType: '住院' },
     ],
   },
-  {
-    department: '儿科',
-    doctorCount: 9,
-    emrCount: 165,
-    inHospital: 20,
-    records: [],
-  },
-  {
-    department: '精神科',
-    doctorCount: 7,
-    emrCount: 88,
-    inHospital: 18,
-    records: [],
-  },
-  {
-    department: '全科医学科',
-    doctorCount: 5,
-    emrCount: 62,
-    inHospital: 8,
-    records: [],
-  },
-  {
-    department: '眼科',
-    doctorCount: 6,
-    emrCount: 58,
-    inHospital: 10,
-    records: [],
-  },
-  {
-    department: '耳鼻喉科',
-    doctorCount: 5,
-    emrCount: 52,
-    inHospital: 9,
-    records: [],
-  },
-  {
-    department: '皮肤科',
-    doctorCount: 4,
-    emrCount: 45,
-    inHospital: 5,
-    records: [],
-  },
-  {
-    department: '中医科',
-    doctorCount: 8,
-    emrCount: 95,
-    inHospital: 14,
-    records: [],
-  },
-  {
-    department: '康复科',
-    doctorCount: 6,
-    emrCount: 48,
-    inHospital: 16,
-    records: [],
-  },
-  {
-    department: '急诊科',
-    doctorCount: 11,
-    emrCount: 245,
-    inHospital: 22,
-    records: [],
-  },
-  {
-    department: '重症医学科',
+  'ICU': {
+    department: 'ICU',
     doctorCount: 6,
     emrCount: 42,
     inHospital: 18,
@@ -177,70 +81,31 @@ const DEPT_DATA: DeptRecord[] = [
       { id: '9', name: '陈大海', gender: '男', age: 65, doctor: 'ICU医生', diagnosis: '急性心梗术后', visitDate: '2024-01-12', emrType: '住院' },
     ],
   },
-  {
-    department: '麻醉科',
-    doctorCount: 7,
-    emrCount: 35,
-    inHospital: 0,
+};
+
+// 简单字符串哈希，用于生成确定性的科室统计数值
+function hashStr(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) {
+    h = ((h << 5) - h) + s.charCodeAt(i);
+    h |= 0;
+  }
+  return Math.abs(h);
+}
+
+// 从完整科室数据源生成全部科室列表，有数据的用丰富数据，没有的用确定性默认值
+const DEPT_DATA: DeptRecord[] = EXTRA_DEPARTMENTS.map((dept) => {
+  if (RICH_DEPT_DATA[dept.name]) return RICH_DEPT_DATA[dept.name];
+  const isClinical = dept.deptType === 'clinical';
+  const seed = hashStr(dept.name);
+  return {
+    department: dept.name,
+    doctorCount: (seed % 10) + 3,
+    emrCount: isClinical ? (seed % 120) + 30 : (seed % 200) + 50,
+    inHospital: isClinical ? (seed % 25) + 5 : 0,
     records: [],
-  },
-  {
-    department: '放射科',
-    doctorCount: 8,
-    emrCount: 320,
-    inHospital: 0,
-    records: [],
-  },
-  {
-    department: '检验科',
-    doctorCount: 10,
-    emrCount: 450,
-    inHospital: 0,
-    records: [],
-  },
-  {
-    department: '超声科',
-    doctorCount: 6,
-    emrCount: 180,
-    inHospital: 0,
-    records: [],
-  },
-  {
-    department: '心电图室',
-    doctorCount: 3,
-    emrCount: 120,
-    inHospital: 0,
-    records: [],
-  },
-  {
-    department: '内镜室',
-    doctorCount: 4,
-    emrCount: 65,
-    inHospital: 0,
-    records: [],
-  },
-  {
-    department: '病理科',
-    doctorCount: 5,
-    emrCount: 78,
-    inHospital: 0,
-    records: [],
-  },
-  {
-    department: '药剂科',
-    doctorCount: 12,
-    emrCount: 0,
-    inHospital: 0,
-    records: [],
-  },
-  {
-    department: '营养科',
-    doctorCount: 3,
-    emrCount: 25,
-    inHospital: 0,
-    records: [],
-  },
-];
+  };
+});
 
 export default function EmrSearchDepartmentPage() {
   const [keyword, setKeyword] = useState('');

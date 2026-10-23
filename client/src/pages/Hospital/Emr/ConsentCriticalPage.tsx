@@ -23,7 +23,7 @@ import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { PatientSelector } from '@client/src/components/PatientSelector';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
-import hospitalLogo from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalLogo = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import {
@@ -443,11 +443,22 @@ export default function ConsentCriticalPage() {
                 </div>
                 <div>
                   <label className="text-sm text-slate-600 mb-1 block">与患者关系</label>
-                  <Input
-                    value={form.familyRelation}
-                    onChange={(e) => updateField('familyRelation', e.target.value)}
-                    placeholder="请输入关系"
-                  />
+                  <Select value={form.familyRelation} onValueChange={(v) => updateField('familyRelation', v)}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="请选择关系" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="本人">本人</SelectItem>
+                      <SelectItem value="配偶">配偶</SelectItem>
+                      <SelectItem value="父亲">父亲</SelectItem>
+                      <SelectItem value="母亲">母亲</SelectItem>
+                      <SelectItem value="儿子">儿子</SelectItem>
+                      <SelectItem value="女儿">女儿</SelectItem>
+                      <SelectItem value="兄弟姐妹">兄弟姐妹</SelectItem>
+                      <SelectItem value="法定监护人">法定监护人</SelectItem>
+                      <SelectItem value="其他">其他</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
                   <label className="text-sm text-slate-600 mb-1 block">联系电话</label>

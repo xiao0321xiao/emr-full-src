@@ -33,7 +33,7 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { Image } from '@client/src/components/ui/image';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
@@ -63,27 +63,45 @@ const GENERIC_NAMES = Array.from(new Set(DRUG_SPEC_LIST.map((d) => d.genericName
 
 export default function EmrPrescriptionPage() {
   const [search, setSearch] = useState('');
-  const [drugs, setDrugs] = useState<PrescriptionDrug[]>(() => {
-    if (typeof window === 'undefined') return [
-      { id: '1', name: '阿司匹林肠溶片', brandName: '拜阿司匹灵', spec: '100mg · 30片/盒', dosageForm: '肠溶片', manufacturer: '拜耳医药', dosage: '100mg', usage: '口服', frequency: '每日一次', days: 30, quantity: 1, unit: '盒', price: 18.5 },
-      { id: '2', name: '阿托伐他汀钙片', brandName: '立普妥', spec: '40mg · 7片/盒', dosageForm: '片剂', manufacturer: '辉瑞制药', dosage: '40mg', usage: '口服', frequency: '每晚一次', days: 14, quantity: 2, unit: '盒', price: 56.0 },
-      { id: '3', name: '硝苯地平控释片', brandName: '拜新同', spec: '30mg · 7片/盒', dosageForm: '控释片', manufacturer: '拜耳医药', dosage: '30mg', usage: '口服', frequency: '每日一次', days: 14, quantity: 2, unit: '盒', price: 32.8 },
-    ];
-    try {
-      const saved = localStorage.getItem('emr_prescription_drugs');
-      if (saved) return JSON.parse(saved);
-    } catch { /* ignore */ }
-    return [
-      { id: '1', name: '阿司匹林肠溶片', brandName: '拜阿司匹灵', spec: '100mg · 30片/盒', dosageForm: '肠溶片', manufacturer: '拜耳医药', dosage: '100mg', usage: '口服', frequency: '每日一次', days: 30, quantity: 1, unit: '盒', price: 18.5 },
-      { id: '2', name: '阿托伐他汀钙片', brandName: '立普妥', spec: '40mg · 7片/盒', dosageForm: '片剂', manufacturer: '辉瑞制药', dosage: '40mg', usage: '口服', frequency: '每晚一次', days: 14, quantity: 2, unit: '盒', price: 56.0 },
-      { id: '3', name: '硝苯地平控释片', brandName: '拜新同', spec: '30mg · 7片/盒', dosageForm: '控释片', manufacturer: '拜耳医药', dosage: '30mg', usage: '口服', frequency: '每日一次', days: 14, quantity: 2, unit: '盒', price: 32.8 },
-    ];
-  });
+  const [drugs, setDrugs] = useState<PrescriptionDrug[]>([]);
   const [showResults, setShowResults] = useState(false);
   const [doctorSigned, setDoctorSigned] = useState(false);
-  const [patient, setPatient] = useState<Patient | null>(
-    PATIENT_LIST.find((p) => p.patientType === '门诊') ?? PATIENT_LIST[0],
-  );
+  const [patient, setPatient] = useState<Patient | null>(null);
+
+  const STORAGE_KEY = 'emr_prescription';
+
+  // 切换患者时加载对应处方
+  useEffect(() => {
+    if (!patient) {
+      setDrugs([]);
+      setDoctorSigned(false);
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        const data = JSON.parse(saved);
+        setDrugs(data.drugs || []);
+        setDoctorSigned(!!data.doctorSigned);
+      } else {
+        setDrugs([]);
+        setDoctorSigned(false);
+      }
+    } catch {
+      setDrugs([]);
+      setDoctorSigned(false);
+    }
+  }, [patient]);
+
+  // localStorage 持久化（按患者）
+  useEffect(() => {
+    if (!patient) return;
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(key, JSON.stringify({ drugs, doctorSigned }));
+    } catch { /* ignore */ }
+  }, [drugs, doctorSigned, patient]);
 
   // 规格厂家选择弹窗
   const [specDialogOpen, setSpecDialogOpen] = useState(false);
@@ -115,25 +133,6 @@ export default function EmrPrescriptionPage() {
   }, [specItems, specSearch]);
 
   const totalPrice = drugs.reduce((sum, d) => sum + d.price * d.quantity, 0);
-
-  // localStorage 持久化
-  useEffect(() => {
-    try {
-      localStorage.setItem('emr_prescription_drugs', JSON.stringify(drugs));
-    } catch { /* ignore */ }
-  }, [drugs]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('emr_prescription_doctor_signed', String(doctorSigned));
-    } catch { /* ignore */ }
-  }, [doctorSigned]);
-
-  useEffect(() => {
-    try {
-      if (patient) localStorage.setItem('emr_prescription_patient', JSON.stringify(patient));
-    } catch { /* ignore */ }
-  }, [patient]);
 
   // 点击通用名 → 打开规格选择弹窗
   const handleSelectGeneric = (genericName: string) => {

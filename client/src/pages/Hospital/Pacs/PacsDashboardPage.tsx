@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   ImageIcon,
   FileCheck,
@@ -10,10 +11,12 @@ import {
   CheckCircle,
   Clock,
   Server,
+  Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
+import { Input } from '@client/src/components/ui/input';
 import {
   Table,
   TableHeader,
@@ -75,13 +78,23 @@ const MOCK_MODALITY_STATS: { name: string; count: number; color: string }[] = []
 
 const MOCK_DEVICE_STATUS: { name: string; status: string; patientCount: number; avgTime: string }[] = [];
 
-const INITIAL_PENDING: PendingExam[] = [];
+const INITIAL_PENDING: PendingExam[] = [
+  { id: 'PE001', patientName: '李仁杰', modality: 'CT', bodyPart: '胸部', studyType: '胸部CT平扫', examTime: '2026-10-23 09:30', urgency: '普通' },
+  { id: 'PE002', patientName: '王秀兰', modality: 'MRI', bodyPart: '头部', studyType: '头颅MRI平扫+增强', examTime: '2026-10-23 08:45', urgency: '急诊' },
+  { id: 'PE003', patientName: '张志远', modality: 'DR', bodyPart: '腰椎', studyType: '腰椎正侧位', examTime: '2026-10-23 10:15', urgency: '普通' },
+  { id: 'PE004', patientName: '刘芳', modality: 'CT', bodyPart: '腹部', studyType: '腹部CT增强', examTime: '2026-10-23 07:50', urgency: '急查' },
+  { id: 'PE005', patientName: '赵大海', modality: '超声', bodyPart: '心脏', studyType: '心脏彩超', examTime: '2026-10-23 11:00', urgency: '普通' },
+];
 
 export default function PacsDashboardPage() {
-  const totalExams = 0;
-  const reportRate = 0;
-  const pendingReports = 0;
+  const [patientSearch, setPatientSearch] = useState('');
   const MOCK_PENDING_REPORTS = INITIAL_PENDING;
+  const filteredPending = MOCK_PENDING_REPORTS.filter((r) =>
+    patientSearch.trim() === '' || r.patientName.includes(patientSearch.trim())
+  );
+  const pendingReports = filteredPending.length;
+  const totalExams = MOCK_PENDING_REPORTS.length + 5; // 模拟今日已完成+待报告总数
+  const reportRate = totalExams > 0 ? Math.round((5 / totalExams) * 100) : 0;
 
   return (
     <div className="space-y-4">
@@ -232,13 +245,24 @@ export default function PacsDashboardPage() {
 
       {/* 待写报告列表 */}
       <Card className="overflow-hidden">
-        <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between">
-          <CardTitle className="text-base font-medium flex items-center gap-2">
-            <Clock className="w-4 h-4 text-amber-500" />
-            待写报告
-          </CardTitle>
-          <Badge variant="secondary" className="text-xs">共 {MOCK_PENDING_REPORTS.length} 例</Badge>
-        </CardHeader>
+         <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between gap-3">
+           <CardTitle className="text-base font-medium flex items-center gap-2">
+             <Clock className="w-4 h-4 text-amber-500" />
+             待写报告
+           </CardTitle>
+           <div className="flex items-center gap-3 ml-auto">
+             <div className="relative">
+               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+               <Input
+                 placeholder="搜索患者姓名"
+                 value={patientSearch}
+                 onChange={(e) => setPatientSearch(e.target.value)}
+                 className="pl-8 h-8 w-44 text-sm"
+               />
+             </div>
+             <Badge variant="secondary" className="text-xs">共 {filteredPending.length} 例</Badge>
+           </div>
+         </CardHeader>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -253,15 +277,15 @@ export default function PacsDashboardPage() {
                 <TableHead className="text-right">操作</TableHead>
               </TableRow>
             </TableHeader>
-             <TableBody>
-               {MOCK_PENDING_REPORTS.length === 0 ? (
-                 <TableRow>
-                   <TableCell colSpan={8} className="py-12 text-center text-slate-400 text-sm">
-                     暂无待写报告
-                   </TableCell>
-                 </TableRow>
-               ) : (
-                 MOCK_PENDING_REPORTS.map((item) => (
+              <TableBody>
+                {filteredPending.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} className="py-12 text-center text-slate-400 text-sm">
+                      {patientSearch ? '未找到匹配患者的报告' : '暂无待写报告'}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredPending.map((item) => (
                  <TableRow key={item.id} className="hover:bg-slate-50">
                   <TableCell className="font-mono text-sm text-slate-600">{item.id}</TableCell>
                   <TableCell className="font-medium text-slate-800">{item.patientName}</TableCell>

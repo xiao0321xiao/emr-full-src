@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   Skull,
@@ -19,7 +19,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { PatientSelector } from '@client/src/components/PatientSelector';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
@@ -27,23 +27,71 @@ import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
 export default function EmrDeathRecordPage() {
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(PATIENT_LIST[4].id);
-  const [patientName, setPatientName] = useState(PATIENT_LIST[4].name);
-  const [patientGender, setPatientGender] = useState<string>(PATIENT_LIST[4].gender);
-  const [patientAge, setPatientAge] = useState(String(PATIENT_LIST[4].age));
-  const [department, setDepartment] = useState(PATIENT_LIST[4].department);
-  const [bedNo, setBedNo] = useState(PATIENT_LIST[4].bedNo);
-  const [patientNo, setPatientNo] = useState(PATIENT_LIST[4].patientNo);
+  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
+  const [patientName, setPatientName] = useState('');
+  const [patientGender, setPatientGender] = useState<string>('');
+  const [patientAge, setPatientAge] = useState('');
+  const [department, setDepartment] = useState('');
+  const [bedNo, setBedNo] = useState('');
+  const [patientNo, setPatientNo] = useState('');
   const [deathTime, setDeathTime] = useState('');
 
   const [activeTab, setActiveTab] = useState('record');
   const [isEditing, setIsEditing] = useState(false);
   const [recordContent, setRecordContent] = useState('');
   const [discussionContent, setDiscussionContent] = useState('');
-  const [doctorName, setDoctorName] = useState('乐可');
+  const [doctorName, setDoctorName] = useState('');
   const [doctorSigned, setDoctorSigned] = useState(false);
-  const [hostDoctorName, setHostDoctorName] = useState('王德明');
+  const [hostDoctorName, setHostDoctorName] = useState('');
   const [hostDoctorSigned, setHostDoctorSigned] = useState(false);
+
+  const STORAGE_KEY = 'emr_death_record';
+
+  // 切换患者时加载对应数据
+  useEffect(() => {
+    if (!selectedPatientId) {
+      setRecordContent('');
+      setDiscussionContent('');
+      setDoctorName('');
+      setDoctorSigned(false);
+      setHostDoctorName('');
+      setHostDoctorSigned(false);
+      setDeathTime('');
+      setIsEditing(false);
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${selectedPatientId}`;
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        const data = JSON.parse(saved);
+        setRecordContent(data.recordContent || '');
+        setDiscussionContent(data.discussionContent || '');
+        setDoctorName(data.doctorName || '');
+        setDoctorSigned(!!data.doctorSigned);
+        setHostDoctorName(data.hostDoctorName || '');
+        setHostDoctorSigned(!!data.hostDoctorSigned);
+        setDeathTime(data.deathTime || '');
+      } else {
+        setRecordContent('');
+        setDiscussionContent('');
+        setDoctorName('');
+        setDoctorSigned(false);
+        setHostDoctorName('');
+        setHostDoctorSigned(false);
+        setDeathTime('');
+      }
+      setIsEditing(false);
+    } catch {
+      setRecordContent('');
+      setDiscussionContent('');
+      setDoctorName('');
+      setDoctorSigned(false);
+      setHostDoctorName('');
+      setHostDoctorSigned(false);
+      setDeathTime('');
+    }
+  }, [selectedPatientId]);
 
   const handlePatientChange = (patient: Patient) => {
     setSelectedPatientId(patient.id);
@@ -53,20 +101,31 @@ export default function EmrDeathRecordPage() {
     setDepartment(patient.department);
     setBedNo(patient.bedNo);
     setPatientNo(patient.patientNo);
-    setDeathTime('');
-    setRecordContent('');
-    setDiscussionContent('');
-    setDoctorName('乐可');
-    setDoctorSigned(false);
-    setHostDoctorName('王德明');
-    setHostDoctorSigned(false);
-    setIsEditing(false);
     setActiveTab('record');
+    setIsEditing(false);
   };
 
   const handleSave = () => {
-    toast.success('记录已保存');
-    setIsEditing(false);
+    if (!selectedPatientId) {
+      toast.error('请先选择患者');
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${selectedPatientId}`;
+      localStorage.setItem(key, JSON.stringify({
+        recordContent,
+        discussionContent,
+        doctorName,
+        doctorSigned,
+        hostDoctorName,
+        hostDoctorSigned,
+        deathTime,
+      }));
+      toast.success('记录已保存');
+      setIsEditing(false);
+    } catch {
+      toast.error('保存失败');
+    }
   };
 
   const handlePrint = () => {

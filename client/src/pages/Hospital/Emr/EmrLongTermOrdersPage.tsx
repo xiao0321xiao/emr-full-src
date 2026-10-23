@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { toast } from 'sonner';
 import {
   Pill,
@@ -38,7 +39,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { Image } from '@client/src/components/ui/image';
-import hospitalLogo from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalLogo = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 
 interface LongTermOrder {
   id: string;
@@ -82,7 +83,7 @@ export default function EmrLongTermOrdersPage() {
   const [stopReason, setStopReason] = useState('');
   const [showStop, setShowStop] = useState(false);
   const [stoppingId, setStoppingId] = useState('');
-  const [patient, setPatient] = useState<Patient | null>(PATIENT_LIST[0]);
+  const [patient, setPatient] = useState<Patient | null>(null);
   const [form, setForm] = useState({
     content: '',
     usage: '口服',
@@ -98,13 +99,35 @@ export default function EmrLongTermOrdersPage() {
   const [showDrugDropdown, setShowDrugDropdown] = useState(false);
   const drugInputRef = useRef<HTMLInputElement>(null);
 
+  // 切换患者时加载对应医嘱
   useEffect(() => {
+    if (!patient) {
+      setOrders([]);
+      return;
+    }
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        setOrders(JSON.parse(saved));
+      } else {
+        setOrders([]);
+      }
+    } catch {
+      setOrders([]);
+    }
+  }, [patient]);
+
+  // 医嘱变化时保存到对应患者的 localStorage
+  useEffect(() => {
+    if (!patient) return;
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(key, JSON.stringify(orders));
     } catch {
       // ignore
     }
-  }, [orders]);
+  }, [orders, patient]);
 
   const filteredDrugs = useMemo(() => {
     if (!drugSearch.trim()) return [];
@@ -237,8 +260,13 @@ export default function EmrLongTermOrdersPage() {
   };
 
   const handleSave = () => {
+    if (!patient) {
+      toast.error('请先选择患者');
+      return;
+    }
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(key, JSON.stringify(orders));
       toast.success('长期医嘱已保存');
     } catch {
       toast.error('保存失败');
@@ -460,15 +488,22 @@ export default function EmrLongTermOrdersPage() {
         </Card>
 
         {/* 打印时显示医师签名 */}
-        <div className="hidden print:flex justify-end mt-6">
-          <div className="text-right">
-            <div className="text-sm text-slate-600 mb-1">医师签名：</div>
-            <div className="font-serif italic text-xl text-blue-700">乐可</div>
-            <div className="text-xs text-slate-500 mt-1">
-              {new Date().toLocaleDateString('zh-CN')}
+        {orders.some((o) => o.doctorSigned) && (
+          <div className="hidden print:flex justify-end mt-6">
+            <div className="text-right">
+              <div className="text-sm text-slate-600 mb-1">医师签名：</div>
+              <Image
+                src={getDoctorSignature('乐可')}
+                alt="医师签名"
+                className="h-10 object-contain inline-block"
+                style={{ transform: 'rotate(-6deg)' }}
+              />
+              <div className="text-xs text-slate-500 mt-1">
+                {new Date().toLocaleDateString('zh-CN')}
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* 新增/编辑医嘱弹窗 */}

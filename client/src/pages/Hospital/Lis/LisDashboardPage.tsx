@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   FlaskConical,
   FileCheck,
@@ -9,10 +10,12 @@ import {
   Clock,
   CheckCircle,
   XCircle,
+  Search,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
+import { Input } from '@client/src/components/ui/input';
 import {
   Table,
   TableHeader,
@@ -62,18 +65,29 @@ function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardPro
 
 const MOCK_DEPT_STATS: { dept: string; count: number; percent: number; color: string }[] = [];
 
-const MOCK_URGENT_SAMPLES: { id: string; patientName: string; patientId: string; item: string; dept: string; priority: string; receivedAt: string; status: string }[] = [];
+const MOCK_URGENT_SAMPLES: { id: string; patientName: string; patientId: string; item: string; dept: string; priority: string; receivedAt: string; status: string }[] = [
+  { id: 'U001', patientName: '李仁杰', patientId: 'ZY20261001', item: '心肌酶谱+肌钙蛋白', dept: '心内科', priority: '急诊', receivedAt: '2026-10-23 09:15', status: '检验中' },
+  { id: 'U002', patientName: '王建国', patientId: 'ZY20261002', item: '血常规+CRP', dept: '呼吸内科', priority: '急查', receivedAt: '2026-10-23 08:30', status: '已完成' },
+  { id: 'U003', patientName: '李秀英', patientId: 'ZY20261003', item: '血气分析', dept: 'ICU', priority: '急诊', receivedAt: '2026-10-23 10:05', status: '检验中' },
+  { id: 'U004', patientName: '张志强', patientId: 'ZY20261004', item: '凝血功能', dept: '普外科', priority: '急查', receivedAt: '2026-10-23 07:45', status: '已完成' },
+  { id: 'U005', patientName: '陈美玲', patientId: 'ZY20261005', item: '血氨+肝功能', dept: '消化内科', priority: '急诊', receivedAt: '2026-10-23 09:50', status: '待复核' },
+];
 
 const MOCK_QC_STATUS: { name: string; status: string; lastCheck: string; result: string }[] = [];
 
 export default function LisDashboardPage() {
+  const [patientSearch, setPatientSearch] = useState('');
   const maxCount = Math.max(...MOCK_DEPT_STATS.map((d) => d.count), 1);
   const totalSamples = MOCK_DEPT_STATS.reduce((sum, d) => sum + d.count, 0);
   const completedRate = 0;
   const pendingReviews = 0;
-  const urgentSamples = 0;
   const qcAbnormalCount = 0;
   const qcTotalCount = 0;
+
+  const filteredSamples = MOCK_URGENT_SAMPLES.filter((s) =>
+    patientSearch.trim() === '' || s.patientName.includes(patientSearch.trim())
+  );
+  const urgentSamples = filteredSamples.length;
 
   const handleViewDetail = () => {
     toast.info('功能开发中');
@@ -220,15 +234,26 @@ export default function LisDashboardPage() {
 
       {/* 下部：急诊标本列表 */}
       <Card className="overflow-hidden">
-        <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between">
-          <CardTitle className="text-base font-medium flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-red-500" />
-            急诊/危急标本
-          </CardTitle>
-          <Badge variant="destructive" className="text-xs">
-            共 {MOCK_URGENT_SAMPLES.length} 份
-          </Badge>
-        </CardHeader>
+         <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-row items-center justify-between gap-3">
+           <CardTitle className="text-base font-medium flex items-center gap-2">
+             <AlertTriangle className="w-4 h-4 text-red-500" />
+             急诊/危急标本
+           </CardTitle>
+           <div className="flex items-center gap-3 ml-auto">
+             <div className="relative">
+               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+               <Input
+                 placeholder="搜索患者姓名"
+                 value={patientSearch}
+                 onChange={(e) => setPatientSearch(e.target.value)}
+                 className="pl-8 h-8 w-44 text-sm"
+               />
+             </div>
+             <Badge variant="destructive" className="text-xs">
+               共 {filteredSamples.length} 份
+             </Badge>
+           </div>
+         </CardHeader>
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -244,14 +269,14 @@ export default function LisDashboardPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {MOCK_URGENT_SAMPLES.length === 0 ? (
+              {filteredSamples.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-sm text-slate-400">
-                    暂无急诊/危急标本
+                    {patientSearch ? '未找到匹配患者的标本' : '暂无急诊/危急标本'}
                   </TableCell>
                 </TableRow>
               ) : (
-                MOCK_URGENT_SAMPLES.map((sample) => (
+                filteredSamples.map((sample) => (
                   <TableRow key={sample.id} className="hover:bg-slate-50">
                     <TableCell className="font-mono text-sm text-slate-600">{sample.id}</TableCell>
                     <TableCell className="font-medium text-slate-800">{sample.patientName}</TableCell>

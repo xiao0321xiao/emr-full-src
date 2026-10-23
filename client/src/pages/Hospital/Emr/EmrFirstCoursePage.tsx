@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   Stethoscope,
@@ -15,7 +15,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
@@ -30,15 +30,58 @@ interface CourseNote {
 const INITIAL_NOTES: CourseNote[] = [];
 
 export default function EmrFirstCoursePage() {
-  const [notes, setNotes] = useState<CourseNote[]>(INITIAL_NOTES);
+  const [notes, setNotes] = useState<CourseNote[]>([]);
   const [showNew, setShowNew] = useState(false);
   const [newContent, setNewContent] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
-  const [patient, setPatient] = useState<Patient | null>(PATIENT_LIST[0]);
+  const [patient, setPatient] = useState<Patient | null>(null);
+
+  const STORAGE_KEY = 'emr_first_course';
+
+  // 切换患者时加载对应病程记录
+  useEffect(() => {
+    if (!patient) {
+      setNotes([]);
+      setShowNew(false);
+      setNewContent('');
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        const data = JSON.parse(saved);
+        setNotes(data.notes || []);
+        setStatus(data.status || 'draft');
+      } else {
+        setNotes([]);
+        setStatus('draft');
+      }
+      setShowNew(false);
+      setNewContent('');
+    } catch {
+      setNotes([]);
+    }
+  }, [patient]);
+
+  // 保存到 localStorage
+  useEffect(() => {
+    if (!patient) return;
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(key, JSON.stringify({ notes, status }));
+    } catch {
+      // ignore
+    }
+  }, [notes, status, patient]);
 
   const handleAddNote = () => {
     if (!newContent.trim()) {
       toast.error('请输入病程内容');
+      return;
+    }
+    if (!patient) {
+      toast.error('请先选择患者');
       return;
     }
     const newNote: CourseNote = {
