@@ -38,7 +38,7 @@ import { Image } from '@client/src/components/ui/image';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 import { showConfirm } from '@lark-apaas/client-toolkit';
-import PatientSelect from '@client/src/components/PatientSelect';
+import { PatientSelect } from '@client/src/components/selectors';
 import { type Patient } from '@client/src/data/patients';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
@@ -223,10 +223,10 @@ export default function EmrPrescriptionPage() {
         <div className="flex items-center gap-2 shrink-0">
           <div className="w-64">
             <PatientSelect
-              value={patient?.id}
-              onChange={setPatient}
-              placeholder="选择患者"
-            />
+               value={patient?.id || ''}
+               onChange={setPatient}
+               placeholder="选择患者"
+             />
           </div>
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />

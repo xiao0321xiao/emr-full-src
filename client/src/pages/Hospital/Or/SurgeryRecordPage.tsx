@@ -32,6 +32,7 @@ import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
@@ -396,14 +397,11 @@ export default function SurgeryRecordPage() {
         </div>
         <div className="space-y-1">
           <Label className="text-xs">科室</Label>
-          <ComboboxSelect
+          <DepartmentSelect
             value={formData.dept}
-            onChange={(v) => setFormData({ ...formData, dept: v })}
-            options={['普通外科', '骨科', '心胸外科', '泌尿外科', '神经外科', '妇产科', '眼科', '耳鼻喉科'].map((d) => ({ value: d, label: d }))}
-            placeholder="请选择科室"
-            searchPlaceholder="搜索科室"
-            allowCustom
-            size="default"
+            onChange={(d) => setFormData({ ...formData, dept: d.name })}
+            placeholder="搜索或选择科室"
+            allowCreate
           />
         </div>
         <div className="space-y-1">

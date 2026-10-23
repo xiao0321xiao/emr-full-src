@@ -1252,12 +1252,24 @@ const TaskReportPage: React.FC = () => {
                                         else if (score >= 3) { sevLevel = '中度'; sevColor = '#fd7e14'; }
                                         else if (score >= 2) { sevLevel = '轻度'; sevColor = '#ffc107'; }
                                         else { sevLevel = '阴性'; }
-                                      } else if (norm && typeof norm === 'number') {
-                                        if (score >= norm * 1.5) { sevLevel = '偏高'; sevColor = '#dc3545'; }
-                                        else if (score >= norm * 1.2) { sevLevel = '略高'; sevColor = '#fd7e14'; }
-                                        else if (score <= norm * 0.7) { sevLevel = '偏低'; sevColor = '#3182ce'; }
-                                        else { sevLevel = '正常'; }
-                                      }
+                                       } else if (norm && typeof norm === 'number') {
+                                         if (score >= norm * 1.5) { sevLevel = '偏高'; sevColor = '#dc3545'; }
+                                         else if (score >= norm * 1.2) { sevLevel = '略高'; sevColor = '#fd7e14'; }
+                                         else if (score <= norm * 0.7) { sevLevel = '偏低'; sevColor = '#3182ce'; }
+                                         else { sevLevel = '正常'; }
+                                       } else {
+                                         const itemCount = (f as { index?: number[]; count?: number })?.index?.length
+                                           ?? (f as { count?: number })?.count
+                                           ?? 1;
+                                         const opt = typeof scale?.optionType === 'number' ? scale.optionType : 4;
+                                         const perItemMax = Math.max(opt - 1, 1);
+                                         const maxScore = itemCount * perItemMax;
+                                         const ratio = maxScore > 0 ? score / maxScore : 0;
+                                         if (ratio >= 0.67) { sevLevel = '重度'; sevColor = '#dc3545'; }
+                                         else if (ratio >= 0.34) { sevLevel = '中度'; sevColor = '#fd7e14'; }
+                                         else if (ratio >= 0.17) { sevLevel = '轻度'; sevColor = '#ffc107'; }
+                                         else { sevLevel = '无/轻微'; }
+                                       }
                                       return (
                                         <tr key={name}>
                                           <td style={{ border: '1px solid #aaa', padding: '5px 8px', fontSize: '13px', textAlign: 'center', verticalAlign: 'middle' }}>{name}</td>

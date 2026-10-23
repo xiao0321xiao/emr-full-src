@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
-import { Search, X, Pill } from 'lucide-react';
+import { useState, useRef, useEffect, useMemo } from 'react';
+import { Search, Pill } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -25,7 +25,9 @@ import {
   formatDrugDisplayName,
   type DrugSpecItem,
 } from '@client/src/data/drugs';
+import { listDrugInventory } from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import type { HisDrugInventory } from '@shared/api.interface';
 
 interface DrugSelectProps {
   value: string;
@@ -38,7 +40,30 @@ interface DrugSelectProps {
 }
 
 /**
- * 药品选择器（基于规格库）
+ * 将 HIS 药品库存数据转换为 DrugSpecItem 格式
+ */
+function hisDrugToDrugSpec(inv: HisDrugInventory): DrugSpecItem {
+  return {
+    id: inv.id,
+    genericName: inv.drugName,
+    brandName: inv.drugName,
+    dosageForm: '',
+    spec: inv.specLabel || '',
+    packageSpec: '',
+    manufacturer: inv.manufacturer || '',
+    unit: inv.unit,
+    price: inv.unitPrice,
+    stock: inv.quantity,
+    defaultUsage: '',
+    defaultFrequency: '',
+    defaultDosage: '',
+    category: inv.category || '其他',
+  };
+}
+
+/**
+ * 药品选择器（基于规格库 / 药品库存 API）
+ * - 优先从 API 拉取药品库存数据，失败 fallback 到前端内置字典
  * - 搜索结果直接命中具体规格 → 直接选中
  * - 只匹配到通用名层级（同一通用名多个规格）→ 弹出规格选择弹窗
  * - 处方行显示格式："通用名（商品名）剂型 规格 厂家"
@@ -58,6 +83,64 @@ export function DrugSelect({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
+  // API 加载状态
+  const [apiDrugs, setApiDrugs] = useState<DrugSpecItem[] | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    const load = async () => {
+      try {
+        const res = await listDrugInventory();
+        if (mounted) {
+          if (Array.isArray(res) && res.length > 0) {
+            setApiDrugs(res.map(hisDrugToDrugSpec));
+          } else {
+            setApiDrugs(null);
+          }
+        }
+      } catch (err) {
+        logger.error('加载药品库存失败，使用本地字典', err);
+        if (mounted) setApiDrugs(null);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // 搜索函数：优先用 API 数据，否则用本地字典
+  const doSearch = (kw: string): DrugSpecItem[] => {
+    const trimmed = kw.trim();
+    if (!trimmed) return [];
+    if (apiDrugs && apiDrugs.length > 0) {
+      const kwLower = trimmed.toLowerCase();
+      return apiDrugs.filter(
+        (drug) =>
+          drug.genericName.toLowerCase().includes(kwLower) ||
+          drug.brandName.toLowerCase().includes(kwLower) ||
+          drug.spec.toLowerCase().includes(kwLower) ||
+          drug.manufacturer.toLowerCase().includes(kwLower)
+      ).slice(0, 30);
+    }
+    return searchDrugSpecs(trimmed);
+  };
+
+  // 按通用名查找：优先用 API 数据
+  const findByGenericName = (genericName: string): DrugSpecItem[] => {
+    if (apiDrugs && apiDrugs.length > 0) {
+      const exact = apiDrugs.filter((d) => d.genericName === genericName);
+      if (exact.length > 0) return exact;
+      return apiDrugs.filter((d) =>
+        d.genericName.includes(genericName) || genericName.includes(d.genericName)
+      );
+    }
+    return findDrugSpecsByGenericName(genericName);
+  };
+
   // 规格选择弹窗
   const [specDialogOpen, setSpecDialogOpen] = useState(false);
   const [specGroup, setSpecGroup] = useState<DrugSpecItem[]>([]);
@@ -65,7 +148,7 @@ export function DrugSelect({
 
   const handleSearch = (kw: string) => {
     setKeyword(kw);
-    const items = searchDrugSpecs(kw);
+    const items = doSearch(kw);
     setResults(items);
     setActiveIndex(0);
   };
@@ -74,14 +157,18 @@ export function DrugSelect({
     setOpen(true);
     if (keyword) handleSearch(keyword);
     else {
-      setResults(DRUG_SPEC_LIST.slice(0, 20));
+      // 聚焦时显示前 20 条
+      const top20 = apiDrugs && apiDrugs.length > 0
+        ? apiDrugs.slice(0, 20)
+        : DRUG_SPEC_LIST.slice(0, 20);
+      setResults(top20);
       setActiveIndex(0);
     }
   };
 
   const handleSelect = (drug: DrugSpecItem) => {
     // 先检查：同一通用名是否有多个规格 → 是则弹出规格选择窗
-    const sameGeneric = findDrugSpecsByGenericName(drug.genericName);
+    const sameGeneric = findByGenericName(drug.genericName);
     if (sameGeneric.length > 1) {
       setSpecGroup(sameGeneric);
       setSpecGenericName(drug.genericName);
@@ -177,6 +264,8 @@ export function DrugSelect({
     return <Badge variant="destructive" className="text-xs">库存不足</Badge>;
   };
 
+  const displayPlaceholder = loading ? '加载中...' : placeholder;
+
   return (
     <div className={`relative ${className}`}>
       <div className="relative">
@@ -184,12 +273,12 @@ export function DrugSelect({
         <Input
           ref={inputRef}
           className={`pl-9 ${value ? '' : ''}`}
-          placeholder={placeholder}
+          placeholder={displayPlaceholder}
           value={keyword}
           onChange={(e) => handleSearch(e.target.value)}
           onFocus={handleFocus}
           onKeyDown={handleKeyDown}
-          disabled={disabled}
+          disabled={disabled || loading}
         />
       </div>
 
@@ -235,11 +324,13 @@ export function DrugSelect({
                         )}
                       </div>
                       <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
-                        <span>{drug.dosageForm}</span>
-                        <span className="text-slate-300">|</span>
-                        <span>{drug.spec}</span>
-                        <span className="text-slate-300">|</span>
-                        <span>{drug.manufacturer}</span>
+                        {drug.dosageForm && <span>{drug.dosageForm}</span>}
+                        {drug.dosageForm && drug.spec && <span className="text-slate-300">|</span>}
+                        {drug.spec && <span>{drug.spec}</span>}
+                        {(drug.dosageForm || drug.spec) && drug.manufacturer && (
+                          <span className="text-slate-300">|</span>
+                        )}
+                        {drug.manufacturer && <span>{drug.manufacturer}</span>}
                       </div>
                     </div>
                     <div className="text-right flex-shrink-0">
@@ -305,11 +396,11 @@ export function DrugSelect({
                     >
                       <TableCell className="font-medium text-slate-800">{drug.brandName}</TableCell>
                       <TableCell>
-                        <Badge variant="secondary" className="text-xs font-normal">{drug.dosageForm}</Badge>
+                        <Badge variant="secondary" className="text-xs font-normal">{drug.dosageForm || '-'}</Badge>
                       </TableCell>
-                      <TableCell className="text-slate-700">{drug.spec}</TableCell>
-                      <TableCell className="text-slate-600">{drug.manufacturer}</TableCell>
-                      <TableCell className="text-slate-500 text-sm">{drug.packageSpec}</TableCell>
+                      <TableCell className="text-slate-700">{drug.spec || '-'}</TableCell>
+                      <TableCell className="text-slate-600">{drug.manufacturer || '-'}</TableCell>
+                      <TableCell className="text-slate-500 text-sm">{drug.packageSpec || '-'}</TableCell>
                       <TableCell className="text-slate-500">{drug.unit}</TableCell>
                       <TableCell className="text-right font-semibold text-blue-600">¥{drug.price.toFixed(2)}</TableCell>
                       <TableCell className="text-center">
@@ -328,7 +419,6 @@ export function DrugSelect({
               </Table>
             )}
           </div>
-
           <DialogFooter>
             <Button variant="outline" onClick={() => setSpecDialogOpen(false)}>
               取消

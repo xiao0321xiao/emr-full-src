@@ -21,7 +21,7 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
-import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { PatientSelect } from '@client/src/components/selectors';
 
 interface VitalRecord {
   id: number;
@@ -235,14 +235,11 @@ export default function NisVitalSignsPage() {
           <div className="grid grid-cols-2 md:grid-cols-8 gap-3">
             <div>
               <label className="text-xs text-slate-500 mb-1 block">患者</label>
-              <ComboboxSelect
+              <PatientSelect
                 value={newRecord.patient}
-                onChange={(v) => setNewRecord((p) => ({ ...p, patient: v }))}
-                options={patientOptions}
+                onChange={(p) => setNewRecord((prev) => ({ ...prev, patient: p.name }))}
                 placeholder="请选择患者"
-                searchPlaceholder="搜索患者姓名"
-                allowCustom
-                size="default"
+                width="100%"
               />
             </div>
             <div>

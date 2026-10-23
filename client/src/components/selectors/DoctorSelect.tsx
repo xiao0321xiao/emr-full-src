@@ -22,7 +22,7 @@ export function DoctorSelect({
   placeholder = '请选择医生',
   width,
   disabled,
-  allowCreate = false,
+  allowCreate = true,
   onCreate,
   deptFilter,
 }: DoctorSelectProps) {

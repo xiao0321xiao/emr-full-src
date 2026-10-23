@@ -82,6 +82,7 @@ import {
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { USAGE_OPTIONS } from '@client/src/data/drug-database';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { DoctorSelect } from '@client/src/components/selectors';
 import {
   Dialog,
   DialogContent,
@@ -142,11 +143,7 @@ type FieldKey =
   | 'healthEducation';
 
 const ClinicConsultPage = () => {
-  const { doctors, loading: doctorsLoading } = useDoctors();
-  const doctorOptions = doctors.map((d) => ({
-    value: d.name,
-    label: `${d.name}（${d.title}·${d.department}）`,
-  }));
+  const { doctors } = useDoctors();
   const navigate = useNavigate();
   const { profile } = useDoctorProfile();
   // 当前病历主数据：从挂号信息初始化，包含主诉/诊断/处方等全部字段
@@ -3277,17 +3274,12 @@ const ClinicConsultPage = () => {
                                  <label className="text-[10px] text-[#718096] block mb-0.5">
                                    术者
                                 </label>
-                                <ComboboxSelect
-                                  value={item.surgeon ?? ''}
-                                  onChange={(val) =>
-                                    updateSurgeryItemField(item.key, 'surgeon', val)
+                                <DoctorSelect
+                                  value={doctors.find((d) => d.name === item.surgeon)?.id || ''}
+                                  onChange={(doc) =>
+                                    updateSurgeryItemField(item.key, 'surgeon', doc.name)
                                   }
-                                  options={doctorOptions}
-                                  placeholder={doctorsLoading ? '加载中...' : '选择术者'}
-                                  searchPlaceholder="搜索医生..."
-                                  allowCustom={true}
-                                  size="sm"
-                                  className="w-full h-7"
+                                  placeholder="选择术者"
                                 />
                               </div>
                             </div>
@@ -4542,18 +4534,13 @@ const ClinicConsultPage = () => {
                                        <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                          术者
                                       </label>
-                                      <ComboboxSelect
-                                        value={draft?.surgeon ?? ''}
-                                        onChange={(val) =>
-                                          updateSurgeryDraftField(surgery.id, 'surgeon', val)
-                                        }
-                                         options={doctorOptions}
-                                         placeholder={doctorsLoading ? '加载中...' : '选择术者'}
-                                        searchPlaceholder="搜索医生..."
-                                        allowCustom={true}
-                                        size="sm"
-                                        className="w-full h-7"
-                                      />
+                                       <DoctorSelect
+                                         value={doctors.find((d) => d.name === draft?.surgeon)?.id || ''}
+                                         onChange={(doc) =>
+                                           updateSurgeryDraftField(surgery.id, 'surgeon', doc.name)
+                                         }
+                                         placeholder="选择术者"
+                                       />
                                     </div>
                                   </div>
                                 )}
