@@ -254,8 +254,13 @@ export default function InpatientEmrPage() {
                 <div className="flex items-center gap-3">
                   <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
                   <div>
-                    <div className="text-xl font-bold text-slate-900">奶龙国第一人民医院</div>
-                    <div className="text-xs text-slate-600">The First People's Hospital of Nailong Kingdom</div>
+                    <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
+                    <div
+                      className="text-xs text-slate-600 mt-0.5"
+                      style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
+                    >
+                      Nailong First People&apos;s Hospital
+                    </div>
                   </div>
                 </div>
                 {selectedPatient && (

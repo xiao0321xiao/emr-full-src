@@ -225,9 +225,9 @@ export default function ConsentInvoluntaryPage() {
         .print-header { text-align: center; margin-bottom: 20px; }
         .print-letterhead { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
         .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-        .print-hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 2px; color: #000; }
+        .print-hospital-name { font-size: 26px; font-weight: bold; letter-spacing: 2px; color: #000; }
         .print-hospital-sub { font-size: 11px; color: #666; margin-top: 2px; letter-spacing: 1px; }
-        .print-title { font-size: 20px; font-weight: bold; text-align: center; margin: 16px 0 8px; letter-spacing: 2px; }
+        .print-title { font-size: 22px; font-weight: bold; text-align: center; margin: 16px 0 8px; letter-spacing: 2px; }
         .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
         .info-row { margin: 6px 0; }
         .info-label { font-weight: bold; }
@@ -249,7 +249,7 @@ export default function ConsentInvoluntaryPage() {
            <div style="display:inline-flex;align-items:center;gap:12px;">
              <img src="${nailongEmblem}" class="print-emblem" alt="院徽" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
              <div style="text-align:left;">
-               <div style="font-size:22px;font-weight:bold;letter-spacing:2px;color:#000;">奶龙国第一人民医院</div>
+                <div style="font-size:26px;font-weight:bold;letter-spacing:2px;color:#000;">奶龙国第一人民医院</div>
                <div style="font-size:11px;color:#666;margin-top:2px;letter-spacing:0.22em;text-align:justify;text-align-last:justify;">Nailong First People&apos;s Hospital</div>
              </div>
            </div>
@@ -386,9 +386,9 @@ export default function ConsentInvoluntaryPage() {
               style={{ height: '44px', width: '44px' }}
             />
             <div>
-              <div className="text-lg font-bold text-slate-800 tracking-wide">
-                奶龙国第一人民医院
-              </div>
+              <div className="text-3xl font-bold text-slate-800 tracking-wide">
+                 奶龙国第一人民医院
+               </div>
               <div
                 className="text-xs text-slate-500 mt-0.5"
                 style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
@@ -413,9 +413,9 @@ export default function ConsentInvoluntaryPage() {
                    className="w-12 h-12 rounded-full object-cover flex-shrink-0"
                  />
                  <div className="text-left">
-                   <div className="text-xl font-bold text-slate-800 tracking-wide">
-                     奶龙国第一人民医院
-                   </div>
+                    <div className="text-3xl font-bold text-slate-800 tracking-wide">
+                      奶龙国第一人民医院
+                    </div>
                    <div
                      className="text-xs text-slate-500 mt-0.5"
                      style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}

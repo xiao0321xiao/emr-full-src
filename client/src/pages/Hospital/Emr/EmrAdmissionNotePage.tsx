@@ -204,8 +204,13 @@ export default function EmrAdmissionNotePage() {
               <div className="flex items-center gap-3">
                 <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
                 <div>
-                  <div className="text-xl font-bold text-slate-900">奶龙国第一人民医院</div>
-                  <div className="text-xs text-slate-600">The First People's Hospital of Nailong Kingdom</div>
+              <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
+                   <div
+                     className="text-xs text-slate-600 mt-0.5"
+                     style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
+                   >
+                     Nailong First People&apos;s Hospital
+                   </div>
                 </div>
               </div>
                 <div className="text-right text-xs text-slate-600">
@@ -213,7 +218,7 @@ export default function EmrAdmissionNotePage() {
                   <div>科室：{patient?.department || ''} &nbsp; 床号：{patient?.bedNo || ''} &nbsp; 住院号：{patient?.patientNo || ''}</div>
                 </div>
             </div>
-            <h2 className="text-xl font-bold text-center text-slate-800 mb-6">入 院 记 录</h2>
+            <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">入 院 记 录</h2>
             {isEditing ? (
               <Textarea
                 value={content}
@@ -262,8 +267,8 @@ export default function EmrAdmissionNotePage() {
             <div className="flex items-center gap-3">
               <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
-                <div className="print-hospital-name">奶龙国第一人民医院</div>
-                <div className="print-hospital-en">The First People's Hospital of Nailong Kingdom</div>
+                 <div className="print-hospital-name">奶龙国第一人民医院</div>
+                 <div className="print-hospital-en">Nailong First People's Hospital</div>
               </div>
             </div>
             <div className="print-patient-info">
@@ -344,28 +349,30 @@ export default function EmrAdmissionNotePage() {
             border-radius: 50% !important;
             object-fit: cover !important;
           }
-          .print-hospital-name {
-            font-size: 20px !important;
-            font-weight: bold !important;
-            color: #1a365d !important;
-            line-height: 1.2 !important;
-          }
-          .print-hospital-en {
-            font-size: 10px !important;
-            color: #64748b !important;
-            letter-spacing: 0.05em !important;
-            margin-top: 2px !important;
-            font-family: Georgia, serif !important;
-          }
+           .print-hospital-name {
+             font-size: 26px !important;
+             font-weight: bold !important;
+             color: #1a365d !important;
+             line-height: 1.2 !important;
+           }
+           .print-hospital-en {
+             font-size: 10px !important;
+             color: #64748b !important;
+             letter-spacing: 0.22em !important;
+             margin-top: 2px !important;
+             font-family: Georgia, serif !important;
+             text-align: justify !important;
+             text-align-last: justify !important;
+           }
           .print-patient-info {
             text-align: right !important;
             font-size: 12px !important;
             color: #475569 !important;
             line-height: 1.8 !important;
           }
-          .print-title {
-            text-align: center !important;
-            font-size: 22px !important;
+           .print-title {
+             text-align: center !important;
+             font-size: 22px !important;
             font-weight: bold !important;
             color: #1e293b !important;
             margin: 10px 0 24px 0 !important;
