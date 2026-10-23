@@ -398,7 +398,12 @@ const RoutesComponent = () => {
 
   React.useEffect(() => {
     const pageTitle = getPageTitle(location.pathname);
-    document.title = `${pageTitle} - 奶龙国第一人民医院`;
+    const fullTitle = `${pageTitle} - 奶龙国第一人民医院`;
+    document.title = fullTitle;
+    const timer = window.setTimeout(() => {
+      document.title = fullTitle;
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [location.pathname]);
 
   const errorFallback = (

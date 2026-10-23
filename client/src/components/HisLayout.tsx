@@ -335,11 +335,6 @@ export default function HisLayout() {
     };
   }, [role]);
 
-  // 设置浏览器 tab 标题
-  useEffect(() => {
-    document.title = '奶龙国第一人民医院 HIS 系统';
-  }, []);
-
   // 从 localStorage 读取值班医生设置，默认选中乐可
   const [dutyDoctor, setDutyDoctor] = useState<DutyDoctorInfo>(() => {
     if (typeof window === 'undefined') {
