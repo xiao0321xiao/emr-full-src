@@ -90,7 +90,8 @@ export default function TransferPage() {
     const load = async () => {
       try {
         setBedsLoading(true);
-        const beds: HisBed[] = await api.his.listBeds(toDeptId, 'empty');
+        const res = await api.his.listBeds({ deptId: toDeptId, status: 'empty', pageSize: 500 });
+        const beds: HisBed[] = res.items;
         setTargetBeds(beds);
         if (beds.length > 0) {
           setToBedId(beds[0].id);

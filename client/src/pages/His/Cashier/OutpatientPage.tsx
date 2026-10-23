@@ -504,11 +504,12 @@ export default function OutpatientPage() {
     try {
       await api.his.deleteFeeRecord(record.id);
       setRecords((prev) => prev.filter((r) => r.id !== record.id));
-      toast('已作废');
-    } catch {
-      // API 可能没实现，前端删
-      setRecords((prev) => prev.filter((r) => r.id !== record.id));
-      toast('已作废');
+      removeDetailRecord(record.id);
+      toast.success('已作废');
+    } catch (error) {
+      logger.error('作废收费记录失败', error);
+      const message = (error as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
+      toast.error(message || '作废失败，请重试');
     }
   };
 

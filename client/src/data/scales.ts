@@ -341,6 +341,28 @@ export const scales: Record<string, ScaleConfig> = {
       ],
       toStandard: 'function(raw) { return Math.round(raw * 1.25); }',
     },
+    factors: {
+      '精神性-情感症状': {
+        index: [0, 2, 9, 12, 16, 18],
+        count: 6,
+        desc: '抑郁核心情感体验，包括情绪低落、哭泣、疲劳、坐卧不安、无价值感与自杀意念',
+      },
+      '躯体性障碍': {
+        index: [1, 3, 4, 5, 6, 7, 8],
+        count: 7,
+        desc: '躯体化症状，包括睡眠、食欲、性欲、体重、消化及心血管等不适',
+      },
+      '精神运动性迟滞': {
+        index: [10, 11, 13, 15],
+        count: 4,
+        desc: '思维与行为迟滞，包括思考困难、能力减退、无望感与决策困难',
+      },
+      '其他（绝望与易激惹）': {
+        index: [14, 17, 19],
+        count: 3,
+        desc: '易激惹、生活无意义感及兴趣减退等其他抑郁相关症状',
+      },
+    },
     questions: [
       '我感到情绪沮丧，郁闷',
       '我感到早晨心情最好',
@@ -415,6 +437,28 @@ export const scales: Record<string, ScaleConfig> = {
         },
       ],
       toStandard: 'function(raw) { return Math.round(raw * 1.25); }',
+    },
+    factors: {
+      '精神性焦虑': {
+        index: [0, 1, 2, 3, 4],
+        count: 5,
+        desc: '焦虑核心情绪体验，包括紧张不安、害怕、惊恐及担忧预感',
+      },
+      '运动性紧张': {
+        index: [5, 8, 12],
+        count: 3,
+        desc: '运动性紧张表现，包括发抖、静坐不能及呼吸不畅',
+      },
+      '躯体症状': {
+        index: [6, 7, 10, 11, 14],
+        count: 5,
+        desc: '躯体不适感，包括头痛、疲乏、头晕、晕厥感及消化不适',
+      },
+      '自主神经与睡眠障碍': {
+        index: [9, 13, 15, 16, 17, 18, 19],
+        count: 7,
+        desc: '自主神经功能紊乱及睡眠障碍，包括心悸、出汗、排尿频繁、面红及睡眠异常',
+      },
     },
     questions: [
       '我觉得比平常容易紧张和着急',

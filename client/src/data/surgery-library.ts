@@ -1277,6 +1277,18 @@ export const SURGERY_LIBRARY: SurgeryItem[] = [
   { id: 'surg_tcm_018', name: '中药离子导入', dept: '中医科', price: 60, note: '直流电药物离子导入' },
   { id: 'surg_tcm_019', name: '蜡疗', dept: '中医科', price: 40, note: '石蜡疗法' },
   { id: 'surg_tcm_020', name: '穴位贴敷治疗', dept: '中医科', price: 45, note: '单穴位' },
+
+  // ===== 泌尿外科-男科手术 (surg_male_001 - surg_male_010) =====
+  { id: 'surg_male_001', name: '阴茎延长术', dept: '泌尿外科', price: 12800, note: '阴茎浅悬韧带及部分深悬韧带切断术' },
+  { id: 'surg_male_002', name: '阴茎增粗术', dept: '泌尿外科', price: 15800, note: '自体脂肪/生物材料植入增粗' },
+  { id: 'surg_male_003', name: '阴茎背神经阻断术', dept: '泌尿外科', price: 8800, note: '选择性阴茎背神经切断术，用于原发性早泄' },
+  { id: 'surg_male_004', name: '包皮环切术', dept: '泌尿外科', price: 1200, note: '一次性包皮吻合器/传统环切' },
+  { id: 'surg_male_005', name: '精索静脉曲张高位结扎术', dept: '泌尿外科', price: 6500, note: '腹腔镜下精索静脉高位结扎术' },
+  { id: 'surg_male_006', name: '睾丸鞘膜积液翻转术', dept: '泌尿外科', price: 4800, note: '睾丸鞘膜切除翻转术' },
+  { id: 'surg_male_007', name: '附睾切除术', dept: '泌尿外科', price: 5600, note: '单侧附睾切除术' },
+  { id: 'surg_male_008', name: '尿道下裂修复术', dept: '泌尿外科', price: 18000, note: '尿道下裂一期/分期修复成形术' },
+  { id: 'surg_male_009', name: '隐匿阴茎矫正术', dept: '泌尿外科', price: 9800, note: '隐匿阴茎松解延长矫形术' },
+  { id: 'surg_male_010', name: '阴茎弯曲矫正术', dept: '泌尿外科', price: 10800, note: '阴茎白膜折叠/补片移植矫正术' },
 ];
 
 export const ANESTHESIA_TYPES = [
@@ -1327,5 +1339,22 @@ export function searchSurgeries(keyword: string): SurgeryItem[] {
   return SURGERY_LIBRARY.filter(
     (s) => s.name.toLowerCase().includes(kw) || s.dept.toLowerCase().includes(kw)
   );
+}
+
+const NO_ANESTHESIA_PATTERNS = [
+  '门诊', '复诊', '查房', '诊疗', '会诊', '咨询', '评估', '检查', '鉴定',
+  '常规检查', '体格检查', '精神状况', '认知功能', '智力检查', '记忆力', '注意力',
+  '人格检查', '情绪状态', '焦虑症状', '抑郁症状', '精神病性', '睡眠状况',
+  '心理治疗', '心理咨询', '行为治疗', '认知治疗', '家庭治疗', '团体治疗',
+  '针灸', '推拿', '理疗', '康复', '按摩', '牵引', '拔罐', '刮痧',
+  '穴位贴敷', '蜡疗', '离子导入', '光疗', '电疗', '磁疗', '超声治疗',
+  '换药', '拆线', '导尿', '灌肠', '洗胃', '吸氧', '雾化',
+];
+
+export function needsAnesthesia(surgeryName: string): boolean {
+  for (const pattern of NO_ANESTHESIA_PATTERNS) {
+    if (surgeryName.includes(pattern)) return false;
+  }
+  return true;
 }
 

@@ -254,27 +254,67 @@ export const TREATMENT_PLAN_OPTIONS = [
   { key: 'psychological-assessment', name: '心理测评' },
 ];
 
-export const PSYCHOLOGICAL_ASSESSMENT_SCALES: { key: string; name: string; englishAbbr: string }[] = [
-  { key: 'SCL-90', name: '90项症状清单', englishAbbr: 'SCL-90' },
-  { key: 'SDS', name: '抑郁自评量表', englishAbbr: 'SDS' },
-  { key: 'SAS', name: '焦虑自评量表', englishAbbr: 'SAS' },
-  { key: 'PHQ-9', name: '患者健康问卷抑郁量表', englishAbbr: 'PHQ-9' },
-  { key: 'GAD-7', name: '广泛性焦虑量表', englishAbbr: 'GAD-7' },
-  { key: 'BRMS', name: '倍克-拉范森躁狂量表', englishAbbr: 'BRMS' },
-  { key: 'SAPS', name: '阳性症状量表', englishAbbr: 'SAPS' },
-  { key: 'HRSD', name: '汉密尔顿抑郁量表', englishAbbr: 'HRSD/HAMD' },
-  { key: 'HAMA', name: '汉密尔顿焦虑量表', englishAbbr: 'HAMA' },
-  { key: 'MDQ', name: '心境障碍问卷（双相筛查）', englishAbbr: 'MDQ' },
-  { key: 'SSI', name: '自杀意念量表', englishAbbr: 'SSI' },
-  { key: 'PCL-5', name: '创伤后应激障碍检查表', englishAbbr: 'PCL-5' },
-  { key: 'MSSMHS', name: '军人心理症状量表', englishAbbr: 'MSSMHS' },
-  { key: 'EPDS', name: '爱丁堡产后抑郁量表', englishAbbr: 'EPDS' },
-  { key: 'HCL-32', name: '轻躁狂自评量表', englishAbbr: 'HCL-32' },
-  { key: 'EPQ', name: '艾森克人格问卷', englishAbbr: 'EPQ' },
-  { key: 'IQ测验', name: '韦氏智力量表', englishAbbr: 'IQ' },
-  { key: 'TESS', name: '不良反应量表', englishAbbr: 'TESS' },
-  { key: 'ADL', name: '日常生活能力量表', englishAbbr: 'ADL' },
-  { key: '金赛性学调查', name: '金赛性学量表', englishAbbr: '' },
+export interface PsychologicalScale {
+  key: string;
+  name: string;
+  englishAbbr: string;
+  category: string;
+}
+
+export const PSYCHOLOGICAL_ASSESSMENT_CATEGORIES = [
+  { key: 'mood', name: '心境 / 抑郁' },
+  { key: 'anxiety', name: '焦虑 / 强迫' },
+  { key: 'psychotic', name: '精神病性' },
+  { key: 'cognitive', name: '认知 / 痴呆' },
+  { key: 'sleep', name: '睡眠 / 嗜睡' },
+  { key: 'stress', name: '应激 / 创伤' },
+  { key: 'other', name: '人格 / 其他' },
+];
+
+export const PSYCHOLOGICAL_ASSESSMENT_SCALES: PsychologicalScale[] = [
+  // 心境 / 抑郁
+  { key: 'SDS', name: '抑郁自评量表', englishAbbr: 'SDS', category: 'mood' },
+  { key: 'PHQ-9', name: '患者健康问卷抑郁量表', englishAbbr: 'PHQ-9', category: 'mood' },
+  { key: 'HRSD', name: '汉密尔顿抑郁量表', englishAbbr: 'HRSD/HAMD', category: 'mood' },
+  { key: 'EPDS', name: '爱丁堡产后抑郁量表', englishAbbr: 'EPDS', category: 'mood' },
+  { key: 'BDI-2', name: '贝克抑郁量表', englishAbbr: 'BDI-II', category: 'mood' },
+  { key: 'MDQ', name: '心境障碍问卷（双相筛查）', englishAbbr: 'MDQ', category: 'mood' },
+
+  // 焦虑 / 强迫
+  { key: 'SAS', name: '焦虑自评量表', englishAbbr: 'SAS', category: 'anxiety' },
+  { key: 'GAD-7', name: '广泛性焦虑量表', englishAbbr: 'GAD-7', category: 'anxiety' },
+  { key: 'HAMA', name: '汉密尔顿焦虑量表', englishAbbr: 'HAMA', category: 'anxiety' },
+  { key: 'BAI', name: '贝克焦虑量表', englishAbbr: 'BAI', category: 'anxiety' },
+  { key: 'Y-BOCS', name: '耶鲁-布朗强迫量表', englishAbbr: 'Y-BOCS', category: 'anxiety' },
+
+  // 精神病性
+  { key: 'PANSS', name: '阳性与阴性症状量表', englishAbbr: 'PANSS', category: 'psychotic' },
+  { key: 'BPRS', name: '简明精神病评定量表', englishAbbr: 'BPRS', category: 'psychotic' },
+  { key: 'SAPS', name: '阳性症状量表', englishAbbr: 'SAPS', category: 'psychotic' },
+  { key: 'BRMS', name: '倍克-拉范森躁狂量表', englishAbbr: 'BRMS', category: 'psychotic' },
+  { key: 'YMRS', name: '杨氏躁狂量表', englishAbbr: 'YMRS', category: 'psychotic' },
+  { key: 'HCL-32', name: '轻躁狂自评量表', englishAbbr: 'HCL-32', category: 'psychotic' },
+
+  // 认知 / 痴呆
+  { key: 'MMSE', name: '简易精神状态检查', englishAbbr: 'MMSE', category: 'cognitive' },
+  { key: 'MoCA', name: '蒙特利尔认知评估', englishAbbr: 'MoCA', category: 'cognitive' },
+
+  // 睡眠 / 嗜睡
+  { key: 'PSQI', name: '匹兹堡睡眠质量指数', englishAbbr: 'PSQI', category: 'sleep' },
+  { key: 'ESS', name: 'Epworth嗜睡量表', englishAbbr: 'ESS', category: 'sleep' },
+
+  // 应激 / 创伤
+  { key: 'PCL-5', name: '创伤后应激障碍检查表', englishAbbr: 'PCL-5', category: 'stress' },
+  { key: 'SSI', name: '自杀意念量表', englishAbbr: 'SSI', category: 'stress' },
+
+  // 人格 / 其他
+  { key: 'SCL-90', name: '90项症状清单', englishAbbr: 'SCL-90', category: 'other' },
+  { key: 'EPQ', name: '艾森克人格问卷', englishAbbr: 'EPQ', category: 'other' },
+  { key: 'TESS', name: '不良反应量表', englishAbbr: 'TESS', category: 'other' },
+  { key: 'ADL', name: '日常生活能力量表', englishAbbr: 'ADL', category: 'other' },
+  { key: 'MSSMHS', name: '中学生心理健康量表', englishAbbr: 'MSSMHS', category: 'other' },
+  { key: 'IQ测验', name: '韦氏智力量表', englishAbbr: 'IQ', category: 'other' },
+  { key: '金赛性学调查', name: '金赛性学量表', englishAbbr: '', category: 'other' },
 ];
 
 export const getAssessmentScaleDisplayName = (key: string): string => {
@@ -283,6 +323,36 @@ export const getAssessmentScaleDisplayName = (key: string): string => {
   if (s.englishAbbr) return `${s.name}(${s.englishAbbr})`;
   return s.name;
 };
+
+/**
+ * 将心理测评量表的临床 key 转换为 scales.ts 中的量表 key（用于 URL 参数）
+ *
+ * 背景：PSYCHOLOGICAL_ASSESSMENT_SCALES 里的 key 是临床科室使用的命名（如 "SCL-90"、"IQ测验"、"金赛性学调查"），
+ * 而 scales.ts 中的 key 是前端测评模块使用的英文 key（如 "scl90"、"iq"、"kinsey"）。
+ * 本函数提供两者的显式映射，避免依赖字符串规范化（toLowerCase + 去符号）导致的匹配失败。
+ *
+ * 规则：
+ * 1. 有 englishAbbr 的优先用 englishAbbr 规范化（小写+去符号）
+ * 2. 特殊中文 key 用显式映射
+ * 3. 其余 key 走规范化兜底
+ */
+export function getScaleUrlKey(clinicalKey: string): string {
+  // 显式映射（中文名 → scales.ts key）
+  const explicitMap: Record<string, string> = {
+    'IQ测验': 'iq',
+    '金赛性学调查': 'kinsey',
+  };
+  if (explicitMap[clinicalKey]) return explicitMap[clinicalKey];
+
+  // 优先用 englishAbbr 规范化
+  const scale = PSYCHOLOGICAL_ASSESSMENT_SCALES.find((s) => s.key === clinicalKey);
+  if (scale?.englishAbbr) {
+    return scale.englishAbbr.toLowerCase().replace(/[^a-z0-9]/g, '');
+  }
+
+  // 兜底：规范化 key
+  return clinicalKey.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
 
 export function formatPrescriptionDisplay(
   p: PrescriptionItem,
@@ -847,6 +917,7 @@ export const BEHAVIOR_OPTIONS = [
 ];
 
 const STORAGE_KEY = 'clinic_records';
+const UPLOADED_STORAGE_KEY = 'clinic_uploaded_records';
 const PENDING_KEY = 'clinic_pending_registration';
 
 export function generateRecordNo(): string {
@@ -904,12 +975,73 @@ export function getRecordById(id: string): ClinicRecord | undefined {
   return records.find((r) => r.id === id);
 }
 
+/**
+ * 从手动上传记录（clinic_uploaded_records）中删除指定 id 的记录
+ */
+export function deleteUploadedRecord(id: string): void {
+  try {
+    const raw = localStorage.getItem(UPLOADED_STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw) as Array<{ id: string }>;
+    if (!Array.isArray(data)) return;
+    const remaining = data.filter((r) => r.id !== id);
+    if (remaining.length === 0) {
+      localStorage.removeItem(UPLOADED_STORAGE_KEY);
+    } else {
+      localStorage.setItem(UPLOADED_STORAGE_KEY, JSON.stringify(remaining));
+    }
+  } catch (e) {
+    logger.error('删除上传病历失败', String(e));
+  }
+}
+
+/**
+ * 统一删除本地病历：同时从 clinic_records 和 clinic_uploaded_records 两个 key 中清除
+ * 保证删除后刷新页面不会再出现
+ */
 export function deleteRecord(id: string): void {
+  // 1. 删除 clinic_records 中的记录
   const records = getAllRecords().filter((r) => r.id !== id);
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
   } catch (e) {
     logger.error('删除病历失败', String(e));
+  }
+  // 2. 同步删除 clinic_uploaded_records 中的记录（如果存在）
+  deleteUploadedRecord(id);
+}
+
+/**
+ * 批量删除本地病历：同时从 clinic_records 和 clinic_uploaded_records 两个 key 中清除
+ */
+export function batchDeleteRecords(ids: string[]): void {
+  if (!ids || ids.length === 0) return;
+  const idSet = new Set(ids);
+
+  // 1. 删除 clinic_records 中的记录
+  const records = getAllRecords().filter((r) => !idSet.has(r.id));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  } catch (e) {
+    logger.error('批量删除病历失败', String(e));
+  }
+
+  // 2. 同步删除 clinic_uploaded_records 中的记录
+  try {
+    const raw = localStorage.getItem(UPLOADED_STORAGE_KEY);
+    if (raw) {
+      const data = JSON.parse(raw) as Array<{ id: string }>;
+      if (Array.isArray(data)) {
+        const remaining = data.filter((r) => !idSet.has(r.id));
+        if (remaining.length === 0) {
+          localStorage.removeItem(UPLOADED_STORAGE_KEY);
+        } else {
+          localStorage.setItem(UPLOADED_STORAGE_KEY, JSON.stringify(remaining));
+        }
+      }
+    }
+  } catch (e) {
+    logger.error('批量删除上传病历失败', String(e));
   }
 }
 

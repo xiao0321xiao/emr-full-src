@@ -23,9 +23,11 @@ import {
   IsObject,
   MaxLength,
   ArrayMinSize,
+  IsIn,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import type { Request, Response } from 'express';
+import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import { HisService } from './his.service';
 import type {
   CreateHisInpatientRequest,
@@ -93,10 +95,12 @@ import type {
   HisInpatient,
   CreateClinicRecordRequest,
   PatientSearchResponse,
-  HisAdmissionRequest,
-  HisAdmissionRequestListResponse,
-  CreateHisAdmissionRequestRequest,
-  ExamItemListResponse,
+   HisAdmissionRequest,
+   HisAdmissionRequestListResponse,
+   CreateHisAdmissionRequestRequest,
+   HisCreateBedRequest,
+   HisUpdateBedRequest,
+   ExamItemListResponse,
 } from '@shared/api.interface';
 
 // ========== DTO ==========
@@ -274,6 +278,68 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
   priority?: string;
 }
 
+class CreateBedDto implements HisCreateBedRequest {
+  @IsString()
+  @IsNotEmpty({ message: '科室不能为空' })
+  deptId!: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '床号不能为空' })
+  @MaxLength(20)
+  bedNo!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  ward?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  roomNo?: string;
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['general', 'icu', 'vip', 'isolation', 'single', 'double'])
+  bedType?: 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['empty', 'occupied', 'cleaning', 'maintenance'])
+  status?: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+}
+
+class UpdateBedDto implements HisUpdateBedRequest {
+  @IsString()
+  @IsOptional()
+  deptId?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  bedNo?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  ward?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  roomNo?: string;
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['general', 'icu', 'vip', 'isolation', 'single', 'double'])
+  bedType?: 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['empty', 'occupied', 'cleaning', 'maintenance'])
+  status?: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+}
+
 @Controller('api/his')
 export class HisController {
   constructor(private readonly hisService: HisService) {}
@@ -290,13 +356,44 @@ export class HisController {
     return this.hisService.listDepartments(deptType);
   }
 
-  // 获取床位列表，可按科室 deptId 和状态 status 过滤
+  // 分页查询床位列表，支持科室、状态、关键词筛选
   @Get('beds')
   async listBeds(
+    @Query('page') page: string = '1',
+    @Query('pageSize') pageSize: string = '20',
     @Query('deptId') deptId?: string,
     @Query('status') status?: string,
+    @Query('keyword') keyword?: string,
   ) {
-    return this.hisService.listBeds(deptId, status);
+    return this.hisService.listBeds({
+      page: parseInt(page, 10),
+      pageSize: parseInt(pageSize, 10),
+      deptId,
+      status,
+      keyword,
+    });
+  }
+
+  // 新增床位
+  @NeedLogin()
+  @Post('beds')
+  async createBed(@Body() dto: CreateBedDto) {
+    return this.hisService.createBed(dto);
+  }
+
+  // 更新床位
+  @NeedLogin()
+  @Patch('beds/:id')
+  async updateBed(@Param('id') id: string, @Body() dto: UpdateBedDto) {
+    return this.hisService.updateBed(id, dto);
+  }
+
+  // 删除床位
+  @NeedLogin()
+  @Delete('beds/:id')
+  async deleteBed(@Param('id') id: string) {
+    await this.hisService.deleteBed(id);
+    return { success: true };
   }
 
   // 分页查询住院患者列表，支持按姓名、科室、状态筛选

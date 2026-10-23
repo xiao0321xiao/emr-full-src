@@ -86,7 +86,7 @@ export default function BedsPage() {
     const load = async () => {
       try {
         const [bedList, inpatientRes] = await Promise.all([
-          api.his.listBeds(selectedDeptId),
+          api.his.listBeds({ deptId: selectedDeptId, pageSize: 500 }).then(r => r.items),
           api.his.listInpatients({
             page: 1,
             pageSize: 100,

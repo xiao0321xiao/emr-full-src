@@ -535,9 +535,36 @@ export interface HisBed {
   bedNo: string;
   ward?: string;
   roomNo?: string;
-  bedType: 'general' | 'icu' | 'vip' | 'isolation';
+  bedType: 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
   status: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
   deptName?: string;
+  patientName?: string;
+  patientId?: string;
+}
+
+export interface HisBedListResponse {
+  items: HisBed[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface HisCreateBedRequest {
+  deptId: string;
+  bedNo: string;
+  ward?: string;
+  roomNo?: string;
+  bedType?: 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
+  status?: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+}
+
+export interface HisUpdateBedRequest {
+  bedNo?: string;
+  ward?: string;
+  roomNo?: string;
+  bedType?: 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
+  status?: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
+  deptId?: string;
 }
 
 export interface HisInpatient {

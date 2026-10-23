@@ -277,7 +277,8 @@ export default function AdmissionPage() {
     }
     const load = async () => {
       try {
-        const bedList: HisBed[] = await api.his.listBeds(selectedDeptId, 'empty');
+        const bedRes = await api.his.listBeds({ deptId: selectedDeptId, status: 'empty', pageSize: 500 });
+        const bedList: HisBed[] = bedRes.items;
         setBeds(bedList);
         if (!bedIdParam) {
           setSelectedBedId('');

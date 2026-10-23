@@ -2,8 +2,9 @@ import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBac
 import type {
    HisDepartment,
    HisCampus,
-   HisBed,
-   HisInpatient,
+    HisBed,
+    HisBedListResponse,
+    HisInpatient,
    HisInpatientListResponse,
    CreateHisInpatientRequest,
    DischargeRequest,
@@ -83,9 +84,43 @@ export async function deleteDepartment(id: string): Promise<void> {
   await axiosForBackend.delete(`/api/his/departments/${id}`);
 }
 
-export async function listBeds(deptId?: string, status?: string): Promise<HisBed[]> {
-  const res = await axiosForBackend.get('/api/his/beds', { params: { deptId, status } });
+export async function listBeds(params: {
+  page?: number;
+  pageSize?: number;
+  deptId?: string;
+  status?: string;
+  keyword?: string;
+}): Promise<HisBedListResponse> {
+  const res = await axiosForBackend.get('/api/his/beds', { params });
   return res.data;
+}
+
+export async function createBed(data: {
+  deptId: string;
+  bedNo: string;
+  ward?: string;
+  roomNo?: string;
+  bedType?: string;
+  status?: string;
+}): Promise<HisBed> {
+  const res = await axiosForBackend.post('/api/his/beds', data);
+  return res.data;
+}
+
+export async function updateBed(id: string, data: {
+  deptId?: string;
+  bedNo?: string;
+  ward?: string;
+  roomNo?: string;
+  bedType?: string;
+  status?: string;
+}): Promise<HisBed> {
+  const res = await axiosForBackend.patch(`/api/his/beds/${id}`, data);
+  return res.data;
+}
+
+export async function deleteBed(id: string): Promise<void> {
+  await axiosForBackend.delete(`/api/his/beds/${id}`);
 }
 
 export async function listInpatients(params: {
