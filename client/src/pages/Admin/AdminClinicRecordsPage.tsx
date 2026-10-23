@@ -8,6 +8,7 @@ import {
   adminBatchDeleteClinicRecords,
 } from '@client/src/api/clinic';
 import type { ClinicRecord } from '@shared/api.interface';
+import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import {
   Shield,
   LogOut,
@@ -58,7 +59,8 @@ const formatDateTime = (dateStr: string): string => {
 
 const getMainDiagnosis = (record: ClinicRecord): string => {
   if (!record.diagnoses || record.diagnoses.length === 0) return '-';
-  return record.diagnoses[0].displayName || record.diagnoses[0].diseaseKey;
+  const first = record.diagnoses[0];
+  return getDiagnosisDisplayName(first.diseaseKey, first.displayName);
 };
 
 const AdminClinicRecordsPage: React.FC = () => {
