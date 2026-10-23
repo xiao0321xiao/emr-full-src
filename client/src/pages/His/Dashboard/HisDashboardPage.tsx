@@ -180,7 +180,7 @@ export default function HisDashboardPage() {
         />
         <StatCard
           icon={<TrendingUp className="w-5 h-5" />}
-          value={stats?.bedOccupancyRate ?? '0%'}
+          value={stats?.bedOccupancyRate || '0%'}
           label="床位使用率"
           iconBg="bg-cyan-100"
           iconColor="text-cyan-600"

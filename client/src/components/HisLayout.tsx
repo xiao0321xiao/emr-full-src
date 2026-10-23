@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { NavLink, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { toast } from 'sonner';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
@@ -62,6 +62,64 @@ import { Image } from '@client/src/components/ui/image';
 
 const DUTY_DOCTOR_KEY = 'his_duty_doctor';
 const CAMPUS_KEY = 'his_current_campus';
+const ROLE_KEY = 'his_role';
+
+/** 收费员角色可见的菜单 key（顶层组 key 及子菜单项 key） */
+const CASHIER_VISIBLE_GROUPS = ['finance'];
+const CASHIER_VISIBLE_CHILDREN = [
+  'outpatient-cashier',  // 门诊收费（门诊管理下）
+  'cashier-outpatient',  // 门诊收费（财务管理下）
+  'cashier-discharge',   // 住院结算
+  'cashier-daily',       // 日结对账
+  'cashier-deposit',     // 押金管理
+  'discharge',           // 出院结算（住院管理下）
+  'basic-treatment',     // 诊疗项目字典（收费字典参考）
+  'basic-drug',          // 药品字典（收费字典参考）
+];
+
+function getCurrentRole(): string {
+  if (typeof window === 'undefined') return 'admin';
+  try {
+    return localStorage.getItem(ROLE_KEY) || 'admin';
+  } catch {
+    return 'admin';
+  }
+}
+
+/** 根据角色过滤菜单 */
+function filterMenuByRole(items: MenuItem[], role: string): MenuItem[] {
+  if (role !== 'cashier') return items;
+  return items
+    .map((item) => {
+      // 顶层组：如果组 key 在收费员可见组中，保留并过滤子项
+      if (CASHIER_VISIBLE_GROUPS.includes(item.key)) {
+        if (item.children) {
+          const filteredChildren = item.children.filter((c) =>
+            CASHIER_VISIBLE_CHILDREN.includes(c.key)
+          );
+          if (filteredChildren.length > 0) {
+            return { ...item, children: filteredChildren };
+          }
+        }
+        return item;
+      }
+      // 顶层组：检查子项中是否有收费员可见的
+      if (item.children) {
+        const filteredChildren = item.children.filter((c) =>
+          CASHIER_VISIBLE_CHILDREN.includes(c.key)
+        );
+        if (filteredChildren.length > 0) {
+          return { ...item, children: filteredChildren };
+        }
+      }
+      // 单个菜单项且有 path 的情况
+      if (item.path && CASHIER_VISIBLE_CHILDREN.includes(item.key)) {
+        return item;
+      }
+      return null;
+    })
+    .filter((item): item is MenuItem => item !== null);
+}
 
 const DEFAULT_CAMPUSES = [
   { id: 'main', name: '中心医院' },
@@ -249,6 +307,34 @@ export default function HisLayout() {
   const location = useLocation();
   const { doctors, addDoctor, defaultDoctor } = useDoctors();
 
+  // 角色与菜单过滤
+  const [role, setRole] = useState<string>(() => getCurrentRole());
+  const visibleMenuItems = useMemo(
+    () => filterMenuByRole(menuItems, role),
+    [role]
+  );
+
+  // 监听 localStorage 中角色变化（支持在管理后台切换后实时生效）
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === ROLE_KEY) {
+        setRole(e.newValue || 'admin');
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    // 定时轮询（同标签页切换时 storage 事件不触发）
+    const timer = setInterval(() => {
+      const current = getCurrentRole();
+      if (current !== role) {
+        setRole(current);
+      }
+    }, 1000);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      clearInterval(timer);
+    };
+  }, [role]);
+
   // 设置浏览器 tab 标题
   useEffect(() => {
     document.title = '奶龙国第一人民医院 HIS 系统';
@@ -288,7 +374,7 @@ export default function HisLayout() {
   // 根据当前路由自动展开对应菜单组
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
-    for (const item of menuItems) {
+    for (const item of visibleMenuItems) {
       if (item.children) {
         initial[item.key] = item.children.some((c) =>
           location.pathname.startsWith(c.path),
@@ -306,7 +392,7 @@ export default function HisLayout() {
   useEffect(() => {
     setExpanded((prev) => {
       const next: Record<string, boolean> = { ...prev };
-      for (const item of menuItems) {
+      for (const item of visibleMenuItems) {
         if (item.children) {
           const match = item.children.some((c) =>
             location.pathname.startsWith(c.path),
@@ -441,7 +527,7 @@ export default function HisLayout() {
           <span className="font-bold text-base leading-tight">奶龙国第一人民医院<br />HIS 系统</span>
         </div>
         <nav className="flex-1 overflow-y-auto py-2 min-h-0">
-          {menuItems.map((item) => (
+          {visibleMenuItems.map((item) => (
             <div key={item.key}>
               {item.path ? (
                 <NavLink
@@ -547,7 +633,12 @@ export default function HisLayout() {
               <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
                 <UserRound size={12} className="text-blue-600" />
               </div>
-              <span className="text-sm font-medium text-slate-700">{user?.realName || user?.username || '用户'}</span>
+              <span className="text-sm font-medium text-slate-700">
+                {user?.realName || user?.username || '用户'}
+                <span className="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-blue-100 text-blue-700">
+                  {role === 'cashier' ? '收费员' : role === 'doctor' ? '医生' : role === 'nurse' ? '护士' : '管理员'}
+                </span>
+              </span>
             </div>
             <Button
               variant="ghost"

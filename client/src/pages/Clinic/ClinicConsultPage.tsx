@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { toast } from 'sonner';
 import { createClinicRecord, updateClinicRecord } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
@@ -1578,24 +1579,25 @@ const ClinicConsultPage = () => {
   };
 
   // 保存病历并跳转到预览页
-  // 保存策略：优先写入后端数据库；后端失败时降级为本地 localStorage 保存（保证离线可用）
+  // 保存策略：强制写入后端数据库；失败则明确报错，不做本地兜底
+  // 成功后同步一份到 localStorage 用于离线列表展示（但主数据源是后端）
   // 编辑模式（有 editId）：走更新接口，保持原 id 不变
   const handleGenerate = async () => {
     if (!record) return;
 
     const isEditMode = !!editId;
-    let targetId = record.id;
-    let serverSaved = false;
-    let finalRecord: ClinicRecord = record;
 
     try {
       const payload = buildApiPayload();
       if (isEditMode && UUID_REGEX.test(record.id)) {
         await updateClinicRecord(record.id, payload);
         saveRecord(record);
-        targetId = record.id;
-        serverSaved = true;
         logger.info('病历已更新到后端', record.id);
+        toast.success('保存成功（已同步）');
+        setRecord(record);
+        navigate(`/clinic/record/${record.id}`, {
+          state: { serverSaved: true, localId: record.id, isEdit: isEditMode },
+        });
       } else {
         const result = await createClinicRecord(payload);
         const oldLocalId = record.id;
@@ -1604,20 +1606,22 @@ const ClinicConsultPage = () => {
         if (oldLocalId && oldLocalId !== result.id) {
           deleteRecord(oldLocalId);
         }
-        targetId = result.id;
-        serverSaved = true;
-        finalRecord = updatedRecord;
         logger.info('病历已保存到后端', result.id);
+        toast.success('保存成功（已同步）');
+        setRecord(updatedRecord);
+        navigate(`/clinic/record/${result.id}`, {
+          state: { serverSaved: true, localId: oldLocalId, isEdit: isEditMode },
+        });
       }
     } catch (err: unknown) {
-      logger.warn('后端保存病历失败，使用本地保存', err);
-      saveRecord(record);
+      logger.error('保存病历失败', err);
+      const axiosErr = err as {
+        response?: { data?: { error?: { message?: string } } };
+      };
+      const msg =
+        axiosErr.response?.data?.error?.message || '保存失败，请检查网络后重试';
+      toast.error(`保存失败：${msg}`);
     }
-
-    setRecord(finalRecord);
-    navigate(`/clinic/record/${targetId}`, {
-      state: { serverSaved, localId: record.id, isEdit: isEditMode },
-    });
   };
 
   if (!record) {
