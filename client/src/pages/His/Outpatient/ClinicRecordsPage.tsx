@@ -44,9 +44,10 @@ import {
    deleteClinicRecord,
    batchDeleteClinicRecords,
  } from '@client/src/api/his/clinic-records';
-import { useHisAuth } from '@client/src/hooks/useHisAuth';
+import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
+import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import type {
    ClinicRecord,
    UpdateClinicRecordRequest,
@@ -75,7 +76,7 @@ const formatDate = (dateStr: string): string => {
 const getDiagnosisDisplay = (record: ClinicRecord): string => {
   if (!record.diagnoses || record.diagnoses.length === 0) return '-';
     return record.diagnoses
-    .map((d) => d.displayName || d.diseaseKey)
+    .map((d) => d.displayName || getDiagnosisDisplayName(d.diseaseKey))
     .filter(Boolean)
     .join('、');
 };
@@ -398,7 +399,7 @@ export default function ClinicRecordsPage() {
     if (!detailRecord?.diagnoses?.length) return '-';
     return detailRecord.diagnoses.map((d, i) => (
       <Badge key={i} variant="secondary" className="mr-1 mb-1">
-        {d.displayName || d.diseaseKey}
+        {d.displayName || getDiagnosisDisplayName(d.diseaseKey)}
       </Badge>
     ));
   };

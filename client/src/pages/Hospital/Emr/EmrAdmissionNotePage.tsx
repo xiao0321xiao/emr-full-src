@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -202,7 +202,7 @@ export default function EmrAdmissionNotePage() {
             {/* 打印抬头 */}
             <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
               <div className="flex items-center gap-3">
-                <Image src={hospitalEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', objectFit: 'contain' }} />
+                <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
                 <div>
                   <div className="text-xl font-bold text-slate-900">奶龙国第一人民医院</div>
                   <div className="text-xs text-slate-600">The First People's Hospital of Nailong Kingdom</div>
@@ -260,7 +260,7 @@ export default function EmrAdmissionNotePage() {
           {/* 医院抬头 */}
           <div className="print-header">
             <div className="flex items-center gap-3">
-              <Image src={hospitalEmblem} alt="医院院徽" className="print-logo" />
+              <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
                 <div className="print-hospital-name">奶龙国第一人民医院</div>
                 <div className="print-hospital-en">The First People's Hospital of Nailong Kingdom</div>

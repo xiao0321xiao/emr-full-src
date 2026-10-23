@@ -19,7 +19,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { PatientSelector } from '@client/src/components/PatientSelector';
-const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
@@ -353,7 +353,7 @@ export default function EmrDeathRecordPage() {
         <div className="print-page">
           <div className="print-header">
             <div className="flex items-center gap-3">
-              <Image src={hospitalEmblem} alt="医院院徽" className="print-logo" />
+              <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
                 <div className="print-hospital-name">奶龙国第一人民医院</div>
                 <div className="print-hospital-en">The First People's Hospital of Nailong Kingdom</div>

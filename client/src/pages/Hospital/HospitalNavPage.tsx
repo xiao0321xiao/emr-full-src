@@ -179,6 +179,14 @@ const categories: CategorySection[] = [
         color: 'from-[#0369a1] to-[#0284c7]',
         iconBg: 'bg-sky-500/20',
       },
+      {
+        name: '模拟门诊',
+        description: '模拟真实门诊接诊流程，练习病历书写',
+        path: '/clinic',
+        icon: <Stethoscope size={28} />,
+        color: 'from-[#0369a1] to-[#0ea5e9]',
+        iconBg: 'bg-sky-500/20',
+      },
     ],
   },
   {

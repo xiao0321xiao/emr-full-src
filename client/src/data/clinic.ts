@@ -1,4 +1,6 @@
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+
 export interface PhysicalExam {
   general: string;
   consciousness: string[];
@@ -104,7 +106,7 @@ export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: s
           course: item.course,
         });
       } catch {
-        base = diseaseNameFallback || combo.baseName || item.diseaseKey;
+        base = diseaseNameFallback || combo.baseName || getDiagnosisDisplayName(item.diseaseKey);
       }
     } else {
       // 全科疾病（非精神科诊断组合）
@@ -112,7 +114,7 @@ export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: s
       if (gen) {
         base = gen.name;
       } else {
-        base = diseaseNameFallback || item.diseaseKey;
+        base = diseaseNameFallback || getDiagnosisDisplayName(item.diseaseKey);
       }
     }
   }
@@ -389,13 +391,15 @@ export function formatPrescriptionDisplay(
     }
     // 所有时段都为空 → 后面会 fallback 到"遵医嘱"
    } else {
-     // 简单模式：保持原有逻辑
-     const parts: string[] = [];
-     if (p.usage) parts.push(p.usage);
-     if (p.dosageAmount) parts.push(`每次${p.dosageAmount}`);
-     if (p.frequency) parts.push(p.frequency);
-     if (p.route) parts.push(p.route);
-     usageBase = parts.join('，');
+    // 简单模式：保持原有逻辑
+      const parts: string[] = [];
+      if (p.usage) parts.push(p.usage);
+      if (p.dosageAmount) parts.push(`每次${p.dosageAmount}`);
+      if (p.frequency) parts.push(p.frequency);
+      if (p.route && !parts.some((part) => part === p.route || part.startsWith(p.route))) {
+        parts.push(p.route);
+      }
+      usageBase = parts.join('，');
    }
 
    // 加上用法+途径（灵活模式下上面没拼，这里补上）

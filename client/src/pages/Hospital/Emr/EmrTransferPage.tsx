@@ -25,7 +25,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
 import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
-import hospitalLogo from '@client/src/assets/hospital/hospital-logo-yellow.webp';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { cn } from '@client/src/lib/utils';
@@ -602,7 +602,7 @@ export default function EmrTransferPage() {
         <div className="print-page">
           <div className="print-header">
             <div className="flex items-center gap-3">
-              <Image src={hospitalLogo} alt="医院logo" className="print-logo" />
+              <Image src={nailongEmblem} alt="医院logo" className="print-logo rounded-full object-cover" />
               <div>
                 <div className="print-hospital-name">奶龙国第一人民医院</div>
                 <div className="print-hospital-en">The First People's Hospital of Nailong Kingdom</div>
