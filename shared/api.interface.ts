@@ -1355,6 +1355,10 @@ export interface HisAdjustStockRequest {
 export interface PatientSearchItem {
   id: string;
   patientNo: string;
+  /** 门诊号 */
+  outpatientNo?: string;
+  /** 住院号 */
+  inpatientNo?: string;
   name: string;
   gender: string;
   age: string;

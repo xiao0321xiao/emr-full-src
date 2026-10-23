@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { Search, ChevronDown, X, Plus } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
+import { Badge } from '@client/src/components/ui/badge';
 import {
   Popover,
   PopoverTrigger,
@@ -28,6 +29,7 @@ export interface SearchableSelectProps<T> {
   renderItem?: (item: T, selected: boolean) => React.ReactNode;
   align?: 'start' | 'center' | 'end';
   onSearch?: (keyword: string) => void;
+  showChips?: boolean;
 }
 
 export function SearchableSelect<T extends object>({
@@ -47,9 +49,10 @@ export function SearchableSelect<T extends object>({
   emptyText = '无匹配结果',
   createText = (kw: string) => `新建：${kw}`,
   renderItem,
-  align = 'start',
-  onSearch,
-}: SearchableSelectProps<T>) {
+   align = 'start',
+   onSearch,
+   showChips = false,
+ }: SearchableSelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -123,7 +126,14 @@ export function SearchableSelect<T extends object>({
     const nextItems = items.filter((it) =>
       next.includes(String(getVal(it, valueKey)))
     );
-    onChange(nextItems);
+    // 保留自定义项（不在 items 中的 value）
+    const itemValSet = new Set(items.map((it) => String(getVal(it, valueKey))));
+    const customVals = next.filter((v) => !itemValSet.has(v));
+    const customItems = customVals.map((v) => ({
+      [valueKey]: v,
+      [labelKey]: v,
+    } as unknown as T));
+    onChange([...nextItems, ...customItems]);
   };
 
   const customSingleLabel = useMemo(() => {
@@ -133,12 +143,14 @@ export function SearchableSelect<T extends object>({
     return singleValue ? singleValue : null;
   }, [value, selectedItems, multiple]);
 
-  const customMultiCount = useMemo(() => {
-    if (!multiple) return 0;
+  const customMultiItems = useMemo(() => {
+    if (!multiple) return [] as string[];
     const valArr = value as string[];
     const itemVals = new Set(items.map((it) => String(getVal(it, valueKey))));
-    return valArr.filter((v) => !itemVals.has(v)).length;
+    return valArr.filter((v) => !itemVals.has(v));
   }, [value, items, multiple, valueKey]);
+
+  const customMultiCount = customMultiItems.length;
 
   const triggerLabel = useMemo(() => {
     if (multiple) {
@@ -149,6 +161,8 @@ export function SearchableSelect<T extends object>({
     if (selectedItems[0]) return String(getVal(selectedItems[0], labelKey));
     return customSingleLabel;
   }, [selectedItems, customMultiCount, customSingleLabel, multiple, labelKey]);
+
+  const totalSelected = selectedItems.length + customMultiCount;
 
   useEffect(() => {
     if (open && searchInputRef.current) {
@@ -166,21 +180,69 @@ export function SearchableSelect<T extends object>({
           role="combobox"
           aria-expanded={open}
           aria-disabled={disabled}
-          className={cn(
-            'justify-between bg-white font-normal w-full',
-            disabled && 'opacity-50 cursor-not-allowed',
-            multiple && selectedItems.length > 0 && 'h-auto py-1.5'
-          )}
-          style={{ width: width || '100%' }}
-        >
-          {triggerLabel ? (
-            <span className="truncate text-left flex-1">{triggerLabel}</span>
-          ) : (
-            <span className="text-slate-400 truncate text-left flex-1">
-              {placeholder}
-            </span>
-          )}
-          <ChevronDown className="w-4 h-4 ml-2 flex-shrink-0 opacity-50" />
+           className={cn(
+             'justify-between bg-white font-normal w-full',
+             disabled && 'opacity-50 cursor-not-allowed',
+             (multiple && totalSelected > 0) && 'h-auto py-1.5',
+             (multiple && showChips && totalSelected > 0) && 'items-start'
+           )}
+           style={{ width: width || '100%' }}
+         >
+           {multiple && showChips ? (
+             <div className="flex flex-wrap gap-1 flex-1 min-w-0 pr-1">
+               {totalSelected === 0 ? (
+                 <span className="text-slate-400 text-sm">{placeholder}</span>
+               ) : (
+                 <>
+                   {selectedItems.map((item) => {
+                     const val = String(getVal(item, valueKey));
+                     const label = String(getVal(item, labelKey));
+                     return (
+                       <Badge
+                         key={val}
+                         variant="secondary"
+                         className="flex items-center gap-1 h-6 py-0 px-2 text-xs font-normal"
+                       >
+                         <span className="max-w-[120px] truncate">{label}</span>
+                         <button
+                           type="button"
+                           onClick={(e) => handleRemove(val, e)}
+                           className="ml-0.5 text-slate-500 hover:text-red-500 flex-shrink-0"
+                           aria-label={`移除${label}`}
+                         >
+                           <X className="w-3 h-3" />
+                         </button>
+                       </Badge>
+                     );
+                   })}
+                   {customMultiItems.map((val) => (
+                     <Badge
+                       key={val}
+                       variant="secondary"
+                       className="flex items-center gap-1 h-6 py-0 px-2 text-xs font-normal"
+                     >
+                       <span className="max-w-[120px] truncate">{val}</span>
+                       <button
+                         type="button"
+                         onClick={(e) => handleRemove(val, e)}
+                         className="ml-0.5 text-slate-500 hover:text-red-500 flex-shrink-0"
+                         aria-label={`移除${val}`}
+                       >
+                         <X className="w-3 h-3" />
+                       </button>
+                     </Badge>
+                   ))}
+                 </>
+               )}
+             </div>
+           ) : triggerLabel ? (
+             <span className="truncate text-left flex-1">{triggerLabel}</span>
+           ) : (
+             <span className="text-slate-400 truncate text-left flex-1">
+               {placeholder}
+             </span>
+           )}
+           <ChevronDown className="w-4 h-4 ml-2 flex-shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
       <PopoverContent

@@ -2081,7 +2081,7 @@ export default function ClinicWorkstationPage() {
     setRehabList((prev) => [...prev, newItem]);
   };
 
-  const updateRehab = (id: string, field: keyof RehabItem, value: string) => {
+  const updateRehab = (id: string, field: keyof RehabItem, value: string | boolean) => {
     setRehabList((prev) =>
       prev.map((r) => (r.id === id ? { ...r, [field]: value } : r)),
     );
@@ -2107,7 +2107,7 @@ export default function ClinicWorkstationPage() {
   const updateOtherTreatment = (
     id: string,
     field: keyof OtherTreatmentItem,
-    value: string | number | undefined,
+    value: string | number | boolean | undefined,
   ) => {
     setOtherTreatmentList((prev) =>
       prev.map((o) => (o.id === id ? { ...o, [field]: value } : o)),
@@ -2984,7 +2984,7 @@ export default function ClinicWorkstationPage() {
                             className="flex items-center gap-2 bg-amber-50/50 border border-amber-100 p-2 rounded-md"
                           >
                             <Checkbox
-                              checked={true}
+                              checked={auxCheckModalSelected.has(name)}
                               onCheckedChange={() => toggleExamItem(name)}
                               id={`custom-modal-${name}`}
                             />
@@ -3166,34 +3166,36 @@ export default function ClinicWorkstationPage() {
               />
             </div>
 
-             {/* 医师签名 */}
-             <div className="pt-2 flex justify-end items-center gap-3 min-h-[50px]">
-               {admissionSigned ? (
-                 <div className="flex items-center gap-2" role="group" aria-label="已签名，可取消">
-                   <span className="text-sm text-slate-600">医师签名：</span>
-                   <span
-                     className="font-bold text-slate-800 text-base"
-                     style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
-                   >
-                     {currentDoctorName}
-                   </span>
-                    <Image
-                      src={getDoctorSignature(currentDoctorName)}
-                      alt={`${currentDoctorName}签名`}
-                      className="h-10 opacity-85"
-                      style={{ transform: 'rotate(-6deg)' }}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 text-xs text-slate-500 hover:text-red-500"
-                      onClick={() => setAdmissionSigned(false)}
-                   >
-                     取消签名
-                   </Button>
-                 </div>
-               ) : (
+              {/* 医师签名 */}
+               <div className="pt-2 flex justify-end items-center gap-3 min-h-[50px]">
+                 {admissionSigned ? (
+                   <div className="flex items-baseline gap-2" role="group" aria-label="已签名，可取消">
+                     <span className="text-sm text-slate-600 whitespace-nowrap">医师签名：</span>
+                     <span className="relative flex-1 min-w-[140px] border-b border-slate-400 pb-0.5 inline-block">
+                       <span
+                         className="font-bold text-slate-800 text-base absolute bottom-1 left-0"
+                         style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                       >
+                         {currentDoctorName}
+                       </span>
+                       <Image
+                         src={getDoctorSignature(currentDoctorName)}
+                         alt={`${currentDoctorName}签名`}
+                         className="h-8 opacity-85 absolute right-0 -bottom-1"
+                         style={{ transform: 'rotate(-6deg)' }}
+                       />
+                     </span>
+                     <Button
+                       type="button"
+                       variant="ghost"
+                       size="sm"
+                       className="h-7 text-xs text-slate-500 hover:text-red-500"
+                       onClick={() => setAdmissionSigned(false)}
+                    >
+                      取消签名
+                    </Button>
+                  </div>
+                ) : (
                  <Button
                    type="button"
                    variant="outline"
@@ -3262,12 +3264,12 @@ export default function ClinicWorkstationPage() {
                      style={{ height: '48px', width: '48px', borderRadius: '50%' }}
                   />
                   <div>
-                    <div className="text-lg font-bold text-slate-800 tracking-wide print:text-base">
-                      奶龙国第一人民医院
-                    </div>
-                    <div className="text-xs text-slate-500 mt-0.5">
-                      The First People's Hospital of Nailongguo
-                    </div>
+                   <div className="text-2xl font-bold text-slate-800 tracking-wide print:text-2xl">
+                       奶龙国第一人民医院
+                     </div>
+                     <div className="text-[10px] text-slate-500 mt-0.5">
+                       The First People's Hospital of Nailongguo
+                     </div>
                   </div>
                 </div>
                 <div className="text-right">
@@ -4104,7 +4106,7 @@ export default function ClinicWorkstationPage() {
                                    id={`rehab-refused-${item.id}`}
                                    checked={item.patientRefused}
                                    onCheckedChange={(v) =>
-                                     updateRehab(item.id, 'patientRefused', Boolean(v) as any)
+                                     updateRehab(item.id, 'patientRefused', Boolean(v))
                                    }
                                    className="h-3.5 w-3.5"
                                  />
@@ -4244,7 +4246,7 @@ export default function ClinicWorkstationPage() {
                                    id={`other-refused-${item.id}`}
                                    checked={item.patientRefused}
                                    onCheckedChange={(v) =>
-                                     updateOtherTreatment(item.id, 'patientRefused', Boolean(v) as any)
+                                     updateOtherTreatment(item.id, 'patientRefused', Boolean(v))
                                    }
                                    className="h-3.5 w-3.5"
                                  />
@@ -4838,25 +4840,27 @@ export default function ClinicWorkstationPage() {
                   打印时间：{new Date().toLocaleString('zh-CN')}
                 </div>
                {consultSigned ? (
-                 <div className="flex items-center gap-2" role="group" aria-label="已签名，可取消">
-                   <span className="text-sm text-slate-600">医师签名：</span>
-                   <span
-                     className="font-bold text-slate-800 text-base"
-                     style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
-                   >
-                     {currentDoctorName}
-                   </span>
-                    <Image
-                      src={getDoctorSignature(currentDoctorName)}
-                      alt={`${currentDoctorName}签名`}
-                      className="h-10 opacity-85"
-                      style={{ transform: 'rotate(-6deg)' }}
-                    />
+                 <div className="flex items-baseline gap-2" role="group" aria-label="已签名，可取消">
+                   <span className="text-sm text-slate-600 whitespace-nowrap">医师签名：</span>
+                   <span className="relative flex-1 min-w-[160px] border-b border-slate-400 pb-0.5 inline-block">
+                     <span
+                       className="font-bold text-slate-800 text-base absolute bottom-1 left-0"
+                       style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                     >
+                       {currentDoctorName}
+                     </span>
+                      <Image
+                        src={getDoctorSignature(currentDoctorName)}
+                        alt={`${currentDoctorName}签名`}
+                        className="h-8 opacity-85 absolute right-0 -bottom-1"
+                        style={{ transform: 'rotate(-6deg)' }}
+                      />
+                    </span>
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-7 text-xs text-slate-500 hover:text-red-500"
+                      className="h-7 text-xs text-slate-500 hover:text-red-500 print:hidden"
                       onClick={() => setConsultSigned(false)}
                    >
                      取消签名
@@ -5253,34 +5257,36 @@ export default function ClinicWorkstationPage() {
               />
             </div>
 
-             {/* 医师签名 */}
-             <div className="pt-2 flex justify-end items-center gap-3 min-h-[50px]">
-               {transferSigned ? (
-                 <div className="flex items-center gap-2" role="group" aria-label="已签名，可取消">
-                   <span className="text-sm text-slate-600">医师签名：</span>
-                   <span
-                     className="font-bold text-slate-800 text-base"
-                     style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
-                   >
-                     {currentDoctorName}
-                   </span>
-                    <Image
-                      src={getDoctorSignature(currentDoctorName)}
-                      alt={`${currentDoctorName}签名`}
-                      className="h-10 opacity-85"
-                      style={{ transform: 'rotate(-6deg)' }}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 text-xs text-slate-500 hover:text-red-500"
-                      onClick={() => setTransferSigned(false)}
-                   >
-                     取消签名
-                   </Button>
-                 </div>
-               ) : (
+              {/* 医师签名 */}
+               <div className="pt-2 flex justify-end items-center gap-3 min-h-[50px]">
+                 {transferSigned ? (
+                   <div className="flex items-baseline gap-2" role="group" aria-label="已签名，可取消">
+                     <span className="text-sm text-slate-600 whitespace-nowrap">医师签名：</span>
+                     <span className="relative flex-1 min-w-[140px] border-b border-slate-400 pb-0.5 inline-block">
+                       <span
+                         className="font-bold text-slate-800 text-base absolute bottom-1 left-0"
+                         style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                       >
+                         {currentDoctorName}
+                       </span>
+                       <Image
+                         src={getDoctorSignature(currentDoctorName)}
+                         alt={`${currentDoctorName}签名`}
+                         className="h-8 opacity-85 absolute right-0 -bottom-1"
+                         style={{ transform: 'rotate(-6deg)' }}
+                       />
+                     </span>
+                     <Button
+                       type="button"
+                       variant="ghost"
+                       size="sm"
+                       className="h-7 text-xs text-slate-500 hover:text-red-500"
+                       onClick={() => setTransferSigned(false)}
+                    >
+                      取消签名
+                    </Button>
+                  </div>
+                ) : (
                  <Button
                    type="button"
                    variant="outline"
