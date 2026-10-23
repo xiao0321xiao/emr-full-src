@@ -23,6 +23,7 @@ import {
   HeadingLevel,
   ImageRun,
   convertInchesToTwip,
+  TableLayoutType,
 } from 'docx';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
@@ -797,46 +798,37 @@ const ClinicRecordPage = () => {
     .hospital-left {
       display: flex;
       align-items: center;
-      gap: 10px;
+      justify-content: center;
+      gap: 12px;
     }
     .hospital-logo {
-      height: 40px;
-      width: 40px;
+      height: 70px;
+      width: 70px;
       flex-shrink: 0;
       border-radius: 50%;
       object-fit: cover;
     }
     .hospital-name {
-      font-size: 15pt;
+      font-size: 22pt;
       font-weight: bold;
       color: #1a365d;
       line-height: 1.2;
       margin: 0;
     }
     .hospital-en {
-      font-size: 8pt;
+      font-size: 9pt;
       color: #4a5568;
       letter-spacing: 0.05em;
       font-family: Georgia, serif;
-      margin-top: 3px;
-    }
-    .header-right {
-      font-size: 9pt;
-      color: #4a5568;
-      text-align: right;
-      line-height: 1.5;
-      flex-shrink: 0;
-      max-width: 200px;
-      word-break: break-all;
-      overflow-wrap: break-word;
+      margin-top: 4px;
     }
     .record-title {
       text-align: center;
-      font-size: 15pt;
+      font-size: 18pt;
       font-weight: bold;
       letter-spacing: 0.3em;
       color: #1a202c;
-      margin-top: 4px;
+      margin-top: 6px;
     }
     /* 患者信息 */
     .patient-row {
@@ -983,15 +975,12 @@ const ClinicRecordPage = () => {
 </head>
 <body>
   <div class="record-header">
-    <div class="header-top">
-      <div class="hospital-left">
-        <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
-        <div>
-          <div class="hospital-name">奶龙国第一人民医院</div>
-          <div class="hospital-en">Nailong First People&apos;s Hospital</div>
-        </div>
+    <div class="hospital-left">
+      <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
+      <div>
+        <div class="hospital-name">奶龙国第一人民医院</div>
+        <div class="hospital-en">Nailong First People&apos;s Hospital</div>
       </div>
-      <div class="header-right">门诊病历</div>
     </div>
     <div class="record-title">门（急）诊病历</div>
   </div>
@@ -999,13 +988,13 @@ const ClinicRecordPage = () => {
   <div class="patient-row">
     <span>姓名：${record.patientName || '____________'}</span>
     <span>年龄：${record.age ? record.age + '岁' : '________'}</span>
-    <span>性别：${record.gender || '____'}</span>
+    <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
     <span>登记号：${record.recordNo}</span>
   </div>
-   <div class="patient-row second">
-     <span class="dept-cell">就诊科室：${getDepartmentDisplay(record.department, record.departments)}门诊</span>
-     <span>就诊日期：${visitDateStr}</span>
-   </div>
+    <div class="patient-row second">
+      <span class="dept-cell">就诊科室：${getDepartmentDisplay(record.department, record.departments)}门诊</span>
+      <span>就诊日期：${visitDateStr}</span>
+    </div>
 
   ${textSection('主　　诉：', record.chiefComplaint, true)}
   ${textSection('现　病　史：', record.presentIllness, true)}
@@ -1242,36 +1231,29 @@ const ClinicRecordPage = () => {
        const children: (Paragraph | Table)[] = [];
 
        // ========== 院徽 + 医院名称 + 标题 ==========
+       const headerChildren: (ImageRun | TextRun)[] = [];
        if (emblemImageData) {
-         children.push(
-           new Paragraph({
-             alignment: AlignmentType.CENTER,
-             children: [
-               new ImageRun({
-                 type: 'png',
-                 data: emblemImageData,
-                 transformation: { width: 48, height: 48 },
-                 floating: {
-                   horizontalPosition: { offset: convertInchesToTwip(0.2) },
-                   verticalPosition: { offset: convertInchesToTwip(0.1) },
-                 },
-               }),
-             ],
+         headerChildren.push(
+           new ImageRun({
+             type: 'png',
+             data: emblemImageData,
+             transformation: { width: 70, height: 70 },
            }),
          );
+         headerChildren.push(new TextRun({ text: '  ', size: 22 }));
        }
-
+       headerChildren.push(
+         new TextRun({
+           text: '奶龙国第一人民医院',
+           bold: true,
+           size: 44,
+           color: '1a365d',
+         }),
+       );
        children.push(
          new Paragraph({
            alignment: AlignmentType.CENTER,
-           children: [
-             new TextRun({
-               text: '奶龙国第一人民医院',
-               bold: true,
-               size: 44,
-               color: '1a365d',
-             }),
-           ],
+           children: headerChildren,
            spacing: { after: 40 },
          }),
        );
@@ -1280,13 +1262,13 @@ const ClinicRecordPage = () => {
            alignment: AlignmentType.CENTER,
            children: [
              new TextRun({
-               text: 'Nailong First People\'s Hospital',
+               text: "Nailong First People's Hospital",
                size: 20,
                color: '4a5568',
                font: 'Georgia',
              }),
            ],
-           spacing: { after: 120 },
+           spacing: { after: 160 },
          }),
        );
 
@@ -1347,7 +1329,7 @@ const ClinicRecordPage = () => {
          ],
        });
 
-       const deptText = record.departments?.length ? record.departments.join('、') : (record.department || '');
+       const deptText = getDepartmentDisplay(record.department, record.departments);
        const infoRow2 = new TableRow({
          children: [
            new TableCell({
@@ -1372,6 +1354,7 @@ const ClinicRecordPage = () => {
        children.push(
          new Table({
            width: { size: 100, type: WidthType.PERCENTAGE },
+           layout: TableLayoutType.FIXED,
            rows: [infoRow1, infoRow2],
            borders: {
              top: { style: BorderStyle.SINGLE, size: 8, color: '2d3748' },
@@ -1688,20 +1671,19 @@ const ClinicRecordPage = () => {
   const headerNode = (
     <div>
       <div className="relative">
-        <div className="flex items-start justify-between">
-          {/* 左侧：医院logo + 名称 */}
+        <div className="flex items-center justify-center">
           <div className="flex items-center gap-3">
              <Image
                src={nailongEmblem}
                alt="医院院徽"
                className="rounded-full object-cover"
-               style={{ height: '48px', width: '48px' }}
+               style={{ height: '70px', width: '70px' }}
              />
             <div>
               <h1
                 className="font-bold tracking-wide leading-tight"
                 style={{
-                  fontSize: '22px',
+                  fontSize: '29px',
                   color: '#1a365d',
                 }}
               >
@@ -1710,7 +1692,7 @@ const ClinicRecordPage = () => {
               <p
                 className="leading-tight mt-1"
                 style={{
-                  fontSize: '11px',
+                  fontSize: '12px',
                   color: '#4a5568',
                   letterSpacing: '0.05em',
                   fontFamily: 'Georgia, serif',
@@ -1720,9 +1702,6 @@ const ClinicRecordPage = () => {
               </p>
             </div>
           </div>
-
-          {/* 右侧：留白 */}
-          <div className="flex-shrink-0 w-24"></div>
         </div>
 
         {/* 中间大标题 */}
