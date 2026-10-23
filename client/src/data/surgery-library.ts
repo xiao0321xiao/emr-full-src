@@ -1289,6 +1289,53 @@ export const SURGERY_LIBRARY: SurgeryItem[] = [
   { id: 'surg_male_008', name: '尿道下裂修复术', dept: '泌尿外科', price: 18000, note: '尿道下裂一期/分期修复成形术' },
   { id: 'surg_male_009', name: '隐匿阴茎矫正术', dept: '泌尿外科', price: 9800, note: '隐匿阴茎松解延长矫形术' },
   { id: 'surg_male_010', name: '阴茎弯曲矫正术', dept: '泌尿外科', price: 10800, note: '阴茎白膜折叠/补片移植矫正术' },
+
+  // ===== 男科/泌尿生殖系统补充手术 (surg_male_011 - surg_male_040) =====
+  { id: 'surg_male_011', name: '包皮粘连松解术', dept: '泌尿外科', price: 500, note: '包皮粘连分离术' },
+  { id: 'surg_male_012', name: '阴茎假体植入术（三件套）', dept: '泌尿外科', price: 128000, note: '可膨胀性阴茎假体三件套植入术 ICD-9-CM-3 64.97' },
+  { id: 'surg_male_013', name: '阴茎硬结切除术', dept: '泌尿外科', price: 8600, note: '阴茎海绵体硬结/Peyronie病斑块切除术' },
+  { id: 'surg_male_014', name: '阴茎部分切除术', dept: '泌尿外科', price: 12000, note: '阴茎癌阴茎部分切除术' },
+  { id: 'surg_male_015', name: '阴茎全切除术', dept: '泌尿外科', price: 18000, note: '阴茎癌阴茎全切+尿道会阴部造口术' },
+  { id: 'surg_male_016', name: '尿道上裂修补术', dept: '泌尿外科', price: 25000, note: '尿道上裂修复成形术' },
+  { id: 'surg_male_017', name: '尿道狭窄修补术', dept: '泌尿外科', price: 15000, note: '尿道狭窄切除吻合术' },
+  { id: 'surg_male_018', name: '尿道成形术', dept: '泌尿外科', price: 22000, note: '尿道成形术（口腔黏膜/膀胱黏膜代尿道）' },
+  { id: 'surg_male_019', name: '精索静脉曲张介入栓塞术', dept: '泌尿外科', price: 9800, note: '经皮精索静脉介入栓塞术' },
+  { id: 'surg_male_020', name: '附睾囊肿切除术', dept: '泌尿外科', price: 4200, note: '附睾囊肿/精液囊肿切除术' },
+  { id: 'surg_male_021', name: '睾丸活检术', dept: '泌尿外科', price: 2800, note: '睾丸切开/穿刺活检术 ICD-9-CM-3 62.11' },
+  { id: 'surg_male_022', name: '睾丸假体植入术', dept: '泌尿外科', price: 12000, note: '睾丸缺如/萎缩后硅胶假体植入术' },
+  { id: 'surg_male_023', name: '精囊镜检查术', dept: '泌尿外科', price: 6800, note: '经尿道精囊镜检查及治疗术' },
+  { id: 'surg_male_024', name: '前列腺激光剜除术（HoLEP）', dept: '泌尿外科', price: 18000, note: '经尿道前列腺钬激光剜除术' },
+  { id: 'surg_male_025', name: '前列腺穿刺活检术', dept: '泌尿外科', price: 3500, note: '经直肠/经会阴前列腺穿刺活检术 ICD-9-CM-3 60.11' },
+  { id: 'surg_male_026', name: '膀胱镜检查术', dept: '泌尿外科', price: 1200, note: '膀胱尿道镜检查术 ICD-9-CM-3 57.31' },
+  { id: 'surg_male_027', name: '膀胱肿瘤电切术（TURBT）', dept: '泌尿外科', price: 9800, note: '经尿道膀胱肿瘤电切术 ICD-9-CM-3 57.59' },
+  { id: 'surg_male_028', name: '耻骨上膀胱造瘘术', dept: '泌尿外科', price: 3200, note: '耻骨上膀胱穿刺造瘘术 ICD-9-CM-3 57.21' },
+  { id: 'surg_male_029', name: '包皮整形术（美容缝合）', dept: '泌尿外科', price: 2800, note: '包皮整形美容缝合术' },
+  { id: 'surg_male_030', name: '睾丸鞘膜积液切除术', dept: '泌尿外科', price: 4500, note: '睾丸鞘膜切除术 ICD-9-CM-3 61.49' },
+  { id: 'surg_male_031', name: '乳腺包块切除术', dept: '普通外科', price: 3800, note: '乳腺肿块/包块切除术' },
+
+  // ===== 麻醉与监测项目 (surg_anes_001 - surg_anes_010) =====
+  { id: 'surg_anes_001', name: '局部浸润麻醉', dept: '麻醉科', price: 200, note: '局部浸润麻醉' },
+  { id: 'surg_anes_002', name: '神经阻滞麻醉', dept: '麻醉科', price: 600, note: '外周神经阻滞麻醉' },
+  { id: 'surg_anes_003', name: '椎管内麻醉', dept: '麻醉科', price: 800, note: '腰麻/硬膜外/腰硬联合麻醉' },
+  { id: 'surg_anes_004', name: '全身麻醉（气管插管）', dept: '麻醉科', price: 2000, note: '气管插管全身麻醉，含麻醉诱导与维持' },
+  { id: 'surg_anes_005', name: '静脉麻醉', dept: '麻醉科', price: 600, note: '静脉全身麻醉，用于无痛胃肠镜/人流等' },
+  { id: 'surg_anes_006', name: '麻醉术后镇痛（PCIA/PCEA）', dept: '麻醉科', price: 400, note: '患者自控静脉/硬膜外镇痛泵' },
+  { id: 'surg_anes_007', name: '心电监护', dept: '麻醉科', price: 80, note: '心电图监护/小时' },
+  { id: 'surg_anes_008', name: '血氧饱和度监测', dept: '麻醉科', price: 30, note: '脉搏血氧饱和度监测/小时' },
+  { id: 'surg_anes_009', name: '有创动脉血压监测', dept: '麻醉科', price: 200, note: '有创动脉血压连续监测' },
+  { id: 'surg_anes_010', name: '中心静脉压监测（CVP）', dept: '麻醉科', price: 150, note: '中心静脉压监测' },
+
+  // ===== 介入与内镜操作 (surg_interv_001 - surg_interv_010) =====
+  { id: 'surg_interv_001', name: '冠状动脉造影', dept: '心血管内科', price: 4000, note: '选择性冠状动脉造影术 ICD-9-CM-3 88.55' },
+  { id: 'surg_interv_002', name: '冠状动脉支架植入术（PCI）', dept: '心血管内科', price: 15000, note: '经皮冠状动脉介入治疗/支架植入 ICD-9-CM-3 36.06' },
+  { id: 'surg_interv_003', name: '心脏起搏器植入术', dept: '心血管内科', price: 28000, note: '永久性心脏起搏器植入术 ICD-9-CM-3 37.7' },
+  { id: 'surg_interv_004', name: '射频消融术（心脏）', dept: '心血管内科', price: 35000, note: '心内电生理检查+射频消融术 ICD-9-CM-3 37.99' },
+  { id: 'surg_interv_005', name: '脑血管造影（DSA）', dept: '神经内科', price: 5000, note: '全脑血管数字减影血管造影 ICD-9-CM-3 88.41' },
+  { id: 'surg_interv_006', name: '脑动脉瘤栓塞术', dept: '神经外科', price: 60000, note: '颅内动脉瘤弹簧圈栓塞术' },
+  { id: 'surg_interv_007', name: 'ERCP（经内镜逆行胰胆管造影）', dept: '消化内科', price: 5500, note: '经内镜逆行胰胆管造影术 ICD-9-CM-3 51.86' },
+  { id: 'surg_interv_008', name: 'ESD（内镜黏膜下剥离术）', dept: '消化内科', price: 8000, note: '内镜黏膜下剥离术，用于早期消化道肿瘤' },
+  { id: 'surg_interv_009', name: 'EMR（内镜黏膜切除术）', dept: '消化内科', price: 3500, note: '内镜下黏膜切除术' },
+  { id: 'surg_interv_010', name: '息肉切除术（内镜下）', dept: '消化内科', price: 1200, note: '内镜下息肉电切/圈套切除术' },
 ];
 
 export const ANESTHESIA_TYPES = [

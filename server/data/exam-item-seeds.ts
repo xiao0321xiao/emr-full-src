@@ -174,6 +174,40 @@ const LAB_ITEMS: ExamItem[] = [
   // 微量元素与维生素
   { id: 'lab_136', name: '血清锌（Zn）', code: 'SerumZn', category: '检验科', type: 'lab', price: 35.0, unit: '项', specimen: '血清', subCategory: '微量元素' },
   { id: 'lab_137', name: '25-羟维生素D（25-OH-VD）', code: 'VitaminD', category: '检验科', type: 'lab', price: 120.0, unit: '项', specimen: '血清', subCategory: '维生素' },
+
+  // 内分泌补充
+  { id: 'lab_138', name: '皮质醇节律（8:00/16:00/0:00）', code: 'Cortisol-Rhythm', category: '检验科', type: 'lab', price: 120.0, unit: '项', specimen: '血清（三个时间点采血）', subCategory: '内分泌' },
+  { id: 'lab_139', name: '生长激素（GH）', code: 'GH', category: '检验科', type: 'lab', price: 60.0, unit: '项', specimen: '血清', subCategory: '内分泌' },
+  { id: 'lab_140', name: '空腹胰岛素+C肽', code: 'INS-CP', category: '检验科', type: 'lab', price: 90.0, unit: '项', specimen: '血清（空腹）', subCategory: '内分泌' },
+
+  // 心血管补充
+  { id: 'lab_141', name: 'B型利钠肽（BNP）', code: 'BNP', category: '检验科', type: 'lab', price: 180.0, unit: '项', specimen: '血浆', subCategory: '心肌酶谱' },
+  { id: 'lab_142', name: '肌酸激酶同工酶质量（CK-MBmass）', code: 'CK-MBmass', category: '检验科', type: 'lab', price: 50.0, unit: '项', specimen: '血清', subCategory: '心肌酶谱' },
+
+  // 肿瘤标志物
+  { id: 'lab_143', name: '肿瘤标志物组合（CEA/AFP/CA125/CA199/PSA）', code: 'Tumor-Panel', category: '检验科', type: 'lab', price: 300.0, unit: '项', specimen: '血清', subCategory: '肿瘤标志物' },
+  { id: 'lab_144', name: '糖类抗原153（CA153）', code: 'CA153', category: '检验科', type: 'lab', price: 80.0, unit: '项', specimen: '血清', subCategory: '肿瘤标志物' },
+  { id: 'lab_145', name: '糖类抗原724（CA724）', code: 'CA724', category: '检验科', type: 'lab', price: 100.0, unit: '项', specimen: '血清', subCategory: '肿瘤标志物' },
+
+  // 传染病筛查补充
+  { id: 'lab_146', name: '感染八项（乙肝五项+抗HCV+抗HIV+梅毒）', code: 'Infection-8', category: '检验科', type: 'lab', price: 180.0, unit: '项', specimen: '血清', subCategory: '传染病筛查' },
+  { id: 'lab_147', name: '乙肝五项（HBsAg/抗HBs/HBeAg/抗HBe/抗HBc）', code: 'HBV-5', category: '检验科', type: 'lab', price: 75.0, unit: '项', specimen: '血清', subCategory: '传染病筛查' },
+
+  // 血型
+  { id: 'lab_148', name: 'ABO血型鉴定', code: 'ABO', category: '检验科', type: 'lab', price: 20.0, unit: '项', specimen: '全血（EDTA抗凝）', subCategory: '血型' },
+  { id: 'lab_149', name: 'Rh血型鉴定', code: 'Rh', category: '检验科', type: 'lab', price: 25.0, unit: '项', specimen: '全血（EDTA抗凝）', subCategory: '血型' },
+
+  // 组合项目补充
+  { id: 'lab_150', name: '血常规+CRP', code: 'CBC-CRP', category: '检验科', type: 'lab', price: 45.0, unit: '项', specimen: '全血（EDTA抗凝）', subCategory: '血常规' },
+  { id: 'lab_151', name: '尿常规+尿沉渣', code: 'UA-Sediment', category: '检验科', type: 'lab', price: 30.0, unit: '项', specimen: '尿液', subCategory: '尿常规' },
+  { id: 'lab_152', name: '尿微量白蛋白/肌酐比值（ACR）', code: 'ACR', category: '检验科', type: 'lab', price: 50.0, unit: '项', specimen: '随机尿', subCategory: '尿常规' },
+  { id: 'lab_153', name: '纤维蛋白（原）降解产物（FDP）', code: 'FDP', category: '检验科', type: 'lab', price: 40.0, unit: '项', specimen: '血浆', subCategory: '凝血功能' },
+
+  // 男科/体液检验
+  { id: 'lab_154', name: '精液常规', code: 'Semen-Routine', category: '检验科', type: 'lab', price: 60.0, unit: '项', specimen: '精液（手淫法留取）', subCategory: '体液' },
+  { id: 'lab_155', name: '精液分析（含形态学）', code: 'Semen-Analysis', category: '检验科', type: 'lab', price: 150.0, unit: '项', specimen: '精液', subCategory: '体液' },
+  { id: 'lab_156', name: '前列腺液常规', code: 'EPS-Routine', category: '检验科', type: 'lab', price: 25.0, unit: '项', specimen: '前列腺液（按摩法留取）', subCategory: '体液' },
+  { id: 'lab_157', name: '尿流率测定', code: 'Uroflowmetry', category: '检验科', type: 'lab', price: 40.0, unit: '次', specimen: '尿液', subCategory: '体液' },
 ];
 
 // —— 放射科（PACS/RIS）——
@@ -224,6 +258,14 @@ const RAD_ITEMS: ExamItem[] = [
   { id: 'rad_039', name: '磁共振胰胆管成像（MRCP）', code: 'MRCP', category: '放射科', type: 'imaging', price: 900.0, unit: '部位', subCategory: 'MRI' },
   { id: 'rad_040', name: '脑血管成像（MRA）', code: 'MRA', category: '放射科', type: 'imaging', price: 850.0, unit: '部位', subCategory: 'MRI' },
   { id: 'rad_041', name: '头颅MRI增强', code: 'HEAD-CEMRI', category: '放射科', type: 'imaging', price: 980.0, unit: '部位', subCategory: 'MRI' },
+  { id: 'rad_042', name: '前列腺MRI（动态增强）', code: 'PROSTATE-MRI', category: '放射科', type: 'imaging', price: 1200.0, unit: '部位', subCategory: 'MRI' },
+
+  // 乳腺钼靶
+  { id: 'rad_043', name: '乳腺钼靶（双侧）', code: 'Mammography', category: '放射科', type: 'imaging', price: 200.0, unit: '部位', subCategory: '乳腺钼靶' },
+
+  // 补充DR组合
+  { id: 'rad_044', name: '胸部DR（正侧位）', code: 'CXR-PA-LAT', category: '放射科', type: 'imaging', price: 110.0, unit: '部位', subCategory: 'X线' },
+  { id: 'rad_045', name: '全脊柱DR（正侧位）', code: 'Full-Spine-DR', category: '放射科', type: 'imaging', price: 180.0, unit: '部位', subCategory: 'X线' },
 ];
 
 // —— 超声科 ——
@@ -274,6 +316,8 @@ const US_ITEMS: ExamItem[] = [
   // 泌尿生殖超声
   { id: 'us_032', name: '睾丸附睾精索静脉彩超', code: 'TesticularUS', category: '超声科', type: 'imaging', price: 180.0, unit: '部位', subCategory: '泌尿生殖' },
   { id: 'us_033', name: '阴茎血流多普勒超声', code: 'PenileDoppler', category: '超声科', type: 'imaging', price: 260.0, unit: '部位', subCategory: '泌尿生殖' },
+  { id: 'us_034', name: '经直肠前列腺彩超', code: 'TRUS', category: '超声科', type: 'imaging', price: 200.0, unit: '部位', subCategory: '泌尿生殖' },
+  { id: 'us_035', name: '阴囊彩超', code: 'Scrotum-US', category: '超声科', type: 'imaging', price: 120.0, unit: '部位', subCategory: '泌尿生殖' },
 ];
 
 // —— 功能科 ——
@@ -315,6 +359,12 @@ const FUNCTION_ITEMS: ExamItem[] = [
 
   // 男科功能检查
   { id: 'func_026', name: '夜间阴茎勃起监测（NPT）', code: 'NPT', category: '功能科', type: 'imaging', price: 500.0, unit: '次', subCategory: '男科' },
+  { id: 'func_027', name: 'RigiScan阴茎硬度监测', code: 'RigiScan', category: '功能科', type: 'imaging', price: 600.0, unit: '次', subCategory: '男科' },
+
+  // 眼科/耳鼻喉功能检查
+  { id: 'func_028', name: '纯音测听', code: 'PTA', category: '功能科', type: 'imaging', price: 60.0, unit: '次', subCategory: '听力学' },
+  { id: 'func_029', name: '视野检查', code: 'Perimetry', category: '功能科', type: 'imaging', price: 80.0, unit: '次', subCategory: '眼科' },
+  { id: 'func_030', name: '眼压检查（非接触式）', code: 'NCT', category: '功能科', type: 'imaging', price: 30.0, unit: '次', subCategory: '眼科' },
 ];
 
 // —— 心理测评科 ——
@@ -380,6 +430,8 @@ const ENDO_ITEMS: ExamItem[] = [
   { id: 'endo_013', name: '鼻内镜检查', code: 'Nasal-Endo', category: '内镜中心', type: 'imaging', price: 120.0, unit: '次', subCategory: '内镜' },
   { id: 'endo_014', name: '胆道镜检查', code: 'Choledochoscopy', category: '内镜中心', type: 'imaging', price: 600.0, unit: '次', subCategory: '内镜' },
   { id: 'endo_015', name: '宫腔镜检查', code: 'Hysteroscopy', category: '内镜中心', type: 'imaging', price: 450.0, unit: '次', subCategory: '内镜' },
+  { id: 'endo_016', name: '无痛胃肠镜联合检查', code: 'Painless-GI', category: '内镜中心', type: 'imaging', price: 1380.0, unit: '次', subCategory: '消化道内镜' },
+  { id: 'endo_017', name: '输尿管镜检查', code: 'Ureteroscopy', category: '内镜中心', type: 'imaging', price: 600.0, unit: '次', subCategory: '内镜' },
 ];
 
 // —— 病理科 ——
