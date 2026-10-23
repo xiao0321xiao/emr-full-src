@@ -370,6 +370,7 @@ export function formatPrescriptionDisplay(
 
   const days = p.durationDays ? `${p.durationDays}天` : '';
   const routePart = p.route || '';
+  const usagePart = p.usage || '';
 
   let usageBase = '';
 
@@ -390,29 +391,29 @@ export function formatPrescriptionDisplay(
       usageBase = parts2.join('，');
     }
     // 所有时段都为空 → 后面会 fallback 到"遵医嘱"
-   } else {
-    // 简单模式：保持原有逻辑
-      const parts: string[] = [];
-      if (p.usage) parts.push(p.usage);
-      if (p.dosageAmount) parts.push(`每次${p.dosageAmount}`);
-      if (p.frequency) parts.push(p.frequency);
-      if (p.route && !parts.some((part) => part === p.route || part.startsWith(p.route))) {
-        parts.push(p.route);
-      }
-      usageBase = parts.join('，');
-   }
+  } else {
+    // 简单模式：用法 + 每次剂量 + 频次 + 途径（去重）
+    const parts: string[] = [];
+    if (usagePart) parts.push(usagePart);
+    if (p.dosageAmount) parts.push(`每次${p.dosageAmount}`);
+    if (p.frequency) parts.push(p.frequency);
+    if (routePart && routePart !== usagePart && !parts.some((part) => part === routePart)) {
+      parts.push(routePart);
+    }
+    usageBase = parts.join('，');
+  }
 
-   // 加上用法+途径（灵活模式下上面没拼，这里补上）
-   if (p.dosageMode === 'flexible') {
-     const extra: string[] = [];
-     if (p.usage) extra.push(p.usage);
-     if (routePart) extra.push(routePart);
-     for (const part of extra) {
-       if (!usageBase.includes(part)) {
-         usageBase = usageBase ? `${usageBase}，${part}` : part;
-       }
-     }
-   }
+  // 灵活模式补上用法+途径（去重）
+  if (p.dosageMode === 'flexible') {
+    const extra: string[] = [];
+    if (usagePart && !usageBase.includes(usagePart)) extra.push(usagePart);
+    if (routePart && routePart !== usagePart && !usageBase.includes(routePart)) {
+      extra.push(routePart);
+    }
+    if (extra.length > 0) {
+      usageBase = usageBase ? `${usageBase}，${extra.join('，')}` : extra.join('，');
+    }
+  }
 
   const usageLine = usageBase
     ? `${usageBase}${days ? '，' + days : ''}`

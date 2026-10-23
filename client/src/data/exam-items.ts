@@ -6861,6 +6861,71 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 12000,
     unit: '次',
   },
+
+  // —— 补充：生化组合 ——
+  {
+    id: 'lab_563',
+    name: '肝肾功能组合（ALT/AST/BUN/Cr）',
+    code: 'LFT-RFT',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '血清',
+    description: '谷丙转氨酶、谷草转氨酶、尿素氮、肌酐联合检测',
+    subCategory: '生化',
+  },
+
+  // —— 补充：遗传 ——
+  {
+    id: 'lab_564',
+    name: 'Y染色体微缺失检测',
+    code: 'Y-Microdeletion',
+    category: '检验科',
+    type: 'lab',
+    price: 1200,
+    unit: '项',
+    specimen: '外周血（EDTA抗凝）',
+    description: '无精子症/严重少精子症患者Y染色体AZF区微缺失检测',
+    subCategory: '遗传',
+  },
+
+  // —— 补充：泌尿生殖超声 ——
+  {
+    id: 'us_129',
+    name: '睾丸附睾精索静脉彩超',
+    code: 'TesticularUS',
+    category: '超声科',
+    type: 'imaging',
+    price: 180,
+    unit: '部位',
+    description: '睾丸、附睾及精索静脉彩色多普勒超声检查',
+    subCategory: '泌尿生殖',
+  },
+  {
+    id: 'us_130',
+    name: '阴茎血流多普勒超声',
+    code: 'PenileDoppler',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '部位',
+    description: '阴茎海绵体血流动力学评估',
+    subCategory: '泌尿生殖',
+  },
+
+  // —— 补充：男科功能检查 ——
+  {
+    id: 'func_088',
+    name: '夜间阴茎勃起监测（NPT）',
+    code: 'NPT',
+    category: '功能科',
+    type: 'imaging',
+    price: 500,
+    unit: '次',
+    description: '夜间阴茎勃起硬度与次数监测，鉴别器质性与心理性勃起功能障碍',
+    subCategory: '男科',
+  },
 ];
 
 export const EXAM_ITEMS: ExamItem[] = [

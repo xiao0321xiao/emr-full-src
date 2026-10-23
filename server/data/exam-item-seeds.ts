@@ -157,6 +157,23 @@ const LAB_ITEMS: ExamItem[] = [
   { id: 'lab_126', name: '糖类抗原125（CA125）', code: 'CA125', category: '检验科', type: 'lab', price: 80.0, unit: '项', specimen: '血清', subCategory: '其他' },
   { id: 'lab_127', name: '前列腺特异性抗原（PSA）', code: 'PSA', category: '检验科', type: 'lab', price: 60.0, unit: '项', specimen: '血清', subCategory: '其他' },
   { id: 'lab_128', name: '血药浓度监测', code: 'TDM', category: '检验科', type: 'lab', price: 150.0, unit: '项', specimen: '血清', subCategory: '其他' },
+
+  // 生化组合
+  { id: 'lab_129', name: '肝肾功能组合（ALT/AST/BUN/Cr）', code: 'LFT-RFT', category: '检验科', type: 'lab', price: 45.0, unit: '项', specimen: '血清', subCategory: '生化' },
+  { id: 'lab_130', name: '血清淀粉酶（AMY）', code: 'AMY', category: '检验科', type: 'lab', price: 25.0, unit: '项', specimen: '血清', subCategory: '生化' },
+
+  // 内分泌
+  { id: 'lab_131', name: '甲状腺功能五项（TSH/FT3/FT4/TT3/TT4）', code: 'Thyroid-5', category: '检验科', type: 'lab', price: 180.0, unit: '项', specimen: '血清', subCategory: '内分泌' },
+  { id: 'lab_132', name: '晨起皮质醇', code: 'Cortisol-AM', category: '检验科', type: 'lab', price: 50.0, unit: '项', specimen: '血清（空腹8:00-10:00采血）', subCategory: '内分泌' },
+  { id: 'lab_133', name: '促肾上腺皮质激素（ACTH）', code: 'ACTH', category: '检验科', type: 'lab', price: 280.0, unit: '项', specimen: '血浆（EDTA抗凝，冰浴送检）', subCategory: '内分泌' },
+
+  // 遗传
+  { id: 'lab_134', name: '染色体核型分析', code: 'Karyotype', category: '检验科', type: 'lab', price: 680.0, unit: '项', specimen: '外周血（肝素抗凝）', subCategory: '遗传' },
+  { id: 'lab_135', name: 'Y染色体微缺失检测', code: 'Y-Microdeletion', category: '检验科', type: 'lab', price: 1200.0, unit: '项', specimen: '外周血（EDTA抗凝）', subCategory: '遗传' },
+
+  // 微量元素与维生素
+  { id: 'lab_136', name: '血清锌（Zn）', code: 'SerumZn', category: '检验科', type: 'lab', price: 35.0, unit: '项', specimen: '血清', subCategory: '微量元素' },
+  { id: 'lab_137', name: '25-羟维生素D（25-OH-VD）', code: 'VitaminD', category: '检验科', type: 'lab', price: 120.0, unit: '项', specimen: '血清', subCategory: '维生素' },
 ];
 
 // —— 放射科（PACS/RIS）——
@@ -253,6 +270,10 @@ const US_ITEMS: ExamItem[] = [
   { id: 'us_029', name: '胸腔积液超声定位', code: 'PLEURAL-US', category: '超声科', type: 'imaging', price: 60.0, unit: '次', subCategory: '其他' },
   { id: 'us_030', name: '腹腔积液超声定位', code: 'ASCITES-US', category: '超声科', type: 'imaging', price: 60.0, unit: '次', subCategory: '其他' },
   { id: 'us_031', name: '超声引导下穿刺', code: 'US-BIOPSY', category: '超声科', type: 'imaging', price: 300.0, unit: '次', subCategory: '其他' },
+
+  // 泌尿生殖超声
+  { id: 'us_032', name: '睾丸附睾精索静脉彩超', code: 'TesticularUS', category: '超声科', type: 'imaging', price: 180.0, unit: '部位', subCategory: '泌尿生殖' },
+  { id: 'us_033', name: '阴茎血流多普勒超声', code: 'PenileDoppler', category: '超声科', type: 'imaging', price: 260.0, unit: '部位', subCategory: '泌尿生殖' },
 ];
 
 // —— 功能科 ——
@@ -291,6 +312,9 @@ const FUNCTION_ITEMS: ExamItem[] = [
   { id: 'func_023', name: '动脉硬化检测', code: 'ASI', category: '功能科', type: 'imaging', price: 100.0, unit: '次', subCategory: '其他' },
   { id: 'func_024', name: '骨密度检测', code: 'BMD', category: '功能科', type: 'imaging', price: 150.0, unit: '次', subCategory: '其他' },
   { id: 'func_025', name: '听性脑干反应（ABR）', code: 'ABR', category: '功能科', type: 'imaging', price: 150.0, unit: '次', subCategory: '脑电' },
+
+  // 男科功能检查
+  { id: 'func_026', name: '夜间阴茎勃起监测（NPT）', code: 'NPT', category: '功能科', type: 'imaging', price: 500.0, unit: '次', subCategory: '男科' },
 ];
 
 // —— 心理测评科 ——

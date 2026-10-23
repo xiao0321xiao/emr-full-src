@@ -945,7 +945,7 @@ const ClinicConsultPage = () => {
      if (item.dosageAmount) parts.push(item.dosageAmount);
      if (item.frequency) parts.push(item.frequency);
      if (item.timing) parts.push(item.timing);
-     if (item.route) parts.push(item.route);
+     if (item.route && item.route !== item.usage) parts.push(item.route);
      item.dosage = parts.join(' ').trim();
      item.duration = item.durationDays ? `${item.durationDays}天` : '';
    };
