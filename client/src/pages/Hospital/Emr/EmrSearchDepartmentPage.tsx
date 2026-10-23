@@ -32,6 +32,8 @@ interface DeptRecord {
   }[];
 }
 
+const firstPatient = PATIENT_LIST[0];
+
 // 已有详细数据的科室（保留真实病历记录）
 const RICH_DEPT_DATA: Record<string, DeptRecord> = {
   '心内科': {
@@ -40,7 +42,7 @@ const RICH_DEPT_DATA: Record<string, DeptRecord> = {
     emrCount: 156,
     inHospital: 28,
     records: [
-      { id: PATIENT_LIST[0].id, name: PATIENT_LIST[0].name, gender: PATIENT_LIST[0].gender, age: PATIENT_LIST[0].age, doctor: '乐可', diagnosis: PATIENT_LIST[0].diagnosis, visitDate: PATIENT_LIST[0].admissionDate || '2024-01-10', emrType: PATIENT_LIST[0].patientType },
+      ...(firstPatient ? [{ id: firstPatient.id, name: firstPatient.name, gender: firstPatient.gender, age: firstPatient.age, doctor: '乐可', diagnosis: firstPatient.diagnosis, visitDate: firstPatient.admissionDate || '2024-01-10', emrType: firstPatient.patientType }] : []),
       { id: '2', name: '李国强', gender: '男', age: 58, doctor: '张明华', diagnosis: '心力衰竭', visitDate: '2024-01-08', emrType: '门诊' },
       { id: '3', name: '陈奶奶', gender: '女', age: 72, doctor: '李医生', diagnosis: '高血压病3级', visitDate: '2024-01-15', emrType: '门诊' },
     ],

@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
-import { Settings, LogOut, FileText, User, BookOpen, Building2 } from 'lucide-react';
+import { Settings, LogOut, FileText, User, BookOpen, Building2, AlertTriangle, Home } from 'lucide-react';
 import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import { getUserProfile } from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Image } from '@client/src/components/ui/image';
+import { ErrorBoundary } from './ErrorBoundary';
+import { Button } from '@client/src/components/ui/button';
 
 const DEFAULT_AVATAR = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="%233182ce"/><circle cx="20" cy="16" r="6" fill="white"/><path d="M8 34c2-6 8-9 12-9s10 3 12 9" fill="white"/></svg>';
 
@@ -153,7 +155,25 @@ const Layout = () => {
       </header>
 
       <main className="flex-1">
-        <Outlet />
+        <ErrorBoundary
+          fallback={
+            <div className="min-h-96 flex items-center justify-center p-4">
+              <div className="max-w-md w-full bg-white rounded-lg shadow-sm border border-slate-200 p-6 text-center">
+                <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4">
+                  <AlertTriangle className="w-6 h-6 text-amber-600" />
+                </div>
+                <h2 className="text-lg font-semibold text-slate-800 mb-2">页面加载遇到问题</h2>
+                <p className="text-sm text-slate-500 mb-4">当前页面渲染时出现异常，您可以返回首页或使用上方导航继续使用其他功能。</p>
+                <div className="flex gap-2 justify-center">
+                  <Button onClick={() => window.location.reload()} variant="outline" size="sm">刷新重试</Button>
+                  <Link to="/"><Button size="sm" className="gap-1"><Home className="w-4 h-4" />返回首页</Button></Link>
+                </div>
+              </div>
+            </div>
+          }
+        >
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   );
