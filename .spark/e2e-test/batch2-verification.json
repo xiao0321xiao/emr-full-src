@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"HIS工作台在院人数显示为0（不再是假数据197）"},
+  {"id":2,"priority":"p0","description":"医院导航页面能正常打开，各模块入口可见"},
+  {"id":3,"priority":"p0","description":"HIS登录后，门诊收费菜单可见，收费页能正常打开"},
+  {"id":4,"priority":"p1","description":"模拟门诊首页有返回医院导航链接，点击后正常跳转"},
+  {"id":5,"priority":"p1","description":"HIS系统切换为收费员角色后，左侧菜单只显示收费相关模块"}
+]}
