@@ -1413,25 +1413,107 @@ const ClinicRecordPage = () => {
           ],
         });
 
-       children.push(
-         new Table({
-           width: { size: 100, type: WidthType.PERCENTAGE },
-           layout: TableLayoutType.FIXED,
-           rows: [infoRow1, infoRow2],
-           borders: {
-             top: { style: BorderStyle.SINGLE, size: 8, color: '2d3748' },
-             bottom: { style: BorderStyle.SINGLE, size: 8, color: '2d3748' },
-             left: { style: BorderStyle.NONE, size: 0 },
-             right: { style: BorderStyle.NONE, size: 0 },
-             insideHorizontal: { style: BorderStyle.NONE, size: 0 },
-             insideVertical: { style: BorderStyle.NONE, size: 0 },
-           },
-         }),
-       );
+         // ========== 患者扩展信息行 ==========
+         const infoRow3 = new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 25, type: WidthType.PERCENTAGE },
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: `就诊方式：${record.visitMethod || '__________'}` })],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 25, type: WidthType.PERCENTAGE },
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: `查体合作度：${record.cooperation || '__________'}` })],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 25, type: WidthType.PERCENTAGE },
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: `职业：${record.occupation || '__________'}` })],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 25, type: WidthType.PERCENTAGE },
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: '' })],
+                }),
+              ],
+            }),
+          ],
+        });
 
-       children.push(new Paragraph({ spacing: { after: 120 } }));
+        const infoRow4 = new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 25, type: WidthType.PERCENTAGE },
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: `民族：\u3000\u3000${record.ethnicity || '__________'}` })],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 50, type: WidthType.PERCENTAGE },
+              columnSpan: 2,
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: `籍贯：\u3000\u3000\u3000${record.nativePlace || '____________________'}` })],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 25, type: WidthType.PERCENTAGE },
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: '' })],
+                }),
+              ],
+            }),
+          ],
+        });
 
-       // ========== 五史（主诉、现病史、既往史、个人史、家族史） ==========
+        const infoRow5 = new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              columnSpan: 4,
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: `住址：${record.address || '________________________________________'}` })],
+                }),
+              ],
+            }),
+          ],
+        });
+
+        children.push(
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            layout: TableLayoutType.FIXED,
+             rows: [infoRow1, infoRow2, infoRow3, infoRow4, infoRow5],
+             borders: {
+               top: { style: BorderStyle.SINGLE, size: 8, color: '2d3748' },
+               bottom: { style: BorderStyle.SINGLE, size: 8, color: '2d3748' },
+              left: { style: BorderStyle.NONE, size: 0 },
+              right: { style: BorderStyle.NONE, size: 0 },
+              insideHorizontal: { style: BorderStyle.NONE, size: 0 },
+              insideVertical: { style: BorderStyle.NONE, size: 0 },
+            },
+          }),
+        );
+
+        children.push(new Paragraph({ spacing: { after: 120 } }));
+
+        // ========== 五史
        const addTextSection = (label: string, text: string, indent = true): void => {
          children.push(
            new Paragraph({
@@ -1844,8 +1926,8 @@ const ClinicRecordPage = () => {
            <span>就诊方式：{record.visitMethod || '____________'}</span>
            <span>查体合作度：{record.cooperation || '____________'}</span>
            <span>职业：{record.occupation || '____________'}</span>
-           <span>民族：{record.ethnicity || '____________'}</span>
-           <span>籍贯：{record.nativePlace || '____________'}</span>
+            <span>民族：{'\u3000\u3000'}{record.ethnicity || '____________'}</span>
+            <span>籍贯：{'\u3000\u3000\u3000'}{record.nativePlace || '____________'}</span>
            <span className="col-span-2">住址：{record.address || '________________________________________'}</span>
          </div>
        </div>

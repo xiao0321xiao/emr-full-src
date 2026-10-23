@@ -12,6 +12,14 @@ import {
 } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
+import {
+  IsString,
+  IsOptional,
+  IsArray,
+  IsObject,
+  IsNotEmpty,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import { ClinicService } from './clinic.service';
 import type {
   CreateClinicRecordRequest,
@@ -22,6 +30,220 @@ import type {
   BatchDeleteClinicRecordsResponse,
 } from '@shared/api.interface';
 
+class CreateClinicRecordDto implements CreateClinicRecordRequest {
+  @IsString()
+  @IsNotEmpty()
+  recordNo!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  patientName!: string;
+
+  @IsString()
+  gender!: string;
+
+  @IsString()
+  age!: string;
+
+  @IsString()
+  phone!: string;
+
+  @IsOptional()
+  @IsString()
+  visitMethod?: string;
+
+  @IsOptional()
+  @IsString()
+  cooperation?: string;
+
+  @IsOptional()
+  @IsString()
+  occupation?: string;
+
+  @IsOptional()
+  @IsString()
+  ethnicity?: string;
+
+  @IsOptional()
+  @IsString()
+  nativePlace?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsString()
+  department!: string;
+
+  @IsArray()
+  @IsString({ each: true })
+  departments!: string[];
+
+  @IsString()
+  visitDate!: string;
+
+  @IsString()
+  chiefComplaint!: string;
+
+  @IsString()
+  presentIllness!: string;
+
+  @IsString()
+  pastHistory!: string;
+
+  @IsString()
+  personalHistory!: string;
+
+  @IsString()
+  familyHistory!: string;
+
+  @IsObject()
+  @Type(() => Object)
+  physicalExam!: CreateClinicRecordRequest['physicalExam'];
+
+  @IsString()
+  auxiliaryExam!: string;
+
+  @IsArray()
+  @Type(() => Object)
+  diagnoses!: CreateClinicRecordRequest['diagnoses'];
+
+  @IsArray()
+  @Type(() => Object)
+  treatmentPlan!: CreateClinicRecordRequest['treatmentPlan'];
+
+  @IsString()
+  nonDrugTreatment!: string;
+
+  @IsString()
+  healthEducation!: string;
+
+  @IsArray()
+  @Type(() => Object)
+  prescriptions!: CreateClinicRecordRequest['prescriptions'];
+
+  @IsString()
+  doctorName!: string;
+}
+
+class UpdateClinicRecordDto implements UpdateClinicRecordRequest {
+  @IsOptional()
+  @IsString()
+  patientName?: string;
+
+  @IsOptional()
+  @IsString()
+  gender?: string;
+
+  @IsOptional()
+  @IsString()
+  age?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  visitMethod?: string;
+
+  @IsOptional()
+  @IsString()
+  cooperation?: string;
+
+  @IsOptional()
+  @IsString()
+  occupation?: string;
+
+  @IsOptional()
+  @IsString()
+  ethnicity?: string;
+
+  @IsOptional()
+  @IsString()
+  nativePlace?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  department?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  departments?: string[];
+
+  @IsOptional()
+  @IsString()
+  visitDate?: string;
+
+  @IsOptional()
+  @IsString()
+  chiefComplaint?: string;
+
+  @IsOptional()
+  @IsString()
+  presentIllness?: string;
+
+  @IsOptional()
+  @IsString()
+  pastHistory?: string;
+
+  @IsOptional()
+  @IsString()
+  personalHistory?: string;
+
+  @IsOptional()
+  @IsString()
+  familyHistory?: string;
+
+  @IsOptional()
+  @IsObject()
+  @Type(() => Object)
+  physicalExam?: UpdateClinicRecordRequest['physicalExam'];
+
+  @IsOptional()
+  @IsString()
+  auxiliaryExam?: string;
+
+  @IsOptional()
+  @IsArray()
+  @Type(() => Object)
+  diagnoses?: UpdateClinicRecordRequest['diagnoses'];
+
+  @IsOptional()
+  @IsArray()
+  @Type(() => Object)
+  treatmentPlan?: UpdateClinicRecordRequest['treatmentPlan'];
+
+  @IsOptional()
+  @IsString()
+  nonDrugTreatment?: string;
+
+  @IsOptional()
+  @IsString()
+  healthEducation?: string;
+
+  @IsOptional()
+  @IsArray()
+  @Type(() => Object)
+  prescriptions?: UpdateClinicRecordRequest['prescriptions'];
+
+  @IsOptional()
+  @IsString()
+  doctorName?: string;
+}
+
+class BatchDeleteDto implements BatchDeleteClinicRecordsRequest {
+  @IsArray()
+  @IsString({ each: true })
+  @Type(() => String)
+  ids!: string[];
+}
+
 @Controller('api/clinic/records')
 export class ClinicController {
   constructor(private readonly clinicService: ClinicService) {}
@@ -30,10 +252,10 @@ export class ClinicController {
   @Post()
   async create(
     @Req() req: Request,
-    @Body() dto: CreateClinicRecordRequest,
+    @Body() dto: CreateClinicRecordDto,
   ): Promise<{ id: string }> {
     const { userId } = req.userContext;
-    return this.clinicService.create(userId, dto);
+    return this.clinicService.create({ userId, dto });
   }
 
   @NeedLogin()
@@ -73,10 +295,10 @@ export class ClinicController {
   async update(
     @Req() req: Request,
     @Param('id') id: string,
-    @Body() dto: UpdateClinicRecordRequest,
+    @Body() dto: UpdateClinicRecordDto,
   ): Promise<void> {
     const { userId } = req.userContext;
-    await this.clinicService.update(id, userId, dto);
+    await this.clinicService.update({ id, userId, dto });
   }
 
   @NeedLogin()
@@ -90,7 +312,7 @@ export class ClinicController {
   @Post('batch-delete')
   async batchRemove(
     @Req() req: Request,
-    @Body() dto: BatchDeleteClinicRecordsRequest,
+    @Body() dto: BatchDeleteDto,
   ): Promise<BatchDeleteClinicRecordsResponse> {
     const { userId } = req.userContext;
     return this.clinicService.batchDelete(dto.ids, userId);
