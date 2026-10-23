@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -47,14 +47,55 @@ const BLANK_ADMISSION_TEMPLATE = `【主诉】
 
 export default function EmrAdmissionNotePage() {
   const [isEditing, setIsEditing] = useState(false);
-  const [content, setContent] = useState(BLANK_ADMISSION_TEMPLATE);
+  const [content, setContent] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [doctorSigned, setDoctorSigned] = useState(false);
   const [patient, setPatient] = useState<Patient | null>(null);
 
+  const STORAGE_KEY = 'emr_admission_note';
+
+  // 切换患者时从 localStorage 加载
+  useEffect(() => {
+    if (!patient) {
+      setContent('');
+      setDoctorSigned(false);
+      setIsEditing(false);
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        const data = JSON.parse(saved);
+        setContent(data.content || BLANK_ADMISSION_TEMPLATE);
+        setDoctorSigned(!!data.doctorSigned);
+        setStatus(data.status || 'draft');
+      } else {
+        setContent(BLANK_ADMISSION_TEMPLATE);
+        setDoctorSigned(false);
+        setStatus('draft');
+      }
+      setIsEditing(false);
+    } catch {
+      setContent(BLANK_ADMISSION_TEMPLATE);
+      setDoctorSigned(false);
+      setStatus('draft');
+    }
+  }, [patient]);
+
   const handleSave = () => {
-    toast.success('入院记录已保存');
-    setIsEditing(false);
+    if (!patient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(key, JSON.stringify({ content, doctorSigned, status }));
+      setIsEditing(false);
+      toast.success('入院记录已保存');
+    } catch {
+      toast.error('保存失败');
+    }
   };
 
   const handleSubmit = () => {
@@ -244,12 +285,14 @@ export default function EmrAdmissionNotePage() {
             <div className="print-signature-row">
               <div className="print-signature-label">医师签名：</div>
               <div className="print-signature-img">
-                <Image
-                  src={getDoctorSignature('乐可')}
-                  alt="医师签名"
-                  className="h-10 object-contain"
-                  style={{ transform: 'rotate(-6deg)' }}
-                />
+                {doctorSigned && (
+                  <Image
+                    src={getDoctorSignature('乐可')}
+                    alt="医师签名"
+                    className="h-10 object-contain"
+                    style={{ transform: 'rotate(-6deg)' }}
+                  />
+                )}
               </div>
             </div>
             <div className="print-signature-row">

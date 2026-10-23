@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   UserCheck,
@@ -16,7 +16,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
@@ -32,15 +32,55 @@ interface RoundsRecord {
 const INITIAL_RECORDS: RoundsRecord[] = [];
 
 export default function EmrRoundsPage() {
-  const [records, setRecords] = useState<RoundsRecord[]>(INITIAL_RECORDS);
+  const [records, setRecords] = useState<RoundsRecord[]>([]);
   const [showNew, setShowNew] = useState(false);
   const [newContent, setNewContent] = useState('');
   const [level, setLevel] = useState<RoundsRecord['level']>('主治医师');
-  const [patient, setPatient] = useState<Patient | null>(PATIENT_LIST[0]);
+  const [patient, setPatient] = useState<Patient | null>(null);
+
+  const STORAGE_KEY = 'emr_rounds';
+
+  // 切换患者时加载对应查房记录
+  useEffect(() => {
+    if (!patient) {
+      setRecords([]);
+      setShowNew(false);
+      setNewContent('');
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        setRecords(JSON.parse(saved));
+      } else {
+        setRecords([]);
+      }
+      setShowNew(false);
+      setNewContent('');
+    } catch {
+      setRecords([]);
+    }
+  }, [patient]);
+
+  // 保存到 localStorage
+  useEffect(() => {
+    if (!patient) return;
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(key, JSON.stringify(records));
+    } catch {
+      // ignore
+    }
+  }, [records, patient]);
 
   const handleAdd = () => {
     if (!newContent.trim()) {
       toast.error('请输入查房记录内容');
+      return;
+    }
+    if (!patient) {
+      toast.error('请先选择患者');
       return;
     }
     const newRecord: RoundsRecord = {

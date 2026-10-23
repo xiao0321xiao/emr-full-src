@@ -18,6 +18,13 @@ import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@client/src/components/ui/select';
+import {
   RadioGroup,
   RadioGroupItem,
 } from '@client/src/components/ui/radio-group';
@@ -25,7 +32,7 @@ import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { PatientSelector } from '@client/src/components/PatientSelector';
 import { Image } from '@client/src/components/ui/image';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
@@ -490,11 +497,21 @@ export default function ConsentInvoluntaryPage() {
                     </div>
                     <div>
                       <label className="text-xs text-slate-600 mb-1 block">与患者关系</label>
-                      <Input
-                        value={guardianRelation}
-                        onChange={(e) => setGuardianRelation(e.target.value)}
-                        placeholder="如：父母、配偶、子女"
-                      />
+                      <Select value={guardianRelation} onValueChange={setGuardianRelation}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="请选择关系" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="配偶">配偶</SelectItem>
+                          <SelectItem value="父亲">父亲</SelectItem>
+                          <SelectItem value="母亲">母亲</SelectItem>
+                          <SelectItem value="儿子">儿子</SelectItem>
+                          <SelectItem value="女儿">女儿</SelectItem>
+                          <SelectItem value="兄弟姐妹">兄弟姐妹</SelectItem>
+                          <SelectItem value="法定监护人">法定监护人</SelectItem>
+                          <SelectItem value="其他">其他</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </div>
                   </div>
                 </div>

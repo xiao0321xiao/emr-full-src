@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   Syringe,
@@ -14,7 +14,7 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -65,14 +65,56 @@ const MOCK_ANESTHESIA_NOTE = `患者王建国，男，62岁，诊断"冠心病 �
 
 export default function EmrAnesthesiaNotePage() {
   const [isEditing, setIsEditing] = useState(false);
-  const [content, setContent] = useState(MOCK_ANESTHESIA_NOTE);
-  const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('completed');
+  const [content, setContent] = useState('');
+  const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [doctorSigned, setDoctorSigned] = useState(false);
-  const [patient, setPatient] = useState<Patient | null>(PATIENT_LIST[0]);
+  const [patient, setPatient] = useState<Patient | null>(null);
+
+  const STORAGE_KEY = 'emr_anesthesia_note';
+
+  // 切换患者时加载对应数据
+  useEffect(() => {
+    if (!patient) {
+      setContent('');
+      setDoctorSigned(false);
+      setStatus('draft');
+      setIsEditing(false);
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        const data = JSON.parse(saved);
+        setContent(data.content || '');
+        setDoctorSigned(!!data.doctorSigned);
+        setStatus(data.status || 'draft');
+      } else {
+        setContent('');
+        setDoctorSigned(false);
+        setStatus('draft');
+      }
+      setIsEditing(false);
+    } catch {
+      setContent('');
+      setDoctorSigned(false);
+      setStatus('draft');
+    }
+  }, [patient]);
 
   const handleSave = () => {
-    toast.success('麻醉记录已保存');
-    setIsEditing(false);
+    if (!patient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(key, JSON.stringify({ content, doctorSigned, status }));
+      setIsEditing(false);
+      toast.success('麻醉记录已保存');
+    } catch {
+      toast.error('保存失败');
+    }
   };
 
   const handleSubmit = () => {

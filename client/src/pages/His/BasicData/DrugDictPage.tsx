@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Pill, Plus, Search, Package, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -44,8 +44,20 @@ interface DrugRow {
   dosageForm?: string;
 }
 
+const STORAGE_KEY = 'his_drug_dict_custom';
+
+function loadCustomDrugs(): DrugRow[] {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) return JSON.parse(saved) as DrugRow[];
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
 function buildInitialDrugs(): DrugRow[] {
-  return DRUG_LIST.map((d: DrugItem, i: number) => ({
+  const base = DRUG_LIST.map((d: DrugItem, i: number) => ({
     id: d.id,
     code: `YP${String(i + 1).padStart(6, '0')}`,
     name: d.genericName,
@@ -58,6 +70,8 @@ function buildInitialDrugs(): DrugRow[] {
     status: 'on' as const,
     dosageForm: d.defaultUsage,
   }));
+  const custom = loadCustomDrugs();
+  return [...custom, ...base];
 }
 
 export default function DrugDictPage() {
@@ -118,6 +132,13 @@ export default function DrugDictPage() {
       status: 'on',
     };
     setDrugs((prev) => [newDrug, ...prev]);
+    // 保存到 localStorage
+    try {
+      const existing = loadCustomDrugs();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([newDrug, ...existing]));
+    } catch {
+      // ignore
+    }
     setDialogOpen(false);
     setForm({ name: '', spec: '', dosageForm: '', unit: '', price: '', manufacturer: '' });
     toast.success(`已添加药品：${newDrug.name}`);

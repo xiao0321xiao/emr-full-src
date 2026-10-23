@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -23,7 +23,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { PatientSelector } from '@client/src/components/PatientSelector';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
-import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
+const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
@@ -40,28 +40,51 @@ interface DiscussionRecord {
   signed: boolean;
 }
 
-const INITIAL_RECORDS: DiscussionRecord[] = [
-  {
-    id: 'DD-20240125-001',
-    date: '2024-01-25 15:00',
-    location: '心内科示教室',
-    chairman: '王德明',
-    attendees: '李建华、张丽芳、陈志强、吴晓燕、赵文博',
-    caseSummary: '患者王建国，男，62岁，因"冠心病 急性心肌梗死"于2024-01-10入院。2024-01-16行冠脉造影+PCI术，术后恢复可。2024-01-23患者突发胸闷、呼吸困难，考虑急性左心衰，经抢救无效于2024-01-23 22:15宣告临床死亡。',
-    opinions: '1. 王德明主任：患者为老年男性，有高血压、糖尿病等多种基础疾病，冠脉病变较重，三支病变，虽已行PCI治疗，但术后仍存在心功能不全风险。\n2. 李建华副主任：患者死亡前出现急性左心衰表现，考虑与大面积心梗后心肌重构、心功能恶化有关。\n3. 张丽芳主治医师：患者术后活动量逐渐增加，可能诱发心衰发作。需总结术后康复指导是否充分。',
-    deathCause: '直接死因：急性左心衰竭\n主要死因：冠心病 急性心肌梗死后 心功能IV级\n辅助死因：高血压病3级、2型糖尿病',
-    conclusion: '患者因冠心病急性心肌梗死后并发急性左心衰竭，经抢救无效死亡。诊断明确，治疗方案符合诊疗规范，死亡为疾病自然转归。建议：1. 加强心梗术后患者心功能评估；2. 优化术后康复指导，避免过度活动；3. 加强出院随访。',
-    signed: true,
-  },
-];
+const INITIAL_RECORDS: DiscussionRecord[] = [];
 
 export default function EmrDeathDiscussionPage() {
   const navigate = useNavigate();
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(PATIENT_LIST[0].id);
-  const [patientName, setPatientName] = useState(PATIENT_LIST[0].name);
-  const [records, setRecords] = useState<DiscussionRecord[]>(INITIAL_RECORDS);
+  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
+  const [patientName, setPatientName] = useState('');
+  const [records, setRecords] = useState<DiscussionRecord[]>([]);
   const [showNew, setShowNew] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  const STORAGE_KEY = 'emr_death_discussion';
+
+  // 切换患者时加载对应记录
+  useEffect(() => {
+    if (!selectedPatientId) {
+      setRecords([]);
+      setShowNew(false);
+      setEditingId(null);
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${selectedPatientId}`;
+      const saved = localStorage.getItem(key);
+      if (saved) {
+        setRecords(JSON.parse(saved));
+      } else {
+        setRecords([]);
+      }
+      setShowNew(false);
+      setEditingId(null);
+    } catch {
+      setRecords([]);
+    }
+  }, [selectedPatientId]);
+
+  // 保存到 localStorage
+  useEffect(() => {
+    if (!selectedPatientId) return;
+    try {
+      const key = `${STORAGE_KEY}_${selectedPatientId}`;
+      localStorage.setItem(key, JSON.stringify(records));
+    } catch {
+      // ignore
+    }
+  }, [records, selectedPatientId]);
 
   const [date, setDate] = useState('');
   const [location, setLocation] = useState('');
@@ -86,7 +109,6 @@ export default function EmrDeathDiscussionPage() {
   const handlePatientChange = (patient: Patient) => {
     setSelectedPatientId(patient.id);
     setPatientName(patient.name);
-    setRecords([]);
     setShowNew(false);
     setEditingId(null);
     resetForm();
@@ -113,6 +135,10 @@ export default function EmrDeathDiscussionPage() {
   };
 
   const handleSave = () => {
+    if (!selectedPatientId) {
+      toast.error('请先选择患者');
+      return;
+    }
     if (!caseSummary.trim()) {
       toast.error('请填写病例摘要');
       return;
