@@ -1,6 +1,6 @@
 {"cases":[
   {"id":1,"priority":"p0","description":"模拟门诊生成病历并保存，HIS后台模拟门诊病历列表能看到该记录"},
-  {"id":2,"priority":"p1","description":"病历打印预览有页码和打印时间，科室长名正常显示"},
+  {"id":2,"priority":"p1","description":"病历打印预览底部无页码和打印时间，科室长名正常显示"},
   {"id":3,"priority":"p1","description":"扫码答SCL-90全选中等，报告因子分非0"},
   {"id":4,"priority":"p0","description":"模拟门诊选手术搜阴茎延长术能搜到"},
   {"id":5,"priority":"p0","description":"首页工作台在院人数和床位使用率是真实数据（不是197/49%）"},

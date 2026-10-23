@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import {
   CalendarClock,
   Plus,
@@ -29,10 +29,12 @@ import {
 } from '@client/src/components/ui/dialog';
 import { DoctorSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
+import { useDoctors } from '@client/src/hooks/useDoctors';
 import {
   useSchedules,
   getWeekDates,
   formatDate,
+  generateDefaultSchedules,
 } from './storage';
 import type { ScheduleItem } from './storage';
 import { toast } from 'sonner';
@@ -52,12 +54,29 @@ const periodColors: Record<string, string> = {
 export default function SchedulePage() {
   const {
     schedules,
+    setSchedules,
     addSchedule,
     updateSchedule,
     cancelSchedule,
     resumeSchedule,
     exportCsv,
   } = useSchedules();
+  const { doctors, loading: doctorsLoading } = useDoctors();
+  const generatedRef = useRef(false);
+
+  // 排班为空且医生已加载时，自动生成本周默认排班
+  useEffect(() => {
+    if (generatedRef.current) return;
+    if (doctorsLoading) return;
+    if (schedules.length > 0) return;
+    if (doctors.length === 0) return;
+
+    const defaults = generateDefaultSchedules(doctors);
+    if (defaults.length > 0) {
+      setSchedules(defaults);
+      generatedRef.current = true;
+    }
+  }, [doctors, doctorsLoading, schedules.length, setSchedules]);
 
   const [dept, setDept] = useState('全部');
   const [status, setStatus] = useState('全部');

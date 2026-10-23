@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import type { Doctor } from '@client/src/data/doctors';
 
 // ========== 类型定义 ==========
 
@@ -202,6 +203,125 @@ export function useAppointments() {
     markNoShow,
     markVisited,
   };
+}
+
+// ========== 默认排班生成 ==========
+
+const WEEKDAY_MAP: Record<string, number> = {
+  '周一': 0, '周二': 1, '周三': 2, '周四': 3, '周五': 4, '周六': 5, '周日': 6,
+};
+
+function getTitleFeeAndTotal(title: string): { fee: number; total: number } {
+  if (title.includes('主任') && !title.includes('副主任')) return { fee: 50, total: 20 };
+  if (title.includes('副主任')) return { fee: 30, total: 25 };
+  if (title.includes('主治')) return { fee: 15, total: 30 };
+  if (title.includes('住院')) return { fee: 10, total: 35 };
+  // 默认按主治医师
+  return { fee: 15, total: 30 };
+}
+
+/**
+ * 解析 clinicHours 字符串，返回周几索引 + 时段的组合列表
+ * 支持格式：
+ *   "周一、周三、周五 上午" → [{dayIdx:0,period:'上午'},{dayIdx:2,...},...]
+ *   "周二、周四 全天" → [{dayIdx:1,period:'全天'},...]
+ *   "周一至周五 下午" → [{dayIdx:0,period:'下午'},...,{dayIdx:4,...}]
+ */
+function parseClinicHours(clinicHours: string): Array<{ dayIdx: number; period: '上午' | '下午' | '全天' }> {
+  if (!clinicHours) return [];
+  const result: Array<{ dayIdx: number; period: '上午' | '下午' | '全天' }> = [];
+
+  // 提取时段（最后一个空格后的部分）
+  const lastSpaceIdx = clinicHours.lastIndexOf(' ');
+  if (lastSpaceIdx === -1) return [];
+  const periodPart = clinicHours.slice(lastSpaceIdx + 1).trim();
+  const daysPart = clinicHours.slice(0, lastSpaceIdx).trim();
+
+  const period = (periodPart === '上午' || periodPart === '下午' || periodPart === '全天')
+    ? periodPart as '上午' | '下午' | '全天'
+    : '上午';
+
+  // 匹配 "A至B" 格式
+  const rangeMatch = daysPart.match(/([周一二三四五六日]{2})至([周一二三四五六日]{2})/);
+  if (rangeMatch) {
+    const start = WEEKDAY_MAP[rangeMatch[1]];
+    const end = WEEKDAY_MAP[rangeMatch[2]];
+    if (start !== undefined && end !== undefined && start <= end) {
+      for (let i = start; i <= end; i++) {
+        result.push({ dayIdx: i, period });
+      }
+      return result;
+    }
+  }
+
+  // 匹配 "A、B、C" 格式
+  const dayNames = daysPart.split(/[、,，\s]+/).filter(Boolean);
+  for (const name of dayNames) {
+    const idx = WEEKDAY_MAP[name];
+    if (idx !== undefined) {
+      result.push({ dayIdx: idx, period });
+    }
+  }
+  return result;
+}
+
+export function generateDefaultSchedules(doctors: Doctor[]): ScheduleItem[] {
+  const weekDates = getWeekDates(0); // 本周
+  const schedules: ScheduleItem[] = [];
+  const now = new Date().toISOString();
+
+  for (const doctor of doctors) {
+    const { fee, total } = getTitleFeeAndTotal(doctor.title);
+    let slots = parseClinicHours(doctor.clinicHours || '');
+
+    // 解析失败时的默认：周一三五上午
+    if (slots.length === 0) {
+      slots = [
+        { dayIdx: 0, period: '上午' as const },
+        { dayIdx: 2, period: '上午' as const },
+        { dayIdx: 4, period: '上午' as const },
+      ];
+    }
+
+    for (const slot of slots) {
+      // 全天拆成上午 + 下午两条
+      if (slot.period === '全天') {
+        for (const p of ['上午', '下午'] as const) {
+          schedules.push({
+            id: `SCH_AUTO_${doctor.id}_${slot.dayIdx}_${p}`,
+            doctorId: doctor.id,
+            doctorName: doctor.name,
+            doctorTitle: doctor.title,
+            dept: doctor.department,
+            date: weekDates[slot.dayIdx],
+            period: p,
+            total,
+            booked: 0,
+            fee,
+            status: '可预约',
+            createdAt: now,
+          });
+        }
+      } else {
+        schedules.push({
+          id: `SCH_AUTO_${doctor.id}_${slot.dayIdx}_${slot.period}`,
+          doctorId: doctor.id,
+          doctorName: doctor.name,
+          doctorTitle: doctor.title,
+          dept: doctor.department,
+          date: weekDates[slot.dayIdx],
+          period: slot.period,
+          total,
+          booked: 0,
+          fee,
+          status: '可预约',
+          createdAt: now,
+        });
+      }
+    }
+  }
+
+  return schedules;
 }
 
 // ========== 日期工具 ==========
