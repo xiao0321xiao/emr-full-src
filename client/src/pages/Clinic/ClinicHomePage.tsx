@@ -90,11 +90,17 @@ const ClinicHomePage = () => {
           style={{ fontFamily: '"SimSun", "宋体", serif' }}
         >
           <div className="max-w-[720px] mx-auto px-4 md:px-6 py-6 md:py-8">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-[2px] bg-white/15 flex items-center justify-center border border-white/20">
-                  <Stethoscope className="w-5 h-5" />
-                </div>
+             <div className="flex items-start justify-between gap-4">
+               <div className="flex items-center gap-3">
+                 <Link
+                   to="/hospital"
+                   className="text-white/70 hover:text-white flex items-center gap-1 text-sm transition-colors mr-1"
+                 >
+                   ← 返回医院导航
+                 </Link>
+                 <div className="w-10 h-10 rounded-[2px] bg-white/15 flex items-center justify-center border border-white/20">
+                   <Stethoscope className="w-5 h-5" />
+                 </div>
               <div>
                 <h1 className="text-xl md:text-2xl font-bold tracking-wide">
                   心理门诊挂号系统

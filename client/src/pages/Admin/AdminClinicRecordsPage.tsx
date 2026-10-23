@@ -33,14 +33,16 @@ const PAGE_SIZE = 20;
 
 const DEPARTMENT_OPTIONS = [
   { value: '', label: '全部科室' },
-  { value: '精神科', label: '精神科' },
-  { value: '心理科', label: '心理科' },
+  { value: 'psychiatry', label: '精神科' },
+  { value: 'psychology', label: '心理科' },
   { value: '儿童精神科', label: '儿童精神科' },
-  { value: '内科', label: '内科' },
-  { value: '外科', label: '外科' },
-  { value: '儿科', label: '儿科' },
-  { value: '妇科', label: '妇科' },
-  { value: '皮肤科', label: '皮肤科' },
+  { value: 'internal-medicine', label: '内科' },
+  { value: 'surgery', label: '外科' },
+  { value: 'pediatrics', label: '儿科' },
+  { value: 'gynecology', label: '妇科' },
+  { value: 'dermatology', label: '皮肤科' },
+  { value: 'urology', label: '泌尿外科' },
+  { value: '男科', label: '男科' },
 ];
 
 const formatDateTime = (dateStr: string): string => {

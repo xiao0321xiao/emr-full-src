@@ -745,7 +745,7 @@ const ClinicRecordPage = () => {
   <style>
     @page {
       size: A4 portrait;
-      margin: 12mm 14mm 12mm 14mm;
+      margin: 0;
     }
     * {
       box-sizing: border-box;
@@ -756,7 +756,7 @@ const ClinicRecordPage = () => {
       line-height: 1.35;
       color: #1a202c;
       margin: 0;
-      padding: 0;
+      padding: 12mm 14mm;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -813,7 +813,7 @@ const ClinicRecordPage = () => {
     .patient-row {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       font-size: 10pt;
       line-height: 1.3;
       padding: 3px 0;
@@ -831,6 +831,9 @@ const ClinicRecordPage = () => {
     .patient-row .dept-cell {
       flex: 1;
       min-width: 0;
+      white-space: normal;
+      word-break: break-all;
+      overflow-wrap: break-word;
     }
     /* section — 默认允许跨页，避免大块内容整体推到下一页 */
     .section {
@@ -881,8 +884,6 @@ const ClinicRecordPage = () => {
       margin-top: 10px;
       margin-bottom: 6px;
       line-height: 1;
-      break-before: avoid;
-      page-break-before: avoid;
     }
     .signature-block > span {
       vertical-align: middle;
@@ -1365,16 +1366,23 @@ const ClinicRecordPage = () => {
        {/* 顶部操作栏（打印时隐藏） */}
        <div className="bg-[#2c5282] text-white sticky top-0 z-10 print:hidden shadow-sm">
          <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between">
-           <div className="flex items-center gap-3">
-             <button
-               onClick={() => navigate(-1)}
-               className="flex items-center gap-1 text-white/90 hover:text-white transition-colors text-sm"
-               aria-label="返回"
-             >
-               <ArrowLeft className="w-4 h-4" />
-               <span className="hidden sm:inline">返回</span>
-             </button>
-             <span className="text-sm text-white/70">
+            <div className="flex items-center gap-3">
+              <Link
+                to="/hospital"
+                className="text-white/70 hover:text-white flex items-center gap-1 text-sm transition-colors"
+              >
+                ← 返回医院导航
+              </Link>
+              <span className="text-white/30">|</span>
+              <button
+                onClick={() => navigate(-1)}
+                className="flex items-center gap-1 text-white/90 hover:text-white transition-colors text-sm"
+                aria-label="返回"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span className="hidden sm:inline">返回</span>
+              </button>
+              <span className="text-sm text-white/70">
                病历号：{record.recordNo}
              </span>
            </div>

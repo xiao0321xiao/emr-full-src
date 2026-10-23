@@ -87,7 +87,7 @@ export class ClinicService {
       whereConditions.push(ilike(clinicRecords.patientName, `%${params.patientName}%`));
     }
     if (params.department) {
-      whereConditions.push(eq(clinicRecords.department, params.department));
+      whereConditions.push(ilike(clinicRecords.department, `%${params.department}%`));
     }
 
     const [countResult] = await this.db
@@ -201,7 +201,7 @@ export class ClinicService {
       whereConditions.push(ilike(clinicRecords.patientName, `%${params.patientName}%`));
     }
     if (params.department) {
-      whereConditions.push(eq(clinicRecords.department, params.department));
+      whereConditions.push(ilike(clinicRecords.department, `%${params.department}%`));
     }
 
     const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;
