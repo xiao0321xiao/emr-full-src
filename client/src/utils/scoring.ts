@@ -256,9 +256,16 @@ function computeFactorScores(
   if (scale.factors) {
     for (const [factorName, factor] of Object.entries(scale.factors)) {
       if (!factor.index) continue;
-      const factorItemScores = factor.index.map(
-        (idx: number) => itemScores[idx] ?? 0,
-      );
+      const factorItemScores: number[] = [];
+      for (const idx of factor.index) {
+        if (idx < 0 || idx >= itemScores.length) {
+          // 索引越界：答案数不足或因子配置有误，记 0 并跳过
+          factorItemScores.push(0);
+          continue;
+        }
+        const score = itemScores[idx];
+        factorItemScores.push(typeof score === 'number' && Number.isFinite(score) ? score : 0);
+      }
       const sum = factorItemScores.reduce((s, v) => s + v, 0);
 
       // 有 norm 字段的用均分（如 SCL-90 各因子）

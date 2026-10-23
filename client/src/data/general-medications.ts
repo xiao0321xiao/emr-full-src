@@ -1060,6 +1060,33 @@ export const GENERAL_MEDICATIONS: GeneralMedication[] = [
     isPsychiatric: false,
   },
 
+  // ===== 神经系统/镇静催眠 =====
+  {
+    key: 'melatonin',
+    name: '褪黑素',
+    category: '神经系统',
+    commonForms: ['普通片', '胶囊'],
+    specs: [
+      { form: '普通片', spec: '3mg*60片', manufacturers: ['汤臣倍健', '康恩贝', '修正', '仁和'] },
+      { form: '普通片', spec: '3mg*30片', manufacturers: ['汤臣倍健', '康恩贝'] },
+      { form: '胶囊', spec: '3mg*60粒', manufacturers: ['汤臣倍健', '康恩贝'] },
+    ],
+    aliases: ['褪黑素片', '松果体素', 'Melatonin', '美乐通宁'],
+    isPsychiatric: false,
+  },
+  // ===== 麻醉药/局麻 =====
+  {
+    key: 'tetracaine-jelly',
+    name: '盐酸丁卡因胶浆',
+    category: '麻醉药',
+    commonForms: ['胶浆'],
+    specs: [
+      { form: '胶浆', spec: '5g:0.05g*1支', manufacturers: ['利宁', '西安利君精华药业', '紫光古汉'] },
+      { form: '胶浆', spec: '5g:0.05g*2支', manufacturers: ['利宁', '西安利君精华药业'] },
+    ],
+    aliases: ['丁卡因胶浆', '利宁', 'Tetracaine Jelly'],
+    isPsychiatric: false,
+  },
   // ===== 中成药 =====
   {
     key: 'liuwei-dihuang',
@@ -3324,6 +3351,19 @@ export const GENERAL_MEDICATIONS: GeneralMedication[] = [
     aliases: ['希爱力', '神度', 'Cialis', 'Tadalafil'],
     isPsychiatric: false,
   },
+  {
+    key: 'dapoxetine',
+    name: '盐酸达泊西汀',
+    category: '泌尿生殖',
+    commonForms: ['普通片'],
+    specs: [
+      { form: '普通片', spec: '30mg*3片', manufacturers: ['必利劲', 'Berlin-Chemie', '爱廷玖', '山东新时代药业'] },
+      { form: '普通片', spec: '30mg*1片', manufacturers: ['必利劲', 'Berlin-Chemie'] },
+      { form: '普通片', spec: '60mg*3片', manufacturers: ['必利劲', 'Berlin-Chemie'] },
+    ],
+    aliases: ['达泊西汀', '必利劲', '爱廷玖', 'Dapoxetine', 'Priligy'],
+    isPsychiatric: false,
+  },
   // ===== 血液系统 =====
   {
     key: 'ferrous-succinate',
@@ -4585,6 +4625,8 @@ export const GENERAL_MED_CATEGORIES: string[] = [
   '抗过敏',
   '皮肤科外用药',
   '耳鼻喉眼科',
+  '神经系统',
+  '麻醉药',
   '急救解毒',
   '精神科',
   '维生素营养',

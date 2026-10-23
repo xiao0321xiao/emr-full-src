@@ -863,9 +863,15 @@ const ClinicListPage = () => {
       >
         <div className="max-w-[720px] mx-auto px-4 md:px-6 py-5 md:py-6">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-[2px] bg-white/15 flex items-center justify-center border border-white/20">
-              <FileText className="w-5 h-5" />
-            </div>
+             <Link
+               to="/hospital"
+               className="text-white/70 hover:text-white flex items-center gap-1 text-sm transition-colors mr-1"
+             >
+               ← 返回医院导航
+             </Link>
+             <div className="w-10 h-10 rounded-[2px] bg-white/15 flex items-center justify-center border border-white/20">
+               <FileText className="w-5 h-5" />
+             </div>
             <div>
               <h1 className="text-xl md:text-2xl font-bold tracking-wide">
                 我的病历

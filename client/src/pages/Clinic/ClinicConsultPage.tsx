@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { createClinicRecord, updateClinicRecord } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
@@ -1416,7 +1416,7 @@ const ClinicConsultPage = () => {
         next[surgeryId] = {
           selected: true,
           surgeryDate: existing?.surgeryDate ?? new Date().toISOString().slice(0, 10),
-          anesthesia: existing?.anesthesia ?? ANESTHESIA_TYPES[0],
+          anesthesia: existing?.anesthesia ?? '',
           surgeon: existing?.surgeon ?? '',
         };
       }
@@ -1638,6 +1638,7 @@ const ClinicConsultPage = () => {
       <div className="bg-[#2c5282] text-white sticky top-0 z-10 shadow-sm">
         <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5">
           <div className="flex items-center gap-2 text-sm text-white/90 flex-wrap">
+            <Link to="/hospital" className="text-white/70 hover:text-white flex items-center gap-1 mr-2">← 返回医院导航</Link>
             <Stethoscope className="w-4 h-4 text-white" />
             <span className="font-medium text-white">
               {record.patientName}
@@ -3102,18 +3103,21 @@ const ClinicConsultPage = () => {
                                     onChange={(val) =>
                                       updateSurgeryItemField(item.key, 'anesthesia', val)
                                     }
-                                    options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
-                                    placeholder="请选择"
-                                    searchPlaceholder="搜索麻醉方式..."
-                                    allowCustom={true}
-                                    size="sm"
-                                    className="w-full h-7"
-                                  />
-                                </div>
-                              )}
-                              <div>
-                                <label className="text-[10px] text-[#718096] block mb-0.5">
-                                  术者
+                                     options={[
+                                       { value: '', label: '无需麻醉' },
+                                       ...ANESTHESIA_TYPES.map((a) => ({ value: a, label: a })),
+                                     ]}
+                                     placeholder="请选择"
+                                     searchPlaceholder="搜索麻醉方式..."
+                                     allowCustom={true}
+                                     size="sm"
+                                     className="w-full h-7"
+                                   />
+                                 </div>
+                               )}
+                               <div>
+                                 <label className="text-[10px] text-[#718096] block mb-0.5">
+                                   术者
                                 </label>
                                 <ComboboxSelect
                                   value={item.surgeon ?? ''}
@@ -4364,18 +4368,21 @@ const ClinicConsultPage = () => {
                                           onChange={(val) =>
                                             updateSurgeryDraftField(surgery.id, 'anesthesia', val)
                                           }
-                                          options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
-                                          placeholder="请选择麻醉方式"
-                                          searchPlaceholder="搜索麻醉方式..."
-                                          allowCustom={true}
-                                          size="sm"
-                                          className="w-full h-7"
-                                        />
-                                      </div>
-                                    )}
-                                    <div>
-                                      <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                        术者
+                                           options={[
+                                             { value: '', label: '无需麻醉' },
+                                             ...ANESTHESIA_TYPES.map((a) => ({ value: a, label: a })),
+                                           ]}
+                                           placeholder="请选择麻醉方式"
+                                           searchPlaceholder="搜索麻醉方式..."
+                                           allowCustom={true}
+                                           size="sm"
+                                           className="w-full h-7"
+                                         />
+                                       </div>
+                                     )}
+                                     <div>
+                                       <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                         术者
                                       </label>
                                       <ComboboxSelect
                                         value={draft?.surgeon ?? ''}

@@ -1,0 +1,9 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开模拟门诊首页，验证有'返回医院导航'链接"},
+  {"id":2,"priority":"p0","description":"进入门诊问诊页，验证顶部有'返回医院导航'链接，患者信息栏显示正常"},
+  {"id":3,"priority":"p0","description":"门诊问诊页手术弹窗：搜索'阴茎延长'，验证能搜到结果"},
+  {"id":4,"priority":"p1","description":"门诊问诊页手术弹窗：麻醉方式默认为空，可选择'无需麻醉'"},
+  {"id":5,"priority":"p0","description":"打开门诊病历详情页，验证有'返回医院导航'链接和打印按钮"},
+  {"id":6,"priority":"p1","description":"医院导航页能正常打开，各模块入口可见"},
+  {"id":7,"priority":"p0","description":"打开SCL-90测评页，验证题目可点击选择，进度条变化"}
+]}
