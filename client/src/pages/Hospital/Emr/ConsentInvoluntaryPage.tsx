@@ -16,13 +16,7 @@ import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from '@client/src/components/ui/select';
+import { Checkbox } from '@client/src/components/ui/checkbox';
 import {
   RadioGroup,
   RadioGroupItem,
@@ -33,45 +27,98 @@ import { PatientSelector } from '@client/src/components/PatientSelector';
 import { Image } from '@client/src/components/ui/image';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import SearchableSelect from '@client/src/components/SearchableSelect';
+import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
 const STORAGE_KEY = 'consent_involuntary_data';
 
-const INVOLUNTARY_BASES = [
-  '已经发生伤害自身的行为，或者有伤害自身的危险的',
-  '已经发生危害他人安全的行为，或者有危害他人安全的危险的',
-  '扰乱公共秩序，妨害公共安全的',
+interface DiagnosisOption {
+  key: string;
+  name: string;
+  code: string;
+}
+
+const INVOLUNTARY_BASE_OPTIONS = [
+  { id: 'self-harm', label: '已经发生伤害自身的行为' },
+  { id: 'self-danger', label: '有伤害自身的危险' },
+  { id: 'other-harm', label: '已经发生危害他人安全的行为' },
+  { id: 'other-danger', label: '有危害他人安全的危险' },
 ];
+
+const LEGAL_NOTICE_ITEMS = [
+  '依据《中华人民共和国精神卫生法》第三十条规定：精神障碍的住院治疗实行自愿原则。诊断结论、病情评估表明，就诊者为严重精神障碍患者并有下列情形之一的，应当对其实施住院治疗：',
+  '（一）已经发生伤害自身的行为，或者有伤害自身的危险的；',
+  '（二）已经发生危害他人安全的行为，或者有危害他人安全的危险的。',
+  '精神障碍患者有上述情形，监护人阻碍实施住院治疗或者患者擅自脱离住院治疗的，可以由公安机关协助医疗机构采取措施对患者实施住院治疗。',
+  '患者对非自愿住院诊断有异议的，可以自接到诊断结论之日起3日内，向医疗机构提出再次诊断申请；',
+  '对再次诊断结论有异议的，可以自接到再次诊断结论之日起15日内，委托司法鉴定机构进行医学鉴定；',
+  '监护人应当协助患者履行相关权利。',
+];
+
+function parseDiagnosisItems(str: string): DiagnosisOption[] {
+  if (!str || !str.trim()) return [];
+  const lines = str.split('\n').filter((line: string) => line.trim());
+  return lines.map((line: string, i: number) => {
+    const name = line.replace(/^\d+\.\s*/, '').trim();
+    return { key: `init-${i}-${name}`, name, code: '' };
+  });
+}
+
+function formatDiagnosisStr(items: DiagnosisOption[]): string {
+  if (!items || items.length === 0) return '';
+  return items.map((it: DiagnosisOption, i: number) => `${i + 1}. ${it.name}`).join('\n');
+}
 
 export default function ConsentInvoluntaryPage() {
   const navigate = useNavigate();
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(PATIENT_LIST[0].id);
-  const [patientName, setPatientName] = useState(PATIENT_LIST[0].name);
-  const [patientGender, setPatientGender] = useState<'男' | '女' | '其他'>(PATIENT_LIST[0].gender);
-  const [patientAge, setPatientAge] = useState(String(PATIENT_LIST[0].age));
-  const [department, setDepartment] = useState(PATIENT_LIST[0].department);
-  const [bedNo, setBedNo] = useState(PATIENT_LIST[0].bedNo);
-  const [patientNo, setPatientNo] = useState(PATIENT_LIST[0].patientNo);
+  const defaultPatient = PATIENT_LIST[0];
 
-  const [diagnosis, setDiagnosis] = useState(PATIENT_LIST[0].diagnosis);
-  const [involuntaryBasis, setInvoluntaryBasis] = useState(INVOLUNTARY_BASES[1]);
-  const [customBasis, setCustomBasis] = useState('');
-  const [legalBasis, setLegalBasis] = useState('article30-2');
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(defaultPatient.id);
+  const [patientName, setPatientName] = useState(defaultPatient.name);
+  const [patientGender, setPatientGender] = useState<'男' | '女' | '其他'>(defaultPatient.gender);
+  const [patientAge, setPatientAge] = useState(String(defaultPatient.age));
+  const [department, setDepartment] = useState(defaultPatient.department);
+  const [bedNo, setBedNo] = useState(defaultPatient.bedNo);
+  const [patientNo, setPatientNo] = useState(defaultPatient.patientNo);
+
+  const [diagnosisItems, setDiagnosisItems] = useState<DiagnosisOption[]>(() =>
+    parseDiagnosisItems(defaultPatient.diagnosis)
+  );
+  const [diagnosisText, setDiagnosisText] = useState(defaultPatient.diagnosis);
+
+  const [selectedBases, setSelectedBases] = useState<string[]>(['other-danger']);
+  const [customBasisDetail, setCustomBasisDetail] = useState('');
+  const [medicalOpinion, setMedicalOpinion] = useState('');
+
   const [guardianName, setGuardianName] = useState('');
   const [guardianRelation, setGuardianRelation] = useState('');
   const [guardianPhone, setGuardianPhone] = useState('');
   const [referralUnit, setReferralUnit] = useState('');
   const [referralPerson, setReferralPerson] = useState('');
+
   const [patientOpinion, setPatientOpinion] = useState<'agree' | 'disagree'>('disagree');
   const [guardianOpinion, setGuardianOpinion] = useState<'agree' | 'disagree'>('agree');
+  const [patientSignature, setPatientSignature] = useState('');
   const [guardianSignature, setGuardianSignature] = useState('');
+
   const [doctorName, setDoctorName] = useState('乐可');
   const [doctorSigned, setDoctorSigned] = useState(false);
   const [noticeDate, setNoticeDate] = useState('');
 
+  const allDiagnosisOptions: DiagnosisOption[] = getIcd10Entries().map(
+    (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
+  );
+
+  // 初始化日期
+  useEffect(() => {
+    setNoticeDate(new Date().toLocaleString('zh-CN', { hour12: false }));
+  }, [selectedPatientId]);
+
   // localStorage 持久化
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
@@ -83,10 +130,13 @@ export default function ConsentInvoluntaryPage() {
         if (data.department) setDepartment(data.department);
         if (data.bedNo !== undefined) setBedNo(data.bedNo);
         if (data.patientNo) setPatientNo(data.patientNo);
-        if (data.diagnosis !== undefined) setDiagnosis(data.diagnosis);
-        if (data.involuntaryBasis) setInvoluntaryBasis(data.involuntaryBasis);
-        if (data.customBasis !== undefined) setCustomBasis(data.customBasis);
-        if (data.legalBasis) setLegalBasis(data.legalBasis);
+        if (data.diagnosisText !== undefined) {
+          setDiagnosisText(data.diagnosisText);
+          setDiagnosisItems(parseDiagnosisItems(data.diagnosisText));
+        }
+        if (Array.isArray(data.selectedBases)) setSelectedBases(data.selectedBases);
+        if (data.customBasisDetail !== undefined) setCustomBasisDetail(data.customBasisDetail);
+        if (data.medicalOpinion !== undefined) setMedicalOpinion(data.medicalOpinion);
         if (data.guardianName !== undefined) setGuardianName(data.guardianName);
         if (data.guardianRelation !== undefined) setGuardianRelation(data.guardianRelation);
         if (data.guardianPhone !== undefined) setGuardianPhone(data.guardianPhone);
@@ -94,20 +144,16 @@ export default function ConsentInvoluntaryPage() {
         if (data.referralPerson !== undefined) setReferralPerson(data.referralPerson);
         if (data.patientOpinion) setPatientOpinion(data.patientOpinion);
         if (data.guardianOpinion) setGuardianOpinion(data.guardianOpinion);
+        if (data.patientSignature !== undefined) setPatientSignature(data.patientSignature);
         if (data.guardianSignature !== undefined) setGuardianSignature(data.guardianSignature);
         if (data.doctorName) setDoctorName(data.doctorName);
         if (data.doctorSigned !== undefined) setDoctorSigned(data.doctorSigned);
-        if (data.noticeDate) setNoticeDate(data.noticeDate);
       }
     } catch {
       // ignore
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  useEffect(() => {
-    setNoticeDate(new Date().toLocaleString('zh-CN', { hour12: false }));
-  }, [selectedPatientId]);
 
   const handlePatientChange = (patient: Patient) => {
     setSelectedPatientId(patient.id);
@@ -117,9 +163,11 @@ export default function ConsentInvoluntaryPage() {
     setDepartment(patient.department);
     setBedNo(patient.bedNo);
     setPatientNo(patient.patientNo);
-    setDiagnosis(patient.diagnosis);
-    setInvoluntaryBasis(INVOLUNTARY_BASES[1]);
-    setCustomBasis('');
+    setDiagnosisText(patient.diagnosis);
+    setDiagnosisItems(parseDiagnosisItems(patient.diagnosis));
+    setSelectedBases(['other-danger']);
+    setCustomBasisDetail('');
+    setMedicalOpinion('');
     setGuardianName('');
     setGuardianRelation('');
     setGuardianPhone('');
@@ -127,6 +175,7 @@ export default function ConsentInvoluntaryPage() {
     setReferralPerson('');
     setPatientOpinion('disagree');
     setGuardianOpinion('agree');
+    setPatientSignature('');
     setGuardianSignature('');
     setDoctorName('乐可');
     setDoctorSigned(false);
@@ -136,15 +185,17 @@ export default function ConsentInvoluntaryPage() {
     toast.info('正在准备打印...');
     setTimeout(() => window.print(), 100);
   };
+
   const handleSave = () => {
     try {
       const data = {
         selectedPatientId, patientName, patientGender, patientAge,
-        department, bedNo, patientNo, diagnosis, involuntaryBasis,
-        customBasis, legalBasis, guardianName, guardianRelation,
-        guardianPhone, referralUnit, referralPerson, patientOpinion,
-        guardianOpinion, guardianSignature, doctorName, doctorSigned,
-        noticeDate,
+        department, bedNo, patientNo, diagnosisText,
+        selectedBases, customBasisDetail, medicalOpinion,
+        guardianName, guardianRelation, guardianPhone,
+        referralUnit, referralPerson, patientOpinion, guardianOpinion,
+        patientSignature, guardianSignature,
+        doctorName, doctorSigned, noticeDate,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       toast.success('非自愿住院通知书已保存');
@@ -152,12 +203,24 @@ export default function ConsentInvoluntaryPage() {
       toast.error('保存失败');
     }
   };
+
   const handleSubmit = () => { toast.success('非自愿住院通知书已提交'); };
 
   const handleDoctorSelect = (doctor: { name: string }) => {
     setDoctorName(doctor.name);
     setDoctorSigned(true);
   };
+
+  const toggleBasis = (id: string) => {
+    setSelectedBases((prev) =>
+      prev.includes(id) ? prev.filter((b) => b !== id) : [...prev, id]
+    );
+  };
+
+  const selectedBasesText = selectedBases
+    .map((id) => INVOLUNTARY_BASE_OPTIONS.find((o) => o.id === id)?.label)
+    .filter(Boolean)
+    .join('；');
 
   return (
     <div className="space-y-4 pb-8 consent-involuntary-page">
@@ -220,6 +283,7 @@ export default function ConsentInvoluntaryPage() {
               依据：《中华人民共和国精神卫生法》第三十条第二款
             </p>
 
+            {/* 患者基本信息 */}
             <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50">
               <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
                 <User className="w-4 h-4" />患者基本信息
@@ -259,57 +323,71 @@ export default function ConsentInvoluntaryPage() {
               </div>
             </div>
 
+            {/* 诊断：ICD搜索 */}
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 block">入院诊断</label>
-              <Textarea
-                value={diagnosis}
-                onChange={(e) => setDiagnosis(e.target.value)}
-                className="min-h-[60px] text-sm"
-              />
+              <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2">
+                <Stethoscope className="w-4 h-4 text-blue-500" />
+                入院诊断
+              </label>
+              <div className="print:hidden">
+                <SearchableSelect<DiagnosisOption>
+                  items={allDiagnosisOptions}
+                  value={diagnosisItems.map((it: DiagnosisOption) => it.key)}
+                  onChange={(items) => {
+                    const arr = Array.isArray(items) ? items : [items];
+                    setDiagnosisItems(arr);
+                    setDiagnosisText(formatDiagnosisStr(arr));
+                  }}
+                  searchKeys={['name', 'code']}
+                  labelKey="name"
+                  valueKey="key"
+                  subLabelKey="code"
+                  placeholder="搜索诊断名称或ICD编码，如：精神分裂症、F20"
+                  multiple
+                  allowCreate
+                  onCreate={(kw: string) => {
+                    const newItem: DiagnosisOption = {
+                      key: `custom-${Date.now()}`,
+                      name: kw,
+                      code: '',
+                    };
+                    const newItems = [...diagnosisItems, newItem];
+                    setDiagnosisItems(newItems);
+                    setDiagnosisText(formatDiagnosisStr(newItems));
+                  }}
+                  createText={(kw: string) => `添加自定义诊断："${kw}"`}
+                />
+              </div>
+              <div className="hidden print:block whitespace-pre-wrap text-sm text-slate-800 min-h-[50px] p-2 border-b border-slate-200">
+                {diagnosisText || '__________'}
+              </div>
             </div>
 
+            {/* 非自愿住院依据 */}
             <div className="mb-4">
               <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
                 <AlertTriangle className="w-4 h-4 text-red-500" />
-                非自愿住院法律依据
+                非自愿住院依据
               </label>
-              <div className="border border-red-200 rounded-lg p-4 bg-red-50/30 space-y-3">
-                <div>
-                  <label className="text-sm font-medium text-slate-700 mb-1 block">适用条款</label>
-                  <Select value={legalBasis} onValueChange={setLegalBasis}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="article30-2">第三十条第二款：已经发生危害他人安全的行为，或者有危害他人安全的危险的</SelectItem>
-                      <SelectItem value="article30-1">第三十条第一款：已经发生伤害自身的行为，或者有伤害自身的危险的</SelectItem>
-                      <SelectItem value="article35">第三十五条：再次诊断结论表明需要住院治疗</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-slate-700 mb-1 block">事实依据</label>
-                  <div className="space-y-2">
-                    {INVOLUNTARY_BASES.map((basis, idx) => (
-                      <div key={idx} className="flex items-start gap-2">
-                        <input
-                          type="radio"
-                          id={`basis-${idx}`}
-                          name="basis"
-                          checked={involuntaryBasis === basis}
-                          onChange={() => setInvoluntaryBasis(basis)}
-                          className="mt-1"
-                        />
-                        <label htmlFor={`basis-${idx}`} className="text-sm text-slate-700 cursor-pointer">
-                          {basis}
-                        </label>
-                      </div>
-                    ))}
+              <div className="border border-red-200 rounded-lg p-4 bg-red-50/30 space-y-2">
+                {INVOLUNTARY_BASE_OPTIONS.map((opt) => (
+                  <div key={opt.id} className="flex items-start gap-2">
+                    <Checkbox
+                      id={`basis-${opt.id}`}
+                      checked={selectedBases.includes(opt.id)}
+                      onCheckedChange={() => toggleBasis(opt.id)}
+                      className="mt-0.5"
+                    />
+                    <label htmlFor={`basis-${opt.id}`} className="text-sm text-slate-700 cursor-pointer leading-tight">
+                      {opt.label}
+                    </label>
                   </div>
-                </div>
-                <div>
+                ))}
+                <div className="pt-2 border-t border-red-200/50">
                   <label className="text-sm text-slate-600 mb-1 block">具体情况说明</label>
                   <Textarea
-                    value={customBasis}
-                    onChange={(e) => setCustomBasis(e.target.value)}
+                    value={customBasisDetail}
+                    onChange={(e) => setCustomBasisDetail(e.target.value)}
                     className="min-h-[60px] text-sm bg-white"
                     placeholder="请详细描述患者的具体行为表现、发生时间、造成的后果等"
                   />
@@ -317,118 +395,144 @@ export default function ConsentInvoluntaryPage() {
               </div>
             </div>
 
+            {/* 医学诊断意见 */}
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 block">送诊单位 / 监护人信息</label>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">监护人姓名</label>
-                  <Input value={guardianName} onChange={(e) => setGuardianName(e.target.value)} placeholder="请输入" />
-                </div>
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">与患者关系</label>
-                  <Input value={guardianRelation} onChange={(e) => setGuardianRelation(e.target.value)} placeholder="如：父母、配偶、子女" />
-                </div>
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">联系电话</label>
-                  <Input value={guardianPhone} onChange={(e) => setGuardianPhone(e.target.value)} placeholder="请输入" />
-                </div>
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">送诊单位</label>
-                  <Input value={referralUnit} onChange={(e) => setReferralUnit(e.target.value)} placeholder="如：当地派出所、居委会" />
-                </div>
-              </div>
+              <label className="text-sm font-bold text-slate-700 mb-2 block">
+                医学诊断意见
+              </label>
+              <Textarea
+                value={medicalOpinion}
+                onChange={(e) => setMedicalOpinion(e.target.value)}
+                className="min-h-[80px] text-sm"
+                placeholder="请填写精神科执业医师对患者病情的诊断意见、是否符合非自愿住院医学标准等..."
+              />
             </div>
 
+            {/* 告知事项 */}
             <div className="mb-5">
-              <div className="border border-blue-200 rounded-lg p-4 bg-blue-50/30">
-                <p className="text-sm text-slate-700 mb-3 leading-relaxed">
-                  根据《中华人民共和国精神卫生法》第三十条规定，患者目前的病情符合非自愿住院医学标准。
-                  经我院精神科执业医师诊断，患者<span className="font-bold text-red-600">（同意 / 不同意）</span>
-                  接受非自愿住院治疗。现将有关事项通知如下：
-                </p>
-                <div className="space-y-3">
-                  <div>
-                    <div className="text-sm font-medium text-slate-700 mb-1">患者本人意见</div>
-                    <RadioGroup
-                      value={patientOpinion}
-                      onValueChange={(v) => setPatientOpinion(v as typeof patientOpinion)}
-                      className="flex gap-6"
-                    >
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="agree" id="pa" />
-                        <Label htmlFor="pa" className="text-sm text-emerald-600">同意住院</Label>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="disagree" id="pd" />
-                        <Label htmlFor="pd" className="text-sm text-red-600">不同意住院</Label>
-                      </div>
-                    </RadioGroup>
-                  </div>
-                  <div>
-                    <div className="text-sm font-medium text-slate-700 mb-1">监护人意见</div>
-                    <RadioGroup
-                      value={guardianOpinion}
-                      onValueChange={(v) => setGuardianOpinion(v as typeof guardianOpinion)}
-                      className="flex gap-6"
-                    >
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="agree" id="ga" />
-                        <Label htmlFor="ga" className="text-sm text-emerald-600">
-                          <CheckCircle className="w-4 h-4 inline mr-1" />同意非自愿住院
-                        </Label>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="disagree" id="gd" />
-                        <Label htmlFor="gd" className="text-sm text-red-600">不同意</Label>
-                      </div>
-                    </RadioGroup>
-                  </div>
+              <div className="border border-amber-200 rounded-lg p-4 bg-amber-50/40">
+                <p className="text-sm font-bold text-amber-800 mb-2">告知事项（《精神卫生法》第三十条相关内容）</p>
+                <div className="space-y-2">
+                  {LEGAL_NOTICE_ITEMS.map((item, idx) => (
+                    <p key={idx} className="text-sm text-amber-900 leading-relaxed">
+                      {item}
+                    </p>
+                  ))}
                 </div>
               </div>
             </div>
 
-            <div className="mb-4 text-sm text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-3">
-              <p className="font-medium text-amber-800 mb-1">患者权利告知：</p>
-              <p>1. 患者对非自愿住院诊断有异议的，可以自接到诊断结论之日起3日内，向医疗机构提出再次诊断申请；</p>
-              <p>2. 对再次诊断结论有异议的，可以自接到再次诊断结论之日起15日内，委托司法鉴定机构进行医学鉴定；</p>
-              <p>3. 监护人应当协助患者履行相关权利。</p>
-            </div>
-
+            {/* 患者/监护人意见 */}
             <div className="border-t-2 border-slate-300 pt-5">
-              <h3 className="text-sm font-bold text-slate-700 mb-4 text-center">签 字 区</h3>
-              <div className="grid grid-cols-2 gap-6 mb-4">
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">监护人签字</label>
-                  <div className="border border-slate-300 rounded-md p-3 bg-white">
-                    <Input
-                      value={guardianSignature}
-                      onChange={(e) => setGuardianSignature(e.target.value)}
-                      className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
-                      placeholder={FULL_WIDTH_SPACES}
-                    />
+              <h3 className="text-sm font-bold text-slate-700 mb-4 text-center">意 见 与 签 字</h3>
+
+              <div className="space-y-4 mb-5">
+                <div className="p-3 border border-slate-200 rounded-lg bg-slate-50/50">
+                  <div className="text-sm font-medium text-slate-700 mb-2">患者本人意见</div>
+                  <RadioGroup
+                    value={patientOpinion}
+                    onValueChange={(v) => setPatientOpinion(v as typeof patientOpinion)}
+                    className="flex gap-6"
+                  >
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="agree" id="pa" />
+                      <Label htmlFor="pa" className="text-sm text-emerald-600">
+                        <CheckCircle className="w-4 h-4 inline mr-1" />同意住院
+                      </Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="disagree" id="pd" />
+                      <Label htmlFor="pd" className="text-sm text-red-600">不同意住院</Label>
+                    </div>
+                  </RadioGroup>
+                  <div className="mt-3">
+                    <label className="text-xs text-slate-600 mb-1 block">患者签名</label>
+                    <div className="border border-slate-300 rounded-md p-2 bg-white">
+                      <Input
+                        value={patientSignature}
+                        onChange={(e) => setPatientSignature(e.target.value)}
+                        className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
+                        placeholder={FULL_WIDTH_SPACES}
+                      />
+                    </div>
                   </div>
-                  <div className="text-xs text-slate-500 mt-1">与患者关系：{guardianRelation || '_______'}</div>
                 </div>
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">送诊单位经办人</label>
-                  <div className="border border-slate-300 rounded-md p-3 bg-white">
+
+                <div className="p-3 border border-slate-200 rounded-lg bg-slate-50/50">
+                  <div className="text-sm font-medium text-slate-700 mb-2">监护人/近亲属意见</div>
+                  <RadioGroup
+                    value={guardianOpinion}
+                    onValueChange={(v) => setGuardianOpinion(v as typeof guardianOpinion)}
+                    className="flex gap-6"
+                  >
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="agree" id="ga" />
+                      <Label htmlFor="ga" className="text-sm text-emerald-600">
+                        <CheckCircle className="w-4 h-4 inline mr-1" />同意非自愿住院
+                      </Label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <RadioGroupItem value="disagree" id="gd" />
+                      <Label htmlFor="gd" className="text-sm text-red-600">不同意</Label>
+                    </div>
+                  </RadioGroup>
+                  <div className="grid grid-cols-2 gap-3 mt-3">
+                    <div>
+                      <label className="text-xs text-slate-600 mb-1 block">监护人签名</label>
+                      <div className="border border-slate-300 rounded-md p-2 bg-white">
+                        <Input
+                          value={guardianSignature}
+                          onChange={(e) => setGuardianSignature(e.target.value)}
+                          className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
+                          placeholder={FULL_WIDTH_SPACES}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-xs text-slate-600 mb-1 block">与患者关系</label>
+                      <Input
+                        value={guardianRelation}
+                        onChange={(e) => setGuardianRelation(e.target.value)}
+                        placeholder="如：父母、配偶、子女"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs text-slate-600 mb-1 block">联系电话</label>
                     <Input
-                      value={referralPerson}
-                      onChange={(e) => setReferralPerson(e.target.value)}
-                      className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
-                      placeholder={FULL_WIDTH_SPACES}
+                      value={guardianPhone}
+                      onChange={(e) => setGuardianPhone(e.target.value)}
+                      placeholder="请输入"
                     />
                   </div>
-                  <div className="text-xs text-slate-500 mt-1">单位：{referralUnit || '_______'}</div>
+                  <div>
+                    <label className="text-xs text-slate-600 mb-1 block">送诊单位</label>
+                    <Input
+                      value={referralUnit}
+                      onChange={(e) => setReferralUnit(e.target.value)}
+                      placeholder="如：当地派出所、居委会"
+                    />
+                  </div>
                 </div>
               </div>
+
               <div className="flex items-end justify-between pt-4 border-t border-dashed border-slate-300">
                 <div>
                   <label className="text-sm text-slate-600 mb-1 block">
-                    主治医师签名
-                    <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
+                    经治医师签名
                   </label>
-                  <DoctorSignature doctorName={doctorName} showImage={doctorSigned} editable onSelect={handleDoctorSelect} />
+                  <DoctorSignature
+                    doctorName={doctorName}
+                    showImage={doctorSigned}
+                    editable
+                    buttonMode
+                    onSelect={handleDoctorSelect}
+                    onRevoke={() => setDoctorSigned(false)}
+                    label="点击签名"
+                  />
                 </div>
                 <div className="text-right">
                   <div className="text-sm text-slate-600">{noticeDate}</div>

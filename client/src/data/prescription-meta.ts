@@ -735,6 +735,32 @@ export const MEDICATION_SPEC_MAP: Record<string, MedicationSpec[]> = {
     { form: 'buccal', strength: '0.6g', packageSize: '24片', label: '0.6g*24片', manufacturers: ['三金', '桂林三金'] },
     { form: 'aerosol-spray', strength: '2.5g', packageSize: '1支', label: '2.5g/支', manufacturers: ['三金', '桂林三金'] },
   ],
+  // 补全缺失的精神科药物规格（与 medications.ts 键名一致）
+  'magnesium-valproate': [
+    { form: 'tablet', strength: '250mg', packageSize: '100片', label: '250mg*100片', manufacturers: ['湖南湘中 神泰'] },
+    { form: 'tablet', strength: '500mg', packageSize: '30片', label: '500mg*30片', manufacturers: ['山东信谊 神泰'] },
+    { form: 'sustained-release', strength: '500mg', packageSize: '30片', label: '500mg*30片（缓释）', manufacturers: ['湖南湘中 神泰'] },
+  ],
+  'sodium-valproate': [
+    { form: 'tablet', strength: '200mg', packageSize: '100片', label: '200mg*100片', manufacturers: ['湖南湘中 神泰'] },
+    { form: 'sustained-release', strength: '500mg', packageSize: '30片', label: '500mg*30片（缓释/德巴金）', manufacturers: ['法国赛诺菲 德巴金'] },
+    { form: 'oral-solution', strength: '12g/300ml', packageSize: '300ml', label: '12g/300ml', manufacturers: ['法国赛诺菲 德巴金'] },
+    { form: 'injection', strength: '400mg', packageSize: '1支', label: '400mg/支', manufacturers: ['法国赛诺菲 德巴金'] },
+  ],
+  amisulpride: [
+    { form: 'tablet', strength: '200mg', packageSize: '20片', label: '200mg*20片（索里昂）', manufacturers: ['法国赛诺菲 索里昂'] },
+    { form: 'tablet', strength: '100mg', packageSize: '30片', label: '100mg*30片（帕可）', manufacturers: ['齐鲁制药 帕可'] },
+    { form: 'tablet', strength: '200mg', packageSize: '30片', label: '200mg*30片（帕可）', manufacturers: ['齐鲁制药 帕可'] },
+  ],
+  tandospirone: [
+    { form: 'capsule', strength: '10mg', packageSize: '48粒', label: '10mg*48粒（律康）', manufacturers: ['四川科瑞德 律康'] },
+    { form: 'capsule', strength: '10mg', packageSize: '24粒', label: '10mg*24粒（律康）', manufacturers: ['四川科瑞德 律康'] },
+    { form: 'tablet', strength: '10mg', packageSize: '30片', label: '10mg*30片（希德）', manufacturers: ['日本住友 希德'] },
+  ],
+  zopiclone: [
+    { form: 'tablet', strength: '7.5mg', packageSize: '14片', label: '7.5mg*14片（依梦返）', manufacturers: ['法国赛诺菲 依梦返'] },
+    { form: 'tablet', strength: '7.5mg', packageSize: '20片', label: '7.5mg*20片（三辰）', manufacturers: ['齐鲁制药 三辰'] },
+  ],
 };
 
 export function getMedicationForms(drugKey: string): string[] {

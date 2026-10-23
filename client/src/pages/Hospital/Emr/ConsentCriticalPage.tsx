@@ -24,6 +24,8 @@ import { PatientSelector } from '@client/src/components/PatientSelector';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import hospitalLogo from '@client/src/assets/hospital/hospital-emblem.webp';
+import SearchableSelect from '@client/src/components/SearchableSelect';
+import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import {
   Select,
   SelectTrigger,
@@ -116,7 +118,37 @@ export default function ConsentCriticalPage() {
       patientNo: patient.patientNo,
       diagnosis: patient.diagnosis,
     });
+    setDiagnosisItems(parseDiagnosisItems(patient.diagnosis));
   };
+
+  // 诊断 ICD 搜索下拉
+  interface DiagnosisOption {
+    key: string;
+    name: string;
+    code: string;
+  }
+
+  const parseDiagnosisItems = (str: string): DiagnosisOption[] => {
+    if (!str || !str.trim()) return [];
+    const lines = str.split('\n').filter((line: string) => line.trim());
+    return lines.map((line: string, i: number) => {
+      const name = line.replace(/^\d+\.\s*/, '').trim();
+      return { key: `init-${i}-${name}`, name, code: '' };
+    });
+  };
+
+  const formatDiagnosisStr = (items: DiagnosisOption[]): string => {
+    if (!items || items.length === 0) return '';
+    return items.map((it: DiagnosisOption, i: number) => `${i + 1}. ${it.name}`).join('\n');
+  };
+
+  const [diagnosisItems, setDiagnosisItems] = useState<DiagnosisOption[]>(() =>
+    parseDiagnosisItems(defaultPatient.diagnosis)
+  );
+
+  const allDiagnosisOptions: DiagnosisOption[] = getIcd10Entries().map(
+    (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
+  );
 
   const handlePrint = () => {
     toast.info('正在准备打印...');
@@ -297,18 +329,44 @@ export default function ConsentCriticalPage() {
               </div>
             </div>
 
-            <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2">
-                <Heart className="w-4 h-4 text-red-500" />
-                目前诊断
-              </label>
-              <Textarea
-                value={form.diagnosis}
-                onChange={(e) => updateField('diagnosis', e.target.value)}
-                className="min-h-[80px] text-sm whitespace-pre-wrap"
-                placeholder="请输入诊断信息..."
-              />
-            </div>
+             <div className="mb-4">
+               <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2">
+                 <Heart className="w-4 h-4 text-red-500" />
+                 目前诊断
+               </label>
+               <div className="print:hidden">
+                 <SearchableSelect<DiagnosisOption>
+                   items={allDiagnosisOptions}
+                   value={diagnosisItems.map((it: DiagnosisOption) => it.key)}
+                   onChange={(items) => {
+                     const arr = Array.isArray(items) ? items : [items];
+                     setDiagnosisItems(arr);
+                     updateField('diagnosis', formatDiagnosisStr(arr));
+                   }}
+                   searchKeys={['name', 'code']}
+                   labelKey="name"
+                   valueKey="key"
+                   subLabelKey="code"
+                   placeholder="搜索诊断名称或ICD编码，如：高血压、I10"
+                   multiple
+                   allowCreate
+                   onCreate={(kw: string) => {
+                     const newItem: DiagnosisOption = {
+                       key: `custom-${Date.now()}`,
+                       name: kw,
+                       code: '',
+                     };
+                     const newItems = [...diagnosisItems, newItem];
+                     setDiagnosisItems(newItems);
+                     updateField('diagnosis', formatDiagnosisStr(newItems));
+                   }}
+                   createText={(kw: string) => `添加自定义诊断："${kw}"`}
+                 />
+               </div>
+               <div className="hidden print:block whitespace-pre-wrap text-sm text-slate-800 min-h-[60px] p-2 border-b border-slate-200">
+                 {form.diagnosis || '__________'}
+               </div>
+             </div>
 
             <div className="mb-4">
               <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2">
@@ -406,12 +464,15 @@ export default function ConsentCriticalPage() {
                     经治医师签名
                     <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
                   </label>
-                  <DoctorSignature
-                    doctorName={form.doctorName}
-                    showImage={form.doctorSigned}
-                    editable
-                    onSelect={handleDoctorSelect}
-                  />
+                   <DoctorSignature
+                     doctorName={form.doctorName}
+                     showImage={form.doctorSigned}
+                     editable
+                     buttonMode
+                     onSelect={handleDoctorSelect}
+                     onRevoke={() => updateField('doctorSigned', false)}
+                     label="点击签名"
+                   />
                 </div>
                 <div className="text-right">
                   <Badge variant="destructive" className="print:hidden">

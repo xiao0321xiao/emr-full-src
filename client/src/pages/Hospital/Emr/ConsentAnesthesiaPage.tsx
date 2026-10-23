@@ -32,6 +32,13 @@ import { PatientSelector } from '@client/src/components/PatientSelector';
 import { Image } from '@client/src/components/ui/image';
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import SearchableSelect from '@client/src/components/SearchableSelect';
+import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
+import {
+  type Icd9SurgeryItem,
+  searchIcd9Surgeries,
+  ICD9_SURGERY_LIST,
+} from '@client/src/data/surgery-icd9cm3';
 
 const ANESTHESIA_RISKS = [
   { id: 'a1', name: '药物过敏反应、高敏反应、局麻药中毒' },
@@ -61,6 +68,7 @@ interface AnesthesiaData {
   patientNo: string;
   preDiagnosis: string;
   surgeryName: string;
+  surgeryCode: string;
   anesthesia: string;
   selectedRisks: string[];
   otherRisks: string;
@@ -85,6 +93,7 @@ export default function ConsentAnesthesiaPage() {
     patientNo: defaultPatient.patientNo,
     preDiagnosis: defaultPatient.diagnosis,
     surgeryName: '',
+    surgeryCode: '',
     anesthesia: '全身麻醉',
     selectedRisks: ['a1', 'a4', 'a5', 'a12'],
     otherRisks: '',
@@ -110,6 +119,48 @@ export default function ConsentAnesthesiaPage() {
     return initialState;
   });
 
+  const [surgerySearch, setSurgerySearch] = useState('');
+  const [surgeryDropdownOpen, setSurgeryDropdownOpen] = useState(false);
+
+  // 术前诊断：ICD 搜索下拉
+  interface DiagnosisOption {
+    key: string;
+    name: string;
+    code: string;
+  }
+
+  const parseDiagnosisItems = (str: string): DiagnosisOption[] => {
+    if (!str || !str.trim()) return [];
+    const lines = str.split('\n').filter((line: string) => line.trim());
+    return lines.map((line: string, i: number) => {
+      const name = line.replace(/^\d+\.\s*/, '').trim();
+      return { key: `init-${i}-${name}`, name, code: '' };
+    });
+  };
+
+  const formatDiagnosisStr = (items: DiagnosisOption[]): string => {
+    if (!items || items.length === 0) return '';
+    return items.map((it: DiagnosisOption, i: number) => `${i + 1}. ${it.name}`).join('\n');
+  };
+
+  const [diagnosisItems, setDiagnosisItems] = useState<DiagnosisOption[]>(() =>
+    parseDiagnosisItems(defaultPatient.diagnosis)
+  );
+
+  const allDiagnosisOptions: DiagnosisOption[] = getIcd10Entries().map(
+    (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
+  );
+
+  // 拟行手术：ICD-9-CM-3 搜索下拉
+  const filteredSurgeries: Icd9SurgeryItem[] = surgerySearch.trim()
+    ? searchIcd9Surgeries(surgerySearch).slice(0, 50)
+    : ICD9_SURGERY_LIST.slice(0, 50);
+
+  const handleSelectSurgery = (item: Icd9SurgeryItem) => {
+    setForm((prev) => ({ ...prev, surgeryName: item.name, surgeryCode: item.code }));
+    setSurgeryDropdownOpen(false);
+  };
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
@@ -117,6 +168,7 @@ export default function ConsentAnesthesiaPage() {
       // ignore
     }
   }, [form]);
+
 
   const updateField = <K extends keyof AnesthesiaData>(key: K, value: AnesthesiaData[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -134,6 +186,7 @@ export default function ConsentAnesthesiaPage() {
       patientNo: patient.patientNo,
       preDiagnosis: patient.diagnosis,
     }));
+    setDiagnosisItems(parseDiagnosisItems(patient.diagnosis));
   };
 
   const toggleRisk = (riskId: string) => {
@@ -263,20 +316,88 @@ export default function ConsentAnesthesiaPage() {
                </div>
              </div>
 
-             <div className="mb-4">
-               <label className="text-sm font-bold text-slate-700 mb-2 block">术前诊断</label>
-               <Textarea
-                 value={form.preDiagnosis}
-                 onChange={(e) => updateField('preDiagnosis', e.target.value)}
-                 className="min-h-[60px] text-sm"
-                 placeholder="请输入术前诊断"
-               />
-             </div>
+              <div className="mb-4">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">术前诊断</label>
+                <div className="print:hidden">
+                  <SearchableSelect<DiagnosisOption>
+                    items={allDiagnosisOptions}
+                    value={diagnosisItems.map((it: DiagnosisOption) => it.key)}
+                    onChange={(items) => {
+                      const arr = Array.isArray(items) ? items : [items];
+                      setDiagnosisItems(arr);
+                      setForm((prev) => ({
+                        ...prev,
+                        preDiagnosis: formatDiagnosisStr(arr),
+                      }));
+                    }}
+                    searchKeys={['name', 'code']}
+                    labelKey="name"
+                    valueKey="key"
+                    subLabelKey="code"
+                    placeholder="搜索诊断名称或ICD编码，如：高血压、I10"
+                    multiple
+                    allowCreate
+                    onCreate={(kw: string) => {
+                      const newItem: DiagnosisOption = {
+                        key: `custom-${Date.now()}`,
+                        name: kw,
+                        code: '',
+                      };
+                      const newItems = [...diagnosisItems, newItem];
+                      setDiagnosisItems(newItems);
+                      setForm((prev) => ({
+                        ...prev,
+                        preDiagnosis: formatDiagnosisStr(newItems),
+                      }));
+                    }}
+                    createText={(kw: string) => `添加自定义诊断："${kw}"`}
+                  />
+                </div>
+                <div className="hidden print:block whitespace-pre-wrap text-sm text-slate-800 min-h-[60px] p-2 border-b border-slate-200">
+                  {form.preDiagnosis || '__________'}
+                </div>
+              </div>
 
-             <div className="mb-4">
-               <label className="text-sm font-bold text-slate-700 mb-2 block">拟行手术</label>
-               <Input value={form.surgeryName} onChange={(e) => updateField('surgeryName', e.target.value)} placeholder="请输入手术名称" />
-             </div>
+              <div className="mb-4">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">拟行手术</label>
+                <div className="relative print:hidden">
+                  <Input
+                    value={form.surgeryName}
+                    onChange={(e) => {
+                      setForm((prev) => ({ ...prev, surgeryName: e.target.value, surgeryCode: '' }));
+                      setSurgerySearch(e.target.value);
+                    }}
+                    onFocus={() => {
+                      setSurgeryDropdownOpen(true);
+                      setSurgerySearch(form.surgeryName);
+                    }}
+                    onBlur={() => setTimeout(() => setSurgeryDropdownOpen(false), 200)}
+                    placeholder="搜索手术名称或编码，可自定义输入"
+                  />
+                  {surgeryDropdownOpen && (
+                    <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-md max-h-60 overflow-y-auto shadow-lg">
+                      {filteredSurgeries.length === 0 ? (
+                        <div className="px-3 py-2 text-sm text-slate-400">无匹配结果，可自定义输入</div>
+                      ) : (
+                        filteredSurgeries.map((s: Icd9SurgeryItem) => (
+                          <div
+                            key={s.id}
+                            className="px-3 py-2 text-sm hover:bg-blue-50 cursor-pointer"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => handleSelectSurgery(s)}
+                          >
+                            <span className="text-slate-700">{s.name}</span>
+                            <span className="text-xs text-slate-400 ml-2">{s.code}</span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="hidden print:block text-sm text-slate-800 p-2 border-b border-slate-200">
+                  {form.surgeryName || '__________'}
+                </div>
+              </div>
 
              <div className="mb-4">
                <label className="text-sm font-bold text-slate-700 mb-2 block">拟行麻醉方式</label>
@@ -390,7 +511,15 @@ export default function ConsentAnesthesiaPage() {
                     麻醉医师签名
                     <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
                   </label>
-                   <DoctorSignature doctorName={form.doctorName} showImage={form.doctorSigned} editable onSelect={handleDoctorSelect} />
+                   <DoctorSignature
+                     doctorName={form.doctorName}
+                     showImage={form.doctorSigned}
+                     editable
+                     buttonMode
+                     onSelect={handleDoctorSelect}
+                     onRevoke={() => updateField('doctorSigned', false)}
+                     label="点击签名"
+                   />
                 </div>
                 <div className="text-right">
                   <span className="text-xs text-slate-500">

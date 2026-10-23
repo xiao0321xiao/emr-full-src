@@ -847,24 +847,30 @@ export default function ConsentSurgeryPage() {
                         经治医师签名
                         <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
                       </label>
-                      <DoctorSignature
-                        doctorName={surgeonName}
-                        showImage={doctorSigned}
-                        editable
-                        onSelect={handleDoctorSelect}
-                      />
+                       <DoctorSignature
+                         doctorName={surgeonName}
+                         showImage={doctorSigned}
+                         editable
+                         buttonMode
+                         onSelect={handleDoctorSelect}
+                         onRevoke={() => setDoctorSigned(false)}
+                         label="点击签名"
+                       />
                     </div>
                     <div>
                       <label className="text-sm text-slate-600 mb-1 block">
                         上级医师签名
                         <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
                       </label>
-                      <DoctorSignature
-                        doctorName={seniorDoctorName}
-                        showImage={seniorDoctorSigned}
-                        editable
-                        onSelect={handleSeniorDoctorSelect}
-                      />
+                       <DoctorSignature
+                         doctorName={seniorDoctorName}
+                         showImage={seniorDoctorSigned}
+                         editable
+                         buttonMode
+                         onSelect={handleSeniorDoctorSelect}
+                         onRevoke={() => setSeniorDoctorSigned(false)}
+                         label="点击签名"
+                       />
                     </div>
                   </div>
                   <div className="text-right mt-4">

@@ -13,6 +13,7 @@ import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Checkbox } from '@client/src/components/ui/checkbox';
+import { XCircle } from 'lucide-react';
 import { Textarea } from '@client/src/components/ui/textarea';
 import {
   Select,
@@ -59,6 +60,14 @@ const TREATMENT_OPTIONS = [
   { value: '化疗', label: '化疗' },
   { value: '放疗', label: '放疗' },
   { value: '介入治疗', label: '介入治疗' },
+  { value: 'MECT（无抽搐电休克治疗）', label: 'MECT（无抽搐电休克治疗）' },
+  { value: 'rTMS（重复经颅磁刺激治疗）', label: 'rTMS（重复经颅磁刺激治疗）' },
+  { value: 'CBT（认知行为治疗）', label: 'CBT（认知行为治疗）' },
+  { value: '心理治疗', label: '心理治疗' },
+  { value: '物理治疗', label: '物理治疗' },
+  { value: '生物反馈治疗', label: '生物反馈治疗' },
+  { value: '工娱治疗', label: '工娱治疗' },
+  { value: '音乐治疗', label: '音乐治疗' },
 ];
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
@@ -79,6 +88,8 @@ interface SpecialData {
   otherRisks: string;
   consentOpinion: 'agree' | 'disagree' | 'refuse';
   refuseReason: string;
+  patientRefusesTreatment: boolean;
+  refusedTreatmentDetail: string;
   patientSignature: string;
   doctorName: string;
   doctorSigned: boolean;
@@ -102,6 +113,8 @@ export default function ConsentSpecialPage() {
     otherRisks: '',
     consentOpinion: 'agree',
     refuseReason: '',
+    patientRefusesTreatment: false,
+    refusedTreatmentDetail: '',
     patientSignature: '',
     doctorName: '乐可',
     doctorSigned: false,
@@ -411,6 +424,23 @@ export default function ConsentSpecialPage() {
               </div>
             </div>
 
+            {form.patientRefusesTreatment && (
+              <div className="mb-4 p-3 border border-red-300 rounded-lg bg-red-50">
+                <p className="text-sm font-bold text-red-700 mb-1 flex items-center gap-2">
+                  <XCircle className="w-4 h-4" />
+                  患者拒绝治疗声明
+                </p>
+                <p className="text-sm text-red-700 leading-relaxed">
+                  患者明确表示拒绝接受 <span className="font-bold">{form.itemName || '上述'}</span>{typeText}。
+                  {form.refusedTreatmentDetail && (
+                    <>拒绝原因/补充说明：<span className="font-medium">{form.refusedTreatmentDetail}</span></>
+                  )}
+                  医师已充分告知拒绝治疗可能导致的病情加重、并发症甚至危及生命等不良后果，
+                  患者仍坚持拒绝，一切后果由患者本人/家属自行承担。
+                </p>
+              </div>
+            )}
+
             <div className="mb-5">
               <div className="border border-slate-200 rounded-lg p-4 bg-blue-50/30">
                 <p className="text-sm text-slate-700 mb-3 leading-relaxed">
@@ -434,13 +464,42 @@ export default function ConsentSpecialPage() {
                       不同意接受
                     </Label>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <RadioGroupItem value="refuse" id="sp-refuse" />
-                    <Label htmlFor="sp-refuse" className="text-sm font-medium text-red-600">
-                      患者拒绝该治疗
-                    </Label>
-                  </div>
-                </RadioGroup>
+                   <div className="flex items-center gap-2">
+                     <RadioGroupItem value="refuse" id="sp-refuse" />
+                     <Label htmlFor="sp-refuse" className="text-sm font-medium text-red-600">
+                       不同意接受（家属/监护人拒绝）
+                     </Label>
+                   </div>
+                 </RadioGroup>
+
+                 <div className="mt-3 pt-3 border-t border-blue-200/60">
+                   <div className="flex items-start gap-2">
+                     <Checkbox
+                       id="patient-refuse-cb"
+                       checked={form.patientRefusesTreatment}
+                       onCheckedChange={(checked) =>
+                         updateField('patientRefusesTreatment', Boolean(checked))
+                       }
+                       className="mt-0.5"
+                     />
+                     <Label htmlFor="patient-refuse-cb" className="text-sm font-medium text-red-600 cursor-pointer">
+                       患者拒绝手术/药物/其他治疗（患者本人明确表示拒绝）
+                     </Label>
+                   </div>
+                   {form.patientRefusesTreatment && (
+                     <div className="mt-2 ml-6">
+                       <label className="text-xs text-slate-600 mb-1 block">
+                         患者拒绝的具体治疗内容/原因
+                       </label>
+                       <Input
+                         value={form.refusedTreatmentDetail}
+                         onChange={(e) => updateField('refusedTreatmentDetail', e.target.value)}
+                         className="text-sm"
+                         placeholder="如：拒绝口服药物、拒绝输液治疗等"
+                       />
+                     </div>
+                   )}
+                 </div>
               </div>
 
               {form.consentOpinion === 'refuse' && (
@@ -477,12 +536,15 @@ export default function ConsentSpecialPage() {
                     经治医师签名
                     <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
                   </label>
-                  <DoctorSignature
-                    doctorName={form.doctorName}
-                    showImage={form.doctorSigned}
-                    editable
-                    onSelect={handleDoctorSelect}
-                  />
+                   <DoctorSignature
+                     doctorName={form.doctorName}
+                     showImage={form.doctorSigned}
+                     editable
+                     buttonMode
+                     onSelect={handleDoctorSelect}
+                     onRevoke={() => updateField('doctorSigned', false)}
+                     label="点击签名"
+                   />
                 </div>
               </div>
               <div className="text-right text-xs text-slate-500">

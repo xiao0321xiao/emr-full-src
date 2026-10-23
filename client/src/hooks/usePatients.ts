@@ -4,6 +4,7 @@ import {
   getPatients,
   addPatient as storeAddPatient,
   updatePatient as storeUpdatePatient,
+  deletePatient as storeDeletePatient,
   subscribe as storeSubscribe,
 } from '@client/src/store/patientStore';
 
@@ -26,6 +27,10 @@ export function usePatients() {
     storeUpdatePatient(id, updates);
   };
 
+  const removePatient = (id: string) => {
+    storeDeletePatient(id);
+  };
+
   const findPatient = (id: string): Patient | undefined => {
     return patients.find((p) => p.id === id);
   };
@@ -34,6 +39,7 @@ export function usePatients() {
     patients,
     addPatient,
     updatePatient,
+    removePatient,
     findPatient,
     setPatients,
   };

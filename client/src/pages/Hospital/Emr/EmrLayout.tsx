@@ -89,6 +89,7 @@ const menuItems: MenuItem[] = [
       { key: 'cn-special', label: '特殊检查/治疗同意书', path: '/hospital/emr/consent/special' },
       { key: 'cn-selfpay', label: '自费项目同意书', path: '/hospital/emr/consent/self-pay' },
       { key: 'cn-critical', label: '病危/病重通知书', path: '/hospital/emr/consent/critical' },
+      { key: 'cn-involuntary', label: '精神卫生法第三十条第二款 非自愿住院通知书', path: '/hospital/emr/consent/involuntary' },
     ],
   },
   {

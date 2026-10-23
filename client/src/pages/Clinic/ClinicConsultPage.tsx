@@ -1642,7 +1642,7 @@ const ClinicConsultPage = () => {
       <div className="bg-[#2c5282] text-white sticky top-0 z-10 shadow-sm">
         <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5">
           <div className="flex items-center gap-2 text-sm text-white/90 flex-wrap">
-            <Link to="/hospital" className="text-white/70 hover:text-white flex items-center gap-1 mr-2">← 返回医院导航</Link>
+            <Link to="/hospital" onClick={(e) => { try {} catch (err) { e.preventDefault(); navigate('/hospital'); } }} className="text-white/70 hover:text-white flex items-center gap-1 mr-2">← 返回医院导航</Link>
             <Stethoscope className="w-4 h-4 text-white" />
             <span className="font-medium text-white">
               {record.patientName}
