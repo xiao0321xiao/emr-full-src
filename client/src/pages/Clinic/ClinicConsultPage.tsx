@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { createClinicRecord, updateClinicRecord } from '@client/src/api/clinic';
+import { createClinicRecord, updateClinicRecord, getClinicRecord } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import {
@@ -233,21 +233,126 @@ const ClinicConsultPage = () => {
   const isEditMode = !!editId;
 
   // 初始化：有 editId 时加载已有记录进入编辑模式；否则从待接诊信息创建新病历
+  // 加载顺序：本地 localStorage → 服务端 API（仅 UUID）→ 待接诊信息 → 跳转回列表
   useEffect(() => {
-    if (editId) {
-      const existing = getRecordById(editId);
-      if (existing) {
-        setRecord(existing);
+    let cancelled = false;
+
+    const init = async () => {
+      if (editId) {
+        // 1. 先查本地缓存
+        const existing = getRecordById(editId);
+        if (existing) {
+          if (!cancelled) setRecord(existing);
+          return;
+        }
+
+        // 2. UUID 格式的 id 尝试从服务端拉取
+        if (UUID_REGEX.test(editId)) {
+          try {
+            const serverRecord = await getClinicRecord(editId);
+            if (serverRecord && !cancelled) {
+              const localRecord: ClinicRecord = {
+                id: serverRecord.id,
+                recordNo: serverRecord.recordNo,
+                visitDate: serverRecord.visitDate,
+                department: serverRecord.department,
+                departments: serverRecord.departments && serverRecord.departments.length > 0
+                  ? serverRecord.departments
+                  : serverRecord.department
+                    ? [serverRecord.department]
+                    : [],
+                patientName: serverRecord.patientName,
+                gender: serverRecord.gender,
+                age: serverRecord.age,
+                phone: serverRecord.phone,
+                chiefComplaint: serverRecord.chiefComplaint,
+                presentIllness: serverRecord.presentIllness,
+                pastHistory: serverRecord.pastHistory,
+                personalHistory: serverRecord.personalHistory,
+                familyHistory: serverRecord.familyHistory,
+                physicalExam: {
+                  consciousness: serverRecord.physicalExam?.consciousness ?? [],
+                  orientation: serverRecord.physicalExam?.orientation ?? [],
+                  perception: serverRecord.physicalExam?.perception ?? [],
+                  thinking: serverRecord.physicalExam?.thinking ?? [],
+                  emotion: serverRecord.physicalExam?.emotion ?? [],
+                  cognition: serverRecord.physicalExam?.cognition ?? [],
+                  behavior: serverRecord.physicalExam?.behavior ?? [],
+                  general: serverRecord.physicalExam?.general ?? '',
+                  notes: serverRecord.physicalExam?.notes ?? '',
+                },
+                auxiliaryExam: serverRecord.auxiliaryExam || '',
+                diagnoses: (serverRecord.diagnoses || []).map((d) => ({
+                  diseaseKey: d.diseaseKey,
+                  severity: d.severity,
+                  subtype: d.subtype,
+                  course: d.course,
+                  customName: d.displayName,
+                  isSuspected: d.isSuspected,
+                })),
+                prescriptions: (serverRecord.prescriptions || []).map((p) => ({
+                  drugKey: p.drugKey,
+                  customName: p.drugName,
+                  form: p.form,
+                  specLabel: p.specLabel,
+                  manufacturer: p.manufacturer,
+                  dosage: p.dosage || '',
+                  dosageAmount: p.dosage,
+                  frequency: p.frequency,
+                  timing: p.timeOfDay,
+                  route: p.route,
+                  usage: p.usage,
+                  durationDays: p.durationDays != null ? String(p.durationDays) : undefined,
+                  quantity: p.quantity != null ? String(p.quantity) : undefined,
+                  dosageMode: p.dosageMode,
+                  morningDosage: p.morningDosage,
+                  noonDosage: p.noonDosage,
+                  eveningDosage: p.eveningDosage,
+                  bedtimeDosage: p.bedtimeDosage,
+                  frequencyPreset: p.frequencyPreset,
+                  duration: '',
+                })),
+                treatmentPlan: (serverRecord.treatmentPlan || []).map((t) => ({
+                  key: t.key,
+                  name: t.name,
+                  details: t.details,
+                  type: t.type as TreatmentPlanItem['type'],
+                  surgeryDate: t.surgeryDate,
+                  anesthesia: t.anesthesia,
+                  surgeon: t.surgeon,
+                })),
+                nonDrugTreatment: serverRecord.nonDrugTreatment || '',
+                healthEducation: serverRecord.healthEducation || '',
+                createdAt: new Date(serverRecord.createdAt).getTime(),
+              };
+              // 缓存到本地，方便后续离线查看
+              saveRecord(localRecord);
+              setRecord(localRecord);
+              return;
+            }
+          } catch (err: unknown) {
+            logger.error('从服务端加载病历失败', err);
+          }
+        }
+      }
+
+      // 3. 没有可编辑记录，从待接诊信息创建新病历
+      const pending = getPendingRegistration();
+      if (!pending) {
+        if (!cancelled) navigate('/clinic');
         return;
       }
-    }
-    const pending = getPendingRegistration();
-    if (!pending) {
-      navigate('/clinic');
-      return;
-    }
-    setRecord(createEmptyRecord(pending));
-    clearPendingRegistration();
+      if (!cancelled) {
+        setRecord(createEmptyRecord(pending));
+        clearPendingRegistration();
+      }
+    };
+
+    init();
+
+    return () => {
+      cancelled = true;
+    };
   }, [navigate, editId]);
 
 
