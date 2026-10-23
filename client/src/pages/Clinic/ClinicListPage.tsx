@@ -30,6 +30,7 @@ import {
   cleanupOrphanServerRecords,
   type ClinicRecord as LocalClinicRecord,
 } from '@client/src/data/clinic';
+import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 
 const PAGE_SIZE = 10;
 
@@ -161,20 +162,20 @@ const ClinicListPage = () => {
         personalHistory: r.personalHistory,
         familyHistory: r.familyHistory,
         physicalExam: {
-          consciousness: r.physicalExam.consciousness,
-          orientation: r.physicalExam.orientation,
-          perception: r.physicalExam.perception,
-          thinking: r.physicalExam.thinking,
-          emotion: r.physicalExam.emotion,
-          cognition: r.physicalExam.cognition,
-          behavior: r.physicalExam.behavior,
-          general: r.physicalExam.general,
-          notes: r.physicalExam.notes,
+          consciousness: r.physicalExam?.consciousness ?? [],
+          orientation: r.physicalExam?.orientation ?? [],
+          perception: r.physicalExam?.perception ?? [],
+          thinking: r.physicalExam?.thinking ?? [],
+          emotion: r.physicalExam?.emotion ?? [],
+          cognition: r.physicalExam?.cognition ?? [],
+          behavior: r.physicalExam?.behavior ?? [],
+          general: r.physicalExam?.general ?? '',
+          notes: r.physicalExam?.notes ?? '',
         },
-        auxiliaryExam: r.auxiliaryExam,
-        diagnoses: r.diagnoses.map((d) => ({
-          diseaseKey: d.diseaseKey,
-          displayName: d.customName || d.diseaseKey,
+        auxiliaryExam: r.auxiliaryExam ?? '',
+        diagnoses: (r.diagnoses ?? []).map((d) => ({
+          diseaseKey: d.diseaseKey || '',
+          displayName: d.customName || d.diseaseKey || '',
           severity: d.severity,
           subtype: d.subtype,
           course: d.course,
@@ -522,7 +523,8 @@ const ClinicListPage = () => {
     if (!record.diagnoses || record.diagnoses.length === 0) {
       return '未填写诊断';
     }
-    return record.diagnoses[0].displayName || record.diagnoses[0].diseaseKey;
+    const first = record.diagnoses[0];
+    return getDiagnosisDisplayName(first.diseaseKey, first.displayName);
   };
 
   // 同步选中的本地病历到后台（一键上传选中）
@@ -553,7 +555,7 @@ const ClinicListPage = () => {
       for (const rec of toSync) {
         try {
           const diagNames = (rec.diagnoses ?? [])
-            .map((d) => d.displayName || d.diseaseKey)
+            .map((d) => getDiagnosisDisplayName(d.diseaseKey, d.displayName))
             .filter(Boolean);
           const diagnoses = diagNames.length > 0
             ? diagNames.map((name: string) => ({ diseaseKey: name, displayName: name }))
@@ -615,6 +617,12 @@ const ClinicListPage = () => {
         } catch (err: unknown) {
           failCount += 1;
           logger.error('同步病历到HIS失败', err, rec.id);
+          const axiosErr = err as {
+            response?: { status?: number; data?: { error?: { message?: string } } };
+          };
+          if (axiosErr.response?.status === 401) {
+            setIsUnauthorized(true);
+          }
         }
       }
 
@@ -631,6 +639,8 @@ const ClinicListPage = () => {
         toast.success(`已上传到后台，共 ${successCount} 条病历`);
       } else if (successCount > 0) {
         toast.warning(`同步完成：成功 ${successCount} 条，失败 ${failCount} 条`);
+      } else if (isUnauthorized) {
+        toast.error('同步失败：请先登录后再上传病历');
       } else {
         toast.error('同步失败，请稍后重试');
       }

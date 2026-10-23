@@ -318,6 +318,48 @@ export default function PatientManagementPage() {
     setFormOpen(true);
   };
 
+  const isOutpatientRecord = (patientId: string): boolean => {
+    return patientId.startsWith('record_');
+  };
+
+  const updateOutpatientRecord = (patientId: string, updates: Partial<ManagedPatient>) => {
+    try {
+      const raw = localStorage.getItem(OUTPATIENT_KEY);
+      if (!raw) return;
+      const records = JSON.parse(raw) as Array<Record<string, unknown>>;
+      const updated = records.map((r) => {
+        if (r.id !== patientId) return r;
+        return {
+          ...r,
+          name: updates.name ?? r.name,
+          patientName: updates.name ?? r.patientName,
+          gender: updates.gender ?? r.gender,
+          age: updates.age ?? r.age,
+          phone: updates.phone ?? r.phone,
+          idCard: updates.idCard ?? r.idCard,
+          departmentName: updates.departmentName ?? r.departmentName,
+        };
+      });
+      localStorage.setItem(OUTPATIENT_KEY, JSON.stringify(updated));
+      loadOutpatientPatients();
+    } catch (e: unknown) {
+      logger.error('更新门诊患者记录失败', e);
+    }
+  };
+
+  const removeOutpatientRecord = (patientId: string): void => {
+    try {
+      const raw = localStorage.getItem(OUTPATIENT_KEY);
+      if (!raw) return;
+      const records = JSON.parse(raw) as Array<{ id: string }>;
+      const filtered = records.filter((r) => r.id !== patientId);
+      localStorage.setItem(OUTPATIENT_KEY, JSON.stringify(filtered));
+      loadOutpatientPatients();
+    } catch (e: unknown) {
+      logger.error('删除门诊患者记录失败', e);
+    }
+  };
+
   // 打开编辑表单
   const handleEdit = (patient: ManagedPatient) => {
     setEditingPatient(patient);
@@ -351,19 +393,28 @@ export default function PatientManagementPage() {
       const finalGender = formData.gender === '其他'
         ? (genderCustomInput.trim() || '其他')
         : formData.gender || '男';
-      const updated = localPatients.map((p) =>
-        p.patientId === editingPatient.patientId
-          ? {
-              ...p,
-              ...formData,
-              patientId: p.patientId,
-              gender: finalGender,
-              genderCustom: formData.gender === '其他' ? genderCustomInput : undefined,
-            } as ManagedPatient
-          : p
-      );
-      saveLocalPatients(updated);
-      toast.success('患者信息已更新');
+      const isOutpatient = isOutpatientRecord(editingPatient.patientId);
+      if (isOutpatient) {
+        updateOutpatientRecord(editingPatient.patientId, {
+          ...formData,
+          gender: finalGender,
+        });
+        toast.success('患者信息已更新');
+      } else {
+        const updated = localPatients.map((p) =>
+          p.patientId === editingPatient.patientId
+            ? {
+                ...p,
+                ...formData,
+                patientId: p.patientId,
+                gender: finalGender,
+                genderCustom: formData.gender === '其他' ? genderCustomInput : undefined,
+              } as ManagedPatient
+            : p
+        );
+        saveLocalPatients(updated);
+        toast.success('患者信息已更新');
+      }
     } else {
       // 新增模式：添加到本地患者
       const now = new Date().toISOString();
@@ -417,8 +468,12 @@ export default function PatientManagementPage() {
   // 确认删除
   const handleDeleteConfirm = () => {
     if (!deletingPatient) return;
-    // 只允许删除本地新增的患者
-    if (deletingPatient.isLocal || deletingPatient.patientId.startsWith('local-')) {
+    const isOutpatient = isOutpatientRecord(deletingPatient.patientId);
+    const isLocalManaged = deletingPatient.isLocal || deletingPatient.patientId.startsWith('local-');
+    if (isOutpatient) {
+      removeOutpatientRecord(deletingPatient.patientId);
+      toast.success(`已删除患者：${deletingPatient.name}`);
+    } else if (isLocalManaged) {
       const updated = localPatients.filter(
         (p) => p.patientId !== deletingPatient.patientId
       );
