@@ -744,23 +744,28 @@ const ClinicRecordPage = () => {
   <meta charset="utf-8">
   <title>门诊病历 - ${record.recordNo}</title>
   <style>
-    @page {
-      size: A4 portrait;
-      margin: 12mm 14mm 18mm 14mm;
-    }
-    * {
-      box-sizing: border-box;
-    }
-    body {
-      font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
-      font-size: 10.5pt;
-      line-height: 1.35;
-      color: #1a202c;
-      margin: 0;
-      padding: 0;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
+     @page {
+       size: A4 portrait;
+       margin: 15mm 18mm;
+     }
+     * {
+       box-sizing: border-box;
+     }
+     html, body {
+       margin: 0;
+       padding: 0;
+       height: auto;
+       min-height: auto;
+     }
+     body {
+       font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
+       font-size: 10.5pt;
+       line-height: 1.6;
+       color: #1a202c;
+       -webkit-print-color-adjust: exact;
+       print-color-adjust: exact;
+       background: #fff;
+     }
     /* 抬头 */
     .record-header {
       margin-bottom: 4px;
@@ -843,16 +848,33 @@ const ClinicRecordPage = () => {
       overflow-wrap: break-word;
       line-height: 1.5;
     }
-    /* section — 默认允许跨页，避免大块内容整体推到下一页 */
-    .section {
-      margin-bottom: 4px;
-    }
-    .section-label {
-      font-weight: normal;
-      color: #1a202c;
-      display: inline-block;
-      margin-bottom: 1px;
-    }
+    /* section — 默认允许跨页，但标题不与正文分离 */
+     .section {
+       margin-bottom: 6px;
+       page-break-inside: auto;
+       break-inside: auto;
+     }
+     .section-label,
+     .section > div:first-child {
+       page-break-after: avoid;
+       break-after: avoid;
+     }
+     .section-label {
+       font-weight: normal;
+       color: #1a202c;
+       display: inline-block;
+       margin-bottom: 2px;
+     }
+     h1, h2, h3, h4 {
+       page-break-after: avoid;
+       break-after: avoid;
+       page-break-inside: avoid;
+       break-inside: avoid;
+     }
+     table {
+       page-break-inside: avoid;
+       break-inside: avoid;
+     }
     .section-body {
       font-size: 10.5pt;
       color: #1a202c;
@@ -886,30 +908,32 @@ const ClinicRecordPage = () => {
     .rx-usage {
       padding-left: 2em;
     }
-    /* 签名 */
-    .signature-block {
-      text-align: right;
-      margin-top: 10px;
-      margin-bottom: 6px;
-      line-height: 1;
-    }
-    .signature-block > span {
-      vertical-align: middle;
-    }
-    .signature-line {
-      display: inline-block;
-      border-bottom: 1px solid #333;
-      min-width: 110px;
-      padding-top: 14px;
-      margin-left: 4px;
-      vertical-align: middle;
-    }
-    .signature-img {
-      height: 52px;
-      width: auto;
-      vertical-align: middle;
-      margin-left: 4px;
-    }
+     /* 签名 —— 签名块不跨页断开 */
+     .signature-block {
+       text-align: right;
+       margin-top: 12px;
+       margin-bottom: 6px;
+       line-height: 1;
+       page-break-inside: avoid;
+       break-inside: avoid;
+     }
+     .signature-block > span {
+       vertical-align: baseline;
+     }
+     .signature-line {
+       display: inline-block;
+       border-bottom: 1px solid #333;
+       width: 130px;
+       height: 28px;
+       margin-left: 6px;
+       vertical-align: bottom;
+     }
+     .signature-img {
+       height: 44px;
+       width: auto;
+       vertical-align: bottom;
+       margin-left: 6px;
+     }
     /* 避免孤行 */
     p {
       orphans: 2;
@@ -1374,12 +1398,21 @@ const ClinicRecordPage = () => {
        <div className="bg-[#2c5282] text-white sticky top-0 z-10 print:hidden shadow-sm">
          <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <Link
-                to="/hospital"
-                className="text-white/70 hover:text-white flex items-center gap-1 text-sm transition-colors"
-              >
-                ← 返回医院导航
-              </Link>
+               <Link
+                 to="/hospital"
+                 onClick={(e) => {
+                   try {
+                     // 正常 React Router 导航
+                   } catch (err: unknown) {
+                     logger.warn('导航跳转异常', err);
+                     e.preventDefault();
+                     navigate('/hospital');
+                   }
+                 }}
+                 className="text-white/70 hover:text-white flex items-center gap-1 text-sm transition-colors"
+               >
+                 ← 返回医院导航
+               </Link>
               <span className="text-white/30">|</span>
               <button
                 onClick={() => navigate(-1)}
@@ -1487,18 +1520,19 @@ const ClinicRecordPage = () => {
                          marginBottom: '-2px',
                         }}
                       />
-                    ) : (
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          borderBottom: '1px solid #333',
-                          minWidth: '110px',
-                          paddingTop: '18px',
-                        }}
-                      />
-                    )}
-                 </div>
-             </div>
+                     ) : (
+                       <span
+                         style={{
+                           display: 'inline-block',
+                           borderBottom: '1px solid #333',
+                           width: '130px',
+                           paddingTop: '18px',
+                           verticalAlign: 'bottom',
+                         }}
+                       />
+                     )}
+                  </div>
+              </div>
            </div>
          </div>
 
@@ -1580,17 +1614,18 @@ const ClinicRecordPage = () => {
                     marginBottom: '-2px',
                   }}
                 />
-              ) : (
-                <span
-                  style={{
-                    display: 'inline-block',
-                    borderBottom: '1px solid #333',
-                    minWidth: '120px',
-                    paddingTop: '20px',
-                  }}
-                />
-              )}
-           </div>
+               ) : (
+                 <span
+                   style={{
+                     display: 'inline-block',
+                     borderBottom: '1px solid #333',
+                     width: '130px',
+                     paddingTop: '20px',
+                     verticalAlign: 'bottom',
+                   }}
+                 />
+               )}
+            </div>
           </div>
       </div>
       </ErrorBoundary>

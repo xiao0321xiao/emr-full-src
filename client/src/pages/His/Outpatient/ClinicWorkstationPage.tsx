@@ -116,6 +116,7 @@ import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLi
 import hospitalEmblem from '@client/src/assets/hospital/hospital-emblem.webp';
 import { Image } from '@client/src/components/ui/image';
 import { toPng } from 'html-to-image';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 interface Patient {
   id: string;
@@ -504,7 +505,7 @@ export default function ClinicWorkstationPage() {
 
   // 加号弹窗状态
   const [addPatientOpen, setAddPatientOpen] = useState(false);
-  const { patients: patientList, addPatient: addPatientToList, updatePatient: updatePatientInStore } = usePatients();
+  const { patients: patientList, addPatient: addPatientToList, updatePatient: updatePatientInStore, removePatient } = usePatients();
   const [addPatient, setAddPatient] = useState<import('@client/src/data/patients').Patient | null>(null);
   const [addPatientDiagnosis, setAddPatientDiagnosis] = useState('');
   const [addPatientPhone, setAddPatientPhone] = useState('');
@@ -2252,19 +2253,38 @@ export default function ClinicWorkstationPage() {
                             <StatusBadge status={patient.status} />
                           </TableCell>
                           <TableCell>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-6 px-2 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedPatient(patient);
-                                loadLatestRecordDetail(patient.id);
-                              }}
-                            >
-                              查看
-                            </Button>
-                          </TableCell>
+                             <div className="flex gap-1">
+                               <Button
+                                 size="sm"
+                                 variant="ghost"
+                                 className="h-6 px-2 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                 onClick={(e) => {
+                                   e.stopPropagation();
+                                   setSelectedPatient(patient);
+                                   loadLatestRecordDetail(patient.id);
+                                 }}
+                               >
+                                 查看
+                               </Button>
+                               <Button
+                                 size="sm"
+                                 variant="ghost"
+                                 className="h-6 px-2 text-xs text-red-500 hover:text-red-600 hover:bg-red-50"
+                                 onClick={async (e) => {
+                                   e.stopPropagation();
+                                   if (await showConfirm(`确定删除患者 ${patient.name}？此操作不可恢复。`)) {
+                                     setPatients((prev) => prev.filter((p) => p.id !== patient.id));
+                                     removePatient(patient.id);
+                                     if (selectedPatient?.id === patient.id) {
+                                       setSelectedPatient(null);
+                                     }
+                                   }
+                                 }}
+                               >
+                                 删除
+                               </Button>
+                             </div>
+                           </TableCell>
                         </TableRow>
                      ))
                    )}

@@ -135,6 +135,13 @@ export function updatePatient(id: string, updates: Partial<Patient>): Patient | 
   return updated;
 }
 
+export function deletePatient(id: string): void {
+  const patients = getPatients();
+  inMemoryPatients = patients.filter((p) => p.id !== id);
+  persistPatients(inMemoryPatients);
+  notifyListeners(inMemoryPatients);
+}
+
 export function subscribe(listener: Listener): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

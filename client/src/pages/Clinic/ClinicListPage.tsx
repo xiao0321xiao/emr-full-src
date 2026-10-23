@@ -11,6 +11,7 @@ import {
   Loader2,
   Upload,
   Edit3,
+  Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -241,7 +242,178 @@ const ClinicListPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page]);
 
-  const handleDelete = async (id: string, isLocal: boolean) => {
+  // 导出病历为 Word 文档（HTML→Blob 的 .doc 方案，零依赖）
+  const handleExportWord = (record: MergedRecord) => {
+    const visitDate = record.visitDate ? record.visitDate.slice(0, 10) : new Date().toISOString().slice(0, 10);
+    const patientName = record.patientName || '患者';
+    const fileName = `门诊病历_${patientName}_${visitDate}.doc`;
+
+    const diagnosesText = record.diagnoses?.length
+      ? record.diagnoses.map((d, i) => {
+          const name = d.displayName || d.diseaseKey || '';
+          return `${i + 1}. ${name}`;
+        }).join('<br/>')
+      : '无';
+
+    const prescriptionText = record.prescriptions?.length
+      ? record.prescriptions.map((p, i) => {
+          const customName = (p as { customName?: string }).customName;
+          const drugName = customName || p.drugName || p.drugKey || '';
+          const dosage = p.dosage || '';
+          const frequency = p.frequency || '';
+          const quantity = p.quantity || '';
+          return `${i + 1}. ${drugName}${quantity ? ` × ${quantity}` : ''}<br/>&nbsp;&nbsp;&nbsp;&nbsp;用法：${dosage} ${frequency}`;
+        }).join('<br/>')
+      : '无';
+
+    const treatmentText = record.treatmentPlan?.length
+      ? record.treatmentPlan.map((t, i) => `${i + 1}. ${t.name}`).join('<br/>')
+      : '无';
+
+    const htmlContent = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+      xmlns:w="urn:schemas-microsoft-com:office:word"
+      xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8">
+<title>门诊病历 - ${record.recordNo}</title>
+<style>
+  body {
+    font-family: "SimSun", "宋体", serif;
+    font-size: 12pt;
+    line-height: 1.6;
+    color: #000;
+  }
+  .title {
+    text-align: center;
+    font-size: 18pt;
+    font-weight: bold;
+    letter-spacing: 0.3em;
+    margin-bottom: 20px;
+  }
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    border-top: 1px solid #333;
+    border-bottom: 1px solid #333;
+    font-size: 11pt;
+  }
+  .info-row.second {
+    border-top: none;
+  }
+  .section {
+    margin: 8px 0;
+  }
+  .section-label {
+    font-weight: normal;
+    display: inline-block;
+    width: 90px;
+    text-align: justify;
+    text-align-last: justify;
+    vertical-align: top;
+  }
+  .section-body {
+    text-indent: 2em;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .signature-block {
+    text-align: right;
+    margin-top: 30px;
+    line-height: 2;
+  }
+  .signature-line {
+    display: inline-block;
+    width: 130px;
+    border-bottom: 1px solid #333;
+    margin-left: 6px;
+  }
+</style>
+</head>
+<body>
+  <div class="title">门（急）诊病历</div>
+
+  <div class="info-row">
+    <span>姓名：${patientName}</span>
+    <span>年龄：${record.age ? record.age + '岁' : '____'}</span>
+    <span>性别：${record.gender || '____'}</span>
+    <span>登记号：${record.recordNo || ''}</span>
+  </div>
+  <div class="info-row second">
+    <span>就诊科室：${getDepartmentDisplay(record.department, record.departments) || ''}门诊</span>
+    <span>就诊日期：${visitDate}</span>
+  </div>
+
+  <div class="section">
+     <span class="section-label">主诉：</span>
+    <span class="section-body">${record.chiefComplaint || '无'}</span>
+  </div>
+
+  <div class="section">
+     <span class="section-label">现病史：</span>
+    <span class="section-body">${record.presentIllness || '无'}</span>
+  </div>
+
+  <div class="section">
+     <span class="section-label">既往史：</span>
+    <span class="section-body">${record.pastHistory || '无'}</span>
+  </div>
+
+  <div class="section">
+    <span class="section-label">体格检查：</span>
+    <span class="section-body">${record.physicalExam?.general || '未见明显异常'}</span>
+  </div>
+
+  <div class="section">
+    <span class="section-label">辅助检查：</span>
+    <span class="section-body">${record.auxiliaryExam || '无'}</span>
+  </div>
+
+  <div class="section">
+     <span class="section-label">诊断：</span>
+    <div class="section-body" style="text-indent:2em;">${diagnosesText}</div>
+  </div>
+
+  <div class="section">
+    <span class="section-label">治疗计划：</span>
+    <div class="section-body" style="text-indent:2em;">${treatmentText}</div>
+  </div>
+
+  <div class="section">
+     <span class="section-label">处方：</span>
+    <div class="section-body" style="text-indent:2em;">${prescriptionText}</div>
+  </div>
+
+  <div class="section">
+    <span class="section-label">其他处理：</span>
+    <span class="section-body">${record.nonDrugTreatment || ''}</span>
+  </div>
+
+  <div class="signature-block">
+    医师签名：<span class="signature-line"></span>
+  </div>
+</body>
+</html>`;
+
+    try {
+      const blob = new Blob(['﻿', htmlContent], { type: 'application/msword;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success('Word 文档已导出');
+    } catch (err: unknown) {
+      logger.error('导出Word失败', err);
+      toast.error('导出失败，请稍后重试');
+    }
+  };
+
+   const handleDelete = async (id: string, isLocal: boolean) => {
     setDeleting(true);
     try {
       if (isLocal) {
@@ -864,11 +1036,20 @@ const ClinicListPage = () => {
         <div className="max-w-[720px] mx-auto px-4 md:px-6 py-5 md:py-6">
           <div className="flex items-center gap-3">
              <Link
-               to="/hospital"
-               className="text-white/70 hover:text-white flex items-center gap-1 text-sm transition-colors mr-1"
-             >
-               ← 返回医院导航
-             </Link>
+                to="/hospital"
+                onClick={(e) => {
+                  try {
+                    // 正常跳转，React Router 处理
+                  } catch (err: unknown) {
+                    logger.warn('导航跳转异常', err);
+                    e.preventDefault();
+                    navigate('/hospital');
+                  }
+                }}
+                className="text-white/70 hover:text-white flex items-center gap-1 text-sm transition-colors mr-1"
+              >
+                ← 返回医院导航
+              </Link>
              <div className="w-10 h-10 rounded-[2px] bg-white/15 flex items-center justify-center border border-white/20">
                <FileText className="w-5 h-5" />
              </div>
@@ -1102,15 +1283,25 @@ const ClinicListPage = () => {
                       查看详情 →
                     </button>
                     <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`/clinic/consult/${record.id}`);
-                      }}
-                      className="flex items-center gap-1 text-xs text-[#dd6b20] hover:text-[#9c4221] transition-colors"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      重新编辑
-                    </button>
+                       onClick={(e) => {
+                         e.stopPropagation();
+                         handleExportWord(record);
+                       }}
+                       className="flex items-center gap-1 text-xs text-[#38a169] hover:text-[#276749] transition-colors"
+                     >
+                       <Download className="w-3.5 h-3.5" />
+                       导出Word
+                     </button>
+                     <button
+                       onClick={(e) => {
+                         e.stopPropagation();
+                         navigate(`/clinic/consult/${record.id}`);
+                       }}
+                       className="flex items-center gap-1 text-xs text-[#dd6b20] hover:text-[#9c4221] transition-colors"
+                     >
+                       <Edit3 className="w-3.5 h-3.5" />
+                       重新编辑
+                     </button>
                     {deleteConfirmId === record.id ? (
                       <div className="flex items-center gap-2">
                         <span className="text-xs text-[#c53030]">
