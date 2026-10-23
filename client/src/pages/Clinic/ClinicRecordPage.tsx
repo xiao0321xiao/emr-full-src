@@ -1086,22 +1086,24 @@ const ClinicRecordPage = () => {
      const parentNode = node.parentNode;
      const nextSibling = node.nextSibling;
      // 保存原始 style（用于恢复 hidden 状态）
-     const prevStyle = {
-       display: node.style.display,
-       position: node.style.position,
-       left: node.style.left,
-       top: node.style.top,
-       visibility: node.style.visibility,
-       opacity: node.style.opacity,
-       zIndex: node.style.zIndex,
-       width: node.style.width,
-       padding: node.style.padding,
-       margin: node.style.margin,
-       backgroundColor: node.style.backgroundColor,
-       boxSizing: node.style.boxSizing,
-       color: node.style.color,
-       clipPath: node.style.clipPath,
-     };
+      const prevStyle = {
+        display: node.style.display,
+        position: node.style.position,
+        left: node.style.left,
+        top: node.style.top,
+        visibility: node.style.visibility,
+        opacity: node.style.opacity,
+        zIndex: node.style.zIndex,
+        width: node.style.width,
+        height: node.style.height,
+        padding: node.style.padding,
+        margin: node.style.margin,
+        backgroundColor: node.style.backgroundColor,
+        boxSizing: node.style.boxSizing,
+        color: node.style.color,
+        clipPath: node.style.clipPath,
+        overflow: node.style.overflow,
+      };
 
      // 创建遮罩层：盖住整个视口，防止导出过程中用户看到闪烁
      const overlay = document.createElement('div');
@@ -1126,9 +1128,11 @@ const ClinicRecordPage = () => {
        node.style.setProperty('z-index', '1', 'important');
        node.style.setProperty('pointer-events', 'none', 'important');
        node.style.setProperty('clip-path', 'none', 'important');
-       node.style.setProperty('max-width', 'none', 'important');
-       node.style.setProperty('transform', 'none', 'important');
-       node.style.setProperty('filter', 'none', 'important');
+        node.style.setProperty('max-width', 'none', 'important');
+        node.style.setProperty('transform', 'none', 'important');
+        node.style.setProperty('filter', 'none', 'important');
+        node.style.setProperty('height', 'auto', 'important');
+        node.style.setProperty('overflow', 'visible', 'important');
        // 保持 A4 宽度和内边距（与打印一致的内容尺寸）
        node.style.setProperty('width', '210mm', 'important');
        node.style.setProperty('padding', '18mm 18mm', 'important');
@@ -1221,6 +1225,8 @@ const ClinicRecordPage = () => {
         node.style.removeProperty('max-width');
         node.style.removeProperty('transform');
         node.style.removeProperty('filter');
+        node.style.removeProperty('height');
+        node.style.removeProperty('overflow');
         // 移回原始 DOM 位置
         if (parentNode) {
          if (nextSibling) {
