@@ -230,6 +230,7 @@ const ClinicConsultPage = () => {
   const [surgeryDraft, setSurgeryDraft] = useState<Record<string, { selected: boolean; surgeryDate: string; anesthesia: string; surgeon: string }>>({});
 
   const { editId } = useParams<{ editId: string }>();
+  const isEditMode = !!editId;
 
   // 初始化：有 editId 时加载已有记录进入编辑模式；否则从待接诊信息创建新病历
   useEffect(() => {
@@ -252,6 +253,13 @@ const ClinicConsultPage = () => {
 
 
   const updateField = (field: FieldKey, value: string) => {
+    setRecord((prev) => (prev ? { ...prev, [field]: value } : prev));
+  };
+
+  const updatePatientField = (
+    field: 'patientName' | 'gender' | 'age' | 'phone',
+    value: string,
+  ) => {
     setRecord((prev) => (prev ? { ...prev, [field]: value } : prev));
   };
 
@@ -1644,13 +1652,47 @@ const ClinicConsultPage = () => {
           <div className="flex items-center gap-2 text-sm text-white/90 flex-wrap">
             <Link to="/hospital" onClick={(e) => { try {} catch (err) { e.preventDefault(); navigate('/hospital'); } }} className="text-white/70 hover:text-white flex items-center gap-1 mr-2">← 返回医院导航</Link>
             <Stethoscope className="w-4 h-4 text-white" />
-            <span className="font-medium text-white">
-              {record.patientName}
-            </span>
-            <span className="text-white/40">|</span>
-             <span>{record.gender}</span>
-             <span className="text-white/40">|</span>
-             <span>{record.age}岁</span>
+            {isEditMode ? (
+              <>
+                <input
+                  type="text"
+                  value={record.patientName}
+                  onChange={(e) => updatePatientField('patientName', e.target.value)}
+                  className="w-20 px-1.5 py-0.5 bg-white/10 border border-white/30 rounded-[2px] text-white text-sm focus:outline-none focus:border-white/60 placeholder-white/40"
+                  placeholder="姓名"
+                />
+                <span className="text-white/40">|</span>
+                <select
+                  value={record.gender}
+                  onChange={(e) => updatePatientField('gender', e.target.value)}
+                  className="px-1.5 py-0.5 bg-white/10 border border-white/30 rounded-[2px] text-white text-sm focus:outline-none focus:border-white/60 cursor-pointer"
+                >
+                  <option value="男" className="text-[#1a202c]">男</option>
+                  <option value="女" className="text-[#1a202c]">女</option>
+                </select>
+                <span className="text-white/40">|</span>
+                <div className="flex items-center gap-1">
+                  <input
+                    type="text"
+                    value={record.age}
+                    onChange={(e) => updatePatientField('age', e.target.value)}
+                    className="w-10 px-1.5 py-0.5 bg-white/10 border border-white/30 rounded-[2px] text-white text-sm focus:outline-none focus:border-white/60 placeholder-white/40 text-center"
+                    placeholder="年龄"
+                  />
+                  <span>岁</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="font-medium text-white">
+                  {record.patientName}
+                </span>
+                <span className="text-white/40">|</span>
+                 <span>{record.gender}</span>
+                 <span className="text-white/40">|</span>
+                 <span>{record.age}岁</span>
+              </>
+            )}
              <span className="text-white/40">|</span>
              <span>{getDepartmentDisplay(record.department, record.departments)}</span>
              {isMultiConsult(record.department, record.departments) && (
@@ -2068,19 +2110,21 @@ const ClinicConsultPage = () => {
                     // 搜索模式：跨大类平铺结果
                     <div className="flex-1 overflow-y-auto -mx-1 px-1">
                       {(() => {
-                        const q = auxExamSearch.trim().toLowerCase();
-                        const matches: { item: AuxExamItem; categoryName: string }[] = [];
-                        for (const cat of AUXILIARY_EXAM_CATEGORIES) {
-                          for (const item of cat.items) {
-                            if (
-                              item.name.toLowerCase().includes(q) ||
-                              item.key.toLowerCase().includes(q) ||
-                              cat.name.toLowerCase().includes(q)
-                            ) {
-                              matches.push({ item, categoryName: cat.name });
-                            }
-                          }
-                        }
+                         const q = auxExamSearch.trim().toLowerCase();
+                         const matches: { item: AuxExamItem; categoryName: string }[] = [];
+                         for (const cat of AUXILIARY_EXAM_CATEGORIES) {
+                           for (const item of cat.items) {
+                             const matchName = item.name.toLowerCase().includes(q);
+                             const matchKey = item.key.toLowerCase().includes(q);
+                             const matchCat = cat.name.toLowerCase().includes(q);
+                             const matchAlias = (item.aliases || []).some((alias) =>
+                               alias.toLowerCase().includes(q),
+                             );
+                             if (matchName || matchKey || matchCat || matchAlias) {
+                               matches.push({ item, categoryName: cat.name });
+                             }
+                           }
+                         }
                         if (matches.length === 0) {
                           return (
                             <p className="text-center text-[#718096] text-xs py-6" style={{ fontFamily: '"SimSun", "宋体", serif' }}>

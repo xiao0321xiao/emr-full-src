@@ -6927,7 +6927,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '部位',
     description: '阴茎海绵体血流动力学评估',
     subCategory: '泌尿生殖',
-    aliases: ['阴茎血流多普勒', '阴茎血流超声'],
+    aliases: ['阴茎血流多普勒', '阴茎血流超声', '阴茎血流彩超', '阴茎多普勒', '阴茎彩色多普勒超声'],
   },
 
   // —— 补充：男科功能检查 ——
@@ -8744,6 +8744,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '甲功五项+TgAb+TPOAb',
+    aliases: ['甲功七项', '甲功7项', '甲状腺功能7项'],
   },
   {
     id: 'lab_048',
@@ -9142,6 +9143,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '甲状腺功能五项（TSH、FT3、FT4、TT3、TT4）',
+    aliases: ['甲功五项', '甲状腺功能五项', '甲功5项'],
   },
 
   // —— 肿瘤标志物 ——
@@ -9470,6 +9472,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '甲状腺彩色多普勒超声',
     subCategory: '浅表器官',
+    aliases: ['甲状腺超声', '甲状腺彩色多普勒超声'],
   },
   {
     id: 'us_004',
