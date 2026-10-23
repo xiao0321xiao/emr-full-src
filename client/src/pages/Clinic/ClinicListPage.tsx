@@ -1234,11 +1234,11 @@ const ClinicListPage = () => {
                            }}
                         >
                           {record.recordNo}
-                           {record._isLocal && (
-                              <span className="ml-2 text-[10px] font-normal text-[#dd6b20] bg-[#fef3c7] border border-[#fbd38d] px-1.5 py-0.5 rounded-sm align-middle">
-                                未同步
-                              </span>
-                            )}
+                           {record._isLocal && !uploadedToAdminIds.has(record.id) && (
+                               <span className="ml-2 text-[10px] font-normal text-[#dd6b20] bg-[#fef3c7] border border-[#fbd38d] px-1.5 py-0.5 rounded-sm align-middle">
+                                 未同步
+                               </span>
+                             )}
                             {(record as MergedRecord & { _isUploaded?: boolean })._isUploaded && (
                               <span className="ml-1 text-[10px] font-normal text-[#38a169] bg-[#f0fff4] border border-[#9ae6b4] px-1.5 py-0.5 rounded-sm align-middle">
                                 手动上传
