@@ -49,8 +49,8 @@ const MOCK_DATA: DiagnosisRecord[] = [
     icdCode: 'E11.900',
     count: 35,
     patients: [
-      { id: PATIENT_LIST[2].id, name: PATIENT_LIST[2].name, gender: PATIENT_LIST[2].gender, age: PATIENT_LIST[2].age, department: PATIENT_LIST[2].department, visitDate: PATIENT_LIST[2].admissionDate || '2024-01-12', emrType: PATIENT_LIST[2].patientType },
-      { id: PATIENT_LIST[21].id, name: PATIENT_LIST[21].name, gender: PATIENT_LIST[21].gender, age: PATIENT_LIST[21].age, department: PATIENT_LIST[21].department, visitDate: '2024-01-05', emrType: PATIENT_LIST[21].patientType },
+      { id: 'p_dm_1', name: '王秀兰', gender: '女', age: 65, department: '内分泌科', visitDate: '2024-01-12', emrType: '住院' },
+      { id: 'p_dm_2', name: '刘建国', gender: '男', age: 52, department: '内分泌科', visitDate: '2024-01-05', emrType: '门诊' },
     ],
   },
   {
@@ -59,7 +59,7 @@ const MOCK_DATA: DiagnosisRecord[] = [
     icdCode: 'I10.x00',
     count: 52,
     patients: [
-      { id: PATIENT_LIST[10].id, name: PATIENT_LIST[10].name, gender: PATIENT_LIST[10].gender, age: PATIENT_LIST[10].age, department: PATIENT_LIST[10].department, visitDate: '2024-01-15', emrType: PATIENT_LIST[10].patientType },
+      { id: 'p_ht_1', name: '张大爷', gender: '男', age: 72, department: '心内科', visitDate: '2024-01-15', emrType: '门诊' },
       { id: PATIENT_LIST[0].id, name: PATIENT_LIST[0].name, gender: PATIENT_LIST[0].gender, age: PATIENT_LIST[0].age, department: PATIENT_LIST[0].department, visitDate: PATIENT_LIST[0].admissionDate || '2024-01-10', emrType: PATIENT_LIST[0].patientType },
     ],
   },

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Route, Routes, useNavigate } from 'react-router-dom';
+import { Route, Routes, useNavigate, useLocation } from 'react-router-dom';
 import { AlertTriangle, Home } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Button } from '@client/src/components/ui/button';
@@ -250,6 +250,7 @@ import UnderConstructionPage from './pages/His/UnderConstructionPage';
 
 const RoutesComponent = () => {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const errorFallback = (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
@@ -278,7 +279,7 @@ const RoutesComponent = () => {
   return (
     <HisAuthProvider>
       <SiteGuard>
-        <ErrorBoundary fallback={errorFallback}>
+        <ErrorBoundary key={location.pathname} fallback={errorFallback}>
         <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />

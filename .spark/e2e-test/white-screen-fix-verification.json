@@ -1,0 +1,10 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开首页/，预期dashboard正常渲染，有卡片/导航等内容，不显示错误页或白屏"},
+  {"id":2,"priority":"p0","description":"打开/hospital，预期住院导航页正常渲染，有EMR/LIS/PACS等模块入口"},
+  {"id":3,"priority":"p0","description":"打开/clinic，预期门诊页正常渲染，有诊室列表或接诊信息"},
+  {"id":4,"priority":"p0","description":"打开/encyclopedia，预期疾病百科页正常渲染，有搜索框和分类列表"},
+  {"id":5,"priority":"p0","description":"打开/medication，预期用药助手页正常渲染"},
+  {"id":6,"priority":"p0","description":"打开/his/login，预期HIS登录页正常渲染，有用户名密码输入框和登录按钮"},
+  {"id":7,"priority":"p1","description":"打开/hospital/emr/search/diagnosis，预期按诊断查病历页正常渲染（此页之前因顶层索引越界导致全站白屏）"},
+  {"id":8,"priority":"p1","description":"打开/hospital/emr/consent/involuntary，预期非自愿住院通知书页正常渲染，有患者信息和诊断选择"}
+]}

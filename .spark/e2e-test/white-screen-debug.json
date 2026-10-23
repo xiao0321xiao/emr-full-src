@@ -1,0 +1,8 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开首页 /，页面正常渲染不白屏，能看到主标题和内容卡片"},
+  {"id":2,"priority":"p0","description":"打开 /hospital，页面正常渲染不白屏"},
+  {"id":3,"priority":"p0","description":"打开 /clinic，页面正常渲染不白屏"},
+  {"id":4,"priority":"p1","description":"打开 /encyclopedia，页面正常渲染不白屏"},
+  {"id":5,"priority":"p1","description":"打开 /medication，页面正常渲染不白屏"},
+  {"id":6,"priority":"p0","description":"打开 /his/login，页面正常渲染不白屏，能看到登录表单"}
+]}
