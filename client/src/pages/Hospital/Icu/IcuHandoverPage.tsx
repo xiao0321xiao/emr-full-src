@@ -45,56 +45,7 @@ interface HandoverRecord {
   status: 'draft' | 'confirmed';
 }
 
-const SEED_HANDOVERS: HandoverRecord[] = [
-  {
-    id: 'HB2024012201',
-    date: '2024-01-22',
-    shift: '白班 → 夜班',
-    handoverNurse: '张护士',
-    handoverNurseId: 'n001',
-    takeoverNurse: '李护士',
-    takeoverNurseId: 'n002',
-    content: '本班共收治患者8人，其中危重3人、病重4人、稳定1人。新入2人，转出1人，病情变化2人。',
-    patientSummary:
-      'ICU-01 王建国：重症肺炎，呼吸机参数：FiO2 60%，PEEP 8cmH2O，潮气量450ml。血压需去甲肾上腺素0.3μg/kg/min维持。\n' +
-      'ICU-03 张秀兰：感染性休克，CRRT治疗中，滤器使用12小时，超滤率200ml/h。\n' +
-      'ICU-08 周雪梅：产后大出血DIC，输注红细胞4U、血浆800ml，生命体征趋于稳定。',
-    equipmentStatus: '8台呼吸机均正常运行，3台监护仪正常，2台CRRT机正常。',
-    medicationNotes: 'ICU-01去甲肾上腺素需密切监测血压；ICU-03抗生素按q8h给药。',
-    status: 'confirmed',
-  },
-  {
-    id: 'HB2024012102',
-    date: '2024-01-21',
-    shift: '夜班 → 白班',
-    handoverNurse: '王护士',
-    handoverNurseId: 'n003',
-    takeoverNurse: '张护士',
-    takeoverNurseId: 'n001',
-    content: '夜间患者病情总体平稳，ICU-02急性心梗患者凌晨2时出现室速一次，经处理后恢复窦律。',
-    patientSummary:
-      'ICU-02 李仁杰：PCI术后，凌晨2:15突发室速，给予利多卡因50mg静推后转复。目前心率90次/分，血压120/70mmHg。\n' +
-      'ICU-05 赵志强：脑出血术后，GCS评分10分，颅内压正常范围。\n' +
-      '其余患者夜间病情平稳。',
-    equipmentStatus: '设备运行正常，无报警。',
-    medicationNotes: 'ICU-02利多卡因1mg/min静脉维持，注意监测心律。',
-    status: 'confirmed',
-  },
-  {
-    id: 'HB2024012101',
-    date: '2024-01-21',
-    shift: '白班 → 夜班',
-    handoverNurse: '张护士',
-    handoverNurseId: 'n001',
-    takeoverNurse: '王护士',
-    takeoverNurseId: 'n003',
-    content: '白班共7名患者，新入ICU-08周雪梅（产后大出血），立即启动大量输血方案。',
-    patientSummary: 'ICU-08 周雪梅：产后大出血，失血性休克，已输注红细胞6U、血浆1000ml、血小板1治疗量。\n其余患者病情稳定。',
-    equipmentStatus: '设备正常。',
-    medicationNotes: 'ICU-08持续泵入垂体后叶素。',
-    status: 'confirmed',
-  },
-];
+const SEED_HANDOVERS: HandoverRecord[] = [];
 
 export default function IcuHandoverPage() {
   const [records, setRecords] = useIcuStorage<HandoverRecord[]>(

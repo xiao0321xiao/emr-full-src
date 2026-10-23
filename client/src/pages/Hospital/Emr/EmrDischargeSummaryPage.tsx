@@ -20,10 +20,10 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { type Patient } from '@client/src/data/patients';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
-const MOCK_DISCHARGE_SUMMARY = `患者王建国，男，62岁，因"反复胸痛3年，加重3天"于2024年01月10日入院，于2024年01月20日出院，住院10天。
+const MOCK_DISCHARGE_SUMMARY = `患者李仁杰，男，58岁，因"反复胸痛3年，加重3天"于2024年01月10日入院，于2024年01月20日出院，住院10天。
 
 【入院诊断】
 1. 冠心病 不稳定型心绞痛

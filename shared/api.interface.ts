@@ -596,6 +596,15 @@ export interface HisInpatient {
   bedNo?: string;
 }
 
+export interface HisInpatientListParams {
+  page: number;
+  pageSize: number;
+  patientName?: string;
+  keyword?: string;
+  deptId?: string;
+  status?: string;
+}
+
 export interface HisInpatientListResponse {
   items: HisInpatient[];
   total: number;

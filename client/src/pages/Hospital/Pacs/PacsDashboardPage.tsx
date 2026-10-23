@@ -80,10 +80,6 @@ const MOCK_DEVICE_STATUS: { name: string; status: string; patientCount: number; 
 
 const INITIAL_PENDING: PendingExam[] = [
   { id: 'PE001', patientName: '李仁杰', modality: 'CT', bodyPart: '胸部', studyType: '胸部CT平扫', examTime: '2026-10-23 09:30', urgency: '普通' },
-  { id: 'PE002', patientName: '王秀兰', modality: 'MRI', bodyPart: '头部', studyType: '头颅MRI平扫+增强', examTime: '2026-10-23 08:45', urgency: '急诊' },
-  { id: 'PE003', patientName: '张志远', modality: 'DR', bodyPart: '腰椎', studyType: '腰椎正侧位', examTime: '2026-10-23 10:15', urgency: '普通' },
-  { id: 'PE004', patientName: '刘芳', modality: 'CT', bodyPart: '腹部', studyType: '腹部CT增强', examTime: '2026-10-23 07:50', urgency: '急查' },
-  { id: 'PE005', patientName: '赵大海', modality: '超声', bodyPart: '心脏', studyType: '心脏彩超', examTime: '2026-10-23 11:00', urgency: '普通' },
 ];
 
 export default function PacsDashboardPage() {

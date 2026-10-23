@@ -1,7 +1,10 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { User } from 'lucide-react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import * as api from '@client/src/api/his';
+import type { HisInpatient } from '@shared/api.interface';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface PatientSelectProps {
   value: string;
@@ -13,6 +16,26 @@ interface PatientSelectProps {
   disabled?: boolean;
   items?: Patient[];
   onSearch?: (keyword: string) => void;
+  patientType?: 'inpatient' | 'outpatient' | 'all';
+}
+
+function inpatientToPatient(ip: HisInpatient): Patient {
+  return {
+    id: ip.id,
+    patientNo: ip.inpatientNo,
+    inpatientNo: ip.inpatientNo,
+    name: ip.patientName,
+    gender: (ip.gender as '男' | '女' | '其他') || '男',
+    age: ip.age ? Number(ip.age) || 0 : 0,
+    phone: ip.phone || '',
+    idCard: ip.idCard || '',
+    address: ip.address || '',
+    department: ip.currentDeptName || ip.admittingDeptName || '',
+    bedNo: ip.bedNo || '',
+    patientType: '住院',
+    admissionDate: ip.admissionDate,
+    diagnosis: ip.diagnosis || '',
+  };
 }
 
 export function PatientSelect({
@@ -25,18 +48,94 @@ export function PatientSelect({
   disabled,
   items,
   onSearch,
+  patientType = 'all',
 }: PatientSelectProps) {
-  const patientList = items ?? PATIENT_LIST;
+  const [searchResults, setSearchResults] = useState<Patient[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasSearchedRef = useRef(false);
   const [customItems, setCustomItems] = useState<Patient[]>([]);
-  const allItems = useMemo(
-    () => [...patientList, ...customItems],
-    [patientList, customItems]
-  );
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
 
-  const handleCreate = (keyword: string) => {
+  const useStaticItems = items !== undefined;
+  const staticList = items ?? PATIENT_LIST;
+
+  useEffect(() => {
+    if (!value) {
+      setSelectedPatient(null);
+      return;
+    }
+    const found = customItems.find((p) => p.id === value);
+    if (found) {
+      setSelectedPatient(found);
+      return;
+    }
+    if (useStaticItems) {
+      const p = staticList.find((x) => x.id === value);
+      if (p) setSelectedPatient(p);
+      return;
+    }
+    const fromSearch = searchResults.find((p) => p.id === value);
+    if (fromSearch) {
+      setSelectedPatient(fromSearch);
+    }
+  }, [value, customItems, useStaticItems, staticList, searchResults]);
+
+  useEffect(() => {
+    if (useStaticItems) return;
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    const kw = keyword.trim();
+    if (!kw) {
+      setSearchResults([]);
+      setLoading(false);
+      hasSearchedRef.current = false;
+      return;
+    }
+    setLoading(true);
+    debounceRef.current = setTimeout(async () => {
+      try {
+        const results: Patient[] = [];
+        if (patientType === 'all' || patientType === 'inpatient') {
+          const res = await api.listInpatients({
+            page: 1,
+            pageSize: 20,
+            patientName: kw,
+          });
+          results.push(...res.items.map(inpatientToPatient));
+        }
+        setSearchResults(results);
+        hasSearchedRef.current = true;
+      } catch (err) {
+        logger.error('搜索患者失败', err);
+        setSearchResults([]);
+      } finally {
+        setLoading(false);
+      }
+    }, 300);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [keyword, patientType, useStaticItems]);
+
+  const allItems = useMemo(() => {
+    const base = useStaticItems ? staticList : searchResults;
+    const result = [...base, ...customItems];
+    if (selectedPatient && !result.some((p) => p.id === selectedPatient.id)) {
+      result.unshift(selectedPatient);
+    }
+    return result;
+  }, [useStaticItems, staticList, searchResults, customItems, selectedPatient]);
+
+  const handleSearch = (kw: string) => {
+    setKeyword(kw);
+    if (onSearch) onSearch(kw);
+  };
+
+  const handleCreate = (kw: string) => {
     const newPatient: Patient = {
       id: `custom_patient_${Date.now()}`,
-      name: keyword,
+      name: kw,
       gender: '男',
       age: 0,
       patientNo: 'CUSTOM',
@@ -49,11 +148,20 @@ export function PatientSelect({
       diagnosis: '',
     };
     setCustomItems((prev) => [...prev, newPatient]);
+    setSelectedPatient(newPatient);
     onChange(newPatient);
     if (onCreate) {
-      onCreate(keyword);
+      onCreate(kw);
     }
   };
+
+  const emptyText = useStaticItems
+    ? '无匹配患者'
+    : loading
+    ? '搜索中...'
+    : hasSearchedRef.current
+    ? '无匹配患者'
+    : '输入关键词搜索患者';
 
   return (
     <SearchableSelect<Patient>
@@ -69,7 +177,7 @@ export function PatientSelect({
       onCreate={handleCreate}
       width={width}
       disabled={disabled}
-      emptyText="无匹配患者"
+      emptyText={emptyText}
       createText={(kw) => `新建患者：${kw}`}
       renderItem={(item, selected) => (
         <div className="flex items-center gap-2">
@@ -89,7 +197,7 @@ export function PatientSelect({
           </div>
         </div>
       )}
-      onSearch={onSearch}
+      onSearch={handleSearch}
     />
   );
 }

@@ -13,7 +13,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
-import { PATIENT_LIST } from '@client/src/data/patients';
 
 interface DiagnosisRecord {
   id: string;
@@ -31,48 +30,7 @@ interface DiagnosisRecord {
   }[];
 }
 
-const MOCK_DATA: DiagnosisRecord[] = [
-  {
-    id: '1',
-    diagnosis: '冠心病',
-    icdCode: 'I25.900',
-    count: 28,
-    patients: [
-      { id: PATIENT_LIST[0].id, name: PATIENT_LIST[0].name, gender: PATIENT_LIST[0].gender, age: PATIENT_LIST[0].age, department: PATIENT_LIST[0].department, visitDate: PATIENT_LIST[0].admissionDate || '2024-01-10', emrType: PATIENT_LIST[0].patientType },
-      { id: 'p2', name: '李国强', gender: '男', age: 58, department: '心内科', visitDate: '2024-01-08', emrType: '门诊' },
-      { id: 'p3', name: '张建华', gender: '男', age: 65, department: '心内科', visitDate: '2024-01-05', emrType: '住院' },
-    ],
-  },
-  {
-    id: '2',
-    diagnosis: '2型糖尿病',
-    icdCode: 'E11.900',
-    count: 35,
-    patients: [
-      { id: 'p_dm_1', name: '王秀兰', gender: '女', age: 65, department: '内分泌科', visitDate: '2024-01-12', emrType: '住院' },
-      { id: 'p_dm_2', name: '刘建国', gender: '男', age: 52, department: '内分泌科', visitDate: '2024-01-05', emrType: '门诊' },
-    ],
-  },
-  {
-    id: '3',
-    diagnosis: '高血压病',
-    icdCode: 'I10.x00',
-    count: 52,
-    patients: [
-      { id: 'p_ht_1', name: '张大爷', gender: '男', age: 72, department: '心内科', visitDate: '2024-01-15', emrType: '门诊' },
-      { id: PATIENT_LIST[0].id, name: PATIENT_LIST[0].name, gender: PATIENT_LIST[0].gender, age: PATIENT_LIST[0].age, department: PATIENT_LIST[0].department, visitDate: PATIENT_LIST[0].admissionDate || '2024-01-10', emrType: PATIENT_LIST[0].patientType },
-    ],
-  },
-  {
-    id: '4',
-    diagnosis: '肺部感染',
-    icdCode: 'J18.900',
-    count: 19,
-    patients: [
-      { id: 'p8', name: '李秀英', gender: '女', age: 68, department: '呼吸内科', visitDate: '2024-01-15', emrType: '住院' },
-    ],
-  },
-];
+const MOCK_DATA: DiagnosisRecord[] = [];
 
 export default function EmrSearchDiagnosisPage() {
   const [keyword, setKeyword] = useState('');

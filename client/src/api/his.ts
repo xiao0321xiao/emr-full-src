@@ -127,6 +127,7 @@ export async function listInpatients(params: {
   page: number;
   pageSize: number;
   patientName?: string;
+  keyword?: string;
   deptId?: string;
   status?: string;
 }): Promise<HisInpatientListResponse> {

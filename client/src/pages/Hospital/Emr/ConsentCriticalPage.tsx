@@ -21,9 +21,8 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
-import { HandwrittenSignature } from '@client/src/components/HandwrittenSignature';
-import { PatientSelector } from '@client/src/components/PatientSelector';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import SearchableSelect from '@client/src/components/SearchableSelect';
@@ -62,17 +61,16 @@ interface CriticalData {
 }
 
 export default function ConsentCriticalPage() {
-  const defaultPatient = PATIENT_LIST[0];
   const initialState: CriticalData = {
-    selectedPatientId: defaultPatient.id,
-    patientName: defaultPatient.name,
-    patientGender: defaultPatient.gender,
-    patientAge: String(defaultPatient.age),
-    department: defaultPatient.department,
-    bedNo: defaultPatient.bedNo,
-    patientNo: defaultPatient.patientNo,
+    selectedPatientId: '',
+    patientName: '',
+    patientGender: '男',
+    patientAge: '',
+    department: '',
+    bedNo: '',
+    patientNo: '',
     level: 'critical',
-    diagnosis: defaultPatient.diagnosis,
+    diagnosis: '',
     condition: '',
     measures: '',
      familySignature: '',
@@ -110,7 +108,22 @@ export default function ConsentCriticalPage() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handlePatientChange = (patient: Patient) => {
+  const handlePatientChange = (patient: Patient | null) => {
+    if (!patient) {
+      setForm((prev) => ({
+        ...prev,
+        selectedPatientId: '',
+        patientName: '',
+        patientGender: '男',
+        patientAge: '',
+        department: '',
+        bedNo: '',
+        patientNo: '',
+        diagnosis: '',
+      }));
+      setDiagnosisItems([]);
+      return;
+    }
     setForm({
       ...form,
       selectedPatientId: patient.id,
@@ -147,7 +160,7 @@ export default function ConsentCriticalPage() {
   };
 
   const [diagnosisItems, setDiagnosisItems] = useState<DiagnosisOption[]>(() =>
-    parseDiagnosisItems(defaultPatient.diagnosis)
+    parseDiagnosisItems('')
   );
 
   const allDiagnosisOptions: DiagnosisOption[] = getIcd10Entries().map(
@@ -217,10 +230,8 @@ export default function ConsentCriticalPage() {
        <div class="signature-block">
          <div class="signature-col">
            <div class="signature-line-wrap">
-             <span class="signature-label">家属签名：</span>
-             <span class="signature-line">
-               ${form.familySigUrl ? `<img src="${form.familySigUrl}" class="signature-img" alt="家属签名" />` : ''}
-             </span>
+              <span class="signature-label">家属签名：</span>
+              <span class="signature-line"></span>
            </div>
          </div>
          <div class="signature-col">
@@ -293,11 +304,15 @@ export default function ConsentCriticalPage() {
       </div>
 
       {/* 患者选择栏 */}
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden">
-        <PatientSelector
-          selectedPatientId={form.selectedPatientId}
-          onSelect={handlePatientChange}
-        />
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
+        <span className="text-sm font-medium text-slate-600">当前患者：</span>
+        <div className="w-72">
+          <PatientSelect
+            value={form.selectedPatientId}
+            onChange={handlePatientChange}
+            placeholder="选择患者"
+          />
+        </div>
       </div>
 
        <div className="max-w-4xl mx-auto" data-print-content>
@@ -515,16 +530,13 @@ export default function ConsentCriticalPage() {
                 </RadioGroup>
               </div>
                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">
-                 <div>
-                   <label className="text-sm text-slate-600 mb-1 block">家属签名</label>
-                   <HandwrittenSignature
-                     signatureUrl={form.familySigUrl}
-                     onSign={(url) => updateField('familySigUrl', url)}
-                     onRevoke={() => updateField('familySigUrl', '')}
-                     label="家属签名"
-                     buttonLabel="家属签名"
-                   />
-                 </div>
+                  <div>
+                    <label className="text-sm text-slate-600 mb-1 block">家属签名</label>
+                    <span className="inline-flex items-baseline gap-2 w-full">
+                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">家属签名：</span>
+                      <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
+                    </span>
+                  </div>
                  <div>
                    <label className="text-sm text-slate-600 mb-1 block">与患者关系</label>
                    <Select value={form.familyRelation} onValueChange={(v) => updateField('familyRelation', v)}>

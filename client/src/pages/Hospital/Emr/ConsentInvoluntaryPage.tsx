@@ -30,15 +30,14 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import { PatientSelector } from '@client/src/components/PatientSelector';
+import PatientSelect from '@client/src/components/PatientSelect';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal.gif';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
-import { HandwrittenSignature } from '@client/src/components/HandwrittenSignature';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -83,15 +82,14 @@ function formatDiagnosisStr(items: DiagnosisOption[]): string {
 
 export default function ConsentInvoluntaryPage() {
   const navigate = useNavigate();
-  const defaultPatient = PATIENT_LIST[0];
 
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(defaultPatient.id);
-  const [patientName, setPatientName] = useState(defaultPatient.name);
-  const [patientGender, setPatientGender] = useState<'男' | '女' | '其他'>(defaultPatient.gender);
-  const [patientAge, setPatientAge] = useState(String(defaultPatient.age));
-  const [department, setDepartment] = useState(defaultPatient.department);
-  const [bedNo, setBedNo] = useState(defaultPatient.bedNo);
-  const [patientNo, setPatientNo] = useState(defaultPatient.patientNo);
+  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
+  const [patientName, setPatientName] = useState('');
+  const [patientGender, setPatientGender] = useState<'男' | '女' | '其他'>('男');
+  const [patientAge, setPatientAge] = useState('');
+  const [department, setDepartment] = useState('');
+  const [bedNo, setBedNo] = useState('');
+  const [patientNo, setPatientNo] = useState('');
 
   const [diagnosisItems, setDiagnosisItems] = useState<DiagnosisOption[]>([]);
   const [diagnosisText, setDiagnosisText] = useState('');
@@ -167,7 +165,19 @@ export default function ConsentInvoluntaryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handlePatientChange = (patient: Patient) => {
+  const handlePatientChange = (patient: Patient | null) => {
+    if (!patient) {
+      setSelectedPatientId('');
+      setPatientName('');
+      setPatientGender('男');
+      setPatientAge('');
+      setDepartment('');
+      setBedNo('');
+      setPatientNo('');
+      setDiagnosisText('');
+      setDiagnosisItems([]);
+      return;
+    }
     setSelectedPatientId(patient.id);
     setPatientName(patient.name);
     setPatientGender(patient.gender);
@@ -271,9 +281,7 @@ export default function ConsentInvoluntaryPage() {
           <div class="signature-col">
             <div class="signature-line-wrap">
               <span class="signature-label">监护人/家属签名：</span>
-              <span class="signature-line">
-                ${guardianSigUrl ? `<img src="${guardianSigUrl}" class="signature-img" alt="监护人签名" />` : ''}
-              </span>
+              <span class="signature-line"></span>
             </div>
             <div class="signature-sub">与患者关系：${guardianRelation || '_______________'}</div>
           </div>
@@ -357,11 +365,15 @@ export default function ConsentInvoluntaryPage() {
         </div>
       </div>
 
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden">
-        <PatientSelector
-          selectedPatientId={selectedPatientId}
-          onSelect={handlePatientChange}
-        />
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
+        <span className="text-sm font-medium text-slate-600">当前患者：</span>
+        <div className="w-72">
+          <PatientSelect
+            value={selectedPatientId}
+            onChange={handlePatientChange}
+            placeholder="选择患者"
+          />
+        </div>
       </div>
 
       <div className="max-w-4xl mx-auto" data-print-content>
@@ -579,15 +591,10 @@ export default function ConsentInvoluntaryPage() {
                        <Label htmlFor="pd" className="text-sm text-red-600">不同意住院</Label>
                      </div>
                    </RadioGroup>
-                   <div className="mt-2">
-                     <HandwrittenSignature
-                       signatureUrl={patientSigUrl}
-                       onSign={(url) => { setPatientSigUrl(url); setPatientSignature('手写签名'); }}
-                       onRevoke={() => { setPatientSigUrl(''); setPatientSignature(''); }}
-                       label="患者签名"
-                       buttonLabel="患者签名"
-                     />
-                   </div>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">患者签名：</span>
+                      <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
+                    </div>
                  </div>
 
                  <div className="p-3 border border-slate-200 rounded-lg bg-slate-50/50">
@@ -609,15 +616,10 @@ export default function ConsentInvoluntaryPage() {
                      </div>
                    </RadioGroup>
                    <div className="mt-2 space-y-2">
-                     <div className="flex items-center gap-2 flex-wrap">
-                       <HandwrittenSignature
-                         signatureUrl={guardianSigUrl}
-                         onSign={(url) => { setGuardianSigUrl(url); setGuardianSignature('手写签名'); }}
-                         onRevoke={() => { setGuardianSigUrl(''); setGuardianSignature(''); }}
-                         label="监护人/家属签名"
-                         buttonLabel="家属签名"
-                       />
-                     </div>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">监护人/家属签名：</span>
+                        <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
+                      </div>
                      <div className="flex items-baseline gap-2">
                        <label className="text-xs text-slate-600 whitespace-nowrap flex-shrink-0">与患者关系：</label>
                        <Select value={guardianRelation} onValueChange={setGuardianRelation}>

@@ -18,16 +18,16 @@ import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import { PatientSelector } from '@client/src/components/PatientSelector';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
 export default function EmrDeathRecordPage() {
-  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
+  const [patient, setPatient] = useState<Patient | null>(null);
   const [patientName, setPatientName] = useState('');
   const [patientGender, setPatientGender] = useState<string>('');
   const [patientAge, setPatientAge] = useState('');
@@ -49,7 +49,7 @@ export default function EmrDeathRecordPage() {
 
   // 切换患者时加载对应数据
   useEffect(() => {
-    if (!selectedPatientId) {
+    if (!patient) {
       setRecordContent('');
       setDiscussionContent('');
       setDoctorName('');
@@ -61,7 +61,7 @@ export default function EmrDeathRecordPage() {
       return;
     }
     try {
-      const key = `${STORAGE_KEY}_${selectedPatientId}`;
+      const key = `${STORAGE_KEY}_${patient.id}`;
       const saved = localStorage.getItem(key);
       if (saved) {
         const data = JSON.parse(saved);
@@ -91,27 +91,38 @@ export default function EmrDeathRecordPage() {
       setHostDoctorSigned(false);
       setDeathTime('');
     }
-  }, [selectedPatientId]);
+  }, [patient]);
 
-  const handlePatientChange = (patient: Patient) => {
-    setSelectedPatientId(patient.id);
-    setPatientName(patient.name);
-    setPatientGender(patient.gender);
-    setPatientAge(String(patient.age));
-    setDepartment(patient.department);
-    setBedNo(patient.bedNo);
-    setPatientNo(patient.patientNo);
+  const handlePatientChange = (p: Patient | null) => {
+    setPatient(p);
+    if (!p) {
+      setPatientName('');
+      setPatientGender('');
+      setPatientAge('');
+      setDepartment('');
+      setBedNo('');
+      setPatientNo('');
+      setActiveTab('record');
+      setIsEditing(false);
+      return;
+    }
+    setPatientName(p.name);
+    setPatientGender(p.gender);
+    setPatientAge(String(p.age));
+    setDepartment(p.department);
+    setBedNo(p.bedNo);
+    setPatientNo(p.patientNo);
     setActiveTab('record');
     setIsEditing(false);
   };
 
   const handleSave = () => {
-    if (!selectedPatientId) {
+    if (!patient) {
       toast.error('请先选择患者');
       return;
     }
     try {
-      const key = `${STORAGE_KEY}_${selectedPatientId}`;
+      const key = `${STORAGE_KEY}_${patient.id}`;
       localStorage.setItem(key, JSON.stringify({
         recordContent,
         discussionContent,
@@ -152,11 +163,24 @@ export default function EmrDeathRecordPage() {
   return (
     <div className="space-y-4">
       {/* 患者选择栏 */}
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
-        <PatientSelector
-          selectedPatientId={selectedPatientId}
-          onSelect={handlePatientChange}
-        />
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <span className="text-sm font-medium text-slate-600">当前患者：</span>
+          <div className="w-72">
+            <PatientSelect
+              value={patient?.id || ''}
+              onChange={handlePatientChange}
+              placeholder="选择患者"
+            />
+          </div>
+        </div>
+        {patient && (
+          <div className="flex items-center gap-4 text-sm text-slate-500">
+            <span><span className="text-slate-400">科室：</span><span className="text-slate-700">{patient.department}</span></span>
+            <span><span className="text-slate-400">床号：</span><span className="text-slate-700">{patient.bedNo}</span></span>
+            <span><span className="text-slate-400">住院号：</span><span className="text-slate-700">{patient.patientNo}</span></span>
+          </div>
+        )}
       </div>
 
       <Card>

@@ -31,20 +31,18 @@ import {
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
 
-const MOCK_STAFF = [
-  { id: 'EMP001', name: '张明', gender: '男', dept: '内科', position: '主任医师', level: '正高', phone: '13800138001', status: 'active', hireDate: '2010-03-15', age: 45 },
-  { id: 'EMP002', name: '李华', gender: '女', dept: '外科', position: '副主任医师', level: '副高', phone: '13800138002', status: 'active', hireDate: '2012-07-01', age: 42 },
-  { id: 'EMP003', name: '王芳', gender: '女', dept: '护理部', position: '主管护师', level: '中级', phone: '13800138003', status: 'active', hireDate: '2014-05-20', age: 35 },
-  { id: 'EMP004', name: '赵强', gender: '男', dept: '骨科', position: '主治医师', level: '中级', phone: '13800138004', status: 'active', hireDate: '2016-08-10', age: 38 },
-  { id: 'EMP005', name: '陈静', gender: '女', dept: '儿科', position: '住院医师', level: '初级', phone: '13800138005', status: 'active', hireDate: '2020-07-01', age: 30 },
-  { id: 'EMP006', name: '刘伟', gender: '男', dept: '心内科', position: '主任医师', level: '正高', phone: '13800138006', status: 'active', hireDate: '2008-01-15', age: 50 },
-  { id: 'EMP007', name: '杨梅', gender: '女', dept: '妇产科', position: '副主任医师', level: '副高', phone: '13800138007', status: 'leave', hireDate: '2013-09-01', age: 40 },
-  { id: 'EMP008', name: '周杰', gender: '男', dept: '影像科', position: '主治医师', level: '中级', phone: '13800138008', status: 'active', hireDate: '2018-04-20', age: 36 },
-  { id: 'EMP009', name: '吴敏', gender: '女', dept: '检验科', position: '主管检验师', level: '中级', phone: '13800138009', status: 'active', hireDate: '2015-11-10', age: 37 },
-  { id: 'EMP010', name: '郑涛', gender: '男', dept: '急诊科', position: '副主任医师', level: '副高', phone: '13800138010', status: 'active', hireDate: '2011-06-15', age: 43 },
-  { id: 'EMP011', name: '孙丽', gender: '女', dept: '皮肤科', position: '住院医师', level: '初级', phone: '13800138011', status: 'active', hireDate: '2021-09-01', age: 29 },
-  { id: 'EMP012', name: '钱军', gender: '男', dept: '麻醉科', position: '主治医师', level: '中级', phone: '13800138012', status: 'resigned', hireDate: '2017-03-20', age: 39 },
-];
+const MOCK_STAFF: {
+  id: string;
+  name: string;
+  gender: string;
+  dept: string;
+  position: string;
+  level: string;
+  phone: string;
+  status: string;
+  hireDate: string;
+  age: number;
+}[] = [];
 
 export default function HrpStaffPage() {
   const [search, setSearch] = useState('');

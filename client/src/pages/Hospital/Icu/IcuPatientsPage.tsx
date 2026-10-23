@@ -46,18 +46,7 @@ interface IcuPatient {
   status: 'critical' | 'serious' | 'stable' | 'improving';
 }
 
-const MOCK_PATIENTS: IcuPatient[] = [
-  { id: 'ICU001', bedNo: 'ICU-01', name: '王建国', gender: '男', age: 62, diagnosis: '急性心肌梗死 心源性休克', admitTime: '2024-01-20 08:30', apacheScore: 22, ventilator: true, ventDays: 3, status: 'critical' },
-  { id: 'ICU002', bedNo: 'ICU-02', name: '李秀英', gender: '女', age: 78, diagnosis: '重症肺炎 ARDS', admitTime: '2024-01-19 14:20', apacheScore: 18, ventilator: true, ventDays: 4, status: 'serious' },
-  { id: 'ICU003', bedNo: 'ICU-03', name: '张志强', gender: '男', age: 45, diagnosis: '多发伤 颅脑损伤', admitTime: '2024-01-21 02:15', apacheScore: 16, ventilator: true, ventDays: 2, status: 'serious' },
-  { id: 'ICU004', bedNo: 'ICU-04', name: '刘美玲', gender: '女', age: 56, diagnosis: '感染性休克 胆道感染', admitTime: '2024-01-18 10:00', apacheScore: 14, ventilator: false, ventDays: 0, status: 'stable' },
-  { id: 'ICU005', bedNo: 'ICU-05', name: '陈伟', gender: '男', age: 68, diagnosis: '脑梗死 昏迷', admitTime: '2024-01-17 16:45', apacheScore: 20, ventilator: true, ventDays: 5, status: 'critical' },
-  { id: 'ICU006', bedNo: 'ICU-06', name: '赵雅琴', gender: '女', age: 52, diagnosis: '急性胰腺炎', admitTime: '2024-01-20 20:30', apacheScore: 12, ventilator: false, ventDays: 0, status: 'stable' },
-  { id: 'ICU007', bedNo: 'ICU-07', name: '孙大伟', gender: '男', age: 38, diagnosis: '溺水 急性呼吸窘迫', admitTime: '2024-01-22 06:00', apacheScore: 10, ventilator: true, ventDays: 1, status: 'improving' },
-  { id: 'ICU008', bedNo: 'ICU-08', name: '周桂芳', gender: '女', age: 82, diagnosis: '多器官功能衰竭', admitTime: '2024-01-15 11:30', apacheScore: 28, ventilator: true, ventDays: 8, status: 'critical' },
-  { id: 'ICU009', bedNo: 'ICU-09', name: '吴建华', gender: '男', age: 55, diagnosis: '心脏术后监护', admitTime: '2024-01-21 15:00', apacheScore: 8, ventilator: false, ventDays: 0, status: 'improving' },
-  { id: 'ICU010', bedNo: 'ICU-10', name: '郑丽萍', gender: '女', age: 49, diagnosis: '糖尿病酮症酸中毒', admitTime: '2024-01-22 04:30', apacheScore: 10, ventilator: false, ventDays: 0, status: 'stable' },
-];
+const MOCK_PATIENTS: IcuPatient[] = [];
 
 export default function IcuPatientsPage() {
   const navigate = useNavigate();

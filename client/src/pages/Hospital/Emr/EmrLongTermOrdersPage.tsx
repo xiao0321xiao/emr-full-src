@@ -36,7 +36,7 @@ import { Checkbox } from '@client/src/components/ui/checkbox';
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { type Patient } from '@client/src/data/patients';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';

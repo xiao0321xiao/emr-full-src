@@ -12,7 +12,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
-import { PATIENT_LIST } from '@client/src/data/patients';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 
 interface DeptRecord {
@@ -32,56 +31,42 @@ interface DeptRecord {
   }[];
 }
 
-const firstPatient = PATIENT_LIST[0];
-
-// 已有详细数据的科室（保留真实病历记录）
+// 已有详细数据的科室
 const RICH_DEPT_DATA: Record<string, DeptRecord> = {
   '心内科': {
     department: '心内科',
     doctorCount: 12,
     emrCount: 156,
     inHospital: 28,
-    records: [
-      ...(firstPatient ? [{ id: firstPatient.id, name: firstPatient.name, gender: firstPatient.gender, age: firstPatient.age, doctor: '乐可', diagnosis: firstPatient.diagnosis, visitDate: firstPatient.admissionDate || '2024-01-10', emrType: firstPatient.patientType }] : []),
-      { id: '2', name: '李国强', gender: '男', age: 58, doctor: '张明华', diagnosis: '心力衰竭', visitDate: '2024-01-08', emrType: '门诊' },
-      { id: '3', name: '陈奶奶', gender: '女', age: 72, doctor: '李医生', diagnosis: '高血压病3级', visitDate: '2024-01-15', emrType: '门诊' },
-    ],
+    records: [],
   },
   '呼吸内科': {
     department: '呼吸内科',
     doctorCount: 8,
     emrCount: 98,
     inHospital: 18,
-    records: [
-      { id: '4', name: '李秀英', gender: '女', age: 68, doctor: '赵医生', diagnosis: '肺部感染', visitDate: '2024-01-15', emrType: '住院' },
-    ],
+    records: [],
   },
   '神经内科': {
     department: '神经内科',
     doctorCount: 10,
     emrCount: 124,
     inHospital: 22,
-    records: [
-      { id: '5', name: '张志远', gender: '男', age: 65, doctor: '陈医生', diagnosis: '脑梗塞', visitDate: '2024-01-12', emrType: '住院' },
-    ],
+    records: [],
   },
   '妇产科': {
     department: '妇产科',
     doctorCount: 10,
     emrCount: 132,
     inHospital: 25,
-    records: [
-      { id: '8', name: '孙丽华', gender: '女', age: 32, doctor: '李医生', diagnosis: '正常分娩', visitDate: '2024-01-16', emrType: '住院' },
-    ],
+    records: [],
   },
   'ICU': {
     department: 'ICU',
     doctorCount: 6,
     emrCount: 42,
     inHospital: 18,
-    records: [
-      { id: '9', name: '陈大海', gender: '男', age: 65, doctor: 'ICU医生', diagnosis: '急性心梗术后', visitDate: '2024-01-12', emrType: '住院' },
-    ],
+    records: [],
   },
 };
 

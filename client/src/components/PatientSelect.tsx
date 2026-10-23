@@ -6,15 +6,39 @@ import {
 } from '@client/src/components/ui/popover';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
-import { Search, User, X } from 'lucide-react';
+import { Search, User, X, Loader2 } from 'lucide-react';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import { cn } from '@client/src/lib/utils';
+import * as api from '@client/src/api/his';
+import type { HisInpatient } from '@shared/api.interface';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface PatientSelectProps {
   value?: string;
   onChange: (patient: Patient | null) => void;
   placeholder?: string;
   width?: string;
+  disabled?: boolean;
+  patientType?: 'inpatient' | 'outpatient' | 'all';
+}
+
+function inpatientToPatient(ip: HisInpatient): Patient {
+  return {
+    id: ip.id,
+    patientNo: ip.inpatientNo,
+    inpatientNo: ip.inpatientNo,
+    name: ip.patientName,
+    gender: (ip.gender as '男' | '女' | '其他') || '男',
+    age: ip.age ? Number(ip.age) || 0 : 0,
+    phone: ip.phone || '',
+    idCard: ip.idCard || '',
+    address: ip.address || '',
+    department: ip.currentDeptName || ip.admittingDeptName || '',
+    bedNo: ip.bedNo || '',
+    patientType: '住院',
+    admissionDate: ip.admissionDate,
+    diagnosis: ip.diagnosis || '',
+  };
 }
 
 export default function PatientSelect({
@@ -22,28 +46,78 @@ export default function PatientSelect({
   onChange,
   placeholder = '搜索患者（姓名/病案号/手机号）',
   width,
+  disabled,
+  patientType = 'all',
 }: PatientSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [searchResults, setSearchResults] = useState<Patient[]>([]);
+  const [loading, setLoading] = useState(false);
+  const hasSearchedRef = useRef(false);
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
 
-  const selectedPatient = useMemo(
-    () => PATIENT_LIST.find((p) => p.id === value) ?? null,
-    [value],
-  );
+  useEffect(() => {
+    if (!value) {
+      setSelectedPatient(null);
+      return;
+    }
+    const fromResults = searchResults.find((p) => p.id === value);
+    if (fromResults) {
+      setSelectedPatient(fromResults);
+      return;
+    }
+    const fromStatic = PATIENT_LIST.find((p) => p.id === value);
+    if (fromStatic) {
+      setSelectedPatient(fromStatic);
+    }
+  }, [value, searchResults]);
 
-  const filteredPatients = useMemo(() => {
-    const kw = search.trim().toLowerCase();
-    if (!kw) return PATIENT_LIST.slice(0, 10);
-    return PATIENT_LIST.filter(
-      (p) =>
-        p.name.toLowerCase().includes(kw) ||
-        p.patientNo.toLowerCase().includes(kw) ||
-        p.phone.includes(kw),
-    ).slice(0, 20);
-  }, [search]);
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    const kw = search.trim();
+    if (!kw) {
+      setSearchResults([]);
+      setLoading(false);
+      hasSearchedRef.current = false;
+      return;
+    }
+    setLoading(true);
+    debounceRef.current = setTimeout(async () => {
+      try {
+        const results: Patient[] = [];
+        if (patientType === 'all' || patientType === 'inpatient') {
+          const res = await api.listInpatients({
+            page: 1,
+            pageSize: 20,
+            patientName: kw,
+          });
+          results.push(...res.items.map(inpatientToPatient));
+        }
+        setSearchResults(results);
+        hasSearchedRef.current = true;
+      } catch (err) {
+        logger.error('搜索患者失败', err);
+        setSearchResults([]);
+      } finally {
+        setLoading(false);
+      }
+    }, 300);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [search, patientType]);
+
+  const displayPatients = useMemo(() => {
+    if (!search.trim()) {
+      return PATIENT_LIST.slice(0, 10);
+    }
+    return searchResults;
+  }, [search, searchResults]);
 
   const handleSelect = (patient: Patient) => {
+    setSelectedPatient(patient);
     onChange(patient);
     setOpen(false);
     setSearch('');
@@ -51,6 +125,7 @@ export default function PatientSelect({
 
   const handleClear = (e: React.MouseEvent) => {
     e.stopPropagation();
+    setSelectedPatient(null);
     onChange(null);
     setSearch('');
   };
@@ -61,14 +136,21 @@ export default function PatientSelect({
     }
   }, [open]);
 
+  const emptyText = loading
+    ? '搜索中...'
+    : hasSearchedRef.current
+    ? '未找到匹配的患者'
+    : '输入关键词搜索患者';
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={(o) => !disabled && setOpen(o)}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
           className={cn(
             'w-full justify-between font-normal',
             !selectedPatient && 'text-muted-foreground',
+            disabled && 'opacity-50 cursor-not-allowed',
           )}
           style={{ width: width || '100%' }}
         >
@@ -108,14 +190,17 @@ export default function PatientSelect({
             placeholder="输入姓名、病案号或手机号搜索"
             className="pl-8"
           />
+          {loading && (
+            <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 animate-spin" />
+          )}
         </div>
         <div className="max-h-[320px] overflow-y-auto">
-          {filteredPatients.length === 0 ? (
+          {displayPatients.length === 0 ? (
             <div className="py-8 text-center text-sm text-slate-400">
-              未找到匹配的患者
+              {emptyText}
             </div>
           ) : (
-            filteredPatients.map((patient) => (
+            displayPatients.map((patient) => (
               <div
                 key={patient.id}
                 className={cn(

@@ -33,18 +33,7 @@ interface SurveillanceItem {
   ward: string;
 }
 
-const MOCK_DATA: SurveillanceItem[] = [
-  { id: 'T001', site: '呼吸机相关肺炎(VAP)', category: 'ICU', patientCount: 48, infectionCount: 3, infectionRate: '6.25%', period: '2024年1月', status: 'normal', ward: '综合ICU' },
-  { id: 'T002', site: '中心静脉导管相关血流感染(CLABSI)', category: 'ICU', patientCount: 52, infectionCount: 2, infectionRate: '3.85%', period: '2024年1月', status: 'normal', ward: '综合ICU' },
-  { id: 'T003', site: '导尿管相关尿路感染(CAUTI)', category: 'ICU', patientCount: 65, infectionCount: 4, infectionRate: '6.15%', period: '2024年1月', status: 'warning', ward: '综合ICU' },
-  { id: 'T004', site: '手术部位感染-清洁切口', category: '外科', patientCount: 156, infectionCount: 1, infectionRate: '0.64%', period: '2024年1月', status: 'normal', ward: '普外科' },
-  { id: 'T005', site: '手术部位感染-清洁-污染切口', category: '外科', patientCount: 98, infectionCount: 3, infectionRate: '3.06%', period: '2024年1月', status: 'normal', ward: '普外科' },
-  { id: 'T006', site: '新生儿早发型败血症', category: '新生儿', patientCount: 85, infectionCount: 1, infectionRate: '1.18%', period: '2024年1月', status: 'normal', ward: '新生儿科' },
-  { id: 'T007', site: '新生儿晚发型败血症', category: '新生儿', patientCount: 72, infectionCount: 2, infectionRate: '2.78%', period: '2024年1月', status: 'warning', ward: '新生儿科' },
-  { id: 'T008', site: '呼吸机相关肺炎(VAP)', category: 'ICU', patientCount: 35, infectionCount: 2, infectionRate: '5.71%', period: '2024年1月', status: 'normal', ward: '呼吸ICU' },
-  { id: 'T009', site: '腹腔感染监测', category: '外科', patientCount: 120, infectionCount: 5, infectionRate: '4.17%', period: '2024年1月', status: 'warning', ward: '肝胆外科' },
-  { id: 'T010', site: '皮肤软组织感染', category: '外科', patientCount: 200, infectionCount: 3, infectionRate: '1.50%', period: '2024年1月', status: 'normal', ward: '骨科' },
-];
+const MOCK_DATA: SurveillanceItem[] = [];
 
 export default function TargetedSurveillancePage() {
   const [search, setSearch] = useState('');

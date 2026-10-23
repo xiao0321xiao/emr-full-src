@@ -22,7 +22,7 @@ import {
 } from '@client/src/components/ui/popover';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { type Patient } from '@client/src/data/patients';
 import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';

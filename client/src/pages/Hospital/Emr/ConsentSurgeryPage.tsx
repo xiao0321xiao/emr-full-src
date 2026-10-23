@@ -28,11 +28,10 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import { PatientSelector } from '@client/src/components/PatientSelector';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { HandwrittenSignature } from '@client/src/components/HandwrittenSignature';
 import {
   type Icd9SurgeryItem,
   searchIcd9Surgeries,
@@ -100,21 +99,16 @@ function formatDiagnosisString(items: DiagnosisOption[]): string {
 }
 
 export default function ConsentSurgeryPage() {
-  const firstPatient = PATIENT_LIST[0];
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(firstPatient?.id ?? '');
-  const [patientName, setPatientName] = useState(firstPatient?.name ?? '');
-  const [patientGender, setPatientGender] = useState<string>(firstPatient?.gender ?? '男');
-  const [patientAge, setPatientAge] = useState(String(firstPatient?.age ?? 0));
-  const [department, setDepartment] = useState(firstPatient?.department ?? '');
-  const [bedNo, setBedNo] = useState(firstPatient?.bedNo ?? '');
-  const [patientNo, setPatientNo] = useState(firstPatient?.patientNo ?? '');
+  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
+  const [patientName, setPatientName] = useState('');
+  const [patientGender, setPatientGender] = useState<string>('');
+  const [patientAge, setPatientAge] = useState('');
+  const [department, setDepartment] = useState('');
+  const [bedNo, setBedNo] = useState('');
+  const [patientNo, setPatientNo] = useState('');
 
-  const [preDiagnosisItems, setPreDiagnosisItems] = useState<DiagnosisOption[]>(
-    () => parseDiagnosisString(firstPatient?.diagnosis ?? '')
-  );
-  const [customDiagnoses, setCustomDiagnoses] = useState<DiagnosisOption[]>(
-    () => parseDiagnosisString(firstPatient?.diagnosis ?? '')
-  );
+  const [preDiagnosisItems, setPreDiagnosisItems] = useState<DiagnosisOption[]>([]);
+  const [customDiagnoses, setCustomDiagnoses] = useState<DiagnosisOption[]>([]);
 
   const allDiagnosisOptions = useMemo(() => {
     const icdItems: DiagnosisOption[] = getIcd10Entries().map((entry: IcdEntry) => ({
@@ -217,7 +211,19 @@ export default function ConsentSurgeryPage() {
     setSurgeryPage(1);
   }, [surgerySearch, gradeFilter]);
 
-  const handlePatientChange = (patient: Patient) => {
+  const handlePatientChange = (patient: Patient | null) => {
+    if (!patient) {
+      setSelectedPatientId('');
+      setPatientName('');
+      setPatientGender('男');
+      setPatientAge('');
+      setDepartment('');
+      setBedNo('');
+      setPatientNo('');
+      setPreDiagnosisItems([]);
+      setCustomDiagnoses([]);
+      return;
+    }
     setSelectedPatientId(patient.id);
     setPatientName(patient.name);
     setPatientGender(patient.gender);
@@ -351,18 +357,14 @@ export default function ConsentSurgeryPage() {
        <div class="signature-block">
          <div class="signature-col">
            <div class="signature-line-wrap">
-             <span class="signature-label">患者签名：</span>
-             <span class="signature-line">
-               ${patientSigUrl ? `<img src="${patientSigUrl}" class="signature-img" alt="患者签名" />` : ''}
-             </span>
+              <span class="signature-label">患者签名：</span>
+              <span class="signature-line"></span>
            </div>
          </div>
          <div class="signature-col">
            <div class="signature-line-wrap">
-             <span class="signature-label">家属签名：</span>
-             <span class="signature-line">
-               ${familySigUrl ? `<img src="${familySigUrl}" class="signature-img" alt="家属签名" />` : ''}
-             </span>
+              <span class="signature-label">家属签名：</span>
+              <span class="signature-line"></span>
            </div>
            <div style="font-size:12px;margin-top:4px;">与患者关系：${familyRelation || '______'}</div>
          </div>
@@ -536,11 +538,15 @@ export default function ConsentSurgeryPage() {
       </div>
 
       {/* 患者选择栏 */}
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden">
-        <PatientSelector
-          selectedPatientId={selectedPatientId}
-          onSelect={handlePatientChange}
-        />
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
+        <span className="text-sm font-medium text-slate-600">当前患者：</span>
+        <div className="w-72">
+          <PatientSelect
+            value={selectedPatientId}
+            onChange={handlePatientChange}
+            placeholder="选择患者"
+          />
+        </div>
       </div>
 
       {/* 同意书主体 */}
@@ -933,28 +939,20 @@ export default function ConsentSurgeryPage() {
                  <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">
                    签 字 区
                  </h3>
-                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                   {/* 患者签字 */}
-                   <div>
-                     <HandwrittenSignature
-                       signatureUrl={patientSigUrl}
-                       onSign={handlePatientSign}
-                       onRevoke={() => { setPatientSigUrl(''); setPatientSignature(''); }}
-                       label="患者签名"
-                       buttonLabel="患者签名"
-                     />
-                   </div>
-                   {/* 家属签字 */}
-                   <div>
-                     <div className="flex items-center gap-2 flex-wrap">
-                       <HandwrittenSignature
-                         signatureUrl={familySigUrl}
-                         onSign={handleFamilySign}
-                         onRevoke={() => { setFamilySigUrl(''); setFamilySignature(''); }}
-                         label="家属签名"
-                         buttonLabel="家属签名"
-                       />
-                       <div className="w-28">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* 患者签字 */}
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">患者签名：</span>
+                      <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
+                    </div>
+                    {/* 家属签字 */}
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="inline-flex items-baseline gap-2 flex-1 min-w-0">
+                          <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">家属签名：</span>
+                          <span className="flex-1 border-b border-slate-400 min-w-[100px] h-5 inline-block" />
+                        </span>
+                        <div className="w-28">
                          <Select value={familyRelation} onValueChange={setFamilyRelation}>
                            <SelectTrigger className="h-8 text-sm">
                              <SelectValue placeholder="关系" />

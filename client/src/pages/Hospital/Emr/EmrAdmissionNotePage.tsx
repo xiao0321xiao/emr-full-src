@@ -19,7 +19,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { type Patient } from '@client/src/data/patients';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 const BLANK_ADMISSION_TEMPLATE = `【主诉】

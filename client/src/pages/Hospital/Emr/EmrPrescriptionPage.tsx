@@ -39,7 +39,7 @@ import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { type Patient } from '@client/src/data/patients';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 interface PrescriptionDrug {
@@ -649,15 +649,15 @@ export default function EmrPrescriptionPage() {
 
           {/* 患者信息 */}
           <div className="print-patient-row">
-            <span>姓名：王建国</span>
-            <span>性别：男</span>
-            <span>年龄：62岁</span>
-            <span>科室：心内科</span>
-            <span>床号：3F-302-01</span>
-            <span>住院号：ZY202401001</span>
+            <span>姓名：{patient?.name || '未选择'}</span>
+            <span>性别：{patient?.gender || '-'}</span>
+            <span>年龄：{patient?.age || '-'}岁</span>
+            <span>科室：{patient?.department || '-'}</span>
+            <span>床号：{patient?.bedNo || '-'}</span>
+            <span>住院号：{patient?.patientNo || '-'}</span>
           </div>
           <div className="print-patient-row">
-            <span>诊断：冠心病 不稳定型心绞痛</span>
+            <span>诊断：{patient?.diagnosis || '-'}</span>
             <span>开具日期：{printDate}</span>
           </div>
 

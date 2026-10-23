@@ -29,9 +29,8 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
-import { HandwrittenSignature } from '@client/src/components/HandwrittenSignature';
-import { PatientSelector } from '@client/src/components/PatientSelector';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
@@ -100,16 +99,15 @@ interface SpecialData {
 }
 
 export default function ConsentSpecialPage() {
-  const defaultPatient = PATIENT_LIST[0];
   const initialState: SpecialData = {
-    selectedPatientId: defaultPatient.id,
-    patientName: defaultPatient.name,
-    patientGender: defaultPatient.gender,
-    patientAge: String(defaultPatient.age),
-    department: defaultPatient.department,
-    bedNo: defaultPatient.bedNo,
-    patientNo: defaultPatient.patientNo,
-    diagnosis: defaultPatient.diagnosis,
+    selectedPatientId: '',
+    patientName: '',
+    patientGender: '男',
+    patientAge: '',
+    department: '',
+    bedNo: '',
+    patientNo: '',
+    diagnosis: '',
     itemName: '',
     itemType: '检查',
     selectedRisks: ['s1', 's2', 's9'],
@@ -153,17 +151,17 @@ export default function ConsentSpecialPage() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handlePatientChange = (patient: Patient) => {
+  const handlePatientChange = (patient: Patient | null) => {
     setForm((prev) => ({
       ...prev,
-      selectedPatientId: patient.id,
-      patientName: patient.name,
-      patientGender: patient.gender,
-      patientAge: String(patient.age),
-      department: patient.department,
-      bedNo: patient.bedNo,
-      patientNo: patient.patientNo,
-      diagnosis: patient.diagnosis,
+      selectedPatientId: patient?.id ?? '',
+      patientName: patient?.name ?? '',
+      patientGender: patient?.gender ?? '男',
+      patientAge: patient ? String(patient.age) : '',
+      department: patient?.department ?? '',
+      bedNo: patient?.bedNo ?? '',
+      patientNo: patient?.patientNo ?? '',
+      diagnosis: patient?.diagnosis ?? '',
     }));
   };
 
@@ -249,10 +247,8 @@ export default function ConsentSpecialPage() {
        <div class="signature-block">
          <div class="signature-col">
            <div class="signature-line-wrap">
-             <span class="signature-label">患者/家属签名：</span>
-             <span class="signature-line">
-               ${form.patientSigUrl ? `<img src="${form.patientSigUrl}" class="signature-img" alt="患者签名" />` : ''}
-             </span>
+              <span class="signature-label">患者/家属签名：</span>
+              <span class="signature-line"></span>
            </div>
          </div>
          <div class="signature-col">
@@ -318,11 +314,15 @@ export default function ConsentSpecialPage() {
         </div>
       </div>
 
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden">
-        <PatientSelector
-          selectedPatientId={form.selectedPatientId}
-          onSelect={handlePatientChange}
-        />
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
+        <span className="text-sm font-medium text-slate-600">当前患者：</span>
+        <div className="w-72">
+          <PatientSelect
+            value={form.selectedPatientId}
+            onChange={handlePatientChange}
+            placeholder="选择患者"
+          />
+        </div>
       </div>
 
        <div className="max-w-4xl mx-auto" data-print-content>
@@ -612,17 +612,14 @@ export default function ConsentSpecialPage() {
 
              <div className="border-t-2 border-slate-300 pt-4 mt-2">
                <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">签 字 区</h3>
-               <div className="grid grid-cols-2 gap-4 mb-3">
-                 <div>
-                   <label className="text-sm text-slate-600 mb-1 block">患者/家属签名</label>
-                   <HandwrittenSignature
-                     signatureUrl={form.patientSigUrl}
-                     onSign={(url) => updateField('patientSigUrl', url)}
-                     onRevoke={() => updateField('patientSigUrl', '')}
-                     label="患者/家属签名"
-                     buttonLabel="患者签名"
-                   />
-                 </div>
+                <div className="grid grid-cols-2 gap-4 mb-3">
+                  <div>
+                    <label className="text-sm text-slate-600 mb-1 block">患者/家属签名</label>
+                    <span className="inline-flex items-baseline gap-2 w-full">
+                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">患者/家属签名：</span>
+                      <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
+                    </span>
+                  </div>
                  <div>
                    <label className="text-sm text-slate-600 mb-1 block">
                      经治医师签名
