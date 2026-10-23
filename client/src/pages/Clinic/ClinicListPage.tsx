@@ -183,7 +183,26 @@ const ClinicListPage = () => {
         })),
         nonDrugTreatment: r.nonDrugTreatment,
         healthEducation: r.healthEducation,
-        prescriptions: [],
+        prescriptions: (r.prescriptions ?? []).map((p) => ({
+          drugKey: p.drugKey || '',
+          drugName: p.customName || p.drugKey || '',
+          form: p.form || '',
+          specLabel: p.specLabel || '',
+          manufacturer: p.manufacturer || '',
+          dosage: p.dosageAmount || p.dosage || '',
+          frequency: p.frequency || '',
+          timeOfDay: p.timing || '',
+          route: p.route || '',
+          usage: p.usage || '',
+          durationDays: p.durationDays ? Number(p.durationDays) : undefined,
+          quantity: p.quantity ? Number(p.quantity) : undefined,
+          dosageMode: p.dosageMode,
+          morningDosage: p.morningDosage,
+          noonDosage: p.noonDosage,
+          eveningDosage: p.eveningDosage,
+          bedtimeDosage: p.bedtimeDosage,
+          frequencyPreset: p.frequencyPreset,
+        })),
         treatmentPlan: r.treatmentPlan || [],
         doctorName: '',
         userId: '',
@@ -550,6 +569,7 @@ const ClinicListPage = () => {
 
       let successCount = 0;
       let failCount = 0;
+      let firstErrorMsg = '';
       const newlySynced: string[] = [];
 
       for (const rec of toSync) {
@@ -614,16 +634,22 @@ const ClinicListPage = () => {
           await createClinicRecord(payload);
           successCount += 1;
           newlySynced.push(rec.id);
-        } catch (err: unknown) {
-          failCount += 1;
-          logger.error('同步病历到HIS失败', err, rec.id);
-          const axiosErr = err as {
-            response?: { status?: number; data?: { error?: { message?: string } } };
-          };
-          if (axiosErr.response?.status === 401) {
-            setIsUnauthorized(true);
-          }
-        }
+         } catch (err: unknown) {
+           failCount += 1;
+           logger.error('同步病历到HIS失败', err, rec.id);
+           const axiosErr = err as {
+             response?: { status?: number; data?: { error?: { message?: string } } };
+             message?: string;
+           };
+           if (axiosErr.response?.status === 401) {
+             setIsUnauthorized(true);
+           } else if (!firstErrorMsg) {
+             firstErrorMsg =
+               axiosErr.response?.data?.error?.message ||
+               axiosErr.message ||
+               '未知错误';
+           }
+         }
       }
 
       if (newlySynced.length > 0) {
@@ -635,23 +661,25 @@ const ClinicListPage = () => {
           return next;
         });
       }
-      if (failCount === 0 && successCount > 0) {
-        toast.success(`已上传到后台，共 ${successCount} 条病历`);
-      } else if (successCount > 0) {
-        toast.warning(`同步完成：成功 ${successCount} 条，失败 ${failCount} 条`);
-      } else if (isUnauthorized) {
-        toast.error('同步失败：请先登录后再上传病历');
-      } else {
-        toast.error('同步失败，请稍后重试');
-      }
+       if (failCount === 0 && successCount > 0) {
+         toast.success(`已上传到后台，共 ${successCount} 条病历`);
+       } else if (successCount > 0) {
+         toast.warning(`同步完成：成功 ${successCount} 条，失败 ${failCount} 条${firstErrorMsg ? `（${firstErrorMsg}）` : ''}`);
+       } else if (isUnauthorized) {
+         toast.error('同步失败：请先登录后再上传病历');
+       } else {
+         toast.error(`同步失败：${firstErrorMsg || '请稍后重试'}`);
+       }
       setSelectedIds((prev) => {
         const next = new Set(prev);
         for (const id of newlySynced) next.delete(id);
         return next;
       });
-    } catch (err: unknown) {
-      logger.error('一键同步选中病历失败', err);
-      toast.error('同步失败，请稍后重试');
+     } catch (err: unknown) {
+       logger.error('一键同步选中病历失败', err);
+       const e = err as { message?: string; response?: { data?: { error?: { message?: string } } } };
+       const msg = e.response?.data?.error?.message || e.message || '请稍后重试';
+       toast.error(`同步失败：${msg}`);
     } finally {
       setSyncingSelected(false);
     }

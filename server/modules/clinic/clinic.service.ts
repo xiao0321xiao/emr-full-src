@@ -34,31 +34,38 @@ export class ClinicService {
         dto.departments && dto.departments.length > 0
           ? dto.departments.join(',')
           : dto.department || '';
+      const insertValues: Record<string, unknown> = {
+        recordNo,
+        patientName: dto.patientName || '未填写',
+        gender: dto.gender || '',
+        age: dto.age !== undefined && dto.age !== null ? String(dto.age) : '',
+        phone: dto.phone || '',
+        visitMethod: dto.visitMethod || '',
+        cooperation: dto.cooperation || '',
+        occupation: dto.occupation || '',
+        ethnicity: dto.ethnicity || '',
+        nativePlace: dto.nativePlace || '',
+        address: dto.address || '',
+        department: deptValue,
+        visitDate: dto.visitDate || '',
+        chiefComplaint: dto.chiefComplaint || '',
+        presentIllness: dto.presentIllness || '',
+        pastHistory: dto.pastHistory || '',
+        personalHistory: dto.personalHistory || '',
+        familyHistory: dto.familyHistory || '',
+        physicalExam: JSON.stringify(dto.physicalExam && typeof dto.physicalExam === 'object' ? dto.physicalExam : {}),
+        auxiliaryExam: dto.auxiliaryExam || '',
+        diagnoses: JSON.stringify(Array.isArray(dto.diagnoses) ? dto.diagnoses : []),
+        treatmentPlan: JSON.stringify(Array.isArray(dto.treatmentPlan) ? dto.treatmentPlan : []),
+        nonDrugTreatment: dto.nonDrugTreatment || '',
+        healthEducation: dto.healthEducation || '',
+        prescriptions: JSON.stringify(Array.isArray(dto.prescriptions) ? dto.prescriptions : []),
+        doctorName: dto.doctorName || '',
+        userId,
+      };
       const [result] = await this.db
         .insert(clinicRecords)
-        .values({
-          recordNo,
-          patientName: dto.patientName || '未填写',
-          gender: dto.gender || '',
-          age: dto.age !== undefined && dto.age !== null ? String(dto.age) : '',
-          phone: dto.phone || '',
-          department: deptValue,
-          visitDate: dto.visitDate || '',
-          chiefComplaint: dto.chiefComplaint || '',
-          presentIllness: dto.presentIllness || '',
-          pastHistory: dto.pastHistory || '',
-          personalHistory: dto.personalHistory || '',
-          familyHistory: dto.familyHistory || '',
-          physicalExam: JSON.stringify(dto.physicalExam && typeof dto.physicalExam === 'object' ? dto.physicalExam : {}),
-          auxiliaryExam: dto.auxiliaryExam || '',
-          diagnoses: JSON.stringify(Array.isArray(dto.diagnoses) ? dto.diagnoses : []),
-          treatmentPlan: JSON.stringify(Array.isArray(dto.treatmentPlan) ? dto.treatmentPlan : []),
-          nonDrugTreatment: dto.nonDrugTreatment || '',
-          healthEducation: dto.healthEducation || '',
-          prescriptions: JSON.stringify(Array.isArray(dto.prescriptions) ? dto.prescriptions : []),
-          doctorName: dto.doctorName || '',
-          userId,
-        })
+        .values(insertValues as typeof clinicRecords.$inferInsert)
         .returning({ id: clinicRecords.id });
       return { id: result.id };
     } catch (err: unknown) {
@@ -126,11 +133,17 @@ export class ClinicService {
     userId: string,
     dto: UpdateClinicRecordRequest,
   ): Promise<void> {
-    const patch: Partial<typeof clinicRecords.$inferInsert> = {};
+    const patch: Record<string, unknown> = {};
     if (dto.patientName !== undefined) patch.patientName = dto.patientName;
     if (dto.gender !== undefined) patch.gender = dto.gender;
     if (dto.age !== undefined && dto.age !== null) patch.age = String(dto.age);
     if (dto.phone !== undefined) patch.phone = dto.phone;
+    if (dto.visitMethod !== undefined) patch.visitMethod = dto.visitMethod;
+    if (dto.cooperation !== undefined) patch.cooperation = dto.cooperation;
+    if (dto.occupation !== undefined) patch.occupation = dto.occupation;
+    if (dto.ethnicity !== undefined) patch.ethnicity = dto.ethnicity;
+    if (dto.nativePlace !== undefined) patch.nativePlace = dto.nativePlace;
+    if (dto.address !== undefined) patch.address = dto.address;
      if (dto.department !== undefined || dto.departments !== undefined) {
        const deptValue = dto.departments && dto.departments.length > 0
          ? dto.departments.join(',')
@@ -253,6 +266,12 @@ export class ClinicService {
     if (dto.gender !== undefined) patch.gender = dto.gender;
     if (dto.age !== undefined && dto.age !== null) patch.age = String(dto.age);
     if (dto.phone !== undefined) patch.phone = dto.phone;
+    if (dto.visitMethod !== undefined) patch.visitMethod = dto.visitMethod;
+    if (dto.cooperation !== undefined) patch.cooperation = dto.cooperation;
+    if (dto.occupation !== undefined) patch.occupation = dto.occupation;
+    if (dto.ethnicity !== undefined) patch.ethnicity = dto.ethnicity;
+    if (dto.nativePlace !== undefined) patch.nativePlace = dto.nativePlace;
+    if (dto.address !== undefined) patch.address = dto.address;
      if (dto.department !== undefined || dto.departments !== undefined) {
        const deptValue = dto.departments && dto.departments.length > 0
          ? dto.departments.join(',')
@@ -334,6 +353,12 @@ export class ClinicService {
       gender: row.gender || '',
       age: row.age || '',
       phone: row.phone || '',
+      visitMethod: (row as Record<string, unknown>).visitMethod as string || '',
+      cooperation: (row as Record<string, unknown>).cooperation as string || '',
+      occupation: (row as Record<string, unknown>).occupation as string || '',
+      ethnicity: (row as Record<string, unknown>).ethnicity as string || '',
+      nativePlace: (row as Record<string, unknown>).nativePlace as string || '',
+      address: (row as Record<string, unknown>).address as string || '',
       department: row.department || '',
       departments: (row.department || '').split(',').filter(Boolean),
       visitDate: row.visitDate || '',
@@ -347,12 +372,19 @@ export class ClinicService {
           ? JSON.parse(row.physicalExam)
           : (row.physicalExam as unknown) || {
               consciousness: [],
+              consciousnessNotes: '',
               orientation: [],
+              orientationNotes: '',
               perception: [],
+              perceptionNotes: '',
               thinking: [],
+              thinkingNotes: '',
               emotion: [],
+              emotionNotes: '',
               cognition: [],
+              cognitionNotes: '',
               behavior: [],
+              behaviorNotes: '',
               general: '',
               notes: '',
             },

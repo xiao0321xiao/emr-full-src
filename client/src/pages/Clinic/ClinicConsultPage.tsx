@@ -267,6 +267,12 @@ const ClinicConsultPage = () => {
                 gender: serverRecord.gender,
                 age: serverRecord.age,
                 phone: serverRecord.phone,
+                visitMethod: serverRecord.visitMethod || '',
+                cooperation: serverRecord.cooperation || '',
+                occupation: serverRecord.occupation || '',
+                ethnicity: serverRecord.ethnicity || '',
+                nativePlace: serverRecord.nativePlace || '',
+                address: serverRecord.address || '',
                 chiefComplaint: serverRecord.chiefComplaint,
                 presentIllness: serverRecord.presentIllness,
                 pastHistory: serverRecord.pastHistory,
@@ -274,12 +280,19 @@ const ClinicConsultPage = () => {
                 familyHistory: serverRecord.familyHistory,
                 physicalExam: {
                   consciousness: serverRecord.physicalExam?.consciousness ?? [],
+                  consciousnessNotes: serverRecord.physicalExam?.consciousnessNotes ?? '',
                   orientation: serverRecord.physicalExam?.orientation ?? [],
+                  orientationNotes: serverRecord.physicalExam?.orientationNotes ?? '',
                   perception: serverRecord.physicalExam?.perception ?? [],
+                  perceptionNotes: serverRecord.physicalExam?.perceptionNotes ?? '',
                   thinking: serverRecord.physicalExam?.thinking ?? [],
+                  thinkingNotes: serverRecord.physicalExam?.thinkingNotes ?? '',
                   emotion: serverRecord.physicalExam?.emotion ?? [],
+                  emotionNotes: serverRecord.physicalExam?.emotionNotes ?? '',
                   cognition: serverRecord.physicalExam?.cognition ?? [],
+                  cognitionNotes: serverRecord.physicalExam?.cognitionNotes ?? '',
                   behavior: serverRecord.physicalExam?.behavior ?? [],
+                  behaviorNotes: serverRecord.physicalExam?.behaviorNotes ?? '',
                   general: serverRecord.physicalExam?.general ?? '',
                   notes: serverRecord.physicalExam?.notes ?? '',
                 },
@@ -311,8 +324,9 @@ const ClinicConsultPage = () => {
                   noonDosage: p.noonDosage,
                   eveningDosage: p.eveningDosage,
                   bedtimeDosage: p.bedtimeDosage,
-                  frequencyPreset: p.frequencyPreset,
-                  duration: '',
+                   frequencyPreset: p.frequencyPreset,
+                   remark: p.remark || '',
+                   duration: '',
                 })),
                 treatmentPlan: (serverRecord.treatmentPlan || []).map((t) => ({
                   key: t.key,
@@ -364,21 +378,28 @@ const ClinicConsultPage = () => {
   };
 
   const updatePatientField = (
-    field: 'patientName' | 'gender' | 'age' | 'phone',
+    field:
+      | 'patientName'
+      | 'gender'
+      | 'age'
+      | 'phone'
+      | 'visitMethod'
+      | 'cooperation'
+      | 'occupation'
+      | 'ethnicity'
+      | 'nativePlace'
+      | 'address',
     value: string,
   ) => {
     setRecord((prev) => (prev ? { ...prev, [field]: value } : prev));
   };
 
-  const updatePhysicalExam = (
-    field: 'general' | 'notes',
-    value: string,
-  ) => {
-    setRecord((prev) =>
-      prev
-        ? { ...prev, physicalExam: { ...prev.physicalExam, [field]: value } }
-        : prev,
-    );
+  const updatePhysicalExam = (field: PhysicalExamStringField, value: string) => {
+    if (!record) return;
+    setRecord({
+      ...record,
+      physicalExam: { ...record.physicalExam, [field]: value },
+    });
   };
 
   type NeuroPsychField =
@@ -389,6 +410,16 @@ const ClinicConsultPage = () => {
     | 'emotion'
     | 'cognition'
     | 'behavior';
+  type PhysicalExamStringField =
+    | 'general'
+    | 'notes'
+    | 'consciousnessNotes'
+    | 'orientationNotes'
+    | 'perceptionNotes'
+    | 'thinkingNotes'
+    | 'emotionNotes'
+    | 'cognitionNotes'
+    | 'behaviorNotes';
 
   const toggleNeuroPsychOption = (field: NeuroPsychField, opt: string) => {
     setRecord((prev) => {
@@ -817,7 +848,7 @@ const ClinicConsultPage = () => {
       for (const item of cat.items) {
         const state = auxExamChecked[item.key];
         if (state?.checked) {
-          const result = state.result.trim() || item.defaultResult || '未填写';
+          const result = state.result.trim() || '待查';
           items.push({ key: item.key, name: item.name, result });
         }
       }
@@ -831,7 +862,7 @@ const ClinicConsultPage = () => {
       for (const item of cat.items) {
         const state = auxExamDraft[item.key];
         if (state?.checked) {
-          const result = state.result.trim() || item.defaultResult || '未填写';
+          const result = state.result.trim() || '待查';
           items.push({ key: item.key, name: item.name, result });
         }
       }
@@ -995,6 +1026,7 @@ const ClinicConsultPage = () => {
         eveningDosage: '',
         bedtimeDosage: '',
         frequencyPreset: FREQUENCY_PRESETS[0] || '每日1次（早上）',
+        remark: '',
       };
       recomputePrescriptionLegacy(item);
       setRecord({
@@ -1337,7 +1369,7 @@ const ClinicConsultPage = () => {
       for (const item of cat.items) {
         const state = auxExamChecked[item.key];
         if (state?.checked) {
-          const result = state.result.trim() || item.defaultResult || '未填写';
+          const result = state.result.trim() || '待查';
           items.push({
             key: item.key,
             name: item.name,
@@ -1664,8 +1696,9 @@ const ClinicConsultPage = () => {
           noonDosage: p.noonDosage,
           eveningDosage: p.eveningDosage,
           bedtimeDosage: p.bedtimeDosage,
-          frequencyPreset: p.frequencyPreset,
-        };
+           frequencyPreset: p.frequencyPreset,
+           remark: p.remark,
+         };
       });
 
     return {
@@ -1674,6 +1707,12 @@ const ClinicConsultPage = () => {
       gender: record.gender,
       age: record.age,
       phone: record.phone,
+      visitMethod: record.visitMethod,
+      cooperation: record.cooperation,
+      occupation: record.occupation,
+      ethnicity: record.ethnicity,
+      nativePlace: record.nativePlace,
+      address: record.address,
       department: record.department,
       departments: record.departments,
       visitDate: record.visitDate,
@@ -1769,14 +1808,18 @@ const ClinicConsultPage = () => {
                   placeholder="姓名"
                 />
                 <span className="text-white/40">|</span>
-                <select
+                <input
+                  type="text"
                   value={record.gender}
                   onChange={(e) => updatePatientField('gender', e.target.value)}
-                  className="px-1.5 py-0.5 bg-white/10 border border-white/30 rounded-[2px] text-white text-sm focus:outline-none focus:border-white/60 cursor-pointer"
-                >
-                  <option value="男" className="text-[#1a202c]">男</option>
-                  <option value="女" className="text-[#1a202c]">女</option>
-                </select>
+                  list="gender-options"
+                  className="w-16 px-1.5 py-0.5 bg-white/10 border border-white/30 rounded-[2px] text-white text-sm focus:outline-none focus:border-white/60 placeholder-white/40"
+                  placeholder="性别"
+                />
+                <datalist id="gender-options">
+                  <option value="男" />
+                  <option value="女" />
+                </datalist>
                 <span className="text-white/40">|</span>
                 <div className="flex items-center gap-1">
                   <input
@@ -1810,10 +1853,156 @@ const ClinicConsultPage = () => {
              <span className="text-white/40">|</span>
              <span className="text-white/70">病历号：{record.recordNo}</span>
           </div>
+          </div>
         </div>
-      </div>
+       {/* 患者扩展信息行 */}
+        <div className="bg-white border-b border-[#bee3f8]">
+          <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-x-3 gap-y-2 text-xs">
+              <div>
+                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>就诊方式</label>
+                {isEditMode ? (
+                  <ComboboxSelect
+                    value={record.visitMethod}
+                    onChange={(val) => updatePatientField('visitMethod', val)}
+                    options={[
+                      { value: '家属陪同就诊', label: '家属陪同就诊' },
+                      { value: '独自就诊', label: '独自就诊' },
+                      { value: '120送入', label: '120送入' },
+                      { value: '门诊步行入院', label: '门诊步行入院' },
+                    ]}
+                    placeholder="请选择"
+                    searchPlaceholder="搜索或输入..."
+                    allowCustom={true}
+                    size="sm"
+                    className="w-full"
+                  />
+                ) : (
+                  <span className="text-[#1a202c]">{record.visitMethod || '—'}</span>
+                )}
+              </div>
+              <div>
+                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>查体合作度</label>
+                {isEditMode ? (
+                  <select
+                    value={record.cooperation}
+                    onChange={(e) => updatePatientField('cooperation', e.target.value)}
+                    className={`${inputClass} w-full`}
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  >
+                    <option value="">请选择</option>
+                    <option value="合作">合作</option>
+                    <option value="不合作">不合作</option>
+                    <option value="无法查">无法查</option>
+                  </select>
+                ) : (
+                  <span className="text-[#1a202c]">{record.cooperation || '—'}</span>
+                )}
+              </div>
+              <div>
+                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>职业</label>
+                {isEditMode ? (
+                  <ComboboxSelect
+                    value={record.occupation}
+                    onChange={(val) => updatePatientField('occupation', val)}
+                    options={[
+                      { value: '医生', label: '医生' },
+                      { value: '教师', label: '教师' },
+                      { value: '学生', label: '学生' },
+                      { value: '工人', label: '工人' },
+                      { value: '农民', label: '农民' },
+                      { value: '公务员', label: '公务员' },
+                      { value: '职员', label: '职员' },
+                      { value: '自由职业', label: '自由职业' },
+                      { value: '退休', label: '退休' },
+                      { value: '无业', label: '无业' },
+                    ]}
+                    placeholder="请选择"
+                    searchPlaceholder="搜索或输入..."
+                    allowCustom={true}
+                    size="sm"
+                    className="w-full"
+                  />
+                ) : (
+                  <span className="text-[#1a202c]">{record.occupation || '—'}</span>
+                )}
+              </div>
+              <div>
+                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>民族</label>
+                {isEditMode ? (
+                  <ComboboxSelect
+                    value={record.ethnicity}
+                    onChange={(val) => updatePatientField('ethnicity', val)}
+                    options={[
+                      { value: '汉族', label: '汉族' },
+                      { value: '蒙古族', label: '蒙古族' },
+                      { value: '回族', label: '回族' },
+                      { value: '藏族', label: '藏族' },
+                      { value: '维吾尔族', label: '维吾尔族' },
+                      { value: '壮族', label: '壮族' },
+                      { value: '满族', label: '满族' },
+                      { value: '苗族', label: '苗族' },
+                      { value: '彝族', label: '彝族' },
+                      { value: '土家族', label: '土家族' },
+                    ]}
+                    placeholder="请选择"
+                    searchPlaceholder="搜索或输入..."
+                    allowCustom={true}
+                    size="sm"
+                    className="w-full"
+                  />
+                ) : (
+                  <span className="text-[#1a202c]">{record.ethnicity || '—'}</span>
+                )}
+              </div>
+              <div>
+                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>籍贯</label>
+                {isEditMode ? (
+                  <ComboboxSelect
+                    value={record.nativePlace}
+                    onChange={(val) => updatePatientField('nativePlace', val)}
+                    options={[
+                      { value: '北京', label: '北京' },
+                      { value: '上海', label: '上海' },
+                      { value: '广东', label: '广东' },
+                      { value: '浙江', label: '浙江' },
+                      { value: '江苏', label: '江苏' },
+                      { value: '山东', label: '山东' },
+                      { value: '河南', label: '河南' },
+                      { value: '四川', label: '四川' },
+                      { value: '湖北', label: '湖北' },
+                      { value: '湖南', label: '湖南' },
+                    ]}
+                    placeholder="请选择"
+                    searchPlaceholder="搜索或输入..."
+                    allowCustom={true}
+                    size="sm"
+                    className="w-full"
+                  />
+                ) : (
+                  <span className="text-[#1a202c]">{record.nativePlace || '—'}</span>
+                )}
+              </div>
+              <div className="md:col-span-3">
+                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>住址</label>
+                {isEditMode ? (
+                  <input
+                    type="text"
+                    value={record.address}
+                    onChange={(e) => updatePatientField('address', e.target.value)}
+                    placeholder="请输入住址"
+                    className={inputClass}
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  />
+                ) : (
+                  <span className="text-[#1a202c]">{record.address || '—'}</span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
 
-       {/* 免责提示条 */}
+         {/* 免责提示条 */}
        <div className="bg-[#ebf8ff] border-b border-[#bee3f8]">
          <div className="max-w-[960px] mx-auto px-4 md:px-6 py-1.5 text-center">
            <p className="text-xs text-[#4a5568]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -1990,30 +2179,47 @@ const ClinicConsultPage = () => {
                       options: BEHAVIOR_OPTIONS,
                     },
                   ].map((item) => (
-                     <div key={item.field} className="flex items-start gap-2">
-                       <label className="text-xs text-[#4a5568] w-16 flex-shrink-0 pt-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                         {item.label}：
+                     <div key={item.field} className="space-y-1">
+                       <div className="flex items-start gap-2">
+                        <label className="text-xs text-[#4a5568] w-16 flex-shrink-0 pt-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                          {item.label}：
+                        </label>
+                       <div className="flex flex-wrap gap-1 flex-1">
+                         {item.options.map((opt) => (
+                           <button
+                             key={opt}
+                             type="button"
+                             onClick={() =>
+                               toggleNeuroPsychOption(item.field, opt)
+                             }
+                             className={`${chipClassBase} ${
+                               record.physicalExam[item.field].includes(opt)
+                                 ? chipActive
+                                 : chipInactive
+                             }`}
+                             style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                           >
+                             {opt}
+                           </button>
+                         ))}
+                       </div>
+                     </div>
+                     <div className="flex items-start gap-2 pl-20">
+                       <label className="text-xs text-[#718096] w-16 flex-shrink-0 pt-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                         补充说明：
                        </label>
-                      <div className="flex flex-wrap gap-1 flex-1">
-                        {item.options.map((opt) => (
-                          <button
-                            key={opt}
-                            type="button"
-                            onClick={() =>
-                              toggleNeuroPsychOption(item.field, opt)
-                            }
-                            className={`${chipClassBase} ${
-                              record.physicalExam[item.field].includes(opt)
-                                ? chipActive
-                                : chipInactive
-                            }`}
-                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                          >
-                            {opt}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                       <input
+                         type="text"
+                         value={record.physicalExam[`${item.field}Notes` as PhysicalExamStringField]}
+                         onChange={(e) =>
+                           updatePhysicalExam(`${item.field}Notes` as PhysicalExamStringField, e.target.value)
+                         }
+                         placeholder="补充说明..."
+                         className={`${inputClass} flex-1 text-xs`}
+                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                       />
+                     </div>
+                   </div>
                   ))}
                <div className="flex items-start gap-2">
                      <label className="text-xs text-[#4a5568] w-16 flex-shrink-0 pt-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -2084,7 +2290,7 @@ const ClinicConsultPage = () => {
                               type="text"
                               value={auxExamChecked[item.key]?.result || item.result}
                               onChange={(e) => updateExamResult(item.key, e.target.value)}
-                              placeholder="请填写检查结果"
+                              placeholder="待查"
                               className="w-full mt-1 px-2 py-1 text-xs border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] focus:ring-1 focus:ring-[#3182ce]/30 bg-white"
                               style={{ fontFamily: '"SimSun", "宋体", serif' }}
                             />
@@ -2479,7 +2685,7 @@ const ClinicConsultPage = () => {
                               onChange={(e) =>
                                 updateResultDraftResult(item.key, e.target.value)
                               }
-                              placeholder="手动输入检查结果"
+                              placeholder="待查"
                               className={`${inputClass} text-xs`}
                               style={{ fontFamily: '"SimSun", "宋体", serif' }}
                             />
@@ -3849,6 +4055,27 @@ const ClinicConsultPage = () => {
                                  />
                                </div>
                               </div>
+
+                              {/* 备注 */}
+                             <div>
+                               <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                 备注（作用/用途）
+                               </label>
+                               <input
+                                 type="text"
+                                 value={p.remark || ''}
+                                 onChange={(e) =>
+                                   updatePrescriptionField(
+                                     index,
+                                     'remark',
+                                     e.target.value,
+                                   )
+                                 }
+                                 placeholder="如：稳定心境、控制思维奔逸"
+                                 className={inputClass}
+                                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                               />
+                             </div>
 
                              {/* 处方预览 */}
                             <div className="pt-1 border-t border-dashed border-[#e2e8f0]">

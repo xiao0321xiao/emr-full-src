@@ -379,12 +379,19 @@ export interface TaskParticipantAssessmentsResponse {
 
 export interface ClinicPhysicalExam {
   consciousness: string[];
+  consciousnessNotes?: string;
   orientation: string[];
+  orientationNotes?: string;
   perception: string[];
+  perceptionNotes?: string;
   thinking: string[];
+  thinkingNotes?: string;
   emotion: string[];
+  emotionNotes?: string;
   cognition: string[];
+  cognitionNotes?: string;
   behavior: string[];
+  behaviorNotes?: string;
   general: string;
   notes: string;
 }
@@ -429,6 +436,7 @@ export interface ClinicPrescriptionItem {
   eveningDosage?: string;
   bedtimeDosage?: string;
   frequencyPreset?: string;
+  remark?: string;
 }
 
 export interface ClinicRecord {
@@ -438,6 +446,12 @@ export interface ClinicRecord {
   gender: string;
   age: string;
   phone: string;
+  visitMethod?: string;
+  cooperation?: string;
+  occupation?: string;
+  ethnicity?: string;
+  nativePlace?: string;
+  address?: string;
   department: string;
   departments: string[];
   visitDate: string;
@@ -465,6 +479,12 @@ export interface CreateClinicRecordRequest {
   gender: string;
   age: string;
   phone: string;
+  visitMethod?: string;
+  cooperation?: string;
+  occupation?: string;
+  ethnicity?: string;
+  nativePlace?: string;
+  address?: string;
   department: string;
   departments: string[];
   visitDate: string;
@@ -488,6 +508,12 @@ export interface UpdateClinicRecordRequest {
   gender?: string;
   age?: string;
   phone?: string;
+  visitMethod?: string;
+  cooperation?: string;
+  occupation?: string;
+  ethnicity?: string;
+  nativePlace?: string;
+  address?: string;
   department?: string;
   departments?: string[];
   visitDate?: string;

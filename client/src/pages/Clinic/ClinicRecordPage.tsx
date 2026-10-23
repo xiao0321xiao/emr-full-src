@@ -222,6 +222,12 @@ const ClinicRecordPage = () => {
       gender: apiRecord.gender ?? '',
       age: apiRecord.age ?? '',
       phone: apiRecord.phone ?? '',
+      visitMethod: apiRecord.visitMethod ?? '',
+      cooperation: apiRecord.cooperation ?? '',
+      occupation: apiRecord.occupation ?? '',
+      ethnicity: apiRecord.ethnicity ?? '',
+      nativePlace: apiRecord.nativePlace ?? '',
+      address: apiRecord.address ?? '',
       chiefComplaint: apiRecord.chiefComplaint ?? '',
       presentIllness: apiRecord.presentIllness ?? '',
       pastHistory: apiRecord.pastHistory ?? '',
@@ -229,12 +235,19 @@ const ClinicRecordPage = () => {
       familyHistory: apiRecord.familyHistory ?? '',
       physicalExam: {
         consciousness: Array.isArray(safeExam.consciousness) ? safeExam.consciousness as string[] : [],
+        consciousnessNotes: typeof safeExam.consciousnessNotes === 'string' ? safeExam.consciousnessNotes : '',
         orientation: Array.isArray(safeExam.orientation) ? safeExam.orientation as string[] : [],
+        orientationNotes: typeof safeExam.orientationNotes === 'string' ? safeExam.orientationNotes : '',
         perception: Array.isArray(safeExam.perception) ? safeExam.perception as string[] : [],
+        perceptionNotes: typeof safeExam.perceptionNotes === 'string' ? safeExam.perceptionNotes : '',
         thinking: Array.isArray(safeExam.thinking) ? safeExam.thinking as string[] : [],
+        thinkingNotes: typeof safeExam.thinkingNotes === 'string' ? safeExam.thinkingNotes : '',
         emotion: Array.isArray(safeExam.emotion) ? safeExam.emotion as string[] : [],
+        emotionNotes: typeof safeExam.emotionNotes === 'string' ? safeExam.emotionNotes : '',
         cognition: Array.isArray(safeExam.cognition) ? safeExam.cognition as string[] : [],
+        cognitionNotes: typeof safeExam.cognitionNotes === 'string' ? safeExam.cognitionNotes : '',
         behavior: Array.isArray(safeExam.behavior) ? safeExam.behavior as string[] : [],
+        behaviorNotes: typeof safeExam.behaviorNotes === 'string' ? safeExam.behaviorNotes : '',
         general: typeof safeExam.general === 'string' ? safeExam.general : '',
         notes: typeof safeExam.notes === 'string' ? safeExam.notes : '',
       },
@@ -271,6 +284,7 @@ const ClinicRecordPage = () => {
         eveningDosage: (p as { eveningDosage?: string }).eveningDosage,
         bedtimeDosage: (p as { bedtimeDosage?: string }).bedtimeDosage,
         frequencyPreset: (p as { frequencyPreset?: string }).frequencyPreset,
+        remark: (p as { remark?: string }).remark ?? '',
         customName:
           p.drugKey?.startsWith('custom-drug-') && p.drugName
             ? p.drugName
@@ -296,18 +310,15 @@ const ClinicRecordPage = () => {
     if (!record) return [];
     const list: RecordSection[] = [];
 
-    const neuroPsychSummary = [
-      ['意识', record.physicalExam.consciousness],
-      ['定向力', record.physicalExam.orientation],
-      ['感知觉', record.physicalExam.perception],
-      ['思维', record.physicalExam.thinking],
-      ['情感', record.physicalExam.emotion],
-      ['认知功能', record.physicalExam.cognition],
-      ['意志行为', record.physicalExam.behavior],
-    ]
-      .filter(([, v]) => (v as string[]).length > 0)
-      .map(([k, v]) => `${k}：${(v as string[]).join('、')}`)
-      .join('，');
+    const neuroPsychItems = [
+      { label: '意识', items: record.physicalExam.consciousness, notes: record.physicalExam.consciousnessNotes },
+      { label: '定向力', items: record.physicalExam.orientation, notes: record.physicalExam.orientationNotes },
+      { label: '感知觉', items: record.physicalExam.perception, notes: record.physicalExam.perceptionNotes },
+      { label: '思维', items: record.physicalExam.thinking, notes: record.physicalExam.thinkingNotes },
+      { label: '情感', items: record.physicalExam.emotion, notes: record.physicalExam.emotionNotes },
+      { label: '认知功能', items: record.physicalExam.cognition, notes: record.physicalExam.cognitionNotes },
+      { label: '意志行为', items: record.physicalExam.behavior, notes: record.physicalExam.behaviorNotes },
+    ].filter((item) => item.items.length > 0 || item.notes);
 
     // 生命体征（体格检查第一行）
     const vitalSignsParts: string[] = [];
@@ -369,13 +380,25 @@ const ClinicRecordPage = () => {
             {vitalSigns}
           </p>
           <p className="pl-10 whitespace-pre-wrap">
-            神经精神检查：{neuroPsychSummary || '未见明显异常'}
-          </p>
-          {record.physicalExam.notes && (
-            <p className="pl-10 whitespace-pre-wrap">
-              补充：{record.physicalExam.notes}
-            </p>
-          )}
+             神经精神检查：{neuroPsychItems.length > 0 ? '' : '未见明显异常'}
+           </p>
+           {neuroPsychItems.map((item) => (
+             <div key={item.label} className="pl-16">
+               <p className="whitespace-pre-wrap">
+                 {item.label}：{item.items.join('、') || '未查'}
+               </p>
+               {item.notes && (
+                 <p className="whitespace-pre-wrap text-[#4a5568] pl-8">
+                   补充说明：{item.notes}
+                 </p>
+               )}
+             </div>
+           ))}
+           {record.physicalExam.notes && (
+             <p className="pl-10 whitespace-pre-wrap">
+               补充说明：{record.physicalExam.notes}
+             </p>
+           )}
         </div>
       ),
     });
@@ -536,16 +559,21 @@ const ClinicRecordPage = () => {
                   + (p.manufacturer ? `[${p.manufacturer}]` : '')
                   + (p.specLabel ? `[${p.specLabel}]` : '')
                   + ` X ${p.quantity || '1'}${p.specLabel && p.specLabel.includes('瓶') ? '瓶' : p.specLabel && p.specLabel.includes('支') ? '支' : p.specLabel && p.specLabel.includes('板') ? '板' : p.specLabel && p.specLabel.includes('袋') ? '袋' : '盒'}`;
-                return (
-                  <div key={index}>
-                    <p>
-                      {index + 1}. {nameLine}
-                    </p>
-                    <p className="pl-6">
-                      用法：{display.usageLine}
-                    </p>
-                  </div>
-                );
+                 return (
+                   <div key={index}>
+                     <p>
+                       {index + 1}. {nameLine}
+                     </p>
+                     {p.remark && (
+                       <p className="pl-6 text-[#4a5568] text-sm">
+                         （{p.remark}）
+                       </p>
+                     )}
+                     <p className="pl-6">
+                       用法：{display.usageLine}
+                     </p>
+                   </div>
+                 );
               })}
             </div>
           </div>
@@ -685,11 +713,12 @@ const ClinicRecordPage = () => {
                   + (p.specLabel ? `[${p.specLabel}]` : '')
                   + ` X ${p.quantity || '1'}${p.specLabel && p.specLabel.includes('瓶') ? '瓶' : p.specLabel && p.specLabel.includes('支') ? '支' : p.specLabel && p.specLabel.includes('板') ? '板' : p.specLabel && p.specLabel.includes('袋') ? '袋' : '盒'}`;
                return `
-                 <div class="rx-item">
-                   <div>${index + 1}. ${nameLine}</div>
-                   <div class="rx-usage">用法：${display.usageLine}</div>
-                 </div>
-               `;
+                  <div class="rx-item">
+                    <div>${index + 1}. ${nameLine}</div>
+                    ${p.remark ? `<div class="rx-remark">（${p.remark}）</div>` : ''}
+                    <div class="rx-usage">用法：${display.usageLine}</div>
+                  </div>
+                `;
              }).join('')}
            </div>
          </div>`
@@ -706,18 +735,23 @@ const ClinicRecordPage = () => {
     };
 
     // 体格检查
-    const neuroPsychSummary = [
-      ['意识', record.physicalExam.consciousness],
-      ['定向力', record.physicalExam.orientation],
-      ['感知觉', record.physicalExam.perception],
-      ['思维', record.physicalExam.thinking],
-      ['情感', record.physicalExam.emotion],
-      ['认知功能', record.physicalExam.cognition],
-      ['意志行为', record.physicalExam.behavior],
-    ]
-      .filter(([, v]) => (v as string[]).length > 0)
-      .map(([k, v]) => `${k}：${(v as string[]).join('、')}`)
-      .join('，');
+    const neuroPsychHtmlItems = [
+      { label: '意识', items: record.physicalExam.consciousness, notes: record.physicalExam.consciousnessNotes },
+      { label: '定向力', items: record.physicalExam.orientation, notes: record.physicalExam.orientationNotes },
+      { label: '感知觉', items: record.physicalExam.perception, notes: record.physicalExam.perceptionNotes },
+      { label: '思维', items: record.physicalExam.thinking, notes: record.physicalExam.thinkingNotes },
+      { label: '情感', items: record.physicalExam.emotion, notes: record.physicalExam.emotionNotes },
+      { label: '认知功能', items: record.physicalExam.cognition, notes: record.physicalExam.cognitionNotes },
+      { label: '意志行为', items: record.physicalExam.behavior, notes: record.physicalExam.behaviorNotes },
+    ].filter((item) => item.items.length > 0 || item.notes);
+
+    const neuroPsychHtml = neuroPsychHtmlItems.length > 0
+      ? neuroPsychHtmlItems.map((item) => `
+        <div class="neuro-item">
+          <div>${item.label}：${item.items.join('、') || '未查'}</div>
+          ${item.notes ? `<div class="neuro-notes">补充说明：${item.notes}</div>` : ''}
+        </div>`).join('')
+      : '<div>未见明显异常</div>';
 
     const vitalSigns = record.physicalExam.general
       ? `一般状况：${record.physicalExam.general}`
@@ -727,8 +761,9 @@ const ClinicRecordPage = () => {
       <div class="section-label">体 格 检 查：</div>
       <div class="section-body indent-text">
         <div>${vitalSigns}</div>
-        <div>神经精神检查：${neuroPsychSummary || '未见明显异常'}</div>
-        ${record.physicalExam.notes ? `<div>补充：${record.physicalExam.notes}</div>` : ''}
+        <div class="neuro-section">神经精神检查：</div>
+        <div class="neuro-list">${neuroPsychHtml}</div>
+        ${record.physicalExam.notes ? `<div class="total-notes">补充说明：${record.physicalExam.notes}</div>` : ''}
       </div>
     </div>`;
 
@@ -937,6 +972,26 @@ const ClinicRecordPage = () => {
     }
     .rx-usage {
       padding-left: 2em;
+    }
+    .rx-remark {
+      padding-left: 2em;
+      color: #4a5568;
+      font-size: 10.5pt;
+    }
+    .neuro-list {
+      padding-left: 1.5em;
+    }
+    .neuro-item {
+      margin-bottom: 2px;
+    }
+    .neuro-notes {
+      padding-left: 2em;
+      color: #4a5568;
+      font-size: 10.5pt;
+    }
+    .total-notes {
+      margin-top: 4px;
+      font-style: italic;
     }
      /* 签名 —— 签名块不跨页断开 */
      .signature-block {
@@ -1397,18 +1452,15 @@ const ClinicRecordPage = () => {
        addTextSection('家　族　史：', record.familyHistory || '无', false);
 
        // ========== 体格检查 ==========
-       const neuroPsychSummary = [
-         ['意识', record.physicalExam.consciousness],
-         ['定向力', record.physicalExam.orientation],
-         ['感知觉', record.physicalExam.perception],
-         ['思维', record.physicalExam.thinking],
-         ['情感', record.physicalExam.emotion],
-         ['认知功能', record.physicalExam.cognition],
-         ['意志行为', record.physicalExam.behavior],
-       ]
-         .filter(([, v]) => (v as string[]).length > 0)
-         .map(([k, v]) => `${k}：${(v as string[]).join('、')}`)
-         .join('，') || '未见明显异常';
+       const neuroPsychWordItems = [
+         { label: '意识', items: record.physicalExam.consciousness, notes: record.physicalExam.consciousnessNotes },
+         { label: '定向力', items: record.physicalExam.orientation, notes: record.physicalExam.orientationNotes },
+         { label: '感知觉', items: record.physicalExam.perception, notes: record.physicalExam.perceptionNotes },
+         { label: '思维', items: record.physicalExam.thinking, notes: record.physicalExam.thinkingNotes },
+         { label: '情感', items: record.physicalExam.emotion, notes: record.physicalExam.emotionNotes },
+         { label: '认知功能', items: record.physicalExam.cognition, notes: record.physicalExam.cognitionNotes },
+         { label: '意志行为', items: record.physicalExam.behavior, notes: record.physicalExam.behaviorNotes },
+       ].filter((item) => item.items.length > 0 || item.notes);
 
        const vitalSigns = record.physicalExam.general
          ? `一般状况：${record.physicalExam.general}`
@@ -1429,20 +1481,48 @@ const ClinicRecordPage = () => {
        );
        children.push(
          new Paragraph({
-           children: [new TextRun({ text: `神经精神检查：${neuroPsychSummary}` })],
+           children: [new TextRun({ text: '神经精神检查：' })],
            spacing: { after: 40, line: 360 },
            indent: { firstLine: convertInchesToTwip(0.3) },
          }),
        );
-       if (record.physicalExam.notes) {
+       if (neuroPsychWordItems.length === 0) {
          children.push(
            new Paragraph({
-             children: [new TextRun({ text: `补充：${record.physicalExam.notes}` })],
-             spacing: { after: 60, line: 360 },
-             indent: { firstLine: convertInchesToTwip(0.3) },
+             children: [new TextRun({ text: '未见明显异常' })],
+             spacing: { after: 40, line: 360 },
+             indent: { left: convertInchesToTwip(0.6) },
            }),
          );
+       } else {
+         neuroPsychWordItems.forEach((item) => {
+           children.push(
+             new Paragraph({
+               children: [new TextRun({ text: `${item.label}：${item.items.join('、') || '未查'}` })],
+               spacing: { after: 20, line: 360 },
+               indent: { left: convertInchesToTwip(0.6) },
+             }),
+           );
+           if (item.notes) {
+             children.push(
+               new Paragraph({
+                 children: [new TextRun({ text: `补充说明：${item.notes}`, color: '666666' })],
+                 spacing: { after: 20, line: 360 },
+                 indent: { left: convertInchesToTwip(0.9) },
+               }),
+             );
+           }
+         });
        }
+        if (record.physicalExam.notes) {
+          children.push(
+            new Paragraph({
+              children: [new TextRun({ text: `补充说明：${record.physicalExam.notes}` })],
+              spacing: { after: 60, line: 360 },
+              indent: { firstLine: convertInchesToTwip(0.3) },
+            }),
+          );
+        }
 
        // ========== 辅助检查 ==========
        if (record.auxiliaryExam) {
@@ -1550,6 +1630,15 @@ const ClinicRecordPage = () => {
                indent: { left: convertInchesToTwip(0.3) },
              }),
            );
+           if (p.remark) {
+             children.push(
+               new Paragraph({
+                 children: [new TextRun({ text: `（${p.remark}）`, color: '666666' })],
+                 spacing: { after: 20, line: 360 },
+                 indent: { left: convertInchesToTwip(0.6) },
+               }),
+             );
+           }
            children.push(
              new Paragraph({
                children: [new TextRun({ text: `用法：${display.usageLine}` })],
@@ -1746,7 +1835,22 @@ const ClinicRecordPage = () => {
         </div>
       </div>
 
-      {/* 患者信息第二行：科室 + 就诊日期 */}
+       {/* 患者信息第二行：扩展信息 */}
+       <div
+         className="py-1.5 border-b"
+         style={{ borderColor: '#2d3748' }}
+       >
+         <div className="grid grid-cols-3 gap-x-4 gap-y-1 text-sm">
+           <span>就诊方式：{record.visitMethod || '____________'}</span>
+           <span>查体合作度：{record.cooperation || '____________'}</span>
+           <span>职业：{record.occupation || '____________'}</span>
+           <span>民族：{record.ethnicity || '____________'}</span>
+           <span>籍贯：{record.nativePlace || '____________'}</span>
+           <span className="col-span-2">住址：{record.address || '________________________________________'}</span>
+         </div>
+       </div>
+
+       {/* 患者信息第三行：科室 + 就诊日期 */}
       <div
         className="py-1.5 border-b"
         style={{ borderColor: '#2d3748' }}
