@@ -439,6 +439,17 @@ export default function OutpatientPage() {
     );
   };
 
+  const updatePrice = (id: string, price: number) => {
+    if (price < 0 || isNaN(price)) return;
+    setFeeItems((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, price, subtotal: Number((price * item.quantity).toFixed(2)) }
+          : item
+      )
+    );
+  };
+
   const handleSubmit = async () => {
     if (!selectedPatient && !patientInput.trim()) {
       toast('请选择或输入患者');
@@ -671,7 +682,19 @@ export default function OutpatientPage() {
                           </span>
                         </TableCell>
                         <TableCell className="text-sm font-medium text-slate-800">{item.itemName}</TableCell>
-                        <TableCell className="text-sm text-right whitespace-nowrap tabular-nums">¥{formatCurrency(item.price)}</TableCell>
+                        <TableCell className="text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1">
+                            <span className="text-sm text-slate-500">¥</span>
+                            <Input
+                              type="number"
+                              min={0}
+                              step={0.01}
+                              value={item.price}
+                              onChange={(e) => updatePrice(item.id, Number(e.target.value) || 0)}
+                              className="h-8 text-sm text-right w-20 tabular-nums"
+                            />
+                          </div>
+                        </TableCell>
                         <TableCell className="text-sm text-center text-slate-500">{item.unit}</TableCell>
                          <TableCell className="text-center">
                            <Input

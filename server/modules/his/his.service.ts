@@ -2991,14 +2991,16 @@ export class HisService implements OnModuleInit {
 
     const whereConditions = [];
     if (keyword) {
+      const pattern = `%${keyword}%`;
       whereConditions.push(
-        sql`(${clinicRecords.patientName} ILIKE ${'%' + keyword + '%'} OR ${clinicRecords.recordNo} ILIKE ${'%' + keyword + '%'})`,
+        or(
+          ilike(clinicRecords.patientName, pattern),
+          ilike(clinicRecords.recordNo, pattern),
+        ),
       );
     }
     if (department) {
-      whereConditions.push(
-        sql`${clinicRecords.department} ILIKE ${'%' + department + '%'}`,
-      );
+      whereConditions.push(ilike(clinicRecords.department, `%${department}%`));
     }
 
     const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;

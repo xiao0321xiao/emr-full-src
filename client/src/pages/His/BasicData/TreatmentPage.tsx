@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react';
-import { Stethoscope, Plus, Search, Clock } from 'lucide-react';
+import { useState, useMemo, useEffect } from 'react';
+import { Stethoscope, Plus, Search, Clock, Edit2, Trash2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -53,8 +53,11 @@ export default function TreatmentPage() {
   const [searchText, setSearchText] = useState('');
   const [items, setItems] = useState<TreatmentRow[]>(() => buildInitialItems());
 
-  // 新增弹窗
+  const STORAGE_KEY = 'his_treatment_items';
+
+  // 新增/编辑弹窗
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: '',
     code: '',
@@ -62,6 +65,30 @@ export default function TreatmentPage() {
     price: '',
     unit: '次',
   });
+
+  // 从 localStorage 加载用户修改/新增的项目
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const saved: TreatmentRow[] = JSON.parse(raw);
+        if (Array.isArray(saved) && saved.length > 0) {
+          setItems(saved);
+        }
+      }
+    } catch {
+      // 忽略解析错误，使用默认数据
+    }
+  }, []);
+
+  // 保存到 localStorage
+  const persistItems = (next: TreatmentRow[]) => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
 
   const filtered = useMemo(() => {
     if (!searchText.trim()) return items;
@@ -95,10 +122,67 @@ export default function TreatmentPage() {
       department: form.category.trim() || '其他',
       status: 'on',
     };
-    setItems((prev) => [newItem, ...prev]);
+    const next = [newItem, ...items];
+    setItems(next);
+    persistItems(next);
     setDialogOpen(false);
     setForm({ name: '', code: '', category: '', price: '', unit: '次' });
+    setEditingId(null);
     toast.success(`已添加项目：${newItem.name}`);
+  };
+
+  const openEdit = (item: TreatmentRow) => {
+    setEditingId(item.id);
+    setForm({
+      name: item.name,
+      code: item.code,
+      category: item.category,
+      price: String(item.price),
+      unit: item.unit || '次',
+    });
+    setDialogOpen(true);
+  };
+
+  const handleSave = () => {
+    if (editingId) {
+      if (!form.name.trim()) {
+        toast.error('请输入项目名称');
+        return;
+      }
+      const priceNum = Number(form.price);
+      if (isNaN(priceNum) || priceNum < 0) {
+        toast.error('请输入正确的单价');
+        return;
+      }
+      const next = items.map((t) =>
+        t.id === editingId
+          ? {
+              ...t,
+              name: form.name.trim(),
+              code: form.code.trim() || t.code,
+              category: form.category.trim() || t.category,
+              unit: form.unit.trim() || t.unit,
+              price: priceNum,
+              department: form.category.trim() || t.department,
+            }
+          : t
+      );
+      setItems(next);
+      persistItems(next);
+      setDialogOpen(false);
+      setEditingId(null);
+      setForm({ name: '', code: '', category: '', price: '', unit: '次' });
+      toast.success('已更新项目');
+    } else {
+      handleAdd();
+    }
+  };
+
+  const handleDelete = (id: string) => {
+    const next = items.filter((t) => t.id !== id);
+    setItems(next);
+    persistItems(next);
+    toast.success('已删除项目');
   };
 
   return (
@@ -110,7 +194,7 @@ export default function TreatmentPage() {
             管理所有诊疗项目与收费标准，共 {items.length} 项
           </p>
         </div>
-        <Button onClick={() => setDialogOpen(true)} className="bg-blue-600 hover:bg-blue-700">
+        <Button onClick={() => { setEditingId(null); setForm({ name: '', code: '', category: '', price: '', unit: '次' }); setDialogOpen(true); }} className="bg-blue-600 hover:bg-blue-700">
           <Plus className="w-4 h-4 mr-2" />
           新增项目
         </Button>
@@ -155,6 +239,7 @@ export default function TreatmentPage() {
                   <TableHead>预计时长</TableHead>
                   <TableHead>执行科室</TableHead>
                   <TableHead>状态</TableHead>
+                  <TableHead className="text-center w-28">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -191,6 +276,28 @@ export default function TreatmentPage() {
                         {item.status === 'on' ? '启用' : '停用'}
                       </Badge>
                     </TableCell>
+                    <TableCell>
+                      <div className="flex items-center justify-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => openEdit(item)}
+                          className="h-7 px-2 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                        >
+                          <Edit2 className="w-3.5 h-3.5 mr-1" />
+                          编辑
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDelete(item.id)}
+                          className="h-7 px-2 text-xs text-red-500 hover:text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 mr-1" />
+                          删除
+                        </Button>
+                      </div>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -204,11 +311,11 @@ export default function TreatmentPage() {
         </CardContent>
       </Card>
 
-      {/* 新增项目弹窗 */}
+      {/* 新增/编辑项目弹窗 */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-lg">新增诊疗项目</DialogTitle>
+            <DialogTitle className="text-lg">{editingId ? '编辑诊疗项目' : '新增诊疗项目'}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
@@ -262,8 +369,8 @@ export default function TreatmentPage() {
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
               取消
             </Button>
-            <Button onClick={handleAdd} className="bg-blue-600 hover:bg-blue-700">
-              确认添加
+            <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">
+              {editingId ? '保存修改' : '确认添加'}
             </Button>
           </DialogFooter>
         </DialogContent>

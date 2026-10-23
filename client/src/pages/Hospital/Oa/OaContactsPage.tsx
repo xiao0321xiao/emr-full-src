@@ -41,6 +41,7 @@ const ROLE_LABELS: Record<HisUserRole, string> = {
   doctor: '医生',
   nurse: '护士',
   pharmacist: '药师',
+  cashier: '收费员',
 };
 
 const PHONE_BOOK = [
