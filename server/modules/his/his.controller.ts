@@ -396,12 +396,13 @@ export class HisController {
     return { success: true };
   }
 
-  // 分页查询住院患者列表，支持按姓名、科室、状态筛选
+  // 分页查询住院患者列表，支持按姓名、住院号、科室、状态筛选
   @Get('inpatients')
   async listInpatients(
     @Query('page') page: string = '1',
     @Query('pageSize') pageSize: string = '20',
     @Query('patientName') patientName?: string,
+    @Query('keyword') keyword?: string,
     @Query('deptId') deptId?: string,
     @Query('status') status?: string,
   ) {
@@ -409,6 +410,7 @@ export class HisController {
       page: parseInt(page, 10),
       pageSize: parseInt(pageSize, 10),
       patientName,
+      keyword,
       deptId,
       status,
     });

@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, ilike, count, inArray } from 'drizzle-orm';
+import { eq, desc, and, ilike, count, inArray, sql } from 'drizzle-orm';
 import { clinicRecords } from '@server/database/schema';
 import type {
   CreateClinicRecordRequest,
@@ -40,7 +40,7 @@ export class ClinicService {
           recordNo,
           patientName: dto.patientName || '未填写',
           gender: dto.gender || '',
-          age: dto.age || '',
+          age: dto.age !== undefined && dto.age !== null ? String(dto.age) : '',
           phone: dto.phone || '',
           department: deptValue,
           visitDate: dto.visitDate || '',
@@ -49,13 +49,13 @@ export class ClinicService {
           pastHistory: dto.pastHistory || '',
           personalHistory: dto.personalHistory || '',
           familyHistory: dto.familyHistory || '',
-          physicalExam: JSON.stringify(dto.physicalExam || {}),
+          physicalExam: JSON.stringify(dto.physicalExam && typeof dto.physicalExam === 'object' ? dto.physicalExam : {}),
           auxiliaryExam: dto.auxiliaryExam || '',
-          diagnoses: JSON.stringify(dto.diagnoses || []),
-          treatmentPlan: JSON.stringify(dto.treatmentPlan || []),
+          diagnoses: JSON.stringify(Array.isArray(dto.diagnoses) ? dto.diagnoses : []),
+          treatmentPlan: JSON.stringify(Array.isArray(dto.treatmentPlan) ? dto.treatmentPlan : []),
           nonDrugTreatment: dto.nonDrugTreatment || '',
           healthEducation: dto.healthEducation || '',
-          prescriptions: JSON.stringify(dto.prescriptions || []),
+          prescriptions: JSON.stringify(Array.isArray(dto.prescriptions) ? dto.prescriptions : []),
           doctorName: dto.doctorName || '',
           userId,
         })
@@ -129,7 +129,7 @@ export class ClinicService {
     const patch: Record<string, unknown> = {};
     if (dto.patientName !== undefined) patch.patientName = dto.patientName;
     if (dto.gender !== undefined) patch.gender = dto.gender;
-    if (dto.age !== undefined) patch.age = dto.age;
+    if (dto.age !== undefined && dto.age !== null) patch.age = String(dto.age);
     if (dto.phone !== undefined) patch.phone = dto.phone;
      if (dto.department !== undefined || dto.departments !== undefined) {
        const deptValue = dto.departments && dto.departments.length > 0
@@ -144,14 +144,18 @@ export class ClinicService {
     if (dto.personalHistory !== undefined) patch.personalHistory = dto.personalHistory;
     if (dto.familyHistory !== undefined) patch.familyHistory = dto.familyHistory;
     if (dto.physicalExam !== undefined) {
-      patch.physicalExam = JSON.stringify(dto.physicalExam);
+      patch.physicalExam = JSON.stringify(
+        dto.physicalExam && typeof dto.physicalExam === 'object' ? dto.physicalExam : {},
+      );
     }
     if (dto.auxiliaryExam !== undefined) patch.auxiliaryExam = dto.auxiliaryExam;
     if (dto.diagnoses !== undefined) {
-      patch.diagnoses = JSON.stringify(dto.diagnoses);
+      patch.diagnoses = JSON.stringify(Array.isArray(dto.diagnoses) ? dto.diagnoses : []);
     }
     if (dto.treatmentPlan !== undefined) {
-      patch.treatmentPlan = JSON.stringify(dto.treatmentPlan);
+      patch.treatmentPlan = JSON.stringify(
+        Array.isArray(dto.treatmentPlan) ? dto.treatmentPlan : [],
+      );
     }
     if (dto.nonDrugTreatment !== undefined) {
       patch.nonDrugTreatment = dto.nonDrugTreatment;
@@ -160,11 +164,16 @@ export class ClinicService {
       patch.healthEducation = dto.healthEducation;
     }
     if (dto.prescriptions !== undefined) {
-      patch.prescriptions = JSON.stringify(dto.prescriptions);
+      patch.prescriptions = JSON.stringify(
+        Array.isArray(dto.prescriptions) ? dto.prescriptions : [],
+      );
     }
     if (dto.doctorName !== undefined) patch.doctorName = dto.doctorName;
 
     if (Object.keys(patch).length === 0) return;
+
+    patch.updatedAt = new Date();
+    (patch as Record<string, unknown>).updatedBy = sql`ROW(${userId})::user_profile`;
 
     const updated = await this.db
       .update(clinicRecords)
@@ -242,7 +251,7 @@ export class ClinicService {
     const patch: Record<string, unknown> = {};
     if (dto.patientName !== undefined) patch.patientName = dto.patientName;
     if (dto.gender !== undefined) patch.gender = dto.gender;
-    if (dto.age !== undefined) patch.age = dto.age;
+    if (dto.age !== undefined && dto.age !== null) patch.age = String(dto.age);
     if (dto.phone !== undefined) patch.phone = dto.phone;
      if (dto.department !== undefined || dto.departments !== undefined) {
        const deptValue = dto.departments && dto.departments.length > 0
@@ -257,14 +266,18 @@ export class ClinicService {
     if (dto.personalHistory !== undefined) patch.personalHistory = dto.personalHistory;
     if (dto.familyHistory !== undefined) patch.familyHistory = dto.familyHistory;
     if (dto.physicalExam !== undefined) {
-      patch.physicalExam = JSON.stringify(dto.physicalExam);
+      patch.physicalExam = JSON.stringify(
+        dto.physicalExam && typeof dto.physicalExam === 'object' ? dto.physicalExam : {},
+      );
     }
     if (dto.auxiliaryExam !== undefined) patch.auxiliaryExam = dto.auxiliaryExam;
     if (dto.diagnoses !== undefined) {
-      patch.diagnoses = JSON.stringify(dto.diagnoses);
+      patch.diagnoses = JSON.stringify(Array.isArray(dto.diagnoses) ? dto.diagnoses : []);
     }
     if (dto.treatmentPlan !== undefined) {
-      patch.treatmentPlan = JSON.stringify(dto.treatmentPlan);
+      patch.treatmentPlan = JSON.stringify(
+        Array.isArray(dto.treatmentPlan) ? dto.treatmentPlan : [],
+      );
     }
     if (dto.nonDrugTreatment !== undefined) {
       patch.nonDrugTreatment = dto.nonDrugTreatment;
@@ -273,11 +286,15 @@ export class ClinicService {
       patch.healthEducation = dto.healthEducation;
     }
     if (dto.prescriptions !== undefined) {
-      patch.prescriptions = JSON.stringify(dto.prescriptions);
+      patch.prescriptions = JSON.stringify(
+        Array.isArray(dto.prescriptions) ? dto.prescriptions : [],
+      );
     }
     if (dto.doctorName !== undefined) patch.doctorName = dto.doctorName;
 
     if (Object.keys(patch).length === 0) return;
+
+    patch.updatedAt = new Date();
 
     const updated = await this.db
       .update(clinicRecords)

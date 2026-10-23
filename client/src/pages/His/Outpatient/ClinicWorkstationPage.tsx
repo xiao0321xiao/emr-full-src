@@ -110,7 +110,7 @@ import {
   type AnesthesiaOption,
 } from '@client/src/data/anesthesia-options';
 import * as api from '@client/src/api';
-import { createClinicRecord } from '@client/src/api/his/clinic-records';
+import { createClinicRecord, updateClinicRecord } from '@client/src/api/his/clinic-records';
 import * as hisApi from '@client/src/api/his';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 // 蓝色圆形奶龙院徽
@@ -1540,10 +1540,13 @@ export default function ClinicWorkstationPage() {
     toast('病历已暂存');
   };
 
+  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
   // ========== 保存病历到后端数据库 ==========
-  // 调用真实 POST /api/his/clinic-records 接口，失败时抛出异常供调用方展示错误
-  const saveToBackend = async (): Promise<{ id: string; recordNo: string } | null> => {
+  // 若 editingRecordId 为后端 UUID 则调用更新接口，否则调用创建接口
+  const saveToBackend = async (): Promise<{ id: string; recordNo: string; updated: boolean } | null> => {
     if (!selectedPatient) return null;
+    const isBackendRecord = editingRecordId && UUID_REGEX.test(editingRecordId);
     try {
       const diagnoses: { diseaseKey: string; displayName: string; icd10?: string; icd11?: string }[] = [];
       if (consultDiagnosis.trim()) {
@@ -1616,7 +1619,7 @@ export default function ClinicWorkstationPage() {
         pastAllergy && `过敏史：${pastAllergy}`,
       ].filter(Boolean).join('；');
 
-      const result = await createClinicRecord({
+      const payload = {
         recordNo: selectedPatient.visitNo || `MZ${Date.now()}`,
         patientName: selectedPatient.name,
         gender: selectedPatient.gender,
@@ -1649,7 +1652,16 @@ export default function ClinicWorkstationPage() {
         healthEducation: '',
         prescriptions: mappedPrescriptions,
         doctorName: currentDoctorName,
-      });
+      };
+      let result: { id: string; recordNo: string; updated: boolean };
+      if (isBackendRecord) {
+        await updateClinicRecord(editingRecordId!, payload);
+        result = { id: editingRecordId!, recordNo: payload.recordNo, updated: true };
+      } else {
+        const createResult = await createClinicRecord(payload);
+        result = { ...createResult, updated: false };
+        setEditingRecordId(createResult.id);
+      }
       return result;
      } catch (error: unknown) {
        logger.error('保存病历到后端失败', error);
@@ -1662,7 +1674,7 @@ export default function ClinicWorkstationPage() {
   // Bug 1 修复：上传失败时真实展示错误原因，不再假装成功
   const handleConsultComplete = async () => {
     if (!selectedPatient) return;
-    saveRecordToStorage(true);
+    const localRecord = saveRecordToStorage(true);
     try {
       const result = await saveToBackend();
       setPatients((prev) =>
@@ -1671,9 +1683,28 @@ export default function ClinicWorkstationPage() {
         )
       );
       setConsultOpen(false);
+      // 新创建的后端记录：将localStorage中的记录ID同步为后端UUID
+      if (result && !result.updated && localRecord) {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          const records: OutpatientRecord[] = raw ? JSON.parse(raw) : [];
+          const idx = records.findIndex((r) => r.id === localRecord.id);
+          if (idx >= 0) {
+            records[idx] = { ...records[idx], id: result.id };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            setEditingRecordId(result.id);
+            loadHistoryRecords(selectedPatient.id);
+            loadLatestRecordDetail(selectedPatient.id);
+          }
+        } catch {
+          // ignore
+        }
+      }
       toast.success(
         result
-          ? `接诊完成！患者：${selectedPatient.name}，病历已上传后台`
+          ? result.updated
+            ? `接诊完成！患者：${selectedPatient.name}，病历已更新`
+            : `接诊完成！患者：${selectedPatient.name}，病历已上传后台`
           : `接诊完成！患者：${selectedPatient.name}，病历已保存`
       );
     } catch (error: unknown) {

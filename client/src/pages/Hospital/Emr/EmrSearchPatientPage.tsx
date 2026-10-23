@@ -18,7 +18,6 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import { PATIENT_LIST } from '@client/src/data/patients';
 
 interface PatientRecord {
   id: string;
@@ -33,18 +32,7 @@ interface PatientRecord {
   status: string;
 }
 
-const MOCK_RESULTS: PatientRecord[] = PATIENT_LIST.slice(0, 10).map((p) => ({
-  id: p.id,
-  name: p.name,
-  gender: p.gender,
-  age: p.age,
-  mrn: p.patientNo,
-  department: p.department,
-  diagnosis: p.diagnosis,
-  emrType: p.patientType === '住院' ? '住院病历' : '门诊病历',
-  visitDate: p.admissionDate || '2024-01-15',
-  status: '已完成',
-}));
+const MOCK_RESULTS: PatientRecord[] = [];
 
 export default function EmrSearchPatientPage() {
   const [keyword, setKeyword] = useState('');

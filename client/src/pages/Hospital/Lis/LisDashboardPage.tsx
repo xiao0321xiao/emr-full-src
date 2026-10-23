@@ -67,10 +67,6 @@ const MOCK_DEPT_STATS: { dept: string; count: number; percent: number; color: st
 
 const MOCK_URGENT_SAMPLES: { id: string; patientName: string; patientId: string; item: string; dept: string; priority: string; receivedAt: string; status: string }[] = [
   { id: 'U001', patientName: '李仁杰', patientId: 'ZY20261001', item: '心肌酶谱+肌钙蛋白', dept: '心内科', priority: '急诊', receivedAt: '2026-10-23 09:15', status: '检验中' },
-  { id: 'U002', patientName: '王建国', patientId: 'ZY20261002', item: '血常规+CRP', dept: '呼吸内科', priority: '急查', receivedAt: '2026-10-23 08:30', status: '已完成' },
-  { id: 'U003', patientName: '李秀英', patientId: 'ZY20261003', item: '血气分析', dept: 'ICU', priority: '急诊', receivedAt: '2026-10-23 10:05', status: '检验中' },
-  { id: 'U004', patientName: '张志强', patientId: 'ZY20261004', item: '凝血功能', dept: '普外科', priority: '急查', receivedAt: '2026-10-23 07:45', status: '已完成' },
-  { id: 'U005', patientName: '陈美玲', patientId: 'ZY20261005', item: '血氨+肝功能', dept: '消化内科', priority: '急诊', receivedAt: '2026-10-23 09:50', status: '待复核' },
 ];
 
 const MOCK_QC_STATUS: { name: string; status: string; lastCheck: string; result: string }[] = [];

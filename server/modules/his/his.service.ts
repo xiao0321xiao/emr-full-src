@@ -894,11 +894,19 @@ export class HisService implements OnModuleInit {
     page: number;
     pageSize: number;
     patientName?: string;
+    keyword?: string;
     deptId?: string;
     status?: string;
   }): Promise<HisInpatientListResponse> {
     const conditions = [];
     if (params.patientName) conditions.push(ilike(hisInpatients.patientName, `%${params.patientName}%`));
+    if (params.keyword) {
+      const kw = `%${params.keyword}%`;
+      conditions.push(or(
+        ilike(hisInpatients.patientName, kw),
+        ilike(hisInpatients.inpatientNo, kw),
+      ));
+    }
     if (params.deptId) conditions.push(eq(hisInpatients.currentDeptId, params.deptId));
     if (params.status) conditions.push(eq(hisInpatients.status, params.status));
     const where = conditions.length > 0 ? and(...conditions) : undefined;

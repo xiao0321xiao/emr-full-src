@@ -13,8 +13,7 @@ export default function TransferPage() {
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
   const [targetBeds, setTargetBeds] = useState<HisBed[]>([]);
 
-  const [searchKeyword, setSearchKeyword] = useState('');
-  const [searchInput, setSearchInput] = useState('');
+  const [keyword, setKeyword] = useState('');
 
   const [selectedInpatient, setSelectedInpatient] = useState<HisInpatient | null>(null);
   const [toDeptId, setToDeptId] = useState('');
@@ -30,6 +29,20 @@ export default function TransferPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
+  const fetchInpatients = async (kw: string) => {
+    try {
+      const res = await api.his.listInpatients({
+        page: 1,
+        pageSize: 50,
+        status: 'admitted',
+        keyword: kw || undefined,
+      });
+      setInpatients(res.items);
+    } catch (e: unknown) {
+      logger.error('加载患者列表失败', e);
+    }
+  };
+
   useEffect(() => {
     const load = async () => {
       try {
@@ -37,7 +50,7 @@ export default function TransferPage() {
         const [inpatientRes, depts] = await Promise.all([
           api.his.listInpatients({
             page: 1,
-            pageSize: 100,
+            pageSize: 50,
             status: 'admitted',
           }),
           api.his.listDepartments('clinical'),
@@ -54,19 +67,14 @@ export default function TransferPage() {
     void load();
   }, []);
 
-  const filteredInpatients = useMemo(() => {
-    if (!searchKeyword) return inpatients;
-    const kw = searchKeyword.toLowerCase();
-    return inpatients.filter(
-      (ip) =>
-        ip.patientName.toLowerCase().includes(kw) ||
-        ip.inpatientNo.toLowerCase().includes(kw),
-    );
-  }, [inpatients, searchKeyword]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void fetchInpatients(keyword.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [keyword]);
 
-  const handleSearch = () => {
-    setSearchKeyword(searchInput.trim());
-  };
+
 
   const handleSelectPatient = (ip: HisInpatient) => {
     setSelectedInpatient(ip);
@@ -176,9 +184,9 @@ export default function TransferPage() {
       // Reload list
       const res = await api.his.listInpatients({
         page: 1,
-        pageSize: 100,
+        pageSize: 50,
         status: 'admitted',
-        patientName: searchKeyword || undefined,
+        keyword: keyword || undefined,
       });
       setInpatients(res.items);
 
@@ -229,29 +237,20 @@ export default function TransferPage() {
             在院患者列表
           </h2>
 
-          <div className="mb-3 flex gap-2">
+          <div className="mb-3 relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              className="flex-1 border border-slate-300 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="搜索姓名或住院号"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleSearch();
-              }}
+              className="w-full border border-slate-300 rounded-md pl-8 pr-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              placeholder="搜索姓名/住院号"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
             />
-            <button
-              type="button"
-              className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700 transition-colors flex items-center"
-              onClick={handleSearch}
-            >
-              <Search size={14} />
-            </button>
           </div>
 
           {loading ? (
             <div className="text-slate-500 text-center py-12 text-sm">加载中...</div>
-          ) : filteredInpatients.length === 0 ? (
+          ) : inpatients.length === 0 ? (
             <div className="text-slate-400 text-center py-12 text-sm">暂无患者</div>
           ) : (
             <div className="border border-slate-200 rounded-lg overflow-hidden max-h-[520px] overflow-y-auto">
@@ -264,7 +263,7 @@ export default function TransferPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredInpatients.map((ip, idx) => (
+                  {inpatients.map((ip, idx) => (
                     <tr
                       key={ip.id}
                       className={`border-t border-slate-100 cursor-pointer transition-colors ${

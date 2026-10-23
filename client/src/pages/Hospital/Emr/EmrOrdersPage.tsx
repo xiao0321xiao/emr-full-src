@@ -32,7 +32,7 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { type Patient } from '@client/src/data/patients';
 import {
   Select,
   SelectTrigger,
@@ -135,7 +135,7 @@ const ORDER_CATEGORIES = [
 export default function EmrOrdersPage() {
   const [activeTab, setActiveTab] = useState('long-term');
   const [orderCategory, setOrderCategory] = useState('drug');
-  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(PATIENT_LIST[0]);
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [searchDrug, setSearchDrug] = useState('');
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
   const [longTermOrders, setLongTermOrders] = useState<OrderItem[]>(INITIAL_LONG_TERM_ORDERS);

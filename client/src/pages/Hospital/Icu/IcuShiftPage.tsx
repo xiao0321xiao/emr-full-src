@@ -59,60 +59,7 @@ interface ShiftRecord {
   handoverItems: string[];
 }
 
-const INITIAL_RECORDS: ShiftRecord[] = [
-  {
-    id: 'SHIFT-20240122-D',
-    date: '2024-01-22',
-    shift: '白班',
-    fromDoctor: '王德明',
-    toDoctor: '李建华',
-    fromNurse: '张护士长',
-    toNurse: '刘护士',
-    patients: 10,
-    criticalCount: 3,
-    events: 2,
-    status: 'completed',
-    content: '本班患者病情基本稳定。ICU-01床王建国急性心梗术后，心功能不全，需密切监测生命体征。ICU-08床周桂芳多器官功能衰竭，预后差，已与家属沟通。',
-    handoverItems: [
-      'ICU-01床王建国：心功能监测，调整血管活性药物',
-      'ICU-05床陈伟：神经评估，复查头颅CT',
-      'ICU-08床周桂芳：家属沟通记录',
-    ],
-  },
-  {
-    id: 'SHIFT-20240122-E',
-    date: '2024-01-22',
-    shift: '小夜班',
-    fromDoctor: '李建华',
-    toDoctor: '陈志强',
-    fromNurse: '刘护士',
-    toNurse: '王护士',
-    patients: 10,
-    criticalCount: 3,
-    events: 1,
-    status: 'completed',
-    content: '夜间患者病情平稳。ICU-07床孙大伟脱机训练顺利，拟明日拔管。ICU-02床李秀英感染指标仍高，已调整抗生素。',
-    handoverItems: [
-      'ICU-07床孙大伟：明日评估拔管',
-      'ICU-02床李秀英：观察抗生素疗效',
-    ],
-  },
-  {
-    id: 'SHIFT-20240123-M',
-    date: '2024-01-23',
-    shift: '大夜班',
-    fromDoctor: '陈志强',
-    toDoctor: '王德明',
-    fromNurse: '王护士',
-    toNurse: '张护士长',
-    patients: 10,
-    criticalCount: 3,
-    events: 0,
-    status: 'draft',
-    content: '',
-    handoverItems: [],
-  },
-];
+const INITIAL_RECORDS: ShiftRecord[] = [];
 
 export default function IcuShiftPage() {
   const navigate = useNavigate();

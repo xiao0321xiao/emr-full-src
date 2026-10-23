@@ -6861,6 +6861,71 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 12000,
     unit: '次',
   },
+
+  // —— 补充：生化组合 ——
+  {
+    id: 'lab_563',
+    name: '肝肾功能组合（ALT/AST/BUN/Cr）',
+    code: 'LFT-RFT',
+    category: '检验科',
+    type: 'lab',
+    price: 45,
+    unit: '项',
+    specimen: '血清',
+    description: '谷丙转氨酶、谷草转氨酶、尿素氮、肌酐联合检测',
+    subCategory: '生化',
+  },
+
+  // —— 补充：遗传 ——
+  {
+    id: 'lab_564',
+    name: 'Y染色体微缺失检测',
+    code: 'Y-Microdeletion',
+    category: '检验科',
+    type: 'lab',
+    price: 1200,
+    unit: '项',
+    specimen: '外周血（EDTA抗凝）',
+    description: '无精子症/严重少精子症患者Y染色体AZF区微缺失检测',
+    subCategory: '遗传',
+  },
+
+  // —— 补充：泌尿生殖超声 ——
+  {
+    id: 'us_129',
+    name: '睾丸附睾精索静脉彩超',
+    code: 'TesticularUS',
+    category: '超声科',
+    type: 'imaging',
+    price: 180,
+    unit: '部位',
+    description: '睾丸、附睾及精索静脉彩色多普勒超声检查',
+    subCategory: '泌尿生殖',
+  },
+  {
+    id: 'us_130',
+    name: '阴茎血流多普勒超声',
+    code: 'PenileDoppler',
+    category: '超声科',
+    type: 'imaging',
+    price: 260,
+    unit: '部位',
+    description: '阴茎海绵体血流动力学评估',
+    subCategory: '泌尿生殖',
+  },
+
+  // —— 补充：男科功能检查 ——
+  {
+    id: 'func_088',
+    name: '夜间阴茎勃起监测（NPT）',
+    code: 'NPT',
+    category: '功能科',
+    type: 'imaging',
+    price: 500,
+    unit: '次',
+    description: '夜间阴茎勃起硬度与次数监测，鉴别器质性与心理性勃起功能障碍',
+    subCategory: '男科',
+  },
 ];
 
 export const EXAM_ITEMS: ExamItem[] = [
@@ -13512,6 +13577,427 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '碳14尿素呼气试验，幽门螺杆菌检测',
     subCategory: '其他',
+  },
+
+  // ============================================================
+  // 扩充：检验科（内分泌/心血管/肿瘤标志物/血型/组合/体液）
+  // ============================================================
+
+  // —— 内分泌补充 ——
+  {
+    id: 'lab_138',
+    name: '皮质醇节律（8:00/16:00/0:00）',
+    code: 'Cortisol-Rhythm',
+    category: '检验科',
+    type: 'lab',
+    price: 120.0,
+    unit: '项',
+    specimen: '血清（三个时间点采血）',
+    description: '皮质醇昼夜节律测定，评估下丘脑-垂体-肾上腺轴功能',
+    subCategory: '内分泌',
+  },
+  {
+    id: 'lab_139',
+    name: '生长激素（GH）',
+    code: 'GH',
+    category: '检验科',
+    type: 'lab',
+    price: 60.0,
+    unit: '项',
+    specimen: '血清',
+    description: '血清生长激素测定，用于矮小症、肢端肥大症等诊断',
+    subCategory: '内分泌',
+  },
+  {
+    id: 'lab_140',
+    name: '空腹胰岛素+C肽',
+    code: 'INS-CP',
+    category: '检验科',
+    type: 'lab',
+    price: 90.0,
+    unit: '项',
+    specimen: '血清（空腹）',
+    description: '评估胰岛β细胞功能，辅助糖尿病分型与低血糖诊断',
+    subCategory: '内分泌',
+  },
+
+  // —— 心血管补充 ——
+  {
+    id: 'lab_141',
+    name: 'B型利钠肽（BNP）',
+    code: 'BNP',
+    category: '检验科',
+    type: 'lab',
+    price: 180.0,
+    unit: '项',
+    specimen: '血浆',
+    description: '心力衰竭诊断与严重程度评估指标',
+    subCategory: '心肌酶谱',
+  },
+  {
+    id: 'lab_142',
+    name: '肌酸激酶同工酶质量（CK-MBmass）',
+    code: 'CK-MBmass',
+    category: '检验科',
+    type: 'lab',
+    price: 50.0,
+    unit: '项',
+    specimen: '血清',
+    description: 'CK-MB质量法测定，心肌损伤早期敏感指标',
+    subCategory: '心肌酶谱',
+  },
+
+  // —— 肿瘤标志物 ——
+  {
+    id: 'lab_143',
+    name: '肿瘤标志物组合（CEA/AFP/CA125/CA199/PSA）',
+    code: 'Tumor-Panel',
+    category: '检验科',
+    type: 'lab',
+    price: 300.0,
+    unit: '项',
+    specimen: '血清',
+    description: '常用肿瘤标志物联合筛查，覆盖消化/生殖/前列腺系统',
+    subCategory: '肿瘤标志物',
+  },
+  {
+    id: 'lab_144',
+    name: '糖类抗原153（CA153）',
+    code: 'CA153',
+    category: '检验科',
+    type: 'lab',
+    price: 80.0,
+    unit: '项',
+    specimen: '血清',
+    description: '乳腺癌相关糖蛋白抗原，用于疗效监测与随访',
+    subCategory: '肿瘤标志物',
+  },
+  {
+    id: 'lab_145',
+    name: '糖类抗原724（CA724）',
+    code: 'CA724',
+    category: '检验科',
+    type: 'lab',
+    price: 100.0,
+    unit: '项',
+    specimen: '血清',
+    description: '胃肠道及卵巢肿瘤相关标志物',
+    subCategory: '肿瘤标志物',
+  },
+
+  // —— 传染病筛查补充 ——
+  {
+    id: 'lab_146',
+    name: '感染八项（乙肝五项+抗HCV+抗HIV+梅毒）',
+    code: 'Infection-8',
+    category: '检验科',
+    type: 'lab',
+    price: 180.0,
+    unit: '项',
+    specimen: '血清',
+    description: '术前/输血前常规感染筛查组合',
+    subCategory: '传染病筛查',
+  },
+  {
+    id: 'lab_147',
+    name: '乙肝五项（HBsAg/抗HBs/HBeAg/抗HBe/抗HBc）',
+    code: 'HBV-5',
+    category: '检验科',
+    type: 'lab',
+    price: 75.0,
+    unit: '项',
+    specimen: '血清',
+    description: '乙型肝炎病毒感染血清学标志物检测',
+    subCategory: '传染病筛查',
+  },
+
+  // —— 血型 ——
+  {
+    id: 'lab_148',
+    name: 'ABO血型鉴定',
+    code: 'ABO',
+    category: '检验科',
+    type: 'lab',
+    price: 20.0,
+    unit: '项',
+    specimen: '全血（EDTA抗凝）',
+    description: 'ABO血型系统正定型',
+    subCategory: '血型',
+  },
+  {
+    id: 'lab_149',
+    name: 'Rh血型鉴定',
+    code: 'Rh',
+    category: '检验科',
+    type: 'lab',
+    price: 25.0,
+    unit: '项',
+    specimen: '全血（EDTA抗凝）',
+    description: 'Rh(D)血型抗原检测',
+    subCategory: '血型',
+  },
+
+  // —— 组合项目补充 ——
+  {
+    id: 'lab_150',
+    name: '血常规+CRP',
+    code: 'CBC-CRP',
+    category: '检验科',
+    type: 'lab',
+    price: 45.0,
+    unit: '项',
+    specimen: '全血（EDTA抗凝）',
+    description: '全血细胞计数+C反应蛋白联合检测，感染筛查常用组合',
+    subCategory: '血常规',
+  },
+  {
+    id: 'lab_151',
+    name: '尿常规+尿沉渣',
+    code: 'UA-Sediment',
+    category: '检验科',
+    type: 'lab',
+    price: 30.0,
+    unit: '项',
+    specimen: '尿液',
+    description: '尿干化学+尿沉渣有形成分联合分析',
+    subCategory: '尿常规',
+  },
+  {
+    id: 'lab_152',
+    name: '尿微量白蛋白/肌酐比值（ACR）',
+    code: 'ACR',
+    category: '检验科',
+    type: 'lab',
+    price: 50.0,
+    unit: '项',
+    specimen: '随机尿',
+    description: '早期肾损伤筛查指标，糖尿病肾病/高血压肾病早期诊断',
+    subCategory: '尿常规',
+  },
+  {
+    id: 'lab_153',
+    name: '纤维蛋白（原）降解产物（FDP）',
+    code: 'FDP',
+    category: '检验科',
+    type: 'lab',
+    price: 40.0,
+    unit: '项',
+    specimen: '血浆',
+    description: '反映纤溶系统活性，用于DIC、血栓性疾病评估',
+    subCategory: '凝血功能',
+  },
+
+  // —— 男科/体液检验 ——
+  {
+    id: 'lab_154',
+    name: '精液常规',
+    code: 'Semen-Routine',
+    category: '检验科',
+    type: 'lab',
+    price: 60.0,
+    unit: '项',
+    specimen: '精液（手淫法留取）',
+    description: '精液量、液化时间、pH、精子浓度、活动率等基础指标',
+    subCategory: '体液',
+  },
+  {
+    id: 'lab_155',
+    name: '精液分析（含形态学）',
+    code: 'Semen-Analysis',
+    category: '检验科',
+    type: 'lab',
+    price: 150.0,
+    unit: '项',
+    specimen: '精液',
+    description: '计算机辅助精液分析+CASA形态学评估',
+    subCategory: '体液',
+  },
+  {
+    id: 'lab_156',
+    name: '前列腺液常规',
+    code: 'EPS-Routine',
+    category: '检验科',
+    type: 'lab',
+    price: 25.0,
+    unit: '项',
+    specimen: '前列腺液（按摩法留取）',
+    description: '卵磷脂小体、白细胞、红细胞等前列腺炎筛查指标',
+    subCategory: '体液',
+  },
+  {
+    id: 'lab_157',
+    name: '尿流率测定',
+    code: 'Uroflowmetry',
+    category: '检验科',
+    type: 'lab',
+    price: 40.0,
+    unit: '次',
+    specimen: '尿液',
+    description: '最大尿流率、平均尿流率、排尿量等，评估下尿路梗阻',
+    subCategory: '体液',
+  },
+
+  // ============================================================
+  // 扩充：放射科（新增项目）
+  // ============================================================
+
+  // —— MRI 补充 ——
+  {
+    id: 'rad_042',
+    name: '前列腺MRI（动态增强）',
+    code: 'PROSTATE-MRI',
+    category: '放射科',
+    type: 'imaging',
+    price: 1200.0,
+    unit: '部位',
+    description: '前列腺多参数MRI平扫+动态增强，PI-RADS评估',
+    subCategory: 'MRI',
+  },
+
+  // —— 乳腺钼靶 ——
+  {
+    id: 'rad_043',
+    name: '乳腺钼靶（双侧）',
+    code: 'Mammography',
+    category: '放射科',
+    type: 'imaging',
+    price: 200.0,
+    unit: '部位',
+    description: '乳腺X线摄影，乳腺癌筛查与诊断首选',
+    subCategory: '乳腺钼靶',
+  },
+
+  // —— DR组合补充 ——
+  {
+    id: 'rad_044',
+    name: '胸部DR（正侧位）',
+    code: 'CXR-PA-LAT',
+    category: '放射科',
+    type: 'imaging',
+    price: 110.0,
+    unit: '部位',
+    description: '胸部正位+侧位联合摄片，肺部病变全面观察',
+    subCategory: 'X线',
+  },
+  {
+    id: 'rad_045',
+    name: '全脊柱DR（正侧位）',
+    code: 'Full-Spine-DR',
+    category: '放射科',
+    type: 'imaging',
+    price: 180.0,
+    unit: '部位',
+    description: '颈胸腰全脊柱正侧位，用于脊柱侧弯、退变评估',
+    subCategory: 'X线',
+  },
+
+  // ============================================================
+  // 扩充：超声科（新增项目）
+  // ============================================================
+
+  // —— 泌尿生殖补充 ——
+  {
+    id: 'us_034',
+    name: '经直肠前列腺彩超',
+    code: 'TRUS',
+    category: '超声科',
+    type: 'imaging',
+    price: 200.0,
+    unit: '部位',
+    description: '经直肠前列腺超声，分辨率更高，可引导穿刺活检',
+    subCategory: '泌尿生殖',
+  },
+  {
+    id: 'us_035',
+    name: '阴囊彩超',
+    code: 'Scrotum-US',
+    category: '超声科',
+    type: 'imaging',
+    price: 120.0,
+    unit: '部位',
+    description: '阴囊及内容物超声检查，睾丸、附睾、精索静脉评估',
+    subCategory: '泌尿生殖',
+  },
+
+  // ============================================================
+  // 扩充：内镜中心（新增项目）
+  // ============================================================
+
+  {
+    id: 'endo_022',
+    name: '无痛胃肠镜联合检查',
+    code: 'Painless-GI',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 1380.0,
+    unit: '次',
+    description: '无痛胃镜+结肠镜联合检查，一次麻醉完成上下消化道',
+    subCategory: '消化道内镜',
+  },
+  {
+    id: 'endo_023',
+    name: '输尿管镜检查',
+    code: 'Ureteroscopy',
+    category: '内镜中心',
+    type: 'imaging',
+    price: 600.0,
+    unit: '次',
+    description: '输尿管镜下观察与取石/活检操作',
+    subCategory: '内镜',
+  },
+
+  // ============================================================
+  // 扩充：功能科（男科/眼科/听力学）
+  // ============================================================
+
+  // —— 男科补充 ——
+  {
+    id: 'func_027',
+    name: 'RigiScan阴茎硬度监测',
+    code: 'RigiScan',
+    category: '功能科',
+    type: 'imaging',
+    price: 600.0,
+    unit: '次',
+    description: '阴茎勃起硬度与膨胀度定量监测，ED鉴别诊断',
+    subCategory: '男科',
+  },
+
+  // —— 听力学 ——
+  {
+    id: 'func_028',
+    name: '纯音测听',
+    code: 'PTA',
+    category: '功能科',
+    type: 'imaging',
+    price: 60.0,
+    unit: '次',
+    description: '气导骨导纯音听阈测定，听力损失程度与性质评估',
+    subCategory: '听力学',
+  },
+
+  // —— 眼科功能检查 ——
+  {
+    id: 'func_029',
+    name: '视野检查',
+    code: 'Perimetry',
+    category: '功能科',
+    type: 'imaging',
+    price: 80.0,
+    unit: '次',
+    description: '自动视野计检查，青光眼及视神经病变诊断',
+    subCategory: '眼科',
+  },
+  {
+    id: 'func_030',
+    name: '眼压检查（非接触式）',
+    code: 'NCT',
+    category: '功能科',
+    type: 'imaging',
+    price: 30.0,
+    unit: '次',
+    description: '非接触式眼压计测量，青光眼筛查首选',
+    subCategory: '眼科',
   },
 ];
 

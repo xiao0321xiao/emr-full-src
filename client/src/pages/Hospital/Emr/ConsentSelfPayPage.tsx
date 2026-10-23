@@ -20,8 +20,9 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import { PatientSelector } from '@client/src/components/PatientSelector';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
@@ -48,6 +49,7 @@ interface SelfPayData {
   items: SelfPayItem[];
   consentOpinion: 'agree' | 'disagree';
   patientSignature: string;
+  patientSigUrl: string;
   doctorName: string;
   doctorSigned: boolean;
   signatureDate: string;
@@ -60,18 +62,18 @@ const DEFAULT_ITEMS: SelfPayItem[] = [
 ];
 
 export default function ConsentSelfPayPage() {
-  const defaultPatient = PATIENT_LIST[0];
   const initialState: SelfPayData = {
-    selectedPatientId: defaultPatient.id,
-    patientName: defaultPatient.name,
-    patientGender: defaultPatient.gender,
-    patientAge: String(defaultPatient.age),
-    department: defaultPatient.department,
-    bedNo: defaultPatient.bedNo,
-    patientNo: defaultPatient.patientNo,
+    selectedPatientId: '',
+    patientName: '',
+    patientGender: '男',
+    patientAge: '',
+    department: '',
+    bedNo: '',
+    patientNo: '',
     items: DEFAULT_ITEMS,
     consentOpinion: 'agree',
-    patientSignature: '',
+     patientSignature: '',
+     patientSigUrl: '',
     doctorName: '乐可',
     doctorSigned: false,
     signatureDate: new Date().toLocaleDateString('zh-CN'),
@@ -105,16 +107,16 @@ export default function ConsentSelfPayPage() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handlePatientChange = (patient: Patient) => {
+  const handlePatientChange = (patient: Patient | null) => {
     setForm((prev) => ({
       ...prev,
-      selectedPatientId: patient.id,
-      patientName: patient.name,
-      patientGender: patient.gender,
-      patientAge: String(patient.age),
-      department: patient.department,
-      bedNo: patient.bedNo,
-      patientNo: patient.patientNo,
+      selectedPatientId: patient?.id ?? '',
+      patientName: patient?.name ?? '',
+      patientGender: patient?.gender ?? '男',
+      patientAge: patient ? String(patient.age) : '',
+      department: patient?.department ?? '',
+      bedNo: patient?.bedNo ?? '',
+      patientNo: patient?.patientNo ?? '',
     }));
   };
 
@@ -178,18 +180,26 @@ export default function ConsentSelfPayPage() {
         .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
         table { width: 100%; border-collapse: collapse; margin: 10px 0; }
         th { border: 1px solid #ccc; padding: 8px; background: #f0f0f0; text-align: center; }
-        .signature-block { margin-top: 60px; display: flex; justify-content: space-between; }
-        .signature-col { text-align: center; flex: 1; }
-        .signature-line { border-bottom: 1px solid #000; width: 120px; margin: 40px auto 4px; }
+         .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
+         .signature-col { flex: 1; }
+         .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+         .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+         .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 32px; position: relative; }
+         .signature-img { position: absolute; bottom: 2px; left: 0; height: 36px; object-fit: contain; transform: rotate(-6deg); }
         .notice-box { border: 1px solid #ccc; padding: 12px; background: #fafafa; margin: 12px 0; white-space: pre-wrap; }
       </style></head><body>
-      <div class="print-header">
-        <img src="${nailongEmblem}" class="print-emblem" alt="院徽" />
-        <div style="font-size:16px;font-weight:bold;margin-top:8px;">奶龙国第一人民医院</div>
-        <div class="print-title">自费项目知情同意书</div>
-        <div class="print-subtitle">Informed Consent for Self-Pay Items</div>
-        <div class="print-divider"></div>
-      </div>
+       <div class="print-header">
+         <div style="display:inline-flex;align-items:center;gap:12px;">
+           <img src="${nailongEmblem}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
+           <div style="text-align:left;">
+             <div style="font-size:16px;font-weight:bold;">奶龙国第一人民医院</div>
+             <div style="font-size:12px;color:#666;margin-top:2px;letter-spacing:0.22em;text-align:justify;text-align-last:justify;">Nailong First People&apos;s Hospital</div>
+           </div>
+         </div>
+         <div class="print-title">自费项目知情同意书</div>
+         <div class="print-subtitle">Self-Pay Items Informed Consent</div>
+         <div class="print-divider"></div>
+       </div>
       <div class="patient-info">
         <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
         <div class="patient-info-grid">
@@ -211,18 +221,22 @@ export default function ConsentSelfPayPage() {
       <div class="notice-box">${form.noticeContent || '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。'}</div>
       <div class="section-title">患者/家属意见</div>
       <div>${form.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿使用上述自费项目，费用自行承担。' : '我已详细阅读并理解以上内容，不同意使用自费项目。'}</div>
-      <div class="signature-block">
-        <div class="signature-col">
-          <div class="signature-line"></div>
-          <div>患者/家属签名</div>
-          <div style="margin-top:4px;font-size:12px;">${form.patientSignature || '_______________'}</div>
-        </div>
-        <div class="signature-col">
-          <div class="signature-line"></div>
-          <div>医师签名</div>
-          <div style="margin-top:4px;font-size:12px;">${form.doctorName || '_______________'}</div>
-        </div>
-      </div>
+       <div class="signature-block">
+         <div class="signature-col">
+           <div class="signature-line-wrap">
+              <span class="signature-label">患者/家属签名：</span>
+              <span class="signature-line"></span>
+           </div>
+         </div>
+         <div class="signature-col">
+           <div class="signature-line-wrap">
+             <span class="signature-label">经治医师签名：</span>
+             <span class="signature-line">
+               ${form.doctorSigned ? `<img src="${getDoctorSignature(form.doctorName)}" class="signature-img" alt="医师签名" />` : ''}
+             </span>
+           </div>
+         </div>
+       </div>
       <div style="text-align:right;margin-top:20px;">日期：${form.signatureDate || new Date().toLocaleDateString('zh-CN')}</div>
       <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
       </body></html>
@@ -275,35 +289,42 @@ export default function ConsentSelfPayPage() {
         </div>
       </div>
 
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden">
-        <PatientSelector
-          selectedPatientId={form.selectedPatientId}
-          onSelect={handlePatientChange}
-        />
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
+        <span className="text-sm font-medium text-slate-600">当前患者：</span>
+        <div className="w-72">
+          <PatientSelect
+            value={form.selectedPatientId}
+            onChange={handlePatientChange}
+            placeholder="选择患者"
+          />
+        </div>
       </div>
 
-      <div className="max-w-4xl mx-auto" data-print-content>
-        <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
-          <div className="flex items-center gap-3">
-            <Image
-              src={nailongEmblem}
-              alt="医院院徽"
-              className="print-header-logo rounded-full object-cover"
-              style={{ height: '52px', width: '52px' }}
-            />
-            <div>
-              <div className="text-xl font-bold text-slate-800 tracking-wide">
-                奶龙国第一人民医院
-              </div>
-              <div className="text-xs text-slate-500 mt-0.5">
-                Nailong First People&apos;s Hospital
-              </div>
-            </div>
-          </div>
-          <div className="text-right text-xs text-slate-500">
-            <div>病案号：{form.patientNo}</div>
-          </div>
-        </div>
+       <div className="max-w-4xl mx-auto" data-print-content>
+         <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
+           <div className="flex items-center gap-3">
+             <Image
+               src={nailongEmblem}
+               alt="医院院徽"
+               className="print-header-logo rounded-full object-cover"
+               style={{ height: '52px', width: '52px' }}
+             />
+             <div>
+               <div className="text-xl font-bold text-slate-800 tracking-wide">
+                 奶龙国第一人民医院
+               </div>
+               <div
+                 className="text-xs text-slate-500 mt-0.5"
+                 style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
+               >
+                 Nailong First People&apos;s Hospital
+               </div>
+             </div>
+           </div>
+           <div className="text-right text-xs text-slate-500 mt-2 w-full">
+             <div>病案号：{form.patientNo}</div>
+           </div>
+         </div>
 
         <Card className="overflow-hidden">
           <CardContent className="p-8">
@@ -500,37 +521,49 @@ export default function ConsentSelfPayPage() {
               </div>
             </div>
 
-            <div className="border-t-2 border-slate-300 pt-5">
-              <h3 className="text-sm font-bold text-slate-700 mb-4 text-center">签 字 区</h3>
-              <div className="grid grid-cols-2 gap-6">
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">患者/家属签名</label>
-                  <div className="border border-slate-300 rounded-md p-3 bg-white">
-                    <Input
-                      value={form.patientSignature}
-                      onChange={(e) => updateField('patientSignature', e.target.value)}
-                      className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
-                      placeholder={FULL_WIDTH_SPACES}
-                    />
+             <div className="border-t-2 border-slate-300 pt-4 mt-2">
+               <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">签 字 区</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-sm text-slate-600 mb-1 block">患者/家属签名</label>
+                    <span className="inline-flex items-baseline gap-2 w-full">
+                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">患者/家属签名：</span>
+                      <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
+                    </span>
                   </div>
-                </div>
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">
-                    经治医师签名
-                    <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
-                  </label>
-                  <DoctorSignature
-                    doctorName={form.doctorName}
-                    showImage={form.doctorSigned}
-                    editable
-                    onSelect={handleDoctorSelect}
-                  />
-                </div>
-              </div>
-              <div className="text-right text-xs text-slate-500 mt-4">
-                日期：{form.signatureDate}
-              </div>
-            </div>
+                 <div>
+                   <label className="text-sm text-slate-600 mb-1 block">
+                     经治医师签名
+                     <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
+                   </label>
+                   <div className="flex items-center gap-2 flex-wrap">
+                     <div className="flex items-baseline gap-2 flex-1 min-w-0">
+                       <span className="flex-1 border-b border-slate-400 min-w-[80px] pb-0.5 inline-block">
+                         {form.doctorSigned ? (
+                           <Image
+                             src={getDoctorSignature(form.doctorName)}
+                             alt="医师签名"
+                             className="h-9 object-contain"
+                             style={{ transform: 'rotate(-6deg)' }}
+                           />
+                         ) : null}
+                       </span>
+                     </div>
+                     <div className="flex-shrink-0">
+                      <DoctorSignature
+                        doctorName={form.doctorName}
+                        showImage={form.doctorSigned}
+                        editable
+                        onSelect={handleDoctorSelect}
+                      />
+                    </div>
+                   </div>
+                 </div>
+               </div>
+               <div className="text-right text-xs text-slate-500 mt-3">
+                 日期：{form.signatureDate}
+               </div>
+             </div>
           </CardContent>
         </Card>
       </div>
@@ -585,11 +618,13 @@ export default function ConsentSelfPayPage() {
           [data-print-content] table td {
             border: 1px solid #cbd5e1 !important;
           }
-          .print-header {
-            display: flex !important;
-            align-items: center;
-            justify-content: space-between;
-          }
+           .print-header {
+             text-align: center !important;
+             display: flex !important;
+             flex-direction: column !important;
+             align-items: center !important;
+             justify-content: normal !important;
+           }
           .print-header-logo {
             height: 52px !important;
             width: 52px !important;

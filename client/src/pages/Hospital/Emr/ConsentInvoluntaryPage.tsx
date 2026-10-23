@@ -30,13 +30,14 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import { PatientSelector } from '@client/src/components/PatientSelector';
+import PatientSelect from '@client/src/components/PatientSelect';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal.gif';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -81,15 +82,14 @@ function formatDiagnosisStr(items: DiagnosisOption[]): string {
 
 export default function ConsentInvoluntaryPage() {
   const navigate = useNavigate();
-  const defaultPatient = PATIENT_LIST[0];
 
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(defaultPatient.id);
-  const [patientName, setPatientName] = useState(defaultPatient.name);
-  const [patientGender, setPatientGender] = useState<'男' | '女' | '其他'>(defaultPatient.gender);
-  const [patientAge, setPatientAge] = useState(String(defaultPatient.age));
-  const [department, setDepartment] = useState(defaultPatient.department);
-  const [bedNo, setBedNo] = useState(defaultPatient.bedNo);
-  const [patientNo, setPatientNo] = useState(defaultPatient.patientNo);
+  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
+  const [patientName, setPatientName] = useState('');
+  const [patientGender, setPatientGender] = useState<'男' | '女' | '其他'>('男');
+  const [patientAge, setPatientAge] = useState('');
+  const [department, setDepartment] = useState('');
+  const [bedNo, setBedNo] = useState('');
+  const [patientNo, setPatientNo] = useState('');
 
   const [diagnosisItems, setDiagnosisItems] = useState<DiagnosisOption[]>([]);
   const [diagnosisText, setDiagnosisText] = useState('');
@@ -107,7 +107,9 @@ export default function ConsentInvoluntaryPage() {
   const [patientOpinion, setPatientOpinion] = useState<'agree' | 'disagree'>('disagree');
   const [guardianOpinion, setGuardianOpinion] = useState<'agree' | 'disagree'>('agree');
   const [patientSignature, setPatientSignature] = useState('');
+  const [patientSigUrl, setPatientSigUrl] = useState('');
   const [guardianSignature, setGuardianSignature] = useState('');
+  const [guardianSigUrl, setGuardianSigUrl] = useState('');
 
   const [doctorName, setDoctorName] = useState('乐可');
   const [doctorSigned, setDoctorSigned] = useState(false);
@@ -151,7 +153,9 @@ export default function ConsentInvoluntaryPage() {
         if (data.patientOpinion) setPatientOpinion(data.patientOpinion);
         if (data.guardianOpinion) setGuardianOpinion(data.guardianOpinion);
         if (data.patientSignature !== undefined) setPatientSignature(data.patientSignature);
+        if (data.patientSigUrl !== undefined) setPatientSigUrl(data.patientSigUrl);
         if (data.guardianSignature !== undefined) setGuardianSignature(data.guardianSignature);
+        if (data.guardianSigUrl !== undefined) setGuardianSigUrl(data.guardianSigUrl);
         if (data.doctorName) setDoctorName(data.doctorName);
         if (data.doctorSigned !== undefined) setDoctorSigned(data.doctorSigned);
       }
@@ -161,7 +165,19 @@ export default function ConsentInvoluntaryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handlePatientChange = (patient: Patient) => {
+  const handlePatientChange = (patient: Patient | null) => {
+    if (!patient) {
+      setSelectedPatientId('');
+      setPatientName('');
+      setPatientGender('男');
+      setPatientAge('');
+      setDepartment('');
+      setBedNo('');
+      setPatientNo('');
+      setDiagnosisText('');
+      setDiagnosisItems([]);
+      return;
+    }
     setSelectedPatientId(patient.id);
     setPatientName(patient.name);
     setPatientGender(patient.gender);
@@ -181,8 +197,10 @@ export default function ConsentInvoluntaryPage() {
     setReferralPerson('');
     setPatientOpinion('disagree');
     setGuardianOpinion('agree');
-    setPatientSignature('');
-    setGuardianSignature('');
+     setPatientSignature('');
+     setPatientSigUrl('');
+     setGuardianSignature('');
+     setGuardianSigUrl('');
     setDoctorName('乐可');
     setDoctorSigned(false);
   };
@@ -204,7 +222,7 @@ export default function ConsentInvoluntaryPage() {
       <style>
         @page { size: A4; margin: 2cm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
-        .print-header { margin-bottom: 20px; }
+        .print-header { text-align: center; margin-bottom: 20px; }
         .print-letterhead { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
         .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
         .print-hospital-name { font-size: 22px; font-weight: bold; letter-spacing: 2px; color: #000; }
@@ -218,25 +236,26 @@ export default function ConsentInvoluntaryPage() {
         .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
         .legal-notice { border: 1px solid #999; padding: 12px; background: #f5f5f5; margin: 12px 0; font-size: 13px; }
         .legal-notice p { margin: 4px 0; }
-        .signature-block { margin-top: 60px; display: flex; justify-content: space-between; gap: 40px; }
+        .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 40px; }
         .signature-col { flex: 1; }
-        .signature-row { display: flex; align-items: flex-end; gap: 8px; margin-top: 32px; }
-        .signature-label { white-space: nowrap; font-size: 14px; line-height: 1; padding-bottom: 4px; }
-        .signature-line { flex: 1; border-bottom: 1px solid #000; min-width: 100px; }
-        .signature-value { font-size: 14px; text-align: center; margin-bottom: 4px; font-family: "KaiTi", "楷体", serif; }
+        .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+        .signature-label { white-space: nowrap; font-size: 14px; line-height: 1; padding-bottom: 4px; flex-shrink: 0; }
+        .signature-line { flex: 1; border-bottom: 1px solid #000; min-width: 100px; display: inline-block; min-height: 32px; position: relative; }
+        .signature-img { position: absolute; bottom: 2px; left: 0; height: 36px; object-fit: contain; transform: rotate(-6deg); }
         .signature-sub { font-size: 12px; margin-top: 6px; }
+        .seal-stamp { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); width: 158px; height: 158px; z-index: 0; pointer-events: none; opacity: 1; }
       </style></head><body>
-      <div class="print-header">
-         <div class="print-letterhead">
-           <img src="${nailongEmblem}" class="print-emblem" alt="院徽" />
-           <div>
-             <div class="print-hospital-name">奶龙国第一人民医院</div>
-             <div class="print-hospital-sub">Nailong First People&apos;s Hospital</div>
+         <div class="print-header">
+           <div style="display:inline-flex;align-items:center;gap:12px;">
+             <img src="${nailongEmblem}" class="print-emblem" alt="院徽" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
+             <div style="text-align:left;">
+               <div style="font-size:22px;font-weight:bold;letter-spacing:2px;color:#000;">奶龙国第一人民医院</div>
+               <div style="font-size:11px;color:#666;margin-top:2px;letter-spacing:0.22em;text-align:justify;text-align-last:justify;">Nailong First People&apos;s Hospital</div>
+             </div>
            </div>
+           <div class="print-title">非自愿住院治疗通知书</div>
+           <div class="print-divider"></div>
          </div>
-         <div class="print-title">非自愿住院治疗通知书</div>
-         <div class="print-divider"></div>
-       </div>
       <div class="patient-info">
         <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
         <div class="patient-info-grid">
@@ -258,26 +277,30 @@ export default function ConsentInvoluntaryPage() {
       <div class="legal-notice">
         ${LEGAL_NOTICE_ITEMS.map((item: string) => `<p>${item}</p>`).join('')}
       </div>
-      <div class="signature-block">
-         <div class="signature-col">
-           <div class="signature-row">
-             <span class="signature-label">监护人/家属签名：</span>
-             <span class="signature-line"></span>
-           </div>
-           <div class="signature-sub">与患者关系：${guardianRelation || '_______________'}</div>
-         </div>
-         <div class="signature-col">
-           <div class="signature-row">
-             <span class="signature-label">医师签名：</span>
-             <span class="signature-line"></span>
-           </div>
-         </div>
-       </div>
-       <div style="text-align:right;margin-top:40px;position:relative;">
-         <img src="${hospitalSeal}" style="position:absolute;right:20px;bottom:-10px;width:158px;height:158px;opacity:0.4;z-index:0;pointer-events:none;" alt="医院公章" />
-         <div style="position:relative;z-index:1;">日期：${noticeDate || new Date().toLocaleDateString('zh-CN')}</div>
-         <div style="position:relative;z-index:1;font-size:12px;color:#666;margin-top:4px;">（医院盖章处）</div>
-       </div>
+       <div class="signature-block">
+          <div class="signature-col">
+            <div class="signature-line-wrap">
+              <span class="signature-label">监护人/家属签名：</span>
+              <span class="signature-line"></span>
+            </div>
+            <div class="signature-sub">与患者关系：${guardianRelation || '_______________'}</div>
+          </div>
+          <div class="signature-col">
+            <div class="signature-line-wrap">
+              <span class="signature-label">医师签名：</span>
+              <span class="signature-line">
+                ${doctorSigned ? `<img src="${getDoctorSignature(doctorName)}" class="signature-img" alt="医师签名" />` : ''}
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="seal-date-block" style="break-inside:avoid;page-break-inside:avoid;">
+          <div style="text-align:right;position:relative;">
+            <img src="${hospitalSeal}" class="seal-stamp" alt="医院公章" />
+            <div style="position:relative;z-index:1;">日期：${noticeDate || new Date().toLocaleDateString('zh-CN')}</div>
+            <div style="position:relative;z-index:1;font-size:12px;color:#666;margin-top:4px;">（医院盖章处）</div>
+          </div>
+        </div>
       <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
       </body></html>
     `);
@@ -292,7 +315,7 @@ export default function ConsentInvoluntaryPage() {
         selectedBases, customBasisDetail, medicalOpinion,
         guardianName, guardianRelation, guardianPhone,
         referralUnit, referralPerson, patientOpinion, guardianOpinion,
-        patientSignature, guardianSignature,
+        patientSignature, patientSigUrl, guardianSignature, guardianSigUrl,
         doctorName, doctorSigned, noticeDate,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -342,15 +365,19 @@ export default function ConsentInvoluntaryPage() {
         </div>
       </div>
 
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden">
-        <PatientSelector
-          selectedPatientId={selectedPatientId}
-          onSelect={handlePatientChange}
-        />
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
+        <span className="text-sm font-medium text-slate-600">当前患者：</span>
+        <div className="w-72">
+          <PatientSelect
+            value={selectedPatientId}
+            onChange={handlePatientChange}
+            placeholder="选择患者"
+          />
+        </div>
       </div>
 
       <div className="max-w-4xl mx-auto" data-print-content>
-        <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
+        <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
           <div className="flex items-center gap-3">
             <Image
               src={nailongEmblem}
@@ -362,12 +389,15 @@ export default function ConsentInvoluntaryPage() {
               <div className="text-lg font-bold text-slate-800 tracking-wide">
                 奶龙国第一人民医院
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">
+              <div
+                className="text-xs text-slate-500 mt-0.5"
+                style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
+              >
                 Nailong First People&apos;s Hospital
               </div>
             </div>
           </div>
-          <div className="text-right text-xs text-slate-600">
+          <div className="text-right text-xs text-slate-600 mt-2 w-full">
             <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
             <div>科室：{department} &nbsp; 床号：{bedNo} &nbsp; 住院号：{patientNo}</div>
           </div>
@@ -375,21 +405,26 @@ export default function ConsentInvoluntaryPage() {
 
         <Card>
           <CardContent className="p-8">
-            <div className="flex items-center gap-3 mb-6">
-              <Image
-                src={nailongEmblem}
-                alt="院徽"
-                className="w-12 h-12 rounded-full object-cover flex-shrink-0"
-              />
-              <div>
-                <div className="text-xl font-bold text-slate-800 tracking-wide">
-                  奶龙国第一人民医院
-                </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  Nailong First People&apos;s Hospital
-                </div>
-              </div>
-            </div>
+             <div className="flex flex-col items-center mb-6">
+               <div className="flex items-center gap-3">
+                 <Image
+                   src={nailongEmblem}
+                   alt="院徽"
+                   className="w-12 h-12 rounded-full object-cover flex-shrink-0"
+                 />
+                 <div className="text-left">
+                   <div className="text-xl font-bold text-slate-800 tracking-wide">
+                     奶龙国第一人民医院
+                   </div>
+                   <div
+                     className="text-xs text-slate-500 mt-0.5"
+                     style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
+                   >
+                     Nailong First People&apos;s Hospital
+                   </div>
+                 </div>
+               </div>
+             </div>
             <h1 className="text-2xl font-bold text-center text-slate-800 mb-2">非自愿住院治疗通知书</h1>
             <p className="text-center text-slate-500 text-xs mb-6">Involuntary Hospitalization Notice</p>
 
@@ -533,90 +568,78 @@ export default function ConsentInvoluntaryPage() {
               </div>
             </div>
 
-            {/* 患者/监护人意见 */}
-            <div className="border-t-2 border-slate-300 pt-5">
-              <h3 className="text-sm font-bold text-slate-700 mb-4 text-center">意 见 与 签 字</h3>
+             {/* 患者/监护人意见 */}
+             <div className="border-t-2 border-slate-300 pt-4 mt-2">
+               <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">意 见 与 签 字</h3>
 
-              <div className="space-y-4 mb-5">
-                <div className="p-3 border border-slate-200 rounded-lg bg-slate-50/50">
-                  <div className="text-sm font-medium text-slate-700 mb-2">患者本人意见</div>
-                  <RadioGroup
-                    value={patientOpinion}
-                    onValueChange={(v) => setPatientOpinion(v as typeof patientOpinion)}
-                    className="flex gap-6"
-                  >
-                    <div className="flex items-center gap-2">
-                      <RadioGroupItem value="agree" id="pa" />
-                      <Label htmlFor="pa" className="text-sm text-emerald-600">
-                        <CheckCircle className="w-4 h-4 inline mr-1" />同意住院
-                      </Label>
+               <div className="space-y-3 mb-4">
+                 <div className="p-3 border border-slate-200 rounded-lg bg-slate-50/50">
+                   <div className="text-sm font-medium text-slate-700 mb-2">患者本人意见</div>
+                   <RadioGroup
+                     value={patientOpinion}
+                     onValueChange={(v) => setPatientOpinion(v as typeof patientOpinion)}
+                     className="flex gap-6"
+                   >
+                     <div className="flex items-center gap-2">
+                       <RadioGroupItem value="agree" id="pa" />
+                       <Label htmlFor="pa" className="text-sm text-emerald-600">
+                         <CheckCircle className="w-4 h-4 inline mr-1" />同意住院
+                       </Label>
+                     </div>
+                     <div className="flex items-center gap-2">
+                       <RadioGroupItem value="disagree" id="pd" />
+                       <Label htmlFor="pd" className="text-sm text-red-600">不同意住院</Label>
+                     </div>
+                   </RadioGroup>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">患者签名：</span>
+                      <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
                     </div>
-                    <div className="flex items-center gap-2">
-                      <RadioGroupItem value="disagree" id="pd" />
-                      <Label htmlFor="pd" className="text-sm text-red-600">不同意住院</Label>
-                    </div>
-                  </RadioGroup>
-                  <div className="mt-3">
-                    <label className="text-xs text-slate-600 mb-1 block">患者签名</label>
-                    <div className="border border-slate-300 rounded-md p-2 bg-white">
-                      <Input
-                        value={patientSignature}
-                        onChange={(e) => setPatientSignature(e.target.value)}
-                        className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
-                        placeholder={FULL_WIDTH_SPACES}
-                      />
-                    </div>
-                  </div>
-                </div>
+                 </div>
 
-                <div className="p-3 border border-slate-200 rounded-lg bg-slate-50/50">
-                  <div className="text-sm font-medium text-slate-700 mb-2">监护人/近亲属意见</div>
-                  <RadioGroup
-                    value={guardianOpinion}
-                    onValueChange={(v) => setGuardianOpinion(v as typeof guardianOpinion)}
-                    className="flex gap-6"
-                  >
-                    <div className="flex items-center gap-2">
-                      <RadioGroupItem value="agree" id="ga" />
-                      <Label htmlFor="ga" className="text-sm text-emerald-600">
-                        <CheckCircle className="w-4 h-4 inline mr-1" />同意非自愿住院
-                      </Label>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <RadioGroupItem value="disagree" id="gd" />
-                      <Label htmlFor="gd" className="text-sm text-red-600">不同意</Label>
-                    </div>
-                  </RadioGroup>
-                  <div className="mt-3 space-y-2">
-                    <div className="flex items-baseline gap-2">
-                      <label className="text-xs text-slate-600 whitespace-nowrap flex-shrink-0">监护人/家属签名：</label>
-                      <Input
-                        value={guardianSignature}
-                        onChange={(e) => setGuardianSignature(e.target.value)}
-                        className="border-0 border-b border-slate-300 rounded-none px-1 h-7 text-base font-serif italic text-slate-700 bg-transparent shadow-none focus-visible:ring-0 focus-visible:border-blue-500 flex-1"
-                        placeholder="请签名"
-                      />
-                    </div>
-                    <div className="flex items-baseline gap-2">
-                      <label className="text-xs text-slate-600 whitespace-nowrap flex-shrink-0">与患者关系：</label>
-                      <Select value={guardianRelation} onValueChange={setGuardianRelation}>
-                        <SelectTrigger className="border-0 border-b border-slate-300 rounded-none h-7 px-1 bg-transparent focus:ring-0 min-w-[120px]">
-                          <SelectValue placeholder="请选择关系" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="配偶">配偶</SelectItem>
-                          <SelectItem value="父亲">父亲</SelectItem>
-                          <SelectItem value="母亲">母亲</SelectItem>
-                          <SelectItem value="儿子">儿子</SelectItem>
-                          <SelectItem value="女儿">女儿</SelectItem>
-                          <SelectItem value="兄弟姐妹">兄弟姐妹</SelectItem>
-                          <SelectItem value="法定监护人">法定监护人</SelectItem>
-                          <SelectItem value="其他">其他</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                </div>
+                 <div className="p-3 border border-slate-200 rounded-lg bg-slate-50/50">
+                   <div className="text-sm font-medium text-slate-700 mb-2">监护人/近亲属意见</div>
+                   <RadioGroup
+                     value={guardianOpinion}
+                     onValueChange={(v) => setGuardianOpinion(v as typeof guardianOpinion)}
+                     className="flex gap-6"
+                   >
+                     <div className="flex items-center gap-2">
+                       <RadioGroupItem value="agree" id="ga" />
+                       <Label htmlFor="ga" className="text-sm text-emerald-600">
+                         <CheckCircle className="w-4 h-4 inline mr-1" />同意非自愿住院
+                       </Label>
+                     </div>
+                     <div className="flex items-center gap-2">
+                       <RadioGroupItem value="disagree" id="gd" />
+                       <Label htmlFor="gd" className="text-sm text-red-600">不同意</Label>
+                     </div>
+                   </RadioGroup>
+                   <div className="mt-2 space-y-2">
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">监护人/家属签名：</span>
+                        <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
+                      </div>
+                     <div className="flex items-baseline gap-2">
+                       <label className="text-xs text-slate-600 whitespace-nowrap flex-shrink-0">与患者关系：</label>
+                       <Select value={guardianRelation} onValueChange={setGuardianRelation}>
+                         <SelectTrigger className="border-0 border-b border-slate-300 rounded-none h-7 px-1 bg-transparent focus:ring-0 min-w-[120px]">
+                           <SelectValue placeholder="请选择关系" />
+                         </SelectTrigger>
+                         <SelectContent>
+                           <SelectItem value="配偶">配偶</SelectItem>
+                           <SelectItem value="父亲">父亲</SelectItem>
+                           <SelectItem value="母亲">母亲</SelectItem>
+                           <SelectItem value="儿子">儿子</SelectItem>
+                           <SelectItem value="女儿">女儿</SelectItem>
+                           <SelectItem value="兄弟姐妹">兄弟姐妹</SelectItem>
+                           <SelectItem value="法定监护人">法定监护人</SelectItem>
+                           <SelectItem value="其他">其他</SelectItem>
+                         </SelectContent>
+                       </Select>
+                     </div>
+                   </div>
+                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
@@ -638,43 +661,45 @@ export default function ConsentInvoluntaryPage() {
                 </div>
               </div>
 
-              <div className="pt-4 border-t border-dashed border-slate-300">
-                <div className="flex items-end justify-between gap-6 flex-wrap">
-                  <div className="flex items-baseline gap-2 min-w-[200px]">
-                    <span className="text-sm text-slate-600 whitespace-nowrap">经治医师签名：</span>
-                    <span className="flex-1 border-b border-slate-400 min-w-[120px] pb-0.5 inline-block">
-                      {doctorSigned ? (
-                        <span
-                          className="text-base font-bold text-slate-800"
-                          style={{ fontFamily: '"KaiTi", "楷体", serif' }}
-                        >
-                          {doctorName}
-                        </span>
-                      ) : null}
-                    </span>
-                  </div>
-                  <div className="text-right relative flex-shrink-0">
-                    <DoctorSignature
-                      doctorName={doctorName}
-                      showImage={doctorSigned}
-                      editable
-                      buttonMode
-                      onSelect={handleDoctorSelect}
-                      onRevoke={() => setDoctorSigned(false)}
-                      label="点击签名"
-                    />
-                  </div>
-                </div>
-                <div className="text-right relative mt-2">
-                  <Image
-                    src={hospitalSeal}
-                    alt="医院公章"
-                    className="absolute right-4 bottom-0 w-[158px] h-[158px] opacity-40 -z-0 pointer-events-none print:opacity-40"
-                  />
-                  <div className="relative z-10 text-sm text-slate-600">{noticeDate}</div>
-                  <div className="relative z-10 text-xs text-slate-500 mt-1">（医院盖章处）</div>
-                </div>
-              </div>
+               <div className="pt-3 border-t border-dashed border-slate-300">
+                 <div className="flex items-end justify-between gap-6 flex-wrap">
+                   <div className="flex items-center gap-2 min-w-[200px] flex-wrap">
+                     <div className="flex items-baseline gap-2 flex-1 min-w-0">
+                       <span className="text-sm text-slate-600 whitespace-nowrap flex-shrink-0">经治医师签名：</span>
+                       <span className="flex-1 border-b border-slate-400 min-w-[80px] pb-0.5 inline-block">
+                         {doctorSigned ? (
+                           <Image
+                             src={getDoctorSignature(doctorName)}
+                             alt="医师签名"
+                             className="h-9 object-contain"
+                             style={{ transform: 'rotate(-6deg)' }}
+                           />
+                         ) : null}
+                       </span>
+                     </div>
+                   </div>
+                   <div className="flex-shrink-0">
+                     <DoctorSignature
+                       doctorName={doctorName}
+                       showImage={doctorSigned}
+                       editable
+                       buttonMode
+                       onSelect={handleDoctorSelect}
+                       onRevoke={() => setDoctorSigned(false)}
+                       label="点击签名"
+                     />
+                   </div>
+                 </div>
+                 <div className="text-right relative mt-2" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                   <Image
+                     src={hospitalSeal}
+                     alt="医院公章"
+                     className="absolute right-4 top-1/2 -translate-y-1/2 w-[158px] h-[158px] opacity-100 -z-0 pointer-events-none print:opacity-100"
+                   />
+                   <div className="relative z-10 text-sm text-slate-600">{noticeDate}</div>
+                   <div className="relative z-10 text-xs text-slate-500 mt-1">（医院盖章处）</div>
+                 </div>
+               </div>
             </div>
           </CardContent>
         </Card>
@@ -720,11 +745,12 @@ export default function ConsentInvoluntaryPage() {
             background: transparent !important;
             color: #1a202c !important;
           }
-          .print-header {
-            display: flex !important;
-            align-items: center;
-            justify-content: space-between;
-          }
+           .print-header {
+             text-align: center !important;
+             display: block !important;
+             align-items: normal !important;
+             justify-content: normal !important;
+           }
           .print-header-logo {
             height: 44px !important;
             width: 44px !important;

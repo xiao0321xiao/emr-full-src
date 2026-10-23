@@ -21,10 +21,10 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { type Patient } from '@client/src/data/patients';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
-const MOCK_SURGERY_NOTE = `患者王建国，男，62岁，因"冠心病 不稳定型心绞痛"于2024年01月16日在局麻下行冠状动脉造影+经皮冠状动脉介入治疗（PCI）术。
+const MOCK_SURGERY_NOTE = `患者李仁杰，男，58岁，因"冠心病 不稳定型心绞痛"于2024年01月16日在局麻下行冠状动脉造影+经皮冠状动脉介入治疗（PCI）术。
 
 【术前诊断】
 1. 冠心病 不稳定型心绞痛
@@ -297,8 +297,8 @@ export default function EmrSurgeryNotePage() {
               </div>
             </div>
             <div className="print-patient-info">
-              <div>姓名：王建国 &nbsp; 性别：男 &nbsp; 年龄：62岁</div>
-              <div>科室：心内科 &nbsp; 手术日期：2024-01-16 &nbsp; 住院号：ZY202401001</div>
+              <div>姓名：{patient?.name || '未选择'} &nbsp; 性别：{patient?.gender || '-'} &nbsp; 年龄：{patient?.age || '-'}岁</div>
+              <div>科室：{patient?.department || '-'} &nbsp; 手术日期：2024-01-16 &nbsp; 住院号：{patient?.patientNo || '-'}</div>
             </div>
           </div>
           <h1 className="print-title">手 术 记 录</h1>

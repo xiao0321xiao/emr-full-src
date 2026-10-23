@@ -21,8 +21,8 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import { PatientSelector } from '@client/src/components/PatientSelector';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import PatientSelect from '@client/src/components/PatientSelect';
+import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -44,7 +44,7 @@ const INITIAL_RECORDS: DiscussionRecord[] = [];
 
 export default function EmrDeathDiscussionPage() {
   const navigate = useNavigate();
-  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
+  const [patient, setPatient] = useState<Patient | null>(null);
   const [patientName, setPatientName] = useState('');
   const [records, setRecords] = useState<DiscussionRecord[]>([]);
   const [showNew, setShowNew] = useState(false);
@@ -54,14 +54,14 @@ export default function EmrDeathDiscussionPage() {
 
   // 切换患者时加载对应记录
   useEffect(() => {
-    if (!selectedPatientId) {
+    if (!patient) {
       setRecords([]);
       setShowNew(false);
       setEditingId(null);
       return;
     }
     try {
-      const key = `${STORAGE_KEY}_${selectedPatientId}`;
+      const key = `${STORAGE_KEY}_${patient.id}`;
       const saved = localStorage.getItem(key);
       if (saved) {
         setRecords(JSON.parse(saved));
@@ -73,18 +73,18 @@ export default function EmrDeathDiscussionPage() {
     } catch {
       setRecords([]);
     }
-  }, [selectedPatientId]);
+  }, [patient]);
 
   // 保存到 localStorage
   useEffect(() => {
-    if (!selectedPatientId) return;
+    if (!patient) return;
     try {
-      const key = `${STORAGE_KEY}_${selectedPatientId}`;
+      const key = `${STORAGE_KEY}_${patient.id}`;
       localStorage.setItem(key, JSON.stringify(records));
     } catch {
       // ignore
     }
-  }, [records, selectedPatientId]);
+  }, [records, patient]);
 
   const [date, setDate] = useState('');
   const [location, setLocation] = useState('');
@@ -106,9 +106,9 @@ export default function EmrDeathDiscussionPage() {
     setConclusion('');
   };
 
-  const handlePatientChange = (patient: Patient) => {
-    setSelectedPatientId(patient.id);
-    setPatientName(patient.name);
+  const handlePatientChange = (p: Patient | null) => {
+    setPatient(p);
+    setPatientName(p?.name || '');
     setShowNew(false);
     setEditingId(null);
     resetForm();
@@ -135,7 +135,7 @@ export default function EmrDeathDiscussionPage() {
   };
 
   const handleSave = () => {
-    if (!selectedPatientId) {
+    if (!patient) {
       toast.error('请先选择患者');
       return;
     }
@@ -210,11 +210,15 @@ export default function EmrDeathDiscussionPage() {
         </div>
       </div>
 
-      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden">
-        <PatientSelector
-          selectedPatientId={selectedPatientId}
-          onSelect={handlePatientChange}
-        />
+      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 print:hidden flex items-center gap-3">
+        <span className="text-sm font-medium text-slate-600">当前患者：</span>
+        <div className="w-72">
+          <PatientSelect
+            value={patient?.id || ''}
+            onChange={handlePatientChange}
+            placeholder="选择患者"
+          />
+        </div>
       </div>
 
       {showNew && (

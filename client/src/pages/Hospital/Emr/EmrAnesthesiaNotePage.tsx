@@ -18,10 +18,10 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import { type Patient } from '@client/src/data/patients';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
-const MOCK_ANESTHESIA_NOTE = `患者王建国，男，62岁，诊断"冠心病 不稳定型心绞痛"，拟行"冠脉造影+PCI术"，于2024年01月16日行局部麻醉。
+const MOCK_ANESTHESIA_NOTE = `患者李仁杰，男，58岁，诊断"冠心病 不稳定型心绞痛"，拟行"冠脉造影+PCI术"，于2024年01月16日行局部麻醉。
 
 【患者一般情况】
 患者神志清楚，精神可。术前访视：ASA II级。体重68kg，身高170cm。
@@ -283,8 +283,8 @@ export default function EmrAnesthesiaNotePage() {
               </div>
             </div>
             <div className="print-patient-info">
-              <div>姓名：王建国 &nbsp; 性别：男 &nbsp; 年龄：62岁</div>
-              <div>科室：心内科 &nbsp; 麻醉方式：局部麻醉 &nbsp; 住院号：ZY202401001</div>
+              <div>姓名：{patient?.name || '未选择'} &nbsp; 性别：{patient?.gender || '-'} &nbsp; 年龄：{patient?.age || '-'}岁</div>
+              <div>科室：{patient?.department || '-'} &nbsp; 麻醉方式：局部麻醉 &nbsp; 住院号：{patient?.patientNo || '-'}</div>
             </div>
           </div>
           <h1 className="print-title">麻 醉 记 录</h1>

@@ -2032,6 +2032,111 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
   // 阿胶（阿胶）
   { id: did('ejiao', 1), genericName: '阿胶', brandName: '阿胶', dosageForm: '胶剂', spec: '250g', packageSpec: '1盒/盒', manufacturer: '山东东阿阿胶', unit: '盒', price: 398.0, stock: 377, defaultUsage: '烊化服用', defaultFrequency: '每日1次(QD)', defaultDosage: '250g', category: '中成药' },
 
+  // ===== 男科药物 =====
+  // 枸橼酸西地那非
+  { id: did('sildenafil', 1), genericName: '枸橼酸西地那非片', brandName: '万艾可', dosageForm: '片剂', spec: '25mg', packageSpec: '7片/盒', manufacturer: '辉瑞制药', unit: '盒', price: 168.0, stock: 120, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '25mg', category: '男科用药' },
+  { id: did('sildenafil', 2), genericName: '枸橼酸西地那非片', brandName: '万艾可', dosageForm: '片剂', spec: '50mg', packageSpec: '5片/盒', manufacturer: '辉瑞制药', unit: '盒', price: 238.0, stock: 150, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '50mg', category: '男科用药' },
+  { id: did('sildenafil', 3), genericName: '枸橼酸西地那非片', brandName: '万艾可', dosageForm: '片剂', spec: '100mg', packageSpec: '5片/盒', manufacturer: '辉瑞制药', unit: '盒', price: 398.0, stock: 100, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '100mg', category: '男科用药' },
+  { id: did('sildenafil', 4), genericName: '枸橼酸西地那非片', brandName: '金戈', dosageForm: '片剂', spec: '50mg', packageSpec: '10片/盒', manufacturer: '白云山制药', unit: '盒', price: 238.0, stock: 200, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '50mg', category: '男科用药' },
+  { id: did('sildenafil', 5), genericName: '枸橼酸西地那非片', brandName: '金戈', dosageForm: '片剂', spec: '100mg', packageSpec: '10片/盒', manufacturer: '白云山制药', unit: '盒', price: 368.0, stock: 150, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '100mg', category: '男科用药' },
+  // 他达拉非
+  { id: did('tadalafil', 1), genericName: '他达拉非片', brandName: '希爱力', dosageForm: '片剂', spec: '5mg', packageSpec: '14片/盒', manufacturer: '礼来制药', unit: '盒', price: 268.0, stock: 120, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '5mg', category: '男科用药' },
+  { id: did('tadalafil', 2), genericName: '他达拉非片', brandName: '希爱力', dosageForm: '片剂', spec: '10mg', packageSpec: '4片/盒', manufacturer: '礼来制药', unit: '盒', price: 198.0, stock: 100, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '10mg', category: '男科用药' },
+  { id: did('tadalafil', 3), genericName: '他达拉非片', brandName: '希爱力', dosageForm: '片剂', spec: '20mg', packageSpec: '8片/盒', manufacturer: '礼来制药', unit: '盒', price: 388.0, stock: 80, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '20mg', category: '男科用药' },
+  { id: did('tadalafil', 4), genericName: '他达拉非片', brandName: '神度', dosageForm: '片剂', spec: '5mg', packageSpec: '28片/盒', manufacturer: '齐鲁制药', unit: '盒', price: 328.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '5mg', category: '男科用药' },
+  { id: did('tadalafil', 5), genericName: '他达拉非片', brandName: '神度', dosageForm: '片剂', spec: '20mg', packageSpec: '7片/盒', manufacturer: '齐鲁制药', unit: '盒', price: 198.0, stock: 150, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '20mg', category: '男科用药' },
+  // 盐酸达泊西汀
+  { id: did('dapoxetine', 1), genericName: '盐酸达泊西汀片', brandName: '必利劲', dosageForm: '片剂', spec: '30mg', packageSpec: '3片/盒', manufacturer: '美纳里尼', unit: '盒', price: 248.0, stock: 100, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '30mg', category: '男科用药' },
+  { id: did('dapoxetine', 2), genericName: '盐酸达泊西汀片', brandName: '艾时达', dosageForm: '片剂', spec: '30mg', packageSpec: '6片/盒', manufacturer: '四川科伦药业', unit: '盒', price: 198.0, stock: 150, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '30mg', category: '男科用药' },
+  // 盐酸伐地那非
+  { id: did('vardenafil', 1), genericName: '盐酸伐地那非片', brandName: '艾力达', dosageForm: '片剂', spec: '10mg', packageSpec: '4片/盒', manufacturer: '拜耳医药', unit: '盒', price: 268.0, stock: 80, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '10mg', category: '男科用药' },
+  { id: did('vardenafil', 2), genericName: '盐酸伐地那非片', brandName: '艾力达', dosageForm: '片剂', spec: '20mg', packageSpec: '4片/盒', manufacturer: '拜耳医药', unit: '盒', price: 358.0, stock: 60, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '20mg', category: '男科用药' },
+  // 十一酸睾酮
+  { id: did('testosterone-undecanoate', 1), genericName: '十一酸睾酮胶丸', brandName: '安特尔', dosageForm: '软胶囊', spec: '40mg', packageSpec: '16粒/盒', manufacturer: '欧加农制药', unit: '盒', price: 138.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '40mg', category: '男科用药' },
+  { id: did('testosterone-undecanoate', 2), genericName: '十一酸睾酮软胶囊', brandName: '安特尔', dosageForm: '软胶囊', spec: '40mg', packageSpec: '24粒/盒', manufacturer: '南京欧加农', unit: '盒', price: 168.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '40mg', category: '男科用药' },
+  // 锯叶棕提取物
+  { id: did('serenoa-repens', 1), genericName: '锯叶棕提取物胶囊', brandName: '柏诺特', dosageForm: '胶囊', spec: '160mg', packageSpec: '12粒/盒', manufacturer: '德国柏罗', unit: '盒', price: 128.0, stock: 120, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '160mg', category: '男科用药' },
+  { id: did('serenoa-repens', 2), genericName: '锯叶棕果实提取物软胶囊', brandName: '沙芭特', dosageForm: '软胶囊', spec: '160mg', packageSpec: '12粒/盒', manufacturer: '德国泰德', unit: '盒', price: 148.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '160mg', category: '男科用药' },
+
+  // ===== 褪黑素 =====
+  // 褪黑素
+  { id: did('melatonin', 1), genericName: '褪黑素片', brandName: '褪黑素', dosageForm: '片剂', spec: '1mg', packageSpec: '60片/瓶', manufacturer: '汤臣倍健', unit: '瓶', price: 68.0, stock: 200, defaultUsage: '口服', defaultFrequency: '睡前(qn)', defaultDosage: '1mg', category: '维生素' },
+  { id: did('melatonin', 2), genericName: '褪黑素片', brandName: '褪黑素', dosageForm: '片剂', spec: '3mg', packageSpec: '60片/瓶', manufacturer: '汤臣倍健', unit: '瓶', price: 88.0, stock: 200, defaultUsage: '口服', defaultFrequency: '睡前(qn)', defaultDosage: '3mg', category: '维生素' },
+  { id: did('melatonin', 3), genericName: '褪黑素片', brandName: '褪黑素', dosageForm: '片剂', spec: '5mg', packageSpec: '60片/瓶', manufacturer: '康恩贝', unit: '瓶', price: 98.0, stock: 180, defaultUsage: '口服', defaultFrequency: '睡前(qn)', defaultDosage: '5mg', category: '维生素' },
+  { id: did('melatonin', 4), genericName: '褪黑素维生素B6片', brandName: '褪黑素维B6', dosageForm: '片剂', spec: '3mg', packageSpec: '60片/瓶', manufacturer: '汤臣倍健', unit: '瓶', price: 98.0, stock: 150, defaultUsage: '口服', defaultFrequency: '睡前(qn)', defaultDosage: '3mg', category: '维生素' },
+
+  // ===== 输液/注射剂（基础输液） =====
+  // 5%葡萄糖注射液（补充更多规格）
+  { id: did('glucose-5', 1), genericName: '5%葡萄糖注射液', brandName: '葡萄糖注射液', dosageForm: '注射液', spec: '5% 100ml', packageSpec: '1瓶/袋', manufacturer: '四川科伦', unit: '袋', price: 4.8, stock: 600, defaultUsage: '静脉滴注', defaultFrequency: '每日1次(QD)', defaultDosage: '100ml', category: '注射剂' },
+  { id: did('glucose-5', 2), genericName: '5%葡萄糖注射液', brandName: '葡萄糖注射液', dosageForm: '注射液', spec: '5% 250ml', packageSpec: '1瓶/袋', manufacturer: '四川科伦', unit: '袋', price: 5.5, stock: 500, defaultUsage: '静脉滴注', defaultFrequency: '每日1次(QD)', defaultDosage: '250ml', category: '注射剂' },
+  { id: did('glucose-5', 3), genericName: '5%葡萄糖注射液', brandName: '葡萄糖注射液', dosageForm: '注射液', spec: '5% 500ml', packageSpec: '1瓶/袋', manufacturer: '四川科伦', unit: '袋', price: 7.0, stock: 400, defaultUsage: '静脉滴注', defaultFrequency: '每日1次(QD)', defaultDosage: '500ml', category: '注射剂' },
+  // 葡萄糖氯化钠注射液
+  { id: did('glucose-saline', 1), genericName: '葡萄糖氯化钠注射液', brandName: '糖盐水', dosageForm: '注射液', spec: '250ml', packageSpec: '1瓶/袋', manufacturer: '四川科伦', unit: '袋', price: 5.8, stock: 400, defaultUsage: '静脉滴注', defaultFrequency: '每日1次(QD)', defaultDosage: '250ml', category: '注射剂' },
+  { id: did('glucose-saline', 2), genericName: '葡萄糖氯化钠注射液', brandName: '糖盐水', dosageForm: '注射液', spec: '500ml', packageSpec: '1瓶/袋', manufacturer: '四川科伦', unit: '袋', price: 7.5, stock: 300, defaultUsage: '静脉滴注', defaultFrequency: '每日1次(QD)', defaultDosage: '500ml', category: '注射剂' },
+  // 复方氯化钠注射液
+  { id: did('compound-sodium-chloride', 1), genericName: '复方氯化钠注射液', brandName: '林格液', dosageForm: '注射液', spec: '500ml', packageSpec: '1瓶/袋', manufacturer: '四川科伦', unit: '袋', price: 8.5, stock: 300, defaultUsage: '静脉滴注', defaultFrequency: '每日1次(QD)', defaultDosage: '500ml', category: '注射剂' },
+  // 甘露醇注射液
+  { id: did('mannitol-20', 1), genericName: '甘露醇注射液', brandName: '甘露醇', dosageForm: '注射液', spec: '20% 250ml', packageSpec: '1瓶/袋', manufacturer: '四川科伦', unit: '瓶', price: 12.0, stock: 250, defaultUsage: '静脉滴注', defaultFrequency: '每6-8小时1次', defaultDosage: '250ml', category: '注射剂' },
+  // 甘油果糖注射液
+  { id: did('glycerol-fructose', 1), genericName: '甘油果糖注射液', brandName: '甘油果糖', dosageForm: '注射液', spec: '250ml', packageSpec: '1瓶/袋', manufacturer: '四川科伦', unit: '瓶', price: 28.0, stock: 200, defaultUsage: '静脉滴注', defaultFrequency: '每日1-2次', defaultDosage: '250ml', category: '注射剂' },
+  // 脂肪乳注射液
+  { id: did('fat-emulsion-20', 1), genericName: '脂肪乳注射液', brandName: '英脱利匹特', dosageForm: '注射液', spec: '20% 250ml', packageSpec: '1瓶/袋', manufacturer: '华瑞制药', unit: '瓶', price: 68.0, stock: 100, defaultUsage: '静脉滴注', defaultFrequency: '每日1次(QD)', defaultDosage: '250ml', category: '注射剂' },
+  { id: did('fat-emulsion-20', 2), genericName: '脂肪乳注射液', brandName: '力能', dosageForm: '注射液', spec: '20% 250ml', packageSpec: '1瓶/袋', manufacturer: '费森尤斯卡比', unit: '瓶', price: 78.0, stock: 80, defaultUsage: '静脉滴注', defaultFrequency: '每日1次(QD)', defaultDosage: '250ml', category: '注射剂' },
+  // 复方氨基酸注射液
+  { id: did('compound-amino-acid', 1), genericName: '复方氨基酸注射液', brandName: '凡命', dosageForm: '注射液', spec: '250ml', packageSpec: '1瓶/袋', manufacturer: '华瑞制药', unit: '瓶', price: 38.0, stock: 150, defaultUsage: '静脉滴注', defaultFrequency: '每日1次(QD)', defaultDosage: '250ml', category: '注射剂' },
+  { id: did('compound-amino-acid', 2), genericName: '复方氨基酸注射液(18AA)', brandName: '乐凡命', dosageForm: '注射液', spec: '250ml', packageSpec: '1瓶/袋', manufacturer: '费森尤斯卡比', unit: '瓶', price: 45.0, stock: 120, defaultUsage: '静脉滴注', defaultFrequency: '每日1次(QD)', defaultDosage: '250ml', category: '注射剂' },
+
+  // ===== 抗生素（补充规格） =====
+  // 注射用阿莫西林钠克拉维酸钾
+  { id: did('amoxicillin-clav', 1), genericName: '注射用阿莫西林钠克拉维酸钾', brandName: '安灭菌', dosageForm: '注射用粉针', spec: '1.2g', packageSpec: '10支/盒', manufacturer: '华北制药', unit: '盒', price: 88.0, stock: 100, defaultUsage: '静脉滴注', defaultFrequency: '每日2次(BID)', defaultDosage: '1.2g', category: '抗生素', needSkinTest: true },
+  // 注射用头孢呋辛钠
+  { id: did('cefuroxime-inj', 1), genericName: '注射用头孢呋辛钠', brandName: '西力欣', dosageForm: '注射用粉针', spec: '0.75g', packageSpec: '10支/盒', manufacturer: '葛兰素史克', unit: '盒', price: 128.0, stock: 100, defaultUsage: '静脉滴注', defaultFrequency: '每日2次(BID)', defaultDosage: '0.75g', category: '抗生素', needSkinTest: true },
+  // 盐酸左氧氟沙星氯化钠注射液（另规格）
+  { id: did('levofloxacin-inj', 1), genericName: '盐酸左氧氟沙星氯化钠注射液', brandName: '来立信', dosageForm: '注射液', spec: '0.2g/100ml', packageSpec: '1瓶/袋', manufacturer: '浙江医药', unit: '袋', price: 32.0, stock: 200, defaultUsage: '静脉滴注', defaultFrequency: '每日2次(BID)', defaultDosage: '0.2g', category: '抗生素' },
+  // 阿奇霉素注射液
+  { id: did('azithromycin-inj', 1), genericName: '阿奇霉素注射液', brandName: '阿奇霉素', dosageForm: '注射液', spec: '0.5g/250ml', packageSpec: '1瓶/袋', manufacturer: '石药集团', unit: '袋', price: 45.0, stock: 120, defaultUsage: '静脉滴注', defaultFrequency: '每日1次(QD)', defaultDosage: '0.5g', category: '抗生素' },
+  // 克拉霉素
+  { id: did('clarithromycin', 1), genericName: '克拉霉素片', brandName: '克拉仙', dosageForm: '片剂', spec: '0.25g', packageSpec: '8片/盒', manufacturer: '雅培制药', unit: '盒', price: 78.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.25g', category: '抗生素' },
+  { id: did('clarithromycin', 2), genericName: '克拉霉素片', brandName: '诺邦', dosageForm: '片剂', spec: '0.25g', packageSpec: '6片/盒', manufacturer: '江苏恒瑞', unit: '盒', price: 28.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.25g', category: '抗生素' },
+
+  // ===== 降压药（补充） =====
+  // 盐酸特拉唑嗪
+  { id: did('terazosin', 1), genericName: '盐酸特拉唑嗪片', brandName: '高特灵', dosageForm: '片剂', spec: '2mg', packageSpec: '14片/盒', manufacturer: '雅培制药', unit: '盒', price: 68.0, stock: 150, defaultUsage: '口服', defaultFrequency: '睡前(qn)', defaultDosage: '2mg', category: '心血管' },
+  { id: did('terazosin', 2), genericName: '盐酸特拉唑嗪片', brandName: '马沙尼', dosageForm: '片剂', spec: '2mg', packageSpec: '14片/盒', manufacturer: '北京赛科', unit: '盒', price: 32.0, stock: 200, defaultUsage: '口服', defaultFrequency: '睡前(qn)', defaultDosage: '2mg', category: '心血管' },
+  // 可乐定
+  { id: did('clonidine', 1), genericName: '盐酸可乐定片', brandName: '可乐定', dosageForm: '片剂', spec: '75μg', packageSpec: '100片/瓶', manufacturer: '常州制药', unit: '瓶', price: 18.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '75μg', category: '心血管' },
+
+  // ===== 降糖药（补充胰岛素） =====
+  // 胰岛素注射液（动物胰岛素/常规胰岛素）
+  { id: did('insulin-injection', 1), genericName: '胰岛素注射液', brandName: '普通胰岛素', dosageForm: '注射液', spec: '400U/10ml', packageSpec: '1瓶/盒', manufacturer: '江苏万邦', unit: '瓶', price: 28.0, stock: 200, defaultUsage: '皮下注射', defaultFrequency: '每日3次(TID)', defaultDosage: '4U', category: '内分泌' },
+  // 门冬胰岛素
+  { id: did('insulin-aspart', 1), genericName: '门冬胰岛素注射液', brandName: '诺和锐', dosageForm: '注射液', spec: '300U/3ml', packageSpec: '1支/盒', manufacturer: '诺和诺德', unit: '盒', price: 108.0, stock: 100, defaultUsage: '皮下注射', defaultFrequency: '每日3次(TID)', defaultDosage: '6U', category: '内分泌' },
+  { id: did('insulin-aspart', 2), genericName: '门冬胰岛素30注射液', brandName: '诺和锐30', dosageForm: '注射液', spec: '300U/3ml', packageSpec: '1支/盒', manufacturer: '诺和诺德', unit: '盒', price: 118.0, stock: 120, defaultUsage: '皮下注射', defaultFrequency: '每日2次(BID)', defaultDosage: '10U', category: '内分泌' },
+
+  // ===== 维生素及营养（补充） =====
+  // 维生素B6
+  { id: did('vitamin_b6', 1), genericName: '维生素B6片', brandName: '维生素B6', dosageForm: '片剂', spec: '10mg', packageSpec: '100片/瓶', manufacturer: '上海信谊药厂', unit: '瓶', price: 5.5, stock: 300, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '10mg', category: '维生素' },
+  // 维生素B12
+  { id: did('vitamin_b12', 1), genericName: '维生素B12片', brandName: '维生素B12', dosageForm: '片剂', spec: '500μg', packageSpec: '100片/瓶', manufacturer: '山西云鹏制药', unit: '瓶', price: 18.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '500μg', category: '维生素' },
+  // 叶酸
+  { id: did('folic_acid', 1), genericName: '叶酸片', brandName: '斯利安', dosageForm: '片剂', spec: '0.4mg', packageSpec: '93片/盒', manufacturer: '斯利安药业', unit: '盒', price: 48.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '0.4mg', category: '维生素' },
+  { id: did('folic_acid', 2), genericName: '叶酸片', brandName: '叶酸', dosageForm: '片剂', spec: '5mg', packageSpec: '100片/瓶', manufacturer: '江苏联环药业', unit: '瓶', price: 12.0, stock: 250, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '5mg', category: '维生素' },
+  // 维生素C
+  { id: did('vitamin_c', 1), genericName: '维生素C片', brandName: '维生素C', dosageForm: '片剂', spec: '0.1g', packageSpec: '100片/瓶', manufacturer: '东北制药', unit: '瓶', price: 5.0, stock: 400, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.1g', category: '维生素' },
+  // 维生素E
+  { id: did('vitamin_e', 1), genericName: '维生素E软胶囊', brandName: '维生素E', dosageForm: '软胶囊', spec: '0.1g', packageSpec: '60粒/瓶', manufacturer: '浙江医药', unit: '瓶', price: 38.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '0.1g', category: '维生素' },
+  // 维生素D3
+  { id: did('vitamin_d3', 1), genericName: '维生素D3滴剂', brandName: '伊可新', dosageForm: '滴剂', spec: '400IU', packageSpec: '30粒/盒', manufacturer: '山东达因海洋', unit: '盒', price: 45.0, stock: 300, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '400IU', category: '维生素' },
+  { id: did('vitamin_d3', 2), genericName: '维生素D3滴剂', brandName: '星鲨', dosageForm: '滴剂', spec: '400IU', packageSpec: '30粒/盒', manufacturer: '厦门星鲨', unit: '盒', price: 38.0, stock: 300, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '400IU', category: '维生素' },
+  { id: did('vitamin_d3', 3), genericName: '维生素D3滴剂', brandName: '星鲨', dosageForm: '滴剂', spec: '800IU', packageSpec: '30粒/盒', manufacturer: '厦门星鲨', unit: '盒', price: 55.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '800IU', category: '维生素' },
+  // 钙剂
+  { id: did('calcium_carbonate', 1), genericName: '碳酸钙D3片', brandName: '钙尔奇', dosageForm: '片剂', spec: '600mg', packageSpec: '60片/瓶', manufacturer: '惠氏制药', unit: '瓶', price: 68.0, stock: 250, defaultUsage: '口服', defaultFrequency: '每日1-2次', defaultDosage: '600mg', category: '维生素' },
+  { id: did('calcium_carbonate', 2), genericName: '碳酸钙D3片', brandName: '迪巧', dosageForm: '片剂', spec: '600mg', packageSpec: '60片/瓶', manufacturer: '安士制药', unit: '瓶', price: 58.0, stock: 250, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '600mg', category: '维生素' },
+  // 锌剂（葡萄糖酸锌）
+  { id: did('zinc_gluconate', 1), genericName: '葡萄糖酸锌片', brandName: '葡萄糖酸锌', dosageForm: '片剂', spec: '10mg', packageSpec: '100片/瓶', manufacturer: '上海信谊药厂', unit: '瓶', price: 15.0, stock: 250, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '10mg', category: '维生素' },
+  // 复合维生素B
+  { id: did('vitamin_b_complex', 1), genericName: '复合维生素B片', brandName: '复合维生素B', dosageForm: '片剂', spec: '100片', packageSpec: '100片/瓶', manufacturer: '上海信谊药厂', unit: '瓶', price: 8.0, stock: 300, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '1片', category: '维生素' },
+
 ];
 
 // 获取药品总数
