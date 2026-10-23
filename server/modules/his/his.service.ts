@@ -9,7 +9,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, or, ilike, count, sql, inArray } from 'drizzle-orm';
+import { eq, desc, and, or, ilike, count, sql, inArray, gte, lt, asc } from 'drizzle-orm';
 import { randomBytes, pbkdf2Sync } from 'crypto';
 import {
   hisDepartments,
@@ -37,6 +37,9 @@ import {
   assessmentTaskRecords,
   hisPatients,
   hisAdmissionRequests,
+  hisOutpatientSchedules,
+  hisInpatientSchedules,
+  hisNurseSchedules,
 } from '@server/database/schema';
 import { DRUG_SEEDS } from '@server/data/drug-seeds';
 import { EXAM_ITEM_SEEDS, EXAM_CATEGORIES } from '@server/data/exam-item-seeds';
@@ -128,10 +131,14 @@ import type {
   CreateClinicRecordRequest,
   PatientSearchItem,
   PatientSearchResponse,
-  HisAdmissionRequest,
-  HisAdmissionRequestListResponse,
-  CreateHisAdmissionRequestRequest,
-} from '@shared/api.interface';
+   HisAdmissionRequest,
+   HisAdmissionRequestListResponse,
+   CreateHisAdmissionRequestRequest,
+   HisOutpatientSchedule,
+   HisInpatientSchedule,
+   HisNurseSchedule,
+   HisScheduleListResponse,
+ } from '@shared/api.interface';
 
 const ITERATIONS = 100000;
 const KEY_LEN = 64;
@@ -718,6 +725,7 @@ export class HisService implements OnModuleInit {
       level: p.level || '',
       signatureUrl: p.signatureUrl || '',
       isActive: p.isActive !== false,
+      specialty: row.specialty || '',
       createdAt: row.createdAt ? toDateStr(row.createdAt) ?? '' : '',
     };
   }
@@ -1657,6 +1665,213 @@ export class HisService implements OnModuleInit {
       isActive: true,
       createdAt: new Date().toISOString(),
     };
+  }
+
+  // ========== HIS 排班管理 ==========
+
+  // 门诊排班列表，支持按科室、医生、星期几过滤
+  async listOutpatientSchedules(params: {
+    departmentId?: string;
+    doctorId?: string;
+    dayOfWeek?: number;
+  }): Promise<HisScheduleListResponse<HisOutpatientSchedule>> {
+    const conditions = [eq(hisOutpatientSchedules.isActive, true)];
+    if (params.departmentId) {
+      conditions.push(eq(hisOutpatientSchedules.departmentId, params.departmentId));
+    }
+    if (params.doctorId) {
+      conditions.push(eq(hisOutpatientSchedules.doctorId, params.doctorId));
+    }
+    if (params.dayOfWeek !== undefined) {
+      conditions.push(eq(hisOutpatientSchedules.dayOfWeek, params.dayOfWeek));
+    }
+    const where = and(...conditions);
+
+    const baseQuery = this.db
+      .select({
+        id: hisOutpatientSchedules.id,
+        doctorId: hisOutpatientSchedules.doctorId,
+        doctorName: appUsers.realName,
+        doctorTitle: appUsers.title,
+        departmentId: hisOutpatientSchedules.departmentId,
+        departmentName: hisDepartments.name,
+        dayOfWeek: hisOutpatientSchedules.dayOfWeek,
+        period: hisOutpatientSchedules.period,
+        roomNo: hisOutpatientSchedules.roomNo,
+        quota: hisOutpatientSchedules.quota,
+        isActive: hisOutpatientSchedules.isActive,
+      })
+      .from(hisOutpatientSchedules)
+      .leftJoin(appUsers, eq(hisOutpatientSchedules.doctorId, appUsers.id))
+      .leftJoin(hisDepartments, eq(hisOutpatientSchedules.departmentId, hisDepartments.id))
+      .where(where);
+
+    const [rows, totalResult] = await Promise.all([
+      baseQuery
+        .orderBy(
+          asc(hisOutpatientSchedules.dayOfWeek),
+          asc(hisOutpatientSchedules.departmentId),
+          asc(hisOutpatientSchedules.period),
+        )
+        .limit(500),
+      this.db
+        .select({ count: count() })
+        .from(hisOutpatientSchedules)
+        .where(where),
+    ]);
+
+    const total = totalResult[0]?.count ?? 0;
+    const items: HisOutpatientSchedule[] = rows.map((row) => ({
+      id: row.id,
+      doctorId: row.doctorId,
+      doctorName: row.doctorName ?? '',
+      doctorTitle: row.doctorTitle ?? '',
+      departmentId: row.departmentId ?? '',
+      departmentName: row.departmentName ?? '',
+      dayOfWeek: row.dayOfWeek,
+      period: row.period ?? '',
+      roomNo: row.roomNo ?? '',
+      quota: row.quota ?? 0,
+      isActive: row.isActive,
+    }));
+
+    return { items, total };
+  }
+
+  // 住院医生排班列表，支持按科室、医生、日期范围过滤
+  async listInpatientSchedules(params: {
+    departmentId?: string;
+    doctorId?: string;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<HisScheduleListResponse<HisInpatientSchedule>> {
+    const conditions = [eq(hisInpatientSchedules.isActive, true)];
+    if (params.departmentId) {
+      conditions.push(eq(hisInpatientSchedules.departmentId, params.departmentId));
+    }
+    if (params.doctorId) {
+      conditions.push(eq(hisInpatientSchedules.doctorId, params.doctorId));
+    }
+    if (params.startDate) {
+      conditions.push(gte(hisInpatientSchedules.scheduleDate, params.startDate));
+    }
+    if (params.endDate) {
+      conditions.push(lt(hisInpatientSchedules.scheduleDate, params.endDate));
+    }
+    const where = and(...conditions);
+
+    const baseQuery = this.db
+      .select({
+        id: hisInpatientSchedules.id,
+        doctorId: hisInpatientSchedules.doctorId,
+        doctorName: appUsers.realName,
+        doctorTitle: appUsers.title,
+        departmentId: hisInpatientSchedules.departmentId,
+        departmentName: hisDepartments.name,
+        scheduleDate: hisInpatientSchedules.scheduleDate,
+        shiftType: hisInpatientSchedules.shiftType,
+        isActive: hisInpatientSchedules.isActive,
+      })
+      .from(hisInpatientSchedules)
+      .leftJoin(appUsers, eq(hisInpatientSchedules.doctorId, appUsers.id))
+      .leftJoin(hisDepartments, eq(hisInpatientSchedules.departmentId, hisDepartments.id))
+      .where(where);
+
+    const [rows, totalResult] = await Promise.all([
+      baseQuery
+        .orderBy(
+          asc(hisInpatientSchedules.scheduleDate),
+          asc(hisInpatientSchedules.departmentId),
+          asc(hisInpatientSchedules.shiftType),
+        )
+        .limit(500),
+      this.db
+        .select({ count: count() })
+        .from(hisInpatientSchedules)
+        .where(where),
+    ]);
+
+    const total = totalResult[0]?.count ?? 0;
+    const items: HisInpatientSchedule[] = rows.map((row) => ({
+      id: row.id,
+      doctorId: row.doctorId,
+      doctorName: row.doctorName ?? '',
+      doctorTitle: row.doctorTitle ?? '',
+      departmentId: row.departmentId ?? '',
+      departmentName: row.departmentName ?? '',
+      scheduleDate: typeof row.scheduleDate === 'string' ? row.scheduleDate : String(row.scheduleDate),
+      shiftType: row.shiftType ?? '',
+      isActive: row.isActive,
+    }));
+
+    return { items, total };
+  }
+
+  // 护士排班列表，支持按科室、护士、日期范围过滤
+  async listNurseSchedules(params: {
+    departmentId?: string;
+    nurseId?: string;
+    startDate?: string;
+    endDate?: string;
+  }): Promise<HisScheduleListResponse<HisNurseSchedule>> {
+    const conditions = [eq(hisNurseSchedules.isActive, true)];
+    if (params.departmentId) {
+      conditions.push(eq(hisNurseSchedules.departmentId, params.departmentId));
+    }
+    if (params.nurseId) {
+      conditions.push(eq(hisNurseSchedules.nurseId, params.nurseId));
+    }
+    if (params.startDate) {
+      conditions.push(gte(hisNurseSchedules.scheduleDate, params.startDate));
+    }
+    if (params.endDate) {
+      conditions.push(lt(hisNurseSchedules.scheduleDate, params.endDate));
+    }
+    const where = and(...conditions);
+
+    const baseQuery = this.db
+      .select({
+        id: hisNurseSchedules.id,
+        nurseId: hisNurseSchedules.nurseId,
+        nurseName: appUsers.realName,
+        departmentId: hisNurseSchedules.departmentId,
+        departmentName: hisDepartments.name,
+        scheduleDate: hisNurseSchedules.scheduleDate,
+        shiftType: hisNurseSchedules.shiftType,
+        isActive: hisNurseSchedules.isActive,
+      })
+      .from(hisNurseSchedules)
+      .leftJoin(appUsers, eq(hisNurseSchedules.nurseId, appUsers.id))
+      .leftJoin(hisDepartments, eq(hisNurseSchedules.departmentId, hisDepartments.id))
+      .where(where);
+
+    const [rows, totalResult] = await Promise.all([
+      baseQuery
+        .orderBy(
+          asc(hisNurseSchedules.scheduleDate),
+          asc(hisNurseSchedules.departmentId),
+          asc(hisNurseSchedules.shiftType),
+        )
+        .limit(500),
+      this.db
+        .select({ count: count() })
+        .from(hisNurseSchedules)
+        .where(where),
+    ]);
+
+    const total = totalResult[0]?.count ?? 0;
+    const items: HisNurseSchedule[] = rows.map((row) => ({
+      id: row.id,
+      nurseId: row.nurseId,
+      nurseName: row.nurseName ?? '',
+      departmentId: row.departmentId ?? '',
+      departmentName: row.departmentName ?? '',
+      scheduleDate: typeof row.scheduleDate === 'string' ? row.scheduleDate : String(row.scheduleDate),
+      shiftType: row.shiftType ?? '',
+      isActive: row.isActive,
+    }));
+
+    return { items, total };
   }
 
   // ========== HIS 账号管理 ==========

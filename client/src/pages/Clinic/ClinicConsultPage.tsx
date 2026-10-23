@@ -79,7 +79,7 @@ import {
   type SurgeryItem,
   needsAnesthesia,
 } from '@client/src/data/surgery-library';
-import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
+import { useDoctors } from '@client/src/hooks/useDoctors';
 import { USAGE_OPTIONS } from '@client/src/data/drug-database';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import {
@@ -142,6 +142,11 @@ type FieldKey =
   | 'healthEducation';
 
 const ClinicConsultPage = () => {
+  const { doctors, loading: doctorsLoading } = useDoctors();
+  const doctorOptions = doctors.map((d) => ({
+    value: d.name,
+    label: `${d.name}（${d.title}·${d.department}）`,
+  }));
   const navigate = useNavigate();
   const { profile } = useDoctorProfile();
   // 当前病历主数据：从挂号信息初始化，包含主诉/诊断/处方等全部字段
@@ -3277,8 +3282,8 @@ const ClinicConsultPage = () => {
                                   onChange={(val) =>
                                     updateSurgeryItemField(item.key, 'surgeon', val)
                                   }
-                                  options={DEFAULT_DOCTORS.map((d) => ({ value: d.name, label: `${d.name}（${d.title}·${d.department}）` }))}
-                                  placeholder="选择术者"
+                                  options={doctorOptions}
+                                  placeholder={doctorsLoading ? '加载中...' : '选择术者'}
                                   searchPlaceholder="搜索医生..."
                                   allowCustom={true}
                                   size="sm"
@@ -4542,8 +4547,8 @@ const ClinicConsultPage = () => {
                                         onChange={(val) =>
                                           updateSurgeryDraftField(surgery.id, 'surgeon', val)
                                         }
-                                        options={DEFAULT_DOCTORS.map((d) => ({ value: d.name, label: `${d.name}（${d.title}·${d.department}）` }))}
-                                        placeholder="选择术者"
+                                         options={doctorOptions}
+                                         placeholder={doctorsLoading ? '加载中...' : '选择术者'}
                                         searchPlaceholder="搜索医生..."
                                         allowCustom={true}
                                         size="sm"

@@ -7,7 +7,8 @@ import {
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { Search, Stethoscope, X } from 'lucide-react';
-import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
+import type { Doctor } from '@client/src/data/doctors';
+import { useDoctors } from '@client/src/hooks/useDoctors';
 import { cn } from '@client/src/lib/utils';
 
 interface DoctorSelectProps {
@@ -29,15 +30,16 @@ export default function DoctorSelect({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const { doctors, loading } = useDoctors();
 
   const sourceDoctors = useMemo(() => {
-    if (!department) return DEFAULT_DOCTORS;
-    return DEFAULT_DOCTORS.filter(
+    if (!department) return doctors;
+    return doctors.filter(
       (d) =>
         d.department === department ||
         d.departments?.includes(department),
     );
-  }, [department]);
+  }, [doctors, department]);
 
   const selectedDoctor = useMemo(
     () => sourceDoctors.find((d) => d.id === value) ?? null,
@@ -51,6 +53,7 @@ export default function DoctorSelect({
       (d) =>
         d.name.toLowerCase().includes(kw) ||
         d.department.toLowerCase().includes(kw) ||
+        d.title.toLowerCase().includes(kw) ||
         d.departments?.some((dep) =>
           dep.toLowerCase().includes(kw),
         ),
@@ -85,6 +88,7 @@ export default function DoctorSelect({
             !selectedDoctor && 'text-muted-foreground',
           )}
           style={{ width: width || '100%' }}
+          disabled={loading}
         >
           <span className="flex items-center gap-2 truncate">
             <Stethoscope className="w-4 h-4 shrink-0" />
@@ -92,9 +96,11 @@ export default function DoctorSelect({
               <span className="truncate">
                 {selectedDoctor.name} · {selectedDoctor.title}
               </span>
-            ) : (
-              placeholder
-            )}
+              ) : loading ? (
+                '加载中...'
+              ) : (
+                placeholder
+              )}
           </span>
           {selectedDoctor ? (
             <X
@@ -123,7 +129,11 @@ export default function DoctorSelect({
           />
         </div>
         <div className="max-h-[320px] overflow-y-auto">
-          {filteredDoctors.length === 0 ? (
+          {loading ? (
+            <div className="py-8 text-center text-sm text-slate-400">
+              加载中...
+            </div>
+          ) : filteredDoctors.length === 0 ? (
             <div className="py-8 text-center text-sm text-slate-400">
               未找到匹配的医生
             </div>

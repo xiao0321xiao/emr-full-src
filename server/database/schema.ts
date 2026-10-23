@@ -1,7 +1,7 @@
 /* eslint-disable */
 /** auto generated, do not edit */
 import { sql } from 'drizzle-orm';
-import { boolean, foreignKey, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid, varchar, customType } from "drizzle-orm/pg-core"
+import { boolean, date, foreignKey, index, integer, jsonb, numeric, pgTable, text, uniqueIndex, uuid, varchar, customType } from "drizzle-orm/pg-core"
 
 export const customTimestamptz = customType<{
   data: Date;
@@ -116,6 +116,98 @@ export const fileAttachmentArray = customType<{
     });
   },
 });
+
+export const hisNurseSchedules = pgTable("his_nurse_schedules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nurseId: uuid("nurse_id").notNull(),
+  departmentId: uuid("department_id"),
+  scheduleDate: date("schedule_date").notNull(),
+  shiftType: varchar("shift_type", { length: 20 }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by"),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by"),
+}, (table) => [
+  index("idx_nurse_person").on(table.nurseId),
+  index("idx_nurse_date").on(table.scheduleDate),
+  foreignKey({
+    columns: [table.departmentId],
+    foreignColumns: [hisDepartments.id],
+    name: "his_nurse_schedules_department_id_fkey",
+  }),
+  foreignKey({
+    columns: [table.nurseId],
+    foreignColumns: [appUsers.id],
+    name: "his_nurse_schedules_nurse_id_fkey",
+  }).onDelete("cascade"),
+]);
+
+export const hisInpatientSchedules = pgTable("his_inpatient_schedules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  doctorId: uuid("doctor_id").notNull(),
+  departmentId: uuid("department_id"),
+  scheduleDate: date("schedule_date").notNull(),
+  shiftType: varchar("shift_type", { length: 20 }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by"),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by"),
+}, (table) => [
+  index("idx_inp_doc").on(table.doctorId),
+  index("idx_inp_date").on(table.scheduleDate),
+  foreignKey({
+    columns: [table.departmentId],
+    foreignColumns: [hisDepartments.id],
+    name: "his_inpatient_schedules_department_id_fkey",
+  }),
+  foreignKey({
+    columns: [table.doctorId],
+    foreignColumns: [appUsers.id],
+    name: "his_inpatient_schedules_doctor_id_fkey",
+  }).onDelete("cascade"),
+]);
+
+export const hisOutpatientSchedules = pgTable("his_outpatient_schedules", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  doctorId: uuid("doctor_id").notNull(),
+  departmentId: uuid("department_id"),
+  dayOfWeek: integer("day_of_week").notNull(),
+  period: varchar("period", { length: 20 }).notNull(),
+  roomNo: varchar("room_no", { length: 50 }),
+  quota: integer("quota"),
+  isActive: boolean("is_active").notNull().default(true),
+  // System field: Creation time (auto-filled, do not modify)
+  createdAt: customTimestamptz("_created_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Creator (auto-filled, do not modify)
+  createdBy: userProfile("_created_by"),
+  // System field: Update time (auto-filled, do not modify)
+  updatedAt: customTimestamptz("_updated_at", { precision: 6 }).notNull().default(sql`CURRENT_TIMESTAMP`),
+  // System field: Updater (auto-filled, do not modify)
+  updatedBy: userProfile("_updated_by"),
+}, (table) => [
+  index("idx_outp_doc").on(table.doctorId),
+  index("idx_outp_dept").on(table.departmentId),
+  foreignKey({
+    columns: [table.departmentId],
+    foreignColumns: [hisDepartments.id],
+    name: "his_outpatient_schedules_department_id_fkey",
+  }),
+  foreignKey({
+    columns: [table.doctorId],
+    foreignColumns: [appUsers.id],
+    name: "his_outpatient_schedules_doctor_id_fkey",
+  }).onDelete("cascade"),
+]);
 
 export const hisAdmissionRequests = pgTable("his_admission_requests", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -306,19 +398,9 @@ export const hisTransfers = pgTable("his_transfers", {
 }, (table) => [
   index("idx_his_transfers_inpatient").on(table.inpatientId),
   foreignKey({
-    columns: [table.inpatientId],
-    foreignColumns: [hisInpatients.id],
-    name: "his_transfers_inpatient_id_fkey",
-  }).onDelete("cascade"),
-  foreignKey({
-    columns: [table.fromDeptId],
-    foreignColumns: [hisDepartments.id],
-    name: "his_transfers_from_dept_id_fkey",
-  }),
-  foreignKey({
-    columns: [table.toDeptId],
-    foreignColumns: [hisDepartments.id],
-    name: "his_transfers_to_dept_id_fkey",
+    columns: [table.toBedId],
+    foreignColumns: [hisBeds.id],
+    name: "his_transfers_to_bed_id_fkey",
   }),
   foreignKey({
     columns: [table.fromBedId],
@@ -326,10 +408,20 @@ export const hisTransfers = pgTable("his_transfers", {
     name: "his_transfers_from_bed_id_fkey",
   }),
   foreignKey({
-    columns: [table.toBedId],
-    foreignColumns: [hisBeds.id],
-    name: "his_transfers_to_bed_id_fkey",
+    columns: [table.toDeptId],
+    foreignColumns: [hisDepartments.id],
+    name: "his_transfers_to_dept_id_fkey",
   }),
+  foreignKey({
+    columns: [table.fromDeptId],
+    foreignColumns: [hisDepartments.id],
+    name: "his_transfers_from_dept_id_fkey",
+  }),
+  foreignKey({
+    columns: [table.inpatientId],
+    foreignColumns: [hisInpatients.id],
+    name: "his_transfers_inpatient_id_fkey",
+  }).onDelete("cascade"),
 ]);
 
 export const hisDeposits = pgTable("his_deposits", {
@@ -388,14 +480,14 @@ export const hisFeeRecords = pgTable("his_fee_records", {
   index("idx_his_fee_inpatient").on(table.inpatientId),
   index("idx_his_fee_type").on(table.feeType),
   foreignKey({
-    columns: [table.clinicRecordId],
-    foreignColumns: [clinicRecords.id],
-    name: "his_fee_records_clinic_record_id_fkey",
-  }),
-  foreignKey({
     columns: [table.inpatientId],
     foreignColumns: [hisInpatients.id],
     name: "his_fee_records_inpatient_id_fkey",
+  }),
+  foreignKey({
+    columns: [table.clinicRecordId],
+    foreignColumns: [clinicRecords.id],
+    name: "his_fee_records_clinic_record_id_fkey",
   }),
 ]);
 
@@ -431,14 +523,14 @@ export const hisExaminationRequests = pgTable("his_examination_requests", {
   index("idx_his_exam_req_status").on(table.status),
   index("idx_his_exam_req_type").on(table.requestType),
   foreignKey({
-    columns: [table.inpatientId],
-    foreignColumns: [hisInpatients.id],
-    name: "his_examination_requests_inpatient_id_fkey",
-  }),
-  foreignKey({
     columns: [table.clinicRecordId],
     foreignColumns: [clinicRecords.id],
     name: "his_examination_requests_clinic_record_id_fkey",
+  }),
+  foreignKey({
+    columns: [table.inpatientId],
+    foreignColumns: [hisInpatients.id],
+    name: "his_examination_requests_inpatient_id_fkey",
   }),
 ]);
 
@@ -468,9 +560,9 @@ export const hisPharmacyDispenses = pgTable("his_pharmacy_dispenses", {
 }, (table) => [
   index("idx_his_pharmacy_dispenses_status").on(table.status),
   foreignKey({
-    columns: [table.clinicRecordId],
-    foreignColumns: [clinicRecords.id],
-    name: "his_pharmacy_dispenses_clinic_record_id_fkey",
+    columns: [table.orderId],
+    foreignColumns: [hisOrders.id],
+    name: "his_pharmacy_dispenses_order_id_fkey",
   }),
   foreignKey({
     columns: [table.inpatientId],
@@ -478,9 +570,9 @@ export const hisPharmacyDispenses = pgTable("his_pharmacy_dispenses", {
     name: "his_pharmacy_dispenses_inpatient_id_fkey",
   }),
   foreignKey({
-    columns: [table.orderId],
-    foreignColumns: [hisOrders.id],
-    name: "his_pharmacy_dispenses_order_id_fkey",
+    columns: [table.clinicRecordId],
+    foreignColumns: [clinicRecords.id],
+    name: "his_pharmacy_dispenses_clinic_record_id_fkey",
   }),
 ]);
 
@@ -675,14 +767,9 @@ export const hisInpatients = pgTable("his_inpatients", {
   index("idx_his_inpatients_dept").on(table.currentDeptId),
   index("idx_his_inpatients_bed").on(table.bedId),
   foreignKey({
-    columns: [table.clinicRecordId],
-    foreignColumns: [clinicRecords.id],
-    name: "his_inpatients_clinic_record_id_fkey",
-  }),
-  foreignKey({
-    columns: [table.admittingDeptId],
-    foreignColumns: [hisDepartments.id],
-    name: "his_inpatients_admitting_dept_id_fkey",
+    columns: [table.bedId],
+    foreignColumns: [hisBeds.id],
+    name: "his_inpatients_bed_id_fkey",
   }),
   foreignKey({
     columns: [table.currentDeptId],
@@ -690,9 +777,14 @@ export const hisInpatients = pgTable("his_inpatients", {
     name: "his_inpatients_current_dept_id_fkey",
   }),
   foreignKey({
-    columns: [table.bedId],
-    foreignColumns: [hisBeds.id],
-    name: "his_inpatients_bed_id_fkey",
+    columns: [table.admittingDeptId],
+    foreignColumns: [hisDepartments.id],
+    name: "his_inpatients_admitting_dept_id_fkey",
+  }),
+  foreignKey({
+    columns: [table.clinicRecordId],
+    foreignColumns: [clinicRecords.id],
+    name: "his_inpatients_clinic_record_id_fkey",
   }),
 ]);
 
@@ -833,14 +925,14 @@ export const assessmentTaskRecords = pgTable("assessment_task_records", {
   index("idx_assessment_task_records_task_id").on(table.taskId),
   index("idx_assessment_task_records_assessment_id").on(table.assessmentId),
   foreignKey({
-    columns: [table.taskId],
-    foreignColumns: [assessmentTasks.id],
-    name: "assessment_task_records_task_id_fkey",
-  }).onDelete("cascade"),
-  foreignKey({
     columns: [table.assessmentId],
     foreignColumns: [assessments.id],
     name: "assessment_task_records_assessment_id_fkey",
+  }).onDelete("cascade"),
+  foreignKey({
+    columns: [table.taskId],
+    foreignColumns: [assessmentTasks.id],
+    name: "assessment_task_records_task_id_fkey",
   }).onDelete("cascade"),
 ]);
 
@@ -932,6 +1024,7 @@ export const appUsers = pgTable("app_users", {
   signatureUrl: varchar("signature_url", { length: 500 }),
   isActive: boolean("is_active").default(true),
   empNo: varchar("emp_no", { length: 20 }).unique(),
+  specialty: varchar("specialty", { length: 200 }),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -1027,9 +1120,12 @@ export const hisDrugInventoryTable = hisDrugInventory;
 export const hisExaminationRequestsTable = hisExaminationRequests;
 export const hisFeeRecordsTable = hisFeeRecords;
 export const hisInpatientRecordsHomeTable = hisInpatientRecordsHome;
+export const hisInpatientSchedulesTable = hisInpatientSchedules;
 export const hisInpatientsTable = hisInpatients;
+export const hisNurseSchedulesTable = hisNurseSchedules;
 export const hisNursingRecordsTable = hisNursingRecords;
 export const hisOrdersTable = hisOrders;
+export const hisOutpatientSchedulesTable = hisOutpatientSchedules;
 export const hisPatientsTable = hisPatients;
 export const hisPharmacyDispensesTable = hisPharmacyDispenses;
 export const hisProgressNotesTable = hisProgressNotes;

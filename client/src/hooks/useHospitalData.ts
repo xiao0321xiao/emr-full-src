@@ -11,7 +11,7 @@ import {
   addPatient as storeAddPatient,
   subscribe as storeSubscribe,
 } from '@client/src/store/patientStore';
-import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
+import type { Doctor } from '@client/src/data/doctors';
 import { EXTRA_DEPARTMENTS, mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import { DRUG_LIST, type DrugItem } from '@client/src/data/drug-database';
 import { EXAM_ITEMS, type ExamItem } from '@client/src/data/exam-items';
@@ -104,7 +104,7 @@ function hisUserToDoctor(user: HisUser): Doctor {
 }
 
 export function useDoctorSearch() {
-  const [doctors, setDoctors] = useState<Doctor[]>(DEFAULT_DOCTORS);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -116,13 +116,9 @@ export function useDoctorSearch() {
         const active = users.filter((u: HisUser) => u.isActive);
         const hisDoctors = active.map(hisUserToDoctor);
         if (cancelled) return;
-
-        // 合并 DEFAULT_DOCTORS + HIS 医生（按 name 去重）
-        const seenNames = new Set(hisDoctors.map((d) => d.name));
-        const extraLocal = DEFAULT_DOCTORS.filter((d) => !seenNames.has(d.name));
-        setDoctors([...hisDoctors, ...extraLocal]);
+        setDoctors(hisDoctors);
       } catch {
-        if (!cancelled) setDoctors(DEFAULT_DOCTORS);
+        if (!cancelled) setDoctors([]);
       } finally {
         if (!cancelled) setLoading(false);
       }
