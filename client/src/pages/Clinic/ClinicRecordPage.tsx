@@ -624,6 +624,7 @@ const ClinicRecordPage = () => {
     );
     let psychAssessmentHtml = '';
     let qrCodeHtml = '';
+    let headerQrHtml = '';
     if (psychItem?.details) {
       const details = psychItem.details;
       psychAssessmentHtml = `<div>心理测评：${details}</div>`;
@@ -649,11 +650,12 @@ const ClinicRecordPage = () => {
           />,
         );
         qrCodeHtml = `
-          <div class="treatment-qr">
-            ${qrSvgString}
-             <div class="treatment-qr-text">扫码完成全部测评</div>
-          </div>
-        `;
+           <div class="treatment-qr">
+             ${qrSvgString}
+              <div class="treatment-qr-text">扫码完成全部测评</div>
+           </div>
+         `;
+         headerQrHtml = qrSvgString + '<div class="header-qr-text">扫码完成全部测评</div>';
       }
     }
 
@@ -760,7 +762,7 @@ const ClinicRecordPage = () => {
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <title>门诊病历 - ${record.recordNo}</title>
+  <title>${record.recordNo}</title>
   <style>
      @page {
        size: A4 portrait;
@@ -789,17 +791,13 @@ const ClinicRecordPage = () => {
       margin-bottom: 4px;
       break-after: avoid;
       page-break-after: avoid;
+      position: relative;
     }
-    .header-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-    }
-    .hospital-left {
+    .hospital-row {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 12px;
+      gap: 16px;
     }
     .hospital-logo {
       height: 70px;
@@ -808,19 +806,42 @@ const ClinicRecordPage = () => {
       border-radius: 50%;
       object-fit: cover;
     }
+    .hospital-text {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
     .hospital-name {
-      font-size: 22pt;
+      font-size: 24pt;
       font-weight: bold;
-      color: #1a365d;
+      color: #1a202c;
       line-height: 1.2;
       margin: 0;
     }
     .hospital-en {
-      font-size: 9pt;
+      font-size: 11pt;
       color: #4a5568;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.18em;
       font-family: Georgia, serif;
       margin-top: 4px;
+      line-height: 1.2;
+    }
+    .header-qr {
+      position: absolute;
+      top: 0;
+      right: 0;
+      text-align: center;
+    }
+    .header-qr svg {
+      width: 70px;
+      height: 70px;
+      display: block;
+    }
+    .header-qr-text {
+      font-size: 8pt;
+      color: #4a5568;
+      margin-top: 2px;
+      letter-spacing: 0.05em;
     }
     .record-title {
       text-align: center;
@@ -828,7 +849,7 @@ const ClinicRecordPage = () => {
       font-weight: bold;
       letter-spacing: 0.3em;
       color: #1a202c;
-      margin-top: 6px;
+      margin-top: 8px;
     }
     /* 患者信息 */
     .patient-row {
@@ -975,13 +996,14 @@ const ClinicRecordPage = () => {
 </head>
 <body>
   <div class="record-header">
-    <div class="hospital-left">
+    <div class="hospital-row">
       <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
-      <div>
+      <div class="hospital-text">
         <div class="hospital-name">奶龙国第一人民医院</div>
         <div class="hospital-en">Nailong First People&apos;s Hospital</div>
       </div>
     </div>
+    ${headerQrHtml ? `<div class="header-qr">${headerQrHtml}</div>` : ''}
     <div class="record-title">门（急）诊病历</div>
   </div>
 
@@ -1217,44 +1239,21 @@ const ClinicRecordPage = () => {
      setExporting(true);
      setExportError(null);
      try {
-       // 加载院徽图片为 base64
-       let emblemImageData: Uint8Array | null = null;
-       try {
-         const res = await fetch(nailongEmblem);
-         const blob = await res.blob();
-         const arrayBuffer = await blob.arrayBuffer();
-         emblemImageData = new Uint8Array(arrayBuffer);
-       } catch {
-         // 图片加载失败继续导出，只是没有院徽
-       }
-
        const children: (Paragraph | Table)[] = [];
 
-       // ========== 院徽 + 医院名称 + 标题 ==========
-       const headerChildren: (ImageRun | TextRun)[] = [];
-       if (emblemImageData) {
-         headerChildren.push(
-           new ImageRun({
-             type: 'png',
-             data: emblemImageData,
-             transformation: { width: 70, height: 70 },
-           }),
-         );
-         headerChildren.push(new TextRun({ text: '  ', size: 22 }));
-       }
-       headerChildren.push(
-         new TextRun({
-           text: '奶龙国第一人民医院',
-           bold: true,
-           size: 44,
-           color: '1a365d',
-         }),
-       );
+       // ========== 医院名称 + 标题 ==========
        children.push(
          new Paragraph({
            alignment: AlignmentType.CENTER,
-           children: headerChildren,
-           spacing: { after: 40 },
+           children: [
+             new TextRun({
+               text: '奶龙国第一人民医院',
+               bold: true,
+               size: 48,
+               color: '1a202c',
+             }),
+           ],
+           spacing: { after: 60 },
          }),
        );
        children.push(
@@ -1263,12 +1262,12 @@ const ClinicRecordPage = () => {
            children: [
              new TextRun({
                text: "Nailong First People's Hospital",
-               size: 20,
+               size: 24,
                color: '4a5568',
                font: 'Georgia',
              }),
            ],
-           spacing: { after: 160 },
+           spacing: { after: 200 },
          }),
        );
 
@@ -1329,27 +1328,29 @@ const ClinicRecordPage = () => {
          ],
        });
 
-       const deptText = getDepartmentDisplay(record.department, record.departments);
-       const infoRow2 = new TableRow({
-         children: [
-           new TableCell({
-             width: { size: 40, type: WidthType.PERCENTAGE },
-             children: [
-               new Paragraph({
-                 children: [new TextRun({ text: `科别：${deptText || '__________'}` })],
-               }),
-             ],
-           }),
-           new TableCell({
-             width: { size: 60, type: WidthType.PERCENTAGE },
-             children: [
-               new Paragraph({
-                 children: [new TextRun({ text: `就诊日期：${formatVisitDate(record.visitDate || '')}` })],
-               }),
-             ],
-           }),
-         ],
-       });
+        const deptText = getDepartmentDisplay(record.department, record.departments);
+        const infoRow2 = new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 50, type: WidthType.PERCENTAGE },
+              columnSpan: 2,
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: `科别：${deptText || '__________'}` })],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 50, type: WidthType.PERCENTAGE },
+              columnSpan: 2,
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: `就诊日期：${formatVisitDate(record.visitDate || '')}` })],
+                }),
+              ],
+            }),
+          ],
+        });
 
        children.push(
          new Table({
@@ -1681,10 +1682,10 @@ const ClinicRecordPage = () => {
              />
             <div>
               <h1
-                className="font-bold tracking-wide leading-tight"
+                className="font-bold leading-tight"
                 style={{
-                  fontSize: '29px',
-                  color: '#1a365d',
+                  fontSize: '30px',
+                  color: '#1a202c',
                 }}
               >
                 奶龙国第一人民医院
@@ -1692,9 +1693,9 @@ const ClinicRecordPage = () => {
               <p
                 className="leading-tight mt-1"
                 style={{
-                  fontSize: '12px',
+                  fontSize: '14px',
                   color: '#4a5568',
-                  letterSpacing: '0.05em',
+                  letterSpacing: '0.18em',
                   fontFamily: 'Georgia, serif',
                 }}
               >
