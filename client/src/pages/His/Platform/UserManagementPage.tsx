@@ -89,6 +89,7 @@ const ROLE_OPTIONS: { value: HisUserRole | 'therapist'; label: string }[] = [
   { value: 'nurse', label: '护士' },
   { value: 'pharmacist', label: '药师' },
   { value: 'therapist', label: '治疗师' },
+  { value: 'cashier', label: '收费员' },
 ];
 
 const TITLE_OPTIONS: Record<string, string[]> = {
@@ -96,6 +97,7 @@ const TITLE_OPTIONS: Record<string, string[]> = {
   nurse: ['护士', '护师', '主管护师', '副主任护师', '主任护师'],
   pharmacist: ['药师', '主管药师', '副主任药师', '主任药师'],
   therapist: ['心理治疗师', '初级心理治疗师', '中级心理治疗师', '高级心理治疗师', '副主任心理治疗师', '主任心理治疗师'],
+  cashier: ['收费员', '主管收费员', '高级收费员'],
   admin: ['系统管理员', '高级管理员'],
 };
 
@@ -105,6 +107,7 @@ const ALL_TITLE_OPTIONS = [
   '主任护师', '副主任护师', '主管护师', '护师', '护士',
   '主任药师', '主管药师', '药师',
   '主任心理治疗师', '副主任心理治疗师', '高级心理治疗师', '中级心理治疗师', '心理治疗师', '初级心理治疗师',
+  '高级收费员', '主管收费员', '收费员',
 ];
 
 function getTitleOptions(roles: (HisUserRole | 'therapist')[]): string[] {
@@ -134,6 +137,7 @@ const roleMap: Record<string, { label: string; className: string }> = {
   nurse: { label: '护士', className: 'bg-pink-100 text-pink-700' },
   pharmacist: { label: '药师', className: 'bg-emerald-100 text-emerald-700' },
   therapist: { label: '治疗师', className: 'bg-violet-100 text-violet-700' },
+  cashier: { label: '收费员', className: 'bg-amber-100 text-amber-700' },
 };
 
 interface FormState {

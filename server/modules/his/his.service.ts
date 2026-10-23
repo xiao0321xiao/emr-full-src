@@ -2896,11 +2896,11 @@ export class HisService implements OnModuleInit {
       .select({ totalBeds: count() })
       .from(hisBeds);
 
-    // 已占用床位数：状态为 occupied 的床位
+    // 在院人数：状态为 admitted 的住院患者数（真实在院患者，而非床位字典状态）
     const [{ occupiedBeds }] = await this.db
       .select({ occupiedBeds: count() })
-      .from(hisBeds)
-      .where(eq(hisBeds.status, 'occupied'));
+      .from(hisInpatients)
+      .where(eq(hisInpatients.status, 'admitted'));
 
     // 今日出院人数：状态为 discharged 且出院日期在今天范围内
     const [{ todayDischarges }] = await this.db
@@ -2991,14 +2991,16 @@ export class HisService implements OnModuleInit {
 
     const whereConditions = [];
     if (keyword) {
+      const pattern = `%${keyword}%`;
       whereConditions.push(
-        sql`(${clinicRecords.patientName} ILIKE ${'%' + keyword + '%'} OR ${clinicRecords.recordNo} ILIKE ${'%' + keyword + '%'})`,
+        or(
+          ilike(clinicRecords.patientName, pattern),
+          ilike(clinicRecords.recordNo, pattern),
+        ),
       );
     }
     if (department) {
-      whereConditions.push(
-        sql`${clinicRecords.department} ILIKE ${'%' + department + '%'}`,
-      );
+      whereConditions.push(ilike(clinicRecords.department, `%${department}%`));
     }
 
     const whereClause = whereConditions.length > 0 ? and(...whereConditions) : undefined;

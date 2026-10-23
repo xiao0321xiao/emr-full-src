@@ -1,5 +1,8 @@
 import React from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useNavigate } from 'react-router-dom';
+import { AlertTriangle, Home } from 'lucide-react';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { Button } from '@client/src/components/ui/button';
 
 import { checkAndClearOldData } from './utils/clear-stale-data';
 
@@ -246,9 +249,36 @@ import HisUserManagementPage from './pages/His/Platform/UserManagementPage';
 import UnderConstructionPage from './pages/His/UnderConstructionPage';
 
 const RoutesComponent = () => {
+  const navigate = useNavigate();
+
+  const errorFallback = (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+      <div className="max-w-md w-full bg-white rounded-lg shadow-sm border border-slate-200 p-6 text-center">
+        <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4">
+          <AlertTriangle className="w-6 h-6 text-amber-600" />
+        </div>
+        <h2 className="text-lg font-semibold text-slate-800 mb-2">页面加载遇到问题</h2>
+        <p className="text-sm text-slate-500 mb-4">
+          当前页面渲染时出现异常，已为您暂停加载。您可以返回首页继续使用其他功能。
+        </p>
+        <Button
+          onClick={() => {
+            navigate('/');
+            window.location.reload();
+          }}
+          className="gap-2"
+        >
+          <Home className="w-4 h-4" />
+          返回首页
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
     <HisAuthProvider>
       <SiteGuard>
+        <ErrorBoundary fallback={errorFallback}>
         <Routes>
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
@@ -541,6 +571,7 @@ const RoutesComponent = () => {
         </Route>
         <Route path="*" element={<NotFound />} />
         </Routes>
+        </ErrorBoundary>
       </SiteGuard>
     </HisAuthProvider>
   );

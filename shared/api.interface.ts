@@ -946,7 +946,7 @@ export interface HisStatisticsOverview {
 
 // ========== HIS 用户系统 ==========
 
-export type HisUserRole = 'admin' | 'doctor' | 'nurse' | 'pharmacist';
+export type HisUserRole = 'admin' | 'doctor' | 'nurse' | 'pharmacist' | 'cashier';
 
 export interface HisUser {
   id: string;

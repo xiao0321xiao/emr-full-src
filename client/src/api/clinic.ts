@@ -56,13 +56,17 @@ export async function batchDeleteClinicRecords(
   return res.data;
 }
 
+function getAdminToken(): string {
+  return localStorage.getItem('admin_token') || localStorage.getItem('his_token') || '';
+}
+
 export async function adminListClinicRecords(params: {
   page: number;
   pageSize: number;
   patientName?: string;
   department?: string;
 }): Promise<ClinicRecordListResponse> {
-  const token = localStorage.getItem('admin_token');
+  const token = getAdminToken();
   const res = await axiosForBackend.get('/api/admin/clinic/records', {
     params,
     headers: { Authorization: `Bearer ${token}` },
@@ -71,7 +75,7 @@ export async function adminListClinicRecords(params: {
 }
 
 export async function adminGetClinicRecord(id: string): Promise<ClinicRecord> {
-  const token = localStorage.getItem('admin_token');
+  const token = getAdminToken();
   const res = await axiosForBackend.get(`/api/admin/clinic/records/${id}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -82,14 +86,14 @@ export async function adminUpdateClinicRecord(
   id: string,
   data: UpdateClinicRecordRequest,
 ): Promise<void> {
-  const token = localStorage.getItem('admin_token');
+  const token = getAdminToken();
   await axiosForBackend.patch(`/api/admin/clinic/records/${id}`, data, {
     headers: { Authorization: `Bearer ${token}` },
   });
 }
 
 export async function adminDeleteClinicRecord(id: string): Promise<void> {
-  const token = localStorage.getItem('admin_token');
+  const token = getAdminToken();
   await axiosForBackend.delete(`/api/admin/clinic/records/${id}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -98,7 +102,7 @@ export async function adminDeleteClinicRecord(id: string): Promise<void> {
 export async function adminBatchDeleteClinicRecords(
   ids: string[],
 ): Promise<BatchDeleteClinicRecordsResponse> {
-  const token = localStorage.getItem('admin_token');
+  const token = getAdminToken();
   const res = await axiosForBackend.post(
     '/api/admin/clinic/records/batch-delete',
     { ids } as BatchDeleteClinicRecordsRequest,

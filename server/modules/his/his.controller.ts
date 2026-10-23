@@ -1085,6 +1085,7 @@ export class HisController {
   // ========== 模拟门诊病历管理 ==========
 
   // 分页查询所有模拟门诊病历（支持按姓名/病历号搜索、按科室筛选）
+  @NeedLogin()
   @Get('clinic-records')
   async listClinicRecords(
     @Req() req: Request,
@@ -1104,6 +1105,7 @@ export class HisController {
   }
 
   // 获取单条模拟门诊病历详情
+  @NeedLogin()
   @Get('clinic-records/:id')
   async getClinicRecord(
     @Req() req: Request,
@@ -1115,6 +1117,7 @@ export class HisController {
   }
 
   // 更新模拟门诊病历
+  @NeedLogin()
   @Patch('clinic-records/:id')
   async updateClinicRecord(
     @Req() req: Request,
@@ -1128,6 +1131,7 @@ export class HisController {
   }
 
   // 批量删除门诊病历（必须在 /:id 之前，否则 batch 会被当作 id 匹配）
+  @NeedLogin()
   @Delete('clinic-records/batch')
   async batchDeleteClinicRecords(
     @Req() req: Request,
@@ -1140,6 +1144,7 @@ export class HisController {
   }
 
   // 删除门诊病历
+  @NeedLogin()
   @Delete('clinic-records/:id')
   async deleteClinicRecord(
     @Req() req: Request,
@@ -1152,6 +1157,7 @@ export class HisController {
   }
 
   // 新增门诊病历
+  @NeedLogin()
   @Post('clinic-records')
   async createClinicRecord(
     @Req() req: Request,

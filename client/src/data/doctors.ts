@@ -718,6 +718,40 @@ export const DEFAULT_DOCTORS: Doctor[] = [
     specialty: '老年精神障碍、认知障碍、记忆门诊',
     clinicHours: '周二、周四 全天',
   },
+  // 收费科
+  {
+    id: '64',
+    name: '张收费',
+    empNo: 'C001',
+    department: '收费科',
+    departments: ['收费科'],
+    title: '收费员',
+    level: '初级',
+    specialty: '门诊收费、住院结算',
+    clinicHours: '周一至周五 全天',
+  },
+  {
+    id: '65',
+    name: '李收银',
+    empNo: 'C002',
+    department: '收费科',
+    departments: ['收费科'],
+    title: '主管收费员',
+    level: '中级',
+    specialty: '医保结算、日结对账、押金管理',
+    clinicHours: '周一至周五 全天',
+  },
+  {
+    id: '66',
+    name: '王结算',
+    empNo: 'C003',
+    department: '收费科',
+    departments: ['收费科'],
+    title: '收费员',
+    level: '初级',
+    specialty: '出院结算、费用明细查询',
+    clinicHours: '周一至周五 全天',
+  },
 ];
 
 export const DOCTOR_TITLE_OPTIONS = [

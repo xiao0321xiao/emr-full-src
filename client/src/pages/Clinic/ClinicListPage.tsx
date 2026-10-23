@@ -226,10 +226,10 @@ const ClinicListPage = () => {
         allLocal.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
         setRecords(allLocal);
         setTotal(allLocal.length);
-        setError(
-          axiosErr.response?.data?.error?.message ||
-            '加载云端病历失败，已显示本地记录',
-        );
+          setError(
+            axiosErr.response?.data?.error?.message ||
+              '当前为离线数据（云端加载失败）',
+          );
       }
     } finally {
       setLoading(false);
@@ -1053,11 +1053,11 @@ const ClinicListPage = () => {
                            }}
                         >
                           {record.recordNo}
-                          {record._isLocal && (
-                             <span className="ml-2 text-[10px] font-normal text-[#dd6b20] bg-[#fef3c7] border border-[#fbd38d] px-1.5 py-0.5 rounded-sm align-middle">
-                               本地
-                             </span>
-                           )}
+                           {record._isLocal && (
+                              <span className="ml-2 text-[10px] font-normal text-[#dd6b20] bg-[#fef3c7] border border-[#fbd38d] px-1.5 py-0.5 rounded-sm align-middle">
+                                未同步
+                              </span>
+                            )}
                             {(record as MergedRecord & { _isUploaded?: boolean })._isUploaded && (
                               <span className="ml-1 text-[10px] font-normal text-[#38a169] bg-[#f0fff4] border border-[#9ae6b4] px-1.5 py-0.5 rounded-sm align-middle">
                                 手动上传

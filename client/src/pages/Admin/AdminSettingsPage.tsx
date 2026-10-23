@@ -6,6 +6,13 @@ import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import { Switch } from '@client/src/components/ui/switch';
 import { Button } from '@client/src/components/ui/button';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@client/src/components/ui/select';
+import {
   Shield,
   ArrowLeft,
   Loader2,
@@ -31,6 +38,27 @@ const AdminSettingsPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [hisRole, setHisRole] = useState('admin');
+
+  // 读取 HIS 系统角色设置
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('his_role');
+      if (saved) setHisRole(saved);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleRoleChange = (value: string) => {
+    setHisRole(value);
+    try {
+      localStorage.setItem('his_role', value);
+      toast.success(`已切换为${value === 'cashier' ? '收费员' : value === 'doctor' ? '医生' : value === 'nurse' ? '护士' : '管理员'}角色，HIS 系统菜单将按角色显示`);
+    } catch {
+      toast.error('设置失败');
+    }
+  };
 
   const fetchSettings = useCallback(async () => {
     setLoading(true);
@@ -215,7 +243,7 @@ const AdminSettingsPage: React.FC = () => {
               </div>
 
               {/* 强制注册后测评 */}
-              <div className="flex items-start justify-between gap-4 py-4">
+              <div className="flex items-start justify-between gap-4 py-4 border-b border-gray-100">
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
                     <LogIn className="w-4 h-4 text-[#3182ce]" />
@@ -232,6 +260,34 @@ const AdminSettingsPage: React.FC = () => {
                   onCheckedChange={setRequireLogin}
                   className="flex-shrink-0"
                 />
+              </div>
+
+              {/* 账号与角色（HIS 系统模拟） */}
+              <div className="flex items-start justify-between gap-4 py-4">
+                <div className="flex-1">
+                  <div className="flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-[#3182ce]" />
+                    <h3 className="text-[15px] font-medium text-gray-800">
+                      账号与角色
+                    </h3>
+                  </div>
+                  <p className="text-[13px] text-gray-500 mt-1 leading-relaxed">
+                    切换当前账号在 HIS 系统中的角色，左侧菜单将按角色权限显示不同功能（模拟系统演示用）
+                  </p>
+                </div>
+                <div className="flex-shrink-0 w-36">
+                  <Select value={hisRole} onValueChange={handleRoleChange}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="admin">管理员</SelectItem>
+                      <SelectItem value="doctor">医生</SelectItem>
+                      <SelectItem value="nurse">护士</SelectItem>
+                      <SelectItem value="cashier">收费员</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
           )}

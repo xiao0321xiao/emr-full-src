@@ -86,7 +86,8 @@ const formatPrintTime = (): string => {
   const d = String(now.getDate()).padStart(2, '0');
   const h = String(now.getHours()).padStart(2, '0');
   const min = String(now.getMinutes()).padStart(2, '0');
-  return `${y}-${m}-${d} ${h}:${min}`;
+  const s = String(now.getSeconds()).padStart(2, '0');
+  return `${y}-${m}-${d} ${h}:${min}:${s}`;
 };
 
 const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string }): string => {
@@ -745,7 +746,13 @@ const ClinicRecordPage = () => {
   <style>
     @page {
       size: A4 portrait;
-      margin: 0;
+      margin: 12mm 14mm 14mm 14mm;
+      @bottom-center {
+        content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
+        font-size: 9pt;
+        color: #718096;
+        font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
+      }
     }
     * {
       box-sizing: border-box;
@@ -756,7 +763,7 @@ const ClinicRecordPage = () => {
       line-height: 1.35;
       color: #1a202c;
       margin: 0;
-      padding: 12mm 14mm;
+      padding: 0;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -797,9 +804,15 @@ const ClinicRecordPage = () => {
       font-family: Georgia, serif;
       margin-top: 3px;
     }
-    .header-right-spacer {
-      width: 80px;
+    .header-right {
+      font-size: 9pt;
+      color: #4a5568;
+      text-align: right;
+      line-height: 1.5;
       flex-shrink: 0;
+      max-width: 200px;
+      word-break: break-all;
+      overflow-wrap: break-word;
     }
     .record-title {
       text-align: center;
@@ -834,6 +847,7 @@ const ClinicRecordPage = () => {
       white-space: normal;
       word-break: break-all;
       overflow-wrap: break-word;
+      line-height: 1.5;
     }
     /* section — 默认允许跨页，避免大块内容整体推到下一页 */
     .section {
@@ -902,7 +916,7 @@ const ClinicRecordPage = () => {
       vertical-align: middle;
       margin-left: 4px;
     }
-    /* 页脚：已移除，不再显示页码和打印时间 */
+    /* 打印时间放在页眉右上角，页码用 @page @bottom-center */
     /* 避免孤行 */
     p {
       orphans: 2;
@@ -943,7 +957,7 @@ const ClinicRecordPage = () => {
           <div class="hospital-en">Nailong First People&apos;s Hospital</div>
         </div>
       </div>
-      <div class="header-right-spacer"></div>
+      <div class="header-right">打印时间：${printTimeStr}</div>
     </div>
     <div class="record-title">门（急）诊病历</div>
   </div>

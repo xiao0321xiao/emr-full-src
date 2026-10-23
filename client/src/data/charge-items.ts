@@ -218,6 +218,15 @@ export const CHARGE_ITEMS: ChargeItem[] = [
   { id: 'trt_054', code: 'ZL054', name: '作业治疗', category: '治疗费', subCategory: '康复治疗', price: 100, unit: '次' },
   { id: 'trt_055', code: 'ZL055', name: '运动疗法', category: '治疗费', subCategory: '康复治疗', price: 90, unit: '次' },
   { id: 'trt_056', code: 'ZL056', name: '蜡疗', category: '治疗费', subCategory: '康复治疗', price: 40, unit: '次' },
+  { id: 'trt_057', code: 'ZL057', name: '理疗（中频电疗）', category: '治疗费', subCategory: '康复治疗', price: 35, unit: '次' },
+  { id: 'trt_058', code: 'ZL058', name: '理疗（低频电疗）', category: '治疗费', subCategory: '康复治疗', price: 25, unit: '次' },
+  { id: 'trt_059', code: 'ZL059', name: '心理治疗（初级）', category: '治疗费', subCategory: '心理治疗', price: 200, unit: '次' },
+  { id: 'trt_060', code: 'ZL060', name: '康复训练（运动疗法）', category: '治疗费', subCategory: '康复治疗', price: 120, unit: '次' },
+  { id: 'trt_061', code: 'ZL061', name: '认知功能训练', category: '治疗费', subCategory: '康复治疗', price: 80, unit: '次' },
+  { id: 'trt_062', code: 'ZL062', name: '紫外线照射治疗', category: '治疗费', subCategory: '物理治疗', price: 30, unit: '次' },
+  { id: 'trt_063', code: 'ZL063', name: '激光治疗', category: '治疗费', subCategory: '物理治疗', price: 60, unit: '次' },
+  { id: 'trt_064', code: 'ZL064', name: '牵引治疗', category: '治疗费', subCategory: '康复治疗', price: 50, unit: '次' },
+  { id: 'trt_065', code: 'ZL065', name: '磁热疗法', category: '治疗费', subCategory: '物理治疗', price: 40, unit: '次' },
 
   // ========== 8. 手术费 (20) ==========
   { id: 'sur_001', code: 'SS001', name: '一级手术', category: '手术费', price: 500, unit: '次' },
@@ -240,6 +249,16 @@ export const CHARGE_ITEMS: ChargeItem[] = [
   { id: 'sur_018', code: 'SS018', name: '脂肪瘤切除术（小）', category: '手术费', price: 500, unit: '次' },
   { id: 'sur_019', code: 'SS019', name: '脂肪瘤切除术（中）', category: '手术费', price: 1000, unit: '次' },
   { id: 'sur_020', code: 'SS020', name: '脂肪瘤切除术（大）', category: '手术费', price: 1500, unit: '次' },
+  { id: 'sur_021', code: 'SS021', name: '阑尾切除术', category: '手术费', subCategory: '普外科', price: 3500, unit: '次' },
+  { id: 'sur_022', code: 'SS022', name: '腹股沟疝修补术', category: '手术费', subCategory: '普外科', price: 4000, unit: '次' },
+  { id: 'sur_023', code: 'SS023', name: '阴茎延长术', category: '手术费', subCategory: '整形科', price: 8000, unit: '次' },
+  { id: 'sur_024', code: 'SS024', name: '胆囊切除术', category: '手术费', subCategory: '普外科', price: 6000, unit: '次' },
+  { id: 'sur_025', code: 'SS025', name: '甲状腺次全切除术', category: '手术费', subCategory: '普外科', price: 5500, unit: '次' },
+  { id: 'sur_026', code: 'SS026', name: '痔疮切除术', category: '手术费', subCategory: '普外科', price: 2000, unit: '次' },
+  { id: 'sur_027', code: 'SS027', name: '白内障超声乳化术', category: '手术费', subCategory: '眼科', price: 5000, unit: '次' },
+  { id: 'sur_028', code: 'SS028', name: '扁桃体切除术', category: '手术费', subCategory: '耳鼻喉科', price: 2500, unit: '次' },
+  { id: 'sur_029', code: 'SS029', name: '剖宫产术', category: '手术费', subCategory: '妇产科', price: 4500, unit: '次' },
+  { id: 'sur_030', code: 'SS030', name: '骨折切开复位内固定术', category: '手术费', subCategory: '骨科', price: 8000, unit: '次' },
 
   // ========== 9. 麻醉费 (10) ==========
   { id: 'ane_001', code: 'MZ001', name: '局部麻醉', category: '麻醉费', price: 100, unit: '次' },
@@ -253,7 +272,24 @@ export const CHARGE_ITEMS: ChargeItem[] = [
   { id: 'ane_009', code: 'MZ009', name: '术后镇痛（硬膜外）', category: '麻醉费', price: 400, unit: '次' },
   { id: 'ane_010', code: 'MZ010', name: 'MECT 麻醉费', category: '麻醉费', price: 500, unit: '次' },
 
-  // ========== 10. 材料费 (15) ==========
+  // ========== 10. 药品费 (15) ==========
+  { id: 'drug_001', code: 'YP001', name: '阿莫西林胶囊', category: '药品费', subCategory: '抗生素', price: 25, unit: '盒' },
+  { id: 'drug_002', code: 'YP002', name: '布洛芬缓释胶囊', category: '药品费', subCategory: '解热镇痛', price: 18, unit: '盒' },
+  { id: 'drug_003', code: 'YP003', name: '奥美拉唑肠溶胶囊', category: '药品费', subCategory: '消化系统', price: 35, unit: '盒' },
+  { id: 'drug_004', code: 'YP004', name: '硝苯地平缓释片', category: '药品费', subCategory: '心血管', price: 28, unit: '盒' },
+  { id: 'drug_005', code: 'YP005', name: '二甲双胍片', category: '药品费', subCategory: '内分泌', price: 15, unit: '瓶' },
+  { id: 'drug_006', code: 'YP006', name: '头孢克肟分散片', category: '药品费', subCategory: '抗生素', price: 45, unit: '盒' },
+  { id: 'drug_007', code: 'YP007', name: '左氧氟沙星片', category: '药品费', subCategory: '抗生素', price: 38, unit: '盒' },
+  { id: 'drug_008', code: 'YP008', name: '氨溴索口服溶液', category: '药品费', subCategory: '呼吸系统', price: 22, unit: '瓶' },
+  { id: 'drug_009', code: 'YP009', name: '氯雷他定片', category: '药品费', subCategory: '抗组胺', price: 20, unit: '盒' },
+  { id: 'drug_010', code: 'YP010', name: '阿托伐他汀钙片', category: '药品费', subCategory: '心血管', price: 55, unit: '盒' },
+  { id: 'drug_011', code: 'YP011', name: '阿司匹林肠溶片', category: '药品费', subCategory: '心血管', price: 16, unit: '盒' },
+  { id: 'drug_012', code: 'YP012', name: '地西泮片', category: '药品费', subCategory: '精神药品', price: 12, unit: '瓶' },
+  { id: 'drug_013', code: 'YP013', name: '舍曲林片', category: '药品费', subCategory: '精神药品', price: 85, unit: '盒' },
+  { id: 'drug_014', code: 'YP014', name: '奥氮平片', category: '药品费', subCategory: '精神药品', price: 120, unit: '盒' },
+  { id: 'drug_015', code: 'YP015', name: '丙戊酸钠片', category: '药品费', subCategory: '精神药品', price: 45, unit: '瓶' },
+
+  // ========== 11. 材料费 (15) ==========
   { id: 'mat_001', code: 'CL001', name: '一次性输液器', category: '材料费', price: 8, unit: '套' },
   { id: 'mat_002', code: 'CL002', name: '一次性注射器（5ml）', category: '材料费', price: 2, unit: '支' },
   { id: 'mat_003', code: 'CL003', name: '一次性注射器（20ml）', category: '材料费', price: 3, unit: '支' },
@@ -269,6 +305,16 @@ export const CHARGE_ITEMS: ChargeItem[] = [
   { id: 'mat_013', code: 'CL013', name: '吸氧管', category: '材料费', price: 10, unit: '根' },
   { id: 'mat_014', code: 'CL014', name: '雾化面罩', category: '材料费', price: 25, unit: '个' },
   { id: 'mat_015', code: 'CL015', name: '电极片', category: '材料费', price: 5, unit: '片' },
+  { id: 'mat_016', code: 'CL016', name: '一次性医用手套', category: '材料费', price: 3, unit: '副' },
+  { id: 'mat_017', code: 'CL017', name: '医用外科口罩', category: '材料费', price: 2, unit: '个' },
+  { id: 'mat_018', code: 'CL018', name: '医用纱布', category: '材料费', price: 8, unit: '包' },
+  { id: 'mat_019', code: 'CL019', name: '医用绷带', category: '材料费', price: 6, unit: '卷' },
+  { id: 'mat_020', code: 'CL020', name: '医用胶带', category: '材料费', price: 4, unit: '卷' },
+  { id: 'mat_021', code: 'CL021', name: '碘伏棉棒', category: '材料费', price: 10, unit: '包' },
+  { id: 'mat_022', code: 'CL022', name: '棉签', category: '材料费', price: 3, unit: '包' },
+  { id: 'mat_023', code: 'CL023', name: '止血带', category: '材料费', price: 5, unit: '条' },
+  { id: 'mat_024', code: 'CL024', name: '尿袋', category: '材料费', price: 8, unit: '个' },
+  { id: 'mat_025', code: 'CL025', name: '手术刀片', category: '材料费', price: 15, unit: '片' },
 
   // ========== 11. 其他 (10) ==========
   { id: 'oth_001', code: 'QT001', name: '病历工本费', category: '其他', price: 5, unit: '本' },
