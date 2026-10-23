@@ -762,7 +762,7 @@ const ClinicRecordPage = () => {
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <title>门诊病历 - ${record.recordNo}</title>
+  <title>${record.recordNo}</title>
   <style>
      @page {
        size: A4 portrait;
@@ -1328,27 +1328,29 @@ const ClinicRecordPage = () => {
          ],
        });
 
-       const deptText = getDepartmentDisplay(record.department, record.departments);
-       const infoRow2 = new TableRow({
-         children: [
-           new TableCell({
-             width: { size: 40, type: WidthType.PERCENTAGE },
-             children: [
-               new Paragraph({
-                 children: [new TextRun({ text: `科别：${deptText || '__________'}` })],
-               }),
-             ],
-           }),
-           new TableCell({
-             width: { size: 60, type: WidthType.PERCENTAGE },
-             children: [
-               new Paragraph({
-                 children: [new TextRun({ text: `就诊日期：${formatVisitDate(record.visitDate || '')}` })],
-               }),
-             ],
-           }),
-         ],
-       });
+        const deptText = getDepartmentDisplay(record.department, record.departments);
+        const infoRow2 = new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 50, type: WidthType.PERCENTAGE },
+              columnSpan: 2,
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: `科别：${deptText || '__________'}` })],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 50, type: WidthType.PERCENTAGE },
+              columnSpan: 2,
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: `就诊日期：${formatVisitDate(record.visitDate || '')}` })],
+                }),
+              ],
+            }),
+          ],
+        });
 
        children.push(
          new Table({

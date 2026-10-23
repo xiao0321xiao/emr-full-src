@@ -1008,6 +1008,7 @@ const ClinicListPage = () => {
       const syncedIds = syncedRaw ? JSON.parse(syncedRaw) : [];
       syncedIds.push(result.id);
       localStorage.setItem(SYNCED_IDS_KEY, JSON.stringify(syncedIds));
+      setUploadedToAdminIds((prev) => new Set(prev).add(result.id));
 
       toast.success('上传成功，病历已同步至医生工作站');
       setUploadOpen(false);
