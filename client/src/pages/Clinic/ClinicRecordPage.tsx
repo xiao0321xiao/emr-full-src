@@ -746,13 +746,7 @@ const ClinicRecordPage = () => {
   <style>
     @page {
       size: A4 portrait;
-      margin: 12mm 14mm 14mm 14mm;
-      @bottom-center {
-        content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
-        font-size: 9pt;
-        color: #718096;
-        font-family: "SimSun", "宋体", "PingFang SC", "Microsoft YaHei", sans-serif;
-      }
+      margin: 12mm 14mm 18mm 14mm;
     }
     * {
       box-sizing: border-box;
@@ -916,7 +910,19 @@ const ClinicRecordPage = () => {
       vertical-align: middle;
       margin-left: 4px;
     }
-    /* 打印时间放在页眉右上角，页码用 @page @bottom-center */
+    .print-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 20px;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 9pt;
+      color: #718096;
+    }
+    .footer-page-no {
+      text-align: right;
+    }
     /* 避免孤行 */
     p {
       orphans: 2;
@@ -957,7 +963,7 @@ const ClinicRecordPage = () => {
           <div class="hospital-en">Nailong First People&apos;s Hospital</div>
         </div>
       </div>
-      <div class="header-right">打印时间：${printTimeStr}</div>
+      <div class="header-right">门诊病历</div>
     </div>
     <div class="record-title">门（急）诊病历</div>
   </div>
@@ -984,12 +990,17 @@ const ClinicRecordPage = () => {
   ${treatmentHtml}
   ${prescriptionHtml}
 
-   <div class="signature-block">
-     <span>医师签名：</span>${signed
-       ? `<img src="${signatureAbsUrl}" class="signature-img" alt="医师签名"/>`
-       : `<span class="signature-line"></span>`}
-   </div>
- </body>
+    <div class="signature-block">
+      <span>医师签名：</span>${signed
+        ? `<img src="${signatureAbsUrl}" class="signature-img" alt="医师签名"/>`
+        : `<span class="signature-line"></span>`}
+    </div>
+
+    <div class="print-footer">
+      <span>打印时间：${printTimeStr}</span>
+      <span class="footer-page-no">第 1 页 / 共 1 页</span>
+    </div>
+  </body>
  </html>
     `;
 
