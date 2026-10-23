@@ -63,7 +63,10 @@ export function ExamItemSelect({
       (item) =>
         item.name.toLowerCase().includes(kw) ||
         item.code.toLowerCase().includes(kw) ||
-        item.category.toLowerCase().includes(kw)
+        item.category.toLowerCase().includes(kw) ||
+        (item.aliases || []).some((alias) =>
+          alias.toLowerCase().includes(kw),
+        )
     );
   }, [baseItems, modalCategory, modalSearch]);
 
@@ -121,7 +124,7 @@ export function ExamItemSelect({
           items={items}
           value={value}
           onChange={(v) => onChange(v as ExamItem[])}
-          searchKeys={['name', 'code', 'category']}
+          searchKeys={['name', 'code', 'category', 'aliases']}
           labelKey="name"
           valueKey="id"
           multiple

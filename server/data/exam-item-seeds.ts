@@ -30,7 +30,7 @@ const LAB_ITEMS: ExamItem[] = [
   // 尿液检查
   { id: 'lab_020', name: '尿常规（尿沉渣+干化学）', code: 'UA', category: '检验科', type: 'lab', price: 22.0, unit: '项', specimen: '尿液（晨尿/随机尿）', subCategory: '尿常规' },
   { id: 'lab_021', name: '尿蛋白定量（24h）', code: 'UPRO-24h', category: '检验科', type: 'lab', price: 15.0, unit: '项', specimen: '24小时尿液', subCategory: '尿常规' },
-  { id: 'lab_022', name: '尿淀粉酶', code: 'UAMY', category: '检验科', type: 'lab', price: 12.0, unit: '项', specimen: '尿液', subCategory: '尿常规' },
+  { id: 'lab_022', name: '尿淀粉酶', code: 'UAMY', category: '检验科', type: 'lab', price: 12.0, unit: '项', specimen: '尿液', subCategory: '尿常规', aliases: ['尿淀粉酶测定'] },
   { id: 'lab_023', name: '尿比重', code: 'SG', category: '检验科', type: 'lab', price: 3.0, unit: '项', specimen: '尿液', subCategory: '尿常规' },
   { id: 'lab_024', name: '尿pH值', code: 'pH', category: '检验科', type: 'lab', price: 3.0, unit: '项', specimen: '尿液', subCategory: '尿常规' },
   { id: 'lab_025', name: '尿蛋白', code: 'PRO', category: '检验科', type: 'lab', price: 5.0, unit: '项', specimen: '尿液', subCategory: '尿常规' },
@@ -160,19 +160,19 @@ const LAB_ITEMS: ExamItem[] = [
 
   // 生化组合
   { id: 'lab_129', name: '肝肾功能组合（ALT/AST/BUN/Cr）', code: 'LFT-RFT', category: '检验科', type: 'lab', price: 45.0, unit: '项', specimen: '血清', subCategory: '生化' },
-  { id: 'lab_130', name: '血清淀粉酶（AMY）', code: 'AMY', category: '检验科', type: 'lab', price: 25.0, unit: '项', specimen: '血清', subCategory: '生化' },
+  { id: 'lab_130', name: '血清淀粉酶（AMY）', code: 'AMY', category: '检验科', type: 'lab', price: 25.0, unit: '项', specimen: '血清', subCategory: '生化', aliases: ['淀粉酶', '血淀粉酶'] },
 
   // 内分泌
-  { id: 'lab_131', name: '甲状腺功能五项（TSH/FT3/FT4/TT3/TT4）', code: 'Thyroid-5', category: '检验科', type: 'lab', price: 180.0, unit: '项', specimen: '血清', subCategory: '内分泌' },
+  { id: 'lab_131', name: '甲状腺功能五项（TSH/FT3/FT4/TT3/TT4）', code: 'Thyroid-5', category: '检验科', type: 'lab', price: 180.0, unit: '项', specimen: '血清', subCategory: '内分泌', aliases: ['甲功五项', '甲状腺功能五项'] },
   { id: 'lab_132', name: '晨起皮质醇', code: 'Cortisol-AM', category: '检验科', type: 'lab', price: 50.0, unit: '项', specimen: '血清（空腹8:00-10:00采血）', subCategory: '内分泌' },
   { id: 'lab_133', name: '促肾上腺皮质激素（ACTH）', code: 'ACTH', category: '检验科', type: 'lab', price: 280.0, unit: '项', specimen: '血浆（EDTA抗凝，冰浴送检）', subCategory: '内分泌' },
 
   // 遗传
   { id: 'lab_134', name: '染色体核型分析', code: 'Karyotype', category: '检验科', type: 'lab', price: 680.0, unit: '项', specimen: '外周血（肝素抗凝）', subCategory: '遗传' },
-  { id: 'lab_135', name: 'Y染色体微缺失检测', code: 'Y-Microdeletion', category: '检验科', type: 'lab', price: 1200.0, unit: '项', specimen: '外周血（EDTA抗凝）', subCategory: '遗传' },
+  { id: 'lab_135', name: 'Y染色体微缺失检测', code: 'Y-Microdeletion', category: '检验科', type: 'lab', price: 1200.0, unit: '项', specimen: '外周血（EDTA抗凝）', subCategory: '遗传', aliases: ['Y染色体微缺失', 'Y微缺失', 'AZF微缺失'] },
 
   // 微量元素与维生素
-  { id: 'lab_136', name: '血清锌（Zn）', code: 'SerumZn', category: '检验科', type: 'lab', price: 35.0, unit: '项', specimen: '血清', subCategory: '微量元素' },
+  { id: 'lab_136', name: '血清锌（Zn）', code: 'SerumZn', category: '检验科', type: 'lab', price: 35.0, unit: '项', specimen: '血清', subCategory: '微量元素', aliases: ['血清锌', '锌', '锌测定'] },
   { id: 'lab_137', name: '25-羟维生素D（25-OH-VD）', code: 'VitaminD', category: '检验科', type: 'lab', price: 120.0, unit: '项', specimen: '血清', subCategory: '维生素' },
 
   // 内分泌补充
@@ -277,6 +277,7 @@ const US_ITEMS: ExamItem[] = [
   { id: 'us_004', name: '胰腺B超', code: 'PANCREAS-US', category: '超声科', type: 'imaging', price: 50.0, unit: '部位', subCategory: '腹部B超' },
   { id: 'us_005', name: '脾脏B超', code: 'SPLEEN-US', category: '超声科', type: 'imaging', price: 50.0, unit: '部位', subCategory: '腹部B超' },
   { id: 'us_006', name: '双肾B超', code: 'KIDNEY-US', category: '超声科', type: 'imaging', price: 60.0, unit: '部位', subCategory: '腹部B超' },
+  { id: 'us_036', name: '肝胆胰脾彩超', code: 'HPBS-US', category: '超声科', type: 'imaging', price: 160.0, unit: '次', subCategory: '腹部超声', aliases: ['肝胆胰脾', '腹部彩超', '腹部彩色多普勒超声'] },
 
   // 泌尿系超声
   { id: 'us_007', name: '泌尿系超声（双肾、输尿管、膀胱）', code: 'URINARY-US', category: '超声科', type: 'imaging', price: 100.0, unit: '部位', subCategory: '泌尿系超声' },

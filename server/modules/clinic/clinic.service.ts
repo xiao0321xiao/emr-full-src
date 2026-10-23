@@ -126,7 +126,7 @@ export class ClinicService {
     userId: string,
     dto: UpdateClinicRecordRequest,
   ): Promise<void> {
-    const patch: Record<string, unknown> = {};
+    const patch: Partial<typeof clinicRecords.$inferInsert> = {};
     if (dto.patientName !== undefined) patch.patientName = dto.patientName;
     if (dto.gender !== undefined) patch.gender = dto.gender;
     if (dto.age !== undefined && dto.age !== null) patch.age = String(dto.age);
@@ -173,7 +173,7 @@ export class ClinicService {
     if (Object.keys(patch).length === 0) return;
 
     patch.updatedAt = new Date();
-    (patch as Record<string, unknown>).updatedBy = sql`ROW(${userId})::user_profile`;
+    patch.updatedBy = userId;
 
     const updated = await this.db
       .update(clinicRecords)

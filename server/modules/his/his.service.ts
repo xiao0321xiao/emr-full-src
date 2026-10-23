@@ -480,7 +480,10 @@ export class HisService implements OnModuleInit {
         const matchName = item.name.toLowerCase().includes(kw);
         const matchCode = item.code.toLowerCase().includes(kw);
         const matchSub = (item.subCategory || '').toLowerCase().includes(kw);
-        if (!matchName && !matchCode && !matchSub) return false;
+        const matchAlias = (item.aliases || []).some((alias: string) =>
+          alias.toLowerCase().includes(kw),
+        );
+        if (!matchName && !matchCode && !matchSub && !matchAlias) return false;
       }
       return true;
     });

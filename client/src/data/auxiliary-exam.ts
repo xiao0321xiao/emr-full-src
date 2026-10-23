@@ -3,6 +3,7 @@ export interface AuxExamItem {
   name: string;
   defaultResult?: string;
   presetResults: string[];
+  aliases?: string[];
 }
 
 export interface AuxExamCategory {
@@ -381,6 +382,14 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '甲状腺功能全套（八项）',
         defaultResult: '各项甲状腺功能指标均正常',
         presetResults: ['', 'TSH、FT3、FT4、TT3、TT4、TGAb、TPOAb、TRAb均正常', '甲亢（TSH降低，FT3/FT4升高）', '甲减（TSH升高，FT3/FT4降低）', '亚临床甲亢', '亚临床甲减', '桥本甲状腺炎（抗体升高）'],
+        aliases: ['甲功八项', '甲功全套', '甲状腺功能全套', '甲状腺功能八项'],
+      },
+      {
+        key: 'thyroid-function-five',
+        name: '甲状腺功能五项',
+        defaultResult: 'TSH、FT3、FT4、TT3、TT4均在正常范围',
+        presetResults: ['', 'TSH、FT3、FT4、TT3、TT4均在正常范围', '甲亢（TSH降低，FT3/FT4/TT3/TT4升高）', '甲减（TSH升高，FT3/FT4/TT3/TT4降低）', '亚临床甲亢（TSH降低，余正常）', '亚临床甲减（TSH升高，余正常）'],
+        aliases: ['甲功五项', '甲状腺功能5项', '甲功5项'],
       },
       {
         key: 'sex-hormones-full',
@@ -393,6 +402,8 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         key: 'thyroid-function',
         name: '甲状腺功能（TSH/FT3/FT4）',
         defaultResult: 'TSH 2.5mIU/L，FT3 4.5pmol/L，FT4 15pmol/L，均在正常范围',
+        aliases: ['甲功三项', '甲功3项', '甲状腺功能三项'],
+
         presetResults: [
           '',
           'TSH 2.5mIU/L，FT3 4.5pmol/L，FT4 15pmol/L，均在正常范围',
@@ -406,6 +417,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         key: 'thyroid-antibodies',
         name: '甲状腺抗体（TGAb/TPOAb/TRAb）',
         defaultResult: '阴性',
+        aliases: ['甲状腺自身抗体', 'TGAb', 'TPOAb', 'TRAb'],
         presetResults: ['', '阴性', 'TPOAb阳性', 'TGAb阳性', 'TRAb阳性'],
       },
       // 激素-性激素
@@ -1422,6 +1434,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '甲状腺弥漫性病变（考虑桥本）',
           '甲状腺左叶结节（TI-RADS 4b类，建议穿刺）',
         ],
+        aliases: ['甲状腺彩超', '甲状腺超声', '甲状腺彩色多普勒超声'],
       },
       {
         key: 'cardiac-color-doppler',
@@ -1576,6 +1589,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '甲状腺肿大，实质回声增粗增强，考虑Graves病可能',
           '甲状腺左叶结节（TI-RADS 4b类），大小约1.2cm，建议穿刺活检',
         ],
+        aliases: ['甲状腺超声', '甲状腺彩超'],
       },
       {
         key: 'breast-us',
@@ -1718,6 +1732,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '混合性勃起功能障碍（动静脉均异常）',
           '阴茎海绵体未见异常血流信号',
         ],
+        aliases: ['阴茎血流多普勒超声', '阴茎血流彩超', '阴茎多普勒', '阴茎血流超声', '阴茎彩色多普勒超声'],
       },
       {
         key: 'scrotal-us-color',
@@ -2514,12 +2529,14 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: 'NPT监测（夜间阴茎勃起监测）',
         defaultResult: '夜间勃起功能正常',
         presetResults: ['', '夜间勃起功能正常', '夜间勃起次数减少', '夜间勃起硬度不足', '未见有效夜间勃起（器质性ED可能）'],
+        aliases: ['夜间阴茎勃起监测', 'NPT', '夜间阴茎勃起试验'],
       },
       {
         key: 'penile-doppler',
         name: '阴茎血流超声（阴茎彩色多普勒超声）',
         defaultResult: '阴茎血流未见明显异常',
         presetResults: ['', '阴茎血流未见明显异常', '阴茎动脉供血不足', '阴茎静脉漏可能', '海绵体回声不均'],
+        aliases: ['阴茎血流多普勒超声', '阴茎血流彩超', '阴茎多普勒', '阴茎彩色多普勒超声'],
       },
       {
         key: 'penile-injection-test',

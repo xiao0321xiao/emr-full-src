@@ -2910,6 +2910,61 @@ export const SURGERY_CATALOG: SurgeryItem[] = [
   { id: 'surg_2826', name: '血浆置换加血液透析联合治疗', icd9Code: '99.71', chapter: '其他诊断性和治疗性操作', chapterCode: '87-99', system: '麻醉', grade: '四级', price: 15000 },
   { id: 'surg_2827', name: '人工肝支持治疗(分子吸附)', icd9Code: '50.92', chapter: '其他诊断性和治疗性操作', chapterCode: '87-99', system: '麻醉', grade: '四级', price: 20000 },
   { id: 'surg_2828', name: '血液透析患者干体重评估', icd9Code: '89.99', chapter: '其他诊断性和治疗性操作', chapterCode: '87-99', system: '麻醉', grade: '一级', price: 100 },
+
+  // ==================== 增补：泌尿外科/男科手术 (ICD-9-CM-3 细目级) ====================
+  { id: 'surg_2829', name: '包皮环切术（商环）', icd9Code: '64.0', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '一级', price: 1200, aliases: ['商环包皮环切', '包皮环扎术'] },
+  { id: 'surg_2830', name: '包皮环切术（传统）', icd9Code: '64.91', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '一级', price: 800, aliases: ['传统包皮环切', '背侧切开包皮环切'] },
+  { id: 'surg_2831', name: '包皮环切术（吻合器）', icd9Code: '64.92', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '二级', price: 1800, aliases: ['吻合器包皮环切', '包皮缝合器切除术'] },
+  { id: 'surg_2832', name: '阴茎包皮其他切除术', icd9Code: '64.99', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '一级', price: 600 },
+  { id: 'surg_2833', name: '阴茎延长术', icd9Code: '64.4', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '三级', price: 8800, aliases: ['阴茎延长', '阴茎悬韧带离断术'] },
+  { id: 'surg_2834', name: '阴茎增粗术（自体脂肪注射）', icd9Code: '64.5', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '三级', price: 12000, aliases: ['自体脂肪阴茎增粗', '阴茎脂肪注射'] },
+  { id: 'surg_2835', name: '阴茎增粗术（玻尿酸注射）', icd9Code: '64.51', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '三级', price: 8800, aliases: ['透明质酸阴茎增粗', '玻尿酸注射增粗'] },
+  { id: 'surg_2836', name: '阴茎假体植入术（三件套）', icd9Code: '64.95', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '四级', price: 58000, aliases: ['三件套阴茎假体', '可膨胀性阴茎假体'] },
+  { id: 'surg_2837', name: '阴茎假体植入术（两件套）', icd9Code: '64.96', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '四级', price: 38000, aliases: ['两件套阴茎假体', '半硬性阴茎假体'] },
+  { id: 'surg_2838', name: '阴茎弯曲矫正术', icd9Code: '64.97', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '三级', price: 15000, aliases: ['阴茎弯曲矫治', '白膜折叠术'] },
+  { id: 'surg_2839', name: '阴茎硬结切除术', icd9Code: '64.2', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '三级', price: 12000, aliases: ['佩罗尼病手术', '阴茎海绵体硬结切除术'] },
+  { id: 'surg_2840', name: '精索静脉高位结扎术（腹腔镜）', icd9Code: '60.2', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '三级', price: 8500, aliases: ['腹腔镜精索静脉曲张', '精索静脉腹腔镜结扎'] },
+  { id: 'surg_2841', name: '精索静脉高位结扎术（开放）', icd9Code: '60.29', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '二级', price: 5500, aliases: ['开放精索静脉曲张', '经腹股沟精索静脉结扎'] },
+  { id: 'surg_2842', name: '精索静脉曲张栓塞术', icd9Code: '60.3', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '三级', price: 12000, aliases: ['精索静脉介入栓塞', '精索静脉硬化栓塞'] },
+  { id: 'surg_2843', name: '附睾切除术', icd9Code: '60.5', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '二级', price: 4500 },
+  { id: 'surg_2844', name: '附睾囊肿切除术', icd9Code: '60.4', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '二级', price: 3500, aliases: ['附睾囊肿摘除术'] },
+  { id: 'surg_2845', name: '睾丸固定术', icd9Code: '61.0', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '二级', price: 4200, aliases: ['睾丸下降固定术', '隐睾固定术'] },
+  { id: 'surg_2846', name: '睾丸切除术（单侧）', icd9Code: '61.3', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '二级', price: 5800, aliases: ['单侧睾丸切除术'] },
+  { id: 'surg_2847', name: '睾丸假体植入术', icd9Code: '61.42', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '三级', price: 9800, aliases: ['睾丸假体置入术', '睾丸填充术'] },
+  { id: 'surg_2848', name: '输精管结扎术', icd9Code: '62.3', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '一级', price: 1500, aliases: ['男扎', '输精管绝育术'] },
+  { id: 'surg_2849', name: '输精管吻合术', icd9Code: '62.4', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '三级', price: 8500, aliases: ['输精管复通术', '输精管再通术'] },
+  { id: 'surg_2850', name: '睾丸活检术', icd9Code: '60.0', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '一级', price: 2500, aliases: ['睾丸穿刺活检', '睾丸切开活检'] },
+  { id: 'surg_2851', name: '尿道下裂修复术', icd9Code: '64.0', chapter: '男性生殖器官手术', chapterCode: '60-64', system: '泌尿外科', grade: '四级', price: 18000, aliases: ['尿道下裂成形术', '尿道下裂矫正术'] },
+
+  // ==================== 增补：普外科常见手术 ====================
+  { id: 'surg_2852', name: '腹腔镜胆囊切除术', icd9Code: '45.73', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '三级', price: 12000, aliases: ['LC手术', '腹腔镜胆囊切除', '胆囊结石腹腔镜手术'] },
+  { id: 'surg_2853', name: '开腹胆囊切除术', icd9Code: '45.74', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '三级', price: 8500, aliases: ['开腹胆囊切除', '传统胆囊切除术'] },
+  { id: 'surg_2854', name: '阑尾切除术（腹腔镜）', icd9Code: '47.09', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '二级', price: 6500, aliases: ['腹腔镜阑尾切除', 'LA手术'] },
+  { id: 'surg_2855', name: '阑尾切除术（开腹）', icd9Code: '47.0', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '二级', price: 4500, aliases: ['开腹阑尾切除', '传统阑尾切除术'] },
+  { id: 'surg_2856', name: '腹股沟疝修补术（无张力）', icd9Code: '44.39', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '二级', price: 7500, aliases: ['无张力疝修补', '疝补片修补术'] },
+  { id: 'surg_2857', name: '腹股沟疝修补术（腹腔镜）', icd9Code: '44.41', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '三级', price: 12000, aliases: ['腹腔镜疝修补', 'TAPP', 'TEP'] },
+  { id: 'surg_2858', name: '胃大部切除术', icd9Code: '43.82', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '四级', price: 25000, aliases: ['胃大部分切除', 'Billroth手术'] },
+  { id: 'surg_2859', name: '胆总管探查术', icd9Code: '45.83', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '三级', price: 15000, aliases: ['胆总管切开探查', '胆道探查术'] },
+  { id: 'surg_2860', name: '痔疮切除术', icd9Code: '48.6', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '二级', price: 4500, aliases: ['痔切除术', 'PPH', '混合痔切除术'] },
+  { id: 'surg_2861', name: '肛瘘切除术', icd9Code: '49.46', chapter: '消化系统手术', chapterCode: '42-54', system: '普通外科', grade: '二级', price: 5500, aliases: ['肛瘘切开挂线术', '肛瘘切除缝合术'] },
+
+  // ==================== 增补：骨科常见手术 ====================
+  { id: 'surg_2862', name: '膝关节置换术', icd9Code: '79.35', chapter: '肌肉骨骼系统手术', chapterCode: '76-84', system: '骨科', grade: '四级', price: 38000, aliases: ['全膝关节置换', 'TKA', '人工膝关节置换'] },
+  { id: 'surg_2863', name: '髋关节置换术', icd9Code: '81.51', chapter: '肌肉骨骼系统手术', chapterCode: '76-84', system: '骨科', grade: '四级', price: 42000, aliases: ['全髋关节置换', 'THA', '人工髋关节置换'] },
+  { id: 'surg_2864', name: '骨折内固定术', icd9Code: '79.12', chapter: '肌肉骨骼系统手术', chapterCode: '76-84', system: '骨科', grade: '三级', price: 15000, aliases: ['骨折切开复位内固定', 'ORIF', '钢板内固定'] },
+  { id: 'surg_2865', name: '骨折内固定取出术', icd9Code: '79.31', chapter: '肌肉骨骼系统手术', chapterCode: '76-84', system: '骨科', grade: '二级', price: 6500, aliases: ['内固定取出', '取钢板术'] },
+  { id: 'surg_2866', name: '腰椎间盘突出髓核摘除术', icd9Code: '80.51', chapter: '肌肉骨骼系统手术', chapterCode: '76-84', system: '骨科', grade: '三级', price: 18000, aliases: ['髓核摘除术', '椎间盘切除术', 'MED'] },
+  { id: 'surg_2867', name: '颈椎前路减压融合术', icd9Code: '81.07', chapter: '肌肉骨骼系统手术', chapterCode: '76-84', system: '骨科', grade: '四级', price: 35000, aliases: ['颈椎前路融合', 'ACDF', '颈椎减压融合'] },
+  { id: 'surg_2868', name: '关节镜检查术', icd9Code: '83.03', chapter: '肌肉骨骼系统手术', chapterCode: '76-84', system: '骨科', grade: '二级', price: 5500, aliases: ['关节镜探查', '关节镜诊断'] },
+  { id: 'surg_2869', name: '膝关节半月板修复术', icd9Code: '83.05', chapter: '肌肉骨骼系统手术', chapterCode: '76-84', system: '骨科', grade: '三级', price: 9800, aliases: ['半月板缝合术', '半月板修复', '关节镜半月板手术'] },
+
+  // ==================== 增补：其他科室手术 ====================
+  { id: 'surg_2870', name: '面部整形术', icd9Code: '06.4', chapter: '内分泌系统手术', chapterCode: '06-07', system: '整形外科', grade: '三级', price: 25000, aliases: ['面部年轻化手术', '面部除皱术'] },
+  { id: 'surg_2871', name: '乳腺肿物切除术', icd9Code: '40.9', chapter: '造血和淋巴系统手术', chapterCode: '40-41', system: '乳腺外科', grade: '二级', price: 3500, aliases: ['乳腺肿块切除术', '乳腺纤维瘤切除术'] },
+  { id: 'surg_2872', name: '剖宫产术', icd9Code: '85.21', chapter: '皮肤和皮下组织手术', chapterCode: '85-86', system: '妇产科', grade: '三级', price: 8500, aliases: ['剖腹产', '剖宫产', '子宫下段剖宫产'] },
+  { id: 'surg_2873', name: '扁桃体切除术', icd9Code: '68.4', chapter: '女性生殖器官手术', chapterCode: '65-71', system: '耳鼻喉科', grade: '二级', price: 5500, aliases: ['扁桃体摘除术', '腭扁桃体切除术'] },
+  { id: 'surg_2874', name: '鼻中隔矫正术', icd9Code: '69.5', chapter: '女性生殖器官手术', chapterCode: '65-71', system: '耳鼻喉科', grade: '二级', price: 8500, aliases: ['鼻中隔偏曲矫正', '鼻中隔成形术'] },
+  { id: 'surg_2875', name: '白内障超声乳化术', icd9Code: '29.4', chapter: '鼻口咽部手术', chapterCode: '21-29', system: '眼科', grade: '三级', price: 12000, aliases: ['白内障超声乳化吸除', 'Phaco手术', '超乳手术'] },
 ];
 
 // ========== 辅助函数 ==========
