@@ -174,27 +174,23 @@ const ClinicHomePage = () => {
 
               {/* 性别 + 年龄 并排 */}
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-[#2d3748] mb-1.5">
-                    性别 <span className="text-[#c53030]">*</span>
-                  </label>
-                  <div className="flex gap-2">
-                    {['男', '女'].map((g) => (
-                      <button
-                        key={g}
-                        type="button"
-                        onClick={() => update('gender', g)}
-                         className={`flex-1 py-2 text-sm border rounded-[2px] transition-colors ${
-                           form.gender === g
-                             ? 'bg-[#3182ce] text-white border-[#3182ce]'
-                             : 'bg-white text-[#4a5568] border-[#cbd5e0] hover:border-[#3182ce] hover:text-[#3182ce]'
-                         }`}
-                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                      >
-                        {g}
-                      </button>
-                    ))}
-                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-[#2d3748] mb-1.5">
+                      性别 <span className="text-[#c53030]">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={form.gender}
+                      onChange={(e) => update('gender', e.target.value)}
+                      list="gender-options"
+                      placeholder="请选择或输入性别"
+                      className="w-full px-3 py-2 text-sm border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] transition-colors"
+                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                    />
+                    <datalist id="gender-options">
+                      <option value="男" />
+                      <option value="女" />
+                    </datalist>
                   {errors.gender && (
                     <p className="text-xs text-[#c53030] mt-1">{errors.gender}</p>
                   )}

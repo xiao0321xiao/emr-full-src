@@ -4,12 +4,19 @@ import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 export interface PhysicalExam {
   general: string;
   consciousness: string[];
+  consciousnessNotes: string;
   orientation: string[];
+  orientationNotes: string;
   perception: string[];
+  perceptionNotes: string;
   thinking: string[];
+  thinkingNotes: string;
   emotion: string[];
+  emotionNotes: string;
   cognition: string[];
+  cognitionNotes: string;
   behavior: string[];
+  behaviorNotes: string;
   notes: string;
 }
 
@@ -36,6 +43,7 @@ export interface PrescriptionItem {
   eveningDosage?: string;
   bedtimeDosage?: string;
   frequencyPreset?: string;
+  remark?: string;
 }
 
 export interface DiagnosisItem {
@@ -573,6 +581,12 @@ export interface ClinicRecord {
   gender: string;
   age: string;
   phone: string;
+  visitMethod: string;
+  cooperation: string;
+  occupation: string;
+  ethnicity: string;
+  nativePlace: string;
+  address: string;
   chiefComplaint: string;
   presentIllness: string;
   pastHistory: string;
@@ -1111,22 +1125,35 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
     gender: form.gender,
     age: form.age,
     phone: form.phone,
+    visitMethod: '',
+    cooperation: '',
+    occupation: '',
+    ethnicity: '',
+    nativePlace: '',
+    address: '',
     chiefComplaint: form.chiefComplaint,
     presentIllness: '',
     pastHistory: '',
     personalHistory: '',
     familyHistory: '',
-    physicalExam: {
-      general: '',
-      consciousness: [],
-      orientation: [],
-      perception: [],
-      thinking: [],
-      emotion: [],
-      cognition: [],
-      behavior: [],
-      notes: '',
-    },
+     physicalExam: {
+       general: '',
+       consciousness: [],
+       consciousnessNotes: '',
+       orientation: [],
+       orientationNotes: '',
+       perception: [],
+       perceptionNotes: '',
+       thinking: [],
+       thinkingNotes: '',
+       emotion: [],
+       emotionNotes: '',
+       cognition: [],
+       cognitionNotes: '',
+       behavior: [],
+       behaviorNotes: '',
+       notes: '',
+     },
     auxiliaryExam: '',
     diagnoses: [],
     prescriptions: [],
