@@ -294,11 +294,11 @@ export default function ConsentInvoluntaryPage() {
             </div>
           </div>
         </div>
-        <div class="seal-date-block" style="break-inside:avoid;page-break-inside:avoid;">
-          <div style="text-align:right;position:relative;">
-            <img src="${hospitalSeal}" class="seal-stamp" alt="医院公章" />
-            <div style="position:relative;z-index:1;">日期：${noticeDate || new Date().toLocaleDateString('zh-CN')}</div>
-            <div style="position:relative;z-index:1;font-size:12px;color:#666;margin-top:4px;">（医院盖章处）</div>
+        <div class="seal-date-block" style="min-height:180px;position:relative;display:flex;align-items:flex-end;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
+          <img src="${hospitalSeal}" class="seal-stamp" alt="医院公章" style="position:absolute;left:50%;top:0;transform:translateX(-50%);width:158px;height:158px;z-index:0;pointer-events:none;opacity:1;" />
+          <div style="position:relative;z-index:1;width:100%;text-align:right;">
+            日期：${noticeDate || new Date().toLocaleDateString('zh-CN')}
+            <div style="font-size:12px;color:#666;margin-top:4px;">（医院盖章处）</div>
           </div>
         </div>
       <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
@@ -690,15 +690,20 @@ export default function ConsentInvoluntaryPage() {
                      />
                    </div>
                  </div>
-                 <div className="text-right relative mt-2" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
-                   <Image
-                     src={hospitalSeal}
-                     alt="医院公章"
-                     className="absolute right-4 top-1/2 -translate-y-1/2 w-[158px] h-[158px] opacity-100 -z-0 pointer-events-none print:opacity-100"
-                   />
-                   <div className="relative z-10 text-sm text-slate-600">{noticeDate}</div>
-                   <div className="relative z-10 text-xs text-slate-500 mt-1">（医院盖章处）</div>
-                 </div>
+                  <div 
+                    className="text-right relative mt-2 min-h-[180px] flex items-end justify-end"
+                    style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+                  >
+                    <Image
+                      src={hospitalSeal}
+                      alt="医院公章"
+                      className="absolute left-1/2 -translate-x-1/2 top-0 w-[158px] h-[158px] opacity-100 -z-0 pointer-events-none print:opacity-100"
+                    />
+                    <div className="relative z-10 w-full">
+                      <div className="text-sm text-slate-600">{noticeDate}</div>
+                      <div className="text-xs text-slate-500 mt-1">（医院盖章处）</div>
+                    </div>
+                  </div>
                </div>
             </div>
           </CardContent>

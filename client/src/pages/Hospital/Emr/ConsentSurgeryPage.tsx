@@ -377,12 +377,10 @@ export default function ConsentSurgeryPage() {
            </div>
          </div>
        </div>
-       <div class="seal-date-block" style="break-inside:avoid;page-break-inside:avoid;">
-         <div style="text-align:right;position:relative;">
-           <img src="${hospitalSeal}" class="seal-stamp" alt="医院公章" />
-           <div style="position:relative;z-index:1;">日期：${consentDate || new Date().toLocaleDateString('zh-CN')}</div>
-         </div>
-       </div>
+        <div class="seal-date-block" style="min-height:180px;position:relative;display:flex;align-items:flex-end;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
+          <img src="${hospitalSeal}" class="seal-stamp" alt="医院公章" style="position:absolute;left:50%;top:0;transform:translateX(-50%);width:158px;height:158px;z-index:0;pointer-events:none;opacity:1;" />
+          <div style="position:relative;z-index:1;width:100%;text-align:right;">日期：${consentDate || new Date().toLocaleDateString('zh-CN')}</div>
+        </div>
       <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
       </body></html>
     `);
@@ -1024,24 +1022,27 @@ export default function ConsentSurgeryPage() {
                        </div>
                      </div>
                    </div>
-                   <div className="text-right mt-3 relative" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
-                     <Image
-                       src={hospitalSeal}
-                       alt="医院公章"
-                       className="absolute right-4 top-1/2 -translate-y-1/2 w-[158px] h-[158px] opacity-100 -z-0 pointer-events-none print:opacity-100"
-                     />
-                     <div className="relative z-10">
-                       <label className="text-sm text-slate-600 mb-1 block">
-                         <Calendar className="w-3.5 h-3.5 inline mr-1" />
-                         日期时间
-                       </label>
-                       <Input
-                         value={consentDate}
-                         onChange={(e) => setConsentDate(e.target.value)}
-                         className="text-sm w-44 ml-auto"
-                       />
-                     </div>
-                   </div>
+                    <div 
+                      className="text-right mt-3 relative min-h-[180px] flex items-end justify-end"
+                      style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+                    >
+                      <Image
+                        src={hospitalSeal}
+                        alt="医院公章"
+                        className="absolute left-1/2 -translate-x-1/2 top-0 w-[158px] h-[158px] opacity-100 -z-0 pointer-events-none print:opacity-100"
+                      />
+                      <div className="relative z-10 w-full">
+                        <label className="text-sm text-slate-600 mb-1 block">
+                          <Calendar className="w-3.5 h-3.5 inline mr-1" />
+                          日期时间
+                        </label>
+                        <Input
+                          value={consentDate}
+                          onChange={(e) => setConsentDate(e.target.value)}
+                          className="text-sm w-44 ml-auto"
+                        />
+                      </div>
+                    </div>
                  </div>
                </div>
 
