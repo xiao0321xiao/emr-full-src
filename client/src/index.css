@@ -408,11 +408,14 @@
     visibility: hidden !important;
   }
   #print-content,
-  #print-content * {
+  #print-content *,
+  [data-print-content],
+  [data-print-content] * {
     visibility: visible !important;
   }
 
-  #print-content {
+  #print-content,
+  [data-print-content] {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;
