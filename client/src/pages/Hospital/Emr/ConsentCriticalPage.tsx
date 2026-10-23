@@ -20,6 +20,8 @@ import {
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { HandwrittenSignature } from '@client/src/components/HandwrittenSignature';
 import { PatientSelector } from '@client/src/components/PatientSelector';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
@@ -50,6 +52,7 @@ interface CriticalData {
   condition: string;
   measures: string;
   familySignature: string;
+  familySigUrl: string;
   familyRelation: string;
   contactPhone: string;
   known: string;
@@ -72,7 +75,8 @@ export default function ConsentCriticalPage() {
     diagnosis: defaultPatient.diagnosis,
     condition: '',
     measures: '',
-    familySignature: '',
+     familySignature: '',
+     familySigUrl: '',
     familyRelation: '',
     contactPhone: '',
     known: 'yes',
@@ -171,16 +175,25 @@ export default function ConsentCriticalPage() {
         .patient-info { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; background: #fafafa; }
         .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
         .warning-box { border: 2px solid #c53030; padding: 16px; background: #fff5f5; margin: 16px 0; }
-        .signature-block { margin-top: 60px; display: flex; justify-content: space-between; }
-        .signature-col { text-align: center; flex: 1; }
-        .signature-line { border-bottom: 1px solid #000; width: 120px; margin: 40px auto 4px; }
+         .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
+         .signature-col { flex: 1; }
+         .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+         .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+         .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 32px; position: relative; }
+         .signature-img { position: absolute; bottom: 2px; left: 0; height: 36px; object-fit: contain; transform: rotate(-6deg); }
       </style></head><body>
-      <div class="print-header">
-        <img src="${nailongEmblem}" class="print-emblem" alt="院徽" />
-        <div style="font-size:16px;font-weight:bold;margin-top:8px;">奶龙国第一人民医院</div>
-        <div class="print-title">${title}</div>
-        <div class="print-divider"></div>
-      </div>
+       <div class="print-header">
+         <div style="display:inline-flex;align-items:center;gap:12px;">
+           <img src="${nailongEmblem}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
+           <div style="text-align:left;">
+             <div style="font-size:16px;font-weight:bold;">奶龙国第一人民医院</div>
+             <div style="font-size:12px;color:#666;margin-top:2px;letter-spacing:0.22em;text-align:justify;text-align-last:justify;">Nailong First People&apos;s Hospital</div>
+           </div>
+         </div>
+         <div class="print-title">病危(重)通知书</div>
+         <div class="print-subtitle">Critical Condition Notification</div>
+         <div class="print-divider"></div>
+       </div>
       <div class="patient-info">
         <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
         <div class="patient-info-grid">
@@ -201,20 +214,24 @@ export default function ConsentCriticalPage() {
       <div style="white-space:pre-wrap;">${form.measures || '积极抢救治疗，包括但不限于心肺复苏、气管插管、机械通气、心电监护、血管活性药物等。'}</div>
       <div class="section-title">家属知情</div>
       <div>家属${form.known === 'yes' ? '已' : '未'}了解患者病情，${form.known === 'yes' ? '同意' : '不同意'}医院采取的救治措施。</div>
-      <div class="signature-block">
-        <div class="signature-col">
-          <div class="signature-line"></div>
-          <div>家属签名</div>
-          <div style="margin-top:4px;font-size:12px;">${form.familySignature || '_______________'}</div>
-          <div style="font-size:12px;">与患者关系：${form.familyRelation || '______'}</div>
-          <div style="font-size:12px;">联系电话：${form.contactPhone || '______'}</div>
-        </div>
-        <div class="signature-col">
-          <div class="signature-line"></div>
-          <div>经治医师签名</div>
-          <div style="margin-top:4px;font-size:12px;">${form.doctorName || '_______________'}</div>
-        </div>
-      </div>
+       <div class="signature-block">
+         <div class="signature-col">
+           <div class="signature-line-wrap">
+             <span class="signature-label">家属签名：</span>
+             <span class="signature-line">
+               ${form.familySigUrl ? `<img src="${form.familySigUrl}" class="signature-img" alt="家属签名" />` : ''}
+             </span>
+           </div>
+         </div>
+         <div class="signature-col">
+           <div class="signature-line-wrap">
+             <span class="signature-label">医师签名：</span>
+             <span class="signature-line">
+               ${form.doctorSigned ? `<img src="${getDoctorSignature(form.doctorName)}" class="signature-img" alt="医师签名" />` : ''}
+             </span>
+           </div>
+         </div>
+       </div>
       <div style="text-align:right;margin-top:20px;">通知时间：${form.noticeTime || new Date().toLocaleString('zh-CN')}</div>
       <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
       </body></html>
@@ -283,30 +300,31 @@ export default function ConsentCriticalPage() {
         />
       </div>
 
-      {/* 打印主体 */}
-      <div className="max-w-4xl mx-auto" data-print-content>
-        {/* 打印抬头：院徽 + 医院名 */}
-        <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
-          <div className="flex items-center gap-3">
-            <Image
-              src={nailongEmblem}
-              alt="医院院徽"
-              className="print-header-logo rounded-full object-cover"
-              style={{ height: '52px', width: '52px' }}
-            />
-            <div>
-              <div className="text-xl font-bold text-slate-800 tracking-wide">
-                奶龙国第一人民医院
-              </div>
-              <div className="text-xs text-slate-500 mt-0.5">
-                Nailong First People&apos;s Hospital
-              </div>
-            </div>
-          </div>
-          <div className="text-right text-xs text-slate-500">
-            <div>病案号：{form.patientNo}</div>
-          </div>
-        </div>
+       <div className="max-w-4xl mx-auto" data-print-content>
+         <div className="print-header hidden flex-col items-center mb-4 pb-3 border-b-2 border-slate-700">
+           <div className="flex items-center gap-3">
+             <Image
+               src={nailongEmblem}
+               alt="医院院徽"
+               className="print-header-logo rounded-full object-cover"
+               style={{ height: '52px', width: '52px' }}
+             />
+             <div>
+               <div className="text-xl font-bold text-slate-800 tracking-wide">
+                 奶龙国第一人民医院
+               </div>
+               <div
+                 className="text-xs text-slate-500 mt-0.5"
+                 style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
+               >
+                 Nailong First People&apos;s Hospital
+               </div>
+             </div>
+           </div>
+           <div className="text-right text-xs text-slate-500 mt-2 w-full">
+             <div>病案号：{form.patientNo}</div>
+           </div>
+         </div>
 
         <Card className="border-red-200 overflow-hidden">
           <CardContent className="p-8">
@@ -496,52 +514,62 @@ export default function ConsentCriticalPage() {
                   </div>
                 </RadioGroup>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">家属签名</label>
-                  <div className="border border-slate-300 rounded-md p-2 bg-white">
-                    <Input
-                      value={form.familySignature}
-                      onChange={(e) => updateField('familySignature', e.target.value)}
-                      className="border-0 shadow-none px-0 text-lg font-serif italic text-slate-700"
-                      placeholder={FULL_WIDTH_SPACES}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">与患者关系</label>
-                  <Select value={form.familyRelation} onValueChange={(v) => updateField('familyRelation', v)}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="请选择关系" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="本人">本人</SelectItem>
-                      <SelectItem value="配偶">配偶</SelectItem>
-                      <SelectItem value="父亲">父亲</SelectItem>
-                      <SelectItem value="母亲">母亲</SelectItem>
-                      <SelectItem value="儿子">儿子</SelectItem>
-                      <SelectItem value="女儿">女儿</SelectItem>
-                      <SelectItem value="兄弟姐妹">兄弟姐妹</SelectItem>
-                      <SelectItem value="法定监护人">法定监护人</SelectItem>
-                      <SelectItem value="其他">其他</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">联系电话</label>
-                  <Input
-                    value={form.contactPhone}
-                    onChange={(e) => updateField('contactPhone', e.target.value)}
-                    placeholder="请输入电话"
-                  />
-                </div>
-              </div>
-              <div className="flex items-end justify-between pt-4 border-t border-dashed border-slate-300">
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">
-                    经治医师签名
-                    <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
-                  </label>
+               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">
+                 <div>
+                   <label className="text-sm text-slate-600 mb-1 block">家属签名</label>
+                   <HandwrittenSignature
+                     signatureUrl={form.familySigUrl}
+                     onSign={(url) => updateField('familySigUrl', url)}
+                     onRevoke={() => updateField('familySigUrl', '')}
+                     label="家属签名"
+                     buttonLabel="家属签名"
+                   />
+                 </div>
+                 <div>
+                   <label className="text-sm text-slate-600 mb-1 block">与患者关系</label>
+                   <Select value={form.familyRelation} onValueChange={(v) => updateField('familyRelation', v)}>
+                     <SelectTrigger>
+                       <SelectValue placeholder="请选择关系" />
+                     </SelectTrigger>
+                     <SelectContent>
+                       <SelectItem value="本人">本人</SelectItem>
+                       <SelectItem value="配偶">配偶</SelectItem>
+                       <SelectItem value="父亲">父亲</SelectItem>
+                       <SelectItem value="母亲">母亲</SelectItem>
+                       <SelectItem value="儿子">儿子</SelectItem>
+                       <SelectItem value="女儿">女儿</SelectItem>
+                       <SelectItem value="兄弟姐妹">兄弟姐妹</SelectItem>
+                       <SelectItem value="法定监护人">法定监护人</SelectItem>
+                       <SelectItem value="其他">其他</SelectItem>
+                     </SelectContent>
+                   </Select>
+                 </div>
+                 <div>
+                   <label className="text-sm text-slate-600 mb-1 block">联系电话</label>
+                   <Input
+                     value={form.contactPhone}
+                     onChange={(e) => updateField('contactPhone', e.target.value)}
+                     placeholder="请输入电话"
+                   />
+                 </div>
+               </div>
+               <div className="flex items-end justify-between pt-3 border-t border-dashed border-slate-300">
+                 <div className="flex items-center gap-2 flex-wrap">
+                   <div className="flex items-baseline gap-2 flex-1 min-w-0">
+                     <span className="text-sm text-slate-600 whitespace-nowrap flex-shrink-0">经治医师签名：</span>
+                     <span className="flex-1 border-b border-slate-400 min-w-[80px] pb-0.5 inline-block">
+                       {form.doctorSigned ? (
+                         <Image
+                           src={getDoctorSignature(form.doctorName)}
+                           alt="医师签名"
+                           className="h-9 object-contain"
+                           style={{ transform: 'rotate(-6deg)' }}
+                         />
+                       ) : null}
+                     </span>
+                   </div>
+                 </div>
+                 <div className="flex-shrink-0">
                    <DoctorSignature
                      doctorName={form.doctorName}
                      showImage={form.doctorSigned}
@@ -551,14 +579,14 @@ export default function ConsentCriticalPage() {
                      onRevoke={() => updateField('doctorSigned', false)}
                      label="点击签名"
                    />
-                </div>
-                <div className="text-right">
-                  <Badge variant="destructive" className="print:hidden">
-                    {form.level === 'critical' ? '病危' : '病重'}
-                  </Badge>
-                  <div className="text-xs text-slate-500 mt-1">{form.noticeTime}</div>
-                </div>
-              </div>
+                 </div>
+                 <div className="text-right">
+                   <Badge variant="destructive" className="print:hidden">
+                     {form.level === 'critical' ? '病危' : '病重'}
+                   </Badge>
+                   <div className="text-xs text-slate-500 mt-1">{form.noticeTime}</div>
+                 </div>
+               </div>
             </div>
 
             <div className="mt-6 pt-4 border-t border-slate-200">
@@ -617,11 +645,13 @@ export default function ConsentCriticalPage() {
           [data-print-content] .border-b {
             border-bottom: 1px solid #94a3b8 !important;
           }
-          .print-header {
-            display: flex !important;
-            align-items: center;
-            justify-content: space-between;
-          }
+           .print-header {
+             text-align: center !important;
+             display: flex !important;
+             flex-direction: column !important;
+             align-items: center !important;
+             justify-content: normal !important;
+           }
           .print-header-logo {
             height: 52px !important;
             width: 52px !important;

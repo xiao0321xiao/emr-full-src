@@ -248,9 +248,101 @@ import HisLoginPage from './pages/His/LoginPage';
 import HisUserManagementPage from './pages/His/Platform/UserManagementPage';
 import UnderConstructionPage from './pages/His/UnderConstructionPage';
 
+const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
+  { pattern: /^\/$/, title: '首页' },
+  { pattern: /^\/assessment\/[^/]+$/, title: '心理测评' },
+  { pattern: /^\/report\/[^/]+$/, title: '测评报告' },
+  { pattern: /^\/admin\/login$/, title: '管理员登录' },
+  { pattern: /^\/admin\/dashboard$/, title: '管理后台' },
+  { pattern: /^\/admin\/records$/, title: '测评记录管理' },
+  { pattern: /^\/admin\/records\//, title: '测评记录详情' },
+  { pattern: /^\/admin\/tasks$/, title: '任务管理' },
+  { pattern: /^\/admin\/settings$/, title: '系统设置' },
+  { pattern: /^\/admin\/announcements$/, title: '公告管理' },
+  { pattern: /^\/admin\/clinic\/records$/, title: '门诊病历管理' },
+  { pattern: /^\/encyclopedia$/, title: '心理百科' },
+  { pattern: /^\/encyclopedia\//, title: '心理百科' },
+  { pattern: /^\/medication$/, title: '用药指南' },
+  { pattern: /^\/medication\//, title: '用药指南' },
+  { pattern: /^\/clinic$/, title: '心理咨询' },
+  { pattern: /^\/clinic\/my-records$/, title: '我的咨询' },
+  { pattern: /^\/clinic\//, title: '心理咨询' },
+  { pattern: /^\/task\//, title: '测评任务' },
+  { pattern: /^\/smart-select$/, title: '智能推荐' },
+  { pattern: /^\/smart-assess$/, title: '智能测评' },
+  { pattern: /^\/smart-report$/, title: '智能测评报告' },
+  { pattern: /^\/user\/login$/, title: '用户登录' },
+  { pattern: /^\/user\/forgot-password$/, title: '忘记密码' },
+  { pattern: /^\/user\/my-records$/, title: '我的测评' },
+  { pattern: /^\/user\/profile$/, title: '个人中心' },
+  { pattern: /^\/his\/login$/, title: 'HIS系统登录' },
+  { pattern: /^\/his\/dashboard$/, title: 'HIS系统' },
+  { pattern: /^\/his\/patients$/, title: '患者档案管理' },
+  { pattern: /^\/his\/outpatient\/workstation$/, title: '门诊医生工作站' },
+  { pattern: /^\/his\/outpatient\/records$/, title: '门诊病历' },
+  { pattern: /^\/his\/outpatient\/triage$/, title: '分诊台' },
+  { pattern: /^\/his\/inpatient\/admission$/, title: '入院登记' },
+  { pattern: /^\/his\/inpatient\/list$/, title: '住院患者列表' },
+  { pattern: /^\/his\/inpatient\/beds$/, title: '床位管理' },
+  { pattern: /^\/his\/inpatient\/discharge$/, title: '出院办理' },
+  { pattern: /^\/his\/inpatient\/transfer$/, title: '转科管理' },
+  { pattern: /^\/his\/doctor\/orders$/, title: '医生医嘱' },
+  { pattern: /^\/his\/doctor\/progress$/, title: '病程记录' },
+  { pattern: /^\/his\/nurse\//, title: '护士工作站' },
+  { pattern: /^\/his\/pharmacy\//, title: '药房管理' },
+  { pattern: /^\/his\/cashier\//, title: '收费管理' },
+  { pattern: /^\/his\/exam\//, title: '检查检验' },
+  { pattern: /^\/his\/platform\//, title: '系统管理' },
+  { pattern: /^\/his\/basic\//, title: '基础数据' },
+  { pattern: /^\/his\/emergency\//, title: '急诊管理' },
+  { pattern: /^\/his\/finance\//, title: '财务统计' },
+  { pattern: /^\/his\/integration\//, title: '接口集成' },
+  { pattern: /^\/his\/doctors$/, title: '医生管理' },
+  { pattern: /^\/his\/records$/, title: '病历首页' },
+  { pattern: /^\/his\//, title: 'HIS系统' },
+  { pattern: /^\/hospital\/emr$/, title: 'EMR电子病历' },
+  { pattern: /^\/hospital\/emr\/consent\/surgery$/, title: '手术知情同意书' },
+  { pattern: /^\/hospital\/emr\/consent\/anesthesia$/, title: '麻醉知情同意书' },
+  { pattern: /^\/hospital\/emr\/consent\/special$/, title: '特殊检查知情同意书' },
+  { pattern: /^\/hospital\/emr\/consent\/self-pay$/, title: '自费项目知情同意书' },
+  { pattern: /^\/hospital\/emr\/consent\/critical$/, title: '危重病人知情同意书' },
+  { pattern: /^\/hospital\/emr\/consent\/involuntary$/, title: '非自愿住院治疗通知书' },
+  { pattern: /^\/hospital\/emr\/consent\//, title: '知情同意书' },
+  { pattern: /^\/hospital\/emr\//, title: 'EMR电子病历' },
+  { pattern: /^\/hospital\/lis\//, title: 'LIS检验系统' },
+  { pattern: /^\/hospital\/pacs\//, title: 'PACS影像系统' },
+  { pattern: /^\/hospital\/ris\//, title: 'RIS放射系统' },
+  { pattern: /^\/hospital\/nis\//, title: 'NIS护理系统' },
+  { pattern: /^\/hospital\/or\//, title: '手术麻醉系统' },
+  { pattern: /^\/hospital\/icu\//, title: 'ICU重症系统' },
+  { pattern: /^\/hospital\/pis\//, title: 'PIS药学系统' },
+  { pattern: /^\/hospital\/hrp\//, title: 'HRP运营系统' },
+  { pattern: /^\/hospital\/insurance\//, title: '医保管理系统' },
+  { pattern: /^\/hospital\/infection\//, title: '院感管理系统' },
+  { pattern: /^\/hospital\/oa\//, title: 'OA办公系统' },
+  { pattern: /^\/hospital\/appointment\//, title: '预约挂号系统' },
+  { pattern: /^\/hospital\/kiosk\//, title: '自助服务系统' },
+  { pattern: /^\/hospital\/mobile\//, title: '移动医院' },
+  { pattern: /^\/hospital\//, title: '医院信息系统' },
+];
+
+const getPageTitle = (pathname: string): string => {
+  for (const entry of PAGE_TITLE_MAP) {
+    if (entry.pattern.test(pathname)) {
+      return entry.title;
+    }
+  }
+  return '奶龙国第一人民医院';
+};
+
 const RoutesComponent = () => {
   const navigate = useNavigate();
   const location = useLocation();
+
+  React.useEffect(() => {
+    const pageTitle = getPageTitle(location.pathname);
+    document.title = `${pageTitle} - 奶龙国第一人民医院`;
+  }, [location.pathname]);
 
   const errorFallback = (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">

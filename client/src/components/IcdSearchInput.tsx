@@ -19,6 +19,7 @@ interface IcdSearchInputProps {
 interface DiagnosisItem {
   text: string;
   isPrimary: boolean;
+  isSuspected: boolean;
 }
 
 // 解析已有文本为诊断条目列表，兼容带编号和不带编号的格式
@@ -27,10 +28,15 @@ interface DiagnosisItem {
 function parseDiagnosisText(text: string): DiagnosisItem[] {
   if (!text.trim()) return [];
   const lines = text.split('\n').filter((line) => line.trim().length > 0);
-  return lines.map((line) => ({
-    text: line.replace(/^\d+\.\s*/, '').trim(),
-    isPrimary: /^1\.\s*/.test(line),
-  }));
+  return lines.map((line) => {
+    const rawText = line.replace(/^\d+\.\s*/, '').trim();
+    const isSuspected = rawText.startsWith('疑似：');
+    return {
+      text: isSuspected ? rawText.slice(4).trim() : rawText,
+      isPrimary: /^1\.\s*/.test(line),
+      isSuspected,
+    };
+  });
 }
 
 // 将诊断条目列表格式化为带编号的文本
@@ -38,10 +44,13 @@ function parseDiagnosisText(text: string): DiagnosisItem[] {
 // 设计原因：内部操作的是结构化 items，写回时统一格式化，避免手动编辑时编号混乱
 function formatDiagnosisText(items: DiagnosisItem[], enableNumbering: boolean): string {
   if (items.length === 0) return '';
+  const formatLine = (item: DiagnosisItem): string => {
+    return item.isSuspected ? `疑似：${item.text}` : item.text;
+  };
   if (!enableNumbering) {
-    return items.map((item) => item.text).join('\n');
+    return items.map((item) => formatLine(item)).join('\n');
   }
-  return items.map((item, index) => `${index + 1}. ${item.text}`).join('\n');
+  return items.map((item, index) => `${index + 1}. ${formatLine(item)}`).join('\n');
 }
 
 export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
@@ -58,6 +67,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   const [focused, setFocused] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editQuery, setEditQuery] = useState('');
+  const [editSuspected, setEditSuspected] = useState(false);
   const [editFocused, setEditFocused] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
@@ -96,7 +106,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     const line = `${entry.name}（${entry.version} ${entry.code}）`;
     const newItems: DiagnosisItem[] = [
       ...items,
-      { text: line, isPrimary: items.length === 0 },
+      { text: line, isPrimary: items.length === 0, isSuspected: false },
     ];
     commitItems(newItems);
     setQuery('');
@@ -151,10 +161,21 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     commitItems(newItems);
   };
 
+  // 切换疑似状态
+  const handleToggleSuspected = (index: number) => {
+    const newItems = [...items];
+    newItems[index] = {
+      ...newItems[index],
+      isSuspected: !newItems[index].isSuspected,
+    };
+    commitItems(newItems);
+  };
+
   // 开始编辑某条诊断
   const handleStartEdit = (index: number) => {
     setEditingIndex(index);
     setEditQuery(items[index].text);
+    setEditSuspected(items[index].isSuspected);
     setEditFocused(true);
     setTimeout(() => editInputRef.current?.focus(), 0);
   };
@@ -166,10 +187,12 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     newItems[editingIndex] = {
       ...newItems[editingIndex],
       text: editQuery.trim() || newItems[editingIndex].text,
+      isSuspected: editSuspected,
     };
     commitItems(newItems);
     setEditingIndex(null);
     setEditQuery('');
+    setEditSuspected(false);
   };
 
   // 编辑时选中ICD搜索结果，替换该条诊断
@@ -177,10 +200,15 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
     if (editingIndex === null) return;
     const line = `${entry.name}（${entry.version} ${entry.code}）`;
     const newItems = [...items];
-    newItems[editingIndex] = { ...newItems[editingIndex], text: line };
+    newItems[editingIndex] = {
+      ...newItems[editingIndex],
+      text: line,
+      isSuspected: editSuspected,
+    };
     commitItems(newItems);
     setEditingIndex(null);
     setEditQuery('');
+    setEditSuspected(false);
     setEditFocused(false);
   };
 
@@ -188,6 +216,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   const handleCancelEdit = () => {
     setEditingIndex(null);
     setEditQuery('');
+    setEditSuspected(false);
     setEditFocused(false);
   };
 
@@ -319,6 +348,15 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
                     >
                       <Check className="w-4 h-4" />
                     </button>
+                    <label className="flex items-center gap-1 text-xs text-slate-500 cursor-pointer ml-1 flex-shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={editSuspected}
+                        onChange={(e) => setEditSuspected(e.target.checked)}
+                        className="w-3.5 h-3.5 accent-blue-500"
+                      />
+                      疑似
+                    </label>
                     <button
                       type="button"
                       onClick={handleCancelEdit}
@@ -339,7 +377,14 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
                   >
                     {index + 1}.
                   </span>
-                  <span className="flex-1 text-slate-800 truncate" title={item.text}>{item.text}</span>
+                  <span
+                    className={`flex-1 truncate ${
+                      item.isSuspected ? 'text-slate-500' : 'text-slate-800'
+                    }`}
+                    title={item.isSuspected ? `疑似：${item.text}` : item.text}
+                  >
+                    {item.isSuspected ? `疑似：${item.text}` : item.text}
+                  </span>
                   <div className="flex items-center gap-0.5 flex-shrink-0">
                     <button
                       type="button"
@@ -389,6 +434,15 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
+                    <label className="flex items-center gap-1 text-xs text-slate-500 cursor-pointer ml-1">
+                      <input
+                        type="checkbox"
+                        checked={item.isSuspected}
+                        onChange={() => handleToggleSuspected(index)}
+                        className="w-3.5 h-3.5 accent-blue-500"
+                      />
+                      疑似
+                    </label>
                   </div>
                 </div>
               )}

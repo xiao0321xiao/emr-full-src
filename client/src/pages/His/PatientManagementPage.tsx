@@ -322,6 +322,20 @@ export default function PatientManagementPage() {
     return patientId.startsWith('record_');
   };
 
+  const findLocalDuplicateOfOutpatient = (
+    name: string,
+    outpatientNo: string | undefined
+  ): ManagedPatient | undefined => {
+    return localPatients.find((p) => {
+      if (p.patientId.startsWith('record_')) return false;
+      const nameMatch = p.name.trim() === name.trim();
+      const noMatch = outpatientNo
+        ? p.outpatientNo === outpatientNo || p.inpatientNo === outpatientNo
+        : false;
+      return nameMatch && noMatch;
+    });
+  };
+
   const updateOutpatientRecord = (patientId: string, updates: Partial<ManagedPatient>) => {
     try {
       const raw = localStorage.getItem(OUTPATIENT_KEY);
@@ -338,10 +352,37 @@ export default function PatientManagementPage() {
           phone: updates.phone ?? r.phone,
           idCard: updates.idCard ?? r.idCard,
           departmentName: updates.departmentName ?? r.departmentName,
+          outpatientNo: updates.outpatientNo ?? r.outpatientNo,
+          clinicNo: updates.outpatientNo ?? r.clinicNo,
         };
       });
       localStorage.setItem(OUTPATIENT_KEY, JSON.stringify(updated));
-      loadOutpatientPatients();
+      const loaded = updated.map((r) => ({
+        patientId: String(r.id),
+        inpatientNo: String(r.clinicNo || r.outpatientNo || r.id),
+        outpatientNo: String(r.outpatientNo || r.clinicNo || r.id),
+        name: String(r.name || r.patientName || '未知'),
+        gender: (r.gender === '男' || r.gender === '女') ? String(r.gender) : '男',
+        age: Number(r.age) || 0,
+        idCard: r.idCard ? String(r.idCard) : undefined,
+        phone: String(r.phone || ''),
+        departmentName: r.departmentName || r.deptName ? String(r.departmentName || r.deptName) : undefined,
+        status: 'outpatient' as const,
+        isLocal: true,
+      })) as ManagedPatient[];
+      setOutpatientPatients(loaded);
+      const updatedPatient = loaded.find((p) => p.patientId === patientId);
+      if (updatedPatient) {
+        const dup = findLocalDuplicateOfOutpatient(
+          updatedPatient.name,
+          updatedPatient.outpatientNo
+        );
+        if (dup) {
+          const cleaned = localPatients.filter((p) => p.patientId !== dup.patientId);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned));
+          setLocalPatients(cleaned);
+        }
+      }
     } catch (e: unknown) {
       logger.error('更新门诊患者记录失败', e);
     }
@@ -351,10 +392,20 @@ export default function PatientManagementPage() {
     try {
       const raw = localStorage.getItem(OUTPATIENT_KEY);
       if (!raw) return;
-      const records = JSON.parse(raw) as Array<{ id: string }>;
+      const records = JSON.parse(raw) as Array<{ id: string; name?: string; outpatientNo?: string; clinicNo?: string }>;
+      const target = records.find((r) => r.id === patientId);
       const filtered = records.filter((r) => r.id !== patientId);
       localStorage.setItem(OUTPATIENT_KEY, JSON.stringify(filtered));
-      loadOutpatientPatients();
+      setOutpatientPatients((prev) => prev.filter((p) => p.patientId !== patientId));
+      if (target) {
+        const outpatientNo = target.outpatientNo || target.clinicNo;
+        const dup = findLocalDuplicateOfOutpatient(target.name || '', outpatientNo);
+        if (dup) {
+          const cleaned = localPatients.filter((p) => p.patientId !== dup.patientId);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned));
+          setLocalPatients(cleaned);
+        }
+      }
     } catch (e: unknown) {
       logger.error('删除门诊患者记录失败', e);
     }
