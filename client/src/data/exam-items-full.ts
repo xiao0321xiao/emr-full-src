@@ -11,6 +11,7 @@ export interface ExamItem {
   unit?: string;
   specimen?: string;
   description?: string;
+  aliases?: string[];
 }
 
 export const EXAM_CATEGORIES_FULL = [
@@ -2313,17 +2314,19 @@ export const EXAM_ITEMS_FULL: ExamItem[] = [
   ...EXAM_FULL_CHUNK_6
 ];
 
-/** 按名称 / 编码 / 科室搜索检查检验项目 */
+/** 按名称 / 编码 / 科室 / 别名搜索检查检验项目 */
 export function searchExamItemsFull(keyword: string, category?: string): ExamItem[] {
   const kw = keyword.trim().toLowerCase();
   return EXAM_ITEMS_FULL.filter((item) => {
     if (category && item.category !== category) return false;
     if (!kw) return true;
-    return (
-      item.name.toLowerCase().includes(kw) ||
-      item.code.toLowerCase().includes(kw) ||
-      item.category.toLowerCase().includes(kw)
+    const matchName = item.name.toLowerCase().includes(kw);
+    const matchCode = item.code.toLowerCase().includes(kw);
+    const matchCategory = item.category.toLowerCase().includes(kw);
+    const matchAlias = (item.aliases || []).some((alias) =>
+      alias.toLowerCase().includes(kw),
     );
+    return matchName || matchCode || matchCategory || matchAlias;
   });
 }
 

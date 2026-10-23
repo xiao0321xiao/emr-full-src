@@ -12,6 +12,7 @@ export interface ExamItem {
   specimen?: string;       // 标本类型（检验科项目用，如血清、血浆、全血、尿液、粪便等）
   description?: string;    // 项目描述
   subCategory?: string;    // 二级分类/子分组，如 DR、CT、MRI、超声腹部、心电图 等
+  aliases?: string[];      // 别名（用于搜索匹配）
 }
 
 // 科室分类常量
@@ -1750,6 +1751,19 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     price: 180,
     unit: '项',
     specimen: '血清',
+  },
+  {
+    id: 'lab_565',
+    name: '性激素六项',
+    code: 'L-HOR-029',
+    category: '检验科',
+    type: 'lab',
+    price: 380,
+    unit: '项',
+    specimen: '血清',
+    description: 'FSH、LH、E2、P、T、PRL六项性激素联合检测',
+    subCategory: '内分泌',
+    aliases: ['性激素六项', '生殖激素六项'],
   },
   // —— 凝血与纤溶 ——
   {
@@ -6888,6 +6902,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     specimen: '外周血（EDTA抗凝）',
     description: '无精子症/严重少精子症患者Y染色体AZF区微缺失检测',
     subCategory: '遗传',
+    aliases: ['Y染色体微缺失', 'Y微缺失', 'AZF微缺失'],
   },
 
   // —— 补充：泌尿生殖超声 ——
@@ -6912,6 +6927,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '部位',
     description: '阴茎海绵体血流动力学评估',
     subCategory: '泌尿生殖',
+    aliases: ['阴茎血流多普勒', '阴茎血流超声'],
   },
 
   // —— 补充：男科功能检查 ——
@@ -6925,6 +6941,7 @@ export const EXAM_ITEMS_EXPANSION: ExamItem[] = [
     unit: '次',
     description: '夜间阴茎勃起硬度与次数监测，鉴别器质性与心理性勃起功能障碍',
     subCategory: '男科',
+    aliases: ['NPT', '夜间阴茎勃起试验'],
   },
 ];
 
@@ -7035,6 +7052,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '尿液',
     description: '胰腺炎辅助诊断',
+    aliases: ['尿淀粉酶测定'],
   },
 
   // —— 粪便检查 ——
@@ -7460,6 +7478,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: 'TSH、FT3、FT4、TT3、TT4',
+    aliases: ['甲功五项', '甲状腺功能五项'],
   },
   {
     id: 'lab_047',
@@ -7664,6 +7683,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清/尿液',
     description: '胰腺炎诊断指标',
+    aliases: ['淀粉酶', '血淀粉酶', '血清淀粉酶'],
   },
   {
     id: 'lab_065',
@@ -7793,6 +7813,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '25-羟维生素D检测，维生素D营养状况评估',
+    aliases: ['25羟维生素D', '25-羟基维生素D'],
   },
 
   // —— 感染/炎症指标补充 ——
@@ -8079,6 +8100,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '头颅磁共振平扫',
     subCategory: 'MRI',
+    aliases: ['头颅MRI', '头部磁共振'],
   },
   {
     id: 'rad_017',
@@ -8293,6 +8315,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '肝胆胰脾彩色多普勒超声',
     subCategory: '腹部超声',
+    aliases: ['肝胆胰脾', '肝胆脾胰彩超', '腹部彩超', '腹部彩色多普勒超声'],
   },
   {
     id: 'us_013',
@@ -11091,6 +11114,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '微量元素营养状况评估',
+    aliases: ['血清锌', '锌', '锌测定'],
   },
   {
     id: 'lab_115',
@@ -11487,6 +11511,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '肾上腺皮质功能评估',
+    aliases: ['皮质醇', '氢化可的松'],
   },
   {
     id: 'lab_151',
@@ -14030,11 +14055,13 @@ export function searchExamItems(keyword: string, category?: string): ExamItem[] 
   const results = EXAM_ITEMS.filter((item) => {
     if (category && item.category !== category) return false;
     if (!kw) return true;
-    return (
-      item.name.toLowerCase().includes(kw) ||
-      item.code.toLowerCase().includes(kw) ||
-      item.category.toLowerCase().includes(kw)
+    const matchName = item.name.toLowerCase().includes(kw);
+    const matchCode = item.code.toLowerCase().includes(kw);
+    const matchCategory = item.category.toLowerCase().includes(kw);
+    const matchAlias = (item.aliases || []).some((alias) =>
+      alias.toLowerCase().includes(kw),
     );
+    return matchName || matchCode || matchCategory || matchAlias;
   });
   return results;
 }

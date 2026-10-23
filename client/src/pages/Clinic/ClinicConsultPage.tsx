@@ -211,7 +211,7 @@ const ClinicConsultPage = () => {
   const [customDrugDosage, setCustomDrugDosage] = useState('');
   const [customDrugFrequency, setCustomDrugFrequency] = useState('每日1次(QD)');
   const [customDrugUsage, setCustomDrugUsage] = useState('口服');
-  const [customDrugRoute, setCustomDrugRoute] = useState('口服');
+  const [customDrugRoute, setCustomDrugRoute] = useState('');
   const [customDrugDuration, setCustomDrugDuration] = useState('');
   const [customDrugQuantity, setCustomDrugQuantity] = useState('1');
 
@@ -868,7 +868,7 @@ const ClinicConsultPage = () => {
         dosageUnit,
          frequency: FREQUENCY_OPTIONS[0],
          timing: '',
-         route: ROUTE_OPTIONS[0],
+         route: '',
          usage: USAGE_OPTIONS[0],
         durationDays: '',
         quantity: '1',
@@ -917,7 +917,7 @@ const ClinicConsultPage = () => {
       dosageUnit,
        frequency: FREQUENCY_OPTIONS[0],
        timing: '',
-       route: ROUTE_OPTIONS[0],
+       route: '',
        usage: USAGE_OPTIONS[0],
       durationDays: '',
       quantity: '1',
@@ -1127,7 +1127,7 @@ const ClinicConsultPage = () => {
     setCustomDrugSpec('');
     setCustomDrugDosage('');
     setCustomDrugFrequency(FREQUENCY_OPTIONS[0]);
-    setCustomDrugRoute(ROUTE_OPTIONS[0]);
+    setCustomDrugRoute('');
     setCustomDrugDuration('');
     setCustomDrugQuantity('1');
     setCustomDrugFormOpen(false);

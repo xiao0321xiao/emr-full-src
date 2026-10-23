@@ -1455,6 +1455,7 @@ export interface ExamItem {
   specimen?: string;
   description?: string;
   subCategory?: string;
+  aliases?: string[];
 }
 
 export interface ExamItemListResponse {

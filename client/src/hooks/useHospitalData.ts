@@ -231,7 +231,10 @@ export function useExamItemSearch() {
         const matchKw =
           !kw ||
           item.name.toLowerCase().includes(kw) ||
-          item.code.toLowerCase().includes(kw);
+          item.code.toLowerCase().includes(kw) ||
+          (item.aliases || []).some((alias: string) =>
+            alias.toLowerCase().includes(kw),
+          );
         const matchCat = !category || item.category === category;
         return matchKw && matchCat;
       });
