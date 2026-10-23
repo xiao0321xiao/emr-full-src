@@ -1859,145 +1859,121 @@ const ClinicConsultPage = () => {
         <div className="bg-white border-b border-[#bee3f8]">
           <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-x-3 gap-y-2 text-xs">
-              <div>
-                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>就诊方式</label>
-                {isEditMode ? (
-                  <ComboboxSelect
-                    value={record.visitMethod}
-                    onChange={(val) => updatePatientField('visitMethod', val)}
-                    options={[
-                      { value: '家属陪同就诊', label: '家属陪同就诊' },
-                      { value: '独自就诊', label: '独自就诊' },
-                      { value: '120送入', label: '120送入' },
-                      { value: '门诊步行入院', label: '门诊步行入院' },
-                    ]}
-                    placeholder="请选择"
-                    searchPlaceholder="搜索或输入..."
-                    allowCustom={true}
-                    size="sm"
-                    className="w-full"
-                  />
-                ) : (
-                  <span className="text-[#1a202c]">{record.visitMethod || '—'}</span>
-                )}
-              </div>
-              <div>
-                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>查体合作度</label>
-                {isEditMode ? (
-                  <select
-                    value={record.cooperation}
-                    onChange={(e) => updatePatientField('cooperation', e.target.value)}
-                    className={`${inputClass} w-full`}
-                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                  >
-                    <option value="">请选择</option>
-                    <option value="合作">合作</option>
-                    <option value="不合作">不合作</option>
-                    <option value="无法查">无法查</option>
-                  </select>
-                ) : (
-                  <span className="text-[#1a202c]">{record.cooperation || '—'}</span>
-                )}
-              </div>
-              <div>
-                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>职业</label>
-                {isEditMode ? (
-                  <ComboboxSelect
-                    value={record.occupation}
-                    onChange={(val) => updatePatientField('occupation', val)}
-                    options={[
-                      { value: '医生', label: '医生' },
-                      { value: '教师', label: '教师' },
-                      { value: '学生', label: '学生' },
-                      { value: '工人', label: '工人' },
-                      { value: '农民', label: '农民' },
-                      { value: '公务员', label: '公务员' },
-                      { value: '职员', label: '职员' },
-                      { value: '自由职业', label: '自由职业' },
-                      { value: '退休', label: '退休' },
-                      { value: '无业', label: '无业' },
-                    ]}
-                    placeholder="请选择"
-                    searchPlaceholder="搜索或输入..."
-                    allowCustom={true}
-                    size="sm"
-                    className="w-full"
-                  />
-                ) : (
-                  <span className="text-[#1a202c]">{record.occupation || '—'}</span>
-                )}
-              </div>
-              <div>
-                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>民族</label>
-                {isEditMode ? (
-                  <ComboboxSelect
-                    value={record.ethnicity}
-                    onChange={(val) => updatePatientField('ethnicity', val)}
-                    options={[
-                      { value: '汉族', label: '汉族' },
-                      { value: '蒙古族', label: '蒙古族' },
-                      { value: '回族', label: '回族' },
-                      { value: '藏族', label: '藏族' },
-                      { value: '维吾尔族', label: '维吾尔族' },
-                      { value: '壮族', label: '壮族' },
-                      { value: '满族', label: '满族' },
-                      { value: '苗族', label: '苗族' },
-                      { value: '彝族', label: '彝族' },
-                      { value: '土家族', label: '土家族' },
-                    ]}
-                    placeholder="请选择"
-                    searchPlaceholder="搜索或输入..."
-                    allowCustom={true}
-                    size="sm"
-                    className="w-full"
-                  />
-                ) : (
-                  <span className="text-[#1a202c]">{record.ethnicity || '—'}</span>
-                )}
-              </div>
-              <div>
-                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>籍贯</label>
-                {isEditMode ? (
-                  <ComboboxSelect
-                    value={record.nativePlace}
-                    onChange={(val) => updatePatientField('nativePlace', val)}
-                    options={[
-                      { value: '北京', label: '北京' },
-                      { value: '上海', label: '上海' },
-                      { value: '广东', label: '广东' },
-                      { value: '浙江', label: '浙江' },
-                      { value: '江苏', label: '江苏' },
-                      { value: '山东', label: '山东' },
-                      { value: '河南', label: '河南' },
-                      { value: '四川', label: '四川' },
-                      { value: '湖北', label: '湖北' },
-                      { value: '湖南', label: '湖南' },
-                    ]}
-                    placeholder="请选择"
-                    searchPlaceholder="搜索或输入..."
-                    allowCustom={true}
-                    size="sm"
-                    className="w-full"
-                  />
-                ) : (
-                  <span className="text-[#1a202c]">{record.nativePlace || '—'}</span>
-                )}
-              </div>
-              <div className="md:col-span-3">
-                <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>住址</label>
-                {isEditMode ? (
-                  <input
-                    type="text"
-                    value={record.address}
-                    onChange={(e) => updatePatientField('address', e.target.value)}
-                    placeholder="请输入住址"
-                    className={inputClass}
-                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                  />
-                ) : (
-                  <span className="text-[#1a202c]">{record.address || '—'}</span>
-                )}
-              </div>
+               <div>
+                 <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>就诊方式</label>
+                 <ComboboxSelect
+                   value={record.visitMethod}
+                   onChange={(val) => updatePatientField('visitMethod', val)}
+                   options={[
+                     { value: '家属陪同就诊', label: '家属陪同就诊' },
+                     { value: '独自就诊', label: '独自就诊' },
+                     { value: '120送入', label: '120送入' },
+                     { value: '门诊步行入院', label: '门诊步行入院' },
+                   ]}
+                   placeholder="请选择"
+                   searchPlaceholder="搜索或输入..."
+                   allowCustom={true}
+                   size="sm"
+                   className="w-full"
+                 />
+               </div>
+               <div>
+                 <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>查体合作度</label>
+                 <select
+                   value={record.cooperation}
+                   onChange={(e) => updatePatientField('cooperation', e.target.value)}
+                   className={`${inputClass} w-full`}
+                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                 >
+                   <option value="">请选择</option>
+                   <option value="合作">合作</option>
+                   <option value="不合作">不合作</option>
+                   <option value="无法查">无法查</option>
+                 </select>
+               </div>
+               <div>
+                 <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>职业</label>
+                 <ComboboxSelect
+                   value={record.occupation}
+                   onChange={(val) => updatePatientField('occupation', val)}
+                   options={[
+                     { value: '医生', label: '医生' },
+                     { value: '教师', label: '教师' },
+                     { value: '学生', label: '学生' },
+                     { value: '工人', label: '工人' },
+                     { value: '农民', label: '农民' },
+                     { value: '公务员', label: '公务员' },
+                     { value: '职员', label: '职员' },
+                     { value: '自由职业', label: '自由职业' },
+                     { value: '退休', label: '退休' },
+                     { value: '无业', label: '无业' },
+                   ]}
+                   placeholder="请选择"
+                   searchPlaceholder="搜索或输入..."
+                   allowCustom={true}
+                   size="sm"
+                   className="w-full"
+                 />
+               </div>
+               <div>
+                 <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>民族</label>
+                 <ComboboxSelect
+                   value={record.ethnicity}
+                   onChange={(val) => updatePatientField('ethnicity', val)}
+                   options={[
+                     { value: '汉族', label: '汉族' },
+                     { value: '蒙古族', label: '蒙古族' },
+                     { value: '回族', label: '回族' },
+                     { value: '藏族', label: '藏族' },
+                     { value: '维吾尔族', label: '维吾尔族' },
+                     { value: '壮族', label: '壮族' },
+                     { value: '满族', label: '满族' },
+                     { value: '苗族', label: '苗族' },
+                     { value: '彝族', label: '彝族' },
+                     { value: '土家族', label: '土家族' },
+                   ]}
+                   placeholder="请选择"
+                   searchPlaceholder="搜索或输入..."
+                   allowCustom={true}
+                   size="sm"
+                   className="w-full"
+                 />
+               </div>
+               <div>
+                 <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>籍贯</label>
+                 <ComboboxSelect
+                   value={record.nativePlace}
+                   onChange={(val) => updatePatientField('nativePlace', val)}
+                   options={[
+                     { value: '北京', label: '北京' },
+                     { value: '上海', label: '上海' },
+                     { value: '广东', label: '广东' },
+                     { value: '浙江', label: '浙江' },
+                     { value: '江苏', label: '江苏' },
+                     { value: '山东', label: '山东' },
+                     { value: '河南', label: '河南' },
+                     { value: '四川', label: '四川' },
+                     { value: '湖北', label: '湖北' },
+                     { value: '湖南', label: '湖南' },
+                   ]}
+                   placeholder="请选择"
+                   searchPlaceholder="搜索或输入..."
+                   allowCustom={true}
+                   size="sm"
+                   className="w-full"
+                 />
+               </div>
+               <div className="md:col-span-3">
+                 <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>住址</label>
+                 <input
+                   type="text"
+                   value={record.address}
+                   onChange={(e) => updatePatientField('address', e.target.value)}
+                   placeholder="请输入住址"
+                   className={inputClass}
+                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                 />
+               </div>
             </div>
           </div>
         </div>
