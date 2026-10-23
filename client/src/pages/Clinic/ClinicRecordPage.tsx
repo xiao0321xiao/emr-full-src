@@ -650,7 +650,7 @@ const ClinicRecordPage = () => {
         qrCodeHtml = `
           <div class="treatment-qr">
             ${qrSvgString}
-            <div class="treatment-qr-text">扫码查看完整测评报告</div>
+             <div class="treatment-qr-text">扫码完成全部测评</div>
           </div>
         `;
       }
