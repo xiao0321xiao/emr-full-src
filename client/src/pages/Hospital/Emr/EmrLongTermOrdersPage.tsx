@@ -39,7 +39,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { Image } from '@client/src/components/ui/image';
-const hospitalLogo = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 interface LongTermOrder {
   id: string;
@@ -336,7 +336,7 @@ export default function EmrLongTermOrdersPage() {
         <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
           <div className="flex items-center gap-3">
             <Image
-              src={hospitalLogo}
+              src={nailongEmblem}
               alt="医院院徽"
               className="rounded-full object-cover"
               style={{ height: '52px', width: '52px' }}

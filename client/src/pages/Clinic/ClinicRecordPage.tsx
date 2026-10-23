@@ -9,14 +9,30 @@ import {
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Printer, Download, AlertCircle, LogIn } from 'lucide-react';
 import { toPng } from 'html-to-image';
+import {
+  Document,
+  Packer,
+  Paragraph,
+  TextRun,
+  Table,
+  TableRow,
+  TableCell,
+  WidthType,
+  AlignmentType,
+  BorderStyle,
+  HeadingLevel,
+  ImageRun,
+  convertInchesToTwip,
+} from 'docx';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
 import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, PSYCHOLOGICAL_ASSESSMENT_SCALES, getScaleUrlKey } from '@client/src/data/clinic';
+import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
-const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { QRCodeSVG } from 'qrcode.react';
@@ -96,7 +112,8 @@ const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?
     return (item as { displayName: string }).displayName;
   }
   const d = diseases[item.diseaseKey];
-  return getDiagnosisDisplay(item as DiagnosisItem, d?.icdDiagnosisName || d?.name);
+  const baseName = d?.icdDiagnosisName || d?.name;
+  return getDiagnosisDisplay(item as DiagnosisItem, baseName || getDiagnosisDisplayName(item.diseaseKey));
 };
 
 const ClinicRecordPage = () => {
@@ -517,7 +534,7 @@ const ClinicRecordPage = () => {
                 const nameLine = drugName
                   + (p.manufacturer ? `[${p.manufacturer}]` : '')
                   + (p.specLabel ? `[${p.specLabel}]` : '')
-                  + ` X ${p.quantity || '1'}盒`;
+                  + ` X ${p.quantity || '1'}${p.specLabel && p.specLabel.includes('瓶') ? '瓶' : p.specLabel && p.specLabel.includes('支') ? '支' : p.specLabel && p.specLabel.includes('板') ? '板' : p.specLabel && p.specLabel.includes('袋') ? '袋' : '盒'}`;
                 return (
                   <div key={index}>
                     <p>
@@ -660,10 +677,10 @@ const ClinicRecordPage = () => {
                const med = medications[p.drugKey];
                const display = formatPrescriptionDisplay(p, med);
                const drugName = p.customName || med?.genericName || GENERAL_MEDS_BY_KEY[p.drugKey]?.name || p.drugKey;
-               const nameLine = drugName
-                 + (p.manufacturer ? `[${p.manufacturer}]` : '')
-                 + (p.specLabel ? `[${p.specLabel}]` : '')
-                 + ` X ${p.quantity || '1'}盒`;
+                const nameLine = drugName
+                  + (p.manufacturer ? `[${p.manufacturer}]` : '')
+                  + (p.specLabel ? `[${p.specLabel}]` : '')
+                  + ` X ${p.quantity || '1'}${p.specLabel && p.specLabel.includes('瓶') ? '瓶' : p.specLabel && p.specLabel.includes('支') ? '支' : p.specLabel && p.specLabel.includes('板') ? '板' : p.specLabel && p.specLabel.includes('袋') ? '袋' : '盒'}`;
                return `
                  <div class="rx-item">
                    <div>${index + 1}. ${nameLine}</div>
@@ -968,7 +985,7 @@ const ClinicRecordPage = () => {
   <div class="record-header">
     <div class="header-top">
       <div class="hospital-left">
-        <img src="${hospitalEmblem}" class="hospital-logo" alt="医院院徽" />
+        <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
         <div>
           <div class="hospital-name">奶龙国第一人民医院</div>
           <div class="hospital-en">Nailong First People&apos;s Hospital</div>
@@ -1201,6 +1218,405 @@ const ClinicRecordPage = () => {
            parentNode.appendChild(node);
          }
        }
+   setExporting(false);
+     }
+   };
+
+   // 导出 Word 文档：结构与屏幕显示一致
+   const handleExportWord = async (): Promise<void> => {
+     if (!record) return;
+     setExporting(true);
+     setExportError(null);
+     try {
+       // 加载院徽图片为 base64
+       let emblemImageData: Uint8Array | null = null;
+       try {
+         const res = await fetch(nailongEmblem);
+         const blob = await res.blob();
+         const arrayBuffer = await blob.arrayBuffer();
+         emblemImageData = new Uint8Array(arrayBuffer);
+       } catch {
+         // 图片加载失败继续导出，只是没有院徽
+       }
+
+       const children: (Paragraph | Table)[] = [];
+
+       // ========== 院徽 + 医院名称 + 标题 ==========
+       if (emblemImageData) {
+         children.push(
+           new Paragraph({
+             alignment: AlignmentType.CENTER,
+             children: [
+               new ImageRun({
+                 type: 'png',
+                 data: emblemImageData,
+                 transformation: { width: 48, height: 48 },
+                 floating: {
+                   horizontalPosition: { offset: convertInchesToTwip(0.2) },
+                   verticalPosition: { offset: convertInchesToTwip(0.1) },
+                 },
+               }),
+             ],
+           }),
+         );
+       }
+
+       children.push(
+         new Paragraph({
+           alignment: AlignmentType.CENTER,
+           children: [
+             new TextRun({
+               text: '奶龙国第一人民医院',
+               bold: true,
+               size: 44,
+               color: '1a365d',
+             }),
+           ],
+           spacing: { after: 40 },
+         }),
+       );
+       children.push(
+         new Paragraph({
+           alignment: AlignmentType.CENTER,
+           children: [
+             new TextRun({
+               text: 'Nailong First People\'s Hospital',
+               size: 20,
+               color: '4a5568',
+               font: 'Georgia',
+             }),
+           ],
+           spacing: { after: 120 },
+         }),
+       );
+
+       // 大标题：门（急）诊病历
+       children.push(
+         new Paragraph({
+           alignment: AlignmentType.CENTER,
+           heading: HeadingLevel.HEADING_1,
+           children: [
+             new TextRun({
+               text: '门（急）诊病历',
+               bold: true,
+               size: 48,
+             }),
+           ],
+           spacing: { after: 80 },
+           border: {
+             bottom: { style: BorderStyle.SINGLE, size: 12, color: '2d3748' },
+           },
+         }),
+       );
+
+       // ========== 患者信息行 ==========
+       const infoRow1 = new TableRow({
+         children: [
+           new TableCell({
+             width: { size: 25, type: WidthType.PERCENTAGE },
+             children: [
+               new Paragraph({
+                 children: [new TextRun({ text: `姓名：${record.patientName || '____________'}` })],
+               }),
+             ],
+           }),
+           new TableCell({
+             width: { size: 25, type: WidthType.PERCENTAGE },
+             children: [
+               new Paragraph({
+                 children: [new TextRun({ text: `年龄：${record.age ? record.age + '岁' : '________'}` })],
+               }),
+             ],
+           }),
+           new TableCell({
+             width: { size: 25, type: WidthType.PERCENTAGE },
+             children: [
+               new Paragraph({
+                 children: [new TextRun({ text: `性别：${record.gender || '____'}` })],
+               }),
+             ],
+           }),
+           new TableCell({
+             width: { size: 25, type: WidthType.PERCENTAGE },
+             children: [
+               new Paragraph({
+                 children: [new TextRun({ text: `登记号：${record.recordNo || ''}` })],
+               }),
+             ],
+           }),
+         ],
+       });
+
+       const deptText = record.departments?.length ? record.departments.join('、') : (record.department || '');
+       const infoRow2 = new TableRow({
+         children: [
+           new TableCell({
+             width: { size: 40, type: WidthType.PERCENTAGE },
+             children: [
+               new Paragraph({
+                 children: [new TextRun({ text: `科别：${deptText || '__________'}` })],
+               }),
+             ],
+           }),
+           new TableCell({
+             width: { size: 60, type: WidthType.PERCENTAGE },
+             children: [
+               new Paragraph({
+                 children: [new TextRun({ text: `就诊日期：${formatVisitDate(record.visitDate || '')}` })],
+               }),
+             ],
+           }),
+         ],
+       });
+
+       children.push(
+         new Table({
+           width: { size: 100, type: WidthType.PERCENTAGE },
+           rows: [infoRow1, infoRow2],
+           borders: {
+             top: { style: BorderStyle.SINGLE, size: 8, color: '2d3748' },
+             bottom: { style: BorderStyle.SINGLE, size: 8, color: '2d3748' },
+             left: { style: BorderStyle.NONE, size: 0 },
+             right: { style: BorderStyle.NONE, size: 0 },
+             insideHorizontal: { style: BorderStyle.NONE, size: 0 },
+             insideVertical: { style: BorderStyle.NONE, size: 0 },
+           },
+         }),
+       );
+
+       children.push(new Paragraph({ spacing: { after: 120 } }));
+
+       // ========== 五史（主诉、现病史、既往史、个人史、家族史） ==========
+       const addTextSection = (label: string, text: string, indent = true): void => {
+         children.push(
+           new Paragraph({
+             children: [
+               new TextRun({ text: label, bold: false }),
+               new TextRun({ text: text || '无', break: indent ? 0 : 0 }),
+             ],
+             spacing: { after: 60, line: 360 },
+             indent: indent ? { firstLine: convertInchesToTwip(0.3) } : undefined,
+           }),
+         );
+       };
+
+       addTextSection('主　　诉：', record.chiefComplaint || '', false);
+       addTextSection('现　病　史：', record.presentIllness || '无');
+       addTextSection('既　往　史：', record.pastHistory || '无', false);
+       addTextSection('个　人　史：', record.personalHistory || '无', false);
+       addTextSection('家　族　史：', record.familyHistory || '无', false);
+
+       // ========== 体格检查 ==========
+       const neuroPsychSummary = [
+         ['意识', record.physicalExam.consciousness],
+         ['定向力', record.physicalExam.orientation],
+         ['感知觉', record.physicalExam.perception],
+         ['思维', record.physicalExam.thinking],
+         ['情感', record.physicalExam.emotion],
+         ['认知功能', record.physicalExam.cognition],
+         ['意志行为', record.physicalExam.behavior],
+       ]
+         .filter(([, v]) => (v as string[]).length > 0)
+         .map(([k, v]) => `${k}：${(v as string[]).join('、')}`)
+         .join('，') || '未见明显异常';
+
+       const vitalSigns = record.physicalExam.general
+         ? `一般状况：${record.physicalExam.general}`
+         : '心率：80次/分；血压：120/80mmHg；呼吸：18次/分；脉搏：80次/分';
+
+       children.push(
+         new Paragraph({
+           children: [new TextRun({ text: '体 格 检 查：' })],
+           spacing: { after: 40 },
+         }),
+       );
+       children.push(
+         new Paragraph({
+           children: [new TextRun({ text: vitalSigns })],
+           spacing: { after: 40, line: 360 },
+           indent: { firstLine: convertInchesToTwip(0.3) },
+         }),
+       );
+       children.push(
+         new Paragraph({
+           children: [new TextRun({ text: `神经精神检查：${neuroPsychSummary}` })],
+           spacing: { after: 40, line: 360 },
+           indent: { firstLine: convertInchesToTwip(0.3) },
+         }),
+       );
+       if (record.physicalExam.notes) {
+         children.push(
+           new Paragraph({
+             children: [new TextRun({ text: `补充：${record.physicalExam.notes}` })],
+             spacing: { after: 60, line: 360 },
+             indent: { firstLine: convertInchesToTwip(0.3) },
+           }),
+         );
+       }
+
+       // ========== 辅助检查 ==========
+       if (record.auxiliaryExam) {
+         children.push(
+           new Paragraph({
+             children: [new TextRun({ text: '辅 助 检 查：' })],
+             spacing: { after: 40 },
+           }),
+         );
+         record.auxiliaryExam.split('\n').filter((l) => l.trim()).forEach((line) => {
+           children.push(
+             new Paragraph({
+               children: [new TextRun({ text: line })],
+               spacing: { after: 40, line: 360 },
+               indent: { firstLine: convertInchesToTwip(0.3) },
+             }),
+           );
+         });
+       }
+
+       // ========== 诊断 ==========
+       if (record.diagnoses.length > 0) {
+         children.push(
+           new Paragraph({
+             children: [new TextRun({ text: '诊　　断：' })],
+             spacing: { after: 40 },
+           }),
+         );
+         record.diagnoses.forEach((d, idx) => {
+           const name = getDiseaseName(d);
+           children.push(
+             new Paragraph({
+               children: [new TextRun({ text: `${idx + 1}. ${name}` })],
+               spacing: { after: 40, line: 360 },
+               indent: { firstLine: convertInchesToTwip(0.3) },
+             }),
+           );
+         });
+       }
+
+       // ========== 治疗计划 ==========
+       const nonSurgeryPlans = record.treatmentPlan.filter(
+         (t) => t.key !== 'psychological-assessment' && t.type !== 'surgery',
+       );
+       if (nonSurgeryPlans.length > 0) {
+         children.push(
+           new Paragraph({
+             children: [new TextRun({ text: '治疗计划：' + nonSurgeryPlans.map((t) => t.name).join('、') })],
+             spacing: { after: 60, line: 360 },
+           }),
+         );
+       }
+
+       if (record.nonDrugTreatment) {
+         children.push(
+           new Paragraph({
+             children: [new TextRun({ text: record.nonDrugTreatment })],
+             spacing: { after: 60, line: 360 },
+             indent: { firstLine: convertInchesToTwip(0.3) },
+           }),
+         );
+       }
+
+       if (record.healthEducation) {
+         children.push(
+           new Paragraph({
+             children: [new TextRun({ text: record.healthEducation })],
+             spacing: { after: 60, line: 360 },
+             indent: { firstLine: convertInchesToTwip(0.3) },
+           }),
+         );
+       }
+
+       // ========== Rx 处方 ==========
+       if (record.prescriptions.length > 0) {
+         children.push(
+           new Paragraph({
+             children: [
+               new TextRun({
+                 text: 'Rx：',
+                 bold: true,
+                 font: 'Georgia',
+               }),
+             ],
+             spacing: { before: 120, after: 60 },
+           }),
+         );
+         record.prescriptions.forEach((p, index) => {
+           const med = medications[p.drugKey];
+           const display = formatPrescriptionDisplay(p, med);
+           const drugName = p.customName || med?.genericName || GENERAL_MEDS_BY_KEY[p.drugKey]?.name || p.drugKey;
+           const unit = p.specLabel && p.specLabel.includes('瓶') ? '瓶'
+             : p.specLabel && p.specLabel.includes('支') ? '支'
+             : p.specLabel && p.specLabel.includes('板') ? '板'
+             : p.specLabel && p.specLabel.includes('袋') ? '袋'
+             : '盒';
+           const nameLine = drugName
+             + (p.manufacturer ? `[${p.manufacturer}]` : '')
+             + (p.specLabel ? `[${p.specLabel}]` : '')
+             + ` X ${p.quantity || '1'}${unit}`;
+           children.push(
+             new Paragraph({
+               children: [new TextRun({ text: `${index + 1}. ${nameLine}` })],
+               spacing: { after: 20, line: 360 },
+               indent: { left: convertInchesToTwip(0.3) },
+             }),
+           );
+           children.push(
+             new Paragraph({
+               children: [new TextRun({ text: `用法：${display.usageLine}` })],
+               spacing: { after: 60, line: 360 },
+               indent: { left: convertInchesToTwip(0.6) },
+             }),
+           );
+         });
+       }
+
+       // ========== 医师签名栏 ==========
+       children.push(
+         new Paragraph({
+           alignment: AlignmentType.RIGHT,
+           children: [
+             new TextRun({ text: '医师签名：__________' }),
+           ],
+           spacing: { before: 360, after: 0 },
+         }),
+       );
+
+       // ========== 构建文档 ==========
+       const doc = new Document({
+         sections: [
+           {
+             properties: {
+               page: {
+                 size: {
+                   width: convertInchesToTwip(8.27), // A4 width
+                   height: convertInchesToTwip(11.69), // A4 height
+                 },
+                 margin: {
+                   top: convertInchesToTwip(1), // 2.54cm ≈ 1in
+                   bottom: convertInchesToTwip(0.79), // 2cm
+                   left: convertInchesToTwip(0.79), // 2cm
+                   right: convertInchesToTwip(0.79), // 2cm
+                 },
+               },
+             },
+             children,
+           },
+         ],
+       });
+
+       const blob = await Packer.toBlob(doc);
+       const url = URL.createObjectURL(blob);
+       const link = document.createElement('a');
+       link.href = url;
+       link.download = `病历单_${record.recordNo || ''}.docx`;
+       document.body.appendChild(link);
+       link.click();
+       document.body.removeChild(link);
+       URL.revokeObjectURL(url);
+     } catch (e: unknown) {
+       logger.error('导出Word失败', e);
+       setExportError('导出Word失败，请稍后重试');
+     } finally {
        setExporting(false);
      }
    };
@@ -1276,7 +1692,7 @@ const ClinicRecordPage = () => {
           {/* 左侧：医院logo + 名称 */}
           <div className="flex items-center gap-3">
              <Image
-               src={hospitalEmblem}
+               src={nailongEmblem}
                alt="医院院徽"
                className="rounded-full object-cover"
                style={{ height: '48px', width: '48px' }}
@@ -1446,10 +1862,18 @@ const ClinicRecordPage = () => {
                  disabled={exporting}
                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#3182ce] border border-white/20 rounded-[2px] hover:bg-[#2a6bb0] transition-colors disabled:opacity-60"
                >
-                <Download className="w-4 h-4" />
-                {exporting ? '导出中...' : '导出图片'}
-              </button>
-            </div>
+                 <Download className="w-4 h-4" />
+                 {exporting ? '导出中...' : '导出图片'}
+               </button>
+                 <button
+                  onClick={handleExportWord}
+                  disabled={exporting}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white bg-[#3182ce] border border-white/20 rounded-[2px] hover:bg-[#2a6bb0] transition-colors disabled:opacity-60"
+                >
+                  <Download className="w-4 h-4" />
+                  导出Word
+                </button>
+             </div>
             {exportError && (
               <span className="text-xs text-[#c53030]">{exportError}</span>
             )}

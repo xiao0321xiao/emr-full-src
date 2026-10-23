@@ -1,4 +1,6 @@
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+
 export interface PhysicalExam {
   general: string;
   consciousness: string[];
@@ -104,7 +106,7 @@ export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: s
           course: item.course,
         });
       } catch {
-        base = diseaseNameFallback || combo.baseName || item.diseaseKey;
+        base = diseaseNameFallback || combo.baseName || getDiagnosisDisplayName(item.diseaseKey);
       }
     } else {
       // 全科疾病（非精神科诊断组合）
@@ -112,7 +114,7 @@ export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: s
       if (gen) {
         base = gen.name;
       } else {
-        base = diseaseNameFallback || item.diseaseKey;
+        base = diseaseNameFallback || getDiagnosisDisplayName(item.diseaseKey);
       }
     }
   }

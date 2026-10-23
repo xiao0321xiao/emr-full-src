@@ -30,7 +30,7 @@ import { Label } from '@client/src/components/ui/label';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { PatientSelector } from '@client/src/components/PatientSelector';
 import { Image } from '@client/src/components/ui/image';
-const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
@@ -199,8 +199,85 @@ export default function ConsentAnesthesiaPage() {
   };
 
   const handlePrint = () => {
-    toast.info('正在准备打印...');
-    setTimeout(() => window.print(), 300);
+    const riskLabels = form.selectedRisks
+      .map((id: string) => ANESTHESIA_RISKS.find((o) => o.id === id)?.name)
+      .filter(Boolean)
+      .join('、');
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html><head><meta charset="utf-8">
+      <title>麻醉知情同意书</title>
+      <style>
+        @page { size: A4; margin: 2cm; }
+        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
+        .print-header { text-align: center; margin-bottom: 20px; }
+        .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
+        .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 4px; }
+        .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; }
+        .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
+        .info-row { margin: 6px 0; }
+        .info-label { font-weight: bold; }
+        .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+        .patient-info { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; background: #fafafa; }
+        .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+        .risk-list { margin: 8px 0; padding-left: 20px; }
+        .risk-list li { margin: 4px 0; }
+        .signature-block { margin-top: 60px; display: flex; justify-content: space-between; }
+        .signature-col { text-align: center; flex: 1; }
+        .signature-line { border-bottom: 1px solid #000; width: 120px; margin: 40px auto 4px; }
+      </style></head><body>
+      <div class="print-header">
+        <img src="${nailongEmblem}" class="print-emblem" alt="院徽" />
+        <div style="font-size:16px;font-weight:bold;margin-top:8px;">奶龙国第一人民医院</div>
+        <div class="print-title">麻醉知情同意书</div>
+        <div class="print-subtitle">Informed Consent for Anesthesia</div>
+        <div class="print-divider"></div>
+      </div>
+      <div class="patient-info">
+        <div class="info-label" style="margin-bottom:8px;">患者基本信息</div>
+        <div class="patient-info-grid">
+          <div>姓名：${form.patientName}</div>
+          <div>性别：${form.patientGender}</div>
+          <div>年龄：${form.patientAge}岁</div>
+          <div>科室：${form.department}</div>
+          <div>床号：${form.bedNo}</div>
+          <div>住院号：${form.patientNo}</div>
+        </div>
+      </div>
+      <div class="info-row"><span class="info-label">术前诊断：</span>${form.preDiagnosis || '—'}</div>
+      <div class="info-row"><span class="info-label">拟行手术：</span>${form.surgeryName || '—'}</div>
+      <div class="info-row"><span class="info-label">拟施麻醉方式：</span>${form.anesthesia || '—'}</div>
+      <div class="section-title">麻醉风险及可能发生的并发症</div>
+      <ul class="risk-list">
+        ${riskLabels ? riskLabels.split('、').map((r: string) => `<li>${r}</li>`).join('') : '<li>暂无</li>'}
+        ${form.otherRisks ? `<li>${form.otherRisks}</li>` : ''}
+      </ul>
+      <div class="section-title">患者/家属意见</div>
+      <div>${form.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意麻醉。' : '我已详细阅读并理解以上内容，不同意麻醉。'}</div>
+      <div class="signature-block">
+        <div class="signature-col">
+          <div class="signature-line"></div>
+          <div>患者签名</div>
+          <div style="margin-top:4px;font-size:12px;">${form.patientSignature || '_______________'}</div>
+        </div>
+        <div class="signature-col">
+          <div class="signature-line"></div>
+          <div>家属签名</div>
+          <div style="margin-top:4px;font-size:12px;">${form.familySignature || '_______________'}</div>
+        </div>
+        <div class="signature-col">
+          <div class="signature-line"></div>
+          <div>麻醉医师签名</div>
+          <div style="margin-top:4px;font-size:12px;">${form.doctorName || '_______________'}</div>
+        </div>
+      </div>
+      <div style="text-align:right;margin-top:20px;">日期：${form.signatureDate || new Date().toLocaleDateString('zh-CN')}</div>
+      <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
+      </body></html>
+    `);
+    printWindow.document.close();
   };
   const handleSave = () => {
     try {
@@ -253,7 +330,7 @@ export default function ConsentAnesthesiaPage() {
         <div className="print-header hidden items-center justify-between mb-4 pb-3 border-b-2 border-slate-700">
           <div className="flex items-center gap-3">
             <Image
-              src={hospitalEmblem}
+              src={nailongEmblem}
               alt="医院logo"
               className="print-header-logo rounded-full object-cover"
               style={{ height: '44px', width: '44px' }}

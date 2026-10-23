@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
   import {
     Stethoscope,
     Users,
@@ -76,7 +76,7 @@ import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
-import { useHisAuth } from '@client/src/hooks/useHisAuth';
+import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { EXAM_ITEMS, EXAM_CATEGORIES } from '@client/src/data/exam-items';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import {
@@ -114,7 +114,7 @@ import { createClinicRecord } from '@client/src/api/his/clinic-records';
 import * as hisApi from '@client/src/api/his';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 // 蓝色圆形奶龙院徽
-const hospitalEmblem = '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3l4wztqbo_ve_miaoda';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { toPng } from 'html-to-image';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -503,7 +503,7 @@ function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string })
 
 export default function ClinicWorkstationPage() {
   const { profile } = useDoctorProfile();
-  const { currentUser } = useHisAuth();
+  const { user } = useHisAuth();
 
   // 从 localStorage 加载候诊队列，没有则用默认 mock 数据
   const [patients, setPatients] = useState<Patient[]>(() => {
@@ -535,6 +535,59 @@ export default function ClinicWorkstationPage() {
   const [addRegType, setAddRegType] = useState<'普通' | '专家' | '急诊'>('普通');
   const [addPatientDept, setAddPatientDept] = useState('');
   const [addPatientDoctor, setAddPatientDoctor] = useState<string>('');
+
+  // 患者搜索（HIS 患者库异步搜索）
+  const [patientSearchResults, setPatientSearchResults] = useState<import('@client/src/data/patients').Patient[]>([]);
+  const [patientSearching, setPatientSearching] = useState(false);
+  const patientSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handlePatientSearch = useCallback((keyword: string) => {
+    if (patientSearchTimerRef.current) {
+      clearTimeout(patientSearchTimerRef.current);
+    }
+    const kw = keyword.trim();
+    if (!kw) {
+      setPatientSearchResults([]);
+      return;
+    }
+    patientSearchTimerRef.current = setTimeout(async () => {
+      setPatientSearching(true);
+      try {
+        const res = await hisApi.searchPatients({ keyword: kw, pageSize: 10 });
+        const existingIds = new Set(patientList.map((p) => p.id));
+        const results: import('@client/src/data/patients').Patient[] = res.items
+          .filter((item) => !existingIds.has(item.id))
+          .map((item) => ({
+            id: item.id,
+            patientNo: item.patientNo,
+            name: item.name,
+            gender: (item.gender as '男' | '女' | '其他') || '男',
+            age: parseInt(item.age, 10) || 0,
+            phone: item.phone || '',
+            idCard: item.idCard || '',
+            address: item.address || '',
+            department: '',
+            bedNo: '',
+            patientType: (item.patientType as '门诊' | '住院') || '门诊',
+            diagnosis: '',
+          }));
+        setPatientSearchResults(results);
+      } catch (err) {
+        // 搜索失败时静默，继续使用本地患者列表
+        setPatientSearchResults([]);
+      } finally {
+        setPatientSearching(false);
+      }
+    }, 300);
+  }, [patientList]);
+
+  // 合并本地患者 + 搜索结果（用于 PatientSelect 展示）
+  const combinedPatientItems = useMemo(() => {
+    if (patientSearchResults.length === 0) return patientList;
+    const existingIds = new Set(patientList.map((p) => p.id));
+    const fromSearch = patientSearchResults.filter((p) => !existingIds.has(p.id));
+    return [...patientList, ...fromSearch];
+  }, [patientList, patientSearchResults]);
   // 当前出诊科室（从 localStorage 读取，默认全科医学科）
   const [currentDept, setCurrentDept] = useState<string>(() => {
     try {
@@ -713,7 +766,7 @@ export default function ClinicWorkstationPage() {
 
   // 当前登录医生姓名：优先 useHisAuth，其次 useDoctorProfile，最后 localStorage his_user
   const currentDoctorName: string = useMemo(() => {
-    if (currentUser?.realName) return currentUser.realName;
+    if (user?.realName) return user.realName;
     if (profile.name) return profile.name;
     try {
       const saved = localStorage.getItem('his_user');
@@ -725,7 +778,7 @@ export default function ClinicWorkstationPage() {
       // ignore
     }
     return '乐可';
-  }, [currentUser, profile.name]);
+  }, [user, profile.name]);
 
   // 量表任务弹窗
   const [scaleModalOpen, setScaleModalOpen] = useState(false);
@@ -2564,15 +2617,39 @@ export default function ClinicWorkstationPage() {
               <Label className="text-sm font-medium text-slate-700">选择患者</Label>
               <PatientSelect
                 value={addPatient?.id || ''}
-                onChange={setAddPatient}
+                onChange={(patient) => {
+                  // 如果是搜索结果中的患者（不在本地列表），先加入本地 store
+                  const exists = patientList.some((p) => p.id === patient.id);
+                  if (!exists && patient.id && !patient.id.startsWith('custom_patient_')) {
+                    addPatientToList({
+                      id: patient.id,
+                      patientNo: patient.patientNo,
+                      name: patient.name,
+                      gender: patient.gender,
+                      age: patient.age,
+                      phone: patient.phone,
+                      idCard: patient.idCard,
+                      address: patient.address,
+                      patientType: patient.patientType,
+                      diagnosis: patient.diagnosis,
+                    });
+                  }
+                  setAddPatient(patient);
+                }}
                 allowCreate
-                items={patientList}
+                items={combinedPatientItems}
+                onSearch={handlePatientSearch}
                 onCreate={(kw) => {
                   const newPt = addPatientToList({ name: kw, gender: '男', age: 0 });
                   setAddPatient(newPt);
                 }}
-                placeholder="搜索并选择患者，支持新建"
+                placeholder="输入姓名/病案号搜索患者库，支持新建"
               />
+              {patientSearching && (
+                <div className="text-xs text-slate-400 mt-1">
+                  正在搜索患者库...
+                </div>
+              )}
             </div>
              <div className="grid grid-cols-3 gap-3">
                <div className="space-y-1.5">
@@ -3177,31 +3254,31 @@ export default function ClinicWorkstationPage() {
            <div id="print-content" className="space-y-3 print:space-y-1.5 py-2 print:text-[11px] leading-relaxed">
              {/* ===== 打印抬头：医院logo + 名称 + 门诊病历标题 ===== */}
              <div className="print-header flex items-center justify-between pb-3 border-b-2 border-slate-700 mb-1">
-               <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3">
                   <Image
-                    src={hospitalEmblem}
+                    src={nailongEmblem}
                     alt="医院院徽"
                     className="rounded-full object-cover print:h-10 h-12"
                      style={{ height: '48px', width: '48px', borderRadius: '50%' }}
                   />
-                 <div>
-                   <div className="text-lg font-bold text-slate-800 tracking-wide print:text-base">
-                     奶龙国第一人民医院
-                   </div>
-                   <div className="text-xs text-slate-500 mt-0.5">
-                     The First People's Hospital of Nailongguo
-                   </div>
-                 </div>
-               </div>
-               <div className="text-right">
+                  <div>
+                    <div className="text-lg font-bold text-slate-800 tracking-wide print:text-base">
+                      奶龙国第一人民医院
+                    </div>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      The First People's Hospital of Nailongguo
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right">
                   <div className="text-2xl font-bold text-slate-800 tracking-widest print:text-xl">
-                   门 诊 病 历
-                 </div>
-                 <div className="text-xs text-slate-500 mt-1">
-                   OUTPATIENT MEDICAL RECORD
-                 </div>
-               </div>
-             </div>
+                    门 诊 病 历
+                  </div>
+                  <div className="text-xs text-slate-500 mt-1">
+                    OUTPATIENT MEDICAL RECORD
+                  </div>
+                </div>
+              </div>
 
              {/* ===== 患者信息栏（紧凑2列网格） ===== */}
                <div className="patient-info-bar grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-0.5 text-sm print:text-[11px] border-b border-slate-300 pb-1.5 print:pb-1">

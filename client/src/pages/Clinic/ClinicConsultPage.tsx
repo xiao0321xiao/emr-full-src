@@ -3712,7 +3712,7 @@ const ClinicConsultPage = () => {
                                <p className="text-xs text-[#1a202c]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                  {drugDisplayName}
                                  {p.manufacturer ? `[${p.manufacturer}]` : ''}
-                                 {p.specLabel ? `[${p.specLabel}]` : ''} X {p.quantity || '1'}盒
+                                 {p.specLabel ? `[${p.specLabel}]` : ''} X {p.quantity || '1'}{p.specLabel && p.specLabel.includes('瓶') ? '瓶' : p.specLabel && p.specLabel.includes('支') ? '支' : p.specLabel && p.specLabel.includes('板') ? '板' : p.specLabel && p.specLabel.includes('袋') ? '袋' : '盒'}
                                </p>
                               <p className="text-xs text-[#4a5568]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                 {display.usageLine}

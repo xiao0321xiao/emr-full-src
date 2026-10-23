@@ -28,35 +28,43 @@ export class ClinicService {
     userId: string,
     dto: CreateClinicRecordRequest,
   ): Promise<{ id: string }> {
-    const [result] = await this.db
-      .insert(clinicRecords)
-      .values({
-        recordNo: dto.recordNo,
-        patientName: dto.patientName,
-        gender: dto.gender,
-        age: dto.age,
-        phone: dto.phone,
-         department: dto.departments && dto.departments.length > 0
-           ? dto.departments.join(',')
-           : dto.department,
-         visitDate: dto.visitDate,
-        chiefComplaint: dto.chiefComplaint,
-        presentIllness: dto.presentIllness,
-        pastHistory: dto.pastHistory,
-        personalHistory: dto.personalHistory,
-        familyHistory: dto.familyHistory,
-        physicalExam: JSON.stringify(dto.physicalExam),
-        auxiliaryExam: dto.auxiliaryExam,
-        diagnoses: JSON.stringify(dto.diagnoses),
-        treatmentPlan: JSON.stringify(dto.treatmentPlan ?? []),
-        nonDrugTreatment: dto.nonDrugTreatment,
-        healthEducation: dto.healthEducation,
-        prescriptions: JSON.stringify(dto.prescriptions),
-        doctorName: dto.doctorName,
-        userId: userId,
-      })
-      .returning({ id: clinicRecords.id });
-    return { id: result.id };
+    try {
+      const recordNo = dto.recordNo || `MR${Date.now()}${Math.floor(Math.random() * 1000)}`;
+      const deptValue =
+        dto.departments && dto.departments.length > 0
+          ? dto.departments.join(',')
+          : dto.department || '';
+      const [result] = await this.db
+        .insert(clinicRecords)
+        .values({
+          recordNo,
+          patientName: dto.patientName || '未填写',
+          gender: dto.gender || '',
+          age: dto.age || '',
+          phone: dto.phone || '',
+          department: deptValue,
+          visitDate: dto.visitDate || '',
+          chiefComplaint: dto.chiefComplaint || '',
+          presentIllness: dto.presentIllness || '',
+          pastHistory: dto.pastHistory || '',
+          personalHistory: dto.personalHistory || '',
+          familyHistory: dto.familyHistory || '',
+          physicalExam: JSON.stringify(dto.physicalExam || {}),
+          auxiliaryExam: dto.auxiliaryExam || '',
+          diagnoses: JSON.stringify(dto.diagnoses || []),
+          treatmentPlan: JSON.stringify(dto.treatmentPlan || []),
+          nonDrugTreatment: dto.nonDrugTreatment || '',
+          healthEducation: dto.healthEducation || '',
+          prescriptions: JSON.stringify(dto.prescriptions || []),
+          doctorName: dto.doctorName || '',
+          userId,
+        })
+        .returning({ id: clinicRecords.id });
+      return { id: result.id };
+    } catch (err: unknown) {
+      this.logger.error('创建门诊病历失败', JSON.stringify(err, Object.getOwnPropertyNames(err)));
+      throw err;
+    }
   }
 
   // 按 ID 获取单条病历详情；不存在时抛出 404

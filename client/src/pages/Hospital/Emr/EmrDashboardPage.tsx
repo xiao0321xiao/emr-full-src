@@ -122,33 +122,29 @@ export default function EmrDashboardPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <StatCard
           icon={<FileText className="w-5 h-5" />}
-          value={28}
+          value={0}
           label="待完成病历"
-          change={-5.2}
           iconBg="bg-blue-100"
           iconColor="text-blue-600"
         />
         <StatCard
           icon={<CheckCircle className="w-5 h-5" />}
-          value={156}
+          value={0}
           label="本月已完成"
-          change={12.8}
           iconBg="bg-emerald-100"
           iconColor="text-emerald-600"
         />
         <StatCard
           icon={<AlertTriangle className="w-5 h-5" />}
-          value={5}
+          value={0}
           label="超期预警"
-          change={-2.1}
           iconBg="bg-amber-100"
           iconColor="text-amber-600"
         />
         <StatCard
           icon={<BarChart3 className="w-5 h-5" />}
-          value="92.5%"
+          value="0%"
           label="质控合格率"
-          change={3.2}
           iconBg="bg-purple-100"
           iconColor="text-purple-600"
         />
@@ -170,7 +166,7 @@ export default function EmrDashboardPage() {
                 onClick={() => setActiveTab('pending')}
                 className="text-xs"
               >
-                待完成 (5)
+                 待完成 (0)
               </Button>
               <Button
                 variant={activeTab === 'quality' ? 'default' : 'ghost'}
@@ -255,81 +251,67 @@ export default function EmrDashboardPage() {
             )}
 
             {activeTab === 'quality' && (
-              <div className="p-6">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                  {MOCK_QUALITY_STATS.map((item) => (
-                    <div key={item.category} className="text-center p-4 bg-slate-50 rounded-lg">
-                      <div className="text-3xl font-bold text-slate-800">{item.count}</div>
-                      <div className="text-sm text-slate-500 mt-1">{item.category}</div>
-                      <div className="mt-2 h-2 bg-slate-200 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full ${item.color} rounded-full`}
-                          style={{ width: `${item.percent}%` }}
-                        />
-                      </div>
-                      <div className="text-xs text-slate-400 mt-1">{item.percent}%</div>
-                    </div>
-                  ))}
-                </div>
-                <div className="space-y-3">
-                  <h4 className="text-sm font-medium text-slate-700">常见缺陷类型 TOP5</h4>
-                  {[
-                    { name: '主诉描述不规范', count: 18, percent: 60 },
-                    { name: '现病史记录不完整', count: 15, percent: 50 },
-                    { name: '诊断依据不充分', count: 12, percent: 40 },
-                    { name: '签名不及时', count: 10, percent: 33 },
-                    { name: '时间逻辑错误', count: 7, percent: 23 },
-                  ].map((defect, index) => (
-                    <div key={defect.name} className="flex items-center gap-3">
-                      <div className="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-600">
-                        {index + 1}
-                      </div>
-                      <div className="flex-1">
-                        <div className="flex items-center justify-between text-sm mb-1">
-                          <span className="text-slate-700">{defect.name}</span>
-                          <span className="text-slate-500">{defect.count}例</span>
-                        </div>
-                        <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              MOCK_QUALITY_STATS.length > 0 ? (
+                <div className="p-6">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                    {MOCK_QUALITY_STATS.map((item) => (
+                      <div key={item.category} className="text-center p-4 bg-slate-50 rounded-lg">
+                        <div className="text-3xl font-bold text-slate-800">{item.count}</div>
+                        <div className="text-sm text-slate-500 mt-1">{item.category}</div>
+                        <div className="mt-2 h-2 bg-slate-200 rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-blue-500 rounded-full"
-                            style={{ width: `${defect.percent}%` }}
+                            className={`h-full ${item.color} rounded-full`}
+                            style={{ width: `${item.percent}%` }}
                           />
                         </div>
+                        <div className="text-xs text-slate-400 mt-1">{item.percent}%</div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="py-12 text-center text-sm text-slate-400">
+                  <BarChart3 className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+                  暂无质控数据
+                </div>
+              )
             )}
 
             {activeTab === 'reminder' && (
-              <div className="p-4 space-y-3">
-                {MOCK_REMINDERS.map((reminder) => (
-                  <div
-                    key={reminder.id}
-                    className="flex gap-3 p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors"
-                  >
+              MOCK_REMINDERS.length > 0 ? (
+                <div className="p-4 space-y-3">
+                  {MOCK_REMINDERS.map((reminder) => (
                     <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                        reminder.type === 'warning'
-                          ? 'bg-amber-100 text-amber-600'
-                          : reminder.type === 'success'
-                          ? 'bg-emerald-100 text-emerald-600'
-                          : 'bg-blue-100 text-blue-600'
-                      }`}
+                      key={reminder.id}
+                      className="flex gap-3 p-3 rounded-lg border border-slate-200 hover:bg-slate-50 transition-colors"
                     >
-                      <Bell className="w-4 h-4" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium text-slate-800">{reminder.title}</span>
-                        <span className="text-xs text-slate-400">{reminder.time}</span>
+                      <div
+                        className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+                          reminder.type === 'warning'
+                            ? 'bg-amber-100 text-amber-600'
+                            : reminder.type === 'success'
+                            ? 'bg-emerald-100 text-emerald-600'
+                            : 'bg-blue-100 text-blue-600'
+                        }`}
+                      >
+                        <Bell className="w-4 h-4" />
                       </div>
-                      <p className="text-sm text-slate-500 mt-0.5">{reminder.desc}</p>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-slate-800">{reminder.title}</span>
+                          <span className="text-xs text-slate-400">{reminder.time}</span>
+                        </div>
+                        <p className="text-sm text-slate-500 mt-0.5">{reminder.desc}</p>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-12 text-center text-sm text-slate-400">
+                  <Bell className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+                  暂无今日提醒
+                </div>
+              )
             )}
           </CardContent>
         </Card>
@@ -369,24 +351,10 @@ export default function EmrDashboardPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="p-4 space-y-3">
-              {[
-                { doctor: '张明华', role: '主任医师', time: '08:00-12:00', dept: '心内科' },
-                { doctor: '李婷婷', role: '副主任医师', time: '14:00-17:30', dept: '呼吸内科' },
-                { doctor: '王建国', role: '主治医师', time: '全天', dept: '神经内科' },
-              ].map((item) => (
-                <div key={item.doctor} className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center">
-                    <User className="w-4 h-4 text-blue-600" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-sm font-medium text-slate-800">
-                      {item.doctor} <span className="text-xs font-normal text-slate-500">· {item.role}</span>
-                    </div>
-                    <div className="text-xs text-slate-400">{item.dept} · {item.time}</div>
-                  </div>
-                  <Badge variant="outline" className="text-xs">在岗</Badge>
-                </div>
-              ))}
+              <div className="py-8 text-center text-sm text-slate-400">
+                <User className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+                暂无排班
+              </div>
             </CardContent>
           </Card>
         </div>
