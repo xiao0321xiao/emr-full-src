@@ -192,6 +192,43 @@ export function searchSurgeries(
 
   const lower = trimmed.toLowerCase();
 
+  // 中文常见简称归一化（搜索侧扩展，让简称命中规范中文名）
+  const SEARCH_EXPANSIONS: Array<[string, string[]]> = [
+    ['冠脉', ['冠状动脉', '冠脉']],
+    ['心脏搭桥', ['冠状动脉旁路', '冠状动脉搭桥']],
+    ['搭桥', ['旁路', '搭桥']],
+    ['支架', ['支架', '置入', '扩张']],
+    ['介入', ['介入', '扩张', '成形']],
+    ['换瓣', ['瓣膜置换', '换瓣']],
+    ['胆囊切除', ['胆囊切除', '胆囊摘除']],
+    ['阑尾切除', ['阑尾切除', '阑尾摘除']],
+    ['子宫切除', ['子宫切除', '子宫摘除']],
+    ['甲状腺切除', ['甲状腺切除', '甲状腺摘除']],
+    ['乳房切除', ['乳房切除', '乳腺切除']],
+    ['乳腺切除', ['乳房切除', '乳腺切除']],
+    ['骨折', ['骨折', '复位', '内固定']],
+    ['人流', ['人工流产', '人流']],
+    ['剖腹产', ['剖宫产', '剖腹产']],
+    ['剖宫产', ['剖宫产', '剖腹产']],
+    ['截肢', ['截肢', '离断']],
+    ['关节置换', ['关节置换', '关节置换术']],
+    ['换关节', ['关节置换', '换关节']],
+    ['甲状腺切除', ['甲状腺叶切除', '甲状腺切除']],
+    ['脑梗', ['脑梗死', '脑梗', '脑血栓']],
+    ['脑出血', ['脑出血', '颅内出血', '血肿']],
+    ['开颅', ['开颅', '颅骨切开']],
+  ];
+  const expandKw = (kw: string): string[] => {
+    const exts = new Set<string>([kw]);
+    for (const [abbr, fulls] of SEARCH_EXPANSIONS) {
+      if (kw.includes(abbr)) {
+        for (const f of fulls) exts.add(kw.replace(abbr, f));
+      }
+    }
+    return Array.from(exts);
+  };
+  const searchVariants = /^[a-z]+$/.test(lower) ? [lower] : expandKw(trimmed);
+
   // 第一阶段：编码前缀匹配（优先级最高）
   const codeMatches: SurgeryEntry[] = [];
   // 第二阶段：名称模糊匹配
@@ -209,14 +246,14 @@ export function searchSurgeries(
     }
 
     const nameLower = item.name.toLowerCase();
-    if (nameLower.includes(lower)) {
+    if (searchVariants.some(v => nameLower.includes(v.toLowerCase()))) {
       nameMatches.push(item);
       continue;
     }
 
     if (item.nameEn) {
       const nameEnLower = item.nameEn.toLowerCase();
-      if (nameEnLower.includes(lower)) {
+      if (searchVariants.some(v => nameEnLower.includes(v.toLowerCase()))) {
         nameMatches.push(item);
         continue;
       }
@@ -244,7 +281,7 @@ export function searchSurgeries(
       const sysMap = pcsBodyPartZh[bodySys];
       if (sysMap?.body_parts?.[bodyPartChar]) {
         const aliases = sysMap.body_parts[bodyPartChar];
-        if (aliases.some((a: string) => a.includes(trimmed))) {
+        if (searchVariants.some(v => aliases.some((a: string) => a.includes(v)))) {
           nameMatches.push(item);
           continue;
         }

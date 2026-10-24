@@ -749,49 +749,35 @@ const ClinicRecordPage = () => {
        (t) => t.key === 'psychological-assessment',
      );
      let psychAssessmentHtml = '';
-     let qrCodeHtml = '';
-     let headerQrHtml = '';
-     if (psychItem?.details) {
-       const details = psychItem.details;
-       psychAssessmentHtml = `<div>心理测评：${details}</div>`;
+      let qrCodeHtml = '';
+      if (psychItem?.details) {
+        const details = psychItem.details;
+        psychAssessmentHtml = `<div>心理测评：${details}</div>`;
 
-       // 识别量表
-       const scaleKeys = extractScaleKeysFromText(details);
+        // 识别量表
+        const scaleKeys = extractScaleKeysFromText(details);
 
-       // 生成二维码 SVG 字符串
-       if (scaleKeys.length > 0) {
-         const batchUrl = resolveAppUrl(`/clinic/assessment-task?scales=${scaleKeys.join(',')}`);
-         const qrSvgString = renderToStaticMarkup(
-           <QRCodeSVG
-             value={batchUrl}
-             size={80}
-             level="M"
-             includeMargin={false}
-           />,
-         );
-         qrCodeHtml = `
-            <div class="treatment-qr">
-              ${qrSvgString}
-               <div class="treatment-qr-text">扫码完成全部测评</div>
-            </div>
-          `;
-          headerQrHtml = qrSvgString + '<div class="header-qr-text">扫码完成全部测评</div>';
-       }
-     }
+        // 生成二维码 SVG 字符串
+        if (scaleKeys.length > 0) {
+          const batchUrl = resolveAppUrl(`/clinic/assessment-task?scales=${scaleKeys.join(',')}`);
+          const qrSvgString = renderToStaticMarkup(
+            <QRCodeSVG
+              value={batchUrl}
+              size={80}
+              level="M"
+              includeMargin={false}
+            />,
+          );
+          qrCodeHtml = `
+             <div class="treatment-qr">
+               ${qrSvgString}
+                <div class="treatment-qr-text">扫码完成全部测评</div>
+             </div>
+           `;
+        }
+      }
 
-    const hasTreatmentContent = treatmentItems.length > 0 || psychAssessmentHtml;
-    const treatmentHtml = hasTreatmentContent
-      ? `<div class="section">
-           <div class="section-label">诊 疗 意 见：</div>
-           <div class="section-body indent-list">
-             ${treatmentItems.join('')}
-             ${psychAssessmentHtml}
-             ${qrCodeHtml}
-           </div>
-         </div>`
-       : '';
-
-    // 处方 HTML
+     // 处方 HTML
     const prescriptionHtml = record.prescriptions.length > 0
       ? `<div class="section">
            <div class="rx-label">Rx</div>
@@ -884,12 +870,12 @@ const ClinicRecordPage = () => {
        return Array.from(seen.values()).map((v) => v.line).join('\n');
      };
 
-     // 辅助检查量表二维码
+     // 辅助检查量表二维码：统一放到诊疗意见区域，不放抬头
      const auxExamPrintText = dedupAuxExam(record.auxiliaryExam) || '无';
      const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
      let auxExamQrHtml = '';
-     if (auxExamScaleKeys.length > 0 && !headerQrHtml) {
-       // 如果头部还没有二维码（诊疗意见处没有心理测评），辅助检查的量表二维码放头部
+     if (auxExamScaleKeys.length > 0 && !qrCodeHtml) {
+       // 诊疗意见处没有心理测评二维码时，辅助检查的量表二维码放到诊疗意见区
        const auxBatchUrl = resolveAppUrl(
          `/clinic/assessment-task?scales=${auxExamScaleKeys.join(',')}`,
        );
@@ -902,10 +888,23 @@ const ClinicRecordPage = () => {
             <div class="treatment-qr-text">扫码完成全部测评</div>
           </div>
         `;
-       headerQrHtml = auxQrSvg + '<div class="header-qr-text">扫码完成全部测评</div>';
      }
 
-     const htmlContent = `
+     // 诊疗意见中的二维码：心理测评优先，其次用辅助检查的（都只放诊疗意见区，不放抬头）
+     const treatmentQrHtml = qrCodeHtml || auxExamQrHtml;
+     const hasTreatmentContent = treatmentItems.length > 0 || psychAssessmentHtml || !!auxExamQrHtml;
+     const treatmentHtml = hasTreatmentContent
+       ? `<div class="section">
+            <div class="section-label">诊 疗 意 见：</div>
+            <div class="section-body indent-list">
+              ${treatmentItems.join('')}
+              ${psychAssessmentHtml}
+              ${treatmentQrHtml}
+            </div>
+          </div>`
+        : '';
+
+      const htmlContent = `
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -1171,8 +1170,7 @@ const ClinicRecordPage = () => {
         <div class="hospital-en">Nailong First People&apos;s Hospital</div>
       </div>
     </div>
-    ${headerQrHtml ? `<div class="header-qr">${headerQrHtml}</div>` : ''}
-    <div class="record-title">门（急）诊病历</div>
+     <div class="record-title">门（急）诊病历</div>
   </div>
 
   <div class="patient-row">
@@ -1193,7 +1191,6 @@ const ClinicRecordPage = () => {
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
    ${textSection('辅助检查结果：', auxExamPrintText || '无', true)}
-   ${auxExamQrHtml}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
   ${treatmentHtml}
