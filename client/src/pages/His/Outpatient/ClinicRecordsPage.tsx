@@ -49,10 +49,11 @@ import {
   } from '@client/src/api/his/clinic-records';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, getDoctorHandwrittenSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
+import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 import { printClinicRecord } from '@client/src/utils/clinic-print';
 import {
   DoctorSelect,
@@ -551,7 +552,7 @@ export default function ClinicRecordsPage() {
       <ul className="text-sm space-y-1">
         {detailRecord.prescriptions.map((p, i) => (
           <li key={i} className="text-slate-800">
-            {p.drugName || p.drugKey}
+            {getDrugDisplayName(p.drugKey, p.drugName)}
             {p.specLabel ? `（${p.specLabel}）` : ''}
             {p.dosage ? ` ${p.dosage}` : ''}
             {p.frequency ? ` ${p.frequency}` : ''}
@@ -1015,17 +1016,17 @@ export default function ClinicRecordsPage() {
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
           <DialogHeader className="flex-shrink-0">
-            <div className="flex items-center justify-between">
-              <DialogTitle className="text-lg">
-                {editing ? '编辑病历' : '病历详情'}
-              </DialogTitle>
-              {!editing && detailRecord && (
-                <Button variant="outline" size="sm" onClick={handleEdit}>
-                  <Pencil className="w-4 h-4 mr-1" />
-                  编辑
-                </Button>
-              )}
-            </div>
+             <div className="flex items-center gap-3 pr-8">
+               <DialogTitle className="text-lg">
+                 {editing ? '编辑病历' : '病历详情'}
+               </DialogTitle>
+               {!editing && detailRecord && (
+                 <Button variant="outline" size="sm" onClick={handleEdit}>
+                   <Pencil className="w-4 h-4 mr-1" />
+                   编辑
+                 </Button>
+               )}
+             </div>
             {detailRecord && !editing && (
               <div className="text-sm text-slate-500 mt-1">
                 病历号：{detailRecord.recordNo}
@@ -1294,7 +1295,7 @@ export default function ClinicRecordsPage() {
                              >
                                <div className="flex-1 min-w-0">
                                  <span className="text-slate-800 font-medium">
-                                   {p.drugName || p.drugKey}
+                                   {getDrugDisplayName(p.drugKey, p.drugName)}
                                  </span>
                                  {p.specLabel && (
                                    <span className="text-slate-500 ml-1">（{p.specLabel}）</span>
@@ -1372,9 +1373,9 @@ export default function ClinicRecordsPage() {
                 </div>
 
                   {/* 医生签名 */}
-                   <div className="pt-3 border-t border-slate-200 flex justify-end items-end gap-6 flex-wrap">
+                   <div className="pt-3 border-t border-slate-200">
                      {editing ? (
-                       <div className="w-64">
+                       <div className="w-64 ml-auto">
                          <div className="text-xs text-slate-500 mb-1.5">医师签名（MDT多学科会诊，可多选）</div>
                             <DoctorSelect
                               value=""
@@ -1398,10 +1399,10 @@ export default function ClinicRecordsPage() {
                          if (validNames.length === 0) {
                            return (
                              <div className="text-right">
-                               <div className="text-sm text-slate-500">医师签名</div>
+                               <span className="text-sm text-slate-500">医师签名：</span>
                                <button
                                  type="button"
-                                 className="text-base font-medium text-blue-600 hover:text-blue-700 underline cursor-pointer mt-1"
+                                 className="text-base font-medium text-blue-600 hover:text-blue-700 underline cursor-pointer ml-2"
                                  onClick={handleEdit}
                                >
                                  未设置
@@ -1410,14 +1411,30 @@ export default function ClinicRecordsPage() {
                            );
                          }
                          return validNames.map((name) => (
-                           <div key={name} className="text-right flex-shrink-0">
-                             <div className="text-sm text-slate-500">医师签名</div>
-                             <div className="text-base font-medium text-slate-700 mt-1">{name}</div>
-                             <Image
-                               src={getDoctorSignature(name)}
-                               alt={`${name} 签名`}
-                               className="h-14 w-auto mt-1 ml-auto"
-                             />
+                           <div
+                             key={name}
+                             className="flex items-center gap-6 flex-wrap"
+                           >
+                             <div className="flex items-center gap-1">
+                               <span className="text-sm text-slate-500 whitespace-nowrap">医师签名：</span>
+                               <span className="text-base font-medium text-slate-700">{name}</span>
+                             </div>
+                             <div className="flex items-center gap-1">
+                               <span className="text-sm text-slate-500 whitespace-nowrap">手写签名：</span>
+                               <Image
+                                 src={getDoctorHandwrittenSignature(name)}
+                                 alt={`${name} 手写签名`}
+                                 className="h-10 w-auto"
+                               />
+                             </div>
+                             <div className="flex items-center gap-1">
+                               <span className="text-sm text-slate-500 whitespace-nowrap">电子签名：</span>
+                               <Image
+                                 src={getDoctorSignature(name)}
+                                 alt={`${name} 电子签名`}
+                                 className="h-10 w-auto"
+                               />
+                             </div>
                            </div>
                          ));
                        })()

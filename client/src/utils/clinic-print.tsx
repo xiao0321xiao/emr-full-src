@@ -15,10 +15,11 @@ import type {
   ClinicPrescriptionItem,
   ClinicPhysicalExam,
 } from '@shared/api.interface';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, getDoctorHandwrittenSignature } from '@client/src/utils/doctor-signature';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getDrugDisplayName } from './drug-name-map';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -53,6 +54,21 @@ const SCALE_KEY_PATTERNS: { key: string; patterns: RegExp[] }[] = [
   { key: 'mssmhs', patterns: [/MSSMHS|军人心理/i] },
   { key: 'epq', patterns: [/EPQ|艾森克人格/i] },
   { key: 'iq', patterns: [/IQ|智力测验|瑞文/i] },
+  { key: 'panss', patterns: [/\bPANSS\b(?!.*SR)|阳性与阴性症状量表(?!.*自评)/i] },
+  { key: 'panss_sr', patterns: [/PANSS-SR|PANSS_SR|panss-sr|阳性与阴性症状量表.*自评|自评版.*PANSS/i] },
+  { key: 'gidyq-aa', patterns: [/GIDYQ|性别认同.*性别烦躁|性别烦躁问卷/i] },
+  { key: 'ybocs', patterns: [/YBOCS|耶鲁布朗|强迫量表/i] },
+  { key: 'oci-r', patterns: [/OCI-R|强迫量表.*修订/i] },
+  { key: 'psqi', patterns: [/PSQI|匹兹堡睡眠/i] },
+  { key: 'isi', patterns: [/\bISI\b|失眠严重程度/i] },
+  { key: 'ess', patterns: [/\bESS\b|Epworth|日间嗜睡/i] },
+  { key: 'bis', patterns: [/\bBIS\b|巴拉特冲动/i] },
+  { key: 'rses', patterns: [/RSES|自尊量表/i] },
+  { key: 'ctq', patterns: [/CTQ|童年创伤/i] },
+  { key: 'pss', patterns: [/\bPSS\b|知觉压力/i] },
+  { key: 'mmse', patterns: [/MMSE|简易精神状态/i] },
+  { key: 'moca', patterns: [/MoCA|蒙特利尔认知/i] },
+  { key: 'whoqol', patterns: [/WHOQOL|生存质量/i] },
 ];
 
 function extractScaleKeysFromText(text: string): string[] {
@@ -277,7 +293,7 @@ export function printClinicRecord(record: ClinicRecord): void {
            <div class="section-body prescription-list">
              ${record.prescriptions
                .map((p: ClinicPrescriptionItem, index: number) => {
-                 const drugName = p.drugName || p.drugKey || '';
+                 const drugName = getDrugDisplayName(p.drugKey) || p.drugName || p.drugKey || '';
                  const usageLine = [p.usage, p.dosage, p.frequency]
                    .filter(Boolean)
                    .join('，');
@@ -405,10 +421,21 @@ export function printClinicRecord(record: ClinicRecord): void {
     .map((name: string) => {
       const sigUrl = getDoctorSignature(name);
       const sigAbsUrl = new URL(sigUrl, window.location.href).href;
-      return `<div class="signature-item">
-        <div class="signature-label">医师签名：</div>
-        <div class="signature-name">${name}</div>
-        <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
+      const hwUrl = getDoctorHandwrittenSignature(name);
+      const hwAbsUrl = new URL(hwUrl, window.location.href).href;
+      return `<div class="signature-row">
+        <div class="signature-col">
+          <span class="signature-label">医师签名：</span>
+          <span class="signature-name">${name}</span>
+        </div>
+        <div class="signature-col">
+          <span class="signature-label">手写签名：</span>
+          <img src="${hwAbsUrl}" class="signature-img" alt="${name} 手写签名"/>
+        </div>
+        <div class="signature-col">
+          <span class="signature-label">电子签名：</span>
+          <img src="${sigAbsUrl}" class="signature-img" alt="${name} 电子签名"/>
+        </div>
       </div>`;
     })
     .join('');
@@ -596,32 +623,36 @@ export function printClinicRecord(record: ClinicRecord): void {
       font-style: italic;
     }
      .signatures-row {
-       display: flex;
-       justify-content: flex-end;
-       gap: 24px;
-       flex-wrap: wrap;
-       margin-top: 12px;
+       margin-top: 16px;
        margin-bottom: 6px;
        page-break-inside: avoid;
        break-inside: avoid;
      }
-     .signature-item {
-       text-align: right;
-       line-height: 1;
+     .signature-row {
+       display: flex;
+       align-items: center;
+       gap: 32px;
+       flex-wrap: wrap;
+     }
+     .signature-col {
+       display: flex;
+       align-items: center;
+       gap: 4px;
+       white-space: nowrap;
      }
      .signature-label {
        font-size: 10pt;
        color: #666;
-       margin-bottom: 4px;
+       flex-shrink: 0;
      }
      .signature-name {
        font-size: 11pt;
        font-weight: 600;
-       margin-bottom: 2px;
      }
      .signature-img {
-       height: 44px;
+       height: 36px;
        width: auto;
+       vertical-align: middle;
      }
     p {
       orphans: 2;
