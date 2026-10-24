@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { Home, Loader2 } from 'lucide-react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Home, Loader2, AlertCircle } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -23,6 +23,8 @@ type AssessmentPhase = 'info' | 'quiz' | 'submitting';
 export const AssessmentPage: React.FC = () => {
   const { scaleKey } = useParams<{ scaleKey: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const clinicRecordId = searchParams.get('clinicRecordId');
 
   const scale = scaleKey ? scales[scaleKey] : undefined;
 
@@ -171,22 +173,26 @@ export const AssessmentPage: React.FC = () => {
             resultLevel: scoringResult.resultLevel,
             resultDiagnosis: scoringResult.resultDiagnosis,
             resultSuggestion: scoringResult.resultSuggestion,
-            symptomDescription: scoringResult.symptomDescription,
-            reliability,
-            durationMs,
-          },
-          userToken ?? undefined,
-        );
+             symptomDescription: scoringResult.symptomDescription,
+             reliability,
+             durationMs,
+             ...(clinicRecordId ? { clinicRecordId } : {}),
+           },
+           userToken ?? undefined,
+         );
 
         // 跳转到报告页
-        navigate(`/report/${response.id}`);
+        const reportUrl = clinicRecordId
+          ? `/report/${response.id}?clinicRecordId=${encodeURIComponent(clinicRecordId)}`
+          : `/report/${response.id}`;
+        navigate(reportUrl);
       } catch (error) {
         logger.error('提交测评失败', error);
         setSubmitError('提交失败，请稍后重试');
         setPhase('quiz');
       }
     },
-    [scale, navigate],
+     [scale, navigate, clinicRecordId],
   );
 
   const handleBackHome = useCallback(() => {
@@ -205,14 +211,21 @@ export const AssessmentPage: React.FC = () => {
   if (!scale) {
     return (
       <div className="mx-auto max-w-[960px] px-4 py-8">
-        <div className="rounded-lg bg-white p-6 text-center shadow-sm">
-          <p className="text-gray-600">未找到该量表</p>
+        <div className="rounded-lg bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50">
+            <AlertCircle className="h-7 w-7" style={{ color: '#dd6b20' }} />
+          </div>
+          <h2 className="text-lg font-semibold text-gray-900">量表不存在</h2>
+          <p className="mt-2 text-sm text-gray-500">
+            未找到该量表，可能链接有误或量表已下线
+          </p>
           <Button
-            variant="outline"
-            className="mt-4"
+            variant="default"
+            className="mt-6"
             onClick={() => navigate('/')}
+            style={{ backgroundColor: '#2b6cb0' }}
           >
-            <Home className="h-4 w-4" />
+            <Home className="mr-2 h-4 w-4" />
             返回首页
           </Button>
         </div>

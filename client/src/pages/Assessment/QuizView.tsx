@@ -40,19 +40,17 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
   // 获取当前题目的选项列表
   const getCurrentOptions = useCallback((): string[] => {
-    if (scale.optionType === 'item' && scale.items?.[currentIndex]) {
-      return scale.items[currentIndex].options?.map((opt) => opt.desc) ?? [];
+    const currentItem = scale.items?.[currentIndex];
+    if (scale.optionType === 'item' && currentItem) {
+      return currentItem.options?.map((opt) => opt.desc) ?? [];
     }
-    if (
-      scale.multiSelect?.includes(currentIndex) &&
-      scale.items?.[currentIndex]?.options
-    ) {
-      return scale.items[currentIndex].options!.map((opt) => opt.desc);
+    if (scale.multiSelect?.includes(currentIndex) && currentItem?.options) {
+      return currentItem.options.map((opt) => opt.desc);
     }
     if (scale.optionType === 'yesno') {
       return scale.options; // ['否', '是']
     }
-    return scale.options;
+    return scale.options ?? [];
   }, [scale, currentIndex]);
 
   const options = getCurrentOptions();
@@ -204,7 +202,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
           <span className="mr-2 font-bold text-[#3182ce]">
             {currentIndex + 1}.
           </span>
-          {scale.questions[currentIndex]}
+          {scale.questions[currentIndex] ?? '题目加载中...'}
         </h2>
 
         {/* 选项列表 */}

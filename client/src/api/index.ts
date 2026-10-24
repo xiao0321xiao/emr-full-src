@@ -4,6 +4,7 @@ import type {
   CreateAssessmentRequest,
   CreateAssessmentResponse,
   GetAssessmentResponse,
+  ClinicAssessmentResult,
   AdminLoginRequest,
   AdminLoginResponse,
   AdminListAssessmentsResponse,
@@ -63,6 +64,21 @@ export async function getAssessment(
     return response.data;
   } catch (error) {
     logger.error('获取测评记录失败', error);
+    throw error;
+  }
+}
+
+export async function getAssessmentsByClinicRecordId(
+  clinicRecordId: string
+): Promise<ClinicAssessmentResult[]> {
+  try {
+    const response = await axiosForBackend({
+      url: `/api/assessments/by-clinic-record/${clinicRecordId}`,
+      method: 'GET',
+    });
+    return response.data;
+  } catch (error) {
+    logger.error('获取病历测评结果失败', error);
     throw error;
   }
 }

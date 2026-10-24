@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq } from 'drizzle-orm';
+import { eq, desc } from 'drizzle-orm';
 import { assessments, assessmentTasks, assessmentTaskRecords, userSessions } from '@server/database/schema';
 import type {
   CreateAssessmentRequest,
@@ -8,6 +8,7 @@ import type {
   ReliabilityResult,
   AssessmentTask,
   TaskSubmitAssessmentRequest,
+  ClinicAssessmentResult,
 } from '@shared/api.interface';
 
 @Injectable()
@@ -57,6 +58,10 @@ export class AssessmentService {
     if (appUserId) {
       values.appUserId = appUserId;
     }
+    const safeClinicRecordId = this.safeUuid(dto.clinicRecordId);
+    if (safeClinicRecordId) {
+      values.clinicRecordId = safeClinicRecordId;
+    }
 
     const [row] = await this.db
       .insert(assessments)
@@ -90,6 +95,11 @@ export class AssessmentService {
 
   private isValidUuid(id: string): boolean {
     return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+  }
+
+  private safeUuid(value: string | undefined | null): string | undefined {
+    if (!value) return undefined;
+    return this.isValidUuid(value) ? value : undefined;
   }
 
   async getActiveTask(id: string): Promise<AssessmentTask> {
@@ -170,7 +180,41 @@ export class AssessmentService {
       symptomDescription: '',
       reliability: (row.reliability ?? null) as ReliabilityResult | null,
       durationMs: row.durationMs ?? 0,
+      clinicRecordId: row.clinicRecordId ?? undefined,
       createdAt: row.createdAt.toISOString(),
     };
+  }
+
+  async findByClinicRecordId(clinicRecordId: string): Promise<ClinicAssessmentResult[]> {
+    if (!this.isValidUuid(clinicRecordId)) {
+      return [];
+    }
+    const rows = await this.db
+      .select({
+        id: assessments.id,
+        scaleKey: assessments.scaleKey,
+        scaleName: assessments.scaleName,
+        totalScore: assessments.totalScore,
+        resultLevel: assessments.resultLevel,
+        resultDiagnosis: assessments.resultDiagnosis,
+        resultSuggestion: assessments.resultSuggestion,
+        factorScores: assessments.factorScores,
+        createdAt: assessments.createdAt,
+      })
+      .from(assessments)
+      .where(eq(assessments.clinicRecordId, clinicRecordId))
+      .orderBy(desc(assessments.createdAt));
+
+    return rows.map((row) => ({
+      id: row.id,
+      scaleKey: row.scaleKey,
+      scaleName: row.scaleName,
+      totalScore: row.totalScore ?? 0,
+      resultLevel: row.resultLevel ?? '',
+      resultDiagnosis: row.resultDiagnosis ?? '',
+      resultSuggestion: row.resultSuggestion ?? '',
+      factorScores: (row.factorScores ?? {}) as Record<string, number>,
+      createdAt: row.createdAt.toISOString(),
+    }));
   }
 }

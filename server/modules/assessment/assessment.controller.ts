@@ -5,6 +5,7 @@ import type {
   CreateAssessmentRequest,
   CreateAssessmentResponse,
   GetAssessmentResponse,
+  ClinicAssessmentResult,
 } from '@shared/api.interface';
 
 @Controller('api/assessments')
@@ -20,6 +21,13 @@ export class AssessmentController {
     const token = typeof appUserToken === 'string' ? appUserToken : undefined;
     const id = await this.assessmentService.create(dto, token);
     return { id };
+  }
+
+  @Get('by-clinic-record/:clinicRecordId')
+  async findByClinicRecordId(
+    @Param('clinicRecordId') clinicRecordId: string,
+  ): Promise<ClinicAssessmentResult[]> {
+    return this.assessmentService.findByClinicRecordId(clinicRecordId);
   }
 
   @Get(':id')

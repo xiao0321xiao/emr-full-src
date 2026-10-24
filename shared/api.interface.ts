@@ -49,6 +49,7 @@ export interface CreateAssessmentRequest {
   symptomDescription?: string;
   reliability: ReliabilityResult | null;
   durationMs: number;
+  clinicRecordId?: string;
 }
 
 export interface CreateAssessmentResponse {
@@ -74,6 +75,19 @@ export interface GetAssessmentResponse {
   durationMs: number;
   education: string;
   maritalStatus: string;
+  clinicRecordId?: string;
+  createdAt: string;
+}
+
+export interface ClinicAssessmentResult {
+  id: string;
+  scaleKey: string;
+  scaleName: string;
+  totalScore: number;
+  resultLevel: string;
+  resultDiagnosis: string;
+  resultSuggestion: string;
+  factorScores: Record<string, number>;
   createdAt: string;
 }
 

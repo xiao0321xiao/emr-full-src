@@ -211,7 +211,7 @@ export function printClinicRecord(record: ClinicRecord): void {
     const scaleKeys = extractScaleKeysFromText(details);
     if (scaleKeys.length > 0) {
       const batchUrl = resolveAppUrl(
-        `/clinic/assessment-task?scales=${scaleKeys.join(',')}`,
+        `/clinic/assessment-task?scales=${scaleKeys.join(',')}&clinicRecordId=${record.id}`,
       );
       const qrSvgString = renderToStaticMarkup(
         <QRCodeSVG
@@ -224,7 +224,7 @@ export function printClinicRecord(record: ClinicRecord): void {
       qrCodeHtml = `
         <div class="treatment-qr">
           ${qrSvgString}
-          <div class="treatment-qr-text">扫码完成全部测评</div>
+          <div class="treatment-qr-text">扫码完成该病历专属测评</div>
         </div>
       `;
     }
@@ -236,7 +236,7 @@ export function printClinicRecord(record: ClinicRecord): void {
   let auxExamQrHtml = '';
   if (auxExamScaleKeys.length > 0 && !qrCodeHtml) {
     const auxBatchUrl = resolveAppUrl(
-      `/clinic/assessment-task?scales=${auxExamScaleKeys.join(',')}`,
+      `/clinic/assessment-task?scales=${auxExamScaleKeys.join(',')}&clinicRecordId=${record.id}`,
     );
     const auxQrSvg = renderToStaticMarkup(
       <QRCodeSVG
@@ -249,7 +249,7 @@ export function printClinicRecord(record: ClinicRecord): void {
     auxExamQrHtml = `
       <div class="treatment-qr">
         ${auxQrSvg}
-        <div class="treatment-qr-text">扫码完成全部测评</div>
+        <div class="treatment-qr-text">扫码完成该病历专属测评</div>
       </div>
     `;
   }
