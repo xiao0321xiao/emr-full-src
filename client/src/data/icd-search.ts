@@ -1,13 +1,12 @@
 /**
  * ICD 编码搜索模块
- * - 内置 ICD-10（约1.5万条）和 ICD-11（约7.7万条）
+ * - ICD-10：国家医保局国临版（10,635 条叶子编码），fetch 懒加载
+ * - ICD-11：内置约7.7万条
  * - 支持关键词模糊匹配（中文名称 + 编码），按相关度排序
  * - 按需懒加载，首屏不阻塞
  */
 
-import icd10Raw from './icd10.min.json';
 import icd11Raw from './icd11.min.json';
-import { icd10Extra } from './icd10-extra';
 import { icd11Extra } from './icd11-extra';
 
 export interface IcdEntry {
@@ -15,11 +14,72 @@ export interface IcdEntry {
   name: string;
   version: 'ICD-10' | 'ICD-11';
   key: string;
+  chapter?: string;
 }
 
 let cachedIcd10: IcdEntry[] | null = null;
+let icd10LoadingPromise: Promise<IcdEntry[]> | null = null;
+let icd10LoadError: Error | null = null;
 let cachedIcd11: IcdEntry[] | null = null;
 let cachedAll: IcdEntry[] | null = null;
+
+function getBaseUrl(): string {
+  const baseEl = document.querySelector('base');
+  if (baseEl && baseEl.href) {
+    try {
+      const url = new URL(baseEl.href, window.location.origin);
+      return url.pathname;
+    } catch {
+      // fall through
+    }
+  }
+  const path = window.location.pathname;
+  const match = path.match(/^(\/app\/[^/]+\/)/);
+  if (match) return match[1];
+  return '/';
+}
+
+/**
+ * 加载 ICD-10 国临版数据（fetch 懒加载，带缓存）
+ */
+export function loadIcd10(): Promise<IcdEntry[]> {
+  if (cachedIcd10) return Promise.resolve(cachedIcd10);
+  if (icd10LoadingPromise) return icd10LoadingPromise;
+
+  icd10LoadingPromise = fetch(`${getBaseUrl()}data/icd10-nhsa.json`)
+    .then((res) => {
+      if (!res.ok) throw new Error(`加载ICD-10数据失败: ${res.status}`);
+      return res.json();
+    })
+    .then((data: Array<{ code: string; name: string; chapter: string; level: number }>) => {
+      cachedIcd10 = data.map((item) => ({
+        code: item.code,
+        name: item.name,
+        version: 'ICD-10' as const,
+        key: `icd10:${item.code}`,
+        chapter: item.chapter,
+      }));
+      icd10LoadingPromise = null;
+      return cachedIcd10;
+    })
+    .catch((err) => {
+      icd10LoadError = err;
+      icd10LoadingPromise = null;
+      cachedIcd10 = [];
+      return [];
+    });
+
+  return icd10LoadingPromise;
+}
+
+export function getIcd10Status(): { loaded: boolean; loading: boolean; error: Error | null; count: number } {
+  return {
+    loaded: cachedIcd10 !== null,
+    loading: icd10LoadingPromise !== null,
+    error: icd10LoadError,
+    count: cachedIcd10?.length ?? 0,
+  };
+}
 
 // 合并基础数据和扩充数据，去重（以编码为准）
 function mergeData(base: [string, string][], extra: [string, string][]): [string, string][] {
@@ -34,9 +94,6 @@ function mergeData(base: [string, string][], extra: [string, string][]): [string
   }
   return Array.from(map.entries()) as [string, string][];
 }
-
-// 搜索别名映射：用于提升中文搜索命中率
-// key: 别名关键词，value: 对应的编码（用于匹配后优先展示相关条目）
 const searchAliases: Record<string, string[]> = {
   '小阴茎': ['N48.5'],
   '阴茎发育不全': ['N48.5'],
@@ -285,17 +342,6 @@ function expandKeywordByAlias(keyword: string): string[] {
   return expanded;
 }
 
-function transformIcd10(): IcdEntry[] {
-  if (cachedIcd10) return cachedIcd10;
-  cachedIcd10 = mergeData(icd10Raw as [string, string][], icd10Extra).map(([code, name]) => ({
-    code,
-    name,
-    version: 'ICD-10' as const,
-    key: `icd10:${code}`,
-  }));
-  return cachedIcd10;
-}
-
 function transformIcd11(): IcdEntry[] {
   if (cachedIcd11) return cachedIcd11;
   cachedIcd11 = mergeData(icd11Raw as [string, string][], icd11Extra).map(([code, name]) => ({
@@ -308,13 +354,13 @@ function transformIcd11(): IcdEntry[] {
 }
 
 export function getAllIcdEntries(): IcdEntry[] {
-  if (cachedAll) return cachedAll;
-  cachedAll = [...transformIcd10(), ...transformIcd11()];
+  if (cachedAll && cachedIcd10) return cachedAll;
+  cachedAll = [...(cachedIcd10 || []), ...transformIcd11()];
   return cachedAll;
 }
 
 export function getIcd10Entries(): IcdEntry[] {
-  return transformIcd10();
+  return cachedIcd10 || [];
 }
 
 export function getIcd11Entries(): IcdEntry[] {
@@ -328,18 +374,33 @@ interface SearchOptions {
 
 /**
  * 模糊搜索 ICD 条目
- * 相关度排序：编码精确匹配 > 名称精确包含 > 名称模糊匹配（拼音首字母/分词）> 编码前缀匹配
+ * 相关度排序：编码精确匹配 > 别名匹配 > 名称精确包含 > 名称模糊匹配 > 编码前缀匹配
+ * 
+ * 注意：ICD-10 为懒加载，首次调用时若数据尚未加载完成，会触发加载并返回空数组。
+ * 建议在组件 mount 时调用 loadIcd10() 预加载。
  */
 export function searchIcd(keyword: string, options: SearchOptions = {}): IcdEntry[] {
   const { limit = 50, version = 'all' } = options;
   if (!keyword || !keyword.trim()) return [];
 
   const kw = keyword.trim().toLowerCase();
-  const entries = version === 'ICD-10'
-    ? transformIcd10()
-    : version === 'ICD-11'
-      ? transformIcd11()
-      : getAllIcdEntries();
+  
+  let icd10Entries: IcdEntry[] = [];
+  let icd11Entries: IcdEntry[] = [];
+  
+  if (version === 'ICD-10' || version === 'all') {
+    if (cachedIcd10) {
+      icd10Entries = cachedIcd10;
+    } else if (!icd10LoadingPromise) {
+      void loadIcd10();
+    }
+  }
+  if (version === 'ICD-11' || version === 'all') {
+    icd11Entries = transformIcd11();
+  }
+  
+  const entries = [...icd10Entries, ...icd11Entries];
+  if (entries.length === 0) return [];
 
   // 别名扩展匹配
   const aliasCodes = expandKeywordByAlias(keyword);
