@@ -27,7 +27,7 @@ const getLevelColor = (level: string): string => {
   if (l.includes('重度') || l.includes('严重') || l.includes('阳性') || l.includes('高') || l.includes('极重')) {
     return '#dc3545';
   }
-  return '#2b4b80';
+  return '#333';
 };
 
 const getReliabilityText = (level: string): string => {
@@ -81,7 +81,7 @@ const formatDuration = (ms: number): string => {
   return `${s}秒`;
 };
 
-const PRIMARY_COLOR = '#2b4b80';
+const PRIMARY_COLOR = '#000';
 const BORDER_COLOR = '#000';
 const TABLE_HEAD_BG = '#f5f5f5';
 const DIAGNOSIS_BG = '#e6f0fa';
@@ -1757,7 +1757,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
                   textAlign: 'center',
                   fontSize: '18px',
                   fontWeight: 'bold',
-                  color: '#2b4b80',
+                  color: '#1a1a1a',
                   margin: '4px 0 12px',
                 }}
               >
@@ -1910,7 +1910,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
                 ].map(({ key, title }) => (
                   <div key={key} style={{ marginBottom: '10px' }}>
                     <div
-                      style={{ fontWeight: 'bold', color: '#2b4b80', marginBottom: '2px' }}
+                      style={{ fontWeight: 'bold', color: '#1a1a1a', marginBottom: '2px' }}
                     >
                       {title}：{epqData.levels?.[key]}
                     </div>
@@ -2793,16 +2793,14 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
           }}
         >
           <div style={{ width: '33%', textAlign: 'left' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '8px', borderBottom: '1px solid #333', paddingBottom: '4px', minWidth: '220px', height: '56px' }}>
-              <span style={{ fontSize: '13px', lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>心理咨询师：</span>
-              <span style={{ flex: 1, minHeight: '40px' }} />
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', height: '56px' }}>
+              <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>心理咨询师：</span>
               <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '48px', width: 'auto', display: 'block' }} />
             </span>
           </div>
           <div style={{ width: '34%', textAlign: 'center' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '8px', borderBottom: '1px solid #333', paddingBottom: '4px', minWidth: '200px', height: '56px' }}>
-              <span style={{ fontSize: '13px', lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>评定者：</span>
-              <span style={{ flex: 1, minHeight: '40px' }} />
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', height: '56px' }}>
+              <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>评定者：</span>
               <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '48px', width: 'auto', display: 'block' }} />
             </span>
           </div>

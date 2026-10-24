@@ -100,10 +100,10 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
       {/* 量表信息卡片 */}
       <div className="rounded-lg bg-white p-5 shadow-sm sm:p-6">
         <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
-          {scale.name}
+          {scale.name || '心理测评'}
         </h1>
         <p className="mt-3 text-sm leading-relaxed text-gray-600 sm:text-base">
-          {scale.intro}
+          {scale.intro || ''}
         </p>
         <div className="mt-4 flex items-center gap-4 text-sm text-gray-500">
           <span>共 {scale.total} 题</span>

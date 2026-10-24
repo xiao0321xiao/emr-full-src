@@ -16,6 +16,8 @@ import {
    Square,
    Printer,
  } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Input } from '@client/src/components/ui/input';
@@ -44,7 +46,8 @@ import {
    updateClinicRecord,
    deleteClinicRecord,
    batchDeleteClinicRecords,
- } from '@client/src/api/his/clinic-records';
+  } from '@client/src/api/his/clinic-records';
+import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
@@ -58,12 +61,14 @@ import {
   DrugSelect,
 } from '@client/src/components/selectors';
 import type {
-   ClinicRecord,
-   UpdateClinicRecordRequest,
-   ClinicDiagnosisItem,
-   ClinicTreatmentItem,
-   ClinicPrescriptionItem,
- } from '@shared/api.interface';
+    ClinicRecord,
+    UpdateClinicRecordRequest,
+    ClinicDiagnosisItem,
+    ClinicTreatmentItem,
+    ClinicPrescriptionItem,
+    ClinicAssessmentResult,
+  } from '@shared/api.interface';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 const PAGE_SIZE = 10;
 
@@ -140,6 +145,10 @@ export default function ClinicRecordsPage() {
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
 
+  const [assessmentResultsMap, setAssessmentResultsMap] = useState<Record<string, ClinicAssessmentResult[]>>({});
+  const [detailAssessmentResults, setDetailAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
+  const [detailAssessmentLoading, setDetailAssessmentLoading] = useState(false);
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const fetchRecords = useCallback(async () => {
@@ -181,6 +190,35 @@ export default function ClinicRecordsPage() {
     fetchRecords();
   }, [fetchRecords, authLoading, isAuthenticated]);
 
+  // 加载列表病历的测评结果
+  useEffect(() => {
+    if (records.length === 0) return;
+    const ids = records.map((r: ClinicRecord) => r.id).filter(
+      (id: string) => !(id in assessmentResultsMap),
+    );
+    if (ids.length === 0) return;
+    let cancelled = false;
+    Promise.all(
+      ids.map((id: string) =>
+        getAssessmentsByClinicRecordId(id)
+          .then((results) => ({ id, results }))
+          .catch(() => ({ id, results: [] })),
+      ),
+    ).then((entries) => {
+      if (cancelled) return;
+      setAssessmentResultsMap((prev) => {
+        const next = { ...prev };
+        for (const e of entries) {
+          next[e.id] = e.results;
+        }
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [records]);
+
   const handleSearch = () => {
     setKeyword(searchInput);
     setPage(1);
@@ -200,6 +238,7 @@ export default function ClinicRecordsPage() {
     setEditing(false);
     setDetailRecord(record);
     setDetailLoading(true);
+    setDetailAssessmentResults([]);
     try {
       const full = await getClinicRecord(record.id);
       setDetailRecord(full);
@@ -224,6 +263,16 @@ export default function ClinicRecordsPage() {
         prescriptions: full.prescriptions,
         treatmentPlan: full.treatmentPlan,
       });
+      // 加载测评结果
+      setDetailAssessmentLoading(true);
+      try {
+        const results = await getAssessmentsByClinicRecordId(full.id);
+        setDetailAssessmentResults(results);
+      } catch {
+        setDetailAssessmentResults([]);
+      } finally {
+        setDetailAssessmentLoading(false);
+      }
     } catch (err: unknown) {
       logger.error('加载病历详情失败', err);
       const status =
@@ -514,6 +563,140 @@ export default function ClinicRecordsPage() {
     );
   };
 
+  const SCALE_KEY_PATTERNS: { key: string; patterns: RegExp[] }[] = [
+    { key: 'scl90', patterns: [/SCL-90|SCL90|症状自评/i] },
+    { key: 'sds', patterns: [/SDS|抑郁自评|抑郁量表/i] },
+    { key: 'sas', patterns: [/SAS|焦虑自评|焦虑量表/i] },
+    { key: 'phq9', patterns: [/PHQ-9|PHQ9|抑郁症筛查/i] },
+    { key: 'gad7', patterns: [/GAD-7|GAD7|广泛性焦虑/i] },
+    { key: 'epds', patterns: [/EPDS|爱丁堡产后抑郁/i] },
+    { key: 'hcl32', patterns: [/HCL-32|HCL32|轻躁狂自评/i] },
+    { key: 'brms', patterns: [/BRMS|倍克拉范森躁狂/i] },
+    { key: 'saps', patterns: [/SAPS|阳性症状/i] },
+    { key: 'adl', patterns: [/ADL|日常生活能力/i] },
+    { key: 'tess', patterns: [/TESS|副反应量表/i] },
+    { key: 'hrsd', patterns: [/HRSD|汉密尔顿抑郁/i] },
+    { key: 'hama', patterns: [/HAMA|汉密尔顿焦虑/i] },
+    { key: 'mdq', patterns: [/MDQ|心境障碍问卷/i] },
+    { key: 'ssi', patterns: [/SSI|自杀意念/i] },
+    { key: 'pcl5', patterns: [/PCL-5|PCL5|创伤后应激/i] },
+    { key: 'mssmhs', patterns: [/MSSMHS|军人心理/i] },
+    { key: 'epq', patterns: [/EPQ|艾森克人格/i] },
+    { key: 'iq', patterns: [/IQ|智力测验|瑞文/i] },
+  ];
+
+  function extractScaleKeysFromText(text: string): string[] {
+    if (!text) return [];
+    const found = new Set<string>();
+    for (const { key, patterns } of SCALE_KEY_PATTERNS) {
+      for (const p of patterns) {
+        if (p.test(text)) {
+          found.add(key);
+          break;
+        }
+      }
+    }
+    return Array.from(found);
+  }
+
+  const formatDateTime = (dateStr: string): string => {
+    if (!dateStr) return '-';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const h = String(d.getHours()).padStart(2, '0');
+    const min = String(d.getMinutes()).padStart(2, '0');
+    return `${y}-${m}-${day} ${h}:${min}`;
+  };
+
+  const getResultLevelColor = (level: string): string => {
+    const l = level || '';
+    if (/正常|无|轻度|低/i.test(l)) return 'text-emerald-600 bg-emerald-50 border-emerald-200';
+    if (/中度|中/i.test(l)) return 'text-amber-600 bg-amber-50 border-amber-200';
+    if (/重度|重|严重|极高/i.test(l)) return 'text-red-600 bg-red-50 border-red-200';
+    return 'text-slate-600 bg-slate-50 border-slate-200';
+  };
+
+  const renderAssessmentResults = () => {
+    if (detailAssessmentLoading) {
+      return (
+        <div className="text-sm text-slate-400 flex items-center gap-2">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          加载中...
+        </div>
+      );
+    }
+    if (detailAssessmentResults.length === 0) {
+      return <div className="text-sm text-slate-400">暂无测评结果</div>;
+    }
+    return (
+      <div className="space-y-3">
+        {detailAssessmentResults.map((result: ClinicAssessmentResult) => (
+          <div
+            key={result.id}
+            className="border border-slate-200 rounded-lg p-3 bg-slate-50/50"
+          >
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="font-medium text-slate-800 text-sm">
+                {result.scaleName}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className={`text-xs px-2 py-0.5 rounded-full border ${getResultLevelColor(result.resultLevel)}`}>
+                  {result.resultLevel}
+                </span>
+                <span className="text-sm font-semibold text-slate-700">
+                  {result.totalScore} 分
+                </span>
+              </div>
+            </div>
+            <div className="text-xs text-slate-500 mb-2">
+              测评时间：{formatDateTime(result.createdAt)}
+            </div>
+            {result.resultSuggestion && (
+              <div className="text-sm text-slate-700 whitespace-pre-wrap mb-2">
+                {result.resultSuggestion}
+              </div>
+            )}
+            <UniversalLink
+              to={resolveAppUrl(`/report/${result.id}`)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-blue-600 hover:text-blue-700 underline"
+            >
+              查看完整报告 →
+            </UniversalLink>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const renderDetailPsychQrCode = () => {
+    if (!detailRecord?.treatmentPlan) return null;
+    const psychItem = detailRecord.treatmentPlan.find(
+      (t: ClinicTreatmentItem) => t.key === 'psychological-assessment',
+    );
+    const details = psychItem?.details || detailRecord.auxiliaryExam || '';
+    if (!details) return null;
+    const scaleKeys = extractScaleKeysFromText(details);
+    if (scaleKeys.length === 0) return null;
+    const qrUrl = resolveAppUrl(
+      `/clinic/assessment-task?scales=${scaleKeys.join(',')}&clinicRecordId=${detailRecord.id}`,
+    );
+    return (
+      <div className="flex flex-col items-center gap-1.5 mt-2">
+        <div className="border border-slate-200 rounded p-2 bg-white">
+          <QRCodeSVG value={qrUrl} size={96} level="M" includeMargin={false} />
+        </div>
+        <div className="text-xs text-slate-500 text-center">
+          扫码完成该病历专属测评
+        </div>
+      </div>
+    );
+  };
+
   const renderTreatmentPlanList = () => {
     if (!detailRecord?.treatmentPlan?.length) return '-';
     return (
@@ -704,21 +887,49 @@ export default function ClinicRecordsPage() {
                         {formatDate(record.visitDate)}
                       </td>
                       <td className="px-4 py-3 text-slate-600 max-w-[180px] truncate">
-                        {getDiagnosisDisplay(record)}
-                      </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {record.doctorName && record.doctorName !== '未设置' ? (
-                            record.doctorName
-                          ) : (
-                            <button
-                              type="button"
-                              className="text-blue-600 hover:text-blue-700 underline cursor-pointer"
-                               onClick={() => handleViewAndEdit(record)}
-                            >
-                              未设置
-                            </button>
-                          )}
-                        </td>
+                         {getDiagnosisDisplay(record)}
+                         {assessmentResultsMap[record.id]?.length > 0 && (
+                           <div className="mt-1">
+                             <Badge variant="outline" className="text-emerald-600 border-emerald-300 bg-emerald-50 text-xs">
+                               测评已完成 ({assessmentResultsMap[record.id].length})
+                             </Badge>
+                           </div>
+                         )}
+                       </td>
+                         <td className="px-4 py-3 text-slate-600">
+                           {(() => {
+                             const names = record.doctorName
+                               ? record.doctorName.split(/[,，、]/).filter(Boolean)
+                               : [];
+                             if (names.length === 0) {
+                               return (
+                                 <button
+                                   type="button"
+                                   className="text-blue-600 hover:text-blue-700 underline cursor-pointer"
+                                    onClick={() => handleViewAndEdit(record)}
+                                 >
+                                   未设置
+                                 </button>
+                               );
+                             }
+                             if (names.length === 1 && names[0] === '未设置') {
+                               return (
+                                 <button
+                                   type="button"
+                                   className="text-blue-600 hover:text-blue-700 underline cursor-pointer"
+                                    onClick={() => handleViewAndEdit(record)}
+                                 >
+                                   未设置
+                                 </button>
+                               );
+                             }
+                             return (
+                               <span className="text-slate-700">
+                                 {names.join('、')}
+                               </span>
+                             );
+                           })()}
+                         </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
                            <Button
@@ -849,18 +1060,20 @@ export default function ClinicRecordsPage() {
                         {renderEditField('联系电话', 'phone', editForm.phone || '')}
                         {renderEditField('科室', 'department', editForm.department || '')}
                         {renderEditField('就诊日期', 'visitDate', editForm.visitDate || '')}
-                         <div className="space-y-1.5">
-                           <Label className="text-xs text-slate-500">医生</Label>
-                           <DoctorSelect
-                             value={editForm.doctorName || ''}
-                             onChange={(doc) =>
-                               setEditForm((prev) => ({
-                                 ...prev,
-                                 doctorName: doc.name,
-                               }))
-                             }
-                             placeholder="选择医师"
-                           />
+                         <div className="space-y-1.5 col-span-1">
+                           <Label className="text-xs text-slate-500">医生（MDT多学科会诊）</Label>
+                            <DoctorSelect
+                              value=""
+                              multiValue={(editForm.doctorName || '').split(/[,，、]/).filter(Boolean)}
+                              onMultiChange={(docs) =>
+                                setEditForm((prev) => ({
+                                  ...prev,
+                                  doctorName: docs.map((d) => d.name).join('、'),
+                                }))
+                              }
+                              placeholder="选择医师（可多选）"
+                              multiple
+                            />
                          </div>
                        </>
                      ) : (
@@ -871,7 +1084,14 @@ export default function ClinicRecordsPage() {
                          {renderField('联系电话', detailRecord.phone)}
                          {renderField('科室', getDepartmentDisplayName(detailRecord.department))}
                          {renderField('就诊日期', formatDate(detailRecord.visitDate))}
-                         {renderField('医生', detailRecord.doctorName)}
+                         {renderField('医生', (() => {
+                           const names = detailRecord.doctorName
+                             ? detailRecord.doctorName.split(/[,，、]/).filter(Boolean)
+                             : [];
+                           return names.length > 0 && !(names.length === 1 && names[0] === '未设置')
+                             ? names.join('、')
+                             : '未设置';
+                         })())}
                       </>
                     )}
                   </div>
@@ -978,68 +1198,83 @@ export default function ClinicRecordsPage() {
                    )}
                  </div>
 
-                {/* 治疗计划 */}
-                 <div className="border-b border-slate-200 pb-4">
-                   <h3 className="font-semibold text-slate-700 mb-2 text-sm">
-                     治疗计划
-                   </h3>
-                   {editing ? (
-                     <div className="space-y-2">
-                       <div className="space-y-1">
-                         {(editForm.treatmentPlan || []).length === 0 ? (
-                           <span className="text-sm text-slate-400">暂无治疗项目</span>
-                         ) : (
-                           (editForm.treatmentPlan || []).map((t: ClinicTreatmentItem, i: number) => (
-                             <div
-                               key={i}
-                               className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
-                             >
-                               <span className="text-slate-800">{t.name}</span>
-                               <button
-                                 type="button"
-                                 className="text-slate-400 hover:text-red-500"
-                                 onClick={() =>
-                                   setEditForm((prev) => ({
-                                     ...prev,
-                                     treatmentPlan: (prev.treatmentPlan || []).filter(
-                                       (_, idx) => idx !== i,
-                                     ),
-                                   }))
-                                 }
-                                 aria-label="删除治疗项目"
-                               >
-                                 ×
-                               </button>
-                             </div>
-                           ))
-                         )}
-                       </div>
-                       <ExamItemSelect
-                         value={[]}
-                         onChange={(items) => {
-                           const existing = editForm.treatmentPlan || [];
-                           const existingKeys = new Set(existing.map((t: ClinicTreatmentItem) => t.key));
-                           const newItems = items
-                             .filter((item) => !existingKeys.has(item.id))
-                             .map((item): ClinicTreatmentItem => ({
-                               key: item.id,
-                               name: item.name,
-                             }));
-                           if (newItems.length > 0) {
-                             setEditForm((prev) => ({
-                               ...prev,
-                               treatmentPlan: [...(prev.treatmentPlan || []), ...newItems],
-                             }));
-                           }
-                         }}
-                         placeholder="搜索并添加治疗项目..."
-                         enableModal={false}
-                       />
-                     </div>
-                   ) : (
-                     renderTreatmentPlanList()
-                   )}
-                 </div>
+                 {/* 心理测评结果 */}
+                 {!editing && (
+                   <div className="border-b border-slate-200 pb-4">
+                     <h3 className="font-semibold text-slate-700 mb-3 text-sm">
+                       心理测评结果
+                     </h3>
+                     {renderAssessmentResults()}
+                   </div>
+                 )}
+
+                 {/* 治疗计划 */}
+                  <div className="border-b border-slate-200 pb-4">
+                    <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                      治疗计划
+                    </h3>
+                    {editing ? (
+                      <div className="space-y-2">
+                        <div className="space-y-1">
+                          {(editForm.treatmentPlan || []).length === 0 ? (
+                            <span className="text-sm text-slate-400">暂无治疗项目</span>
+                          ) : (
+                            (editForm.treatmentPlan || []).map((t: ClinicTreatmentItem, i: number) => (
+                              <div
+                                key={i}
+                                className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
+                              >
+                                <span className="text-slate-800">{t.name}</span>
+                                <button
+                                  type="button"
+                                  className="text-slate-400 hover:text-red-500"
+                                  onClick={() =>
+                                    setEditForm((prev) => ({
+                                      ...prev,
+                                      treatmentPlan: (prev.treatmentPlan || []).filter(
+                                        (_, idx) => idx !== i,
+                                      ),
+                                    }))
+                                  }
+                                  aria-label="删除治疗项目"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                        <ExamItemSelect
+                          value={[]}
+                          onChange={(items) => {
+                            const existing = editForm.treatmentPlan || [];
+                            const existingKeys = new Set(existing.map((t: ClinicTreatmentItem) => t.key));
+                            const newItems = items
+                              .filter((item) => !existingKeys.has(item.id))
+                              .map((item): ClinicTreatmentItem => ({
+                                key: item.id,
+                                name: item.name,
+                              }));
+                            if (newItems.length > 0) {
+                              setEditForm((prev) => ({
+                                ...prev,
+                                treatmentPlan: [...(prev.treatmentPlan || []), ...newItems],
+                              }));
+                            }
+                          }}
+                          placeholder="搜索并添加治疗项目..."
+                          enableModal={false}
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-4">
+                        <div className="flex-1 min-w-0">
+                          {renderTreatmentPlanList()}
+                        </div>
+                        {renderDetailPsychQrCode()}
+                      </div>
+                    )}
+                  </div>
 
                 {/* 处方 */}
                  <div className="border-b border-slate-200 pb-4">
@@ -1136,32 +1371,58 @@ export default function ClinicRecordsPage() {
                     : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.healthEducation || '-'}</p>}
                 </div>
 
-                 {/* 医生签名 */}
-                  <div className="pt-3 border-t border-slate-200 flex justify-end items-end gap-4">
-                    <div className="text-right">
-                      <div className="text-sm text-slate-500">医师签名</div>
-                      {detailRecord.doctorName ? (
-                        <div className="text-base font-medium text-slate-700 mt-1">
-                          {detailRecord.doctorName}
-                        </div>
-                      ) : editing ? null : (
-                        <button
-                          type="button"
-                          className="text-base font-medium text-blue-600 hover:text-blue-700 underline cursor-pointer mt-1"
-                          onClick={handleEdit}
-                        >
-                          未设置
-                        </button>
-                      )}
-                    </div>
-                    {detailRecord.doctorName && (
-                      <Image
-                        src={getDoctorSignature(detailRecord.doctorName)}
-                        alt="医师签名"
-                        className="h-14 w-auto"
-                      />
-                    )}
-                  </div>
+                  {/* 医生签名 */}
+                   <div className="pt-3 border-t border-slate-200 flex justify-end items-end gap-6 flex-wrap">
+                     {editing ? (
+                       <div className="w-64">
+                         <div className="text-xs text-slate-500 mb-1.5">医师签名（MDT多学科会诊，可多选）</div>
+                            <DoctorSelect
+                              value=""
+                              multiValue={(editForm.doctorName || '').split(/[,，、]/).filter(Boolean)}
+                              onMultiChange={(docs) =>
+                                setEditForm((prev) => ({
+                                  ...prev,
+                                  doctorName: docs.map((d) => d.name).join('、'),
+                                }))
+                              }
+                              placeholder="选择医师（可多选）"
+                              multiple
+                            />
+                       </div>
+                     ) : (
+                       (() => {
+                         const names = detailRecord.doctorName
+                           ? detailRecord.doctorName.split(/[,，、]/).filter(Boolean)
+                           : [];
+                         const validNames = names.filter((n) => n && n !== '未设置');
+                         if (validNames.length === 0) {
+                           return (
+                             <div className="text-right">
+                               <div className="text-sm text-slate-500">医师签名</div>
+                               <button
+                                 type="button"
+                                 className="text-base font-medium text-blue-600 hover:text-blue-700 underline cursor-pointer mt-1"
+                                 onClick={handleEdit}
+                               >
+                                 未设置
+                               </button>
+                             </div>
+                           );
+                         }
+                         return validNames.map((name) => (
+                           <div key={name} className="text-right flex-shrink-0">
+                             <div className="text-sm text-slate-500">医师签名</div>
+                             <div className="text-base font-medium text-slate-700 mt-1">{name}</div>
+                             <Image
+                               src={getDoctorSignature(name)}
+                               alt={`${name} 签名`}
+                               className="h-14 w-auto mt-1 ml-auto"
+                             />
+                           </div>
+                         ));
+                       })()
+                     )}
+                   </div>
               </div>
             )}
           </div>

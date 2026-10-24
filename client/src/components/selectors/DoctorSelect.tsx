@@ -6,7 +6,7 @@ import type { Doctor } from '@client/src/data/doctors';
 
 interface DoctorSelectProps {
   value: string;
-  onChange: (doctor: Doctor) => void;
+  onChange?: (doctor: Doctor) => void;
   placeholder?: string;
   width?: string;
   disabled?: boolean;
@@ -14,6 +14,12 @@ interface DoctorSelectProps {
   onCreate?: (keyword: string) => void;
   /** 按科室过滤：只显示 departments 包含该科室的医生 */
   deptFilter?: string;
+  /** 多选模式开关 */
+  multiple?: boolean;
+  /** 多选模式下的选中值（医生姓名数组） */
+  multiValue?: string[];
+  /** 多选模式下的变更回调 */
+  onMultiChange?: (doctors: Doctor[]) => void;
 }
 
 export function DoctorSelect({
@@ -25,6 +31,9 @@ export function DoctorSelect({
   allowCreate = true,
   onCreate,
   deptFilter,
+  multiple = false,
+  multiValue = [],
+  onMultiChange,
 }: DoctorSelectProps) {
   const { doctors, loading, addDoctor } = useDoctors();
 
@@ -36,25 +45,60 @@ export function DoctorSelect({
     });
   }, [doctors, deptFilter]);
 
+  const nameToIdMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const d of filteredDoctors) {
+      map.set(d.name, d.id);
+    }
+    return map;
+  }, [filteredDoctors]);
+
+  const selectedIds = useMemo(() => {
+    if (multiple) {
+      return multiValue
+        .map((n) => nameToIdMap.get(n) ?? n)
+        .filter((v, i, arr) => arr.indexOf(v) === i);
+    }
+    return value ? [nameToIdMap.get(value) ?? value] : [];
+  }, [value, multiple, multiValue, nameToIdMap]);
+
   const handleCreate = (keyword: string) => {
     if (onCreate) {
       onCreate(keyword);
+      return;
+    }
+    const newDoc = addDoctor({
+      name: keyword,
+      department: '未分配',
+      departments: ['未分配'],
+      title: '医师',
+    });
+    if (multiple && onMultiChange) {
+      const nextDocs = [
+        ...multiValue
+          .map((n) => filteredDoctors.find((d) => d.name === n))
+          .filter(Boolean) as Doctor[],
+        newDoc,
+      ];
+      onMultiChange(nextDocs);
     } else {
-      const newDoc = addDoctor({
-        name: keyword,
-        department: '未分配',
-        departments: ['未分配'],
-        title: '医师',
-      });
       onChange(newDoc);
+    }
+  };
+
+  const handleChange = (v: Doctor | Doctor[]) => {
+    if (multiple && onMultiChange) {
+      onMultiChange(Array.isArray(v) ? v : [v]);
+    } else {
+      onChange(Array.isArray(v) ? v[0] : v);
     }
   };
 
   return (
     <SearchableSelect<Doctor>
       items={filteredDoctors}
-      value={value}
-      onChange={(v) => onChange(v as Doctor)}
+      value={selectedIds}
+      onChange={handleChange}
       searchKeys={['name', 'department', 'title', 'empNo']}
       labelKey="name"
       valueKey="id"
@@ -63,8 +107,10 @@ export function DoctorSelect({
       onCreate={handleCreate}
       width={width}
       disabled={disabled || loading}
+      multiple={multiple}
       emptyText={deptFilter ? '该科室暂无医生' : '无匹配医生'}
       createText={(kw) => `新建医生：${kw}`}
+      showChips={multiple}
       renderItem={(item) => (
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">

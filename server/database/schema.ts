@@ -868,7 +868,7 @@ export const clinicRecords = pgTable("clinic_records", {
    * @type { drugKey: string, drugName: string, form?: string, specLabel?: string, manufacturer?: string, dosage?: string, frequency?: string, timeOfDay?: string, route?: string, durationDays?: number, quantity?: number }[]
    */
   prescriptions: jsonb("prescriptions").default('[]'),
-  doctorName: varchar("doctor_name", { length: 50 }),
+  doctorName: varchar("doctor_name", { length: 200 }),
   userId: userProfile("user_id").default(sql`CASE
     WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
   /**
@@ -1089,6 +1089,7 @@ export const assessments = pgTable("assessments", {
   appUserId: uuid("app_user_id"),
   education: varchar("education", { length: 20 }).notNull(),
   maritalStatus: varchar("marital_status", { length: 20 }).notNull(),
+  clinicRecordId: uuid("clinic_record_id"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
@@ -1102,6 +1103,12 @@ export const assessments = pgTable("assessments", {
 }, (table) => [
   index("idx_assessments_scale_key").on(table.scaleKey),
   index("idx_assessments_created_at").on(table.createdAt),
+  index("idx_assessments_clinic_record_id").on(table.clinicRecordId),
+  foreignKey({
+    columns: [table.clinicRecordId],
+    foreignColumns: [clinicRecords.id],
+    name: "assessments_clinic_record_id_fkey",
+  }).onDelete("set null"),
   foreignKey({
     columns: [table.appUserId],
     foreignColumns: [appUsers.id],

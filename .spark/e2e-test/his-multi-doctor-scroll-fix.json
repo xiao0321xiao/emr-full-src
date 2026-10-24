@@ -1,0 +1,7 @@
+{"cases": [
+  {"id": 1, "priority": "p0", "description": "登录HIS后台(admin/010321)，进入/his/outpatient/clinic-records，打开第一条病历的编辑弹窗，签名区显示DoctorSelect选择器，点击可展开医生列表"},
+  {"id": 2, "priority": "p0", "description": "后台编辑弹窗基本信息区医生字段支持多选，选中3个医生后显示'3 项已选'，保存后列表医生列显示3个医生姓名用顿号分隔"},
+  {"id": 3, "priority": "p0", "description": "后台编辑弹窗签名区支持多选医生，选中后保存，详情页签名区显示多个医生姓名和各自的电子签名"},
+  {"id": 4, "priority": "p1", "description": "后台病历列表医师列显示多个医生姓名（顿号分隔），点击'未设置'可进入编辑弹窗"},
+  {"id": 5, "priority": "p1", "description": "打开手术选择弹窗(如治疗计划中添加手术)，切换到ICD-9-CM-3或ICD-10-PCS标签，点击一个章节，结果列表可向下滚动查看更多手术条目，滚轮可用"}
+]}

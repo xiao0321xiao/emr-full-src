@@ -211,7 +211,7 @@ export function printClinicRecord(record: ClinicRecord): void {
     const scaleKeys = extractScaleKeysFromText(details);
     if (scaleKeys.length > 0) {
       const batchUrl = resolveAppUrl(
-        `/clinic/assessment-task?scales=${scaleKeys.join(',')}`,
+        `/clinic/assessment-task?scales=${scaleKeys.join(',')}&clinicRecordId=${record.id}`,
       );
       const qrSvgString = renderToStaticMarkup(
         <QRCodeSVG
@@ -224,7 +224,7 @@ export function printClinicRecord(record: ClinicRecord): void {
       qrCodeHtml = `
         <div class="treatment-qr">
           ${qrSvgString}
-          <div class="treatment-qr-text">扫码完成全部测评</div>
+          <div class="treatment-qr-text">扫码完成该病历专属测评</div>
         </div>
       `;
     }
@@ -236,7 +236,7 @@ export function printClinicRecord(record: ClinicRecord): void {
   let auxExamQrHtml = '';
   if (auxExamScaleKeys.length > 0 && !qrCodeHtml) {
     const auxBatchUrl = resolveAppUrl(
-      `/clinic/assessment-task?scales=${auxExamScaleKeys.join(',')}`,
+      `/clinic/assessment-task?scales=${auxExamScaleKeys.join(',')}&clinicRecordId=${record.id}`,
     );
     const auxQrSvg = renderToStaticMarkup(
       <QRCodeSVG
@@ -249,7 +249,7 @@ export function printClinicRecord(record: ClinicRecord): void {
     auxExamQrHtml = `
       <div class="treatment-qr">
         ${auxQrSvg}
-        <div class="treatment-qr-text">扫码完成全部测评</div>
+        <div class="treatment-qr-text">扫码完成该病历专属测评</div>
       </div>
     `;
   }
@@ -396,10 +396,22 @@ export function printClinicRecord(record: ClinicRecord): void {
     </div>
   </div>`;
 
-  // 医生签名
-  const doctorName = record.doctorName || '乐可';
-  const signatureUrl = getDoctorSignature(doctorName);
-  const signatureAbsUrl = new URL(signatureUrl, window.location.href).href;
+  // 医生签名（支持多医生 MDT）
+  const doctorNames = (record.doctorName || '')
+    .split(/[,，、]/)
+    .filter((n: string) => n && n !== '未设置');
+  const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
+  const signaturesHtml = displayDoctors
+    .map((name: string) => {
+      const sigUrl = getDoctorSignature(name);
+      const sigAbsUrl = new URL(sigUrl, window.location.href).href;
+      return `<div class="signature-item">
+        <div class="signature-label">医师签名：</div>
+        <div class="signature-name">${name}</div>
+        <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
+      </div>`;
+    })
+    .join('');
 
   // 科室显示
   const deptDisplay = getDepartmentDisplayName(record.department);
@@ -583,30 +595,33 @@ export function printClinicRecord(record: ClinicRecord): void {
       margin-top: 4px;
       font-style: italic;
     }
-     .signature-block {
-       text-align: right;
+     .signatures-row {
+       display: flex;
+       justify-content: flex-end;
+       gap: 24px;
+       flex-wrap: wrap;
        margin-top: 12px;
        margin-bottom: 6px;
-       line-height: 1;
        page-break-inside: avoid;
        break-inside: avoid;
      }
-     .signature-block > span {
-       vertical-align: baseline;
+     .signature-item {
+       text-align: right;
+       line-height: 1;
      }
-     .signature-line {
-       display: inline-block;
-       border-bottom: 1px solid #333;
-       width: 130px;
-       height: 28px;
-       margin-left: 6px;
-       vertical-align: bottom;
+     .signature-label {
+       font-size: 10pt;
+       color: #666;
+       margin-bottom: 4px;
+     }
+     .signature-name {
+       font-size: 11pt;
+       font-weight: 600;
+       margin-bottom: 2px;
      }
      .signature-img {
        height: 44px;
        width: auto;
-       vertical-align: bottom;
-       margin-left: 6px;
      }
     p {
       orphans: 2;
@@ -671,13 +686,8 @@ export function printClinicRecord(record: ClinicRecord): void {
   ${treatmentHtml}
   ${prescriptionHtml}
 
-    <div class="signature-block">
-      <span>医师签名：</span>
-      ${
-        doctorName
-          ? `<img src="${signatureAbsUrl}" class="signature-img" alt="医师签名"/>`
-          : `<span class="signature-line"></span>`
-      }
+    <div class="signatures-row">
+      ${signaturesHtml}
     </div>
   </body>
  </html>

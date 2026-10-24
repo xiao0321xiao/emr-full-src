@@ -46,6 +46,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
   const navigate = useNavigate();
 
   const scaleKeysParam = searchParams.get('scales') || '';
+  const clinicRecordId = searchParams.get('clinicRecordId') || '';
   const scaleKeyList = scaleKeysParam
     .split(',')
     .map((s) => s.trim())
@@ -138,6 +139,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
           symptomDescription: scoringResult.symptomDescription,
           reliability,
           durationMs,
+          ...(clinicRecordId ? { clinicRecordId } : {}),
         },
         userToken ?? undefined,
       );
