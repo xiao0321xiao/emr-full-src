@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { EXAM_ITEMS, EXAM_CATEGORIES, type ExamItem } from '@client/src/data/exam-items';
 import {
@@ -10,10 +10,21 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
-import { Search, Check, Grid3X3 } from 'lucide-react';
+import { Search, Check, Grid3X3, Loader2 } from 'lucide-react';
 import { listExamItems } from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { ExamItem as SharedExamItem } from '@shared/api.interface';
+import {
+  loadLoincItems,
+  searchLoincItems,
+  type LoincItem,
+} from '@client/src/data/loinc-loader';
+import {
+  loadRadLexItems,
+  searchRadLexItems,
+  extractModality,
+  type RadLexItem,
+} from '@client/src/data/radlex-loader';
 
 interface ExamItemSelectProps {
   value: string[];
@@ -42,6 +53,65 @@ function sharedExamToLocal(item: SharedExamItem): ExamItem {
     subCategory: item.subCategory,
     aliases: item.aliases,
   };
+}
+
+const SEARCH_RESULT_LIMIT = 50;
+const LAZY_LOAD_KEYWORD_MIN = 2;
+
+function loincToExamItem(item: LoincItem): ExamItem {
+  return {
+    id: `loinc:${item.code}`,
+    name: item.longName,
+    code: item.code,
+    category: `LOINC ${item.classZh || item.loincClass}`,
+    type: 'lab',
+    price: 0,
+    unit: item.propertyZh || '',
+    specimen: item.systemZh || '',
+    description: item.shortName || item.component,
+    subCategory: item.classZh || item.loincClass,
+  };
+}
+
+function radLexToExamItem(item: RadLexItem): ExamItem {
+  const modality = extractModality(item);
+  return {
+    id: `radlex:${item.code}`,
+    name: item.longName,
+    code: item.code,
+    category: `影像 ${modality}`,
+    type: 'imaging',
+    price: 0,
+    unit: '项',
+    description: item.preferredName || item.partName,
+    subCategory: modality,
+  };
+}
+
+function isLoincItem(id: string): boolean {
+  return id.startsWith('loinc:');
+}
+
+function isRadLexItem(id: string): boolean {
+  return id.startsWith('radlex:');
+}
+
+function SourceTag({ id }: { id: string }): React.ReactNode {
+  if (isLoincItem(id)) {
+    return (
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-100 text-blue-700 flex-shrink-0">
+        LOINC
+      </span>
+    );
+  }
+  if (isRadLexItem(id)) {
+    return (
+      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-purple-100 text-purple-700 flex-shrink-0">
+        RadLex
+      </span>
+    );
+  }
+  return null;
 }
 
 export function ExamItemSelect({
@@ -101,10 +171,158 @@ export function ExamItemSelect({
   }, [apiCategories]);
 
   const [customItems, setCustomItems] = useState<ExamItem[]>([]);
-  const items = useMemo(
-    () => [...baseItems, ...customItems],
-    [baseItems, customItems]
-  );
+
+  // ===== LOINC / RadLex 懒加载状态 =====
+  const [loincData, setLoincData] = useState<LoincItem[]>([]);
+  const [radLexData, setRadLexData] = useState<RadLexItem[]>([]);
+  const [loincLoading, setLoincLoading] = useState(false);
+  const [radLexLoading, setRadLexLoading] = useState(false);
+  const loincLoadTriggeredRef = useRef(false);
+  const radLexLoadTriggeredRef = useRef(false);
+
+  // 触发懒加载 LOINC（搜索关键词 ≥ 2 字符时触发，仅触发一次）
+  const triggerLoincLoad = () => {
+    if (loincLoadTriggeredRef.current) return;
+    if (typeFilter && typeFilter !== 'lab') return;
+    loincLoadTriggeredRef.current = true;
+    setLoincLoading(true);
+    loadLoincItems()
+      .then((data) => {
+        setLoincData(data);
+      })
+      .catch((err) => {
+        logger.error('加载 LOINC 数据失败', err);
+        loincLoadTriggeredRef.current = false;
+      })
+      .finally(() => {
+        setLoincLoading(false);
+      });
+  };
+
+  const triggerRadLexLoad = () => {
+    if (radLexLoadTriggeredRef.current) return;
+    if (typeFilter && typeFilter !== 'imaging') return;
+    radLexLoadTriggeredRef.current = true;
+    setRadLexLoading(true);
+    loadRadLexItems()
+      .then((data) => {
+        setRadLexData(data);
+      })
+      .catch((err) => {
+        logger.error('加载 RadLex 数据失败', err);
+        radLexLoadTriggeredRef.current = false;
+      })
+      .finally(() => {
+        setRadLexLoading(false);
+      });
+  };
+
+  // 下拉模式搜索关键词（用于 LOINC/RadLex 懒加载触发）
+  const [dropdownSearch, setDropdownSearch] = useState('');
+  const dropdownDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleDropdownSearch = (keyword: string) => {
+    setDropdownSearch(keyword);
+    if (dropdownDebounceRef.current) {
+      clearTimeout(dropdownDebounceRef.current);
+    }
+    dropdownDebounceRef.current = setTimeout(() => {
+      if (keyword.trim().length >= LAZY_LOAD_KEYWORD_MIN) {
+        if (!typeFilter || typeFilter === 'lab') triggerLoincLoad();
+        if (!typeFilter || typeFilter === 'imaging') triggerRadLexLoad();
+      }
+    }, 200);
+  };
+
+  // 下拉模式：搜索合并（本地 + LOINC + RadLex）
+  const dropdownItems = useMemo<ExamItem[]>(() => {
+    const kw = dropdownSearch.trim();
+    const localItems = [...baseItems, ...customItems];
+    const kwLower = kw.toLowerCase();
+    const allLocalItems = kw
+      ? localItems.filter((item) => {
+          const nameMatch = item.name.toLowerCase().includes(kwLower);
+          const codeMatch = item.code.toLowerCase().includes(kwLower);
+          const categoryMatch = item.category.toLowerCase().includes(kwLower);
+          const aliasMatch = (item.aliases || []).some((alias) =>
+            alias.toLowerCase().includes(kwLower),
+          );
+          return nameMatch || codeMatch || categoryMatch || aliasMatch;
+        })
+      : localItems;
+
+    if (!kw) return allLocalItems;
+
+    // LOINC 结果（仅 lab 或不过滤时）
+    let loincResults: ExamItem[] = [];
+    if (
+      (!typeFilter || typeFilter === 'lab') &&
+      loincData.length > 0 &&
+      kw.length >= LAZY_LOAD_KEYWORD_MIN
+    ) {
+      loincResults = searchLoincItems(loincData, kw, SEARCH_RESULT_LIMIT).map(
+        loincToExamItem,
+      );
+    }
+
+    // RadLex 结果（仅 imaging 或不过滤时）
+    let radLexResults: ExamItem[] = [];
+    if (
+      (!typeFilter || typeFilter === 'imaging') &&
+      radLexData.length > 0 &&
+      kw.length >= LAZY_LOAD_KEYWORD_MIN
+    ) {
+      radLexResults = searchRadLexItems(radLexData, kw, SEARCH_RESULT_LIMIT).map(
+        radLexToExamItem,
+      );
+    }
+
+    // 合并：本地优先，然后 LOINC / RadLex，总数不超过 limit
+    const merged: ExamItem[] = [...allLocalItems];
+    const localCount = merged.length;
+    const remainingSlots = Math.max(0, SEARCH_RESULT_LIMIT - localCount);
+
+    if (remainingSlots > 0) {
+      const half = Math.ceil(remainingSlots / 2);
+      merged.push(...loincResults.slice(0, half));
+      merged.push(
+        ...radLexResults.slice(0, Math.max(0, remainingSlots - loincResults.slice(0, half).length)),
+      );
+    }
+
+    return merged.slice(0, SEARCH_RESULT_LIMIT);
+  }, [baseItems, customItems, dropdownSearch, loincData, radLexData, typeFilter]);
+
+  // 选中项（用于 onChange 回传时保持 LOINC/RadLex 项信息）
+  const allItemMap = useMemo(() => {
+    const map = new Map<string, ExamItem>();
+    for (const item of baseItems) map.set(item.id, item);
+    for (const item of customItems) map.set(item.id, item);
+    for (const item of dropdownItems) {
+      if (!map.has(item.id)) map.set(item.id, item);
+    }
+    return map;
+  }, [baseItems, customItems, dropdownItems]);
+
+  const handleDropdownChange = (selected: ExamItem[]) => {
+    // 确保所有选中项都有完整信息（从 map 中查找）
+    const enriched = value
+      .map((id) => allItemMap.get(id))
+      .filter((it): it is ExamItem => it != null);
+    // 加入本次新选中的
+    const enrichedIds = new Set(enriched.map((it) => it.id));
+    for (const item of selected) {
+      if (!enrichedIds.has(item.id)) {
+        enriched.push(item);
+        enrichedIds.add(item.id);
+      }
+    }
+    // 只保留当前 value 里的（去掉已取消的）
+    const valueSet = new Set(selected.map((it) => it.id));
+    onChange(enriched.filter((it) => valueSet.has(it.id)));
+  };
+
+  const standardLoading = loincLoading || radLexLoading;
 
   // ===== 弹窗模式状态 =====
   const [modalOpen, setModalOpen] = useState(false);
@@ -114,7 +332,8 @@ export function ExamItemSelect({
 
   const categoryTabs = useMemo(() => ['全部', ...categories], [categories]);
 
-  const modalFilteredItems = useMemo(() => {
+  // 弹窗模式：搜索/分类过滤（仅本地项）
+  const modalBaseFilteredItems = useMemo(() => {
     const kw = modalSearch.trim().toLowerCase();
     const base = modalCategory === '全部'
       ? baseItems
@@ -131,9 +350,76 @@ export function ExamItemSelect({
     );
   }, [baseItems, modalCategory, modalSearch]);
 
+  // 弹窗模式：LOINC / RadLex 搜索结果
+  const modalStandardItems = useMemo<ExamItem[]>(() => {
+    const kw = modalSearch.trim();
+    if (!kw || kw.length < LAZY_LOAD_KEYWORD_MIN) return [];
+
+    let loincResults: ExamItem[] = [];
+    if (
+      (!typeFilter || typeFilter === 'lab') &&
+      loincData.length > 0 &&
+      modalCategory === '全部'
+    ) {
+      loincResults = searchLoincItems(loincData, kw, SEARCH_RESULT_LIMIT).map(
+        loincToExamItem,
+      );
+    }
+
+    let radLexResults: ExamItem[] = [];
+    if (
+      (!typeFilter || typeFilter === 'imaging') &&
+      radLexData.length > 0 &&
+      modalCategory === '全部'
+    ) {
+      radLexResults = searchRadLexItems(radLexData, kw, SEARCH_RESULT_LIMIT).map(
+        radLexToExamItem,
+      );
+    }
+
+    return [...loincResults, ...radLexResults].slice(0, SEARCH_RESULT_LIMIT);
+  }, [modalSearch, loincData, radLexData, typeFilter, modalCategory]);
+
+  const modalFilteredItems = useMemo(() => {
+    if (modalSearch.trim().length >= LAZY_LOAD_KEYWORD_MIN && modalCategory === '全部') {
+      // 搜索模式：本地 + 标准编码库
+      return [...modalBaseFilteredItems, ...modalStandardItems].slice(0, SEARCH_RESULT_LIMIT + 20);
+    }
+    return modalBaseFilteredItems;
+  }, [modalBaseFilteredItems, modalStandardItems, modalSearch, modalCategory]);
+
+  // 弹窗搜索触发懒加载
+  useEffect(() => {
+    if (!modalOpen) return;
+    const kw = modalSearch.trim();
+    if (kw.length >= LAZY_LOAD_KEYWORD_MIN) {
+      if (!typeFilter || typeFilter === 'lab') triggerLoincLoad();
+      if (!typeFilter || typeFilter === 'imaging') triggerRadLexLoad();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modalSearch, modalOpen]);
+
   // 打开弹窗时同步当前已选项
   const handleOpenModal = () => {
-    const selected = items.filter((it) => value.includes(it.id));
+    const allItems = [...baseItems, ...customItems];
+    const itemMap = new Map<string, ExamItem>();
+    for (const item of allItems) itemMap.set(item.id, item);
+    // value 里可能有 LOINC/RadLex 项，从已加载数据中补全
+    const selected: ExamItem[] = [];
+    for (const id of value) {
+      const existing = itemMap.get(id);
+      if (existing) {
+        selected.push(existing);
+      } else if (isLoincItem(id) && loincData.length > 0) {
+        const code = id.slice('loinc:'.length);
+        const found = loincData.find((it) => it.code === code);
+        if (found) selected.push(loincToExamItem(found));
+      } else if (isRadLexItem(id) && radLexData.length > 0) {
+        const code = id.slice('radlex:'.length);
+        const found = radLexData.find((it) => it.code === code);
+        if (found) selected.push(radLexToExamItem(found));
+      }
+    }
     setModalSelected(selected);
     setModalCategory('全部');
     setModalSearch('');
@@ -173,7 +459,7 @@ export function ExamItemSelect({
         unit: '项',
       };
       setCustomItems((prev) => [...prev, newItem]);
-      const currentItems = items.filter((it) => value.includes(it.id));
+      const currentItems = [...baseItems, ...customItems].filter((it) => value.includes(it.id));
       onChange([...currentItems, newItem]);
     }
   };
@@ -184,9 +470,9 @@ export function ExamItemSelect({
     <div className="flex gap-2 items-start">
       <div className="flex-1 min-w-0">
         <SearchableSelect<ExamItem>
-          items={items}
+          items={dropdownItems}
           value={value}
-          onChange={(v) => onChange(v as ExamItem[])}
+          onChange={handleDropdownChange}
           searchKeys={['name', 'code', 'category', 'aliases']}
           labelKey="name"
           valueKey="id"
@@ -196,8 +482,9 @@ export function ExamItemSelect({
           onCreate={handleCreate}
           width={width}
           disabled={disabled || loading}
-          emptyText="无匹配项目"
+          emptyText={standardLoading ? '正在加载标准编码库...' : '无匹配项目'}
           createText={(kw) => `新建项目：${kw}`}
+          onSearch={handleDropdownSearch}
           renderItem={(item, selected) => (
             <div className="flex items-center justify-between gap-2">
               <div className="flex-1 min-w-0">
@@ -211,18 +498,25 @@ export function ExamItemSelect({
                   >
                     {selected ? '✓' : ''}
                   </span>
-                  {item.name}
+                  <span className="truncate">{item.name}</span>
+                  <SourceTag id={item.id} />
                 </div>
-                <div className="text-xs text-slate-500 ml-6">
+                <div className="text-xs text-slate-500 ml-6 truncate">
                   {item.category} · {item.code}
                 </div>
               </div>
               <div className="text-sm font-medium text-amber-600 flex-shrink-0">
-                ¥{item.price.toFixed(2)}
+                {item.price > 0 ? `¥${item.price.toFixed(2)}` : ''}
               </div>
             </div>
           )}
         />
+        {standardLoading && (
+          <div className="flex items-center gap-1.5 mt-1 text-xs text-slate-400">
+            <Loader2 className="w-3 h-3 animate-spin" />
+            <span>正在加载标准编码库...</span>
+          </div>
+        )}
       </div>
       {enableModal && (
         <Button
@@ -270,16 +564,19 @@ export function ExamItemSelect({
               <Input
                 value={modalSearch}
                 onChange={(e) => setModalSearch(e.target.value)}
-                placeholder="搜索项目名称或编码..."
+                placeholder="搜索项目名称或编码...（支持 LOINC / RadLex 标准编码）"
                 className="pl-9"
               />
+              {standardLoading && (
+                <Loader2 className="absolute right-2.5 top-2.5 w-4 h-4 text-slate-400 animate-spin" />
+              )}
             </div>
 
             {/* 项目列表 - 多选勾选 */}
             <div className="max-h-[40vh] overflow-y-auto border border-slate-200 rounded-md">
               {modalFilteredItems.length === 0 ? (
                 <div className="text-center py-8 text-slate-400 text-sm">
-                  无匹配项目
+                  {standardLoading ? '正在加载标准编码库...' : '无匹配项目'}
                 </div>
               ) : (
                 modalFilteredItems.map((item) => {
@@ -302,15 +599,16 @@ export function ExamItemSelect({
                         {selected && <Check className="w-3.5 h-3.5" />}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium text-slate-800">
-                          {item.name}
+                        <div className="text-sm font-medium text-slate-800 flex items-center gap-2">
+                          <span className="truncate">{item.name}</span>
+                          <SourceTag id={item.id} />
                         </div>
-                        <div className="text-xs text-slate-500">
+                        <div className="text-xs text-slate-500 truncate">
                           {item.code} · {item.category}
                         </div>
                       </div>
                       <div className="text-sm font-medium text-amber-600 flex-shrink-0">
-                        ¥{item.price.toFixed(2)}
+                        {item.price > 0 ? `¥${item.price.toFixed(2)}` : ''}
                       </div>
                     </div>
                   );

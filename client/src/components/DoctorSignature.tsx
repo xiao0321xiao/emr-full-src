@@ -200,14 +200,14 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
               </span>
             </button>
           ) : (
-            <button
-              type="button"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-600 text-sm rounded-md hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-              aria-label="医生签名"
-            >
-              <PenLine size={14} />
-              医师签名
-            </button>
+             <button
+               type="button"
+               className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-600 text-sm rounded-md hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+               aria-label={label}
+             >
+               <PenLine size={14} />
+               {label}
+             </button>
           )}
         </PopoverTrigger>
         <PopoverContent className="w-72 p-3" align="end">

@@ -609,6 +609,8 @@ export interface RegistrationForm {
   gender: string;
   age: string;
   phone: string;
+  idCard: string;
+  address: string;
   department: string;
   departments: string[];
   chiefComplaint: string;

@@ -3,7 +3,7 @@ import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
 
 const STORAGE_KEY = 'emr_patients';
 const SELECTED_KEY = 'emr_selected_patient_id';
-const DATA_VERSION = 2;
+const DATA_VERSION = 3;
 const VERSION_KEY = 'emr_patients_version';
 
 type Listener = (patients: Patient[]) => void;

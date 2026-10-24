@@ -89,7 +89,9 @@ export function SurgeryPicker({
         const result = await loadSurgeryData(system);
         if (!cancelled) {
           setData(result);
-          setActiveChapter('');
+          // 数据加载完成后默认选中第一章（一次性设置，避免循环）
+          const chapters = getChapterList(result);
+          setActiveChapter(chapters.length > 0 ? chapters[0].chapter : '');
           // 补全已选项的名称等信息
           setSelected((prev) => {
             if (prev.size === 0) return prev;
@@ -146,12 +148,12 @@ export function SurgeryPicker({
     return data.slice(0, CHAPTER_RESULT_LIMIT);
   }, [data, keyword, activeChapter, chapterList]);
 
-  // 无筛选时默认展示第一章
-  useEffect(() => {
-    if (!keyword.trim() && !activeChapter && chapterList.length > 0) {
-      setActiveChapter(chapterList[0].chapter);
-    }
-  }, [keyword, activeChapter, chapterList]);
+  // 当前展示章节（用于左侧高亮：有 activeChapter 用它，否则回退到第一章）
+  const displayChapter = useMemo(() => {
+    if (activeChapter) return activeChapter;
+    if (chapterList.length > 0) return chapterList[0].chapter;
+    return '';
+  }, [activeChapter, chapterList]);
 
   const handleToggleItem = useCallback(
     (item: SurgeryEntry) => {
@@ -194,8 +196,8 @@ export function SurgeryPicker({
   const systemLabel =
     system === 'icd9cm3' ? 'ICD-9-CM-3 国临版' : 'ICD-10-PCS';
 
-  const currentChapterItemsCount = activeChapter
-    ? chapterList.find((c) => c.chapter === activeChapter)?.count ?? 0
+  const currentChapterItemsCount = displayChapter
+    ? chapterList.find((c) => c.chapter === displayChapter)?.count ?? 0
     : 0;
 
   return (
@@ -268,7 +270,7 @@ export function SurgeryPicker({
                         type="button"
                         onClick={() => setActiveChapter(ch.chapter)}
                         className={`w-full text-left px-3 py-2 text-xs border-l-2 transition-colors ${
-                          activeChapter === ch.chapter
+                          displayChapter === ch.chapter
                             ? 'bg-blue-50 border-l-blue-500 text-blue-700 font-medium'
                             : 'border-l-transparent text-slate-600 hover:bg-slate-100'
                         }`}
@@ -294,8 +296,8 @@ export function SurgeryPicker({
                   ? `搜索结果：共 ${Math.min(displayItems.length, RESULT_LIMIT)} 条${
                       displayItems.length >= RESULT_LIMIT ? '（已限制显示）' : ''
                     }`
-                  : activeChapter
-                    ? `${activeChapter}：${currentChapterItemsCount} 条${
+                   : displayChapter
+                     ? `${displayChapter}：${currentChapterItemsCount} 条${
                         displayItems.length >= CHAPTER_RESULT_LIMIT
                           ? '（仅显示前 200 条，请搜索缩小范围）'
                           : ''
