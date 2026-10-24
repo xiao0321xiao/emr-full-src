@@ -240,7 +240,7 @@ export default function DoctorsPage() {
               <div className="border-t border-slate-100 pt-3 flex items-center gap-4 text-xs text-slate-500">
                 <span className="flex items-center gap-1">
                   <Phone size={12} />
-                  工号：{selectedDoctor.id}
+                  职称：{selectedDoctor.title || '医师'}
                 </span>
                 <span className="flex items-center gap-1">
                   <Mail size={12} />

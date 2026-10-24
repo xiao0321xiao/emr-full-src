@@ -353,6 +353,7 @@ const ClinicRecordPage = () => {
         surgeryDate: t.surgeryDate ?? '',
         anesthesia: t.anesthesia ?? '',
         surgeon: t.surgeon ?? '',
+        refused: Boolean((t as { refused?: boolean }).refused),
       })),
       nonDrugTreatment: apiRecord.nonDrugTreatment ?? '',
       healthEducation: apiRecord.healthEducation ?? '',
@@ -587,8 +588,19 @@ const ClinicRecordPage = () => {
                     <p>
                       治疗计划：{record.treatmentPlan
                         .filter((t) => t.key !== 'psychological-assessment' && t.type !== 'surgery')
-                        .map((t) => t.name)
-                        .join('、')}
+                        .map((t) => (
+                          <span
+                            key={t.key}
+                            className={t.refused ? 'text-[#c53030] line-through' : ''}
+                          >
+                            {t.name}{t.refused ? '（患者拒绝）' : ''}
+                          </span>
+                        ))
+                        .reduce<ReactNode[]>((acc, el, i) => {
+                          if (i > 0) acc.push(<span key={`sep-${i}`}>、</span>);
+                          acc.push(el);
+                          return acc;
+                        }, [])}
                     </p>
                   )}
                   {record.treatmentPlan.filter((t) => t.type === 'surgery').length > 0 && (
@@ -600,21 +612,39 @@ const ClinicRecordPage = () => {
                           if (s.surgeryDate) detailParts.push(s.surgeryDate);
                           if (s.anesthesia) detailParts.push(s.anesthesia);
                           if (s.surgeon) detailParts.push(`术者：${s.surgeon}`);
-                          return detailParts.length > 0
+                          const baseText = detailParts.length > 0
                             ? `${s.name}（${detailParts.join('，')}）`
                             : s.name;
+                          const displayText = s.refused
+                            ? `（患者拒绝）${baseText}`
+                            : baseText;
+                          return (
+                            <span
+                              key={s.key}
+                              className={s.refused ? 'text-[#c53030] line-through' : ''}
+                            >
+                              {displayText}
+                            </span>
+                          );
                         })
-                        .join('、')}
+                        .reduce<ReactNode[]>((acc, el, i) => {
+                          if (i > 0) acc.push(<span key={`sep-${i}`}>、</span>);
+                          acc.push(el);
+                          return acc;
+                        }, [])}
                     </p>
                   )}
-                  {record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details && (
-                    <>
-                      <p>
-                        心理测评：
-                        {
-                          record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details
-                        }
-                      </p>
+                  {(() => {
+                    const psychItem = record.treatmentPlan.find((t) => t.key === 'psychological-assessment');
+                    if (!psychItem?.details) return null;
+                    const refused = psychItem.refused;
+                    return (
+                      <>
+                        <p className={refused ? 'text-[#c53030] line-through' : ''}>
+                          心理测评：
+                          {psychItem.details}
+                          {refused ? '（患者拒绝）' : ''}
+                        </p>
                       {assessmentResults.length > 0 ? (
                         <div className="ml-10 mt-1 text-[#2b6cb0] text-sm space-y-0.5">
                           {assessmentResults.map((r) => {
@@ -651,9 +681,10 @@ const ClinicRecordPage = () => {
                             </div>
                           );
                         })()}
-                      </div>
-                    </>
-                  )}
+                       </div>
+                     </>
+                   );
+                  })()}
                 </>
               )}
               {record.nonDrugTreatment && (
@@ -764,7 +795,11 @@ const ClinicRecordPage = () => {
     );
     if (nonSurgical.length > 0) {
       treatmentItems.push(
-        `<div>治疗计划：${nonSurgical.map((t) => t.name).join('、')}</div>`,
+        `<div>治疗计划：${nonSurgical.map((t) => {
+          const cls = t.refused ? ' class="refused-item"' : '';
+          const suffix = t.refused ? '（患者拒绝）' : '';
+          return `<span${cls}>${t.name}${suffix}</span>`;
+        }).join('、')}</div>`,
       );
     }
     const surgeries = record.treatmentPlan.filter((t) => t.type === 'surgery');
@@ -776,7 +811,10 @@ const ClinicRecordPage = () => {
             if (s.surgeryDate) parts.push(s.surgeryDate);
             if (s.anesthesia) parts.push(s.anesthesia);
             if (s.surgeon) parts.push(`术者：${s.surgeon}`);
-            return parts.length > 0 ? `${s.name}（${parts.join('，')}）` : s.name;
+            const base = parts.length > 0 ? `${s.name}（${parts.join('，')}）` : s.name;
+            const display = s.refused ? `（患者拒绝）${base}` : base;
+            const cls = s.refused ? ' class="refused-item"' : '';
+            return `<span${cls}>${display}</span>`;
           })
           .join('、')}</div>`,
       );
@@ -796,23 +834,26 @@ const ClinicRecordPage = () => {
      const psychItem = record.treatmentPlan.find(
        (t) => t.key === 'psychological-assessment',
      );
-     let psychAssessmentHtml = '';
-      let qrCodeHtml = '';
-      if (psychItem?.details) {
-        const details = psychItem.details;
-        // 测评结果追加
-        let resultLines = '';
-        if (assessmentResults.length > 0) {
-          resultLines = assessmentResults
-            .map((r) => {
-              const dateStr = r.createdAt
-                ? new Date(r.createdAt).toISOString().slice(0, 10)
-                : '';
-              return `<div class="psych-result-item">${r.scaleName}：总分${r.totalScore}，${r.resultLevel}，${dateStr}</div>`;
-            })
-            .join('');
-        }
-        psychAssessmentHtml = `<div>心理测评：${details}${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}</div>`;
+      let psychAssessmentHtml = '';
+       let qrCodeHtml = '';
+       if (psychItem?.details) {
+         const details = psychItem.details;
+         const psychRefused = psychItem.refused;
+         const psychCls = psychRefused ? ' class="refused-item"' : '';
+         const psychSuffix = psychRefused ? '（患者拒绝）' : '';
+         // 测评结果追加
+         let resultLines = '';
+         if (assessmentResults.length > 0 && !psychRefused) {
+           resultLines = assessmentResults
+             .map((r) => {
+               const dateStr = r.createdAt
+                 ? new Date(r.createdAt).toISOString().slice(0, 10)
+                 : '';
+               return `<div class="psych-result-item">${r.scaleName}：总分${r.totalScore}，${r.resultLevel}，${dateStr}</div>`;
+             })
+             .join('');
+         }
+         psychAssessmentHtml = `<div><span${psychCls}>心理测评：${details}${psychSuffix}</span>${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}</div>`;
 
         // 识别量表
         const scaleKeys = extractScaleKeysFromText(details);
@@ -1181,6 +1222,11 @@ const ClinicRecordPage = () => {
     .total-notes {
       margin-top: 4px;
       font-style: italic;
+    }
+    /* 患者拒绝项目 */
+    .refused-item {
+      color: #c53030;
+      text-decoration: line-through;
     }
      /* 签名 —— 流式布局，固定宽度 */
      .signatures-flow {
@@ -1886,7 +1932,41 @@ const ClinicRecordPage = () => {
        if (nonSurgeryPlans.length > 0) {
          children.push(
            new Paragraph({
-             children: [new TextRun({ text: '治疗计划：' + nonSurgeryPlans.map((t) => t.name).join('、') })],
+             children: [
+               new TextRun({ text: '治疗计划：' }),
+               ...nonSurgeryPlans.flatMap((t, idx) => {
+                 const runs: TextRun[] = [];
+                 if (idx > 0) runs.push(new TextRun({ text: '、' }));
+                 const suffix = t.refused ? '（患者拒绝）' : '';
+                 runs.push(new TextRun({ text: `${t.name}${suffix}` }));
+                 return runs;
+               }),
+             ],
+             spacing: { after: 60, line: 360 },
+           }),
+         );
+       }
+
+       // ========== 手术 ==========
+       const surgeryItems = record.treatmentPlan.filter((t) => t.type === 'surgery');
+       if (surgeryItems.length > 0) {
+         children.push(
+           new Paragraph({
+             children: [
+               new TextRun({ text: '手术：' }),
+               ...surgeryItems.flatMap((s, idx) => {
+                 const runs: TextRun[] = [];
+                 if (idx > 0) runs.push(new TextRun({ text: '、' }));
+                 const parts: string[] = [];
+                 if (s.surgeryDate) parts.push(s.surgeryDate);
+                 if (s.anesthesia) parts.push(s.anesthesia);
+                 if (s.surgeon) parts.push(`术者：${s.surgeon}`);
+                 const base = parts.length > 0 ? `${s.name}（${parts.join('，')}）` : s.name;
+                 const display = s.refused ? `（患者拒绝）${base}` : base;
+                 runs.push(new TextRun({ text: display }));
+                 return runs;
+               }),
+             ],
              spacing: { after: 60, line: 360 },
            }),
          );

@@ -366,40 +366,33 @@ export default function HisLayout() {
     };
   });
 
-  // 根据当前路由自动展开对应菜单组
-  const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {};
-    for (const item of visibleMenuItems) {
-      if (item.children) {
-        initial[item.key] = item.children.some((c) =>
-          location.pathname.startsWith(c.path),
-        );
-      }
-    }
-    // 默认展开住院管理（如果当前路由没有匹配到任何组）
-    if (!Object.values(initial).some(Boolean)) {
-      initial.inpatient = true;
-    }
-    return initial;
-  });
+  // 侧边栏菜单展开状态
+  // 规则：
+  //  - 初始进入时全部折叠（空对象），不再自动展开任何组
+  //  - 路由变化时，仅当该组从未被用户操作过（值为 undefined）才自动展开
+  //  - 用户手动 toggle 后的值（true/false）始终优先，路由变化不覆盖
+  const [expanded, setExpanded] = useState<Record<string, boolean | undefined>>({});
 
   // 路由变化时自动展开对应菜单组
+  // 关键：只在该组从未被设置过（prev[key] === undefined，即用户未手动操作过）时才自动展开
+  // 如果用户已手动折叠（prev[key] === false），尊重用户选择，不再强制展开
   useEffect(() => {
     setExpanded((prev) => {
-      const next: Record<string, boolean> = { ...prev };
+      let changed = false;
+      const next: Record<string, boolean | undefined> = { ...prev };
       for (const item of visibleMenuItems) {
-        if (item.children) {
-          const match = item.children.some((c) =>
-            location.pathname.startsWith(c.path),
-          );
-          if (match) {
-            next[item.key] = true;
-          }
+        if (!item.children) continue;
+        const match = item.children.some((c) =>
+          location.pathname.startsWith(c.path),
+        );
+        if (match && prev[item.key] === undefined) {
+          next[item.key] = true;
+          changed = true;
         }
       }
-      return next;
+      return changed ? next : prev;
     });
-  }, [location.pathname]);
+  }, [location.pathname, visibleMenuItems]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedDoctorName, setSelectedDoctorName] = useState('');
 
@@ -492,7 +485,12 @@ export default function HisLayout() {
   };
 
   const toggle = (key: string) => {
-    setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
+    setExpanded((prev) => ({
+      ...prev,
+      // undefined 和 false 都视为折叠，取反后为 true；true 取反为 false
+      // 避免 !undefined === true 但语义不清晰的问题，显式布尔化
+      [key]: prev[key] ? false : true,
+    }));
   };
 
   const handleCampusChange = (campusId: string) => {
@@ -536,6 +534,7 @@ export default function HisLayout() {
                 </NavLink>
               ) : (
                 <button
+                  type="button"
                   onClick={() => toggle(item.key)}
                   className={`w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
                     isActive(item.path, item.children) ? 'text-blue-400' : 'text-slate-200'
@@ -549,7 +548,7 @@ export default function HisLayout() {
                 </button>
               )}
               {item.children && expanded[item.key] && (
-                <div className="bg-slate-900/50">
+                <div className="bg-slate-900/50 pointer-events-auto">
                   {item.children.map((child) => (
                     <NavLink
                       key={child.key}

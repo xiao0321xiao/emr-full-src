@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef, memo } from 'react';
 import { X, Search, Check, Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -36,8 +36,8 @@ export interface SurgeryPickerProps {
   selectedCodes?: string[];
 }
 
-const RESULT_LIMIT = 200;
-const CHAPTER_RESULT_LIMIT = 200;
+const ROW_HEIGHT = 56;
+const BUFFER_ROWS = 30;
 
 export function SurgeryPicker({
   open,
@@ -56,8 +56,12 @@ export function SurgeryPicker({
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [selected, setSelected] = useState<Map<string, SurgeryEntry>>(new Map());
+  const [scrollTop, setScrollTop] = useState(0);
+  const [viewportHeight, setViewportHeight] = useState(0);
 
   const prevOpenRef = useRef(open);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const resizeObserverRef = useRef<ResizeObserver | null>(null);
 
   // 打开弹窗时重置状态、加载默认体系数据
   // 仅在 open 从 false→true 的上升沿重置 UI 状态，避免 selectedCodes
@@ -136,29 +140,25 @@ export function SurgeryPicker({
 
   const chapterList = useMemo(() => getChapterList(data), [data]);
 
-  // 过滤结果：关键词搜索 > 章节筛选
+  // 过滤结果：关键词搜索 > 章节筛选（全量，不做条数截断）
   const displayItems = useMemo<SurgeryEntry[]>(() => {
     if (data.length === 0) return [];
 
     if (keyword.trim()) {
-      return searchSurgeries(data, keyword, RESULT_LIMIT);
+      return searchSurgeries(data, keyword, Infinity);
     }
 
     if (activeChapter) {
-      return data
-        .filter((item) => item.chapter === activeChapter)
-        .slice(0, CHAPTER_RESULT_LIMIT);
+      return data.filter((item) => item.chapter === activeChapter);
     }
 
-    // 无筛选时显示第一条章节的内容（避免一次渲染太多）
+    // 无筛选时显示第一条章节的内容
     if (chapterList.length > 0) {
       const firstChapter = chapterList[0].chapter;
-      return data
-        .filter((item) => item.chapter === firstChapter)
-        .slice(0, CHAPTER_RESULT_LIMIT);
+      return data.filter((item) => item.chapter === firstChapter);
     }
 
-    return data.slice(0, CHAPTER_RESULT_LIMIT);
+    return data.slice();
   }, [data, keyword, activeChapter, chapterList]);
 
   // 当前展示章节（用于左侧高亮：有 activeChapter 用它，否则回退到第一章）
@@ -205,6 +205,58 @@ export function SurgeryPicker({
     },
     [mode, handleToggleItem, onSelect, onClose],
   );
+
+  // 虚拟滚动：监听容器高度变化
+  useEffect(() => {
+    if (!scrollContainerRef.current) return;
+    const el = scrollContainerRef.current;
+
+    const updateHeight = (): void => {
+      setViewportHeight(el.clientHeight);
+    };
+    updateHeight();
+
+    resizeObserverRef.current = new ResizeObserver(updateHeight);
+    resizeObserverRef.current.observe(el);
+    return () => {
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
+    };
+  }, [open]);
+
+  // 数据切换时重置滚动位置
+  useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+      setScrollTop(0);
+    }
+  }, [system, keyword, activeChapter]);
+
+  // 虚拟滚动可见范围计算
+  const { startIndex, endIndex, topPadding, bottomPadding } = useMemo(() => {
+    const total = displayItems.length;
+    if (total === 0 || viewportHeight === 0) {
+      return { startIndex: 0, endIndex: 0, topPadding: 0, bottomPadding: 0 };
+    }
+    const start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - BUFFER_ROWS);
+    const visibleCount = Math.ceil(viewportHeight / ROW_HEIGHT) + BUFFER_ROWS * 2;
+    const end = Math.min(total, start + visibleCount);
+    return {
+      startIndex: start,
+      endIndex: end,
+      topPadding: start * ROW_HEIGHT,
+      bottomPadding: (total - end) * ROW_HEIGHT,
+    };
+  }, [displayItems.length, scrollTop, viewportHeight]);
+
+  const visibleItems = useMemo(
+    () => displayItems.slice(startIndex, endIndex),
+    [displayItems, startIndex, endIndex],
+  );
+
+  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>): void => {
+    setScrollTop(e.currentTarget.scrollTop);
+  }, []);
 
   const systemLabel =
     system === 'icd9cm3' ? 'ICD-9-CM-3 国临版' : 'ICD-10-PCS';
@@ -306,15 +358,9 @@ export function SurgeryPicker({
             <div className="px-4 py-2 text-xs text-slate-500 border-b border-slate-100 flex items-center justify-between">
               <span>
                 {keyword.trim()
-                  ? `搜索结果：共 ${Math.min(displayItems.length, RESULT_LIMIT)} 条${
-                      displayItems.length >= RESULT_LIMIT ? '（已限制显示）' : ''
-                    }`
-                   : displayChapter
-                     ? `${displayChapter}：${currentChapterItemsCount} 条${
-                        displayItems.length >= CHAPTER_RESULT_LIMIT
-                          ? '（仅显示前 200 条，请搜索缩小范围）'
-                          : ''
-                      }`
+                  ? `搜索结果：共 ${displayItems.length} 条`
+                  : displayChapter
+                    ? `${displayChapter}：${currentChapterItemsCount} 条`
                     : '结果'}
               </span>
               {mode === 'multiple' && selected.size > 0 && (
@@ -322,7 +368,11 @@ export function SurgeryPicker({
               )}
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto">
+            <div
+              ref={scrollContainerRef}
+              className="flex-1 min-h-0 overflow-y-auto"
+              onScroll={handleScroll}
+            >
               {loading && data.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 text-slate-400">
                   <Loader2 size={28} className="animate-spin mb-3" />
@@ -351,70 +401,18 @@ export function SurgeryPicker({
                   <span className="text-sm">无匹配结果</span>
                 </div>
               ) : (
-                <div className="py-1">
-                  {displayItems.map((item) => {
+                <div style={{ paddingTop: topPadding, paddingBottom: bottomPadding }}>
+                  {visibleItems.map((item) => {
                     const isSelected = selected.has(item.code);
                     return (
-                      <div
+                      <SurgeryRow
                         key={`${item.system}-${item.code}`}
-                        onClick={() => handleRowClick(item)}
-                        role={mode === 'single' ? 'button' : undefined}
-                        tabIndex={mode === 'single' ? 0 : undefined}
-                        onKeyDown={(e) => {
-                          if (mode === 'single' && (e.key === 'Enter' || e.key === ' ')) {
-                            e.preventDefault();
-                            handleRowClick(item);
-                          }
-                        }}
-                        className={`flex items-start gap-3 px-4 py-2.5 border-b border-slate-100 cursor-pointer transition-colors ${
-                          isSelected
-                            ? 'bg-blue-50/60'
-                            : 'hover:bg-slate-50'
-                        }`}
-                      >
-                        {mode === 'multiple' && (
-                          <Checkbox
-                            checked={isSelected}
-                            onCheckedChange={() => handleToggleItem(item)}
-                            className="mt-0.5 h-4 w-4 flex-shrink-0"
-                            aria-label={`选择 ${item.name}`}
-                            onClick={(e) => e.stopPropagation()}
-                          />
-                        )}
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-mono text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded flex-shrink-0">
-                              {item.code}
-                            </span>
-                            <span className="text-sm font-medium text-slate-800 truncate">
-                              {item.name}
-                            </span>
-                            {item.level && (
-                              <Badge
-                                variant="secondary"
-                                className="text-[10px] h-5 px-1.5 flex-shrink-0 bg-slate-100 text-slate-600"
-                              >
-                                {item.level}
-                              </Badge>
-                            )}
-                          </div>
-                          {item.nameEn && item.nameEn !== item.name && (
-                            <div className="text-xs text-slate-400 mt-0.5 truncate">
-                              {item.nameEn}
-                            </div>
-                          )}
-                          <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-400">
-                            {item.category && <span>{item.category}</span>}
-                            {item.bodySystem && <span>· {item.bodySystem}</span>}
-                            {item.rootOperation && item.rootOperation !== item.category && (
-                              <span>· {item.rootOperation}</span>
-                            )}
-                          </div>
-                        </div>
-                        {mode === 'single' && isSelected && (
-                          <Check size={16} className="text-blue-600 flex-shrink-0" />
-                        )}
-                      </div>
+                        item={item}
+                        mode={mode}
+                        isSelected={isSelected}
+                        onRowClick={handleRowClick}
+                        onToggle={handleToggleItem}
+                      />
                     );
                   })}
                 </div>
@@ -443,3 +441,84 @@ export function SurgeryPicker({
 }
 
 export default SurgeryPicker;
+
+interface SurgeryRowProps {
+  item: SurgeryEntry;
+  mode: 'single' | 'multiple';
+  isSelected: boolean;
+  onRowClick: (item: SurgeryEntry) => void;
+  onToggle: (item: SurgeryEntry) => void;
+}
+
+const SurgeryRow = memo(function SurgeryRow({
+  item,
+  mode,
+  isSelected,
+  onRowClick,
+  onToggle,
+}: SurgeryRowProps) {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (mode === 'single' && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      onRowClick(item);
+    }
+  };
+
+  return (
+    <div
+      onClick={() => onRowClick(item)}
+      role={mode === 'single' ? 'button' : undefined}
+      tabIndex={mode === 'single' ? 0 : undefined}
+      onKeyDown={handleKeyDown}
+      style={{ height: ROW_HEIGHT }}
+      className={`flex items-start gap-3 px-4 py-2.5 border-b border-slate-100 cursor-pointer transition-colors ${
+        isSelected
+          ? 'bg-blue-50/60'
+          : 'hover:bg-slate-50'
+      }`}
+    >
+      {mode === 'multiple' && (
+        <Checkbox
+          checked={isSelected}
+          onCheckedChange={() => onToggle(item)}
+          className="mt-0.5 h-4 w-4 flex-shrink-0"
+          aria-label={`选择 ${item.name}`}
+          onClick={(e) => e.stopPropagation()}
+        />
+      )}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-mono text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded flex-shrink-0">
+            {item.code}
+          </span>
+          <span className="text-sm font-medium text-slate-800 truncate">
+            {item.name}
+          </span>
+          {item.level && (
+            <Badge
+              variant="secondary"
+              className="text-[10px] h-5 px-1.5 flex-shrink-0 bg-slate-100 text-slate-600"
+            >
+              {item.level}
+            </Badge>
+          )}
+        </div>
+        {item.nameEn && item.nameEn !== item.name && (
+          <div className="text-xs text-slate-400 mt-0.5 truncate">
+            {item.nameEn}
+          </div>
+        )}
+        <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-400">
+          {item.category && <span>{item.category}</span>}
+          {item.bodySystem && <span>· {item.bodySystem}</span>}
+          {item.rootOperation && item.rootOperation !== item.category && (
+            <span>· {item.rootOperation}</span>
+          )}
+        </div>
+      </div>
+      {mode === 'single' && isSelected && (
+        <Check size={16} className="text-blue-600 flex-shrink-0" />
+      )}
+    </div>
+  );
+});
