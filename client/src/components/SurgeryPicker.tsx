@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { X, Search, Check, Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -57,24 +57,37 @@ export function SurgeryPicker({
   const [retryKey, setRetryKey] = useState(0);
   const [selected, setSelected] = useState<Map<string, SurgeryEntry>>(new Map());
 
+  const prevOpenRef = useRef(open);
+
   // 打开弹窗时重置状态、加载默认体系数据
+  // 仅在 open 从 false→true 的上升沿重置 UI 状态，避免 selectedCodes
+  // 引用变化（父组件 inline 数组）导致 system 被意外重置回 defaultSystem
   useEffect(() => {
-    if (!open) return;
-    setSystem(defaultSystem);
-    setKeyword('');
-    setActiveChapter('');
-    setError(null);
-    setRetryKey(0);
-    setSelected(new Map());
-    // 同步外部已选编码
-    if (mode === 'multiple' && selectedCodes.length > 0) {
-      // 先标记已选 code，数据加载后再补全信息
-      const initial = new Map<string, SurgeryEntry>();
-      for (const code of selectedCodes) {
-        initial.set(code, { code, name: '', system: defaultSystem });
-      }
-      setSelected(initial);
+    const wasClosed = !prevOpenRef.current;
+    const justOpened = wasClosed && open;
+
+    if (justOpened) {
+      setSystem(defaultSystem);
+      setKeyword('');
+      setActiveChapter('');
+      setError(null);
+      setRetryKey(0);
     }
+
+    // 同步外部已选编码（打开时或已选列表变化时均更新）
+    if (open) {
+      if (mode === 'multiple' && selectedCodes.length > 0) {
+        const initial = new Map<string, SurgeryEntry>();
+        for (const code of selectedCodes) {
+          initial.set(code, { code, name: '', system: defaultSystem });
+        }
+        setSelected(initial);
+      } else if (justOpened) {
+        setSelected(new Map());
+      }
+    }
+
+    prevOpenRef.current = open;
   }, [open, defaultSystem, mode, selectedCodes]);
 
   // 切换体系时加载数据
