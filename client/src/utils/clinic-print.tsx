@@ -14,6 +14,7 @@ import type {
   ClinicTreatmentItem,
   ClinicPrescriptionItem,
   ClinicPhysicalExam,
+  ClinicAssessmentResult,
 } from '@shared/api.interface';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
@@ -67,7 +68,10 @@ const dedupAuxExam = (text: string): string => {
 /**
  * 打开病历打印预览窗口
  */
-export function printClinicRecord(record: ClinicRecord): void {
+export function printClinicRecord(
+  record: ClinicRecord,
+  assessmentResults?: ClinicAssessmentResult[],
+): void {
   const printWin = window.open('', '_blank', 'width=900,height=1200');
   if (!printWin) {
     logger.warn('打印窗口被浏览器拦截');
@@ -164,7 +168,7 @@ export function printClinicRecord(record: ClinicRecord): void {
     );
   }
 
-  // 心理测评 + 二维码
+  // 心理测评 + 二维码 + 测评结果
   const psychItem = treatmentPlan.find(
     (t: ClinicTreatmentItem) => t.key === 'psychological-assessment',
   );
@@ -172,7 +176,19 @@ export function printClinicRecord(record: ClinicRecord): void {
   let qrCodeHtml = '';
   if (psychItem?.details) {
     const details = psychItem.details;
-    psychAssessmentHtml = `<div>心理测评：${details}</div>`;
+    // 测评结果追加
+    let resultLines = '';
+    if (assessmentResults && assessmentResults.length > 0) {
+      resultLines = assessmentResults
+        .map((r: ClinicAssessmentResult) => {
+          const dateStr = r.createdAt
+            ? new Date(r.createdAt).toISOString().slice(0, 10)
+            : '';
+          return `<div class="psych-result-item">${r.scaleName}：总分${r.totalScore}，${r.resultLevel}，${dateStr}</div>`;
+        })
+        .join('');
+    }
+    psychAssessmentHtml = `<div>心理测评：${details}${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}</div>`;
     const scaleKeys = extractScaleKeysFromText(details);
     if (scaleKeys.length > 0) {
       const batchUrl = resolveAppUrl(
@@ -366,24 +382,22 @@ export function printClinicRecord(record: ClinicRecord): void {
     .split(/[,，、]/)
     .filter((n: string) => n && n !== '未设置');
   const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
-  const signaturesHtml = `<div class="signatures-flow">
-    ${displayDoctors
-      .map((name: string) => {
-        const sigUrl = getDoctorSignature(name);
-        const sigAbsUrl = new URL(sigUrl, window.location.href).href;
-        const hasSig = hasDoctorSignature(name);
-        return `<div class="signature-item">
-          <span class="signature-label">医师签名：</span>
-          <span class="signature-name">${name}</span>
-          <span class="signature-colon">签名：</span>
-          ${hasSig
-            ? `<img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>`
-            : `<span class="signature-blank"></span>`
-          }
-        </div>`;
-      })
-      .join('')}
-  </div>`;
+   const signaturesHtml = `<div class="signatures-flow">
+     ${displayDoctors
+       .map((name: string) => {
+         const sigUrl = getDoctorSignature(name);
+         const sigAbsUrl = new URL(sigUrl, window.location.href).href;
+         const hasSig = hasDoctorSignature(name);
+         return `<div class="signature-item">
+           <span class="signature-name-col">医师签名：${name}</span>
+           <span class="signature-sig-col">签名：${hasSig
+             ? `<img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>`
+             : `<span class="signature-blank"></span>`
+           }</span>
+         </div>`;
+       })
+       .join('')}
+   </div>`;
 
   // 科室显示
   const deptDisplay = getDepartmentDisplayName(record.department);
@@ -567,49 +581,62 @@ export function printClinicRecord(record: ClinicRecord): void {
       margin-top: 4px;
       font-style: italic;
     }
-     .signatures-flow {
-        margin-top: 16px;
-        margin-bottom: 6px;
-        page-break-inside: avoid;
-        break-inside: avoid;
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-start;
-        align-items: center;
-        gap: 28px 36px;
-      }
-      .signature-item {
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        white-space: nowrap;
-      }
-      .signature-label {
-        font-size: 10pt;
-        color: #666;
-        flex-shrink: 0;
-      }
-      .signature-name {
-        font-size: 11pt;
-        font-weight: 600;
-        margin-right: 8px;
-      }
-      .signature-colon {
-        font-size: 10pt;
-        color: #666;
-        flex-shrink: 0;
-      }
-      .signature-img {
-        height: 36px;
-        width: auto;
-        vertical-align: middle;
-      }
-      .signature-blank {
-        display: inline-block;
-        width: 90px;
-        height: 36px;
-        vertical-align: middle;
-      }
+      .signatures-flow {
+         margin-top: 16px;
+         margin-bottom: 6px;
+         page-break-inside: avoid;
+         break-inside: avoid;
+         display: flex;
+         flex-wrap: wrap;
+         justify-content: flex-start;
+         align-items: center;
+         gap: 12px 16px;
+       }
+       .signature-item {
+         display: flex;
+         align-items: center;
+         width: 240px;
+         flex-shrink: 0;
+         white-space: nowrap;
+       }
+       .signature-name-col {
+         display: inline-block;
+         width: 130px;
+         font-size: 10.5pt;
+         color: #1a202c;
+         flex-shrink: 0;
+       }
+       .signature-name-col .signature-name {
+         font-weight: 600;
+       }
+       .signature-sig-col {
+         display: inline-block;
+         width: 100px;
+         font-size: 10pt;
+         color: #666;
+         flex-shrink: 0;
+       }
+       .signature-img {
+         height: 32px;
+         width: auto;
+         vertical-align: middle;
+         margin-left: 2px;
+       }
+       .signature-blank {
+         display: inline-block;
+         width: 70px;
+         height: 32px;
+         vertical-align: middle;
+         margin-left: 2px;
+       }
+       .psych-results {
+         padding-left: 2em;
+         margin-top: 2px;
+       }
+       .psych-result-item {
+         padding: 1px 0;
+         color: #2b6cb0;
+       }
     p {
       orphans: 2;
       widows: 2;

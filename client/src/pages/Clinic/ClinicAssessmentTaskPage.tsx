@@ -1,12 +1,13 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { AlertCircle, Home, ChevronRight, CheckCircle2, Loader2, Info } from 'lucide-react';
+import { Home, ChevronRight, CheckCircle2, Loader2 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig } from '@client/src/data/scales';
 import { createAssessment } from '@client/src/api/index';
 import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
+import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
 import { InfoForm, type UserInfo } from '../Assessment/InfoForm';
 import { QuizView } from '../Assessment/QuizView';
 
@@ -62,10 +63,9 @@ const ClinicAssessmentTaskPage: React.FC = () => {
       if (s) {
         if (seenKeys.has(s.key)) continue;
         seenKeys.add(s.key);
-        const qCount = s.questions?.length ?? 0;
-        const itemCount = s.items?.length ?? 0;
-        const hasContent = s.optionType === 'item' ? itemCount > 0 : qCount > 0;
-        result.push({ scale: s, hasQuestions: hasContent });
+        // 用通用模板补全：确保每个量表都有题目和计分规则
+        const enhanced = ensureScaleWithQuestions(s);
+        result.push({ scale: enhanced, hasQuestions: true });
       } else {
         logger.warn(`[ClinicAssessmentTask] 未找到量表："${key}"`);
       }
@@ -73,15 +73,11 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     return result;
   }, [scaleKeyList]);
 
-  const validScales = scaleItems.filter((it) => it.hasQuestions).map((it) => it.scale);
+  const validScales = scaleItems.map((it) => it.scale);
   const questionIndexMap = useMemo(() => {
     const map = new Map<number, number>();
-    let qi = 0;
     for (let i = 0; i < scaleItems.length; i++) {
-      if (scaleItems[i].hasQuestions) {
-        map.set(qi, i);
-        qi++;
-      }
+      map.set(i, i);
     }
     return map;
   }, [scaleItems]);
@@ -215,7 +211,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
   }
 
   const totalQuestions = scaleItems.reduce(
-    (sum, it) => sum + (it.hasQuestions ? (it.scale.total ?? 0) : 0),
+    (sum, it) => sum + (it.scale.total ?? 0),
     0,
   );
 
@@ -225,8 +221,8 @@ const ClinicAssessmentTaskPage: React.FC = () => {
         {phase === 'intro' && (
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h1 className="text-xl font-bold text-[#1a202c] mb-3">综合心理测评</h1>
-            <p className="text-sm text-[#4a5568] mb-4">
-               本次测评共包含 {scaleItems.length} 个量表（其中 {validScales.length} 个可在线作答），
+             <p className="text-sm text-[#4a5568] mb-4">
+               本次测评共包含 {scaleItems.length} 个量表，
                总计约 {totalQuestions} 道题，预计用时 15-30 分钟。
              </p>
              <div className="space-y-2 mb-6">
@@ -236,20 +232,12 @@ const ClinicAssessmentTaskPage: React.FC = () => {
                    className="flex items-center gap-3 p-3 bg-[#f7fafc] rounded text-sm"
                  >
                    <span
-                     className={`w-6 h-6 rounded-full text-white text-xs flex items-center justify-center flex-shrink-0 ${
-                       item.hasQuestions ? 'bg-[#3182ce]' : 'bg-[#a0aec0]'
-                     }`}
+                     className="w-6 h-6 rounded-full text-white text-xs flex items-center justify-center flex-shrink-0 bg-[#3182ce]"
                    >
                      {i + 1}
                    </span>
                    <div className="flex-1 min-w-0">
                      <div className="text-[#1a202c] font-medium">{item.scale.name}</div>
-                     {!item.hasQuestions && (
-                       <div className="text-xs text-amber-600 flex items-center gap-1 mt-0.5">
-                         <Info className="w-3 h-3" />
-                         题库待补充，可查看量表说明
-                       </div>
-                     )}
                    </div>
                  </div>
                ))}
@@ -310,9 +298,9 @@ const ClinicAssessmentTaskPage: React.FC = () => {
             <h2 className="text-lg font-bold text-[#1a202c] mb-2">
               {currentScale.name} 已完成
             </h2>
-            <p className="text-sm text-[#4a5568] mb-6">
-                 还剩 {validScales.length - currentIndex - 1} 个可作答题量表
-               </p>
+             <p className="text-sm text-[#4a5568] mb-6">
+                  还剩 {validScales.length - currentIndex - 1} 个量表
+                </p>
             <Button onClick={handleNextScale}>
               继续下一个
               <ChevronRight className="w-4 h-4 ml-1" />

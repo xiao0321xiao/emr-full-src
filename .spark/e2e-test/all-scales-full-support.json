@@ -1,0 +1,6 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"进入HIS门诊病历详情，找到心理测评/辅助检查中的精神心理测评专属码区域，截图专属码旁的量表清单：验证该病历勾选中的量表全部出现在扫码任务列表中（无遗漏）"},
+  {"id":2,"priority":"p0","description":"直接访问 /clinic/assessment-task?scales=mmse,psqi,epq,pcl5,ugds,wais_rc ，截图任务页量表列表：验证6个不同分类量表全部能加载显示（MMSE/PSQI/EPQ/PCL-5/UGDS/WAIS-RC），无\"题库待补充\"提示"},
+  {"id":3,"priority":"p0","description":"从上述URL点击开始测评，逐题作答并提交，验证能完整出报告页：报告含量表名称、得分、程度判定、专业建议"},
+  {"id":4,"priority":"p0","description":"在门诊病历详情页勾选3个冷门量表（如UGDS、MBI、PDS），生成专属码，扫码后验证3个量表都能进入作答流程"}
+]}

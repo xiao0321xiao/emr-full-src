@@ -195,6 +195,30 @@ function genId(): string {
   return randomBytes(16).toString('hex');
 }
 
+// 适合做名字的常用汉字池（约 200 字，可组合数万不重复双字名）
+const NAME_CHAR_POOL = [
+  '安', '柏', '邦', '宝', '秉', '博', '才', '灿', '昌', '长',
+  '超', '辰', '宸', '晨', '承', '程', '崇', '川', '春', '聪',
+  '达', '大', '道', '德', '登', '迪', '典', '东', '栋', '端',
+  '恩', '发', '凡', '方', '飞', '峰', '锋', '福', '富', '刚',
+  '高', '格', '庚', '耕', '公', '功', '冠', '光', '广', '国',
+  '海', '涵', '翰', '昊', '浩', '和', '鹤', '恒', '弘', '宏',
+  '鸿', '厚', '华', '怀', '焕', '晖', '辉', '惠', '慧', '吉',
+  '佳', '嘉', '坚', '建', '健', '剑', '江', '洁', '锦', '进',
+  '晋', '京', '景', '敬', '靖', '静', '九', '举', '军', '君',
+  '俊', '峻', '凯', '恺', '康', '可', '克', '坤', '昆', '来',
+  '岚', '朗', '乐', '磊', '立', '丽', '利', '连', '良', '亮',
+  '林', '临', '玲', '凌', '柳', '龙', '隆', '露', '禄', '路',
+  '璐', '仑', '伦', '洛', '满', '茂', '梅', '美', '萌', '孟',
+  '明', '鸣', '铭', '谋', '沐', '牧', '南', '宁', '诺', '培',
+  '沛', '佩', '朋', '鹏', '品', '平', '萍', '琦', '琪', '祺',
+  '谦', '乾', '强', '乔', '钦', '琴', '青', '清', '庆', '秋',
+  '全', '泉', '然', '仁', '荣', '容', '柔', '如', '儒', '瑞',
+  '睿', '润', '若', '森', '善', '姗', '韶', '绍', '设', '申',
+  '珅', '深', '笙', '胜', '晟', '诗', '施', '石', '时', '士',
+  '世', '仕', '守', '书', '姝', '舒', '树', '双', '霜', '顺',
+];
+
 // 安全化 UUID 字段：空字符串或无效格式 → undefined，避免 PostgreSQL 22P02 错误
 function safeUuid(value: string | undefined | null): string | undefined {
   if (!value) return undefined;
@@ -1987,6 +2011,309 @@ export class HisService implements OnModuleInit {
     });
 
     return user;
+  }
+
+  // ========== 批量生成乐姓医务人员 ==========
+
+  async batchGenerateUsers(userCount: number): Promise<{ generated: number; total: number; message: string }> {
+    let genCount = userCount;
+    if (!genCount || genCount <= 0) genCount = 1000;
+    if (genCount > 5000) genCount = 5000;
+
+    // 1. 查现有乐姓名字，确保不重复
+    const existingRows = await this.db
+      .select({ realName: appUsers.realName })
+      .from(appUsers)
+      .where(sql`${appUsers.realName} LIKE '乐%'`);
+    const existingNames = new Set<string>();
+    for (const r of existingRows) {
+      if (r.realName) existingNames.add(r.realName);
+    }
+
+    // 2. 查现有最大 emp_no，计算起始序号
+    let startSeq = 1;
+    try {
+      const maxRows = await this.db
+        .select({ empNo: appUsers.empNo })
+        .from(appUsers)
+        .where(sql`${appUsers.empNo} ~ '^E[0-9]+$'`)
+        .orderBy(sql`substring(${appUsers.empNo} from 2)::int DESC`)
+        .limit(1);
+      if (maxRows.length > 0 && maxRows[0].empNo) {
+        const numStr = maxRows[0].empNo.substring(1);
+        startSeq = parseInt(numStr, 10) + 1;
+      }
+    } catch {
+      // emp_no 列不存在或格式不一致，从 1 开始
+    }
+
+    // 3. 获取科室列表（精神/心理相关权重加倍）
+    let departments: { id: string; name: string; weight: number }[] = [];
+    try {
+      const deptRows = await this.db
+        .select({ id: hisDepartments.id, name: hisDepartments.name })
+        .from(hisDepartments);
+      if (deptRows.length > 0) {
+        departments = deptRows.map((d) => ({
+          id: d.id,
+          name: d.name,
+          weight: /精神|心理|心身|睡眠/.test(d.name) ? 2 : 1,
+        }));
+      }
+    } catch {
+      // 科室表不存在，使用 fallback
+    }
+
+    // fallback 科室列表
+    if (departments.length === 0) {
+      const fallbackDepts = [
+        { name: '精神科', weight: 2 },
+        { name: '心理科', weight: 2 },
+        { name: '精神心理科', weight: 2 },
+        { name: '心身医学科', weight: 2 },
+        { name: '睡眠医学科', weight: 2 },
+        { name: '神经内科', weight: 1 },
+        { name: '内科', weight: 1 },
+        { name: '心血管内科', weight: 1 },
+        { name: '呼吸内科', weight: 1 },
+        { name: '消化内科', weight: 1 },
+        { name: '内分泌科', weight: 1 },
+        { name: '外科', weight: 1 },
+        { name: '普外科', weight: 1 },
+        { name: '骨科', weight: 1 },
+        { name: '妇产科', weight: 1 },
+        { name: '儿科', weight: 1 },
+        { name: '皮肤科', weight: 1 },
+        { name: '眼科', weight: 1 },
+        { name: '耳鼻喉科', weight: 1 },
+        { name: '口腔科', weight: 1 },
+        { name: '康复医学科', weight: 1 },
+        { name: '中医科', weight: 1 },
+        { name: '老年医学科', weight: 1 },
+        { name: '临床心理科', weight: 2 },
+      ];
+      // fallback 时没有 department_id，用空字符串
+      departments = fallbackDepts.map((d) => ({ id: '', name: d.name, weight: d.weight }));
+    }
+
+    // 4. 生成不重复的双字名
+    const givenNames = this.generateUniqueGivenNames(genCount + existingNames.size);
+    const fullNames: string[] = [];
+    for (const gn of givenNames) {
+      const full = '乐' + gn;
+      if (!existingNames.has(full)) {
+        fullNames.push(full);
+      }
+      if (fullNames.length >= genCount) break;
+    }
+
+    const actualCount = Math.min(genCount, fullNames.length);
+    if (actualCount === 0) {
+      const totalRes = await this.db.select({ count: count() }).from(appUsers);
+      return {
+        generated: 0,
+        total: Number(totalRes[0]?.count ?? 0),
+        message: '未生成新用户，名字已全部占用',
+      };
+    }
+
+    // 5. 构造用户数据
+    const passwordHash = hashPassword('123456');
+    const roleDist = this.buildRoleDistribution(actualCount);
+    const values: typeof appUsers.$inferInsert[] = [];
+
+    for (let i = 0; i < actualCount; i++) {
+      const seq = startSeq + i;
+      const seqStr4 = String(seq).padStart(4, '0');
+      const seqStr6 = String(seq).padStart(6, '0');
+      const role = roleDist[i];
+      const title = this.pickTitleForRole(role);
+      const level = this.pickLevelForRole(role, title);
+      const dept = this.pickWeightedDepartment(departments);
+      const gender = Math.random() < 0.5 ? '男' : '女';
+      const age = String(25 + Math.floor(Math.random() * 36)); // 25-60
+
+      values.push({
+        username: `leke_emp_${seqStr4}`,
+        passwordHash,
+        empNo: `E${seqStr6}`,
+        realName: fullNames[i],
+        gender,
+        age,
+        phone: `13${seqStr6.slice(1)}`,
+        email: `leke_${seqStr4}@hospital.local`,
+        role: [role],
+        departmentId: dept.id || undefined,
+        title: title || null,
+        level: level || null,
+        signatureUrl: '',
+        isActive: true,
+      });
+    }
+
+    // 6. 事务批量插入，幂等跳过重复
+    let generated = 0;
+    await this.db.transaction(async (tx) => {
+      // 分批插入，每批 200 条，避免参数过多
+      const batchSize = 200;
+      for (let i = 0; i < values.length; i += batchSize) {
+        const batch = values.slice(i, i + batchSize);
+        try {
+          const result = await tx
+            .insert(appUsers)
+            .values(batch as any)
+            .onConflictDoNothing({ target: appUsers.username })
+            .returning({ id: appUsers.id });
+          generated += result.length;
+        } catch (err) {
+          // 如果 onConflict 不支持或其他错误，逐条插入降级
+          for (const row of batch) {
+            try {
+              const result = await tx
+                .insert(appUsers)
+                .values(row as any)
+                .onConflictDoNothing()
+                .returning({ id: appUsers.id });
+              if (result.length > 0) generated += 1;
+            } catch {
+              // 跳过重复或失败
+            }
+          }
+        }
+      }
+    });
+
+    const totalRes = await this.db.select({ count: count() }).from(appUsers);
+    const total = Number(totalRes[0]?.count ?? 0);
+
+    this.addAuditLog({
+      action: 'batch_generate_users',
+      module: 'users',
+      detail: `批量生成 ${generated} 名乐姓医务人员`,
+    });
+
+    return {
+      generated,
+      total,
+      message: `成功生成 ${generated} 名医务人员，当前总用户数 ${total}`,
+    };
+  }
+
+  // 生成不重复的双字名（随机打乱后取前 N 个）
+  private generateUniqueGivenNames(n: number): string[] {
+    const chars = NAME_CHAR_POOL;
+    const totalPossible = chars.length * chars.length;
+    const result: string[] = [];
+
+    if (n >= totalPossible) {
+      // 需要全部组合
+      for (let i = 0; i < chars.length; i++) {
+        for (let j = 0; j < chars.length; j++) {
+          result.push(chars[i] + chars[j]);
+        }
+      }
+      // Fisher-Yates 打乱
+      for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
+      }
+      return result;
+    }
+
+    // 随机采样，用 Set 去重
+    const seen = new Set<string>();
+    while (seen.size < n) {
+      const ci = Math.floor(Math.random() * chars.length);
+      const cj = Math.floor(Math.random() * chars.length);
+      seen.add(chars[ci] + chars[cj]);
+    }
+    return Array.from(seen);
+  }
+
+  // 按比例分配角色
+  private buildRoleDistribution(n: number): HisUserRole[] {
+    const roles: HisUserRole[] = [];
+    const doctorCount = Math.round(n * 0.60);
+    const nurseCount = Math.round(n * 0.25);
+    const therapistCount = Math.round(n * 0.08);
+    // 剩余给 pharmacist
+    const pharmacistCount = Math.max(0, n - doctorCount - nurseCount - therapistCount);
+
+    for (let i = 0; i < doctorCount; i++) roles.push('doctor');
+    for (let i = 0; i < nurseCount; i++) roles.push('nurse');
+    for (let i = 0; i < therapistCount; i++) roles.push('therapist');
+    for (let i = 0; i < pharmacistCount; i++) roles.push('pharmacist');
+
+    // 打乱
+    for (let i = roles.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [roles[i], roles[j]] = [roles[j], roles[i]];
+    }
+    // 补足或截断到 n
+    while (roles.length < n) roles.push('doctor');
+    return roles.slice(0, n);
+  }
+
+  // 根据角色随机分配职称
+  private pickTitleForRole(role: HisUserRole): string {
+    const r = Math.random();
+    if (role === 'doctor') {
+      if (r < 0.10) return '主任医师';
+      if (r < 0.30) return '副主任医师';
+      if (r < 0.70) return '主治医师';
+      if (r < 0.90) return '住院医师';
+      return '医师';
+    }
+    if (role === 'nurse') {
+      if (r < 0.05) return '主任护师';
+      if (r < 0.15) return '副主任护师';
+      if (r < 0.45) return '主管护师';
+      if (r < 0.80) return '护师';
+      return '护士';
+    }
+    if (role === 'therapist') {
+      if (r < 0.05) return '主任治疗师';
+      if (r < 0.15) return '副主任治疗师';
+      if (r < 0.40) return '主管治疗师';
+      if (r < 0.80) return '治疗师';
+      return '助理治疗师';
+    }
+    if (role === 'pharmacist') {
+      if (r < 0.05) return '主任药师';
+      if (r < 0.15) return '副主任药师';
+      if (r < 0.40) return '主管药师';
+      if (r < 0.80) return '药师';
+      return '药士';
+    }
+    return '';
+  }
+
+  // 根据职称定级
+  private pickLevelForRole(role: HisUserRole, title: string): string {
+    if (!title) return '';
+    if (title.startsWith('主任') && !title.startsWith('副主任')) return '正高级';
+    if (title.startsWith('副主任')) return '副高级';
+    if (title.startsWith('主管')) return '中级';
+    if (role === 'doctor' && (title === '主治医师')) return '中级';
+    if (role === 'doctor' && (title === '住院医师' || title === '医师')) return '初级';
+    if (role === 'nurse' && (title === '护师' || title === '护士')) return '初级';
+    if (role === 'therapist' && (title === '治疗师' || title === '助理治疗师')) return '初级';
+    if (role === 'pharmacist' && (title === '药师' || title === '药士')) return '初级';
+    return '';
+  }
+
+  // 加权随机选科室
+  private pickWeightedDepartment(
+    departments: { id: string; name: string; weight: number }[],
+  ): { id: string; name: string } {
+    const totalWeight = departments.reduce((s, d) => s + d.weight, 0);
+    let r = Math.random() * totalWeight;
+    for (const d of departments) {
+      r -= d.weight;
+      if (r <= 0) return { id: d.id, name: d.name };
+    }
+    const last = departments[departments.length - 1];
+    return { id: last.id, name: last.name };
   }
 
   // 更新用户信息：基本信息 + 角色/科室/职称等扩展字段

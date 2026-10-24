@@ -702,6 +702,7 @@ export interface ClinicRecord {
   treatmentPlan: TreatmentPlanItem[];
   nonDrugTreatment: string;
   healthEducation: string;
+  doctorName: string;
   createdAt: number;
 }
 
@@ -1230,6 +1231,7 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
     gender: form.gender,
     age: form.age,
     phone: form.phone,
+    doctorName: '乐可',
     visitMethod: '',
     cooperation: '',
     occupation: '',

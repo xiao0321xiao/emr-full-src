@@ -24,6 +24,9 @@ import {
   MaxLength,
   ArrayMinSize,
   IsIn,
+  IsInt,
+  Min,
+  Max,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import type { Request, Response } from 'express';
@@ -50,6 +53,7 @@ import type {
   HisUser,
   HisBatchDeleteRequest,
   HisBatchDeleteResponse,
+  HisBatchGenerateUsersResponse,
   HisCreateDepartmentRequest,
   HisUpdateDepartmentRequest,
   HisDepartment,
@@ -448,6 +452,15 @@ class UpdateBedDto implements HisUpdateBedRequest {
   status?: 'empty' | 'occupied' | 'cleaning' | 'maintenance';
 }
 
+class BatchGenerateUsersDto {
+  @IsInt()
+  @IsOptional()
+  @Min(1)
+  @Max(5000)
+  @Type(() => Number)
+  count?: number;
+}
+
 @Controller('api/his')
 export class HisController {
   constructor(private readonly hisService: HisService) {}
@@ -828,6 +841,15 @@ export class HisController {
   @Post('users')
   async createUser(@Body() dto: HisCreateUserRequest): Promise<HisUser> {
     return this.hisService.createUser(dto);
+  }
+
+  // 批量生成乐姓医务人员
+  @NeedLogin()
+  @Post('users/batch-generate')
+  async batchGenerateUsers(
+    @Body() dto: BatchGenerateUsersDto,
+  ): Promise<HisBatchGenerateUsersResponse> {
+    return this.hisService.batchGenerateUsers(dto.count ?? 1000);
   }
 
   // 更新用户信息（基本信息 + 角色/科室/职称等扩展字段）
