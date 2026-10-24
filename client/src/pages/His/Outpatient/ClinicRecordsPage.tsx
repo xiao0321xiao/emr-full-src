@@ -706,19 +706,19 @@ export default function ClinicRecordsPage() {
                       <td className="px-4 py-3 text-slate-600 max-w-[180px] truncate">
                         {getDiagnosisDisplay(record)}
                       </td>
-                       <td className="px-4 py-3 text-slate-600">
-                         {record.doctorName ? (
-                           record.doctorName
-                         ) : (
-                           <button
-                             type="button"
-                             className="text-blue-600 hover:text-blue-700 underline cursor-pointer"
-                              onClick={() => handleViewAndEdit(record)}
-                           >
-                             未设置
-                           </button>
-                         )}
-                       </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          {record.doctorName && record.doctorName !== '未设置' ? (
+                            record.doctorName
+                          ) : (
+                            <button
+                              type="button"
+                              className="text-blue-600 hover:text-blue-700 underline cursor-pointer"
+                               onClick={() => handleViewAndEdit(record)}
+                            >
+                              未设置
+                            </button>
+                          )}
+                        </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
                            <Button
