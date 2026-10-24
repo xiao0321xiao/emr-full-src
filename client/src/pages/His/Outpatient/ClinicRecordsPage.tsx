@@ -49,7 +49,7 @@ import {
   } from '@client/src/api/his/clinic-records';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, getDoctorHandwrittenSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
@@ -1372,9 +1372,9 @@ export default function ClinicRecordsPage() {
                 </div>
 
                   {/* 医生签名 */}
-                   <div className="pt-3 border-t border-slate-200 flex justify-end items-end gap-6 flex-wrap">
+                   <div className="pt-3 border-t border-slate-200">
                      {editing ? (
-                       <div className="w-64">
+                       <div className="w-64 ml-auto">
                          <div className="text-xs text-slate-500 mb-1.5">医师签名（MDT多学科会诊，可多选）</div>
                             <DoctorSelect
                               value=""
@@ -1398,10 +1398,10 @@ export default function ClinicRecordsPage() {
                          if (validNames.length === 0) {
                            return (
                              <div className="text-right">
-                               <div className="text-sm text-slate-500">医师签名</div>
+                               <span className="text-sm text-slate-500">医师签名：</span>
                                <button
                                  type="button"
-                                 className="text-base font-medium text-blue-600 hover:text-blue-700 underline cursor-pointer mt-1"
+                                 className="text-base font-medium text-blue-600 hover:text-blue-700 underline cursor-pointer ml-2"
                                  onClick={handleEdit}
                                >
                                  未设置
@@ -1410,14 +1410,30 @@ export default function ClinicRecordsPage() {
                            );
                          }
                          return validNames.map((name) => (
-                           <div key={name} className="text-right flex-shrink-0">
-                             <div className="text-sm text-slate-500">医师签名</div>
-                             <div className="text-base font-medium text-slate-700 mt-1">{name}</div>
-                             <Image
-                               src={getDoctorSignature(name)}
-                               alt={`${name} 签名`}
-                               className="h-14 w-auto mt-1 ml-auto"
-                             />
+                           <div
+                             key={name}
+                             className="flex items-center gap-6 flex-wrap"
+                           >
+                             <div className="flex items-center gap-1">
+                               <span className="text-sm text-slate-500 whitespace-nowrap">医师签名：</span>
+                               <span className="text-base font-medium text-slate-700">{name}</span>
+                             </div>
+                             <div className="flex items-center gap-1">
+                               <span className="text-sm text-slate-500 whitespace-nowrap">手写签名：</span>
+                               <Image
+                                 src={getDoctorHandwrittenSignature(name)}
+                                 alt={`${name} 手写签名`}
+                                 className="h-10 w-auto"
+                               />
+                             </div>
+                             <div className="flex items-center gap-1">
+                               <span className="text-sm text-slate-500 whitespace-nowrap">电子签名：</span>
+                               <Image
+                                 src={getDoctorSignature(name)}
+                                 alt={`${name} 电子签名`}
+                                 className="h-10 w-auto"
+                               />
+                             </div>
                            </div>
                          ));
                        })()

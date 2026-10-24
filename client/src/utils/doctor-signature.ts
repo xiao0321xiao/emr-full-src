@@ -1,4 +1,5 @@
 import lekeSignature from '@client/src/assets/doctor-signatures/leke.webp';
+import lekeHandwriting from '@client/src/assets/doctor-signatures/leke-handwriting.png';
 
 /**
  * 判断是否为乐可医生
@@ -86,29 +87,33 @@ function generateHandwrittenSignature(name: string): string {
   }
 }
 
-// 生成结果缓存，避免同一医生反复绘制
 const signatureCache = new Map<string, string>();
+const handwritingCache = new Map<string, string>();
 
-/**
- * 获取医生签名图 URL
- * - 乐可(leke/乐可): 使用真实签名图
- * - 其他医生: 用Canvas生成手写风格签名（返回data URL）
- */
 export function getDoctorSignature(doctorName: string, doctorId?: string): string {
   const safeName = doctorName?.trim() || '乐可';
-
-  // 乐可医生：返回真实签名图
   if (isLekeDoctor(safeName, doctorId)) {
     return lekeSignature;
   }
-
-  // 其他医生：Canvas 生成
   const cacheKey = `${safeName}__${doctorId ?? ''}`;
   if (signatureCache.has(cacheKey)) {
     return signatureCache.get(cacheKey) ?? '';
   }
-
   const dataUrl = generateHandwrittenSignature(safeName);
   signatureCache.set(cacheKey, dataUrl);
+  return dataUrl;
+}
+
+export function getDoctorHandwrittenSignature(doctorName: string, doctorId?: string): string {
+  const safeName = doctorName?.trim() || '乐可';
+  if (isLekeDoctor(safeName, doctorId)) {
+    return lekeHandwriting;
+  }
+  const cacheKey = `${safeName}__${doctorId ?? ''}`;
+  if (handwritingCache.has(cacheKey)) {
+    return handwritingCache.get(cacheKey) ?? '';
+  }
+  const dataUrl = generateHandwrittenSignature(safeName);
+  handwritingCache.set(cacheKey, dataUrl);
   return dataUrl;
 }

@@ -15,7 +15,7 @@ import type {
   ClinicPrescriptionItem,
   ClinicPhysicalExam,
 } from '@shared/api.interface';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, getDoctorHandwrittenSignature } from '@client/src/utils/doctor-signature';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -405,10 +405,21 @@ export function printClinicRecord(record: ClinicRecord): void {
     .map((name: string) => {
       const sigUrl = getDoctorSignature(name);
       const sigAbsUrl = new URL(sigUrl, window.location.href).href;
-      return `<div class="signature-item">
-        <div class="signature-label">医师签名：</div>
-        <div class="signature-name">${name}</div>
-        <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
+      const hwUrl = getDoctorHandwrittenSignature(name);
+      const hwAbsUrl = new URL(hwUrl, window.location.href).href;
+      return `<div class="signature-row">
+        <div class="signature-col">
+          <span class="signature-label">医师签名：</span>
+          <span class="signature-name">${name}</span>
+        </div>
+        <div class="signature-col">
+          <span class="signature-label">手写签名：</span>
+          <img src="${hwAbsUrl}" class="signature-img" alt="${name} 手写签名"/>
+        </div>
+        <div class="signature-col">
+          <span class="signature-label">电子签名：</span>
+          <img src="${sigAbsUrl}" class="signature-img" alt="${name} 电子签名"/>
+        </div>
       </div>`;
     })
     .join('');
@@ -596,32 +607,36 @@ export function printClinicRecord(record: ClinicRecord): void {
       font-style: italic;
     }
      .signatures-row {
-       display: flex;
-       justify-content: flex-end;
-       gap: 24px;
-       flex-wrap: wrap;
-       margin-top: 12px;
+       margin-top: 16px;
        margin-bottom: 6px;
        page-break-inside: avoid;
        break-inside: avoid;
      }
-     .signature-item {
-       text-align: right;
-       line-height: 1;
+     .signature-row {
+       display: flex;
+       align-items: center;
+       gap: 32px;
+       flex-wrap: wrap;
+     }
+     .signature-col {
+       display: flex;
+       align-items: center;
+       gap: 4px;
+       white-space: nowrap;
      }
      .signature-label {
        font-size: 10pt;
        color: #666;
-       margin-bottom: 4px;
+       flex-shrink: 0;
      }
      .signature-name {
        font-size: 11pt;
        font-weight: 600;
-       margin-bottom: 2px;
      }
      .signature-img {
-       height: 44px;
+       height: 36px;
        width: auto;
+       vertical-align: middle;
      }
     p {
       orphans: 2;
