@@ -30,11 +30,13 @@ import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
 import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText } from '@client/src/data/clinic';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
+import { getAssessmentsByClinicRecordId } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -128,6 +130,7 @@ const ClinicRecordPage = () => {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [signed, setSigned] = useState(false);
+  const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [errorType, setErrorType] = useState<ErrorType | null>(null);
@@ -199,6 +202,34 @@ const ClinicRecordPage = () => {
       cancelled = true;
     };
   }, [id]);
+
+  // 获取测评结果
+  useEffect(() => {
+    if (!record?.id) return;
+    // 非 uuid 格式的 id（本地临时 id）不打后端
+    if (!UUID_REGEX.test(record.id)) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const results = await getAssessmentsByClinicRecordId(record.id);
+        if (cancelled) return;
+        setAssessmentResults(results || []);
+      } catch (err: unknown) {
+        logger.warn('获取病历测评结果失败', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [record?.id]);
+
+  // 医生签名列表（支持多医生 MDT）
+  const displayDoctors = useMemo<string[]>(() => {
+    const names = (record?.doctorName || '')
+      .split(/[,，、]/)
+      .filter((n) => n && n !== '未设置');
+    return names.length > 0 ? names : ['乐可'];
+  }, [record?.doctorName]);
 
   // 后端 ClinicRecord → 本地 ClinicRecord 格式转换（全字段兜底，避免旧数据字段缺失导致白屏）
   const convertApiToLocal = (apiRecord: import('@shared/api.interface').ClinicRecord): ClinicRecord => {
@@ -325,6 +356,7 @@ const ClinicRecordPage = () => {
       })),
       nonDrugTreatment: apiRecord.nonDrugTreatment ?? '',
       healthEducation: apiRecord.healthEducation ?? '',
+      doctorName: (apiRecord as { doctorName?: string }).doctorName ?? '乐可',
       createdAt: apiRecord.createdAt ? new Date(apiRecord.createdAt).getTime() : Date.now(),
     };
   };
@@ -583,6 +615,22 @@ const ClinicRecordPage = () => {
                           record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details
                         }
                       </p>
+                      {assessmentResults.length > 0 ? (
+                        <div className="ml-10 mt-1 text-[#2b6cb0] text-sm space-y-0.5">
+                          {assessmentResults.map((r) => {
+                            const dateStr = r.createdAt
+                              ? new Date(r.createdAt).toISOString().slice(0, 10)
+                              : '';
+                            return (
+                              <div key={r.id}>
+                                {r.scaleName}：总分{r.totalScore}，{r.resultLevel}，{dateStr}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="ml-10 mt-1 text-[#718096] text-sm">待测评</div>
+                      )}
                       <div className="flex items-center gap-4 mt-2 ml-10">
                         {(() => {
                           const details = record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details || '';
@@ -744,7 +792,7 @@ const ClinicRecordPage = () => {
       );
     }
 
-     // 心理测评 + 二维码
+     // 心理测评 + 二维码 + 测评结果
      const psychItem = record.treatmentPlan.find(
        (t) => t.key === 'psychological-assessment',
      );
@@ -752,7 +800,19 @@ const ClinicRecordPage = () => {
       let qrCodeHtml = '';
       if (psychItem?.details) {
         const details = psychItem.details;
-        psychAssessmentHtml = `<div>心理测评：${details}</div>`;
+        // 测评结果追加
+        let resultLines = '';
+        if (assessmentResults.length > 0) {
+          resultLines = assessmentResults
+            .map((r) => {
+              const dateStr = r.createdAt
+                ? new Date(r.createdAt).toISOString().slice(0, 10)
+                : '';
+              return `<div class="psych-result-item">${r.scaleName}：总分${r.totalScore}，${r.resultLevel}，${dateStr}</div>`;
+            })
+            .join('');
+        }
+        psychAssessmentHtml = `<div>心理测评：${details}${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}</div>`;
 
         // 识别量表
         const scaleKeys = extractScaleKeysFromText(details);
@@ -845,10 +905,27 @@ const ClinicRecordPage = () => {
       </div>
     </div>`;
 
-    // 目前 ClinicRecord 无医生字段，默认使用乐可签名
-    const doctorName = '乐可';
-    const signatureUrl = getDoctorSignature(doctorName);
-    const signatureAbsUrl = new URL(signatureUrl, window.location.href).href;
+    // 医生签名（支持多医生 MDT）——流式横排，靠左对齐
+    const printDoctorNames = (record.doctorName || '')
+      .split(/[,，、]/)
+      .filter((n) => n && n !== '未设置');
+    const printDisplayDoctors = printDoctorNames.length > 0 ? printDoctorNames : ['乐可'];
+    const signaturesHtml = `<div class="signatures-flow">
+      ${printDisplayDoctors
+        .map((name: string) => {
+          const sigUrl = getDoctorSignature(name);
+          const sigAbsUrl = new URL(sigUrl, window.location.href).href;
+          const hasSig = hasDoctorSignature(name) && signed;
+          return `<div class="signature-item">
+            <span class="signature-name-col">医师签名：${name}</span>
+            <span class="signature-sig-col">签名：${hasSig
+              ? `<img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>`
+              : `<span class="signature-blank"></span>`
+            }</span>
+          </div>`;
+        })
+        .join('')}
+    </div>`;
 
     const dedupAuxExam = (text: string): string => {
       if (!text) return text;
@@ -1105,31 +1182,59 @@ const ClinicRecordPage = () => {
       margin-top: 4px;
       font-style: italic;
     }
-     /* 签名 —— 签名块不跨页断开 */
-     .signature-block {
-       text-align: right;
-       margin-top: 12px;
+     /* 签名 —— 流式布局，固定宽度 */
+     .signatures-flow {
+       margin-top: 16px;
        margin-bottom: 6px;
-       line-height: 1;
        page-break-inside: avoid;
        break-inside: avoid;
+       display: flex;
+       flex-wrap: wrap;
+       justify-content: flex-start;
+       align-items: center;
+       gap: 12px 16px;
      }
-     .signature-block > span {
-       vertical-align: baseline;
+     .signature-item {
+       display: flex;
+       align-items: center;
+       width: 240px;
+       flex-shrink: 0;
+       white-space: nowrap;
      }
-     .signature-line {
+     .signature-name-col {
        display: inline-block;
-       border-bottom: 1px solid #333;
        width: 130px;
-       height: 28px;
-       margin-left: 6px;
-       vertical-align: bottom;
+       font-size: 10.5pt;
+       color: #1a202c;
+       flex-shrink: 0;
+     }
+     .signature-sig-col {
+       display: inline-block;
+       width: 100px;
+       font-size: 10pt;
+       color: #666;
+       flex-shrink: 0;
      }
      .signature-img {
-       height: 44px;
+       height: 32px;
        width: auto;
-       vertical-align: bottom;
-       margin-left: 6px;
+       vertical-align: middle;
+       margin-left: 2px;
+     }
+     .signature-blank {
+       display: inline-block;
+       width: 70px;
+       height: 32px;
+       vertical-align: middle;
+       margin-left: 2px;
+     }
+     .psych-results {
+       padding-left: 2em;
+       margin-top: 2px;
+     }
+     .psych-result-item {
+       padding: 1px 0;
+       color: #2b6cb0;
      }
     /* 避免孤行 */
     p {
@@ -1194,14 +1299,10 @@ const ClinicRecordPage = () => {
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
   ${treatmentHtml}
-  ${prescriptionHtml}
+     ${prescriptionHtml}
 
-    <div class="signature-block">
-      <span>医师签名：</span>${signed
-        ? `<img src="${signatureAbsUrl}" class="signature-img" alt="医师签名"/>`
-        : `<span class="signature-line"></span>`}
-    </div>
-  </body>
+     ${signaturesHtml}
+   </body>
  </html>
     `;
 
@@ -1978,7 +2079,7 @@ const ClinicRecordPage = () => {
 
    const visitDateFormatted = formatVisitDate(record.visitDate);
 
-  // 抬头 + 患者信息
+   // 抬头 + 患者信息
   const headerNode = (
     <div>
       <div className="relative">
@@ -2216,51 +2317,82 @@ const ClinicRecordPage = () => {
                    {section.node}
                  </div>
                ))}
-               {/* 医师签名：在内容末尾 */}
-                 <div
-                   style={{
-                     display: 'flex',
-                     justifyContent: 'flex-end',
-                     alignItems: 'flex-end',
-                     marginTop: '24px',
-                     paddingTop: '16px',
-                     marginBottom: '16px',
-                     breakInside: 'avoid',
-                     pageBreakInside: 'avoid',
-                   }}
-                 >
-                   <span
-                     style={{
-                       fontSize: '13px',
-                       color: '#1a202c',
-                       whiteSpace: 'nowrap',
-                       marginRight: '4px',
-                     }}
-                   >
-                     医师签名：
-                   </span>
-                    {signed ? (
-                      <Image
-                        src={getDoctorSignature('乐可')}
-                        alt="医师签名"
-                        style={{
-                          height: '110px',
-                          verticalAlign: 'bottom',
-                         marginBottom: '-2px',
-                        }}
-                      />
-                     ) : (
-                       <span
-                         style={{
-                           display: 'inline-block',
-                           borderBottom: '1px solid #333',
-                           width: '130px',
-                           paddingTop: '18px',
-                           verticalAlign: 'bottom',
-                         }}
-                       />
-                     )}
-                  </div>
+                 {/* 医师签名：流式排列，多医生 MDT */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        justifyContent: 'flex-start',
+                        alignItems: 'center',
+                        gap: '12px 16px',
+                        marginTop: '24px',
+                        paddingTop: '16px',
+                        marginBottom: '16px',
+                        breakInside: 'avoid',
+                        pageBreakInside: 'avoid',
+                      }}
+                    >
+                      {displayDoctors.map((name: string) => {
+                        const hasSig = hasDoctorSignature(name);
+                        return (
+                          <div
+                            key={name}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              width: '240px',
+                              flexShrink: 0,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                width: '130px',
+                                fontSize: '13px',
+                                color: '#1a202c',
+                                flexShrink: 0,
+                              }}
+                            >
+                              医师签名：<span style={{ fontWeight: 600 }}>{name}</span>
+                            </span>
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                width: '100px',
+                                fontSize: '13px',
+                                color: '#666',
+                                flexShrink: 0,
+                              }}
+                            >
+                              签名：
+                              {signed && hasSig ? (
+                                <Image
+                                  src={getDoctorSignature(name)}
+                                  alt={`${name} 签名`}
+                                  style={{
+                                    height: '32px',
+                                    width: 'auto',
+                                    verticalAlign: 'middle',
+                                    marginLeft: '2px',
+                                  }}
+                                />
+                              ) : (
+                                <span
+                                  style={{
+                                    display: 'inline-block',
+                                    width: '70px',
+                                    height: '32px',
+                                    verticalAlign: 'middle',
+                                    marginLeft: '2px',
+                                  }}
+                                />
+                              )}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
               </div>
            </div>
          </div>
@@ -2314,47 +2446,79 @@ const ClinicRecordPage = () => {
               </div>
             ))}
           </div>
+           {/* 医师签名：流式排列，多医生 MDT */}
            <div
-             style={{
-               display: 'flex',
-               justifyContent: 'flex-end',
-               alignItems: 'flex-end',
-               marginTop: '30px',
-               paddingTop: '20px',
-             }}
-           >
-              <span
-                style={{
-                  fontSize: '14px',
-                  color: '#1a202c',
-                  whiteSpace: 'nowrap',
-                  marginRight: '4px',
-                }}
-              >
-                医师签名：
-              </span>
-              {signed ? (
-                <Image
-                  src={getDoctorSignature('乐可')}
-                  alt="医师签名"
-                  style={{
-                    height: '24px',
-                    verticalAlign: 'bottom',
-                    marginBottom: '-2px',
-                  }}
-                />
-               ) : (
-                 <span
-                   style={{
-                     display: 'inline-block',
-                     borderBottom: '1px solid #333',
-                     width: '130px',
-                     paddingTop: '20px',
-                     verticalAlign: 'bottom',
-                   }}
-                 />
-               )}
-            </div>
+               style={{
+                 display: 'flex',
+                 flexWrap: 'wrap',
+                 justifyContent: 'flex-start',
+                 alignItems: 'center',
+                 gap: '12px 16px',
+                 marginTop: '30px',
+                 paddingTop: '20px',
+               }}
+             >
+               {displayDoctors.map((name: string) => {
+                 const hasSig = hasDoctorSignature(name);
+                 return (
+                   <div
+                     key={name}
+                     style={{
+                       display: 'flex',
+                       alignItems: 'center',
+                       width: '240px',
+                       flexShrink: 0,
+                       whiteSpace: 'nowrap',
+                     }}
+                   >
+                     <span
+                       style={{
+                         display: 'inline-block',
+                         width: '130px',
+                         fontSize: '13px',
+                         color: '#1a202c',
+                         flexShrink: 0,
+                       }}
+                     >
+                       医师签名：<span style={{ fontWeight: 600 }}>{name}</span>
+                     </span>
+                     <span
+                       style={{
+                         display: 'inline-block',
+                         width: '100px',
+                         fontSize: '13px',
+                         color: '#666',
+                         flexShrink: 0,
+                       }}
+                     >
+                       签名：
+                       {signed && hasSig ? (
+                         <Image
+                           src={getDoctorSignature(name)}
+                           alt={`${name} 签名`}
+                           style={{
+                             height: '32px',
+                             width: 'auto',
+                             verticalAlign: 'middle',
+                             marginLeft: '2px',
+                           }}
+                         />
+                       ) : (
+                         <span
+                           style={{
+                             display: 'inline-block',
+                             width: '70px',
+                             height: '32px',
+                             verticalAlign: 'middle',
+                             marginLeft: '2px',
+                           }}
+                         />
+                       )}
+                     </span>
+                   </div>
+                 );
+               })}
+             </div>
           </div>
       </div>
       </ErrorBoundary>

@@ -10,6 +10,7 @@ import { Home, Printer, Image, FileText, Loader2, ArrowLeft, AlertTriangle } fro
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
+import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
 
 const ReportPage: React.FC = () => {
   const { recordId } = useParams<{ recordId: string }>();
@@ -56,7 +57,8 @@ const ReportPage: React.FC = () => {
     };
   }, [recordId]);
 
-  const scale = record ? scales[record.scaleKey] : null;
+  const rawScale = record ? scales[record.scaleKey] : null;
+  const scale = rawScale ? ensureScaleWithQuestions(rawScale) : null;
 
   // 基本字段校验：旧记录可能缺关键字段
   const isRecordIncomplete = record && (

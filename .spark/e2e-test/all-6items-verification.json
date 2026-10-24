@@ -1,0 +1,11 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"直接访问 /clinic/assessment-task?scales=ugds ，截图任务页：验证UGDS性别烦躁量表能加载显示，有量表名称和简介，无题库待补充提示"},
+  {"id":2,"priority":"p0","description":"在UGDS测评页点击开始，填写信息（测试者/女/25），逐题作答20题后提交，验证能出报告页：含量表名、总分、程度判定、专业建议"},
+  {"id":3,"priority":"p0","description":"直接访问 /clinic/assessment-task?scales=pds ，截图任务页：验证PDS青春期量表能加载显示"},
+  {"id":4,"priority":"p0","description":"在PDS测评页完成作答提交，验证能出报告页：含量表名、总分、程度判定、专业建议"},
+  {"id":5,"priority":"p0","description":"直接访问 /clinic/assessment-task?scales=mbi ，截图任务页：验证MBI职业倦怠量表能加载显示"},
+  {"id":6,"priority":"p0","description":"在MBI测评页完成作答提交，验证能出报告页：含量表名、总分、程度判定、专业建议"},
+  {"id":7,"priority":"p0","description":"直接访问 /clinic/assessment-task?scales=ugds,pds,mbi,dass21,psqi ，截图任务页量表列表：验证5个量表全部显示"},
+  {"id":8,"priority":"p0","description":"打开门诊开诊页 /clinic/consult ，找到医生签名选择器或默认签名区域，截图放大签名图：验证签名为飘逸连笔手写风格（非楷体印刷体）"},
+  {"id":9,"priority":"p0","description":"打开门诊病历列表 /clinic/my-records ，点开第一条病历详情，滚动到签名区，截图：验证签名区无手写签名字段、标签为签名、左对齐、流式排列"}
+]}

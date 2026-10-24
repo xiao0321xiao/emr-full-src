@@ -1014,7 +1014,7 @@ export interface HisStatisticsOverview {
 
 // ========== HIS 用户系统 ==========
 
-export type HisUserRole = 'admin' | 'doctor' | 'nurse' | 'pharmacist' | 'cashier';
+export type HisUserRole = 'admin' | 'doctor' | 'nurse' | 'pharmacist' | 'cashier' | 'therapist';
 
 export interface HisUser {
   id: string;
@@ -1083,6 +1083,16 @@ export interface HisUpdateUserRequest {
 export interface HisUserListResponse {
   items: HisUser[];
   total: number;
+}
+
+export interface HisBatchGenerateUsersRequest {
+  count?: number;
+}
+
+export interface HisBatchGenerateUsersResponse {
+  generated: number;
+  total: number;
+  message: string;
 }
 
 // ========== HIS 排班 ==========

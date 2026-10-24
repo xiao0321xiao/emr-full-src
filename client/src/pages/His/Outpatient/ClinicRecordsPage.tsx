@@ -49,11 +49,12 @@ import {
   } from '@client/src/api/his/clinic-records';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
-import { getDoctorSignature, getDoctorHandwrittenSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
+import { extractScaleKeysFromText } from '@client/src/data/clinic';
 import { printClinicRecord } from '@client/src/utils/clinic-print';
 import {
   DoctorSelect,
@@ -563,42 +564,6 @@ export default function ClinicRecordsPage() {
       </ul>
     );
   };
-
-  const SCALE_KEY_PATTERNS: { key: string; patterns: RegExp[] }[] = [
-    { key: 'scl90', patterns: [/SCL-90|SCL90|症状自评/i] },
-    { key: 'sds', patterns: [/SDS|抑郁自评|抑郁量表/i] },
-    { key: 'sas', patterns: [/SAS|焦虑自评|焦虑量表/i] },
-    { key: 'phq9', patterns: [/PHQ-9|PHQ9|抑郁症筛查/i] },
-    { key: 'gad7', patterns: [/GAD-7|GAD7|广泛性焦虑/i] },
-    { key: 'epds', patterns: [/EPDS|爱丁堡产后抑郁/i] },
-    { key: 'hcl32', patterns: [/HCL-32|HCL32|轻躁狂自评/i] },
-    { key: 'brms', patterns: [/BRMS|倍克拉范森躁狂/i] },
-    { key: 'saps', patterns: [/SAPS|阳性症状/i] },
-    { key: 'adl', patterns: [/ADL|日常生活能力/i] },
-    { key: 'tess', patterns: [/TESS|副反应量表/i] },
-    { key: 'hrsd', patterns: [/HRSD|汉密尔顿抑郁/i] },
-    { key: 'hama', patterns: [/HAMA|汉密尔顿焦虑/i] },
-    { key: 'mdq', patterns: [/MDQ|心境障碍问卷/i] },
-    { key: 'ssi', patterns: [/SSI|自杀意念/i] },
-    { key: 'pcl5', patterns: [/PCL-5|PCL5|创伤后应激/i] },
-    { key: 'mssmhs', patterns: [/MSSMHS|军人心理/i] },
-    { key: 'epq', patterns: [/EPQ|艾森克人格/i] },
-    { key: 'iq', patterns: [/IQ|智力测验|瑞文/i] },
-  ];
-
-  function extractScaleKeysFromText(text: string): string[] {
-    if (!text) return [];
-    const found = new Set<string>();
-    for (const { key, patterns } of SCALE_KEY_PATTERNS) {
-      for (const p of patterns) {
-        if (p.test(text)) {
-          found.add(key);
-          break;
-        }
-      }
-    }
-    return Array.from(found);
-  }
 
   const formatDateTime = (dateStr: string): string => {
     if (!dateStr) return '-';
@@ -1410,33 +1375,25 @@ export default function ClinicRecordsPage() {
                              </div>
                            );
                          }
-                         return validNames.map((name) => (
-                           <div
-                             key={name}
-                             className="flex items-center gap-6 flex-wrap"
-                           >
-                             <div className="flex items-center gap-1">
-                               <span className="text-sm text-slate-500 whitespace-nowrap">医师签名：</span>
-                               <span className="text-base font-medium text-slate-700">{name}</span>
-                             </div>
-                             <div className="flex items-center gap-1">
-                               <span className="text-sm text-slate-500 whitespace-nowrap">手写签名：</span>
-                               <Image
-                                 src={getDoctorHandwrittenSignature(name)}
-                                 alt={`${name} 手写签名`}
-                                 className="h-10 w-auto"
-                               />
-                             </div>
-                             <div className="flex items-center gap-1">
-                               <span className="text-sm text-slate-500 whitespace-nowrap">电子签名：</span>
-                               <Image
-                                 src={getDoctorSignature(name)}
-                                 alt={`${name} 电子签名`}
-                                 className="h-10 w-auto"
-                               />
-                             </div>
-                           </div>
-                         ));
+                          return (
+                            <div className="flex flex-wrap justify-start items-center gap-x-8 gap-y-3">
+                              {validNames.map((name) => (
+                                <div
+                                  key={name}
+                                  className="flex items-center gap-1"
+                                >
+                                  <span className="text-sm text-slate-500 whitespace-nowrap">医师签名：</span>
+                                  <span className="text-base font-medium text-slate-700 mr-2">{name}</span>
+                                  <span className="text-sm text-slate-500 whitespace-nowrap">签名：</span>
+                                  <Image
+                                    src={getDoctorSignature(name)}
+                                    alt={`${name} 签名`}
+                                    className="h-10 w-auto"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          );
                        })()
                      )}
                    </div>

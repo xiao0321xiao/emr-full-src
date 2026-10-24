@@ -308,6 +308,7 @@ const ClinicConsultPage = () => {
                 phone: serverRecord.phone,
                 visitMethod: serverRecord.visitMethod || '',
                 cooperation: serverRecord.cooperation || '',
+                doctorName: (serverRecord as { doctorName?: string }).doctorName || '乐可',
                 occupation: serverRecord.occupation || '',
                 ethnicity: serverRecord.ethnicity || '',
                 nativePlace: serverRecord.nativePlace || '',

@@ -14,12 +14,14 @@ import type {
   ClinicTreatmentItem,
   ClinicPrescriptionItem,
   ClinicPhysicalExam,
+  ClinicAssessmentResult,
 } from '@shared/api.interface';
-import { getDoctorSignature, getDoctorHandwrittenSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDrugDisplayName } from './drug-name-map';
+import { extractScaleKeysFromText } from '@client/src/data/clinic';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -32,58 +34,6 @@ const formatVisitDate = (dateStr: string): string => {
   const min = String(now.getMinutes()).padStart(2, '0');
   return `${y}年${m}月${d}日 ${h}时${min}分`;
 };
-
-/** 从文本中提取心理测评量表 key */
-const SCALE_KEY_PATTERNS: { key: string; patterns: RegExp[] }[] = [
-  { key: 'scl90', patterns: [/SCL-90|SCL90|症状自评/i] },
-  { key: 'sds', patterns: [/SDS|抑郁自评|抑郁量表/i] },
-  { key: 'sas', patterns: [/SAS|焦虑自评|焦虑量表/i] },
-  { key: 'phq9', patterns: [/PHQ-9|PHQ9|抑郁症筛查/i] },
-  { key: 'gad7', patterns: [/GAD-7|GAD7|广泛性焦虑/i] },
-  { key: 'epds', patterns: [/EPDS|爱丁堡产后抑郁/i] },
-  { key: 'hcl32', patterns: [/HCL-32|HCL32|轻躁狂自评/i] },
-  { key: 'brms', patterns: [/BRMS|倍克拉范森躁狂/i] },
-  { key: 'saps', patterns: [/SAPS|阳性症状/i] },
-  { key: 'adl', patterns: [/ADL|日常生活能力/i] },
-  { key: 'tess', patterns: [/TESS|副反应量表/i] },
-  { key: 'hrsd', patterns: [/HRSD|汉密尔顿抑郁/i] },
-  { key: 'hama', patterns: [/HAMA|汉密尔顿焦虑/i] },
-  { key: 'mdq', patterns: [/MDQ|心境障碍问卷/i] },
-  { key: 'ssi', patterns: [/SSI|自杀意念/i] },
-  { key: 'pcl5', patterns: [/PCL-5|PCL5|创伤后应激/i] },
-  { key: 'mssmhs', patterns: [/MSSMHS|军人心理/i] },
-  { key: 'epq', patterns: [/EPQ|艾森克人格/i] },
-  { key: 'iq', patterns: [/IQ|智力测验|瑞文/i] },
-  { key: 'panss', patterns: [/\bPANSS\b(?!.*SR)|阳性与阴性症状量表(?!.*自评)/i] },
-  { key: 'panss_sr', patterns: [/PANSS-SR|PANSS_SR|panss-sr|阳性与阴性症状量表.*自评|自评版.*PANSS/i] },
-  { key: 'gidyq-aa', patterns: [/GIDYQ|性别认同.*性别烦躁|性别烦躁问卷/i] },
-  { key: 'ybocs', patterns: [/YBOCS|耶鲁布朗|强迫量表/i] },
-  { key: 'oci-r', patterns: [/OCI-R|强迫量表.*修订/i] },
-  { key: 'psqi', patterns: [/PSQI|匹兹堡睡眠/i] },
-  { key: 'isi', patterns: [/\bISI\b|失眠严重程度/i] },
-  { key: 'ess', patterns: [/\bESS\b|Epworth|日间嗜睡/i] },
-  { key: 'bis', patterns: [/\bBIS\b|巴拉特冲动/i] },
-  { key: 'rses', patterns: [/RSES|自尊量表/i] },
-  { key: 'ctq', patterns: [/CTQ|童年创伤/i] },
-  { key: 'pss', patterns: [/\bPSS\b|知觉压力/i] },
-  { key: 'mmse', patterns: [/MMSE|简易精神状态/i] },
-  { key: 'moca', patterns: [/MoCA|蒙特利尔认知/i] },
-  { key: 'whoqol', patterns: [/WHOQOL|生存质量/i] },
-];
-
-function extractScaleKeysFromText(text: string): string[] {
-  if (!text) return [];
-  const found = new Set<string>();
-  for (const { key, patterns } of SCALE_KEY_PATTERNS) {
-    for (const p of patterns) {
-      if (p.test(text)) {
-        found.add(key);
-        break;
-      }
-    }
-  }
-  return Array.from(found);
-}
 
 const getDiseaseName = (item: {
   diseaseKey: string;
@@ -118,7 +68,10 @@ const dedupAuxExam = (text: string): string => {
 /**
  * 打开病历打印预览窗口
  */
-export function printClinicRecord(record: ClinicRecord): void {
+export function printClinicRecord(
+  record: ClinicRecord,
+  assessmentResults?: ClinicAssessmentResult[],
+): void {
   const printWin = window.open('', '_blank', 'width=900,height=1200');
   if (!printWin) {
     logger.warn('打印窗口被浏览器拦截');
@@ -215,7 +168,7 @@ export function printClinicRecord(record: ClinicRecord): void {
     );
   }
 
-  // 心理测评 + 二维码
+  // 心理测评 + 二维码 + 测评结果
   const psychItem = treatmentPlan.find(
     (t: ClinicTreatmentItem) => t.key === 'psychological-assessment',
   );
@@ -223,7 +176,19 @@ export function printClinicRecord(record: ClinicRecord): void {
   let qrCodeHtml = '';
   if (psychItem?.details) {
     const details = psychItem.details;
-    psychAssessmentHtml = `<div>心理测评：${details}</div>`;
+    // 测评结果追加
+    let resultLines = '';
+    if (assessmentResults && assessmentResults.length > 0) {
+      resultLines = assessmentResults
+        .map((r: ClinicAssessmentResult) => {
+          const dateStr = r.createdAt
+            ? new Date(r.createdAt).toISOString().slice(0, 10)
+            : '';
+          return `<div class="psych-result-item">${r.scaleName}：总分${r.totalScore}，${r.resultLevel}，${dateStr}</div>`;
+        })
+        .join('');
+    }
+    psychAssessmentHtml = `<div>心理测评：${details}${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}</div>`;
     const scaleKeys = extractScaleKeysFromText(details);
     if (scaleKeys.length > 0) {
       const batchUrl = resolveAppUrl(
@@ -412,33 +377,27 @@ export function printClinicRecord(record: ClinicRecord): void {
     </div>
   </div>`;
 
-  // 医生签名（支持多医生 MDT）
+  // 医生签名（支持多医生 MDT）——流式横排，靠左对齐
   const doctorNames = (record.doctorName || '')
     .split(/[,，、]/)
     .filter((n: string) => n && n !== '未设置');
   const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
-  const signaturesHtml = displayDoctors
-    .map((name: string) => {
-      const sigUrl = getDoctorSignature(name);
-      const sigAbsUrl = new URL(sigUrl, window.location.href).href;
-      const hwUrl = getDoctorHandwrittenSignature(name);
-      const hwAbsUrl = new URL(hwUrl, window.location.href).href;
-      return `<div class="signature-row">
-        <div class="signature-col">
-          <span class="signature-label">医师签名：</span>
-          <span class="signature-name">${name}</span>
-        </div>
-        <div class="signature-col">
-          <span class="signature-label">手写签名：</span>
-          <img src="${hwAbsUrl}" class="signature-img" alt="${name} 手写签名"/>
-        </div>
-        <div class="signature-col">
-          <span class="signature-label">电子签名：</span>
-          <img src="${sigAbsUrl}" class="signature-img" alt="${name} 电子签名"/>
-        </div>
-      </div>`;
-    })
-    .join('');
+   const signaturesHtml = `<div class="signatures-flow">
+     ${displayDoctors
+       .map((name: string) => {
+         const sigUrl = getDoctorSignature(name);
+         const sigAbsUrl = new URL(sigUrl, window.location.href).href;
+         const hasSig = hasDoctorSignature(name);
+         return `<div class="signature-item">
+           <span class="signature-name-col">医师签名：${name}</span>
+           <span class="signature-sig-col">签名：${hasSig
+             ? `<img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>`
+             : `<span class="signature-blank"></span>`
+           }</span>
+         </div>`;
+       })
+       .join('')}
+   </div>`;
 
   // 科室显示
   const deptDisplay = getDepartmentDisplayName(record.department);
@@ -622,38 +581,62 @@ export function printClinicRecord(record: ClinicRecord): void {
       margin-top: 4px;
       font-style: italic;
     }
-     .signatures-row {
-       margin-top: 16px;
-       margin-bottom: 6px;
-       page-break-inside: avoid;
-       break-inside: avoid;
-     }
-     .signature-row {
-       display: flex;
-       align-items: center;
-       gap: 32px;
-       flex-wrap: wrap;
-     }
-     .signature-col {
-       display: flex;
-       align-items: center;
-       gap: 4px;
-       white-space: nowrap;
-     }
-     .signature-label {
-       font-size: 10pt;
-       color: #666;
-       flex-shrink: 0;
-     }
-     .signature-name {
-       font-size: 11pt;
-       font-weight: 600;
-     }
-     .signature-img {
-       height: 36px;
-       width: auto;
-       vertical-align: middle;
-     }
+      .signatures-flow {
+         margin-top: 16px;
+         margin-bottom: 6px;
+         page-break-inside: avoid;
+         break-inside: avoid;
+         display: flex;
+         flex-wrap: wrap;
+         justify-content: flex-start;
+         align-items: center;
+         gap: 12px 16px;
+       }
+       .signature-item {
+         display: flex;
+         align-items: center;
+         width: 240px;
+         flex-shrink: 0;
+         white-space: nowrap;
+       }
+       .signature-name-col {
+         display: inline-block;
+         width: 130px;
+         font-size: 10.5pt;
+         color: #1a202c;
+         flex-shrink: 0;
+       }
+       .signature-name-col .signature-name {
+         font-weight: 600;
+       }
+       .signature-sig-col {
+         display: inline-block;
+         width: 100px;
+         font-size: 10pt;
+         color: #666;
+         flex-shrink: 0;
+       }
+       .signature-img {
+         height: 32px;
+         width: auto;
+         vertical-align: middle;
+         margin-left: 2px;
+       }
+       .signature-blank {
+         display: inline-block;
+         width: 70px;
+         height: 32px;
+         vertical-align: middle;
+         margin-left: 2px;
+       }
+       .psych-results {
+         padding-left: 2em;
+         margin-top: 2px;
+       }
+       .psych-result-item {
+         padding: 1px 0;
+         color: #2b6cb0;
+       }
     p {
       orphans: 2;
       widows: 2;

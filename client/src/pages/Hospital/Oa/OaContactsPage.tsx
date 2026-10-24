@@ -40,6 +40,7 @@ const ROLE_LABELS: Record<HisUserRole, string> = {
   admin: '管理员',
   doctor: '医生',
   nurse: '护士',
+  therapist: '治疗师',
   pharmacist: '药师',
   cashier: '收费员',
 };
