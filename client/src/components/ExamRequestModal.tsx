@@ -9,6 +9,7 @@ import {
   Plus,
   Eye,
   Edit3,
+  QrCode,
 } from 'lucide-react';
 import {
   Dialog,
@@ -26,16 +27,32 @@ import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Badge } from '@client/src/components/ui/badge';
+import { QRCodeCanvas } from 'qrcode.react';
+import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { toast } from 'sonner';
 import {
   getExamItemsByCategory,
   getExamCategories,
   type ExamItem,
 } from '@client/src/data/exam-items';
-import { scales, type ScaleConfig } from '@client/src/data/scales';
+import { scales, SCALE_CATEGORIES, type ScaleConfig } from '@client/src/data/scales';
 
 const STORAGE_KEY = 'his_exam_requests';
 const SCALE_CATEGORY_NAME = '心理测评';
+
+// 量表分类 key → 显示名映射
+const SCALE_CATEGORY_NAME_MAP: Record<string, string> = SCALE_CATEGORIES.reduce(
+  (acc, c) => ({ ...acc, [c.key]: c.name }),
+  {} as Record<string, string>
+);
+
+interface ScaleQrTask {
+  id: string;
+  scaleKey: string;
+  scaleName: string;
+  testUrl: string;
+}
 
 interface ExamRequestItem {
   item: ExamItem;
@@ -126,13 +143,14 @@ const REFERENCE_RANGES: Record<string, string> = {
   'lab_059': '<0.05 ng/mL',
 };
 
-// 将量表转换为 ExamItem
+// 将量表转换为 ExamItem（按 SCALE_CATEGORIES 分 subCategory）
 function buildScaleExamItems(): ExamItem[] {
   return Object.values(scales).map((scale: ScaleConfig) => ({
     id: `scale_${scale.key}`,
     name: scale.name,
     code: scale.key.toUpperCase(),
     category: SCALE_CATEGORY_NAME,
+    subCategory: SCALE_CATEGORY_NAME_MAP[scale.category] || '其他',
     type: 'lab' as const,
     price: 0,
     unit: '项',
@@ -226,7 +244,8 @@ export function ExamRequestModal({
             (item) =>
               item.name.toLowerCase().includes(kw) ||
               item.code.toLowerCase().includes(kw) ||
-              item.category.toLowerCase().includes(kw)
+              item.category.toLowerCase().includes(kw) ||
+              (item.description && item.description.toLowerCase().includes(kw))
           )
         : catItems;
       if (filtered.length > 0) {
@@ -392,6 +411,38 @@ export function ExamRequestModal({
     return counts;
   }, [selectedItems]);
 
+  // 已选中心理测评量表项
+  const selectedScaleItems = useMemo(
+    () => selectedItems.filter((si) => isScaleItem(si.item)),
+    [selectedItems]
+  );
+
+  // 量表二维码弹窗
+  const [qrModalOpen, setQrModalOpen] = useState(false);
+  const [scaleQrTasks, setScaleQrTasks] = useState<ScaleQrTask[]>([]);
+
+  const handleGenerateScaleQr = () => {
+    if (selectedScaleItems.length === 0) {
+      toast.error('请先选择心理测评量表');
+      return;
+    }
+    const tasks: ScaleQrTask[] = selectedScaleItems.map((si) => {
+      // 从 scale_xxx 格式还原 scale key
+      const scaleKey = si.item.id.replace(/^scale_/, '');
+      const taskId = `exam_scale_${Date.now()}_${scaleKey}_${Math.random().toString(36).slice(2, 7)}`;
+      const taskPath = `/assessment/${scaleKey}?taskId=${taskId}`;
+      const fullUrl = resolveAppUrl(taskPath);
+      return {
+        id: taskId,
+        scaleKey,
+        scaleName: si.item.name,
+        testUrl: fullUrl,
+      };
+    });
+    setScaleQrTasks(tasks);
+    setQrModalOpen(true);
+  };
+
   // 按 subCategory 对单分类内的项目进一步分组
   const groupItemsBySubCategory = (items: ExamItem[]) => {
     const subGroups: { subCategory: string; items: ExamItem[] }[] = [];
@@ -430,7 +481,8 @@ export function ExamRequestModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-4xl max-h-[85vh] flex flex-col p-0 gap-0">
         <DialogHeader className="px-6 py-4 border-b border-slate-200">
           <DialogTitle className="text-lg flex items-center justify-between">
@@ -618,7 +670,7 @@ export function ExamRequestModal({
 
               {/* 已选项目汇总 */}
               {selectedItems.length > 0 && (
-                <div className="px-6 pb-4">
+                <div className="px-6 pb-4 space-y-2">
                   <div className="bg-slate-50 rounded-lg p-3 border border-slate-200">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
@@ -654,6 +706,18 @@ export function ExamRequestModal({
                       ))}
                     </div>
                   </div>
+                  {/* 心理测评量表二维码入口 */}
+                  {selectedScaleItems.length > 0 && !isReadonly && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleGenerateScaleQr}
+                      className="w-full border-purple-200 text-purple-600 hover:bg-purple-50 hover:text-purple-700"
+                    >
+                      <QrCode size={14} className="mr-1.5" />
+                      生成心理测评二维码（{selectedScaleItems.length} 项）
+                    </Button>
+                  )}
                 </div>
               )}
             </>
@@ -934,7 +998,59 @@ export function ExamRequestModal({
           )}
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+      </Dialog>
+
+      {/* 量表二维码弹窗 */}
+      <Dialog open={qrModalOpen} onOpenChange={setQrModalOpen}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg text-center">心理测评二维码</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="text-center text-sm text-slate-500">
+              共 {scaleQrTasks.length} 个测评任务 · 扫码完成测评
+            </div>
+            <div className="grid grid-cols-2 gap-3 max-h-96 overflow-y-auto">
+              {scaleQrTasks.map((task) => (
+                <div
+                  key={task.id}
+                  className="border border-slate-200 rounded-lg p-3 flex flex-col items-center bg-white"
+                >
+                  <div className="p-2 bg-white border border-slate-200 rounded-md">
+                    <QRCodeCanvas
+                      value={task.testUrl}
+                      size={100}
+                      includeMargin
+                    />
+                  </div>
+                  <div className="text-xs font-medium text-slate-700 mt-2 text-center line-clamp-2">
+                    {task.scaleName}
+                  </div>
+                  <div className="text-xs text-slate-400 mt-0.5 break-all w-full text-center">
+                    <UniversalLink
+                      to={task.testUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-500 hover:underline"
+                    >
+                      答题链接
+                    </UniversalLink>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              className="w-full bg-purple-600 hover:bg-purple-700"
+              onClick={() => setQrModalOpen(false)}
+            >
+              完成
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

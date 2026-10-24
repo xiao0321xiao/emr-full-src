@@ -327,6 +327,63 @@ export const CHARGE_ITEMS: ChargeItem[] = [
   { id: 'oth_008', code: 'QT008', name: '会诊费（院外专家）', category: '其他', price: 500, unit: '次' },
   { id: 'oth_009', code: 'QT009', name: '翻译服务费', category: '其他', price: 100, unit: '次' },
   { id: 'oth_010', code: 'QT010', name: '停车费', category: '其他', price: 5, unit: '小时' },
+
+  // ========== 挂号费（追加） ==========
+  { id: 'reg_006', code: 'GH006', name: '互联网在线问诊挂号费', category: '挂号费', price: 15, unit: '次' },
+  { id: 'reg_007', code: 'GH007', name: '复诊预约挂号费', category: '挂号费', price: 10, unit: '次' },
+  { id: 'reg_008', code: 'GH008', name: '便民门诊挂号费', category: '挂号费', price: 5, unit: '次' },
+
+  // ========== 诊查费（追加） ==========
+  { id: 'con_009', code: 'ZC009', name: '急诊留观诊查费', category: '诊查费', price: 30, unit: '日' },
+  { id: 'con_010', code: 'ZC010', name: '中医辨证论治诊查费', category: '诊查费', price: 25, unit: '次' },
+  { id: 'con_011', code: 'ZC011', name: '家庭病床巡诊费', category: '诊查费', price: 50, unit: '次' },
+
+  // ========== 护理费（追加） ==========
+  { id: 'nur_013', code: 'HL013', name: '肌肉注射费', category: '护理费', price: 5, unit: '次' },
+  { id: 'nur_014', code: 'HL014', name: '静脉输液费（含输液器）', category: '护理费', price: 20, unit: '次' },
+  { id: 'nur_015', code: 'HL015', name: '皮内注射费（皮试）', category: '护理费', price: 8, unit: '次' },
+  { id: 'nur_016', code: 'HL016', name: '皮下注射费', category: '护理费', price: 5, unit: '次' },
+  { id: 'nur_017', code: 'HL017', name: '静脉推注费', category: '护理费', price: 12, unit: '次' },
+  { id: 'nur_018', code: 'HL018', name: '导尿操作费（一次性导尿）', category: '护理费', price: 25, unit: '次' },
+  { id: 'nur_019', code: 'HL019', name: '保留灌肠费', category: '护理费', price: 25, unit: '次' },
+  { id: 'nur_020', code: 'HL020', name: '大量不保留灌肠费', category: '护理费', price: 20, unit: '次' },
+
+  // ========== 检查费（追加） ==========
+  { id: 'exam_036', code: 'JC036', name: '胸部DR（正位）', category: '检查费', subCategory: '放射检查', price: 70, unit: '次' },
+  { id: 'exam_037', code: 'JC037', name: '腹部立位平片', category: '检查费', subCategory: '放射检查', price: 70, unit: '次' },
+  { id: 'exam_038', code: 'JC038', name: '腰椎正侧位片', category: '检查费', subCategory: '放射检查', price: 100, unit: '次' },
+  { id: 'exam_039', code: 'JC039', name: '妇科B超', category: '检查费', subCategory: '超声检查', price: 120, unit: '次' },
+  { id: 'exam_040', code: 'JC040', name: '泌尿系B超', category: '检查费', subCategory: '超声检查', price: 120, unit: '次' },
+  { id: 'exam_041', code: 'JC041', name: '24小时动态血压监测', category: '检查费', subCategory: '心电检查', price: 180, unit: '次' },
+  { id: 'exam_042', code: 'JC042', name: '胸部CT平扫+增强', category: '检查费', subCategory: 'CT检查', price: 580, unit: '次' },
+  { id: 'exam_043', code: 'JC043', name: '尿流动力学检查', category: '检查费', price: 250, unit: '次' },
+
+  // ========== 检验费（追加） ==========
+  { id: 'lab_031', code: 'JY031', name: '粪便潜血试验', category: '检验费', subCategory: '常规检验', price: 12, unit: '项' },
+  { id: 'lab_032', code: 'JY032', name: '血淀粉酶', category: '检验费', subCategory: '生化检验', price: 35, unit: '项' },
+  { id: 'lab_033', code: 'JY033', name: '尿淀粉酶', category: '检验费', subCategory: '生化检验', price: 30, unit: '项' },
+  { id: 'lab_034', code: 'JY034', name: '糖化血红蛋白', category: '检验费', subCategory: '生化检验', price: 70, unit: '项' },
+  { id: 'lab_035', code: 'JY035', name: '尿微量白蛋白', category: '检验费', subCategory: '生化检验', price: 35, unit: '项' },
+  { id: 'lab_036', code: 'JY036', name: '肌钙蛋白（cTnI）', category: '检验费', subCategory: '生化检验', price: 120, unit: '项' },
+  { id: 'lab_037', code: 'JY037', name: '肌红蛋白', category: '检验费', subCategory: '生化检验', price: 80, unit: '项' },
+  { id: 'lab_038', code: 'JY038', name: 'BNP（脑钠肽）', category: '检验费', subCategory: '生化检验', price: 200, unit: '项' },
+
+  // ========== 治疗费（追加） ==========
+  { id: 'trt_066', code: 'ZL066', name: '大换药', category: '治疗费', subCategory: '换药处置', price: 60, unit: '次' },
+  { id: 'trt_067', code: 'ZL067', name: '中换药', category: '治疗费', subCategory: '换药处置', price: 40, unit: '次' },
+  { id: 'trt_068', code: 'ZL068', name: '小换药', category: '治疗费', subCategory: '换药处置', price: 20, unit: '次' },
+  { id: 'trt_069', code: 'ZL069', name: '拆线操作费', category: '治疗费', subCategory: '换药处置', price: 30, unit: '次' },
+  { id: 'trt_070', code: 'ZL070', name: '脓肿切开引流术', category: '治疗费', subCategory: '换药处置', price: 300, unit: '次' },
+
+  // ========== 手术费（追加小手术） ==========
+  { id: 'sur_031', code: 'SS031', name: '体表肿物切除术', category: '手术费', subCategory: '小手术', price: 800, unit: '次' },
+  { id: 'sur_032', code: 'SS032', name: '包皮环切术（商环）', category: '手术费', subCategory: '小手术', price: 1200, unit: '次' },
+  { id: 'sur_033', code: 'SS033', name: '腋臭微创手术', category: '手术费', subCategory: '小手术', price: 2500, unit: '次' },
+  { id: 'sur_034', code: 'SS034', name: '甲沟炎拔甲术', category: '手术费', subCategory: '小手术', price: 150, unit: '次' },
+  { id: 'sur_035', code: 'SS035', name: '腱鞘囊肿切除术', category: '手术费', subCategory: '小手术', price: 600, unit: '次' },
+  { id: 'sur_036', code: 'SS036', name: '皮脂腺囊肿切除术', category: '手术费', subCategory: '小手术', price: 500, unit: '次' },
+  { id: 'sur_037', code: 'SS037', name: '瘢痕疙瘩切除术', category: '手术费', subCategory: '小手术', price: 1500, unit: '次' },
+  { id: 'sur_038', code: 'SS038', name: '鸡眼切除术', category: '手术费', subCategory: '小手术', price: 120, unit: '次' },
 ];
 
 /** 按名称/编码/子分类搜索收费项目 */

@@ -44,6 +44,7 @@ interface OutpatientEmrRecord {
   visitDate: string;
   dept: string;
   diagnosis: string;
+  preliminaryDiagnosis: string;
   status: 'completed' | 'draft' | 'in-progress' | 'pending-review';
   doctor: string;
 }
@@ -57,6 +58,7 @@ interface EmrFormData {
   personalHistory: string;
   familyHistory: string;
   physicalExam: string;
+  preliminaryDiagnosis: string;
   diagnosis: string;
   treatmentPlan: string;
 }
@@ -157,6 +159,7 @@ interface NewEmrFormData {
   chiefComplaint: string;
   presentIllness: string;
   pastHistory: string;
+  preliminaryDiagnosis: string;
   diagnosis: string;
   treatmentPlan: string;
   prescription: string;
@@ -171,6 +174,7 @@ const EMPTY_NEW_FORM: NewEmrFormData = {
   chiefComplaint: '',
   presentIllness: '',
   pastHistory: '',
+  preliminaryDiagnosis: '',
   diagnosis: '',
   treatmentPlan: '',
   prescription: '',
@@ -195,6 +199,7 @@ export default function OutpatientEmrPage() {
     familyHistory: '父亲患有高血压病，母亲体健。否认家族性遗传病史。',
     physicalExam:
       'T: 36.5℃  P: 82次/分  R: 18次/分  BP: 165/105mmHg\n一般情况：发育正常，营养中等，神志清楚，精神可，自主体位，查体合作。\n皮肤黏膜：全身皮肤黏膜无黄染、皮疹及出血点。弹性可。\n淋巴结：全身浅表淋巴结未触及肿大。\n头颈部：头颅无畸形，眼睑无水肿，结膜无充血，巩膜无黄染，双瞳孔等大等圆，对光反射灵敏。耳鼻咽喉未见异常。颈软，无抵抗，颈静脉无怒张，气管居中，甲状腺未触及肿大。\n胸部：胸廓对称无畸形，双肺呼吸音清，未闻及干湿性啰音。\n心脏：心前区无隆起，心尖搏动位于第五肋间左锁骨中线内0.5cm，心界不大，心率82次/分，律齐，各瓣膜听诊区未闻及病理性杂音。\n腹部：腹平坦，未见胃肠型及蠕动波，腹软，无压痛及反跳痛，肝脾肋下未触及，移动性浊音阴性，肠鸣音正常。',
+    preliminaryDiagnosis: '1. 疑似：高血压病（I10）\n2. 疑似：高脂血症（E78.5）',
     diagnosis: '1. 高血压病2级（很高危组）\n2. 高脂血症',
     treatmentPlan:
       '1. 低盐低脂饮食，适量运动，控制体重\n2. 监测血压\n3. 药物治疗：\n   - 苯磺酸氨氯地平片 5mg qd po\n   - 阿托伐他汀钙片 20mg qn po\n4. 1周后门诊复诊，监测血压变化及药物不良反应\n5. 完善肝肾功能、电解质等检查',
@@ -324,6 +329,7 @@ export default function OutpatientEmrPage() {
       visitDate: newFormData.visitDate,
       dept: newFormData.dept,
       diagnosis: newFormData.diagnosis.trim(),
+      preliminaryDiagnosis: newFormData.preliminaryDiagnosis.trim(),
       status: 'in-progress',
       doctor: '乐可',
     };
@@ -336,6 +342,7 @@ export default function OutpatientEmrPage() {
       personalHistory: '',
       familyHistory: '',
       physicalExam: '',
+      preliminaryDiagnosis: newFormData.preliminaryDiagnosis,
       diagnosis: newFormData.diagnosis,
       treatmentPlan: newFormData.treatmentPlan,
     });
@@ -635,6 +642,19 @@ export default function OutpatientEmrPage() {
                 </div>
 
                 <div>
+                  <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-amber-500 pl-2">
+                    初步印象
+                  </h3>
+                  <IcdSearchInput
+                    value={formData.preliminaryDiagnosis}
+                    onChange={(val) => handleInputChange('preliminaryDiagnosis', val)}
+                    rows={2}
+                    icdVersion="all"
+                    placeholder="搜索诊断名称或ICD编码，支持疑似标记"
+                  />
+                </div>
+
+                <div>
                   <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-red-500 pl-2">
                     诊断
                   </h3>
@@ -788,6 +808,20 @@ export default function OutpatientEmrPage() {
               onChange={(e) => handleNewFieldChange('pastHistory', e.target.value)}
               className="min-h-[80px] text-sm"
               placeholder="请输入既往史..."
+            />
+          </div>
+
+          {/* 初步印象 */}
+          <div>
+            <h3 className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 border-amber-500 pl-2">
+              初步印象
+            </h3>
+            <IcdSearchInput
+              value={newFormData.preliminaryDiagnosis}
+              onChange={(val) => handleNewFieldChange('preliminaryDiagnosis', val)}
+              rows={2}
+              icdVersion="all"
+              placeholder="搜索诊断名称或ICD编码，支持疑似标记"
             />
           </div>
 

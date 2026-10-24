@@ -265,6 +265,30 @@ const ClinicRecordPage = () => {
             : undefined,
         customIcd10: d.icd10,
       })),
+      preliminaryDiagnoses: (() => {
+        const raw = (apiRecord as { preliminaryDiagnoses?: unknown }).preliminaryDiagnoses;
+        if (!Array.isArray(raw)) return [];
+        return raw.map((d: { diseaseKey?: string; displayName?: string; icd10?: string; isSuspected?: boolean; severity?: string; subtype?: string; course?: string }) => ({
+          diseaseKey: d.diseaseKey ?? '',
+          severity: d.severity,
+          subtype: d.subtype,
+          course: d.course,
+          isSuspected: d.isSuspected ?? false,
+          specifiers: [],
+          customName:
+            (d.diseaseKey?.startsWith('custom-user-') || d.diseaseKey?.startsWith('icd10:') || d.diseaseKey?.startsWith('icd11:')) && d.displayName
+              ? d.displayName
+              : undefined,
+          customIcd10: d.icd10,
+        }));
+      })(),
+      preliminaryImpressions: Array.isArray((apiRecord as { preliminaryImpressions?: unknown }).preliminaryImpressions)
+        ? ((apiRecord as { preliminaryImpressions: { diseaseKey?: string; diseaseName?: string; suspected?: boolean }[] }).preliminaryImpressions.map((p) => ({
+            diseaseKey: p.diseaseKey ?? '',
+            diseaseName: p.diseaseName ?? '',
+            suspected: p.suspected ?? false,
+          })))
+        : [],
       prescriptions: safePrescriptions.map((p) => ({
         drugKey: p.drugKey ?? '',
         form: p.form,
@@ -424,6 +448,29 @@ const ClinicRecordPage = () => {
       return Array.from(seen.values()).map((v) => v.line).join('\n');
     };
     pushTextSection('auxiliaryExam', '辅助检查结果：', dedupAuxExam(record.auxiliaryExam) || '无', false);
+
+    // 初步印象
+    if (record.preliminaryDiagnoses.length > 0) {
+      list.push({
+        key: 'preliminaryDiagnoses',
+        node: (
+          <div>
+            <p>
+              {/* eslint-disable-next-line no-irregular-whitespace */}
+              <span className="inline-block">初步印象：</span>
+            </p>
+            <div className="pl-10 space-y-0.5">
+              {record.preliminaryDiagnoses.map((item, index) => (
+                <p key={item.diseaseKey + index}>
+                  {index + 1}. {getDiseaseName(item)}
+                  {item.isSuspected && '（疑似）'}
+                </p>
+              ))}
+            </div>
+          </div>
+        ),
+      });
+    }
 
     // 诊断
     if (record.diagnoses.length > 0) {
@@ -598,6 +645,18 @@ const ClinicRecordPage = () => {
 
     const visitDateStr = formatVisitDate(record.visitDate);
     const printTimeStr = formatPrintTime();
+
+    // 初步印象 HTML
+    const preliminaryDiagnosesHtml = record.preliminaryDiagnoses.length > 0
+      ? `<div class="section">
+           <div class="section-label">初步印象：</div>
+           <div class="section-body indent-list">
+             ${record.preliminaryDiagnoses.map((item, index) => `
+               <div>${index + 1}. ${getDiseaseName(item)}${item.isSuspected ? '（疑似）' : ''}</div>
+             `).join('')}
+           </div>
+         </div>`
+      : '';
 
     // 诊断列表 HTML
     const diagnosesHtml = record.diagnoses.length > 0
@@ -1080,6 +1139,7 @@ const ClinicRecordPage = () => {
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
   ${textSection('辅助检查结果：', dedupAuxExam(record.auxiliaryExam) || '无', true)}
+  ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
   ${treatmentHtml}
   ${prescriptionHtml}
@@ -1618,6 +1678,27 @@ const ClinicRecordPage = () => {
            children.push(
              new Paragraph({
                children: [new TextRun({ text: line })],
+               spacing: { after: 40, line: 360 },
+               indent: { firstLine: convertInchesToTwip(0.3) },
+             }),
+           );
+         });
+       }
+
+       // ========== 初步印象 ==========
+       if (record.preliminaryDiagnoses.length > 0) {
+         children.push(
+           new Paragraph({
+             children: [new TextRun({ text: '初步印象：' })],
+             spacing: { after: 40 },
+           }),
+         );
+         record.preliminaryDiagnoses.forEach((d, idx) => {
+           const name = getDiseaseName(d);
+           const suffix = d.isSuspected ? '（疑似）' : '';
+           children.push(
+             new Paragraph({
+               children: [new TextRun({ text: `${idx + 1}. ${name}${suffix}` })],
                spacing: { after: 40, line: 360 },
                indent: { firstLine: convertInchesToTwip(0.3) },
              }),

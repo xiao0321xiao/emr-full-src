@@ -407,6 +407,12 @@ export interface ClinicDiagnosisItem {
   isSuspected?: boolean;
 }
 
+export interface ClinicPreliminaryImpressionItem {
+  diseaseKey: string;
+  diseaseName: string;
+  suspected: boolean;
+}
+
 export interface ClinicTreatmentItem {
   key: string;
   name: string;
@@ -463,6 +469,7 @@ export interface ClinicRecord {
   physicalExam: ClinicPhysicalExam;
   auxiliaryExam: string;
   diagnoses: ClinicDiagnosisItem[];
+  preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
   treatmentPlan: ClinicTreatmentItem[];
   nonDrugTreatment: string;
   healthEducation: string;
@@ -496,6 +503,7 @@ export interface CreateClinicRecordRequest {
   physicalExam: ClinicPhysicalExam;
   auxiliaryExam: string;
   diagnoses: ClinicDiagnosisItem[];
+  preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
   treatmentPlan: ClinicTreatmentItem[];
   nonDrugTreatment: string;
   healthEducation: string;
@@ -525,6 +533,7 @@ export interface UpdateClinicRecordRequest {
   physicalExam?: ClinicPhysicalExam;
   auxiliaryExam?: string;
   diagnoses?: ClinicDiagnosisItem[];
+  preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
   treatmentPlan?: ClinicTreatmentItem[];
   nonDrugTreatment?: string;
   healthEducation?: string;

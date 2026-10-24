@@ -58,6 +58,12 @@ export interface DiagnosisItem {
   isSuspected?: boolean;
 }
 
+export interface PreliminaryImpressionItem {
+  diseaseKey: string;
+  diseaseName: string;
+  suspected: boolean;
+}
+
 export interface AuxExamCheckedItem {
   checked: boolean;
   result: string;
@@ -597,6 +603,8 @@ export interface ClinicRecord {
   physicalExam: PhysicalExam;
   auxiliaryExam: string;
   diagnoses: DiagnosisItem[];
+  preliminaryDiagnoses: DiagnosisItem[];
+  preliminaryImpressions: PreliminaryImpressionItem[];
   prescriptions: PrescriptionItem[];
   treatmentPlan: TreatmentPlanItem[];
   nonDrugTreatment: string;
@@ -1160,6 +1168,8 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
      },
     auxiliaryExam: '',
     diagnoses: [],
+    preliminaryDiagnoses: [],
+    preliminaryImpressions: [],
     prescriptions: [],
     treatmentPlan: [],
     nonDrugTreatment: '',

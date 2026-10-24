@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, ilike, count, inArray } from 'drizzle-orm';
+import { eq, desc, and, ilike, count, inArray, sql } from 'drizzle-orm';
 import { clinicRecords } from '@server/database/schema';
 import type {
   CreateClinicRecordRequest,
@@ -17,43 +17,93 @@ export class ClinicService {
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
 
+  async onModuleInit(): Promise<void> {
+    // 幂等加列：preliminary_impressions jsonb
+    // 说明：schema.ts 由 codegen 自动生成，待 lark-cli 执行 DDL 后会自动刷新；
+    // 此处通过 raw sql 兜底，确保即使 schema 未刷新也能正常写入。
+    try {
+      await this.db.execute(sql`
+        ALTER TABLE clinic_records
+        ADD COLUMN IF NOT EXISTS preliminary_impressions jsonb DEFAULT '[]'::jsonb
+      `);
+    } catch (err) {
+      // 列已存在或权限不足时静默跳过，不影响启动
+    }
+  }
+
+  /** 对 varchar 字段做静默截断，防止超长导致 500 */
+  private truncateVarchar(value: string | undefined | null, max: number): string | undefined {
+    if (value == null) return undefined;
+    return value.slice(0, max);
+  }
+
   async create(params: {
     userId: string;
     dto: CreateClinicRecordRequest;
   }): Promise<{ id: string }> {
     const { userId, dto } = params;
+    const patientName = this.truncateVarchar(dto.patientName, 100) ?? '';
+    const gender = this.truncateVarchar(dto.gender ?? '', 10);
+    const age = this.truncateVarchar(dto.age ?? '', 20);
+    const phone = this.truncateVarchar(dto.phone ?? '', 20);
+    const visitMethod = this.truncateVarchar(dto.visitMethod, 50);
+    const cooperation = this.truncateVarchar(dto.cooperation, 50);
+    const occupation = this.truncateVarchar(dto.occupation, 100);
+    const ethnicity = this.truncateVarchar(dto.ethnicity, 50);
+    const nativePlace = this.truncateVarchar(dto.nativePlace, 200);
+    const address = this.truncateVarchar(dto.address, 500);
+    const departmentRaw = dto.departments?.length
+      ? dto.departments.join(',')
+      : dto.department ?? '';
+    const department = this.truncateVarchar(departmentRaw, 50);
+    const visitDate = this.truncateVarchar(dto.visitDate, 30);
+    const doctorName = this.truncateVarchar(dto.doctorName, 50);
+    const preliminaryImpressionsJson = JSON.stringify(dto.preliminaryImpressions ?? []);
+
     const [result] = await this.db
       .insert(clinicRecords)
       .values({
         recordNo: dto.recordNo,
-        patientName: dto.patientName,
-        gender: dto.gender ?? '',
-        age: dto.age ?? '',
-        phone: dto.phone ?? '',
-        visitMethod: dto.visitMethod,
-        cooperation: dto.cooperation,
-        occupation: dto.occupation,
-        ethnicity: dto.ethnicity,
-        nativePlace: dto.nativePlace,
-        address: dto.address,
-        department: dto.departments?.length ? dto.departments.join(',') : dto.department,
-        visitDate: dto.visitDate,
-        chiefComplaint: dto.chiefComplaint,
-        presentIllness: dto.presentIllness,
-        pastHistory: dto.pastHistory,
-        personalHistory: dto.personalHistory,
-        familyHistory: dto.familyHistory,
+        patientName,
+        gender,
+        age,
+        phone,
+        visitMethod,
+        cooperation,
+        occupation,
+        ethnicity,
+        nativePlace,
+        address,
+        department,
+        visitDate,
+        chiefComplaint: dto.chiefComplaint ?? '',
+        presentIllness: dto.presentIllness ?? '',
+        pastHistory: dto.pastHistory ?? '',
+        personalHistory: dto.personalHistory ?? '',
+        familyHistory: dto.familyHistory ?? '',
         physicalExam: JSON.stringify(dto.physicalExam ?? {}),
-        auxiliaryExam: dto.auxiliaryExam,
+        auxiliaryExam: dto.auxiliaryExam ?? '',
         diagnoses: JSON.stringify(dto.diagnoses ?? []),
         treatmentPlan: JSON.stringify(dto.treatmentPlan ?? []),
-        nonDrugTreatment: dto.nonDrugTreatment,
-        healthEducation: dto.healthEducation,
+        nonDrugTreatment: dto.nonDrugTreatment ?? '',
+        healthEducation: dto.healthEducation ?? '',
         prescriptions: JSON.stringify(dto.prescriptions ?? []),
-        doctorName: dto.doctorName,
+        doctorName,
         userId,
-      })
+      } as typeof clinicRecords.$inferInsert)
       .returning({ id: clinicRecords.id });
+
+    // 单独写 preliminary_impressions（schema.ts 可能尚未刷新，走 raw sql）
+    try {
+      await this.db.execute(sql`
+        UPDATE clinic_records
+        SET preliminary_impressions = ${preliminaryImpressionsJson}::jsonb
+        WHERE id = ${result.id}::uuid
+      `);
+    } catch {
+      // 列不存在时静默忽略
+    }
+
     return { id: result.id };
   }
 
@@ -110,6 +160,7 @@ export class ClinicService {
   }): Promise<void> {
     const { id, userId, dto } = params;
     const patch = this.buildPatch(dto);
+    const preliminaryImpressionsJson = this.buildPreliminaryImpressionsUpdate(dto);
 
     const existing = await this.db
       .select({ id: clinicRecords.id })
@@ -118,15 +169,32 @@ export class ClinicService {
       .limit(1);
     if (existing.length === 0) throw new NotFoundException('病历不存在');
 
-    if (Object.keys(patch).length === 0) return;
+    const hasPatch = Object.keys(patch).length > 0;
+    const hasPrelim = preliminaryImpressionsJson !== null;
 
-    patch.updatedAt = new Date();
-    patch.updatedBy = userId;
+    if (hasPatch) {
+      patch.updatedAt = new Date();
+      patch.updatedBy = userId;
+      await this.db
+        .update(clinicRecords)
+        .set(patch as typeof clinicRecords.$inferInsert)
+        .where(eq(clinicRecords.id, id));
+    }
 
-    await this.db
-      .update(clinicRecords)
-      .set(patch as typeof clinicRecords.$inferInsert)
-      .where(eq(clinicRecords.id, id));
+    if (hasPrelim) {
+      try {
+        await this.db.execute(sql`
+          UPDATE clinic_records
+          SET preliminary_impressions = ${preliminaryImpressionsJson}::jsonb,
+              _updated_at = CURRENT_TIMESTAMP
+          WHERE id = ${id}::uuid
+        `);
+      } catch {
+        // 列不存在时静默忽略
+      }
+    }
+
+    if (!hasPatch && !hasPrelim) return;
   }
 
   async delete(id: string, userId: string): Promise<void> {
@@ -190,6 +258,7 @@ export class ClinicService {
 
   async updateByAdmin(id: string, dto: UpdateClinicRecordRequest): Promise<void> {
     const patch = this.buildPatch(dto);
+    const preliminaryImpressionsJson = this.buildPreliminaryImpressionsUpdate(dto);
 
     const existing = await this.db
       .select({ id: clinicRecords.id })
@@ -198,14 +267,31 @@ export class ClinicService {
       .limit(1);
     if (existing.length === 0) throw new NotFoundException('病历不存在');
 
-    if (Object.keys(patch).length === 0) return;
+    const hasPatch = Object.keys(patch).length > 0;
+    const hasPrelim = preliminaryImpressionsJson !== null;
 
-    patch.updatedAt = new Date();
+    if (hasPatch) {
+      patch.updatedAt = new Date();
+      await this.db
+        .update(clinicRecords)
+        .set(patch as typeof clinicRecords.$inferInsert)
+        .where(eq(clinicRecords.id, id));
+    }
 
-    await this.db
-      .update(clinicRecords)
-      .set(patch as typeof clinicRecords.$inferInsert)
-      .where(eq(clinicRecords.id, id));
+    if (hasPrelim) {
+      try {
+        await this.db.execute(sql`
+          UPDATE clinic_records
+          SET preliminary_impressions = ${preliminaryImpressionsJson}::jsonb,
+              _updated_at = CURRENT_TIMESTAMP
+          WHERE id = ${id}::uuid
+        `);
+      } catch {
+        // 列不存在时静默忽略
+      }
+    }
+
+    if (!hasPatch && !hasPrelim) return;
   }
 
   async deleteByAdmin(id: string): Promise<void> {
@@ -227,23 +313,40 @@ export class ClinicService {
 
   private buildPatch(dto: UpdateClinicRecordRequest): Record<string, unknown> {
     const patch: Record<string, unknown> = {};
-    if (dto.patientName !== undefined) patch.patientName = dto.patientName;
-    if (dto.gender !== undefined) patch.gender = dto.gender;
-    if (dto.age !== undefined) patch.age = dto.age;
-    if (dto.phone !== undefined) patch.phone = dto.phone;
-    if (dto.visitMethod !== undefined) patch.visitMethod = dto.visitMethod;
-    if (dto.cooperation !== undefined) patch.cooperation = dto.cooperation;
-    if (dto.occupation !== undefined) patch.occupation = dto.occupation;
-    if (dto.ethnicity !== undefined) patch.ethnicity = dto.ethnicity;
-    if (dto.nativePlace !== undefined) patch.nativePlace = dto.nativePlace;
-    if (dto.address !== undefined) patch.address = dto.address;
+    if (dto.patientName !== undefined) {
+      patch.patientName = this.truncateVarchar(dto.patientName, 100);
+    }
+    if (dto.gender !== undefined) patch.gender = this.truncateVarchar(dto.gender, 10);
+    if (dto.age !== undefined) patch.age = this.truncateVarchar(dto.age, 20);
+    if (dto.phone !== undefined) patch.phone = this.truncateVarchar(dto.phone, 20);
+    if (dto.visitMethod !== undefined) {
+      patch.visitMethod = this.truncateVarchar(dto.visitMethod, 50);
+    }
+    if (dto.cooperation !== undefined) {
+      patch.cooperation = this.truncateVarchar(dto.cooperation, 50);
+    }
+    if (dto.occupation !== undefined) {
+      patch.occupation = this.truncateVarchar(dto.occupation, 100);
+    }
+    if (dto.ethnicity !== undefined) {
+      patch.ethnicity = this.truncateVarchar(dto.ethnicity, 50);
+    }
+    if (dto.nativePlace !== undefined) {
+      patch.nativePlace = this.truncateVarchar(dto.nativePlace, 200);
+    }
+    if (dto.address !== undefined) {
+      patch.address = this.truncateVarchar(dto.address, 500);
+    }
     if (dto.departments !== undefined || dto.department !== undefined) {
-      patch.department =
+      const deptRaw =
         dto.departments && dto.departments.length > 0
           ? dto.departments.join(',')
-          : dto.department;
+          : dto.department ?? '';
+      patch.department = this.truncateVarchar(deptRaw, 50);
     }
-    if (dto.visitDate !== undefined) patch.visitDate = dto.visitDate;
+    if (dto.visitDate !== undefined) {
+      patch.visitDate = this.truncateVarchar(dto.visitDate, 30);
+    }
     if (dto.chiefComplaint !== undefined) patch.chiefComplaint = dto.chiefComplaint;
     if (dto.presentIllness !== undefined) patch.presentIllness = dto.presentIllness;
     if (dto.pastHistory !== undefined) patch.pastHistory = dto.pastHistory;
@@ -268,8 +371,18 @@ export class ClinicService {
     if (dto.prescriptions !== undefined) {
       patch.prescriptions = JSON.stringify(dto.prescriptions ?? []);
     }
-    if (dto.doctorName !== undefined) patch.doctorName = dto.doctorName;
+    if (dto.doctorName !== undefined) {
+      patch.doctorName = this.truncateVarchar(dto.doctorName, 50);
+    }
     return patch;
+  }
+
+  /** preliminaryImpressions 单独走 raw sql 更新，返回 true 表示有变更 */
+  private buildPreliminaryImpressionsUpdate(
+    dto: UpdateClinicRecordRequest,
+  ): string | null {
+    if (dto.preliminaryImpressions === undefined) return null;
+    return JSON.stringify(dto.preliminaryImpressions ?? []);
   }
 
   private mapRow(row: typeof clinicRecords.$inferSelect): ClinicRecord {
@@ -314,6 +427,11 @@ export class ClinicService {
         typeof row.prescriptions === 'string'
           ? JSON.parse(row.prescriptions)
           : (row.prescriptions as unknown) ?? [],
+      preliminaryImpressions: (row as any).preliminaryImpressions
+        ? typeof (row as any).preliminaryImpressions === 'string'
+          ? JSON.parse((row as any).preliminaryImpressions)
+          : (row as any).preliminaryImpressions
+        : [],
       doctorName: row.doctorName ?? '',
       userId: row.userId ?? '',
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',

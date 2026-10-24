@@ -191,7 +191,7 @@ export default function ConsentSpecialPage() {
       <html><head><meta charset="utf-8">
       <title>${typeText}知情同意书</title>
       <style>
-        @page { size: A4; margin: 2cm; }
+        @page { size: A4; margin: 15mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
         .print-header { text-align: center; margin-bottom: 20px; }
         .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
@@ -302,6 +302,9 @@ export default function ConsentSpecialPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <div className="text-xs text-slate-400 max-w-[200px] text-right leading-tight">
+            打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
+          </div>
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />打印
           </Button>
@@ -627,16 +630,16 @@ export default function ConsentSpecialPage() {
                    </label>
                    <div className="flex items-center gap-2 flex-wrap">
                      <div className="flex items-baseline gap-2 flex-1 min-w-0">
-                       <span className="flex-1 border-b border-slate-400 min-w-[80px] pb-0.5 inline-block">
-                         {form.doctorSigned ? (
-                           <Image
-                             src={getDoctorSignature(form.doctorName)}
-                             alt="医师签名"
-                             className="h-9 object-contain"
-                             style={{ transform: 'rotate(-6deg)' }}
-                           />
-                         ) : null}
-                       </span>
+                        <span className="flex-1 relative border-b border-slate-400 min-w-[80px] pb-0.5 inline-block h-9">
+                          {form.doctorSigned ? (
+                            <Image
+                              src={getDoctorSignature(form.doctorName)}
+                              alt="医师签名"
+                              className="h-9 object-contain absolute bottom-0 left-0"
+                              style={{ transform: 'rotate(-6deg)' }}
+                            />
+                          ) : null}
+                        </span>
                      </div>
                      <div className="flex-shrink-0">
                       <DoctorSignature
@@ -723,10 +726,10 @@ export default function ConsentSpecialPage() {
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
           }
-          @page {
-            size: A4 portrait;
-            margin: 12mm 10mm;
-          }
+           @page {
+             size: A4 portrait;
+             margin: 15mm;
+           }
         }
       `}</style>
     </div>

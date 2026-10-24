@@ -1,6 +1,6 @@
 // 统一药品规格库（每条记录 = 一个具体的规格+厂家组合）
 // 用于门诊处方、医嘱、收费药品费等所有选药场景
-// 总规格数：550+
+// 总规格数：670+
 
 export interface DrugSpecItem {
   id: string;
@@ -2057,6 +2057,22 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
   // 锯叶棕提取物
   { id: did('serenoa-repens', 1), genericName: '锯叶棕提取物胶囊', brandName: '柏诺特', dosageForm: '胶囊', spec: '160mg', packageSpec: '12粒/盒', manufacturer: '德国柏罗', unit: '盒', price: 128.0, stock: 120, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '160mg', category: '男科用药' },
   { id: did('serenoa-repens', 2), genericName: '锯叶棕果实提取物软胶囊', brandName: '沙芭特', dosageForm: '软胶囊', spec: '160mg', packageSpec: '12粒/盒', manufacturer: '德国泰德', unit: '盒', price: 148.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '160mg', category: '男科用药' },
+  // 甲磺酸酚妥拉明片
+  { id: did('phentolamine', 1), genericName: '甲磺酸酚妥拉明片', brandName: '酚妥拉明', dosageForm: '片剂', spec: '40mg', packageSpec: '2片/盒', manufacturer: '重庆科瑞', unit: '盒', price: 38.0, stock: 100, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '40mg', category: '男科用药' },
+  // 枸橼酸西地那非（补充规格）
+  { id: did('sildenafil', 6), genericName: '枸橼酸西地那非片', brandName: '万艾可', dosageForm: '片剂', spec: '50mg', packageSpec: '1片/盒', manufacturer: '辉瑞制药', unit: '盒', price: 98.0, stock: 200, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '50mg', category: '男科用药' },
+  { id: did('sildenafil', 7), genericName: '枸橼酸西地那非片', brandName: '金戈', dosageForm: '片剂', spec: '25mg', packageSpec: '3片/盒', manufacturer: '广州白云山', unit: '盒', price: 68.0, stock: 250, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '25mg', category: '男科用药' },
+  { id: did('sildenafil', 8), genericName: '枸橼酸西地那非片', brandName: '金戈', dosageForm: '片剂', spec: '50mg', packageSpec: '10片/盒', manufacturer: '广州白云山', unit: '盒', price: 228.0, stock: 200, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '50mg', category: '男科用药' },
+  { id: did('sildenafil', 9), genericName: '西地那非片', brandName: '西地那非', dosageForm: '片剂', spec: '50mg', packageSpec: '2片/盒', manufacturer: '江苏亚邦爱普森', unit: '盒', price: 45.0, stock: 180, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '50mg', category: '男科用药' },
+  // 盐酸达泊西汀（补充规格）
+  { id: did('dapoxetine', 3), genericName: '盐酸达泊西汀片', brandName: '艾时达', dosageForm: '片剂', spec: '30mg', packageSpec: '3片/盒', manufacturer: '四川科伦', unit: '盒', price: 98.0, stock: 180, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '30mg', category: '男科用药' },
+  { id: did('dapoxetine', 4), genericName: '盐酸达泊西汀片', brandName: '艾时达', dosageForm: '片剂', spec: '60mg', packageSpec: '2片/盒', manufacturer: '四川科伦', unit: '盒', price: 128.0, stock: 120, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '60mg', category: '男科用药' },
+  { id: did('dapoxetine', 5), genericName: '盐酸达泊西汀片', brandName: '盐酸达泊西汀', dosageForm: '片剂', spec: '30mg', packageSpec: '3片/盒', manufacturer: '山东朗诺', unit: '盒', price: 68.0, stock: 150, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '30mg', category: '男科用药' },
+  // 他达拉非（补充规格）
+  { id: did('tadalafil', 6), genericName: '他达拉非片', brandName: '希爱力', dosageForm: '片剂', spec: '20mg', packageSpec: '1片/盒', manufacturer: '礼来制药', unit: '盒', price: 118.0, stock: 200, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '20mg', category: '男科用药' },
+  { id: did('tadalafil', 7), genericName: '他达拉非片', brandName: '希爱力', dosageForm: '片剂', spec: '5mg', packageSpec: '28片/盒', manufacturer: '礼来制药', unit: '盒', price: 398.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '5mg', category: '男科用药' },
+  { id: did('tadalafil', 8), genericName: '他达拉非片', brandName: '神度', dosageForm: '片剂', spec: '20mg', packageSpec: '1片/盒', manufacturer: '长春海悦', unit: '盒', price: 58.0, stock: 200, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '20mg', category: '男科用药' },
+  { id: did('tadalafil', 9), genericName: '他达拉非片', brandName: '他达拉非', dosageForm: '片剂', spec: '20mg', packageSpec: '1片/盒', manufacturer: '南京正大天晴', unit: '盒', price: 48.0, stock: 180, defaultUsage: '口服', defaultFrequency: '必要时(PRN)', defaultDosage: '20mg', category: '男科用药' },
 
   // ===== 褪黑素 =====
   // 褪黑素
@@ -2265,6 +2281,58 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
   { id: did('hydrocortisone', 1), genericName: '氢化可的松片', brandName: '氢化可的松', dosageForm: '片剂', spec: '20mg', packageSpec: '100片/瓶', manufacturer: '天津信谊津津', unit: '瓶', price: 28.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '20mg', category: '内分泌' },
   // 溴隐亭
   { id: did('bromocriptine', 1), genericName: '甲磺酸溴隐亭片', brandName: '溴隐亭', dosageForm: '片剂', spec: '2.5mg', packageSpec: '30片/盒', manufacturer: '匈牙利吉瑞', unit: '盒', price: 138.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '2.5mg', category: '内分泌' },
+
+  // ===== 雌激素 / 孕激素（性别肯定治疗 & 妇科内分泌） =====
+  // 戊酸雌二醇片
+  { id: did('estradiol-val', 1), genericName: '戊酸雌二醇片', brandName: '补佳乐', dosageForm: '片剂', spec: '1mg', packageSpec: '21片/盒', manufacturer: '拜耳医药', unit: '盒', price: 38.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '1mg', category: '内分泌' },
+  { id: did('estradiol-val', 2), genericName: '戊酸雌二醇片', brandName: '戊酸雌二醇', dosageForm: '片剂', spec: '1mg', packageSpec: '21片/盒', manufacturer: '浙江仙琚制药', unit: '盒', price: 28.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '1mg', category: '内分泌' },
+  { id: did('estradiol-val', 3), genericName: '戊酸雌二醇片', brandName: '补佳乐', dosageForm: '片剂', spec: '2mg', packageSpec: '21片/盒', manufacturer: '拜耳医药', unit: '盒', price: 58.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '2mg', category: '内分泌' },
+  // 雌二醇凝胶
+  { id: did('estradiol-gel', 1), genericName: '雌二醇凝胶', brandName: '雌二醇凝胶', dosageForm: '凝胶剂', spec: '40g:24mg', packageSpec: '1支/盒', manufacturer: '健民药业', unit: '支', price: 88.0, stock: 100, defaultUsage: '外用', defaultFrequency: '每日1次(QD)', defaultDosage: '1.5g(含雌二醇0.9mg)', category: '内分泌' },
+  // 苯甲酸雌二醇注射液
+  { id: did('estradiol-benzoate', 1), genericName: '苯甲酸雌二醇注射液', brandName: '苯甲酸雌二醇', dosageForm: '注射液', spec: '1ml:2mg', packageSpec: '10支/盒', manufacturer: '华润双鹤', unit: '盒', price: 68.0, stock: 80, defaultUsage: '肌内注射', defaultFrequency: '每周2-3次', defaultDosage: '2mg', category: '内分泌' },
+  { id: did('estradiol-benzoate', 2), genericName: '苯甲酸雌二醇注射液', brandName: '苯甲酸雌二醇', dosageForm: '注射液', spec: '1ml:2mg', packageSpec: '10支/盒', manufacturer: '上海通用药业', unit: '盒', price: 58.0, stock: 100, defaultUsage: '肌内注射', defaultFrequency: '每周2-3次', defaultDosage: '2mg', category: '内分泌' },
+  // 雌二醇片/雌二醇地屈孕酮片复合包装（芬吗通）
+  { id: did('estradiol-dydrogesterone', 1), genericName: '雌二醇片/雌二醇地屈孕酮片复合包装', brandName: '芬吗通', dosageForm: '片剂', spec: '1mg/10mg', packageSpec: '28片/盒', manufacturer: '雅培制药', unit: '盒', price: 128.0, stock: 120, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '1片', category: '内分泌' },
+  { id: did('estradiol-dydrogesterone', 2), genericName: '雌二醇片/雌二醇地屈孕酮片复合包装', brandName: '芬吗通', dosageForm: '片剂', spec: '2mg/10mg', packageSpec: '28片/盒', manufacturer: '雅培制药', unit: '盒', price: 158.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '1片', category: '内分泌' },
+  // 结合雌激素片
+  { id: did('conjugated-estrogen', 1), genericName: '结合雌激素片', brandName: '倍美力', dosageForm: '片剂', spec: '0.625mg', packageSpec: '28片/盒', manufacturer: '辉瑞制药', unit: '盒', price: 158.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '0.625mg', category: '内分泌' },
+
+  // ===== 抗雄激素类 =====
+  // 螺内酯片（抗雄用途）
+  { id: did('spironolactone-endo', 1), genericName: '螺内酯片', brandName: '螺内酯', dosageForm: '片剂', spec: '20mg', packageSpec: '100片/瓶', manufacturer: '江苏正大天晴', unit: '瓶', price: 25.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '40mg', category: '内分泌' },
+  { id: did('spironolactone-endo', 2), genericName: '螺内酯片', brandName: '螺内酯', dosageForm: '片剂', spec: '20mg', packageSpec: '100片/瓶', manufacturer: '杭州民生药业', unit: '瓶', price: 22.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '40mg', category: '内分泌' },
+  { id: did('spironolactone-endo', 3), genericName: '螺内酯片', brandName: '螺内酯', dosageForm: '片剂', spec: '20mg', packageSpec: '100片/瓶', manufacturer: '上海信谊', unit: '瓶', price: 28.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '40mg', category: '内分泌' },
+  { id: did('spironolactone-endo', 4), genericName: '螺内酯片', brandName: '螺内酯', dosageForm: '片剂', spec: '20mg', packageSpec: '100片/瓶', manufacturer: '广州康和药业', unit: '瓶', price: 20.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '40mg', category: '内分泌' },
+  // 醋酸环丙孕酮片
+  { id: did('cyproterone', 1), genericName: '醋酸环丙孕酮片', brandName: '色普龙', dosageForm: '片剂', spec: '50mg', packageSpec: '50片/盒', manufacturer: '德国拜耳', unit: '盒', price: 498.0, stock: 60, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '50mg', category: '内分泌' },
+  { id: did('cyproterone', 2), genericName: '醋酸环丙孕酮片', brandName: '醋酸环丙孕酮', dosageForm: '片剂', spec: '50mg', packageSpec: '30片/盒', manufacturer: '上海信谊', unit: '盒', price: 268.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '50mg', category: '内分泌' },
+  // 比卡鲁胺片
+  { id: did('bicalutamide', 1), genericName: '比卡鲁胺片', brandName: '康士得', dosageForm: '片剂', spec: '50mg', packageSpec: '28片/盒', manufacturer: '阿斯利康', unit: '盒', price: 680.0, stock: 50, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '50mg', category: '内分泌' },
+  { id: did('bicalutamide', 2), genericName: '比卡鲁胺片', brandName: '比卡鲁胺', dosageForm: '片剂', spec: '50mg', packageSpec: '28片/盒', manufacturer: '上海复旦复华', unit: '盒', price: 158.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '50mg', category: '内分泌' },
+  { id: did('bicalutamide', 3), genericName: '比卡鲁胺片', brandName: '比卡鲁胺', dosageForm: '片剂', spec: '50mg', packageSpec: '14片/盒', manufacturer: '山西振东', unit: '盒', price: 88.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '50mg', category: '内分泌' },
+  // 非那雄胺片（抗雄/脱发）
+  { id: did('finasteride-endo', 1), genericName: '非那雄胺片', brandName: '保列治', dosageForm: '片剂', spec: '5mg', packageSpec: '10片/盒', manufacturer: '默沙东', unit: '盒', price: 68.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '5mg', category: '内分泌' },
+  { id: did('finasteride-endo', 2), genericName: '非那雄胺片', brandName: '保法止', dosageForm: '片剂', spec: '1mg', packageSpec: '28片/盒', manufacturer: '默沙东', unit: '盒', price: 168.0, stock: 120, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '1mg', category: '内分泌' },
+  { id: did('finasteride-endo', 3), genericName: '非那雄胺片', brandName: '非那雄胺', dosageForm: '片剂', spec: '5mg', packageSpec: '10片/盒', manufacturer: '杭州默沙东', unit: '盒', price: 58.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '5mg', category: '内分泌' },
+  { id: did('finasteride-endo', 4), genericName: '非那雄胺片', brandName: '非那雄胺', dosageForm: '片剂', spec: '5mg', packageSpec: '10片/盒', manufacturer: '江苏天士力', unit: '盒', price: 35.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '5mg', category: '内分泌' },
+
+  // ===== 促性腺激素释放激素类似物（GnRH-a） =====
+  // 注射用亮丙瑞林微球
+  { id: did('leuprorelin', 1), genericName: '注射用亮丙瑞林微球', brandName: '贝依', dosageForm: '注射用微球', spec: '3.75mg', packageSpec: '1支/盒', manufacturer: '上海丽珠', unit: '支', price: 1280.0, stock: 40, defaultUsage: '皮下注射', defaultFrequency: '每月1次(QM)', defaultDosage: '3.75mg', category: '内分泌' },
+  { id: did('leuprorelin', 2), genericName: '注射用亮丙瑞林微球', brandName: '抑那通', dosageForm: '注射用微球', spec: '3.75mg', packageSpec: '1支/盒', manufacturer: '天津武田', unit: '支', price: 1680.0, stock: 30, defaultUsage: '皮下注射', defaultFrequency: '每月1次(QM)', defaultDosage: '3.75mg', category: '内分泌' },
+  { id: did('leuprorelin', 3), genericName: '注射用亮丙瑞林微球', brandName: '博恩诺康', dosageForm: '注射用微球', spec: '3.75mg', packageSpec: '1支/盒', manufacturer: '北京博恩特', unit: '支', price: 1180.0, stock: 40, defaultUsage: '皮下注射', defaultFrequency: '每月1次(QM)', defaultDosage: '3.75mg', category: '内分泌' },
+  // 戈舍瑞林植入剂
+  { id: did('goserelin', 1), genericName: '戈舍瑞林植入剂', brandName: '诺雷德', dosageForm: '植入剂', spec: '3.6mg', packageSpec: '1支/盒', manufacturer: '阿斯利康', unit: '支', price: 1980.0, stock: 30, defaultUsage: '皮下注射', defaultFrequency: '每月1次(QM)', defaultDosage: '3.6mg', category: '内分泌' },
+  { id: did('goserelin', 2), genericName: '戈舍瑞林植入剂', brandName: '诺雷德', dosageForm: '植入剂', spec: '10.8mg', packageSpec: '1支/盒', manufacturer: '阿斯利康', unit: '支', price: 4980.0, stock: 20, defaultUsage: '皮下注射', defaultFrequency: '每3个月1次', defaultDosage: '10.8mg', category: '内分泌' },
+
+  // ===== 雄激素类 =====
+  // 十一酸睾酮软胶囊
+  { id: did('testosterone-undecanoate-endo', 1), genericName: '十一酸睾酮软胶囊', brandName: '安特尔', dosageForm: '软胶囊', spec: '40mg', packageSpec: '16粒/盒', manufacturer: '浙江医药', unit: '盒', price: 128.0, stock: 120, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '40mg', category: '内分泌' },
+  { id: did('testosterone-undecanoate-endo', 2), genericName: '十一酸睾酮软胶囊', brandName: '安雄', dosageForm: '软胶囊', spec: '40mg', packageSpec: '16粒/盒', manufacturer: '南京欧加农', unit: '盒', price: 138.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '40mg', category: '内分泌' },
+  // 丙酸睾酮注射液
+  { id: did('testosterone-propionate', 1), genericName: '丙酸睾酮注射液', brandName: '丙酸睾酮', dosageForm: '注射液', spec: '1ml:25mg', packageSpec: '10支/盒', manufacturer: '上海通用药业', unit: '盒', price: 45.0, stock: 100, defaultUsage: '肌内注射', defaultFrequency: '每周2-3次', defaultDosage: '25mg', category: '内分泌' },
+  { id: did('testosterone-propionate', 2), genericName: '丙酸睾酮注射液', brandName: '丙酸睾酮', dosageForm: '注射液', spec: '1ml:50mg', packageSpec: '10支/盒', manufacturer: '华润双鹤', unit: '盒', price: 68.0, stock: 80, defaultUsage: '肌内注射', defaultFrequency: '每周2次', defaultDosage: '50mg', category: '内分泌' },
 
   // ===== 消化系统（补充） =====
   // 甲氧氯普胺（胃复安）
@@ -2479,6 +2547,92 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
   // 腰痛宁 / 颈复康
   { id: did('yaotongning', 1), genericName: '腰痛宁胶囊', brandName: '颈复康', dosageForm: '胶囊', spec: '0.3g', packageSpec: '20粒/盒', manufacturer: '颈复康药业', unit: '盒', price: 28.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '4粒', category: '中成药' },
   { id: did('jingfukang', 1), genericName: '颈复康颗粒', brandName: '颈复康', dosageForm: '颗粒剂', spec: '5g', packageSpec: '10袋/盒', manufacturer: '颈复康药业', unit: '盒', price: 25.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '5g', category: '中成药' },
+
+  // ========== 雌激素类（性别肯定激素治疗 / 内分泌） ==========
+  // 戊酸雌二醇片
+  { id: did('estradiol_valerate', 1), genericName: '戊酸雌二醇片', brandName: '补佳乐', dosageForm: '片剂', spec: '1mg', packageSpec: '21片/盒', manufacturer: '拜耳医药', unit: '盒', price: 28.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '1mg', category: '激素及内分泌' },
+  { id: did('estradiol_valerate', 2), genericName: '戊酸雌二醇片', brandName: '补佳乐', dosageForm: '片剂', spec: '2mg', packageSpec: '21片/盒', manufacturer: '拜耳医药', unit: '盒', price: 48.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '2mg', category: '激素及内分泌' },
+  { id: did('estradiol_valerate', 3), genericName: '戊酸雌二醇片', brandName: '戊酸雌二醇', dosageForm: '片剂', spec: '1mg', packageSpec: '21片/盒', manufacturer: '浙江仙琚制药', unit: '盒', price: 15.0, stock: 300, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '1mg', category: '激素及内分泌' },
+  // 戊酸雌二醇注射液
+  { id: did('estradiol_valerate', 4), genericName: '戊酸雌二醇注射液', brandName: '戊酸雌二醇', dosageForm: '注射液', spec: '1ml:5mg', packageSpec: '10支/盒', manufacturer: '华润双鹤药业', unit: '盒', price: 35.0, stock: 80, defaultUsage: '肌内注射', defaultFrequency: '每周1次', defaultDosage: '5mg', category: '激素及内分泌' },
+  { id: did('estradiol_valerate', 5), genericName: '戊酸雌二醇注射液', brandName: '戊酸雌二醇', dosageForm: '注射液', spec: '1ml:10mg', packageSpec: '10支/盒', manufacturer: '上海通用药业', unit: '盒', price: 58.0, stock: 50, defaultUsage: '肌内注射', defaultFrequency: '每周1次', defaultDosage: '10mg', category: '激素及内分泌' },
+  // 雌二醇凝胶
+  { id: did('estradiol_gel', 1), genericName: '雌二醇凝胶', brandName: '爱斯妥', dosageForm: '凝胶剂', spec: '80g:24mg', packageSpec: '1支/盒', manufacturer: '法杏制药', unit: '支', price: 168.0, stock: 60, defaultUsage: '外用', defaultFrequency: '每日1次(QD)', defaultDosage: '1.5mg', category: '激素及内分泌' },
+  { id: did('estradiol_gel', 2), genericName: '雌二醇凝胶', brandName: '健民', dosageForm: '凝胶剂', spec: '30g:18mg', packageSpec: '1支/盒', manufacturer: '健民集团', unit: '支', price: 88.0, stock: 100, defaultUsage: '外用', defaultFrequency: '每日1次(QD)', defaultDosage: '1.5mg', category: '激素及内分泌' },
+  // 结合雌激素片
+  { id: did('conjugated_estrogen', 2), genericName: '结合雌激素片', brandName: '倍美力', dosageForm: '片剂', spec: '0.625mg', packageSpec: '28片/盒', manufacturer: '惠氏制药', unit: '盒', price: 85.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '0.625mg', category: '激素及内分泌' },
+  // 尼尔雌醇片
+  { id: did('nilestriol', 1), genericName: '尼尔雌醇片', brandName: '维尼安', dosageForm: '片剂', spec: '2mg', packageSpec: '6片/盒', manufacturer: '上海新华联制药', unit: '盒', price: 55.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每2周1次', defaultDosage: '2mg', category: '激素及内分泌' },
+  // 炔雌醇片
+  { id: did('ethinylestradiol', 2), genericName: '炔雌醇片', brandName: '信谊', dosageForm: '片剂', spec: '0.02mg', packageSpec: '20片/盒', manufacturer: '上海信谊天平', unit: '盒', price: 25.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '0.02mg', category: '激素及内分泌' },
+
+  // ========== 抗雄激素类 ==========
+  // 螺内酯片
+  { id: did('spironolactone', 1), genericName: '螺内酯片', brandName: '螺内酯', dosageForm: '片剂', spec: '20mg', packageSpec: '100片/瓶', manufacturer: '江苏正大天晴药业', unit: '瓶', price: 18.0, stock: 300, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '20mg', category: '激素及内分泌' },
+  { id: did('spironolactone', 2), genericName: '螺内酯片', brandName: '螺内酯', dosageForm: '片剂', spec: '20mg', packageSpec: '100片/瓶', manufacturer: '杭州民生药业', unit: '瓶', price: 15.0, stock: 250, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '20mg', category: '激素及内分泌' },
+  { id: did('spironolactone', 3), genericName: '螺内酯片', brandName: '螺内酯', dosageForm: '片剂', spec: '20mg', packageSpec: '100片/瓶', manufacturer: '上海信谊药厂', unit: '瓶', price: 16.0, stock: 280, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '20mg', category: '激素及内分泌' },
+  { id: did('spironolactone', 4), genericName: '螺内酯片', brandName: '安体舒通', dosageForm: '片剂', spec: '25mg', packageSpec: '20片/瓶', manufacturer: '辉瑞制药', unit: '瓶', price: 28.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '25mg', category: '激素及内分泌' },
+  // 醋酸环丙孕酮片
+  { id: did('cyproterone', 3), genericName: '醋酸环丙孕酮片', brandName: '达英-35', dosageForm: '片剂', spec: '2mg', packageSpec: '21片/盒', manufacturer: '拜耳医药', unit: '盒', price: 65.0, stock: 120, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '2mg', category: '激素及内分泌' },
+  { id: did('cyproterone', 4), genericName: '醋酸环丙孕酮片', brandName: '和双', dosageForm: '片剂', spec: '50mg', packageSpec: '50片/瓶', manufacturer: '德国拜耳', unit: '瓶', price: 398.0, stock: 30, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '50mg', category: '激素及内分泌' },
+  // 比卡鲁胺片
+  { id: did('bicalutamide', 4), genericName: '比卡鲁胺片', brandName: '朝晖先', dosageForm: '片剂', spec: '50mg', packageSpec: '28片/盒', manufacturer: '上海朝晖药业', unit: '盒', price: 198.0, stock: 60, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '50mg', category: '激素及内分泌' },
+  { id: did('bicalutamide', 5), genericName: '比卡鲁胺片', brandName: '康士得', dosageForm: '片剂', spec: '50mg', packageSpec: '28片/盒', manufacturer: '阿斯利康', unit: '盒', price: 1180.0, stock: 30, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '50mg', category: '激素及内分泌' },
+  // 非那雄胺片
+  { id: did('finasteride', 4), genericName: '非那雄胺片', brandName: '保列治', dosageForm: '片剂', spec: '5mg', packageSpec: '10片/盒', manufacturer: '默沙东', unit: '盒', price: 68.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '5mg', category: '激素及内分泌' },
+  { id: did('finasteride', 5), genericName: '非那雄胺片', brandName: '启悦', dosageForm: '片剂', spec: '1mg', packageSpec: '28片/盒', manufacturer: '河南天方药业', unit: '盒', price: 45.0, stock: 250, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '1mg', category: '激素及内分泌' },
+  // 度他雄胺软胶囊
+  { id: did('dutasteride', 2), genericName: '度他雄胺软胶囊', brandName: '安福达', dosageForm: '软胶囊', spec: '0.5mg', packageSpec: '30粒/盒', manufacturer: '葛兰素史克', unit: '盒', price: 258.0, stock: 50, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '0.5mg', category: '激素及内分泌' },
+  // 醋酸甲羟孕酮片
+  { id: did('medroxyprogesterone', 3), genericName: '醋酸甲羟孕酮片', brandName: '安宫黄体酮', dosageForm: '片剂', spec: '2mg', packageSpec: '100片/瓶', manufacturer: '浙江仙琚制药', unit: '瓶', price: 12.0, stock: 400, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '2mg', category: '激素及内分泌' },
+  { id: did('medroxyprogesterone', 4), genericName: '醋酸甲羟孕酮片', brandName: '法禄达', dosageForm: '片剂', spec: '500mg', packageSpec: '30片/盒', manufacturer: '辉瑞制药', unit: '盒', price: 880.0, stock: 20, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '500mg', category: '激素及内分泌' },
+
+  // ========== 促性腺激素释放激素类似物（GnRH激动剂） ==========
+  // 注射用亮丙瑞林微球
+  { id: did('leuprorelin', 4), genericName: '注射用亮丙瑞林微球', brandName: '抑那通', dosageForm: '注射用微球', spec: '3.75mg', packageSpec: '1支/盒', manufacturer: '武田药品', unit: '盒', price: 1380.0, stock: 30, defaultUsage: '皮下注射', defaultFrequency: '每4周1次', defaultDosage: '3.75mg', category: '激素及内分泌' },
+  { id: did('leuprorelin', 5), genericName: '注射用亮丙瑞林微球', brandName: '贝依', dosageForm: '注射用微球', spec: '3.75mg', packageSpec: '1支/盒', manufacturer: '上海丽珠制药', unit: '盒', price: 980.0, stock: 40, defaultUsage: '皮下注射', defaultFrequency: '每4周1次', defaultDosage: '3.75mg', category: '激素及内分泌' },
+  // 戈舍瑞林植入剂
+  { id: did('goserelin', 3), genericName: '戈舍瑞林植入剂', brandName: '诺雷德', dosageForm: '植入剂', spec: '3.6mg', packageSpec: '1支/盒', manufacturer: '阿斯利康', unit: '盒', price: 1680.0, stock: 25, defaultUsage: '皮下注射', defaultFrequency: '每4周1次', defaultDosage: '3.6mg', category: '激素及内分泌' },
+  { id: did('goserelin', 4), genericName: '戈舍瑞林植入剂', brandName: '诺雷德', dosageForm: '植入剂', spec: '10.8mg', packageSpec: '1支/盒', manufacturer: '阿斯利康', unit: '盒', price: 4500.0, stock: 15, defaultUsage: '皮下注射', defaultFrequency: '每12周1次', defaultDosage: '10.8mg', category: '激素及内分泌' },
+  // 注射用曲普瑞林
+  { id: did('triptorelin', 1), genericName: '注射用曲普瑞林', brandName: '达菲林', dosageForm: '注射液', spec: '3.75mg', packageSpec: '1支/盒', manufacturer: '益普生', unit: '盒', price: 1450.0, stock: 25, defaultUsage: '肌内注射', defaultFrequency: '每4周1次', defaultDosage: '3.75mg', category: '激素及内分泌' },
+
+  // ========== 雄激素类（性别肯定治疗） ==========
+  // 十一酸睾酮
+  { id: did('testosterone_undecanoate', 1), genericName: '十一酸睾酮软胶囊', brandName: '安特尔', dosageForm: '软胶囊', spec: '40mg', packageSpec: '16粒/盒', manufacturer: '欧加农', unit: '盒', price: 98.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '40mg', category: '激素及内分泌' },
+  { id: did('testosterone_undecanoate', 2), genericName: '十一酸睾酮注射液', brandName: '思特龙', dosageForm: '注射液', spec: '2ml:250mg', packageSpec: '1支/盒', manufacturer: '浙江仙琚制药', unit: '支', price: 68.0, stock: 80, defaultUsage: '肌内注射', defaultFrequency: '每4周1次', defaultDosage: '250mg', category: '激素及内分泌' },
+  // 丙酸睾酮注射液
+  { id: did('testosterone_propionate', 1), genericName: '丙酸睾酮注射液', brandName: '丙酸睾酮', dosageForm: '注射液', spec: '1ml:25mg', packageSpec: '10支/盒', manufacturer: '上海通用药业', unit: '盒', price: 25.0, stock: 120, defaultUsage: '肌内注射', defaultFrequency: '每周2次', defaultDosage: '25mg', category: '激素及内分泌' },
+  { id: did('testosterone_propionate', 2), genericName: '丙酸睾酮注射液', brandName: '丙酸睾酮', dosageForm: '注射液', spec: '1ml:50mg', packageSpec: '10支/盒', manufacturer: '华润双鹤药业', unit: '盒', price: 38.0, stock: 100, defaultUsage: '肌内注射', defaultFrequency: '每周2次', defaultDosage: '50mg', category: '激素及内分泌' },
+  // 庚酸睾酮注射液
+  { id: did('testosterone_enanthate', 1), genericName: '庚酸睾酮注射液', brandName: '仙琚', dosageForm: '注射液', spec: '1ml:100mg', packageSpec: '10支/盒', manufacturer: '浙江仙琚制药', unit: '盒', price: 85.0, stock: 60, defaultUsage: '肌内注射', defaultFrequency: '每1-2周1次', defaultDosage: '100mg', category: '激素及内分泌' },
+  // 苯丙酸诺龙注射液
+  { id: did('nandrolone', 2), genericName: '苯丙酸诺龙注射液', brandName: '苯丙酸诺龙', dosageForm: '注射液', spec: '1ml:25mg', packageSpec: '10支/盒', manufacturer: '上海通用药业', unit: '盒', price: 32.0, stock: 80, defaultUsage: '肌内注射', defaultFrequency: '每周1次', defaultDosage: '25mg', category: '激素及内分泌' },
+  // 达那唑胶囊
+  { id: did('danazol', 2), genericName: '达那唑胶囊', brandName: '联环', dosageForm: '胶囊', spec: '100mg', packageSpec: '30粒/盒', manufacturer: '江苏联环药业', unit: '盒', price: 45.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '100mg', category: '激素及内分泌' },
+
+  // ========== 男性科 / 性功能障碍用药 ==========
+  // 枸橼酸西地那非片
+  { id: did('sildenafil', 10), genericName: '枸橼酸西地那非片', brandName: '万艾可', dosageForm: '片剂', spec: '50mg', packageSpec: '5片/盒', manufacturer: '辉瑞制药', unit: '盒', price: 498.0, stock: 100, defaultUsage: '口服', defaultFrequency: '按需', defaultDosage: '50mg', category: '泌尿生殖系统用药' },
+  { id: did('sildenafil', 11), genericName: '枸橼酸西地那非片', brandName: '万艾可', dosageForm: '片剂', spec: '100mg', packageSpec: '5片/盒', manufacturer: '辉瑞制药', unit: '盒', price: 888.0, stock: 80, defaultUsage: '口服', defaultFrequency: '按需', defaultDosage: '100mg', category: '泌尿生殖系统用药' },
+  { id: did('sildenafil', 12), genericName: '枸橼酸西地那非片', brandName: '金戈', dosageForm: '片剂', spec: '25mg', packageSpec: '3片/盒', manufacturer: '广州白云山', unit: '盒', price: 88.0, stock: 150, defaultUsage: '口服', defaultFrequency: '按需', defaultDosage: '25mg', category: '泌尿生殖系统用药' },
+  { id: did('sildenafil', 13), genericName: '枸橼酸西地那非片', brandName: '金戈', dosageForm: '片剂', spec: '50mg', packageSpec: '5片/盒', manufacturer: '广州白云山', unit: '盒', price: 198.0, stock: 180, defaultUsage: '口服', defaultFrequency: '按需', defaultDosage: '50mg', category: '泌尿生殖系统用药' },
+  { id: did('sildenafil', 14), genericName: '枸橼酸西地那非片', brandName: '金戈', dosageForm: '片剂', spec: '100mg', packageSpec: '5片/盒', manufacturer: '广州白云山', unit: '盒', price: 348.0, stock: 120, defaultUsage: '口服', defaultFrequency: '按需', defaultDosage: '100mg', category: '泌尿生殖系统用药' },
+  // 他达拉非片
+  { id: did('tadalafil', 10), genericName: '他达拉非片', brandName: '希爱力', dosageForm: '片剂', spec: '20mg', packageSpec: '4片/盒', manufacturer: '礼来制药', unit: '盒', price: 348.0, stock: 100, defaultUsage: '口服', defaultFrequency: '按需', defaultDosage: '20mg', category: '泌尿生殖系统用药' },
+  { id: did('tadalafil', 11), genericName: '他达拉非片', brandName: '希爱力', dosageForm: '片剂', spec: '5mg', packageSpec: '28片/盒', manufacturer: '礼来制药', unit: '盒', price: 598.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '5mg', category: '泌尿生殖系统用药' },
+  { id: did('tadalafil', 12), genericName: '他达拉非片', brandName: '神度', dosageForm: '片剂', spec: '20mg', packageSpec: '2片/盒', manufacturer: '齐鲁制药', unit: '盒', price: 78.0, stock: 150, defaultUsage: '口服', defaultFrequency: '按需', defaultDosage: '20mg', category: '泌尿生殖系统用药' },
+  // 盐酸达泊西汀片
+  { id: did('dapoxetine', 6), genericName: '盐酸达泊西汀片', brandName: '必利劲', dosageForm: '片剂', spec: '30mg', packageSpec: '3片/盒', manufacturer: '美纳里尼', unit: '盒', price: 248.0, stock: 150, defaultUsage: '口服', defaultFrequency: '按需', defaultDosage: '30mg', category: '泌尿生殖系统用药' },
+  { id: did('dapoxetine', 7), genericName: '盐酸达泊西汀片', brandName: '必利劲', dosageForm: '片剂', spec: '60mg', packageSpec: '3片/盒', manufacturer: '美纳里尼', unit: '盒', price: 388.0, stock: 80, defaultUsage: '口服', defaultFrequency: '按需', defaultDosage: '60mg', category: '泌尿生殖系统用药' },
+  { id: did('dapoxetine', 8), genericName: '盐酸达泊西汀片', brandName: '艾时达', dosageForm: '片剂', spec: '30mg', packageSpec: '3片/盒', manufacturer: '四川科伦', unit: '盒', price: 98.0, stock: 200, defaultUsage: '口服', defaultFrequency: '按需', defaultDosage: '30mg', category: '泌尿生殖系统用药' },
+  { id: did('dapoxetine', 9), genericName: '盐酸达泊西汀片', brandName: '艾时达', dosageForm: '片剂', spec: '60mg', packageSpec: '3片/盒', manufacturer: '四川科伦', unit: '盒', price: 158.0, stock: 120, defaultUsage: '口服', defaultFrequency: '按需', defaultDosage: '60mg', category: '泌尿生殖系统用药' },
+  // 甲磺酸酚妥拉明片
+  { id: did('phentolamine', 2), genericName: '甲磺酸酚妥拉明片', brandName: '伟哥', dosageForm: '片剂', spec: '40mg', packageSpec: '3片/盒', manufacturer: '北京曙光药业', unit: '盒', price: 58.0, stock: 120, defaultUsage: '口服', defaultFrequency: '按需', defaultDosage: '40mg', category: '泌尿生殖系统用药' },
+  // 盐酸阿扑吗啡舌下片
+  { id: did('apomorphine', 1), genericName: '盐酸阿扑吗啡舌下片', brandName: '威尼乐', dosageForm: '舌下片', spec: '2mg', packageSpec: '2片/盒', manufacturer: '天方药业', unit: '盒', price: 88.0, stock: 80, defaultUsage: '舌下含服', defaultFrequency: '按需', defaultDosage: '2mg', category: '泌尿生殖系统用药' },
+  // 前列地尔尿道栓
+  { id: did('alprostadil', 3), genericName: '前列地尔尿道栓', brandName: '比法尔', dosageForm: '栓剂', spec: '0.1mg', packageSpec: '1枚/盒', manufacturer: '美国NexMed', unit: '盒', price: 128.0, stock: 50, defaultUsage: '尿道给药', defaultFrequency: '按需', defaultDosage: '0.1mg', category: '泌尿生殖系统用药' },
 
 ];
 
