@@ -1,5 +1,15 @@
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from './scales';
+
+/**
+ * 判断辅助检查项是否为心理测评量表（key 以 'scale-' 开头）。
+ * 若是，返回 scales.ts 中的原始 key；否则返回 null。
+ */
+export function getScaleKeyFromAuxExamKey(itemKey: string): string | null {
+  if (!itemKey || !itemKey.startsWith('scale-')) return null;
+  return itemKey.slice('scale-'.length);
+}
 
 export interface PhysicalExam {
   general: string;
@@ -335,11 +345,25 @@ export const PSYCHOLOGICAL_ASSESSMENT_SCALES: PsychologicalScale[] = [
   { key: '金赛性学调查', name: '金赛性学量表', englishAbbr: '', category: 'other' },
 ];
 
+/**
+ * 根据量表 key 获取显示名称。
+ * 优先从全量量表库（SCALE_LIST_FOR_EXAM，393 个）查找；
+ * 找不到时回退到旧版 PSYCHOLOGICAL_ASSESSMENT_SCALES（兼容已保存病历中的旧 key）；
+ * 都找不到则直接返回 key。
+ */
 export const getAssessmentScaleDisplayName = (key: string): string => {
-  const s = PSYCHOLOGICAL_ASSESSMENT_SCALES.find((x) => x.key === key);
-  if (!s) return key;
-  if (s.englishAbbr) return `${s.name}(${s.englishAbbr})`;
-  return s.name;
+  const lowerKey = key.toLowerCase();
+  const fullMatch = SCALE_LIST_FOR_EXAM.find(
+    (s) => s.key.toLowerCase() === lowerKey,
+  );
+  if (fullMatch) return fullMatch.name;
+
+  const legacy = PSYCHOLOGICAL_ASSESSMENT_SCALES.find((x) => x.key === key);
+  if (legacy) {
+    if (legacy.englishAbbr) return `${legacy.name}(${legacy.englishAbbr})`;
+    return legacy.name;
+  }
+  return key;
 };
 
 /**
@@ -354,22 +378,89 @@ export const getAssessmentScaleDisplayName = (key: string): string => {
  * 2. 特殊中文 key 用显式映射
  * 3. 其余 key 走规范化兜底
  */
+/**
+ * 将临床量表 key / 名称转换为 scales.ts 中的 URL key（用于 /assessment/:scaleKey 路由）。
+ *
+ * 新逻辑（全量 393 量表）：
+ * 1. 先在 SCALE_LIST_FOR_EXAM 中按 key 精确匹配 → 直接返回 key
+ * 2. 再按 name 模糊匹配 → 返回对应 key
+ * 3. 旧版显式映射兜底（兼容已保存病历中的旧 key）
+ * 4. 规范化 key 兜底
+ */
 export function getScaleUrlKey(clinicalKey: string): string {
-  // 显式映射（中文名 → scales.ts key）
+  if (!clinicalKey) return clinicalKey;
+  const lower = clinicalKey.toLowerCase().trim();
+
+  // 1. 精确 key 匹配（全量量表库）
+  const exactMatch = SCALE_LIST_FOR_EXAM.find(
+    (s) => s.key.toLowerCase() === lower,
+  );
+  if (exactMatch) return exactMatch.key;
+
+  // 2. 名称匹配：支持中文名称、英文缩写括号形式
+  const nameMatch = SCALE_LIST_FOR_EXAM.find((s) => {
+    const sLower = s.name.toLowerCase();
+    // 名称包含关键词，或关键词包含名称（双向匹配）
+    return sLower.includes(lower) || lower.includes(sLower);
+  });
+  if (nameMatch) return nameMatch.key;
+
+  // 3. 旧版显式映射（兼容已保存病历中的旧 key）
   const explicitMap: Record<string, string> = {
     'IQ测验': 'iq',
     '金赛性学调查': 'kinsey',
+    'SCL-90': 'scl90',
+    'scl-90': 'scl90',
+    'PHQ-9': 'phq9',
+    'phq-9': 'phq9',
+    'GAD-7': 'gad7',
+    'gad-7': 'gad7',
+    'HRSD': 'hrsd',
+    'HAMD': 'hamd',
+    'hamd': 'hamd',
+    'HAMA': 'hama',
+    'hama': 'hama',
   };
   if (explicitMap[clinicalKey]) return explicitMap[clinicalKey];
 
-  // 优先用 englishAbbr 规范化
-  const scale = PSYCHOLOGICAL_ASSESSMENT_SCALES.find((s) => s.key === clinicalKey);
-  if (scale?.englishAbbr) {
-    return scale.englishAbbr.toLowerCase().replace(/[^a-z0-9]/g, '');
+  // 4. 兜底：规范化 key
+  return clinicalKey.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * 从一段文本（如治疗计划 details）中提取出所有能匹配到的量表 key。
+ * 返回 scales.ts 中对应的 key 数组（用于生成二维码 URL）。
+ */
+export function extractScaleKeysFromText(text: string): string[] {
+  if (!text) return [];
+  const found: string[] = [];
+  const seen = new Set<string>();
+
+  for (const scale of SCALE_LIST_FOR_EXAM) {
+    // 用 key 和名称双向匹配
+    const lowerText = text.toLowerCase();
+    const keyHit = scale.key.length >= 3 && lowerText.includes(scale.key.toLowerCase());
+    const nameHit = lowerText.includes(scale.name.toLowerCase());
+    if (keyHit || nameHit) {
+      if (!seen.has(scale.key)) {
+        seen.add(scale.key);
+        found.push(scale.key);
+      }
+    }
   }
 
-  // 兜底：规范化 key
-  return clinicalKey.toLowerCase().replace(/[^a-z0-9]/g, '');
+  // 旧版量表兼容（28 个）：避免漏匹配
+  for (const s of PSYCHOLOGICAL_ASSESSMENT_SCALES) {
+    if (text.includes(s.name) || text.includes(s.key) || (s.englishAbbr && text.includes(s.englishAbbr))) {
+      const urlKey = getScaleUrlKey(s.key);
+      if (urlKey && !seen.has(urlKey)) {
+        seen.add(urlKey);
+        found.push(urlKey);
+      }
+    }
+  }
+
+  return found;
 }
 
 export function formatPrescriptionDisplay(

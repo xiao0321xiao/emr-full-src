@@ -4,6 +4,10 @@ export interface AuxExamItem {
   defaultResult?: string;
   presetResults: string[];
   aliases?: string[];
+  /** 是否为心理测评量表（用于生成测评二维码） */
+  isScale?: boolean;
+  /** 量表在 scales.ts 中的原始 key（用于二维码 URL） */
+  scaleKey?: string;
 }
 
 export interface AuxExamCategory {
@@ -2941,3 +2945,23 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
 export function getTotalAuxExamCount(): number {
   return AUXILIARY_EXAM_CATEGORIES.reduce((sum, cat) => sum + cat.items.length, 0);
 }
+
+// ===== 全量心理测评量表（393个，从 scales.ts 注入到精神心理测评分类）=====
+import { SCALE_LIST_FOR_EXAM } from './scales';
+
+{
+  const psychCat = AUXILIARY_EXAM_CATEGORIES.find((c) => c.key === 'psych-assessment');
+  if (psychCat) {
+    // 用全量量表库替换原有 ~40 个量表，保持其他分类不变
+    psychCat.items = SCALE_LIST_FOR_EXAM.map((s) => ({
+      key: `scale-${s.key}`,
+      name: s.name,
+      defaultResult: '待测评',
+      presetResults: ['', '待测评', '正常范围', '轻度异常', '中度异常', '重度异常'],
+      isScale: true,
+      scaleKey: s.key,
+    }));
+  }
+}
+
+export { SCALE_LIST_FOR_EXAM };
