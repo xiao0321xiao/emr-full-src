@@ -9,6 +9,8 @@ import {
 } from '@client/src/api/clinic';
 import type { ClinicRecord } from '@shared/api.interface';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { getDepartmentDisplayName } from '@client/src/utils/department-map';
+import { printClinicRecord } from '@client/src/utils/clinic-print';
 import {
   Shield,
   LogOut,
@@ -130,6 +132,10 @@ const AdminClinicRecordsPage: React.FC = () => {
   const handleSearch = () => {
     setPage(1);
     fetchRecords();
+  };
+
+  const handlePrint = (record: ClinicRecord): void => {
+    printClinicRecord(record);
   };
 
   const handleDelete = async (id: string) => {
@@ -435,9 +441,9 @@ const AdminClinicRecordsPage: React.FC = () => {
                         <td className="px-4 py-3 text-center text-gray-600">
                           {record.age ? `${record.age}岁` : '-'}
                         </td>
-                        <td className="px-4 py-3 text-gray-700">
-                          {record.department}
-                        </td>
+                        <td className="px-4 py-3 text-gray-700 min-w-[100px] max-w-[160px] break-words leading-snug">
+                           {getDepartmentDisplayName(record.department)}
+                         </td>
                         <td className="px-4 py-3 text-center text-gray-600 whitespace-nowrap">
                           {record.visitDate}
                         </td>
@@ -445,7 +451,7 @@ const AdminClinicRecordsPage: React.FC = () => {
                           {getMainDiagnosis(record)}
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex items-center justify-center gap-3">
+                          <div className="flex items-center justify-center gap-3 flex-wrap">
                             <button
                               onClick={() =>
                                 navigate(`/admin/clinic/records/${record.id}`)
@@ -454,6 +460,12 @@ const AdminClinicRecordsPage: React.FC = () => {
                             >
                               <Eye className="w-4 h-4" />
                               查看
+                            </button>
+                            <button
+                              onClick={() => handlePrint(record)}
+                              className="flex items-center gap-1 text-[#3182ce] hover:text-[#2c5282] text-[14px] font-medium transition-colors"
+                            >
+                              打印
                             </button>
                             <button
                               onClick={() =>

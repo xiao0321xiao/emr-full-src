@@ -2289,6 +2289,10 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
   { id: did('estradiol-val', 3), genericName: '戊酸雌二醇片', brandName: '补佳乐', dosageForm: '片剂', spec: '2mg', packageSpec: '21片/盒', manufacturer: '拜耳医药', unit: '盒', price: 58.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '2mg', category: '内分泌' },
   // 雌二醇凝胶
   { id: did('estradiol-gel', 1), genericName: '雌二醇凝胶', brandName: '雌二醇凝胶', dosageForm: '凝胶剂', spec: '40g:24mg', packageSpec: '1支/盒', manufacturer: '健民药业', unit: '支', price: 88.0, stock: 100, defaultUsage: '外用', defaultFrequency: '每日1次(QD)', defaultDosage: '1.5g(含雌二醇0.9mg)', category: '内分泌' },
+  { id: did('estradiol-gel', 2), genericName: '雌二醇凝胶', brandName: '爱斯妥', dosageForm: '凝胶剂', spec: '0.06% 80g', packageSpec: '1支/盒', manufacturer: 'Besins Healthcare', unit: '支', price: 168.0, stock: 60, defaultUsage: '外用', defaultFrequency: '每日1次(QD)', defaultDosage: '2.5g(含雌二醇1.5mg)', category: '内分泌' },
+  // 雌二醇片
+  { id: did('estradiol-tab', 1), genericName: '雌二醇片', brandName: '雌二醇', dosageForm: '片剂', spec: '1mg', packageSpec: '28片/盒', manufacturer: '浙江仙琚制药', unit: '盒', price: 58.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '1mg', category: '内分泌' },
+  { id: did('estradiol-tab', 2), genericName: '雌二醇片', brandName: '诺坤复', dosageForm: '片剂', spec: '2mg', packageSpec: '28片/盒', manufacturer: 'Novo Nordisk', unit: '盒', price: 128.0, stock: 50, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '2mg', category: '内分泌' },
   // 苯甲酸雌二醇注射液
   { id: did('estradiol-benzoate', 1), genericName: '苯甲酸雌二醇注射液', brandName: '苯甲酸雌二醇', dosageForm: '注射液', spec: '1ml:2mg', packageSpec: '10支/盒', manufacturer: '华润双鹤', unit: '盒', price: 68.0, stock: 80, defaultUsage: '肌内注射', defaultFrequency: '每周2-3次', defaultDosage: '2mg', category: '内分泌' },
   { id: did('estradiol-benzoate', 2), genericName: '苯甲酸雌二醇注射液', brandName: '苯甲酸雌二醇', dosageForm: '注射液', spec: '1ml:2mg', packageSpec: '10支/盒', manufacturer: '上海通用药业', unit: '盒', price: 58.0, stock: 100, defaultUsage: '肌内注射', defaultFrequency: '每周2-3次', defaultDosage: '2mg', category: '内分泌' },

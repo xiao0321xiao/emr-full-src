@@ -26,8 +26,10 @@ import {
   Send,
   Undo2,
   X,
+  Search,
 } from 'lucide-react';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 
 const DEPARTMENT_OPTIONS = [
   { value: '精神科', label: '精神科' },
@@ -41,6 +43,51 @@ const DEPARTMENT_OPTIONS = [
   { value: '眼科', label: '眼科' },
   { value: '耳鼻喉科', label: '耳鼻喉科' },
   { value: '口腔科', label: '口腔科' },
+];
+
+interface DoctorItem {
+  id: string;
+  name: string;
+  department: string;
+  title: string;
+}
+
+const DOCTOR_LIST: DoctorItem[] = [
+  // 精神科
+  { id: 'd001', name: '张明远', department: '精神科', title: '主任医师' },
+  { id: 'd002', name: '李文华', department: '精神科', title: '副主任医师' },
+  { id: 'd003', name: '王志强', department: '精神科', title: '主治医师' },
+  { id: 'd004', name: '陈晓燕', department: '精神科', title: '主治医师' },
+  { id: 'd005', name: '刘建国', department: '精神科', title: '住院医师' },
+  // 心理科
+  { id: 'd006', name: '赵雅琴', department: '心理科', title: '主任医师' },
+  { id: 'd007', name: '孙丽娟', department: '心理科', title: '副主任医师' },
+  { id: 'd008', name: '周海涛', department: '心理科', title: '主治医师' },
+  { id: 'd009', name: '吴思琪', department: '心理科', title: '心理治疗师' },
+  { id: 'd010', name: '郑晓峰', department: '心理科', title: '主治医师' },
+  // 儿童精神科
+  { id: 'd011', name: '黄婉清', department: '儿童精神科', title: '主任医师' },
+  { id: 'd012', name: '林小燕', department: '儿童精神科', title: '副主任医师' },
+  // 内科
+  { id: 'd013', name: '马伟东', department: '内科', title: '主任医师' },
+  { id: 'd014', name: '高淑芬', department: '内科', title: '副主任医师' },
+  { id: 'd015', name: '何志明', department: '内科', title: '主治医师' },
+  { id: 'd016', name: '罗红梅', department: '内科', title: '主治医师' },
+  // 外科
+  { id: 'd017', name: '梁伟强', department: '外科', title: '主任医师' },
+  { id: 'd018', name: '谢俊杰', department: '外科', title: '副主任医师' },
+  { id: 'd019', name: '宋晓东', department: '外科', title: '主治医师' },
+  // 妇儿科
+  { id: 'd020', name: '叶秀兰', department: '妇科', title: '主任医师' },
+  { id: 'd021', name: '范晓红', department: '妇科', title: '副主任医师' },
+  { id: 'd022', name: '许佳怡', department: '儿科', title: '主任医师' },
+  { id: 'd023', name: '韩子轩', department: '儿科', title: '主治医师' },
+  // 其他科室
+  { id: 'd024', name: '冯丽萍', department: '皮肤科', title: '副主任医师' },
+  { id: 'd025', name: '董建国', department: '皮肤科', title: '主治医师' },
+  { id: 'd026', name: '程晓光', department: '眼科', title: '主任医师' },
+  { id: 'd027', name: '曹慧敏', department: '耳鼻喉科', title: '副主任医师' },
+  { id: 'd028', name: '田梦琪', department: '口腔科', title: '主治医师' },
 ];
 
 const AdminClinicDetailPage: React.FC = () => {
@@ -67,6 +114,11 @@ const AdminClinicDetailPage: React.FC = () => {
 
   // 可编辑字段的本地状态
   const [editForm, setEditForm] = useState<UpdateClinicRecordRequest>({});
+
+  // 医生选择器状态
+  const [doctorSelectorOpen, setDoctorSelectorOpen] = useState(false);
+  const [doctorSearch, setDoctorSearch] = useState('');
+  const [doctorDeptFilter, setDoctorDeptFilter] = useState('');
 
   useEffect(() => {
     if (!isAdmin) {
@@ -479,6 +531,153 @@ const AdminClinicDetailPage: React.FC = () => {
           </div>
         )}
 
+        {/* 医师签名选择弹窗 */}
+        {doctorSelectorOpen && (
+          <div
+            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+            onClick={() => setDoctorSelectorOpen(false)}
+          >
+            <div
+              className="bg-white rounded-lg w-full max-w-lg overflow-hidden flex flex-col"
+              style={{ maxHeight: '80vh' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between p-4 border-b border-gray-100">
+                <h3 className="text-lg font-bold text-gray-800">选择医师</h3>
+                <button
+                  onClick={() => setDoctorSelectorOpen(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                  aria-label="关闭"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              {/* 搜索 + 科室筛选 */}
+              <div className="p-4 border-b border-gray-100 space-y-3">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={doctorSearch}
+                    onChange={(e) => setDoctorSearch(e.target.value)}
+                    placeholder="搜索医师姓名..."
+                    className="w-full pl-9 pr-3 py-2 text-[14px] border border-gray-300 rounded-md focus:outline-none focus:border-[#3182ce] focus:ring-1 focus:ring-[#3182ce]/30 bg-white"
+                  />
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[13px] text-gray-500">科室：</span>
+                  <button
+                    onClick={() => setDoctorDeptFilter('')}
+                    className={`px-2.5 py-1 text-[12px] rounded-full transition-all ${
+                      !doctorDeptFilter
+                        ? 'text-white'
+                        : 'text-gray-600 bg-gray-100 hover:bg-gray-200'
+                    }`}
+                    style={{
+                      backgroundColor: !doctorDeptFilter ? '#3182ce' : undefined,
+                    }}
+                  >
+                    全部
+                  </button>
+                  {['精神科', '心理科', '儿童精神科', '内科', '外科', '妇科', '儿科', '皮肤科'].map(
+                    (dept) => (
+                      <button
+                        key={dept}
+                        onClick={() => setDoctorDeptFilter(dept)}
+                        className={`px-2.5 py-1 text-[12px] rounded-full transition-all ${
+                          doctorDeptFilter === dept
+                            ? 'text-white'
+                            : 'text-gray-600 bg-gray-100 hover:bg-gray-200'
+                        }`}
+                        style={{
+                          backgroundColor: doctorDeptFilter === dept ? '#3182ce' : undefined,
+                        }}
+                      >
+                        {dept}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+              {/* 医生列表 */}
+              <div className="flex-1 overflow-y-auto">
+                {DOCTOR_LIST.filter((doc) => {
+                  const matchSearch = !doctorSearch || doc.name.includes(doctorSearch);
+                  const matchDept = !doctorDeptFilter || doc.department === doctorDeptFilter;
+                  return matchSearch && matchDept;
+                }).length === 0 ? (
+                  <div className="py-12 text-center text-gray-400 text-[14px]">
+                    未找到匹配的医师
+                  </div>
+                ) : (
+                  <div className="divide-y divide-gray-50">
+                    {DOCTOR_LIST.filter((doc) => {
+                      const matchSearch = !doctorSearch || doc.name.includes(doctorSearch);
+                      const matchDept = !doctorDeptFilter || doc.department === doctorDeptFilter;
+                      return matchSearch && matchDept;
+                    }).map((doc) => (
+                      <button
+                        key={doc.id}
+                        onClick={() => {
+                          setEditForm((prev) => ({ ...prev, doctorName: doc.name }));
+                          setDoctorSelectorOpen(false);
+                          toast.success(`已选择医师：${doc.name}`);
+                        }}
+                        className={`w-full px-4 py-3 flex items-center justify-between hover:bg-blue-50 transition-colors text-left ${
+                          editForm.doctorName === doc.name ? 'bg-blue-50' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div
+                            className="w-9 h-9 rounded-full flex items-center justify-center text-white text-[14px] font-medium flex-shrink-0"
+                            style={{ backgroundColor: '#3182ce' }}
+                          >
+                            {doc.name.charAt(0)}
+                          </div>
+                          <div>
+                            <div className="text-[14px] font-medium text-gray-800">
+                              {doc.name}
+                              <span className="ml-2 text-[12px] text-[#3182ce]">
+                                电子签名
+                              </span>
+                            </div>
+                            <div className="text-[12px] text-gray-500">
+                              {doc.department} · {doc.title}
+                            </div>
+                          </div>
+                        </div>
+                        {editForm.doctorName === doc.name && (
+                          <CheckCircle2
+                            className="w-5 h-5 flex-shrink-0"
+                            style={{ color: '#3182ce' }}
+                          />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="p-3 border-t border-gray-100 flex justify-end gap-2 bg-gray-50">
+                <button
+                  onClick={() => setDoctorSelectorOpen(false)}
+                  className="px-4 py-1.5 text-[13px] text-gray-600 border border-gray-300 rounded-md hover:bg-white transition-all"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={() => {
+                    setEditForm((prev) => ({ ...prev, doctorName: '' }));
+                    setDoctorSelectorOpen(false);
+                  }}
+                  className="px-4 py-1.5 text-[13px] text-gray-600 border border-gray-300 rounded-md hover:bg-white transition-all"
+                >
+                  清除选择
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {loading ? (
           <div
             className="bg-white rounded-lg p-16 text-center"
@@ -586,8 +785,8 @@ const AdminClinicDetailPage: React.FC = () => {
                       size="default"
                     />
                   ) : (
-                    <p className="text-[14px] text-gray-800 py-2">
-                      {record.department}
+                    <p className="text-[14px] text-gray-800 py-2 break-words">
+                      {getDepartmentDisplayName(record.department)}
                     </p>
                   )}
                 </div>
@@ -1024,23 +1223,35 @@ const AdminClinicDetailPage: React.FC = () => {
                 医生信息
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className={labelClass}>医生姓名</label>
-                  {isEditing ? (
-                    <input
-                      type="text"
-                      value={editForm.doctorName || ''}
-                      onChange={(e) =>
-                        updateField('doctorName', e.target.value)
-                      }
-                      className={inputClass}
-                    />
-                  ) : (
-                    <p className="text-[14px] text-gray-800 py-2">
-                      {record.doctorName || '-'}
-                    </p>
-                  )}
-                </div>
+                 <div>
+                   <label className={labelClass}>医生姓名</label>
+                   {isEditing ? (
+                     <div>
+                       <button
+                         type="button"
+                         onClick={() => {
+                           setDoctorSearch('');
+                           setDoctorDeptFilter('');
+                           setDoctorSelectorOpen(true);
+                         }}
+                         className="w-full px-3 py-2 text-[14px] text-left border border-gray-300 rounded-md hover:border-[#3182ce] focus:outline-none focus:border-[#3182ce] focus:ring-1 focus:ring-[#3182ce]/30 bg-white transition-all"
+                       >
+                         {editForm.doctorName ? (
+                           <span className="flex items-center justify-between">
+                             <span className="text-gray-800">{editForm.doctorName}</span>
+                             <span className="text-[12px] text-[#3182ce] ml-2">电子签名</span>
+                           </span>
+                         ) : (
+                           <span className="text-gray-400">未设置（点击选择医师）</span>
+                         )}
+                       </button>
+                     </div>
+                   ) : (
+                     <p className="text-[14px] text-gray-800 py-2">
+                       {record.doctorName || '-'}
+                     </p>
+                   )}
+                 </div>
                 <div>
                   <label className={labelClass}>创建时间</label>
                   <p className="text-[14px] text-gray-800 py-2">
