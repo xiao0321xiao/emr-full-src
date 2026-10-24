@@ -706,19 +706,40 @@ export default function ClinicRecordsPage() {
                       <td className="px-4 py-3 text-slate-600 max-w-[180px] truncate">
                         {getDiagnosisDisplay(record)}
                       </td>
-                        <td className="px-4 py-3 text-slate-600">
-                          {record.doctorName && record.doctorName !== '未设置' ? (
-                            record.doctorName
-                          ) : (
-                            <button
-                              type="button"
-                              className="text-blue-600 hover:text-blue-700 underline cursor-pointer"
-                               onClick={() => handleViewAndEdit(record)}
-                            >
-                              未设置
-                            </button>
-                          )}
-                        </td>
+                         <td className="px-4 py-3 text-slate-600">
+                           {(() => {
+                             const names = record.doctorName
+                               ? record.doctorName.split(/[,，、]/).filter(Boolean)
+                               : [];
+                             if (names.length === 0) {
+                               return (
+                                 <button
+                                   type="button"
+                                   className="text-blue-600 hover:text-blue-700 underline cursor-pointer"
+                                    onClick={() => handleViewAndEdit(record)}
+                                 >
+                                   未设置
+                                 </button>
+                               );
+                             }
+                             if (names.length === 1 && names[0] === '未设置') {
+                               return (
+                                 <button
+                                   type="button"
+                                   className="text-blue-600 hover:text-blue-700 underline cursor-pointer"
+                                    onClick={() => handleViewAndEdit(record)}
+                                 >
+                                   未设置
+                                 </button>
+                               );
+                             }
+                             return (
+                               <span className="text-slate-700">
+                                 {names.join('、')}
+                               </span>
+                             );
+                           })()}
+                         </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
                            <Button
@@ -849,18 +870,20 @@ export default function ClinicRecordsPage() {
                         {renderEditField('联系电话', 'phone', editForm.phone || '')}
                         {renderEditField('科室', 'department', editForm.department || '')}
                         {renderEditField('就诊日期', 'visitDate', editForm.visitDate || '')}
-                         <div className="space-y-1.5">
-                           <Label className="text-xs text-slate-500">医生</Label>
-                           <DoctorSelect
-                             value={editForm.doctorName || ''}
-                             onChange={(doc) =>
-                               setEditForm((prev) => ({
-                                 ...prev,
-                                 doctorName: doc.name,
-                               }))
-                             }
-                             placeholder="选择医师"
-                           />
+                         <div className="space-y-1.5 col-span-1">
+                           <Label className="text-xs text-slate-500">医生（MDT多学科会诊）</Label>
+                            <DoctorSelect
+                              value=""
+                              multiValue={(editForm.doctorName || '').split(/[,，、]/).filter(Boolean)}
+                              onMultiChange={(docs) =>
+                                setEditForm((prev) => ({
+                                  ...prev,
+                                  doctorName: docs.map((d) => d.name).join('、'),
+                                }))
+                              }
+                              placeholder="选择医师（可多选）"
+                              multiple
+                            />
                          </div>
                        </>
                      ) : (
@@ -871,7 +894,14 @@ export default function ClinicRecordsPage() {
                          {renderField('联系电话', detailRecord.phone)}
                          {renderField('科室', getDepartmentDisplayName(detailRecord.department))}
                          {renderField('就诊日期', formatDate(detailRecord.visitDate))}
-                         {renderField('医生', detailRecord.doctorName)}
+                         {renderField('医生', (() => {
+                           const names = detailRecord.doctorName
+                             ? detailRecord.doctorName.split(/[,，、]/).filter(Boolean)
+                             : [];
+                           return names.length > 0 && !(names.length === 1 && names[0] === '未设置')
+                             ? names.join('、')
+                             : '未设置';
+                         })())}
                       </>
                     )}
                   </div>
@@ -1136,32 +1166,58 @@ export default function ClinicRecordsPage() {
                     : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.healthEducation || '-'}</p>}
                 </div>
 
-                 {/* 医生签名 */}
-                  <div className="pt-3 border-t border-slate-200 flex justify-end items-end gap-4">
-                    <div className="text-right">
-                      <div className="text-sm text-slate-500">医师签名</div>
-                      {detailRecord.doctorName ? (
-                        <div className="text-base font-medium text-slate-700 mt-1">
-                          {detailRecord.doctorName}
-                        </div>
-                      ) : editing ? null : (
-                        <button
-                          type="button"
-                          className="text-base font-medium text-blue-600 hover:text-blue-700 underline cursor-pointer mt-1"
-                          onClick={handleEdit}
-                        >
-                          未设置
-                        </button>
-                      )}
-                    </div>
-                    {detailRecord.doctorName && (
-                      <Image
-                        src={getDoctorSignature(detailRecord.doctorName)}
-                        alt="医师签名"
-                        className="h-14 w-auto"
-                      />
-                    )}
-                  </div>
+                  {/* 医生签名 */}
+                   <div className="pt-3 border-t border-slate-200 flex justify-end items-end gap-6 flex-wrap">
+                     {editing ? (
+                       <div className="w-64">
+                         <div className="text-xs text-slate-500 mb-1.5">医师签名（MDT多学科会诊，可多选）</div>
+                            <DoctorSelect
+                              value=""
+                              multiValue={(editForm.doctorName || '').split(/[,，、]/).filter(Boolean)}
+                              onMultiChange={(docs) =>
+                                setEditForm((prev) => ({
+                                  ...prev,
+                                  doctorName: docs.map((d) => d.name).join('、'),
+                                }))
+                              }
+                              placeholder="选择医师（可多选）"
+                              multiple
+                            />
+                       </div>
+                     ) : (
+                       (() => {
+                         const names = detailRecord.doctorName
+                           ? detailRecord.doctorName.split(/[,，、]/).filter(Boolean)
+                           : [];
+                         const validNames = names.filter((n) => n && n !== '未设置');
+                         if (validNames.length === 0) {
+                           return (
+                             <div className="text-right">
+                               <div className="text-sm text-slate-500">医师签名</div>
+                               <button
+                                 type="button"
+                                 className="text-base font-medium text-blue-600 hover:text-blue-700 underline cursor-pointer mt-1"
+                                 onClick={handleEdit}
+                               >
+                                 未设置
+                               </button>
+                             </div>
+                           );
+                         }
+                         return validNames.map((name) => (
+                           <div key={name} className="text-right flex-shrink-0">
+                             <div className="text-sm text-slate-500">医师签名</div>
+                             <div className="text-base font-medium text-slate-700 mt-1">{name}</div>
+                             <Image
+                               src={getDoctorSignature(name)}
+                               alt={`${name} 签名`}
+                               className="h-14 w-auto mt-1 ml-auto"
+                             />
+                           </div>
+                         ));
+                       })()
+                     )}
+                   </div>
               </div>
             )}
           </div>

@@ -57,7 +57,7 @@ export class ClinicService {
       : dto.department ?? '';
     const department = this.truncateVarchar(departmentRaw, 50);
     const visitDate = this.truncateVarchar(dto.visitDate, 30);
-    const doctorName = this.truncateVarchar(dto.doctorName, 50);
+    const doctorName = this.truncateVarchar(dto.doctorName, 200);
     const preliminaryImpressionsJson = JSON.stringify(dto.preliminaryImpressions ?? []);
 
     const [result] = await this.db
@@ -372,7 +372,7 @@ export class ClinicService {
       patch.prescriptions = JSON.stringify(dto.prescriptions ?? []);
     }
     if (dto.doctorName !== undefined) {
-      patch.doctorName = this.truncateVarchar(dto.doctorName, 50);
+      patch.doctorName = this.truncateVarchar(dto.doctorName, 200);
     }
     return patch;
   }

@@ -868,7 +868,7 @@ export const clinicRecords = pgTable("clinic_records", {
    * @type { drugKey: string, drugName: string, form?: string, specLabel?: string, manufacturer?: string, dosage?: string, frequency?: string, timeOfDay?: string, route?: string, durationDays?: number, quantity?: number }[]
    */
   prescriptions: jsonb("prescriptions").default('[]'),
-  doctorName: varchar("doctor_name", { length: 50 }),
+  doctorName: varchar("doctor_name", { length: 200 }),
   userId: userProfile("user_id").default(sql`CASE
     WHEN (current_setting('app.user_id'::text, true) = ''::text) THEN NULL`),
   /**

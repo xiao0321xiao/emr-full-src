@@ -302,7 +302,7 @@ export function SurgeryPicker({
           )}
 
           {/* 右侧结果列表 */}
-          <div className="flex-1 flex flex-col min-w-0">
+          <div className="flex-1 flex flex-col min-w-0 min-h-0">
             <div className="px-4 py-2 text-xs text-slate-500 border-b border-slate-100 flex items-center justify-between">
               <span>
                 {keyword.trim()
@@ -322,7 +322,7 @@ export function SurgeryPicker({
               )}
             </div>
 
-            <ScrollArea className="flex-1">
+            <div className="flex-1 min-h-0 overflow-y-auto">
               {loading && data.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 text-slate-400">
                   <Loader2 size={28} className="animate-spin mb-3" />
@@ -419,7 +419,7 @@ export function SurgeryPicker({
                   })}
                 </div>
               )}
-            </ScrollArea>
+            </div>
           </div>
         </div>
 
