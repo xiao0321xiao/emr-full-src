@@ -73,12 +73,12 @@ import {
   type AuxExamItem,
 } from '@client/src/data/auxiliary-exam';
 import {
-  SURGERY_LIBRARY,
   SURGERY_DEPARTMENTS,
   ANESTHESIA_TYPES,
-  type SurgeryItem,
   needsAnesthesia,
 } from '@client/src/data/surgery-library';
+import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { USAGE_OPTIONS } from '@client/src/data/drug-database';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
@@ -227,9 +227,22 @@ const ClinicConsultPage = () => {
 
   // 手术选择弹窗
   const [surgeryDialogOpen, setSurgeryDialogOpen] = useState(false);
-  const [surgerySearch, setSurgerySearch] = useState('');
-  const [surgeryDeptFilter, setSurgeryDeptFilter] = useState('all');
-  const [surgeryDraft, setSurgeryDraft] = useState<Record<string, { selected: boolean; surgeryDate: string; anesthesia: string; surgeon: string }>>({});
+  const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
+  const [surgeryDraft, setSurgeryDraft] = useState<{
+    name: string;
+    code: string;
+    surgeryDate: string;
+    anesthesia: string;
+    surgeon: string;
+    department: string;
+  }>({
+    name: '',
+    code: '',
+    surgeryDate: '',
+    anesthesia: '',
+    surgeon: '',
+    department: '',
+  });
 
   const { editId } = useParams<{ editId: string }>();
   const isEditMode = !!editId;
@@ -1535,88 +1548,54 @@ const ClinicConsultPage = () => {
   // ===== 手术选择弹窗 =====
   const openSurgeryDialog = () => {
     if (!record) return;
-    // 把已有的手术类项目同步到草稿
-    const draft: Record<string, { selected: boolean; surgeryDate: string; anesthesia: string; surgeon: string }> = {};
-    for (const t of record.treatmentPlan) {
-      if (t.key.startsWith('surgery-') && t.type === 'surgery') {
-        const id = t.key.slice('surgery-'.length);
-        draft[id] = {
-          selected: true,
-          surgeryDate: t.surgeryDate ?? '',
-          anesthesia: t.anesthesia ?? '',
-          surgeon: t.surgeon ?? '',
-        };
-      }
-    }
-    setSurgeryDraft(draft);
-    setSurgerySearch('');
-    setSurgeryDeptFilter('all');
+    // 新增单个手术：重置草稿，默认手术日期为今天
+    setSurgeryDraft({
+      name: '',
+      code: '',
+      surgeryDate: new Date().toISOString().slice(0, 10),
+      anesthesia: '',
+      surgeon: '',
+      department: '',
+    });
     setSurgeryDialogOpen(true);
   };
 
-  const toggleSurgeryItem = (surgeryId: string) => {
-    setSurgeryDraft((prev) => {
-      const next = { ...prev };
-      const existing = next[surgeryId];
-      if (existing?.selected) {
-        next[surgeryId] = { ...existing, selected: false };
-      } else {
-        next[surgeryId] = {
-          selected: true,
-          surgeryDate: existing?.surgeryDate ?? new Date().toISOString().slice(0, 10),
-          anesthesia: existing?.anesthesia ?? '',
-          surgeon: existing?.surgeon ?? '',
-        };
-      }
-      return next;
-    });
-  };
-
   const updateSurgeryDraftField = (
-    surgeryId: string,
-    field: 'surgeryDate' | 'anesthesia' | 'surgeon',
+    field: 'surgeryDate' | 'anesthesia' | 'surgeon' | 'department',
     value: string,
   ) => {
-    setSurgeryDraft((prev) => {
-      const next = { ...prev };
-      const existing = next[surgeryId];
-      next[surgeryId] = {
-        selected: existing?.selected ?? true,
-        surgeryDate: field === 'surgeryDate' ? value : existing?.surgeryDate ?? '',
-        anesthesia: field === 'anesthesia' ? value : existing?.anesthesia ?? '',
-        surgeon: field === 'surgeon' ? value : existing?.surgeon ?? '',
-      };
-      return next;
-    });
+    setSurgeryDraft((prev) => ({ ...prev, [field]: value }));
   };
 
-  const selectedSurgeryCount = Object.values(surgeryDraft).filter(
-    (s) => s.selected,
-  ).length;
+  const handleSurgeryPickerSelect = (items: SurgeryEntry[]) => {
+    if (items.length === 0) return;
+    const item = items[0];
+    setSurgeryDraft((prev) => ({
+      ...prev,
+      name: item.name,
+      code: item.code,
+    }));
+  };
 
   const confirmSurgeryDialog = () => {
     if (!record) return;
-    // 移除所有已有的手术项，替换为新选择的
-    const otherItems = record.treatmentPlan.filter(
-      (t) => !(t.key.startsWith('surgery-') && t.type === 'surgery'),
-    );
-    const newSurgeryItems: TreatmentPlanItem[] = Object.entries(surgeryDraft)
-      .filter(([, v]) => v.selected)
-      .map(([id, v]) => {
-        const surgery = SURGERY_LIBRARY.find((s) => s.id === id);
-        const name = surgery?.name ?? id;
-        return {
-          key: `surgery-${id}`,
-          name,
-          type: 'surgery' as const,
-          surgeryDate: v.surgeryDate,
-          anesthesia: v.anesthesia,
-          surgeon: v.surgeon,
-        };
-      });
+    if (!surgeryDraft.name.trim() || !surgeryDraft.code.trim()) {
+      toast.error('请先选择手术项目');
+      return;
+    }
+    const newItem: TreatmentPlanItem = {
+      key: `surgery-${surgeryDraft.code}`,
+      name: surgeryDraft.name,
+      type: 'surgery',
+      surgeryDate: surgeryDraft.surgeryDate,
+      anesthesia: surgeryDraft.anesthesia,
+      surgeon: surgeryDraft.surgeon,
+      department: surgeryDraft.department,
+      surgeryCode: surgeryDraft.code,
+    };
     setRecord({
       ...record,
-      treatmentPlan: [...otherItems, ...newSurgeryItems],
+      treatmentPlan: [...record.treatmentPlan, newItem],
     });
     setSurgeryDialogOpen(false);
   };
@@ -4578,7 +4557,7 @@ const ClinicConsultPage = () => {
       {/* 手术选择弹窗 */}
        <Dialog open={surgeryDialogOpen} onOpenChange={setSurgeryDialogOpen}>
          <DialogContent
-           className="max-w-2xl max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
+           className="max-w-lg max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
            showCloseButton={false}
          >
            <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white flex-shrink-0">
@@ -4586,177 +4565,107 @@ const ClinicConsultPage = () => {
                className="text-base text-white"
                style={{ fontFamily: '"SimSun", "宋体", serif' }}
              >
-               选择手术/操作项目
+               添加手术/操作项目
              </DialogTitle>
            </DialogHeader>
 
-           {/* 搜索 + 科室筛选 */}
-           <div className="px-5 py-3 border-b border-[#e2e8f0] bg-[#f7fafc] flex gap-2 flex-shrink-0">
-             <div className="relative flex-1">
-               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a0aec0]" />
-               <input
-                 type="text"
-                 value={surgerySearch}
-                 onChange={(e) => setSurgerySearch(e.target.value)}
-                 placeholder="搜索手术名称..."
-                 className="w-full pl-8 pr-3 py-1.5 text-sm border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
+           {/* 表单内容 */}
+           <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+             {/* 手术名称选择 */}
+             <div>
+               <label className="text-xs text-[#4a5568] block mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                 手术名称 <span className="text-[#c53030]">*</span>
+               </label>
+               <button
+                 type="button"
+                 onClick={() => setSurgeryPickerOpen(true)}
+                 className={`w-full px-3 py-2 text-left text-sm border rounded-[2px] transition-colors ${
+                   surgeryDraft.name
+                     ? 'border-[#cbd5e0] text-[#1a202c] bg-white hover:border-[#3182ce]'
+                     : 'border-dashed border-[#cbd5e0] text-[#a0aec0] bg-white hover:border-[#3182ce] hover:text-[#3182ce]'
+                 }`}
                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+               >
+                 {surgeryDraft.name ? (
+                   <div className="flex items-center justify-between gap-2">
+                     <span className="truncate">{surgeryDraft.name}</span>
+                     {surgeryDraft.code && (
+                       <span className="text-[10px] text-[#718096] flex-shrink-0 bg-[#f7fafc] px-1.5 py-0.5 rounded">
+                         {surgeryDraft.code}
+                       </span>
+                     )}
+                   </div>
+                 ) : (
+                   <span>点击选择手术项目...</span>
+                 )}
+               </button>
+             </div>
+
+             {/* 手术科室 */}
+             <div>
+               <label className="text-xs text-[#4a5568] block mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                 手术科室
+               </label>
+               <ComboboxSelect
+                 value={surgeryDraft.department}
+                 onChange={(val: string) => updateSurgeryDraftField('department', val)}
+                 options={SURGERY_DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+                 placeholder="请选择手术科室"
+                 searchPlaceholder="搜索科室..."
+                 allowCustom={true}
+                 size="sm"
+                 className="w-full"
                />
              </div>
-             <ComboboxSelect
-               value={surgeryDeptFilter}
-               onChange={(val) => setSurgeryDeptFilter(val)}
-               options={[
-                 { value: 'all', label: '全部科室' },
-                 ...SURGERY_DEPARTMENTS.map((dept) => ({ value: dept, label: dept })),
-               ]}
-               placeholder="全部科室"
-               searchPlaceholder="搜索科室..."
-               allowCustom={false}
-               size="sm"
-               className="px-3 w-48"
-             />
+
+             {/* 手术日期 & 术者 */}
+             <div className="grid grid-cols-2 gap-3">
+               <div>
+                 <label className="text-xs text-[#4a5568] block mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                   手术日期
+                 </label>
+                 <input
+                   type="date"
+                   value={surgeryDraft.surgeryDate}
+                   onChange={(e) => updateSurgeryDraftField('surgeryDate', e.target.value)}
+                   className="w-full px-2 py-1.5 text-sm border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
+                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                 />
+               </div>
+               <div>
+                 <label className="text-xs text-[#4a5568] block mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                   术者
+                 </label>
+                 <DoctorSelect
+                   value={doctors.find((d) => d.name === surgeryDraft.surgeon)?.id || ''}
+                   onChange={(doc) => updateSurgeryDraftField('surgeon', doc.name)}
+                   placeholder="选择术者"
+                 />
+               </div>
+             </div>
+
+             {/* 麻醉方式 */}
+             {needsAnesthesia(surgeryDraft.name) && (
+               <div>
+                 <label className="text-xs text-[#4a5568] block mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                   麻醉方式
+                 </label>
+                 <ComboboxSelect
+                   value={surgeryDraft.anesthesia}
+                   onChange={(val: string) => updateSurgeryDraftField('anesthesia', val)}
+                   options={[
+                     { value: '', label: '无需麻醉' },
+                     ...ANESTHESIA_TYPES.map((a) => ({ value: a, label: a })),
+                   ]}
+                   placeholder="请选择麻醉方式"
+                   searchPlaceholder="搜索麻醉方式..."
+                   allowCustom={true}
+                   size="sm"
+                   className="w-full"
+                 />
+               </div>
+             )}
            </div>
-
-            {/* 已选计数 */}
-            <div className="px-5 py-1.5 bg-[#ebf8ff] border-b border-[#bee3f8] text-xs text-[#2c5282] flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-              已选 {selectedSurgeryCount} 项
-            </div>
-
-            {/* 手术列表 */}
-            <div className="flex-1 overflow-y-auto px-5 py-2">
-              {(() => {
-                const q = surgerySearch.trim().toLowerCase();
-                let filtered: SurgeryItem[] = SURGERY_LIBRARY;
-                if (surgeryDeptFilter !== 'all') {
-                  filtered = filtered.filter((s) => s.dept === surgeryDeptFilter);
-                }
-                if (q) {
-                  filtered = filtered.filter(
-                    (s) =>
-                      s.name.toLowerCase().includes(q) ||
-                      s.dept.toLowerCase().includes(q),
-                  );
-                }
-
-                if (filtered.length === 0) {
-                  return (
-                    <p className="text-center text-[#718096] text-xs py-8" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                      未找到匹配的手术项目
-                    </p>
-                  );
-                }
-
-                // 按科室分组
-                const grouped = new Map<string, SurgeryItem[]>();
-                for (const s of filtered) {
-                  if (!grouped.has(s.dept)) grouped.set(s.dept, []);
-                  grouped.get(s.dept)!.push(s);
-                }
-
-                return (
-                  <div className="space-y-2">
-                    {Array.from(grouped.entries()).map(([dept, items]) => (
-                      <div key={dept}>
-                        <div className="text-xs text-[#4a5568] font-medium px-1 mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                          {dept}
-                        </div>
-                        <div className="space-y-0.5">
-                          {items.map((surgery) => {
-                            const draft = surgeryDraft[surgery.id];
-                            const checked = draft?.selected ?? false;
-                            return (
-                              <div
-                                key={surgery.id}
-                                className={`px-2 py-1.5 rounded-[2px] hover:bg-[#f7fafc] ${checked ? 'bg-[#f7fafc]' : ''}`}
-                              >
-                                <div
-                                  className="flex items-center gap-2 cursor-pointer"
-                                  onClick={() => toggleSurgeryItem(surgery.id)}
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={(e) => {
-                                      e.stopPropagation();
-                                      toggleSurgeryItem(surgery.id);
-                                    }}
-                                    className="w-4 h-4 accent-[#3182ce] flex-shrink-0 cursor-pointer"
-                                  />
-                                  <span
-                                    className={`text-xs flex-1 ${checked ? 'text-[#1a202c]' : 'text-[#4a5568]'}`}
-                                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                  >
-                                    {surgery.name}
-                                  </span>
-                                  {surgery.price !== undefined && (
-                                    <span className="text-[10px] text-[#718096] flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                      ¥{surgery.price}
-                                    </span>
-                                  )}
-                                </div>
-                                {checked && (
-                                  <div className="mt-1.5 pt-1.5 ml-6 border-t border-[#e2e8f0] grid grid-cols-3 gap-1.5">
-                                    <div>
-                                      <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                        手术日期
-                                      </label>
-                                      <input
-                                        type="date"
-                                        value={draft?.surgeryDate ?? ''}
-                                        onChange={(e) =>
-                                          updateSurgeryDraftField(surgery.id, 'surgeryDate', e.target.value)
-                                        }
-                                        className="w-full px-1.5 py-1 text-[11px] h-7 border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
-                                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                      />
-                                    </div>
-                                    {needsAnesthesia(surgery.name) && (
-                                      <div>
-                                        <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                          麻醉方式
-                                        </label>
-                                        <ComboboxSelect
-                                          value={draft?.anesthesia ?? ''}
-                                          onChange={(val) =>
-                                            updateSurgeryDraftField(surgery.id, 'anesthesia', val)
-                                          }
-                                           options={[
-                                             { value: '', label: '无需麻醉' },
-                                             ...ANESTHESIA_TYPES.map((a) => ({ value: a, label: a })),
-                                           ]}
-                                           placeholder="请选择麻醉方式"
-                                           searchPlaceholder="搜索麻醉方式..."
-                                           allowCustom={true}
-                                           size="sm"
-                                           className="w-full h-7"
-                                         />
-                                       </div>
-                                     )}
-                                     <div>
-                                       <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                         术者
-                                      </label>
-                                       <DoctorSelect
-                                         value={doctors.find((d) => d.name === draft?.surgeon)?.id || ''}
-                                         onChange={(doc) =>
-                                           updateSurgeryDraftField(surgery.id, 'surgeon', doc.name)
-                                         }
-                                         placeholder="选择术者"
-                                       />
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })()}
-            </div>
 
            <DialogFooter className="px-5 py-2.5 border-t border-[#bee3f8] bg-[#f7fafc] flex-shrink-0">
              <button
@@ -4773,11 +4682,21 @@ const ClinicConsultPage = () => {
                className="px-4 py-1.5 text-sm bg-[#3182ce] text-white rounded-[2px] hover:bg-[#2c5282] transition-colors"
                style={{ fontFamily: '"SimSun", "宋体", serif' }}
              >
-                确定 ({selectedSurgeryCount})
+               确定添加
              </button>
            </DialogFooter>
          </DialogContent>
        </Dialog>
+
+       {/* SurgeryPicker 手术选择器 */}
+       <SurgeryPicker
+         open={surgeryPickerOpen}
+         onClose={() => setSurgeryPickerOpen(false)}
+         onSelect={handleSurgeryPickerSelect}
+         title="选择手术"
+         mode="single"
+         defaultSystem="icd9cm3"
+       />
 
        {/* 底部固定操作栏 */}
       <div className="fixed bottom-0 left-0 right-0 bg-[#2c5282] border-t border-[#234570] z-20">

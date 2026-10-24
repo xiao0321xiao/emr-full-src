@@ -95,15 +95,9 @@ import type { HisDepartment } from '@shared/api.interface';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { ExamRequestModal } from '@client/src/components/ExamRequestModal';
 import { usePatients } from '@client/src/hooks/usePatients';
-import {
-  SURGERY_CATALOG,
-  searchSurgeries,
-  type SurgeryItem,
-} from '@client/src/data/surgery-catalog';
-import {
-  SURGERY_LIBRARY,
-  searchSurgeries as searchSurgeryLibrary,
-} from '@client/src/data/surgery-library';
+import { SURGERY_LIBRARY } from '@client/src/data/surgery-library';
+import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { scales, SCALE_CATEGORIES } from '@client/src/data/scales';
 import {
   ANESTHESIA_OPTIONS,
@@ -702,8 +696,7 @@ export default function ClinicWorkstationPage() {
   const [treatOther, setTreatOther] = useState('');
 
   // 手术治疗-搜索与已选列表
-  const [surgeryQuery, setSurgeryQuery] = useState('');
-  const [surgeryDropdownOpen, setSurgeryDropdownOpen] = useState(false);
+  const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const [surgeryOrders, setSurgeryOrders] = useState<SurgeryOrderItem[]>([]);
 
   // 心理治疗列表
@@ -878,10 +871,21 @@ export default function ClinicWorkstationPage() {
   const inProgressCount = deptPatients.filter((p) => p.status === '接诊中').length;
   const completedCount = deptPatients.filter((p) => p.status === '已完成').length;
 
-  const surgeryResults = useMemo(() => {
-    if (!surgeryQuery.trim()) return [];
-    return searchSurgeries(surgeryQuery.trim());
-  }, [surgeryQuery]);
+  // 手术选择弹窗回调：将 SurgeryEntry 转换为 SurgeryOrderItem 并加入列表
+  const handleSurgeryPickerSelect = (items: SurgeryEntry[]) => {
+    const newItems: SurgeryOrderItem[] = items.map((item) => ({
+      id: `surg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${item.code}`,
+      surgeryName: item.name,
+      surgeryCode: item.code,
+      department: item.chapter || '',
+      level: item.level || '',
+      plannedDate: '',
+      anesthesia: '',
+      preOpPreparation: '',
+      patientRefused: false,
+    }));
+    setSurgeryOrders((prev) => [...prev, ...newItems]);
+  };
 
   const prescriptionTotal = useMemo(() => {
     return prescriptions.reduce((sum: number, p: PrescriptionItem) => {
@@ -1396,8 +1400,7 @@ export default function ClinicWorkstationPage() {
      setTreatPsychology('');
      setTreatRehab('');
      setTreatOther('');
-    setSurgeryQuery('');
-    setSurgeryDropdownOpen(false);
+    setSurgeryPickerOpen(false);
     setSurgeryOrders([]);
     setPsychotherapyList([]);
     setRehabList([]);
@@ -2048,23 +2051,8 @@ export default function ClinicWorkstationPage() {
   // 监听主要编辑字段的变化，标记为已修改
   // 注：为避免每个 setXxx 都包一层，这里用副作用监听关键字段
   // ========== 手术治疗操作 ==========
-  // 从手术搜索下拉中选择一个手术，创建手术申请条目并加入列表
-  const addSurgeryOrder = (surgery: SurgeryItem) => {
-    const newItem: SurgeryOrderItem = {
-      id: `surg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      surgeryName: surgery.name,
-      surgeryCode: surgery.icd9Code,
-      department: surgery.chapter,
-      level: surgery.grade,
-      plannedDate: '',
-      anesthesia: '',
-      preOpPreparation: '',
-      patientRefused: false,
-    };
-    setSurgeryOrders((prev) => [...prev, newItem]);
-    setSurgeryQuery('');
-    setSurgeryDropdownOpen(false);
-  };
+  // 从手术选择弹窗中添加手术到医嘱列表
+  // 注意：handleSurgeryPickerSelect 在上方 useMemo 附近定义
 
   const updateSurgeryOrder = (
     id: string,
@@ -3797,40 +3785,16 @@ export default function ClinicWorkstationPage() {
                 {/* 手术治疗 */}
                 {treatTab === 'surgery' && (
                   <div className="space-y-3">
-                    {/* 手术名称搜索 */}
-                    <div className="relative">
-                      <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
-                      <Input
-                        value={surgeryQuery}
-                        onChange={(e) => {
-                          setSurgeryQuery(e.target.value);
-                          setSurgeryDropdownOpen(true);
-                        }}
-                        onFocus={() => setSurgeryDropdownOpen(true)}
-                        placeholder="搜索手术名称或科室，如：阑尾切除、胆囊、骨科..."
-                        className="pl-9"
-                      />
-                      {surgeryQuery && surgeryDropdownOpen && surgeryResults.length > 0 && (
-                        <div className="absolute top-full left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50">
-                           {surgeryResults.map((surgery) => (
-                             <button
-                               key={surgery.id}
-                               type="button"
-                              onClick={() => addSurgeryOrder(surgery)}
-                              className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0 flex items-center justify-between"
-                            >
-                              <span className="font-medium text-slate-800">{surgery.name}</span>
-                               <div className="flex items-center gap-2 flex-shrink-0">
-                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-600">
-                                   {surgery.grade}
-                                 </span>
-                                 <span className="text-xs text-slate-400">{surgery.chapter}</span>
-                               </div>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    {/* 添加手术按钮 */}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full text-sm text-slate-600"
+                      onClick={() => setSurgeryPickerOpen(true)}
+                    >
+                      <Plus size={16} className="mr-1.5" />
+                      添加手术（支持 ICD-9-CM-3 / ICD-10-PCS）
+                    </Button>
 
                     {/* 已选手术列表 */}
                     {surgeryOrders.length > 0 && (
@@ -3955,6 +3919,16 @@ export default function ClinicWorkstationPage() {
                     />
                   </div>
                 )}
+
+                {/* 手术选择弹窗 */}
+                <SurgeryPicker
+                  open={surgeryPickerOpen}
+                  onClose={() => setSurgeryPickerOpen(false)}
+                  onSelect={handleSurgeryPickerSelect}
+                  title="选择手术/操作"
+                  mode="multiple"
+                  selectedCodes={surgeryOrders.map((o) => o.surgeryCode)}
+                />
 
                 {/* 心理治疗 */}
                 {treatTab === 'psychology' && (

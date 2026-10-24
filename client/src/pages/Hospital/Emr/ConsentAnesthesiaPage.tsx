@@ -35,11 +35,8 @@ import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
-import {
-  type Icd9SurgeryItem,
-  searchIcd9Surgeries,
-  ICD9_SURGERY_LIST,
-} from '@client/src/data/surgery-icd9cm3';
+import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 
 const ANESTHESIA_RISKS = [
   { id: 'a1', name: '药物过敏反应、高敏反应、局麻药中毒' },
@@ -123,8 +120,7 @@ export default function ConsentAnesthesiaPage() {
     return initialState;
   });
 
-  const [surgerySearch, setSurgerySearch] = useState('');
-  const [surgeryDropdownOpen, setSurgeryDropdownOpen] = useState(false);
+  const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
 
   // 术前诊断：ICD 搜索下拉
   interface DiagnosisOption {
@@ -153,14 +149,11 @@ export default function ConsentAnesthesiaPage() {
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
   );
 
-  // 拟行手术：ICD-9-CM-3 搜索下拉
-  const filteredSurgeries: Icd9SurgeryItem[] = surgerySearch.trim()
-    ? searchIcd9Surgeries(surgerySearch).slice(0, 50)
-    : ICD9_SURGERY_LIST.slice(0, 50);
-
-  const handleSelectSurgery = (item: Icd9SurgeryItem) => {
-    setForm((prev) => ({ ...prev, surgeryName: item.name, surgeryCode: item.code }));
-    setSurgeryDropdownOpen(false);
+  const handleSelectSurgery = (items: SurgeryEntry[]) => {
+    if (items.length > 0) {
+      const item = items[0];
+      setForm((prev) => ({ ...prev, surgeryName: item.name, surgeryCode: item.code }));
+    }
   };
 
   useEffect(() => {
@@ -459,39 +452,22 @@ export default function ConsentAnesthesiaPage() {
 
               <div className="mb-4">
                 <label className="text-sm font-bold text-slate-700 mb-2 block">拟行手术</label>
-                <div className="relative print:hidden">
-                  <Input
-                    value={form.surgeryName}
-                    onChange={(e) => {
-                      setForm((prev) => ({ ...prev, surgeryName: e.target.value, surgeryCode: '' }));
-                      setSurgerySearch(e.target.value);
-                    }}
-                    onFocus={() => {
-                      setSurgeryDropdownOpen(true);
-                      setSurgerySearch(form.surgeryName);
-                    }}
-                    onBlur={() => setTimeout(() => setSurgeryDropdownOpen(false), 200)}
-                    placeholder="搜索手术名称或编码，可自定义输入"
-                  />
-                  {surgeryDropdownOpen && (
-                    <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-md max-h-60 overflow-y-auto shadow-lg">
-                      {filteredSurgeries.length === 0 ? (
-                        <div className="px-3 py-2 text-sm text-slate-400">无匹配结果，可自定义输入</div>
-                      ) : (
-                        filteredSurgeries.map((s: Icd9SurgeryItem) => (
-                          <div
-                            key={s.id}
-                            className="px-3 py-2 text-sm hover:bg-blue-50 cursor-pointer"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => handleSelectSurgery(s)}
-                          >
-                            <span className="text-slate-700">{s.name}</span>
-                            <span className="text-xs text-slate-400 ml-2">{s.code}</span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  )}
+                <div className="print:hidden">
+                  <div
+                    className="flex items-center gap-2 w-full h-9 px-3 border border-slate-300 rounded-md bg-white hover:border-blue-400 cursor-pointer transition-colors"
+                    onClick={() => setSurgeryPickerOpen(true)}
+                  >
+                    {form.surgeryName ? (
+                      <>
+                        <span className="text-sm text-slate-800 flex-1 truncate">{form.surgeryName}</span>
+                        {form.surgeryCode && (
+                          <span className="text-xs text-slate-400 flex-shrink-0">{form.surgeryCode}</span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-sm text-slate-400">点击选择手术</span>
+                    )}
+                  </div>
                 </div>
                 <div className="hidden print:block text-sm text-slate-800 p-2 border-b border-slate-200">
                   {form.surgeryName || '__________'}
@@ -718,6 +694,14 @@ export default function ConsentAnesthesiaPage() {
           }
         }
       `}</style>
+      <SurgeryPicker
+        open={surgeryPickerOpen}
+        onClose={() => setSurgeryPickerOpen(false)}
+        onSelect={handleSelectSurgery}
+        title="选择手术"
+        mode="single"
+        defaultSystem="icd9cm3"
+      />
     </div>
   );
 }

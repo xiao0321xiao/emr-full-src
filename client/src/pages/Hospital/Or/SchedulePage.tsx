@@ -38,7 +38,8 @@ import {
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
-import { SurgerySelect } from '@client/src/components/selectors/SurgerySelect';
+import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 
 const ROOMS = ['OR-01', 'OR-02', 'OR-03', 'OR-04', 'OR-05', 'OR-06', 'OR-07', 'OR-08'];
 
@@ -63,6 +64,7 @@ interface Surgery {
 export default function SchedulePage() {
   const [surgeries, setSurgeries] = useLocalStorage<Surgery[]>('or_surgeries', []);
   const [showAddDialog, setShowAddDialog] = useState(false);
+  const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState('all');
   const [formData, setFormData] = useState({
     patientName: '',
@@ -408,16 +410,12 @@ export default function SchedulePage() {
                </div>
                <div className="space-y-1">
                 <Label className="text-xs">手术名称</Label>
-                <SurgerySelect
+                <Input
+                  readOnly
                   value={formData.surgeryName}
-                  onChange={(item) => {
-                    const s = Array.isArray(item) ? item[0] : item;
-                    if (s) {
-                      setFormData({ ...formData, surgeryName: s.name, surgeryType: s.system });
-                    }
-                  }}
-                  placeholder="搜索或选择手术名称"
-                  allowCreate
+                  placeholder="点击选择手术名称"
+                  onClick={() => setSurgeryPickerOpen(true)}
+                  className="cursor-pointer bg-white h-9 text-sm"
                 />
               </div>
             </div>
@@ -535,12 +533,27 @@ export default function SchedulePage() {
               </div>
             </div>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
-            <Button onClick={handleSubmit}>提交申请</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+           <DialogFooter>
+             <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
+             <Button onClick={handleSubmit}>提交申请</Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+      {/* 手术选择器 */}
+      <SurgeryPicker
+        open={surgeryPickerOpen}
+        onClose={() => setSurgeryPickerOpen(false)}
+        onSelect={(items: SurgeryEntry[]) => {
+          const item = items[0];
+          if (item) {
+            setFormData({ ...formData, surgeryName: item.name });
+          }
+        }}
+        title="选择手术"
+        mode="single"
+        defaultSystem="icd9cm3"
+      />
     </div>
   );
 }

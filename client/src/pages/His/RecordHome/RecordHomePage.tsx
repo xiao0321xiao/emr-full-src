@@ -27,9 +27,10 @@ import { DoctorSelect, NurseSelect } from '@client/src/components/selectors';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import type { Doctor } from '@client/src/data/doctors';
 import {
+  loadSurgeryData,
   searchSurgeries,
-  type SurgeryItem,
-} from '@client/src/data/surgery-catalog';
+  type SurgeryEntry,
+} from '@client/src/data/surgery-loader';
 
 interface SectionCardProps {
   title: string;
@@ -112,21 +113,6 @@ function FieldTextarea({ label, value, onChange, rows = 2 }: FieldTextareaProps)
   );
 }
 
-function getGradeBadgeClass(grade: string): string {
-  switch (grade) {
-    case '一级':
-      return 'bg-emerald-50 text-emerald-600 border-emerald-200';
-    case '二级':
-      return 'bg-blue-50 text-blue-600 border-blue-200';
-    case '三级':
-      return 'bg-amber-50 text-amber-600 border-amber-200';
-    case '四级':
-      return 'bg-red-50 text-red-600 border-red-200';
-    default:
-      return 'bg-slate-50 text-slate-600 border-slate-200';
-  }
-}
-
 const EMPTY_RECORD_HOME: HisInpatientRecordHome = {
   id: '',
   inpatientId: '',
@@ -161,10 +147,39 @@ export default function RecordHomePage() {
   const [record, setRecord] = useState<HisInpatientRecordHome>(EMPTY_RECORD_HOME);
   const [selectedInpatient, setSelectedInpatient] = useState<HisInpatient | null>(null);
 
-  // 手术名称搜索下拉
+  // 手术名称搜索下拉（懒加载）
   const [surgeryQuery, setSurgeryQuery] = useState('');
   const [surgeryDropdownOpen, setSurgeryDropdownOpen] = useState(false);
-  const surgeryResults: SurgeryItem[] = surgeryQuery ? searchSurgeries(surgeryQuery) : [];
+  const [surgeryData, setSurgeryData] = useState<SurgeryEntry[]>([]);
+  const [surgeryLoading, setSurgeryLoading] = useState(false);
+
+  const surgeryResults: SurgeryEntry[] =
+    surgeryQuery && surgeryData.length > 0
+      ? searchSurgeries(surgeryData, surgeryQuery, 30)
+      : [];
+
+  // 第一次搜索时触发懒加载
+  useEffect(() => {
+    if (!surgeryQuery.trim()) return;
+    if (surgeryData.length > 0 || surgeryLoading) return;
+
+    let cancelled = false;
+    async function load(): Promise<void> {
+      setSurgeryLoading(true);
+      try {
+        const data = await loadSurgeryData('icd9cm3');
+        if (!cancelled) setSurgeryData(data);
+      } catch (err) {
+        logger.error('加载手术数据失败', err);
+      } finally {
+        if (!cancelled) setSurgeryLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [surgeryQuery, surgeryData.length, surgeryLoading]);
 
   // 费用明细字段（扩展展示）
   const [feeDetail, setFeeDetail] = useState({
@@ -601,36 +616,49 @@ export default function RecordHomePage() {
                         placeholder="搜索手术名称或ICD编码"
                         className="h-8 text-sm"
                       />
-                      {surgeryDropdownOpen && surgeryResults.length > 0 && (
+                      {surgeryDropdownOpen && (
                         <div className="absolute top-full left-0 right-0 mt-1 max-h-60 overflow-y-auto bg-white border border-slate-300 rounded-md shadow-lg z-50">
-                          {surgeryResults.slice(0, 20).map((surgery: SurgeryItem) => (
-                            <button
-                              key={surgery.id}
-                              type="button"
-                              onMouseDown={(e) => e.preventDefault()}
-                              onClick={() => {
-                                const ops = [...(record.operations || [])];
-                                if (ops.length === 0) ops.push({ name: '', date: '' });
-                                ops[0] = { ...ops[0], name: surgery.name };
-                                setRecord({ ...record, operations: ops });
-                                setSurgeryQuery(surgery.name);
-                                setSurgeryDropdownOpen(false);
-                              }}
-                              className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-medium text-slate-800 truncate">{surgery.name}</span>
-                                <span className={`text-[10px] px-1.5 py-0.5 rounded border flex-shrink-0 ${getGradeBadgeClass(surgery.grade)}`}>
-                                  {surgery.grade}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
-                                <span>ICD-9: {surgery.icd9Code}</span>
-                                <span>·</span>
-                                <span className="truncate">{surgery.chapter}</span>
-                              </div>
-                            </button>
-                          ))}
+                          {surgeryLoading && (
+                            <div className="px-3 py-4 text-center text-xs text-slate-400">
+                              加载手术编码库中...
+                            </div>
+                          )}
+                          {!surgeryLoading && surgeryResults.length > 0 &&
+                            surgeryResults.map((surgery: SurgeryEntry) => (
+                              <button
+                                key={surgery.code}
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => {
+                                  const ops = [...(record.operations || [])];
+                                  if (ops.length === 0) ops.push({ name: '', date: '' });
+                                  ops[0] = { ...ops[0], name: surgery.name };
+                                  setRecord({ ...record, operations: ops });
+                                  setSurgeryQuery(surgery.name);
+                                  setSurgeryDropdownOpen(false);
+                                }}
+                                className="w-full px-3 py-2 text-left text-sm hover:bg-blue-50 border-b border-slate-100 last:border-b-0"
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-medium text-slate-800 truncate">
+                                    {surgery.name}
+                                  </span>
+                                  <span className="text-[11px] text-slate-500 font-mono flex-shrink-0">
+                                    {surgery.code}
+                                  </span>
+                                </div>
+                                {surgery.chapter && (
+                                  <div className="text-xs text-slate-400 mt-0.5 truncate">
+                                    {surgery.chapter}
+                                  </div>
+                                )}
+                              </button>
+                            ))}
+                          {!surgeryLoading && surgeryQuery.trim() && surgeryResults.length === 0 && (
+                            <div className="px-3 py-4 text-center text-xs text-slate-400">
+                              无匹配手术
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>

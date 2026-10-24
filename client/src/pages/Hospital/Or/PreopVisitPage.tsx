@@ -33,7 +33,8 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
-import { SurgerySelect } from '@client/src/components/selectors/SurgerySelect';
+import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
 import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
@@ -143,6 +144,7 @@ export default function PreopVisitPage() {
   const [patientSearch, setPatientSearch] = useState('');
   const [diagnosisSearch, setDiagnosisSearch] = useState('');
   const [diagnosisCandidates, setDiagnosisCandidates] = useState<IcdEntry[]>([]);
+  const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
 
   useEffect(() => {
     const loadPatients = async () => {
@@ -526,16 +528,14 @@ export default function PreopVisitPage() {
 
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1 col-span-2">
-          <Label className="text-xs">手术名称</Label>
-          <SurgerySelect
-            value={formData.surgery}
-            onChange={(item) => {
-              const s = Array.isArray(item) ? item[0] : item;
-              if (s) setFormData({ ...formData, surgery: s.name });
-            }}
-            placeholder="搜索或选择手术名称"
-            allowCreate
-          />
+           <Label className="text-xs">手术名称</Label>
+           <Input
+             readOnly
+             value={formData.surgery}
+             placeholder="点击选择手术名称"
+             onClick={() => setSurgeryPickerOpen(true)}
+             className="cursor-pointer bg-white h-9 text-sm"
+           />
         </div>
         <div className="space-y-1">
           <Label className="text-xs">手术级别</Label>
@@ -893,6 +893,25 @@ export default function PreopVisitPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 手术选择器 */}
+      <SurgeryPicker
+        open={surgeryPickerOpen}
+        onClose={() => setSurgeryPickerOpen(false)}
+        onSelect={(items: SurgeryEntry[]) => {
+          const item = items[0];
+          if (item) {
+            setFormData({
+              ...formData,
+              surgery: item.name,
+              surgeryLevel: item.level || formData.surgeryLevel,
+            });
+          }
+        }}
+        title="选择手术"
+        mode="single"
+        defaultSystem="icd9cm3"
+      />
     </div>
   );
 }

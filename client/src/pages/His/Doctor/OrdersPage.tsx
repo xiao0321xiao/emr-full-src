@@ -4,7 +4,7 @@ import * as api from '@client/src/api';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisInpatient, HisOrder } from '@shared/api.interface';
 import { showConfirm } from '@lark-apaas/client-toolkit';
-import { DrugSelect, ExamItemSelect, SurgerySelect } from '@client/src/components/selectors';
+import { DrugSelect, ExamItemSelect } from '@client/src/components/selectors';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import {
   DOSAGE_UNIT_OPTIONS,
@@ -20,7 +20,8 @@ import {
 } from '@client/src/data/drugs';
 import type { ExamItem } from '@client/src/data/exam-items';
 import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList } from 'lucide-react';
-import type { SurgeryItem } from '@client/src/data/surgery-catalog';
+import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
 const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
@@ -278,7 +279,8 @@ export default function OrdersPage() {
   const [selectedTreatment, setSelectedTreatment] = useState('');
 
   // 手术医嘱状态
-  const [selectedSurgery, setSelectedSurgery] = useState<SurgeryItem | null>(null);
+  const [selectedSurgery, setSelectedSurgery] = useState<SurgeryEntry | null>(null);
+  const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const [surgeryDate, setSurgeryDate] = useState('');
   const [anesthesiaType, setAnesthesiaType] = useState('全身麻醉');
   const [surgeryGrade, setSurgeryGrade] = useState('');
@@ -529,16 +531,15 @@ export default function OrdersPage() {
     setAllergyWarning('');
   };
 
-  // 选择手术时自动带出等级
-  const handleSurgeryItemSelect = (item: SurgeryItem | SurgeryItem[]) => {
-    const surgery = Array.isArray(item) ? item[0] ?? null : item;
-    if (!surgery) {
+  // 选择手术（SurgeryPicker 回调）
+  // 注意：新数据的 level 是「类目/亚目/细目」，与手术等级语义不同，grade 留空由用户手动选择
+  const handleSurgeryPick = (items: SurgeryEntry[]) => {
+    if (items.length > 0) {
+      setSelectedSurgery(items[0]);
+      // grade 不自动填充，保持用户之前选择或空
+    } else {
       setSelectedSurgery(null);
-      setSurgeryGrade('');
-      return;
     }
-    setSelectedSurgery(surgery);
-    setSurgeryGrade(surgery.grade);
   };
 
   // 切换护理项目多选
@@ -623,7 +624,8 @@ export default function OrdersPage() {
          });
          allExtras[result.id] = { price: selectedDrug.price, orderUrgency: urgency };
       } else if (orderCategory === 'surgery' && selectedSurgery) {
-        const content = `${selectedSurgery.name}（${selectedSurgery.grade}）`;
+        const gradePart = surgeryGrade ? `（${surgeryGrade}）` : '';
+        const content = `${selectedSurgery.name}${gradePart}`;
         const result = await api.his.createOrder({
           inpatientId: selectedPatient.id,
           orderType: actualOrderType,
@@ -634,7 +636,7 @@ export default function OrdersPage() {
           remark: remark.trim() || undefined,
           doctorName: doctorName || undefined,
         });
-        allExtras[result.id] = { price: selectedSurgery.price ?? 0, orderUrgency: urgency };
+        allExtras[result.id] = { orderUrgency: urgency };
       } else if (orderCategory === 'treatment') {
         const result = await api.his.createOrder({
           inpatientId: selectedPatient.id,
@@ -1324,58 +1326,79 @@ export default function OrdersPage() {
                      </div>
                    )}
 
-                   {/* 手术医嘱 */}
-                {orderCategory === 'surgery' && (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                          手术名称 <span className="text-red-500">*</span>
-                        </label>
-                        <SurgerySelect
-                           value={selectedSurgery?.id || ''}
-                           onChange={handleSurgeryItemSelect}
-                           placeholder="搜索手术名称/ICD编码/章节/分级，如：阑尾切除、47.09..."
-                           enableModal={false}
+                    {/* 手术医嘱 */}
+                 {orderCategory === 'surgery' && (
+                   <div className="space-y-4">
+                     <div className="grid grid-cols-2 gap-4">
+                       <div>
+                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                           手术名称 <span className="text-red-500">*</span>
+                         </label>
+                         <button
+                           type="button"
+                           onClick={() => setSurgeryPickerOpen(true)}
+                           className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm text-left bg-white hover:border-[#3182ce] hover:ring-2 hover:ring-[#3182ce]/20 transition-colors h-9 flex items-center"
+                         >
+                           {selectedSurgery ? (
+                             <span className="truncate">
+                               {selectedSurgery.name}
+                               <span className="text-slate-400 ml-1">({selectedSurgery.code})</span>
+                             </span>
+                           ) : (
+                             <span className="text-slate-400">点击选择手术（支持 ICD-9-CM-3 / ICD-10-PCS）</span>
+                           )}
+                         </button>
+                       </div>
+                       <div>
+                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                           手术等级
+                         </label>
+                         <ComboboxSelect
+                           value={surgeryGrade}
+                           onChange={setSurgeryGrade}
+                           options={['一级', '二级', '三级', '四级'].map((g) => ({ value: g, label: g }))}
+                           placeholder="请选择手术等级"
+                           searchPlaceholder="搜索手术等级..."
+                           allowCustom={true}
                          />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                          手术等级
-                        </label>
-                        <div className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-sm text-slate-600 h-9 flex items-center">
-                          {surgeryGrade || '选择手术后自动带出'}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                          手术日期
-                        </label>
-                        <input
-                          type="date"
-                          value={surgeryDate}
-                          onChange={(e) => setSurgeryDate(e.target.value)}
-                          className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                          麻醉方式
-                        </label>
-                          <ComboboxSelect
-                            value={anesthesiaType}
-                            onChange={setAnesthesiaType}
-                            options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
-                            placeholder="请选择麻醉方式"
-                            searchPlaceholder="搜索麻醉方式..."
-                            allowCustom={true}
-                          />
-                      </div>
-                    </div>
-                  </div>
-                )}
+                       </div>
+                     </div>
+                     <div className="grid grid-cols-2 gap-4">
+                       <div>
+                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                           手术日期
+                         </label>
+                         <input
+                           type="date"
+                           value={surgeryDate}
+                           onChange={(e) => setSurgeryDate(e.target.value)}
+                           className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-[#3182ce]/40 focus:border-[#3182ce] bg-white"
+                         />
+                       </div>
+                       <div>
+                         <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                           麻醉方式
+                         </label>
+                           <ComboboxSelect
+                             value={anesthesiaType}
+                             onChange={setAnesthesiaType}
+                             options={ANESTHESIA_TYPES.map((a) => ({ value: a, label: a }))}
+                             placeholder="请选择麻醉方式"
+                             searchPlaceholder="搜索麻醉方式..."
+                             allowCustom={true}
+                           />
+                       </div>
+                     </div>
+                     <SurgeryPicker
+                       open={surgeryPickerOpen}
+                       onClose={() => setSurgeryPickerOpen(false)}
+                       onSelect={handleSurgeryPick}
+                       title="选择手术"
+                       mode="single"
+                       defaultSystem="icd9cm3"
+                     />
+                   </div>
+                 )}
 
                 {/* 治疗医嘱 */}
                 {orderCategory === 'treatment' && (
