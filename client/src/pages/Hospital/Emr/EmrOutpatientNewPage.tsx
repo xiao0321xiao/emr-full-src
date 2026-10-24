@@ -62,6 +62,7 @@ interface EmrFormData {
   familyHistory: string;
   physicalExam: string;
   auxiliaryExam: string;
+  preliminaryDiagnosis: string;
   diagnosis: string;
   treatmentPlan: string;
 }
@@ -79,6 +80,7 @@ export default function EmrOutpatientNewPage() {
     familyHistory: '',
     physicalExam: '',
     auxiliaryExam: '',
+    preliminaryDiagnosis: '',
     diagnosis: '',
     treatmentPlan: '',
   });
@@ -217,6 +219,7 @@ export default function EmrOutpatientNewPage() {
     { key: 'familyHistory', label: '家族史', accent: 'border-blue-500', rows: 2 },
     { key: 'physicalExam', label: '体格检查', accent: 'border-blue-500', rows: 6 },
     { key: 'auxiliaryExam', label: '辅助检查', accent: 'border-blue-500', rows: 3 },
+    { key: 'preliminaryDiagnosis', label: '初步印象', accent: 'border-amber-500', rows: 2 },
     { key: 'diagnosis', label: '诊断', accent: 'border-red-500', rows: 3 },
     { key: 'treatmentPlan', label: '处置计划', accent: 'border-emerald-500', rows: 4 },
   ];
@@ -350,14 +353,14 @@ export default function EmrOutpatientNewPage() {
                 <h3 className={`text-sm font-bold text-slate-700 mb-2 flex items-center gap-2 border-l-4 ${section.accent} pl-2`}>
                   {section.label}
                 </h3>
-                {section.key === 'diagnosis' ? (
-                  <IcdSearchInput
-                    value={formData.diagnosis}
-                    onChange={(val) => handleInputChange('diagnosis', val)}
-                    rows={section.rows}
-                    icdVersion="all"
-                    placeholder="搜索诊断名称或ICD编码"
-                  />
+                {section.key === 'diagnosis' || section.key === 'preliminaryDiagnosis' ? (
+                   <IcdSearchInput
+                     value={formData[section.key]}
+                     onChange={(val) => handleInputChange(section.key, val)}
+                     rows={section.rows}
+                     icdVersion="all"
+                     placeholder={section.key === 'preliminaryDiagnosis' ? '搜索诊断名称或ICD编码，支持疑似标记' : '搜索诊断名称或ICD编码'}
+                   />
                 ) : section.key === 'auxiliaryExam' ? (
                   <div>
                     <div className="flex items-center justify-between mb-2">

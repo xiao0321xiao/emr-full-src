@@ -28,7 +28,7 @@ import {
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, PSYCHOLOGICAL_ASSESSMENT_SCALES, getScaleUrlKey } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText } from '@client/src/data/clinic';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -265,6 +265,30 @@ const ClinicRecordPage = () => {
             : undefined,
         customIcd10: d.icd10,
       })),
+      preliminaryDiagnoses: (() => {
+        const raw = (apiRecord as { preliminaryDiagnoses?: unknown }).preliminaryDiagnoses;
+        if (!Array.isArray(raw)) return [];
+        return raw.map((d: { diseaseKey?: string; displayName?: string; icd10?: string; isSuspected?: boolean; severity?: string; subtype?: string; course?: string }) => ({
+          diseaseKey: d.diseaseKey ?? '',
+          severity: d.severity,
+          subtype: d.subtype,
+          course: d.course,
+          isSuspected: d.isSuspected ?? false,
+          specifiers: [],
+          customName:
+            (d.diseaseKey?.startsWith('custom-user-') || d.diseaseKey?.startsWith('icd10:') || d.diseaseKey?.startsWith('icd11:')) && d.displayName
+              ? d.displayName
+              : undefined,
+          customIcd10: d.icd10,
+        }));
+      })(),
+      preliminaryImpressions: Array.isArray((apiRecord as { preliminaryImpressions?: unknown }).preliminaryImpressions)
+        ? ((apiRecord as { preliminaryImpressions: { diseaseKey?: string; diseaseName?: string; suspected?: boolean }[] }).preliminaryImpressions.map((p) => ({
+            diseaseKey: p.diseaseKey ?? '',
+            diseaseName: p.diseaseName ?? '',
+            suspected: p.suspected ?? false,
+          })))
+        : [],
       prescriptions: safePrescriptions.map((p) => ({
         drugKey: p.drugKey ?? '',
         form: p.form,
@@ -423,7 +447,75 @@ const ClinicRecordPage = () => {
       }
       return Array.from(seen.values()).map((v) => v.line).join('\n');
     };
-    pushTextSection('auxiliaryExam', '辅助检查结果：', dedupAuxExam(record.auxiliaryExam) || '无', false);
+    // 辅助检查结果：支持心理测评量表项显示扫码二维码
+     const auxExamText = dedupAuxExam(record.auxiliaryExam) || '无';
+     const auxExamLines = auxExamText.split('\n').filter((l) => l.trim());
+     const auxScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
+     list.push({
+       key: 'auxiliaryExam',
+       node: (
+         <div className="record-section">
+           <p>
+             <span className="inline-block">辅助检查结果：</span>
+           </p>
+           <div className="pl-10 space-y-1">
+             {auxExamLines.map((line, i) => (
+               <p key={i} className="whitespace-pre-wrap indent-8">
+                 {line}
+               </p>
+             ))}
+             {auxScaleKeys.length > 0 && (
+               <div className="flex items-center gap-4 mt-2 ml-6">
+                 {(() => {
+                   const batchUrl = resolveAppUrl(
+                     `/clinic/assessment-task?scales=${auxScaleKeys.join(',')}`,
+                   );
+                   return (
+                     <div className="text-center" style={{ width: '96px' }}>
+                       <QRCodeSVG
+                         value={batchUrl}
+                         size={96}
+                         level="M"
+                         includeMargin={false}
+                       />
+                       <p
+                         className="text-xs mt-1"
+                         style={{ fontSize: '11px', lineHeight: 1.3 }}
+                       >
+                         扫码完成全部测评
+                       </p>
+                     </div>
+                   );
+                 })()}
+               </div>
+             )}
+           </div>
+         </div>
+       ),
+     });
+
+    // 初步印象
+    if (record.preliminaryDiagnoses.length > 0) {
+      list.push({
+        key: 'preliminaryDiagnoses',
+        node: (
+          <div>
+            <p>
+              {/* eslint-disable-next-line no-irregular-whitespace */}
+              <span className="inline-block">初步印象：</span>
+            </p>
+            <div className="pl-10 space-y-0.5">
+              {record.preliminaryDiagnoses.map((item, index) => (
+                <p key={item.diseaseKey + index}>
+                  {index + 1}. {getDiseaseName(item)}
+                  {item.isSuspected && '（疑似）'}
+                </p>
+              ))}
+            </div>
+          </div>
+        ),
+      });
+    }
 
     // 诊断
     if (record.diagnoses.length > 0) {
@@ -494,13 +586,7 @@ const ClinicRecordPage = () => {
                       <div className="flex items-center gap-4 mt-2 ml-10">
                         {(() => {
                           const details = record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details || '';
-                           const scaleKeys: string[] = [];
-                          PSYCHOLOGICAL_ASSESSMENT_SCALES.forEach((s) => {
-                            if (details.includes(s.name) || details.includes(s.key) || details.includes(s.englishAbbr)) {
-                              const scaleKey = getScaleUrlKey(s.key);
-                              if (scaleKey && !scaleKeys.includes(scaleKey)) scaleKeys.push(scaleKey);
-                            }
-                          });
+                           const scaleKeys = extractScaleKeysFromText(details);
                           if (scaleKeys.length === 0) return null;
                           const batchUrl = resolveAppUrl(`/clinic/assessment-task?scales=${scaleKeys.join(',')}`);
                           return (
@@ -599,6 +685,18 @@ const ClinicRecordPage = () => {
     const visitDateStr = formatVisitDate(record.visitDate);
     const printTimeStr = formatPrintTime();
 
+    // 初步印象 HTML
+    const preliminaryDiagnosesHtml = record.preliminaryDiagnoses.length > 0
+      ? `<div class="section">
+           <div class="section-label">初步印象：</div>
+           <div class="section-body indent-list">
+             ${record.preliminaryDiagnoses.map((item, index) => `
+               <div>${index + 1}. ${getDiseaseName(item)}${item.isSuspected ? '（疑似）' : ''}</div>
+             `).join('')}
+           </div>
+         </div>`
+      : '';
+
     // 诊断列表 HTML
     const diagnosesHtml = record.diagnoses.length > 0
       ? `<div class="section">
@@ -646,46 +744,40 @@ const ClinicRecordPage = () => {
       );
     }
 
-    // 心理测评 + 二维码
-    const psychItem = record.treatmentPlan.find(
-      (t) => t.key === 'psychological-assessment',
-    );
-    let psychAssessmentHtml = '';
-    let qrCodeHtml = '';
-    let headerQrHtml = '';
-    if (psychItem?.details) {
-      const details = psychItem.details;
-      psychAssessmentHtml = `<div>心理测评：${details}</div>`;
+     // 心理测评 + 二维码
+     const psychItem = record.treatmentPlan.find(
+       (t) => t.key === 'psychological-assessment',
+     );
+     let psychAssessmentHtml = '';
+     let qrCodeHtml = '';
+     let headerQrHtml = '';
+     if (psychItem?.details) {
+       const details = psychItem.details;
+       psychAssessmentHtml = `<div>心理测评：${details}</div>`;
 
-      // 识别量表
-      const scaleKeys: string[] = [];
-      PSYCHOLOGICAL_ASSESSMENT_SCALES.forEach((s) => {
-        if (details.includes(s.name) || details.includes(s.key) || details.includes(s.englishAbbr)) {
-          const scaleKey = getScaleUrlKey(s.key);
-          if (scaleKey && !scaleKeys.includes(scaleKey)) scaleKeys.push(scaleKey);
-        }
-      });
+       // 识别量表
+       const scaleKeys = extractScaleKeysFromText(details);
 
-      // 生成二维码 SVG 字符串
-      if (scaleKeys.length > 0) {
-        const batchUrl = resolveAppUrl(`/clinic/assessment-task?scales=${scaleKeys.join(',')}`);
-        const qrSvgString = renderToStaticMarkup(
-          <QRCodeSVG
-            value={batchUrl}
-            size={80}
-            level="M"
-            includeMargin={false}
-          />,
-        );
-        qrCodeHtml = `
-           <div class="treatment-qr">
-             ${qrSvgString}
-              <div class="treatment-qr-text">扫码完成全部测评</div>
-           </div>
-         `;
-         headerQrHtml = qrSvgString + '<div class="header-qr-text">扫码完成全部测评</div>';
-      }
-    }
+       // 生成二维码 SVG 字符串
+       if (scaleKeys.length > 0) {
+         const batchUrl = resolveAppUrl(`/clinic/assessment-task?scales=${scaleKeys.join(',')}`);
+         const qrSvgString = renderToStaticMarkup(
+           <QRCodeSVG
+             value={batchUrl}
+             size={80}
+             level="M"
+             includeMargin={false}
+           />,
+         );
+         qrCodeHtml = `
+            <div class="treatment-qr">
+              ${qrSvgString}
+               <div class="treatment-qr-text">扫码完成全部测评</div>
+            </div>
+          `;
+          headerQrHtml = qrSvgString + '<div class="header-qr-text">扫码完成全部测评</div>';
+       }
+     }
 
     const hasTreatmentContent = treatmentItems.length > 0 || psychAssessmentHtml;
     const treatmentHtml = hasTreatmentContent
@@ -789,10 +881,31 @@ const ClinicRecordPage = () => {
           seen.set(shortKey, { name, line, nameLen: name.length });
         }
       }
-      return Array.from(seen.values()).map((v) => v.line).join('\n');
-    };
+       return Array.from(seen.values()).map((v) => v.line).join('\n');
+     };
 
-    const htmlContent = `
+     // 辅助检查量表二维码
+     const auxExamPrintText = dedupAuxExam(record.auxiliaryExam) || '无';
+     const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
+     let auxExamQrHtml = '';
+     if (auxExamScaleKeys.length > 0 && !headerQrHtml) {
+       // 如果头部还没有二维码（诊疗意见处没有心理测评），辅助检查的量表二维码放头部
+       const auxBatchUrl = resolveAppUrl(
+         `/clinic/assessment-task?scales=${auxExamScaleKeys.join(',')}`,
+       );
+       const auxQrSvg = renderToStaticMarkup(
+         <QRCodeSVG value={auxBatchUrl} size={80} level="M" includeMargin={false} />,
+       );
+       auxExamQrHtml = `
+          <div class="treatment-qr">
+            ${auxQrSvg}
+            <div class="treatment-qr-text">扫码完成全部测评</div>
+          </div>
+        `;
+       headerQrHtml = auxQrSvg + '<div class="header-qr-text">扫码完成全部测评</div>';
+     }
+
+     const htmlContent = `
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -1079,7 +1192,9 @@ const ClinicRecordPage = () => {
   ${textSection('个　人　史：', record.personalHistory, true)}
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
-  ${textSection('辅助检查结果：', dedupAuxExam(record.auxiliaryExam) || '无', true)}
+   ${textSection('辅助检查结果：', auxExamPrintText || '无', true)}
+   ${auxExamQrHtml}
+  ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
   ${treatmentHtml}
   ${prescriptionHtml}
@@ -1618,6 +1733,27 @@ const ClinicRecordPage = () => {
            children.push(
              new Paragraph({
                children: [new TextRun({ text: line })],
+               spacing: { after: 40, line: 360 },
+               indent: { firstLine: convertInchesToTwip(0.3) },
+             }),
+           );
+         });
+       }
+
+       // ========== 初步印象 ==========
+       if (record.preliminaryDiagnoses.length > 0) {
+         children.push(
+           new Paragraph({
+             children: [new TextRun({ text: '初步印象：' })],
+             spacing: { after: 40 },
+           }),
+         );
+         record.preliminaryDiagnoses.forEach((d, idx) => {
+           const name = getDiseaseName(d);
+           const suffix = d.isSuspected ? '（疑似）' : '';
+           children.push(
+             new Paragraph({
+               children: [new TextRun({ text: `${idx + 1}. ${name}${suffix}` })],
                spacing: { after: 40, line: 360 },
                indent: { firstLine: convertInchesToTwip(0.3) },
              }),

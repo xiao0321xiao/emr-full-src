@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Check,
   Search,
+  QrCode,
 } from 'lucide-react';
 import { medications, medicationCategories, type MedicationInfo } from '@client/src/data/medications';
 import {
@@ -46,9 +47,9 @@ import {
   formatPrescriptionDisplay,
   formatTreatmentPlanDisplay,
   TREATMENT_PLAN_OPTIONS,
-  PSYCHOLOGICAL_ASSESSMENT_SCALES,
-  PSYCHOLOGICAL_ASSESSMENT_CATEGORIES,
   getAssessmentScaleDisplayName,
+  extractScaleKeysFromText,
+  getScaleKeyFromAuxExamKey,
   getPresetTimeSlots,
   TIME_SLOT_LABELS,
   migrateSimpleToFlexible,
@@ -111,6 +112,30 @@ import {
   DOSAGE_UNIT_OPTIONS,
   extractDoseUnitFromStrength,
 } from '@client/src/data/prescription-meta';
+import {
+  saveCustomDiagnosis,
+  searchCustomDiagnoses,
+  type CustomDiagnosisItem,
+} from '@client/src/utils/custom-diagnosis-store';
+import {
+  saveCustomExamItem,
+  loadCustomExamItems,
+  removeCustomExamItem,
+  type CustomExamItem,
+} from '@client/src/utils/custom-exam-store';
+import {
+  saveCustomClinicDrug,
+  searchCustomClinicDrugs,
+  type CustomClinicDrug,
+} from '@client/src/utils/custom-clinic-drug-store';
+import {
+  SCALE_LIST_FOR_EXAM,
+  SCALE_CATEGORIES,
+  type ScaleForExam,
+} from '@client/src/data/scales';
+import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
+import { QRCodeSVG } from 'qrcode.react';
+import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 
 const labelStyle: React.CSSProperties = {
   fontFamily: '"SimSun", "宋体", serif',
@@ -224,6 +249,7 @@ const ClinicConsultPage = () => {
   const [assessmentDialogOpen, setAssessmentDialogOpen] = useState(false);
   const [assessmentDraft, setAssessmentDraft] = useState<string[]>([]);
   const [assessmentSearch, setAssessmentSearch] = useState('');
+  const [assessmentCategory, setAssessmentCategory] = useState<string>('all');
 
   // 手术选择弹窗
   const [surgeryDialogOpen, setSurgeryDialogOpen] = useState(false);
@@ -350,9 +376,15 @@ const ClinicConsultPage = () => {
                   anesthesia: t.anesthesia,
                   surgeon: t.surgeon,
                 })),
-                nonDrugTreatment: serverRecord.nonDrugTreatment || '',
-                healthEducation: serverRecord.healthEducation || '',
-                createdAt: new Date(serverRecord.createdAt).getTime(),
+                preliminaryDiagnoses: [],
+                 preliminaryImpressions: (serverRecord.preliminaryImpressions || []).map((p) => ({
+                   diseaseKey: p.diseaseKey,
+                   diseaseName: p.diseaseName || p.diseaseKey,
+                   suspected: p.suspected ?? true,
+                 })),
+                 nonDrugTreatment: serverRecord.nonDrugTreatment || '',
+                 healthEducation: serverRecord.healthEducation || '',
+                 createdAt: new Date(serverRecord.createdAt).getTime(),
               };
               // 缓存到本地，方便后续离线查看
               saveRecord(localRecord);
@@ -464,19 +496,26 @@ const ClinicConsultPage = () => {
   const diseaseResults = useMemo(() => {
     if (!diagnosisQuery.trim()) return [];
     const q = diagnosisQuery.toLowerCase();
-    const selectedKeys = new Set(
-      record?.diagnoses.map((di: DiagnosisItem) => di.diseaseKey) ?? [],
-    );
+     const selectedKeys = new Set(
+       record?.diagnoses.map((di: DiagnosisItem) => di.diseaseKey) ?? [],
+     );
+     // 自定义诊断按名称去重（因为每次添加都会生成新 key）
+     const selectedCustomNames = new Set(
+       record?.diagnoses
+         .filter((di: DiagnosisItem) => di.diseaseKey.startsWith('custom-user-'))
+         .map((di: DiagnosisItem) => (di.customName || '').toLowerCase()) ?? [],
+     );
     type ResultItem = {
       key: string;
       baseName: string;
       icd10?: string;
       icd11?: string;
-      source: 'combo' | 'general' | 'icd10' | 'icd11';
-      combo?: DiagnosisCombo;
-      selected: boolean;
-      icdVersion?: 'ICD-10' | 'ICD-11';
-      icdCode?: string;
+      source: 'combo' | 'general' | 'icd10' | 'icd11' | 'custom';
+       combo?: DiagnosisCombo;
+       selected: boolean;
+       icdVersion?: 'ICD-10' | 'ICD-11';
+       icdCode?: string;
+       isCustom?: boolean;
     };
     const results: ResultItem[] = [];
     let comboCount = 0;
@@ -538,10 +577,26 @@ const ClinicConsultPage = () => {
           icdVersion: entry.version,
           icdCode: entry.code,
         });
-      }
-    }
-    return results;
-  }, [diagnosisQuery, record?.diagnoses, allSearchableDiagnoses]);
+       }
+     }
+     // 自定义诊断（排在官方数据之后）
+     const customHits = searchCustomDiagnoses(diagnosisQuery.trim());
+     for (const cd of customHits) {
+       if (results.length >= 30) break;
+       const selected = selectedKeys.has(cd.key) || selectedCustomNames.has(cd.name.toLowerCase());
+       // 避免与 ICD 结果重复（按 ICD-10 编码）
+       if (cd.icd10 && results.some((r) => r.icd10 === cd.icd10)) continue;
+       results.push({
+         key: cd.key,
+         baseName: cd.name,
+         icd10: cd.icd10,
+         source: 'custom',
+         selected,
+         isCustom: true,
+       });
+     }
+     return results;
+   }, [diagnosisQuery, record?.diagnoses, allSearchableDiagnoses]);
 
   const hasComboOptions = (combo: DiagnosisCombo | undefined): boolean => {
     if (!combo) return false;
@@ -890,6 +945,7 @@ const ClinicConsultPage = () => {
     categoryName: string;
     englishName?: string;
     isPsychiatric: boolean;
+    isCustom?: boolean;
   };
 
   // 搜索药物（精神科 + 全科）—— 含已选，用于弹窗内展示选中状态
@@ -898,6 +954,12 @@ const ClinicConsultPage = () => {
     const q = drugQuery.toLowerCase();
     const selectedKeys = new Set(
       record?.prescriptions.map((p: PrescriptionItem) => p.drugKey) ?? [],
+    );
+    // 自定义药物按名称去重（每次添加生成新 key）
+    const selectedCustomDrugNames = new Set(
+      record?.prescriptions
+        .filter((p: PrescriptionItem) => p.drugKey.startsWith('custom-drug-'))
+        .map((p: PrescriptionItem) => (p.customName || '').toLowerCase()) ?? [],
     );
     const results: (DrugSearchResult & { selected: boolean })[] = [];
 
@@ -939,8 +1001,71 @@ const ClinicConsultPage = () => {
       }
     }
 
+    // 自定义药物（排在官方数据之后）
+    const customDrugs = searchCustomClinicDrugs(drugQuery.trim());
+    for (const cd of customDrugs) {
+      if (results.length >= 15) break;
+      const selected = selectedKeys.has(cd.key) || selectedCustomDrugNames.has(cd.name.toLowerCase());
+      // 避免与官方结果重名
+      if (results.some((r) => r.name === cd.name)) continue;
+      results.push({
+        key: cd.key,
+        name: cd.name,
+        categoryName: '自定义',
+        isPsychiatric: false,
+        isCustom: true,
+        selected,
+      });
+    }
+
     return results.slice(0, 15);
   }, [drugQuery, record?.prescriptions]);
+
+  // 从搜索结果添加药物（官方走 addPrescription，自定义走直接创建处方）
+  const handleAddDrugFromSearch = (drugKey: string, isCustom: boolean) => {
+    if (!record) return;
+    if (!isCustom) {
+      addPrescription(drugKey);
+      return;
+    }
+    // 自定义药物：从 localStorage 读取保存的默认值，直接创建处方
+    if (record.prescriptions.some((p: PrescriptionItem) => p.drugKey === drugKey)) return;
+    const customDrugs = searchCustomClinicDrugs('');
+    const saved = customDrugs.find((d) => d.key === drugKey);
+    if (!saved) return;
+    const rand = Math.random().toString(36).slice(2, 8);
+    const newKey = `custom-drug-${rand}`;
+    const item: PrescriptionItem = {
+      drugKey: newKey,
+      customName: saved.name,
+      form: saved.form || '片剂',
+      specLabel: saved.specLabel,
+      manufacturer: saved.manufacturer,
+      dosageAmount: saved.defaultDosage || '',
+      dosageUnit: extractDoseUnitFromStrength(saved.defaultDosage || ''),
+      frequency: saved.defaultFrequency || FREQUENCY_OPTIONS[0],
+      timing: '',
+      route: saved.defaultRoute || '',
+      usage: saved.defaultUsage || USAGE_OPTIONS[0],
+      durationDays: '',
+      quantity: '1',
+      dosage: '',
+      duration: '',
+      dosageMode: 'simple',
+      morningDosage: '',
+      noonDosage: '',
+      eveningDosage: '',
+      bedtimeDosage: '',
+      frequencyPreset: FREQUENCY_PRESETS[0] || '每日1次（早上）',
+    };
+    recomputePrescriptionLegacy(item);
+    setRecord({
+      ...record,
+      prescriptions: [...record.prescriptions, item],
+    });
+    // 同步更新 localStorage 中的 key（用新生成的 key 替换旧 key，保持名称一致）
+    // 这里不做 key 替换，因为搜索用名称匹配，名称一致即可复用
+  };
 
   // 获取药物显示名（精神科 + 全科通用）
   const getDrugDisplayName = (drugKey: string): string => {
@@ -1231,10 +1356,12 @@ const ClinicConsultPage = () => {
     if (!record || !customDiagnosisName.trim()) return;
     const rand = Math.random().toString(36).slice(2, 8);
     const customKey = `custom-user-${rand}`;
+    const name = customDiagnosisName.trim();
+    const icd10 = customDiagnosisIcd10.trim() || undefined;
     const item: DiagnosisItem = {
       diseaseKey: customKey,
-      customName: customDiagnosisName.trim(),
-      customIcd10: customDiagnosisIcd10.trim() || undefined,
+      customName: name,
+      customIcd10: icd10,
     };
     if (record.diagnoses.some((d: DiagnosisItem) => d.diseaseKey === customKey)) {
       return;
@@ -1242,6 +1369,12 @@ const ClinicConsultPage = () => {
     setRecord({
       ...record,
       diagnoses: [...record.diagnoses, item],
+    });
+    // 持久化到 localStorage，供下次搜索时复用
+    saveCustomDiagnosis({
+      key: customKey,
+      name,
+      icd10,
     });
     setCustomDiagnosisName('');
     setCustomDiagnosisIcd10('');
@@ -1252,9 +1385,10 @@ const ClinicConsultPage = () => {
     if (!record || !customDrugName.trim()) return;
     const rand = Math.random().toString(36).slice(2, 8);
     const customKey = `custom-drug-${rand}`;
+    const name = customDrugName.trim();
      const item: PrescriptionItem = {
        drugKey: customKey,
-       customName: customDrugName.trim(),
+       customName: name,
        form: customDrugForm,
        specLabel: customDrugSpec.trim(),
        manufacturer: customDrugManufacturer.trim(),
@@ -1264,34 +1398,46 @@ const ClinicConsultPage = () => {
         timing: '',
         route: customDrugRoute,
         usage: customDrugUsage,
-      durationDays: customDrugDuration.trim(),
-      quantity: customDrugQuantity.trim() || '1',
-      dosage: '',
-      duration: '',
-      dosageMode: 'simple',
-      morningDosage: '',
-      noonDosage: '',
-      eveningDosage: '',
-      bedtimeDosage: '',
-      frequencyPreset: FREQUENCY_PRESETS[0] || '每日1次（早上）',
-    };
-    recomputePrescriptionLegacy(item);
-    setRecord({
-      ...record,
-      prescriptions: [...record.prescriptions, item],
-    });
-    // 重置表单
-    setCustomDrugName('');
-    setCustomDrugManufacturer('');
-    setCustomDrugFormState('片剂');
-    setCustomDrugSpec('');
-    setCustomDrugDosage('');
-    setCustomDrugFrequency(FREQUENCY_OPTIONS[0]);
-    setCustomDrugRoute('');
-    setCustomDrugDuration('');
-    setCustomDrugQuantity('1');
-    setCustomDrugFormOpen(false);
-  };
+       durationDays: customDrugDuration.trim(),
+       quantity: customDrugQuantity.trim() || '1',
+       dosage: '',
+       duration: '',
+       dosageMode: 'simple',
+       morningDosage: '',
+       noonDosage: '',
+       eveningDosage: '',
+       bedtimeDosage: '',
+       frequencyPreset: FREQUENCY_PRESETS[0] || '每日1次（早上）',
+     };
+     recomputePrescriptionLegacy(item);
+     setRecord({
+       ...record,
+       prescriptions: [...record.prescriptions, item],
+     });
+     // 持久化到 localStorage，供下次搜索复用
+     saveCustomClinicDrug({
+       key: customKey,
+       name,
+       manufacturer: customDrugManufacturer.trim(),
+       form: customDrugForm,
+       specLabel: customDrugSpec.trim(),
+       defaultDosage: customDrugDosage.trim(),
+       defaultFrequency: customDrugFrequency,
+       defaultUsage: customDrugUsage,
+       defaultRoute: customDrugRoute,
+     });
+     // 重置表单
+     setCustomDrugName('');
+     setCustomDrugManufacturer('');
+     setCustomDrugFormState('片剂');
+     setCustomDrugSpec('');
+     setCustomDrugDosage('');
+     setCustomDrugFrequency(FREQUENCY_OPTIONS[0]);
+     setCustomDrugRoute('');
+     setCustomDrugDuration('');
+     setCustomDrugQuantity('1');
+     setCustomDrugFormOpen(false);
+   };
 
   // ===== 自定义辅助检查项 =====
   const addCustomExamItem = () => {
@@ -1316,6 +1462,8 @@ const ClinicConsultPage = () => {
       ...prev,
       [customKey]: customName,
     }));
+    // 持久化到 localStorage，供下次复用
+    saveCustomExamItem({ key: customKey, name: customName });
     setAuxExamCustomName('');
   };
 
@@ -1344,6 +1492,10 @@ const ClinicConsultPage = () => {
           if (state.clinicalPurpose?.trim()) appParts.push(`目的：${state.clinicalPurpose.trim()}`);
           if (appParts.length > 0) {
             line += `\n[${appParts.join(' | ')}]`;
+          }
+          // 心理测评量表附加扫码测评提示
+          if (item.isScale) {
+            line += '（扫码测评）';
           }
           parts.push(line);
         }
@@ -1501,18 +1653,20 @@ const ClinicConsultPage = () => {
       (t) => t.key === 'psychological-assessment',
     );
     if (existing?.details) {
-      const parts = existing.details.split(/[、,，]/).map((s) => s.trim()).filter(Boolean);
-      const keys = parts.map((p) => {
-        const matched = PSYCHOLOGICAL_ASSESSMENT_SCALES.find(
-          (s) => p === s.key || p.includes(s.name) || p.startsWith(s.name),
-        );
-        return matched ? matched.key : p;
-      });
-      setAssessmentDraft(keys);
+      // 先用全量量表库提取 keys（名称/key 匹配）
+      const keys = extractScaleKeysFromText(existing.details);
+      if (keys.length > 0) {
+        setAssessmentDraft(keys);
+      } else {
+        // 兜底：按分隔符拆分（兼容旧格式）
+        const parts = existing.details.split(/[、,，]/).map((s) => s.trim()).filter(Boolean);
+        setAssessmentDraft(parts);
+      }
     } else {
       setAssessmentDraft([]);
     }
     setAssessmentSearch('');
+    setAssessmentCategory('all');
     setAssessmentDialogOpen(true);
   };
 
@@ -2268,6 +2422,37 @@ const ClinicConsultPage = () => {
                             <X className="w-3 h-3" />
                           </button>
                         </div>
+                        {/* 心理测评量表：显示扫码测评二维码 */}
+                        {(() => {
+                          const scaleKey = getScaleKeyFromAuxExamKey(item.key);
+                          if (!scaleKey) return null;
+                          const scaleUrl = resolveAppUrl(`/assessment/${scaleKey}`);
+                          return (
+                            <div className="mt-2 pt-2 border-t border-[#bee3f8]/60 flex items-center gap-2">
+                              <QRCodeSVG
+                                value={scaleUrl}
+                                size={48}
+                                level="M"
+                                includeMargin={false}
+                              />
+                              <div className="flex-1 min-w-0">
+                                <div className="text-[11px] text-[#2c5282] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                  扫码测评
+                                </div>
+                                <UniversalLink
+                                  to={scaleUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[10px] text-[#3182ce] hover:underline block truncate"
+                                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                >
+                                  点击进入测评页
+                                </UniversalLink>
+                              </div>
+                              <QrCode className="w-4 h-4 text-[#3182ce]/40 flex-shrink-0" />
+                            </div>
+                          );
+                        })()}
                         <div className="mt-1.5 pt-1.5 border-t border-[#bee3f8]/60 grid grid-cols-3 gap-1.5">
                           <div>
                             <label className="text-[10px] text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -2509,7 +2694,55 @@ const ClinicConsultPage = () => {
                        添加
                      </button>
                    </div>
-                   {/* 已添加的自定义项 */}
+                   {/* 历史自定义项（从 localStorage 读取，点击可快速添加） */}
+                   {loadCustomExamItems().length > 0 && (
+                     <div className="mt-2">
+                       <label className="text-[11px] text-[#718096] block mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                         历史自定义：
+                       </label>
+                       <div className="flex flex-wrap gap-1">
+                         {loadCustomExamItems()
+                           .filter((saved) =>
+                             !Object.entries(auxExamDraft).some(
+                               ([k, v]) => k.startsWith('custom-exam-') && v?.checked && auxExamDraftCustomNames[k] === saved.name
+                             )
+                           )
+                           .slice(0, 15)
+                           .map((saved) => (
+                             <button
+                               key={saved.key}
+                               type="button"
+                               onClick={() => {
+                                 const rand = Math.random().toString(36).slice(2, 8);
+                                 const customKey = `custom-exam-${rand}`;
+                                 setAuxExamDraft((prev) => ({
+                                   ...prev,
+                                   [customKey]: {
+                                     checked: true,
+                                     result: '',
+                                     examSite: '',
+                                     clinicalPurpose: '',
+                                     clinicalDiagnosis:
+                                       record?.diagnoses[0]?.diseaseKey
+                                         ? getDiagnosisDisplay(record.diagnoses[0])
+                                         : '',
+                                   },
+                                 }));
+                                 setAuxExamDraftCustomNames((prev) => ({
+                                   ...prev,
+                                   [customKey]: saved.name,
+                                 }));
+                               }}
+                               className="px-2 py-0.5 text-xs bg-white text-[#4a5568] border border-dashed border-[#cbd5e0] rounded-[2px] hover:bg-[#f0fff4] hover:border-[#38a169] hover:text-[#38a169] transition-colors"
+                               style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                             >
+                               + {saved.name}
+                             </button>
+                           ))}
+                       </div>
+                     </div>
+                   )}
+                    {/* 已添加的自定义项 */}
                    {Object.entries(auxExamDraft).filter(([k]) => k.startsWith('custom-exam-')).length > 0 && (
                      <div className="flex flex-wrap gap-1 mt-2">
                        {Object.entries(auxExamDraft)
@@ -2811,12 +3044,27 @@ const ClinicConsultPage = () => {
                   <div className="space-y-1 max-h-[50vh] overflow-y-auto border border-[#e2e8f0] rounded-[2px]">
                     {diseaseResults.map((d) => {
                       const isIcd = d.source === 'icd10' || d.source === 'icd11';
+                      const isCustom = d.source === 'custom';
                       return (
                         <button
                           key={d.key}
                           type="button"
                           onClick={() => {
-                            if (isIcd) {
+                            if (isCustom) {
+                              // 从自定义历史中选择：创建新的诊断项（生成新 key，避免与历史 key 冲突）
+                              if (!record) return;
+                              const rand = Math.random().toString(36).slice(2, 8);
+                              const item: DiagnosisItem = {
+                                diseaseKey: `custom-user-${rand}`,
+                                customName: d.baseName,
+                                customIcd10: d.icd10,
+                              };
+                              if (record.diagnoses.some((di: DiagnosisItem) => di.diseaseKey === item.diseaseKey)) return;
+                              setRecord({
+                                ...record,
+                                diagnoses: [...record.diagnoses, item],
+                              });
+                            } else if (isIcd) {
                               addIcdDiagnosis({
                                 code: d.icdCode || '',
                                 name: d.baseName,
@@ -2844,6 +3092,11 @@ const ClinicConsultPage = () => {
                             {d.baseName}
                           </span>
                           <span className="flex items-center gap-1 flex-shrink-0">
+                            {isCustom && (
+                              <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#fef3c7] text-[#92400e] flex-shrink-0">
+                                自定义
+                              </span>
+                            )}
                             {isIcd && d.icdVersion && (
                               <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#ebf8ff] text-[#2b6cb0] flex-shrink-0">
                                 {d.icdVersion}
@@ -3120,7 +3373,7 @@ const ClinicConsultPage = () => {
                       <button
                         key={m.key}
                         type="button"
-                        onClick={() => addPrescription(m.key)}
+                        onClick={() => handleAddDrugFromSearch(m.key, !!m.isCustom)}
                         disabled={m.selected}
                         className={`w-full px-2 py-1.5 text-left text-sm flex items-start gap-2 border-b border-[#e2e8f0] last:border-b-0 transition-colors ${
                           m.selected
@@ -3136,17 +3389,21 @@ const ClinicConsultPage = () => {
                         )}
                         <div className="flex-1 min-w-0">
                           <p className="flex items-center gap-1.5">
-                            <span>{m.name}</span>
-                            {m.isPsychiatric ? (
-                              <span className="text-[10px] px-1 py-0.5 bg-[#ebf8ff] text-[#3182ce] rounded-[2px] flex-shrink-0">
-                                精神科
-                              </span>
-                            ) : (
-                              <span className="text-[10px] px-1 py-0.5 bg-[#f0fff4] text-[#38a169] rounded-[2px] flex-shrink-0">
-                                全科
-                              </span>
-                            )}
-                          </p>
+                             <span>{m.name}</span>
+                             {m.isCustom ? (
+                               <span className="text-[10px] px-1 py-0.5 bg-[#fef3c7] text-[#92400e] rounded-[2px] flex-shrink-0">
+                                 自定义
+                               </span>
+                             ) : m.isPsychiatric ? (
+                               <span className="text-[10px] px-1 py-0.5 bg-[#ebf8ff] text-[#3182ce] rounded-[2px] flex-shrink-0">
+                                 精神科
+                               </span>
+                             ) : (
+                               <span className="text-[10px] px-1 py-0.5 bg-[#f0fff4] text-[#38a169] rounded-[2px] flex-shrink-0">
+                                 全科
+                               </span>
+                             )}
+                           </p>
                           <p className="text-xs text-[#718096] truncate">
                             {m.englishName}
                             {m.categoryName && ` · ${m.categoryName}`}
@@ -4460,7 +4717,7 @@ const ClinicConsultPage = () => {
                 type="text"
                 value={assessmentSearch}
                 onChange={(e) => setAssessmentSearch(e.target.value)}
-                placeholder="搜索量表名称 / 英文缩写..."
+                placeholder="搜索量表名称 / 英文缩写 / 分类..."
                 className="w-full pl-8 pr-3 py-1.5 text-sm border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
               />
@@ -4472,18 +4729,30 @@ const ClinicConsultPage = () => {
             已选 {assessmentDraft.length} 项
           </div>
 
-          {/* 量表列表（按分类分组） */}
-          <div className="flex-1 overflow-y-auto px-5 py-3">
+          {/* 量表列表（分类 tabs + 搜索） */}
+          <div className="flex-1 overflow-y-auto flex flex-col">
             {(() => {
               const q = assessmentSearch.trim().toLowerCase();
-              const filtered = q
-                ? PSYCHOLOGICAL_ASSESSMENT_SCALES.filter(
-                    (s) =>
-                      s.name.toLowerCase().includes(q) ||
-                      s.englishAbbr.toLowerCase().includes(q) ||
-                      s.key.toLowerCase().includes(q),
-                  )
-                : PSYCHOLOGICAL_ASSESSMENT_SCALES;
+
+              // 1. 搜索过滤：名称 / key / 分类名
+              let filtered: ScaleForExam[] = SCALE_LIST_FOR_EXAM;
+              if (q) {
+                const categoryKeyMap = new Map<string, string>(); // catKey → catName
+                for (const cat of SCALE_CATEGORIES) {
+                  categoryKeyMap.set(cat.key, cat.name);
+                }
+                filtered = SCALE_LIST_FOR_EXAM.filter((s) => {
+                  const nameHit = s.name.toLowerCase().includes(q);
+                  const keyHit = s.key.toLowerCase().includes(q);
+                  const catName = categoryKeyMap.get(s.category) ?? '';
+                  const catHit = catName.toLowerCase().includes(q);
+                  return nameHit || keyHit || catHit;
+                });
+              } else if (assessmentCategory !== 'all') {
+                filtered = SCALE_LIST_FOR_EXAM.filter(
+                  (s) => s.category === assessmentCategory,
+                );
+              }
 
               if (filtered.length === 0) {
                 return (
@@ -4493,43 +4762,105 @@ const ClinicConsultPage = () => {
                 );
               }
 
-              // 按分类分组
-              const grouped = new Map<string, typeof filtered>();
-              for (const cat of PSYCHOLOGICAL_ASSESSMENT_CATEGORIES) {
-                const items = filtered.filter((s) => s.category === cat.key);
-                if (items.length > 0) grouped.set(cat.name, items);
+              // 2. 搜索模式：按分类分组展示
+              if (q) {
+                const grouped = new Map<string, ScaleForExam[]>();
+                for (const cat of SCALE_CATEGORIES) {
+                  const items = filtered.filter((s) => s.category === cat.key);
+                  if (items.length > 0) grouped.set(cat.name, items);
+                }
+                return (
+                  <div className="px-5 py-3 space-y-3">
+                    {Array.from(grouped.entries()).map(([catName, items]) => (
+                      <div key={catName}>
+                        <div
+                          className="text-xs font-bold text-[#2c5282] mb-1.5 pb-0.5 border-b border-dashed border-[#bee3f8]"
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        >
+                          {catName}（{items.length}）
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {items.map((scale) => {
+                            const active = assessmentDraft.includes(scale.key);
+                            return (
+                              <button
+                                key={scale.key}
+                                type="button"
+                                onClick={() => toggleAssessmentScale(scale.key)}
+                                className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
+                                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                title={scale.name}
+                              >
+                                {scale.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                );
               }
 
+              // 3. 浏览模式：分类 tab + 量表网格
               return (
-                <div className="space-y-3">
-                  {Array.from(grouped.entries()).map(([catName, items]) => (
-                    <div key={catName}>
-                      <div
-                        className="text-xs font-bold text-[#2c5282] mb-1.5 pb-0.5 border-b border-dashed border-[#bee3f8]"
-                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                      >
-                        {catName}
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {items.map((scale) => {
-                          const active = assessmentDraft.includes(scale.key);
-                          return (
-                            <button
-                              key={scale.key}
-                              type="button"
-                              onClick={() => toggleAssessmentScale(scale.key)}
-                              className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
-                              style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                            >
-                              {scale.name}
-                              {scale.englishAbbr ? `(${scale.englishAbbr})` : ''}
-                            </button>
-                          );
-                        })}
-                      </div>
+                <>
+                  <div className="px-5 py-2 border-b border-[#e2e8f0] bg-[#f7fafc] flex-shrink-0 flex gap-1 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setAssessmentCategory('all')}
+                      className={`px-2 py-0.5 text-xs rounded-[2px] border transition-colors ${
+                        assessmentCategory === 'all'
+                          ? 'bg-[#3182ce] text-white border-[#3182ce]'
+                          : 'bg-white text-[#4a5568] border-[#cbd5e0] hover:border-[#3182ce]'
+                      }`}
+                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                    >
+                      全部（{SCALE_LIST_FOR_EXAM.length}）
+                    </button>
+                    {SCALE_CATEGORIES.map((cat) => {
+                      const count = SCALE_LIST_FOR_EXAM.filter(
+                        (s) => s.category === cat.key,
+                      ).length;
+                      if (count === 0) return null;
+                      const active = assessmentCategory === cat.key;
+                      return (
+                        <button
+                          key={cat.key}
+                          type="button"
+                          onClick={() => setAssessmentCategory(cat.key)}
+                          className={`px-2 py-0.5 text-xs rounded-[2px] border transition-colors ${
+                            active
+                              ? 'bg-[#3182ce] text-white border-[#3182ce]'
+                              : 'bg-white text-[#4a5568] border-[#cbd5e0] hover:border-[#3182ce]'
+                          }`}
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        >
+                          {cat.name}（{count}）
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex-1 overflow-y-auto px-5 py-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {filtered.map((scale) => {
+                        const active = assessmentDraft.includes(scale.key);
+                        return (
+                          <button
+                            key={scale.key}
+                            type="button"
+                            onClick={() => toggleAssessmentScale(scale.key)}
+                            className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
+                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                            title={scale.name}
+                          >
+                            {scale.name}
+                          </button>
+                        );
+                      })}
                     </div>
-                  ))}
-                </div>
+                  </div>
+                </>
               );
             })()}
           </div>

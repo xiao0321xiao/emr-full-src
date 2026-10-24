@@ -39,12 +39,15 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
   @IsNotEmpty()
   patientName!: string;
 
+  @IsOptional()
   @IsString()
   gender!: string;
 
+  @IsOptional()
   @IsString()
   age!: string;
 
+  @IsOptional()
   @IsString()
   phone!: string;
 
@@ -72,56 +75,77 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
   @IsString()
   address?: string;
 
+  @IsOptional()
   @IsString()
   department!: string;
 
+  @IsOptional()
   @IsArray()
   @IsString({ each: true })
   departments!: string[];
 
+  @IsOptional()
   @IsString()
   visitDate!: string;
 
+  @IsOptional()
   @IsString()
   chiefComplaint!: string;
 
+  @IsOptional()
   @IsString()
   presentIllness!: string;
 
+  @IsOptional()
   @IsString()
   pastHistory!: string;
 
+  @IsOptional()
   @IsString()
   personalHistory!: string;
 
+  @IsOptional()
   @IsString()
   familyHistory!: string;
 
+  @IsOptional()
   @IsObject()
   @Type(() => Object)
   physicalExam!: CreateClinicRecordRequest['physicalExam'];
 
+  @IsOptional()
   @IsString()
   auxiliaryExam!: string;
 
+  @IsOptional()
   @IsArray()
   @Type(() => Object)
   diagnoses!: CreateClinicRecordRequest['diagnoses'];
 
+  @IsOptional()
+  @IsArray()
+  @Type(() => Object)
+  preliminaryImpressions!: CreateClinicRecordRequest['preliminaryImpressions'];
+
+  @IsOptional()
   @IsArray()
   @Type(() => Object)
   treatmentPlan!: CreateClinicRecordRequest['treatmentPlan'];
 
+  @IsOptional()
   @IsString()
   nonDrugTreatment!: string;
 
+  @IsOptional()
   @IsString()
   healthEducation!: string;
 
+  @IsOptional()
   @IsArray()
   @Type(() => Object)
   prescriptions!: CreateClinicRecordRequest['prescriptions'];
 
+  @IsOptional()
   @IsString()
   doctorName!: string;
 }
@@ -213,6 +237,11 @@ class UpdateClinicRecordDto implements UpdateClinicRecordRequest {
   @IsArray()
   @Type(() => Object)
   diagnoses?: UpdateClinicRecordRequest['diagnoses'];
+
+  @IsOptional()
+  @IsArray()
+  @Type(() => Object)
+  preliminaryImpressions?: UpdateClinicRecordRequest['preliminaryImpressions'];
 
   @IsOptional()
   @IsArray()

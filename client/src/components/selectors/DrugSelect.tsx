@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Search, Pill } from 'lucide-react';
+import { Search, Pill, Plus } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -18,6 +19,14 @@ import {
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@client/src/components/ui/select';
 import {
   DRUG_SPEC_LIST,
   searchDrugSpecs,
@@ -34,8 +43,38 @@ import {
   getNhsaDrugStatus,
   type NhsaDrugItem,
 } from '@client/src/data/drug-nhsa-loader';
+import {
+  loadCustomDrugs,
+  saveCustomDrug,
+  searchCustomDrugs,
+  findCustomDrugsByGenericName,
+} from '@client/src/utils/custom-drug-store';
 
 type DrugSource = 'common' | 'nhsa';
+
+const DOSAGE_FORM_OPTIONS = [
+  '片剂', '胶囊', '注射液', '缓释片', '控释片',
+  '颗粒', '口服液', '软膏', '贴剂', '粉针剂',
+  '冻干粉针', '滴眼剂', '滴鼻剂', '气雾剂', '栓剂',
+  '散剂', '丸剂',
+];
+
+const UNIT_OPTIONS = ['盒', '瓶', '支', '袋', '片', '粒', '包'];
+
+const CATEGORY_OPTIONS = [
+  '抗精神病药', '抗抑郁药', '抗焦虑药', '催眠镇静药', '心境稳定剂',
+  '抗癫痫药', '抗震颤麻痹药', '中枢神经兴奋药', '抗痴呆药',
+  '抗生素', '消化系统', '心血管系统', '内分泌系统', '呼吸系统',
+  '止痛抗炎', '维生素/营养', '外用药', '其他',
+];
+
+const USAGE_OPTIONS = ['口服', '舌下含服', '静脉滴注', '静脉注射', '肌内注射', '皮下注射', '外用', '吸入', '直肠给药'];
+const FREQUENCY_OPTIONS = [
+  '每日1次(QD)', '每日2次(BID)', '每日3次(TID)', '每日4次(QID)',
+  '每6小时1次(Q6H)', '每8小时1次(Q8H)', '每12小时1次(Q12H)',
+  '每周1次(QW)', '每周2次(BIW)', '每月1次(QM)',
+  '必要时(PRN)', '睡前(QN)', '晨起空腹', '餐中', '餐后',
+];
 
 interface DrugSelectProps {
   value: string;
@@ -172,40 +211,67 @@ export function DrugSelect({
     }
   }, []);
 
-  // 搜索函数：常用药品搜索，返回 DrugSpecItem[]
+  // 搜索函数：常用药品搜索，返回 DrugSpecItem[]（合并自定义药品）
   const doSearchCommon = (kw: string): DrugSpecItem[] => {
     const trimmed = kw.trim();
-    if (!trimmed) return [];
+    if (!trimmed) {
+      // 无关键词：返回前 20 条常用 + 所有自定义（自定义排在库内之后）
+      const base = apiDrugs && apiDrugs.length > 0
+        ? apiDrugs.slice(0, 20)
+        : DRUG_SPEC_LIST.slice(0, 20);
+      const custom = loadCustomDrugs();
+      return [...base, ...custom];
+    }
+    const kwLower = trimmed.toLowerCase();
+    let baseResults: DrugSpecItem[] = [];
     if (apiDrugs && apiDrugs.length > 0) {
-      const kwLower = trimmed.toLowerCase();
-      return apiDrugs.filter(
+      baseResults = apiDrugs.filter(
         (drug) =>
           drug.genericName.toLowerCase().includes(kwLower) ||
           drug.brandName.toLowerCase().includes(kwLower) ||
           drug.spec.toLowerCase().includes(kwLower) ||
           drug.manufacturer.toLowerCase().includes(kwLower)
       ).slice(0, 30);
+    } else {
+      baseResults = searchDrugSpecs(trimmed);
     }
-    return searchDrugSpecs(trimmed);
+    const customResults = searchCustomDrugs(trimmed);
+    // 库内在前，自定义在后，去重（按 id）
+    const seen = new Set<string>();
+    const merged: DrugSpecItem[] = [];
+    for (const d of [...baseResults, ...customResults]) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        merged.push(d);
+      }
+    }
+    return merged;
   };
 
   // 医保库搜索（返回 NhsaDrugItem[]，保留完整字段）
+  const [nhsaTotal, setNhsaTotal] = useState(0);
   const doSearchNhsa = (kw: string): NhsaDrugItem[] => {
     const trimmed = kw.trim();
-    if (!trimmed) return [];
-    return searchNhsaDrugs(trimmed, { limit: 50 });
+    if (!trimmed) { setNhsaTotal(0); return []; }
+    const result = searchNhsaDrugs(trimmed, { limit: 200 });
+    setNhsaTotal(result.total);
+    return result.items;
   };
 
-  // 按通用名查找：仅用于常用药品规格分组
+  // 按通用名查找：仅用于常用药品规格分组（含自定义药品）
   const findByGenericName = (genericName: string): DrugSpecItem[] => {
+    let base: DrugSpecItem[] = [];
     if (apiDrugs && apiDrugs.length > 0) {
       const exact = apiDrugs.filter((d) => d.genericName === genericName);
-      if (exact.length > 0) return exact;
-      return apiDrugs.filter((d) =>
+      if (exact.length > 0) base = exact;
+      else base = apiDrugs.filter((d) =>
         d.genericName.includes(genericName) || genericName.includes(d.genericName)
       );
+    } else {
+      base = findDrugSpecsByGenericName(genericName);
     }
-    return findDrugSpecsByGenericName(genericName);
+    const custom = findCustomDrugsByGenericName(genericName);
+    return [...base, ...custom];
   };
 
   // 规格选择弹窗
@@ -290,27 +356,132 @@ export function DrugSelect({
     setKeyword(formatDrugDisplayName(drug));
   };
 
-  const handleAddCustom = () => {
-    if (!keyword.trim()) return;
+  // 自定义药品弹窗
+  const [customDialogOpen, setCustomDialogOpen] = useState(false);
+  const [customDialogMode, setCustomDialogMode] = useState<'add-spec' | 'new-drug'>('add-spec');
+  const [customForm, setCustomForm] = useState({
+    genericName: '',
+    brandName: '',
+    dosageForm: '片剂',
+    dosageFormCustom: '',
+    dosageFormUseCustom: false,
+    spec: '',
+    packageSpec: '',
+    manufacturer: '',
+    unit: '盒',
+    price: '',
+    category: '其他',
+    defaultUsage: '口服',
+    defaultFrequency: '每日1次(QD)',
+    defaultDosage: '',
+  });
+  const [customFormErrors, setCustomFormErrors] = useState<Record<string, string>>({});
+
+  const openCustomDialog = (mode: 'add-spec' | 'new-drug', baseDrug?: DrugSpecItem) => {
+    setCustomDialogMode(mode);
+    if (baseDrug) {
+      // 基于已有药品自定义：预填所有字段，只改规格/价格等差异部分
+      setCustomForm({
+        genericName: baseDrug.genericName,
+        brandName: baseDrug.brandName,
+        dosageForm: DOSAGE_FORM_OPTIONS.includes(baseDrug.dosageForm) ? baseDrug.dosageForm : '片剂',
+        dosageFormCustom: DOSAGE_FORM_OPTIONS.includes(baseDrug.dosageForm) ? '' : baseDrug.dosageForm,
+        dosageFormUseCustom: !DOSAGE_FORM_OPTIONS.includes(baseDrug.dosageForm) && !!baseDrug.dosageForm,
+        spec: baseDrug.spec,
+        packageSpec: baseDrug.packageSpec,
+        manufacturer: baseDrug.manufacturer,
+        unit: UNIT_OPTIONS.includes(baseDrug.unit) ? baseDrug.unit : '盒',
+        price: baseDrug.price ? String(baseDrug.price) : '',
+        category: CATEGORY_OPTIONS.includes(baseDrug.category) ? baseDrug.category : '其他',
+        defaultUsage: USAGE_OPTIONS.includes(baseDrug.defaultUsage) ? baseDrug.defaultUsage : '口服',
+        defaultFrequency: FREQUENCY_OPTIONS.includes(baseDrug.defaultFrequency)
+          ? baseDrug.defaultFrequency
+          : '每日1次(QD)',
+        defaultDosage: baseDrug.defaultDosage || '',
+      });
+    } else if (mode === 'add-spec' && keyword.trim()) {
+      // 从搜索框直接进入：尝试用 keyword 作为通用名
+      setCustomForm({
+        genericName: keyword.trim(),
+        brandName: '',
+        dosageForm: '片剂',
+        dosageFormCustom: '',
+        dosageFormUseCustom: false,
+        spec: '',
+        packageSpec: '',
+        manufacturer: '',
+        unit: '盒',
+        price: '',
+        category: '其他',
+        defaultUsage: '口服',
+        defaultFrequency: '每日1次(QD)',
+        defaultDosage: '',
+      });
+    } else {
+      setCustomForm({
+        genericName: '',
+        brandName: '',
+        dosageForm: '片剂',
+        dosageFormCustom: '',
+        dosageFormUseCustom: false,
+        spec: '',
+        packageSpec: '',
+        manufacturer: '',
+        unit: '盒',
+        price: '',
+        category: '其他',
+        defaultUsage: '口服',
+        defaultFrequency: '每日1次(QD)',
+        defaultDosage: '',
+      });
+    }
+    setCustomFormErrors({});
+    setCustomDialogOpen(true);
+  };
+
+  const validateCustomForm = (): boolean => {
+    const errors: Record<string, string> = {};
+    if (!customForm.genericName.trim()) errors.genericName = '请填写药品通用名';
+    if (!customForm.spec.trim()) errors.spec = '请填写规格';
+    if (!customForm.packageSpec.trim()) errors.packageSpec = '请填写包装规格';
+    if (!customForm.manufacturer.trim()) errors.manufacturer = '请填写生产厂家';
+    const priceNum = parseFloat(customForm.price);
+    if (!customForm.price || isNaN(priceNum) || priceNum < 0) errors.price = '请填写正确的单价';
+    if (customForm.dosageFormUseCustom && !customForm.dosageFormCustom.trim()) {
+      errors.dosageForm = '请填写自定义剂型';
+    }
+    setCustomFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleCustomSubmit = () => {
+    if (!validateCustomForm()) return;
+    const priceNum = parseFloat(customForm.price) || 0;
+    const finalDosageForm = customForm.dosageFormUseCustom
+      ? customForm.dosageFormCustom.trim()
+      : customForm.dosageForm;
     const customDrug: DrugSpecItem = {
-      id: `custom_${Date.now()}`,
-      genericName: keyword.trim(),
-      brandName: keyword.trim(),
-      dosageForm: '片剂',
-      spec: '',
-      packageSpec: '',
-      manufacturer: '自定义',
-      unit: '盒',
-      price: 0,
+      id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      genericName: customForm.genericName.trim(),
+      brandName: customForm.brandName.trim() || customForm.genericName.trim(),
+      dosageForm: finalDosageForm,
+      spec: customForm.spec.trim(),
+      packageSpec: customForm.packageSpec.trim(),
+      manufacturer: customForm.manufacturer.trim(),
+      unit: customForm.unit,
+      price: priceNum,
       stock: 0,
-      defaultUsage: '口服',
-      defaultFrequency: '每日1次(QD)',
-      defaultDosage: '',
-      category: '其他',
+      defaultUsage: customForm.defaultUsage,
+      defaultFrequency: customForm.defaultFrequency,
+      defaultDosage: customForm.defaultDosage.trim(),
+      category: customForm.category,
     };
+    saveCustomDrug(customDrug);
     onChange(customDrug);
+    setCustomDialogOpen(false);
     setOpen(false);
-    setKeyword(keyword.trim());
+    setSpecDialogOpen(false);
+    setKeyword(formatDrugDisplayName(customDrug));
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -332,18 +503,16 @@ export function DrugSelect({
         e.preventDefault();
         setActiveIndex((prev) => (prev > 0 ? prev - 1 : 0));
         break;
-      case 'Enter':
+       case 'Enter':
         e.preventDefault();
-        if (drugSource === 'nhsa') {
-          if (activeIndex < nhsaResults.length) {
+        if (activeIndex < currentResultsCount) {
+          if (drugSource === 'nhsa') {
             handleSelectNhsa(nhsaResults[activeIndex]);
-          }
-        } else {
-          if (activeIndex < results.length) {
+          } else {
             handleSelect(results[activeIndex]);
-          } else if (showCustomOption) {
-            handleAddCustom();
           }
+        } else if (showCustomOption) {
+          openCustomDialog('add-spec');
         }
         break;
       case 'Escape':
@@ -376,7 +545,7 @@ export function DrugSelect({
   const displayPlaceholder = loading ? '加载中...' : placeholder;
   const isNhsaLoading = drugSource === 'nhsa' && nhsaLoading;
   const currentResultsCount = drugSource === 'nhsa' ? nhsaResults.length : results.length;
-  const showCustomOption = allowCustom && keyword && drugSource === 'common';
+  const showCustomOption = allowCustom && keyword;
 
   return (
     <div className={`relative ${className}`}>
@@ -400,37 +569,55 @@ export function DrugSelect({
           ref={listRef}
           className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-80 overflow-hidden flex flex-col"
         >
-          {/* Tab 切换 */}
-          <div className="flex border-b border-slate-200 bg-slate-50 flex-shrink-0">
-            <button
-              type="button"
-              className={`flex-1 px-3 py-2 text-sm font-medium transition-colors ${
-                drugSource === 'common'
-                  ? 'text-blue-600 border-b-2 border-blue-600 bg-white -mb-px'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-              onClick={() => handleSwitchSource('common')}
-            >
-              常用药品
-            </button>
-            <button
-              type="button"
-              className={`flex-1 px-3 py-2 text-sm font-medium transition-colors ${
-                drugSource === 'nhsa'
-                  ? 'text-blue-600 border-b-2 border-blue-600 bg-white -mb-px'
-                  : 'text-slate-500 hover:text-slate-700'
-              }`}
-              onClick={() => handleSwitchSource('nhsa')}
-            >
-              医保药品库
-              {drugSource === 'nhsa' && nhsaLoading && (
-                <span className="ml-1 text-xs text-slate-400 font-normal">加载中...</span>
+           {/* Tab 切换 + 新增按钮 */}
+           <div className="flex border-b border-slate-200 bg-slate-50 flex-shrink-0">
+             <div className="flex flex-1">
+               <button
+                 type="button"
+                 className={`flex-1 px-3 py-2 text-sm font-medium transition-colors ${
+                   drugSource === 'common'
+                     ? 'text-blue-600 border-b-2 border-blue-600 bg-white -mb-px'
+                     : 'text-slate-500 hover:text-slate-700'
+                 }`}
+                 onClick={() => handleSwitchSource('common')}
+               >
+                 常用药品
+               </button>
+               <button
+                 type="button"
+                 className={`flex-1 px-3 py-2 text-sm font-medium transition-colors ${
+                   drugSource === 'nhsa'
+                     ? 'text-blue-600 border-b-2 border-blue-600 bg-white -mb-px'
+                     : 'text-slate-500 hover:text-slate-700'
+                 }`}
+                 onClick={() => handleSwitchSource('nhsa')}
+               >
+                 医保药品库
+                 {drugSource === 'nhsa' && nhsaLoading && (
+                   <span className="ml-1 text-xs text-slate-400 font-normal">加载中...</span>
+                 )}
+               </button>
+             </div>
+              {allowCustom && (
+                <button
+                  type="button"
+                  className="px-3 py-2 text-sm text-blue-600 hover:bg-blue-50 border-l border-slate-200 flex items-center gap-1 flex-shrink-0 transition-colors"
+                  onClick={() => openCustomDialog('new-drug')}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span className="text-xs font-medium">新增药品</span>
+                </button>
               )}
-            </button>
-          </div>
+           </div>
 
           {/* 搜索结果区 */}
           <div className="overflow-y-auto flex-1">
+            {drugSource === 'nhsa' && !isNhsaLoading && nhsaTotal > 0 && (
+              <div className="px-3 py-1.5 text-xs text-slate-500 bg-slate-50 border-b border-slate-100 flex justify-between">
+                <span>共匹配 <span className="font-medium text-slate-700">{nhsaTotal}</span> 条</span>
+                <span>{nhsaTotal > 200 ? '显示前 200 条' : `显示全部 ${nhsaTotal} 条`}</span>
+              </div>
+            )}
             {isNhsaLoading ? (
               <div className="p-6 text-center text-sm text-slate-400">
                 <div className="inline-block animate-pulse">正在加载医保药品库（26.2 万条）...</div>
@@ -441,17 +628,26 @@ export function DrugSelect({
                   drugSource === 'nhsa' ? '请输入关键词搜索医保药品' : '请输入关键词搜索'
                 )}
                 {showCustomOption && (
-                  <div className="mt-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleAddCustom}
-                      className="w-full"
-                    >
-                      + 自定义添加：{keyword}
-                    </Button>
-                  </div>
-                )}
+                   <div className="mt-2 space-y-1">
+                     <Button
+                       variant="outline"
+                       size="sm"
+                       onClick={() => openCustomDialog('add-spec')}
+                       className="w-full"
+                     >
+                       <Plus className="w-3.5 h-3.5 mr-1" />
+                       自定义规格：{keyword}
+                     </Button>
+                     <Button
+                       variant="ghost"
+                       size="sm"
+                       onClick={() => openCustomDialog('new-drug')}
+                       className="w-full text-slate-500"
+                     >
+                       全新添加药品
+                     </Button>
+                   </div>
+                 )}
               </div>
             ) : (
               <>
@@ -467,12 +663,17 @@ export function DrugSelect({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex-1 min-w-0">
-                            <div className="text-sm font-medium text-slate-800 truncate">
-                              {drug.genericName}
-                              {drug.brandName && drug.brandName !== drug.genericName && (
-                                <span className="text-slate-500 font-normal">（{drug.brandName}）</span>
-                              )}
-                            </div>
+                             <div className="text-sm font-medium text-slate-800 truncate flex items-center gap-1.5">
+                               {drug.genericName}
+                               {drug.brandName && drug.brandName !== drug.genericName && (
+                                 <span className="text-slate-500 font-normal">（{drug.brandName}）</span>
+                               )}
+                               {drug.id.startsWith('custom_') && (
+                                 <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 font-normal bg-purple-50 text-purple-700 border-purple-100">
+                                   自定义
+                                 </Badge>
+                               )}
+                             </div>
                             <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap gap-x-2 gap-y-0.5">
                               {drug.dosageForm && <span>{drug.dosageForm}</span>}
                               {drug.dosageForm && drug.spec && <span className="text-slate-300">|</span>}
@@ -535,22 +736,153 @@ export function DrugSelect({
                         </div>
                       </div>
                     ))}
-                {showCustomOption && currentResultsCount > 0 && (
-                  <div
-                    className={`px-3 py-2 cursor-pointer border-t border-slate-100 ${
-                      activeIndex === currentResultsCount ? 'bg-blue-50' : 'hover:bg-slate-50'
-                    }`}
-                    onClick={handleAddCustom}
-                    onMouseEnter={() => setActiveIndex(currentResultsCount)}
-                  >
-                    <div className="text-sm text-blue-600 font-medium">+ 自定义添加：{keyword}</div>
-                  </div>
-                )}
+                  {showCustomOption && currentResultsCount > 0 && drugSource === 'common' && (
+                    <div
+                      className={`px-3 py-2 cursor-pointer border-t border-slate-100 ${
+                        activeIndex === currentResultsCount ? 'bg-blue-50' : 'hover:bg-slate-50'
+                      }`}
+                      onClick={() => {
+                        const base = results[0];
+                        openCustomDialog('add-spec', base);
+                      }}
+                      onMouseEnter={() => setActiveIndex(currentResultsCount)}
+                    >
+                      <div className="text-sm text-blue-600 font-medium flex items-center gap-1">
+                        <Plus className="w-3.5 h-3.5" />
+                        自定义规格：{keyword}
+                      </div>
+                      <div className="text-xs text-slate-400 mt-0.5">基于以上药品信息快速添加新规格</div>
+                    </div>
+                  )}
               </>
             )}
           </div>
         </div>
       )}
+
+      {/* 自定义药品弹窗 */}
+      <Dialog open={customDialogOpen} onOpenChange={setCustomDialogOpen}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pill className="w-5 h-5 text-blue-600" />
+              {customDialogMode === 'add-spec' ? '自定义规格' : '新增药品'}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              填写药品详细信息，保存后将作为自定义药品加入可选列表
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-y-auto -mx-6 px-6 space-y-4 py-2">
+            <div className="space-y-2">
+              <Label className="text-xs font-medium text-slate-600">通用名 <span className="text-red-500">*</span></Label>
+              <Input
+                value={customForm.genericName}
+                onChange={(e) => setCustomForm({ ...customForm, genericName: e.target.value })}
+                placeholder="如：阿莫西林胶囊"
+                className="h-9 text-sm"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-medium text-slate-600">品牌 / 商品名</Label>
+              <Input
+                value={customForm.brandName}
+                onChange={(e) => setCustomForm({ ...customForm, brandName: e.target.value })}
+                placeholder="如：阿莫仙"
+                className="h-9 text-sm"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-xs font-medium text-slate-600">剂型</Label>
+                <Select value={customForm.dosageForm} onValueChange={(v) => setCustomForm({ ...customForm, dosageForm: v })}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DOSAGE_FORM_OPTIONS.map((f) => (
+                      <SelectItem key={f} value={f}>{f}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-medium text-slate-600">规格</Label>
+                <Input
+                  value={customForm.spec}
+                  onChange={(e) => setCustomForm({ ...customForm, spec: e.target.value })}
+                  placeholder="如：0.25g*30片"
+                  className="h-9 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-xs font-medium text-slate-600">包装规格</Label>
+                <Input
+                  value={customForm.packageSpec}
+                  onChange={(e) => setCustomForm({ ...customForm, packageSpec: e.target.value })}
+                  placeholder="如：30片/盒"
+                  className="h-9 text-sm"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-medium text-slate-600">生产厂家</Label>
+                <Input
+                  value={customForm.manufacturer}
+                  onChange={(e) => setCustomForm({ ...customForm, manufacturer: e.target.value })}
+                  placeholder="如：珠海联邦制药"
+                  className="h-9 text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-xs font-medium text-slate-600">计价单位</Label>
+                <Select value={customForm.unit} onValueChange={(v) => setCustomForm({ ...customForm, unit: v })}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {UNIT_OPTIONS.map((u) => (
+                      <SelectItem key={u} value={u}>{u}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-medium text-slate-600">单价（元）</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={customForm.price}
+                  onChange={(e) => setCustomForm({ ...customForm, price: e.target.value })}
+                  placeholder="如：25.80"
+                  className="h-9 text-sm"
+                />
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="pt-2">
+            <Button variant="outline" onClick={() => setCustomDialogOpen(false)}>
+              取消
+            </Button>
+            <Button
+              onClick={handleCustomSubmit}
+              disabled={!customForm.genericName.trim()}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              保存并选择
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 规格选择弹窗 */}
       <Dialog open={specDialogOpen} onOpenChange={setSpecDialogOpen}>
