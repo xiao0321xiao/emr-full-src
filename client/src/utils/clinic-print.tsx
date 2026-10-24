@@ -21,6 +21,7 @@ import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDrugDisplayName } from './drug-name-map';
+import { formatAge } from './format-age';
 import { extractScaleKeysFromText } from '@client/src/data/clinic';
 
 const formatVisitDate = (dateStr: string): string => {
@@ -258,7 +259,7 @@ export function printClinicRecord(
            <div class="section-body prescription-list">
              ${record.prescriptions
                .map((p: ClinicPrescriptionItem, index: number) => {
-                 const drugName = getDrugDisplayName(p.drugKey) || p.drugName || p.drugKey || '';
+                 const drugName = getDrugDisplayName(p.drugKey, p.drugName);
                  const usageLine = [p.usage, p.dosage, p.frequency]
                    .filter(Boolean)
                    .join('，');
@@ -377,26 +378,30 @@ export function printClinicRecord(
     </div>
   </div>`;
 
-  // 医生签名（支持多医生 MDT）——流式横排，靠左对齐
+  // 医生签名（支持多医生 MDT）——右对齐，三列 grid 垂直对齐
   const doctorNames = (record.doctorName || '')
     .split(/[,，、]/)
     .filter((n: string) => n && n !== '未设置');
   const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
-   const signaturesHtml = `<div class="signatures-flow">
-     ${displayDoctors
-       .map((name: string) => {
-         const sigUrl = getDoctorSignature(name);
-         const sigAbsUrl = new URL(sigUrl, window.location.href).href;
-         const hasSig = hasDoctorSignature(name);
-         return `<div class="signature-item">
-           <span class="signature-name-col">医师签名：${name}</span>
-           <span class="signature-sig-col">签名：${hasSig
-             ? `<img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>`
-             : `<span class="signature-blank"></span>`
-           }</span>
-         </div>`;
-       })
-       .join('')}
+   const signaturesHtml = `<div class="signatures-wrap">
+     <div class="signatures-grid">
+       ${displayDoctors
+         .map((name: string) => {
+           const sigUrl = getDoctorSignature(name);
+           const sigAbsUrl = new URL(sigUrl, window.location.href).href;
+           const hasSig = hasDoctorSignature(name);
+           return `<div class="sig-label-col">医师签名：</div>
+             <div class="sig-name-col">${name}</div>
+             <div class="sig-image-col">
+               <span class="sig-image-label">签名：</span>
+               ${hasSig
+                 ? `<span class="sig-image-box"><img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/></span>`
+                 : `<span class="signature-blank"></span>`
+               }
+             </div>`;
+         })
+         .join('')}
+     </div>
    </div>`;
 
   // 科室显示
@@ -581,54 +586,75 @@ export function printClinicRecord(
       margin-top: 4px;
       font-style: italic;
     }
-      .signatures-flow {
-         margin-top: 16px;
-         margin-bottom: 6px;
-         page-break-inside: avoid;
-         break-inside: avoid;
-         display: flex;
-         flex-wrap: wrap;
-         justify-content: flex-start;
-         align-items: center;
-         gap: 12px 16px;
-       }
-       .signature-item {
-         display: flex;
-         align-items: center;
-         width: 240px;
-         flex-shrink: 0;
-         white-space: nowrap;
-       }
-       .signature-name-col {
-         display: inline-block;
-         width: 130px;
-         font-size: 10.5pt;
-         color: #1a202c;
-         flex-shrink: 0;
-       }
-       .signature-name-col .signature-name {
-         font-weight: 600;
-       }
-       .signature-sig-col {
-         display: inline-block;
-         width: 100px;
-         font-size: 10pt;
-         color: #666;
-         flex-shrink: 0;
-       }
-       .signature-img {
-         height: 32px;
-         width: auto;
-         vertical-align: middle;
-         margin-left: 2px;
-       }
-       .signature-blank {
-         display: inline-block;
-         width: 70px;
-         height: 32px;
-         vertical-align: middle;
-         margin-left: 2px;
-       }
+       .signatures-row {
+          margin-top: 16px;
+          margin-bottom: 6px;
+          page-break-inside: avoid;
+          break-inside: avoid;
+          text-align: right;
+        }
+        .signatures-wrap {
+          display: inline-block;
+          text-align: left;
+        }
+        .signatures-grid {
+          display: grid;
+          grid-template-columns: 72px 80px 180px;
+          grid-auto-rows: 44px;
+          gap: 0 8px;
+          align-items: center;
+        }
+        .sig-label-col {
+          font-size: 10.5pt;
+          color: #1a202c;
+          text-align: right;
+          white-space: nowrap;
+          line-height: 1;
+        }
+        .sig-name-col {
+          font-size: 10.5pt;
+          color: #1a202c;
+          font-weight: 600;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          line-height: 1;
+        }
+        .sig-image-col {
+          display: flex;
+          align-items: center;
+          gap: 4px;
+          font-size: 10pt;
+          color: #666;
+          white-space: nowrap;
+          height: 100%;
+          line-height: 1;
+        }
+        .sig-image-label {
+          flex-shrink: 0;
+        }
+        .sig-image-box {
+          display: inline-flex;
+          align-items: center;
+          justify-content: flex-start;
+          width: 130px;
+          height: 40px;
+          flex-shrink: 0;
+        }
+        .signature-img {
+          max-width: 100%;
+          max-height: 100%;
+          width: auto;
+          height: auto;
+          object-fit: contain;
+          vertical-align: middle;
+        }
+        .signature-blank {
+          display: inline-block;
+          width: 130px;
+          height: 40px;
+          vertical-align: middle;
+        }
        .psych-results {
          padding-left: 2em;
          margin-top: 2px;
@@ -679,7 +705,7 @@ export function printClinicRecord(
 
   <div class="patient-row">
     <span>姓名：${record.patientName || '____________'}</span>
-    <span>年龄：${record.age ? record.age + '岁' : '________'}</span>
+    <span>年龄：${record.age ? formatAge(record.age, '') : '________'}</span>
     <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
     <span>登记号：${record.recordNo}</span>
   </div>
@@ -721,23 +747,47 @@ export function printClinicRecord(
     }
   };
 
-  printWin.onload = () => {
-    setTimeout(tryPrint, 300);
-  };
-  setTimeout(() => {
-    if (!printWin.closed) {
-      tryPrint();
-    }
-  }, 1500);
+  let onloadTimer: ReturnType<typeof setTimeout> | null = null;
+  let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  let hasPrinted = false;
 
-  const closeAfterPrint = (): void => {
+  const cleanupAndClose = (): void => {
+    if (onloadTimer) {
+      clearTimeout(onloadTimer);
+      onloadTimer = null;
+    }
+    if (fallbackTimer) {
+      clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+    try {
+      printWin.removeEventListener('afterprint', closeAfterPrint);
+    } catch (_e) {
+      // ignore
+    }
     try {
       printWin.close();
     } catch (_e) {
       // ignore
     }
   };
+
+  const closeAfterPrint = (): void => {
+    if (hasPrinted) return;
+    hasPrinted = true;
+    cleanupAndClose();
+  };
+
   printWin.addEventListener('afterprint', closeAfterPrint);
+
+  printWin.onload = () => {
+    onloadTimer = setTimeout(tryPrint, 300);
+  };
+  fallbackTimer = setTimeout(() => {
+    if (!printWin.closed) {
+      tryPrint();
+    }
+  }, 1500);
 }
 
 export default printClinicRecord;

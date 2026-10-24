@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
+import { formatAge } from '@client/src/utils/format-age';
 
 const DEPARTMENT_OPTIONS = [
   { value: '精神科', label: '精神科' },
@@ -753,7 +754,7 @@ const AdminClinicDetailPage: React.FC = () => {
                     />
                   ) : (
                     <p className="text-[14px] text-gray-800 py-2">
-                      {record.age ? `${record.age}岁` : '-'}
+                      {record.age ? formatAge(record.age, '-') : '-'}
                     </p>
                   )}
                 </div>

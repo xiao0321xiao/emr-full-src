@@ -3208,7 +3208,7 @@ export default function ClinicWorkstationPage() {
                          src={getDoctorSignature(currentDoctorName)}
                          alt={`${currentDoctorName}签名`}
                          className="h-8 opacity-85 absolute right-0 -bottom-1"
-                         style={{ transform: 'rotate(-6deg)' }}
+                         style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                        />
                      </span>
                      <Button
@@ -4865,7 +4865,7 @@ export default function ClinicWorkstationPage() {
                           src={getDoctorSignature(currentDoctorName)}
                           alt={`${currentDoctorName}签名`}
                           className="h-8 opacity-85 absolute right-0 -bottom-1"
-                          style={{ transform: 'rotate(-6deg)' }}
+                          style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                         />
                       </span>
                       <Button
@@ -5307,7 +5307,7 @@ export default function ClinicWorkstationPage() {
                          src={getDoctorSignature(currentDoctorName)}
                          alt={`${currentDoctorName}签名`}
                          className="h-8 opacity-85 absolute right-0 -bottom-1"
-                         style={{ transform: 'rotate(-6deg)' }}
+                         style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                        />
                      </span>
                      <Button

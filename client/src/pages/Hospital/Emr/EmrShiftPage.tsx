@@ -331,7 +331,7 @@ export default function EmrShiftPage() {
                           src={getDoctorSignature(record.outgoingDoctor)}
                           alt="交班签名"
                           className="h-8 object-contain"
-                          style={{ transform: 'rotate(-6deg)' }}
+                          style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                         />
                       )}
                     </div>
@@ -342,7 +342,7 @@ export default function EmrShiftPage() {
                           src={getDoctorSignature(record.incomingDoctor)}
                           alt="接班签名"
                           className="h-8 object-contain"
-                          style={{ transform: 'rotate(-6deg)' }}
+                          style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                         />
                       )}
                     </div>

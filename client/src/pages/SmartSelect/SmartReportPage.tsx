@@ -678,7 +678,7 @@ const SmartReportPage: React.FC = () => {
             }}>
               <span style={{ lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>心理咨询师：</span>
               <span style={{ flex: 1, minHeight: '40px' }} />
-              <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '44px', width: 'auto', display: 'block' }} />
+              <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '44px', width: 'auto', display: 'block', backgroundColor: 'transparent' }} />
             </span>
           </p>
           <p style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', margin: '16px 0 0 0' }}>
@@ -693,7 +693,7 @@ const SmartReportPage: React.FC = () => {
             }}>
               <span style={{ lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>评定者：</span>
               <span style={{ flex: 1, minHeight: '40px' }} />
-              <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '44px', width: 'auto', display: 'block' }} />
+              <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '44px', width: 'auto', display: 'block', backgroundColor: 'transparent' }} />
             </span>
           </p>
           <p style={{ marginTop: '12px' }}>报告日期：{reportDate}</p>

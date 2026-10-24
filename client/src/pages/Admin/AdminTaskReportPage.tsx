@@ -748,7 +748,7 @@ const AdminTaskReportPage: React.FC = () => {
             }}>
               <span style={{ fontSize: '14px', lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>主试人：</span>
               <span style={{ flex: 1, minHeight: '40px' }} />
-              <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '44px', width: 'auto', display: 'block' }} />
+              <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '44px', width: 'auto', display: 'block', backgroundColor: 'transparent' }} />
             </div>
             <div style={{ marginTop: '12px' }}>报告日期：{testDate || '-'}</div>
           </div>

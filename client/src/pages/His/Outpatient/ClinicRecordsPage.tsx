@@ -1389,6 +1389,7 @@ export default function ClinicRecordsPage() {
                                     src={getDoctorSignature(name)}
                                     alt={`${name} 签名`}
                                     className="h-10 w-auto"
+                                    style={{ backgroundColor: 'transparent' }}
                                   />
                                 </div>
                               ))}

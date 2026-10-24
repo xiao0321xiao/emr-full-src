@@ -415,7 +415,7 @@ export default function EmrDeathRecordPage() {
                     src={getDoctorSignature(doctorName)}
                     alt="医师签名"
                     className="h-10 object-contain"
-                    style={{ transform: 'rotate(-6deg)' }}
+                    style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                   />
                 )}
               </div>

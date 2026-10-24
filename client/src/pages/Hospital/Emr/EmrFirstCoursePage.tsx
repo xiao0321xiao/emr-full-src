@@ -255,7 +255,7 @@ export default function EmrFirstCoursePage() {
                       src={getDoctorSignature(note.doctor)}
                       alt="医师签名"
                       className="h-8 object-contain"
-                      style={{ transform: 'rotate(-6deg)' }}
+                      style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                     />
                   </div>
                 </div>
@@ -270,7 +270,7 @@ export default function EmrFirstCoursePage() {
                   src={getDoctorSignature('乐可')}
                   alt="医师签名"
                   className="h-10 object-contain"
-                  style={{ transform: 'rotate(-6deg)' }}
+                  style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                 />
               </div>
             </div>

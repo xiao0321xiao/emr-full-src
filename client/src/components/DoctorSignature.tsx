@@ -111,8 +111,8 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
         <Image
           src={url}
           alt={`${name}签名`}
-          className="h-9 opacity-85"
-          style={{ transform: 'rotate(-6deg)' }}
+      className="max-w-full max-h-9 h-auto w-auto opacity-85 object-contain"
+           style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
         />
       );
     }
@@ -134,15 +134,15 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
         editable ? 'cursor-pointer hover:text-blue-600' : ''
       } ${className}`}
     >
-      {label}：
-      <span className="inline-flex items-center border-b border-slate-400 min-w-[100px] pb-0.5">
-        {showSignature ? (
-          <SignatureContent name={displayName} withImage={hasSignatureImg} />
-        ) : (
-          <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>
-        )}
-      </span>
-    </span>
+       {label}：
+       <span className="inline-flex items-center justify-start border-b border-slate-400 w-[120px] h-9 pb-0.5 overflow-hidden">
+         {showSignature ? (
+           <SignatureContent name={displayName} withImage={hasSignatureImg} />
+         ) : (
+           <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>
+         )}
+       </span>
+     </span>
   );
 
   // 非编辑态直接展示
@@ -156,12 +156,12 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
       <div className={`inline-flex items-center gap-2 ${className}`}>
         {showSignature ? (
           <>
-            <span className="inline-flex items-center border-b border-slate-400 min-w-[100px] pb-0.5">
-              <SignatureContent name={displayName} withImage={hasSignatureImg} />
-            </span>
-            <button
-              type="button"
-              onClick={handleRevoke}
+            <span className="inline-flex items-center justify-start border-b border-slate-400 w-[120px] h-9 pb-0.5 overflow-hidden">
+               <SignatureContent name={displayName} withImage={hasSignatureImg} />
+             </span>
+             <button
+               type="button"
+               onClick={handleRevoke}
               className="inline-flex items-center gap-1 px-2 py-1 text-xs text-slate-500 border border-slate-300 rounded hover:text-red-600 hover:border-red-300 hover:bg-red-50 transition-colors"
               aria-label="撤销签名"
             >
@@ -195,10 +195,10 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
               className="inline-flex items-center gap-2 text-sm text-slate-700 hover:text-blue-600"
               aria-label={`更换签名医生，当前为${displayName}`}
             >
-              <span className="inline-flex items-center border-b border-slate-400 min-w-[100px] pb-0.5">
-                <SignatureContent name={displayName} withImage={hasSignatureImg} />
-              </span>
-            </button>
+              <span className="inline-flex items-center justify-start border-b border-slate-400 w-[120px] h-9 pb-0.5 overflow-hidden">
+                 <SignatureContent name={displayName} withImage={hasSignatureImg} />
+               </span>
+             </button>
           ) : (
              <button
                type="button"
@@ -257,7 +257,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                         src={url}
                         alt={`${doc.name}签名`}
                         className="h-5 w-14 object-contain opacity-80 flex-shrink-0"
-                        style={{ transform: 'rotate(-4deg)' }}
+                        style={{ transform: 'rotate(-4deg)', backgroundColor: 'transparent' }}
                       />
                     ) : (
                       <span className="text-[10px] text-slate-300 flex-shrink-0">
@@ -280,15 +280,15 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
       <span
         className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`}
       >
-        {label}：
-        <span className="inline-flex items-center border-b border-slate-400 min-w-[100px] pb-0.5">
-          {showSignature ? (
-            <SignatureContent name={displayName} withImage={hasSignatureImg} />
-          ) : (
-            <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>
-          )}
-        </span>
-        {showSignature ? (
+         {label}：
+         <span className="inline-flex items-center justify-start border-b border-slate-400 w-[120px] h-9 pb-0.5 overflow-hidden">
+           {showSignature ? (
+             <SignatureContent name={displayName} withImage={hasSignatureImg} />
+           ) : (
+             <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>
+           )}
+         </span>
+         {showSignature ? (
           <button
             type="button"
             onClick={handleRevoke}
@@ -344,12 +344,12 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                   </div>
                 </div>
                 {url ? (
-                  <Image
-                    src={url}
-                    alt={`${doctor.name}签名`}
-                    className="h-6 w-16 object-contain opacity-80 flex-shrink-0"
-                    style={{ transform: 'rotate(-4deg)' }}
-                  />
+                <Image
+                  src={url}
+                  alt={`${doctor.name}签名`}
+                  className="h-6 w-16 object-contain opacity-80 flex-shrink-0"
+                  style={{ transform: 'rotate(-4deg)', backgroundColor: 'transparent' }}
+                />
                 ) : (
                   <span className="text-xs text-slate-300 flex-shrink-0">
                     无签名

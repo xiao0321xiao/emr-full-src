@@ -19,11 +19,15 @@ export function generateReportNo(): string {
   return `${randomPart}-${timePart}`;
 }
 
+// 记录打印前被修改过的节点，避免恢复时全量扫描 body *（O(N) 很慢）
+const printModifiedNodes = new Set<HTMLElement>();
+
 /**
  * 打印前清理水印/签名的DOM处理（@beforeprint触发，比CSS更彻底）
  */
 function cleanupDomForPrint(): void {
   try {
+    printModifiedNodes.clear();
     const allEls = document.querySelectorAll('body *');
     for (let i = 0; i < allEls.length; i++) {
       const el = allEls[i] as HTMLElement;
@@ -43,14 +47,18 @@ function cleanupDomForPrint(): void {
     for (let i = 0; i < wmList.length; i++) {
       wmNodes.push(wmList[i] as HTMLElement);
     }
-    const allTextNodes = document.querySelectorAll('body *');
-    for (let i = 0; i < allTextNodes.length; i++) {
-      const tel = allTextNodes[i] as HTMLElement;
-      if (tel.children && tel.children.length > 0) continue;
-      const txt = (tel.textContent || '').trim();
-      if (!txt) continue;
-      if (/豆包|AI生成|豆AI|doubao/i.test(txt)) {
-        wmNodes.push(tel);
+    // 只遍历疑似水印容器，不再全量扫描 body *
+    for (let i = 0; i < wmList.length; i++) {
+      const container = wmList[i] as HTMLElement;
+      const leafNodes = container.querySelectorAll('*');
+      for (let j = 0; j < leafNodes.length; j++) {
+        const tel = leafNodes[j] as HTMLElement;
+        if (tel.children && tel.children.length > 0) continue;
+        const txt = (tel.textContent || '').trim();
+        if (!txt) continue;
+        if (/豆包|AI生成|豆AI|doubao/i.test(txt)) {
+          wmNodes.push(tel);
+        }
       }
     }
     for (let i = 0; i < wmNodes.length; i++) {
@@ -61,6 +69,7 @@ function cleanupDomForPrint(): void {
       w.style.display = 'none';
       w.style.visibility = 'hidden';
       w.style.opacity = '0';
+      printModifiedNodes.add(w);
     }
   } catch {
     // 清理失败不阻塞打印
@@ -72,22 +81,22 @@ function cleanupDomForPrint(): void {
  */
 function restoreDomAfterPrint(): void {
   try {
-    const allEls = document.querySelectorAll<HTMLElement>('body *');
-    for (let i = 0; i < allEls.length; i++) {
-      const el = allEls[i] as any;
-      if (el._printOrigDisplay !== undefined) {
-        el.style.display = el._printOrigDisplay;
-        delete el._printOrigDisplay;
+    printModifiedNodes.forEach((el) => {
+      const node = el as any;
+      if (node._printOrigDisplay !== undefined) {
+        el.style.display = node._printOrigDisplay;
+        delete node._printOrigDisplay;
       }
-      if (el._printOrigVisibility !== undefined) {
-        el.style.visibility = el._printOrigVisibility;
-        delete el._printOrigVisibility;
+      if (node._printOrigVisibility !== undefined) {
+        el.style.visibility = node._printOrigVisibility;
+        delete node._printOrigVisibility;
       }
-      if (el._printOrigOpacity !== undefined) {
-        el.style.opacity = el._printOrigOpacity;
-        delete el._printOrigOpacity;
+      if (node._printOrigOpacity !== undefined) {
+        el.style.opacity = node._printOrigOpacity;
+        delete node._printOrigOpacity;
       }
-    }
+    });
+    printModifiedNodes.clear();
   } catch {
     // 忽略恢复失败
   }

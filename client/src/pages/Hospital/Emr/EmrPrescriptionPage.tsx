@@ -711,7 +711,7 @@ export default function EmrPrescriptionPage() {
                   src={getDoctorSignature('乐可')}
                   alt="医师签名"
                   className="h-8 object-contain mx-auto"
-                  style={{ transform: 'rotate(-6deg)' }}
+                  style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                 />
               </div>
             </div>

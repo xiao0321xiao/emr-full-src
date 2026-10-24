@@ -346,7 +346,7 @@ export default function EmrTransferPage() {
                           src={getDoctorSignature(record.fromDoctor)}
                           alt="转出签名"
                           className="h-8 object-contain"
-                          style={{ transform: 'rotate(-6deg)' }}
+                          style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                         />
                       )}
                     </div>
@@ -357,7 +357,7 @@ export default function EmrTransferPage() {
                           src={getDoctorSignature(record.toDoctor)}
                           alt="转入签名"
                           className="h-8 object-contain"
-                          style={{ transform: 'rotate(-6deg)' }}
+                          style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                         />
                       )}
                     </div>

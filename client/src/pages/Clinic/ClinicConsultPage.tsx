@@ -63,6 +63,8 @@ import {
   type TreatmentPlanItem,
 } from '@client/src/data/clinic';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
+import { getDrugDisplayName as getDrugDisplayNameMap } from '@client/src/utils/drug-name-map';
+import { formatAge } from '@client/src/utils/format-age';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import {
@@ -1068,13 +1070,14 @@ const ClinicConsultPage = () => {
     // 这里不做 key 替换，因为搜索用名称匹配，名称一致即可复用
   };
 
-  // 获取药物显示名（精神科 + 全科通用）
-  const getDrugDisplayName = (drugKey: string): string => {
+  // 获取药物显示名（精神科 + 全科通用，优先本地数据，兜底走统一映射表）
+  const getDrugDisplayName = (drugKey: string, customName?: string): string => {
+    if (customName) return customName;
     const psych = medications[drugKey];
     if (psych) return psych.genericName;
     const gen = GENERAL_MEDS_BY_KEY[drugKey];
     if (gen) return gen.name;
-    return drugKey;
+    return getDrugDisplayNameMap(drugKey);
   };
 
   // 获取药物类别名
@@ -1974,7 +1977,7 @@ const ClinicConsultPage = () => {
                 <span className="text-white/40">|</span>
                  <span>{record.gender}</span>
                  <span className="text-white/40">|</span>
-                 <span>{record.age}岁</span>
+                 <span>{formatAge(record.age, '')}</span>
               </>
             )}
              <span className="text-white/40">|</span>
@@ -3947,7 +3950,7 @@ const ClinicConsultPage = () => {
                      const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
                      const hasNewFields = p.form !== undefined;
                      const display = formatPrescriptionDisplay(p, med);
-                     const drugDisplayName = p.customName || med?.genericName || genMed?.name || p.drugKey;
+                     const drugDisplayName = getDrugDisplayName(p.drugKey, p.customName);
 
                     return (
                       <div

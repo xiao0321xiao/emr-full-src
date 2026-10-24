@@ -10,6 +10,7 @@ import {
 import type { ClinicRecord } from '@shared/api.interface';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
+import { formatAge } from '@client/src/utils/format-age';
 import { printClinicRecord } from '@client/src/utils/clinic-print';
 import {
   Shield,
@@ -439,7 +440,7 @@ const AdminClinicRecordsPage: React.FC = () => {
                           {record.gender || '-'}
                         </td>
                         <td className="px-4 py-3 text-center text-gray-600">
-                          {record.age ? `${record.age}岁` : '-'}
+                           {record.age ? formatAge(record.age, '-') : '-'}
                         </td>
                         <td className="px-4 py-3 text-gray-700 min-w-[100px] max-w-[160px] break-words leading-snug">
                            {getDepartmentDisplayName(record.department)}

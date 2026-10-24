@@ -31,6 +31,8 @@ import {
   type ClinicRecord as LocalClinicRecord,
 } from '@client/src/data/clinic';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { formatAge } from '@client/src/utils/format-age';
+import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 
 const PAGE_SIZE = 10;
 
@@ -278,7 +280,7 @@ const ClinicListPage = () => {
     const prescriptionText = record.prescriptions?.length
       ? record.prescriptions.map((p, i) => {
           const customName = (p as { customName?: string }).customName;
-          const drugName = customName || p.drugName || p.drugKey || '';
+          const drugName = customName || getDrugDisplayName(p.drugKey, p.drugName);
           const dosage = p.dosage || '';
           const frequency = p.frequency || '';
           const quantity = p.quantity || '';
@@ -356,7 +358,7 @@ const ClinicListPage = () => {
 
   <div class="info-row">
     <span>姓名：${patientName}</span>
-    <span>年龄：${record.age ? record.age + '岁' : '____'}</span>
+    <span>年龄：${record.age ? formatAge(record.age, '') : '____'}</span>
     <span>性别：${record.gender || '____'}</span>
     <span>登记号：${record.recordNo || ''}</span>
   </div>
