@@ -95,10 +95,7 @@ import type { HisDepartment } from '@shared/api.interface';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { ExamRequestModal } from '@client/src/components/ExamRequestModal';
 import { usePatients } from '@client/src/hooks/usePatients';
-import {
-  SURGERY_LIBRARY,
-  searchSurgeries as searchSurgeryLibrary,
-} from '@client/src/data/surgery-library';
+import { SURGERY_LIBRARY } from '@client/src/data/surgery-library';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { scales, SCALE_CATEGORIES } from '@client/src/data/scales';

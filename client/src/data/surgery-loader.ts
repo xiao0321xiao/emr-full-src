@@ -53,6 +53,41 @@ interface RawIcd10PcsItem {
 const cache = new Map<SurgeryCodeSystem, SurgeryEntry[]>();
 const loadingPromises = new Map<SurgeryCodeSystem, Promise<SurgeryEntry[]>>();
 
+let pcsBodyPartZhLoaded = false;
+let pcsBodyPartZh: Record<string, { body_parts: Record<string, string[]> }> = {};
+let icd9GenderAliasesLoaded = false;
+let icd9GenderAliases: Record<string, string[]> = {};
+
+async function loadPcsBodyPartZh(): Promise<typeof pcsBodyPartZh> {
+  if (pcsBodyPartZhLoaded) return pcsBodyPartZh;
+  try {
+    const base = getBaseUrl();
+    const res = await fetch(`${base}data/pcs-bodypart-zh.json`);
+    if (res.ok) {
+      pcsBodyPartZh = await res.json();
+    }
+  } catch {
+    // 加载失败不影响主搜索，只是少了中文映射
+  }
+  pcsBodyPartZhLoaded = true;
+  return pcsBodyPartZh;
+}
+
+async function loadIcd9GenderAliases(): Promise<typeof icd9GenderAliases> {
+  if (icd9GenderAliasesLoaded) return icd9GenderAliases;
+  try {
+    const base = getBaseUrl();
+    const res = await fetch(`${base}data/icd9-gender-aliases.json`);
+    if (res.ok) {
+      icd9GenderAliases = await res.json();
+    }
+  } catch {
+    // 加载失败不影响主搜索
+  }
+  icd9GenderAliasesLoaded = true;
+  return icd9GenderAliases;
+}
+
 function getBaseUrl(): string {
   // 优先使用 <base> 标签（Vite + 平台部署都会设置）
   const baseEl = document.querySelector('base');
@@ -105,7 +140,10 @@ async function fetchAndParse(system: SurgeryCodeSystem): Promise<SurgeryEntry[]>
     system === 'icd9cm3' ? 'surgery-icd9cm3.json' : 'surgery-icd10pcs.json';
   const url = `${base}data/${fileName}`;
 
-  const response = await fetch(url);
+  const [response, _aliasLoad] = await Promise.all([
+    fetch(url),
+    system === 'icd9cm3' ? loadIcd9GenderAliases() : loadPcsBodyPartZh(),
+  ]);
   if (!response.ok) {
     throw new Error(`加载手术数据失败: ${response.status} ${response.statusText}`);
   }
@@ -189,6 +227,27 @@ export function searchSurgeries(
       if (pinyinLower.startsWith(lower) || pinyinLower.includes(lower)) {
         pinyinMatches.push(item);
         continue;
+      }
+    }
+
+    if (item.system === 'icd9cm3' && icd9GenderAliasesLoaded) {
+      const aliases = icd9GenderAliases[item.code];
+      if (aliases && aliases.some((a: string) => a.toLowerCase().includes(lower))) {
+        pinyinMatches.push(item);
+        continue;
+      }
+    }
+
+    if (item.system === 'icd10pcs' && pcsBodyPartZhLoaded) {
+      const bodySys = item.chapterCode || '';
+      const bodyPartChar = item.code[3] || '';
+      const sysMap = pcsBodyPartZh[bodySys];
+      if (sysMap?.body_parts?.[bodyPartChar]) {
+        const aliases = sysMap.body_parts[bodyPartChar];
+        if (aliases.some((a: string) => a.includes(trimmed))) {
+          nameMatches.push(item);
+          continue;
+        }
       }
     }
   }

@@ -44,7 +44,8 @@ import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
-import { SurgerySelect } from '@client/src/components/selectors/SurgerySelect';
+import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { ANESTHESIA_TYPES, SURGERY_DEPARTMENTS } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import type { Patient } from '@client/src/data/patients';
@@ -124,6 +125,7 @@ export default function SurgeryRequestPage() {
   const [hisPatients, setHisPatients] = useState<Patient[] | undefined>(undefined);
   const [diagnosisSearch, setDiagnosisSearch] = useState('');
   const [diagnosisCandidates, setDiagnosisCandidates] = useState<IcdEntry[]>([]);
+  const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
 
   useEffect(() => {
     const loadPatients = async () => {
@@ -450,20 +452,12 @@ export default function SurgeryRequestPage() {
       <div className="grid grid-cols-2 gap-3 items-start">
         <div className="space-y-1.5">
           <Label className="text-sm font-medium text-slate-700">手术名称</Label>
-          <SurgerySelect
+          <Input
+            readOnly
             value={formData.surgery}
-            onChange={(item) => {
-              const s = Array.isArray(item) ? item[0] : item;
-              if (s) {
-                setFormData({
-                  ...formData,
-                  surgery: s.name,
-                  level: s.grade || formData.level,
-                });
-              }
-            }}
-            placeholder="搜索或选择手术名称"
-            allowCreate
+            placeholder="点击选择手术名称"
+            onClick={() => setSurgeryPickerOpen(true)}
+            className="cursor-pointer bg-white"
           />
         </div>
         <div className="space-y-1.5">
@@ -845,6 +839,25 @@ export default function SurgeryRequestPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 手术选择器 */}
+      <SurgeryPicker
+        open={surgeryPickerOpen}
+        onClose={() => setSurgeryPickerOpen(false)}
+        onSelect={(items: SurgeryEntry[]) => {
+          const item = items[0];
+          if (item) {
+            setFormData({
+              ...formData,
+              surgery: item.name,
+              level: item.level || formData.level,
+            });
+          }
+        }}
+        title="选择手术"
+        mode="single"
+        defaultSystem="icd9cm3"
+      />
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <AlertDialogContent>

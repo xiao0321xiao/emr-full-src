@@ -32,11 +32,8 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import {
-  type Icd9SurgeryItem,
-  searchIcd9Surgeries,
-  ICD9_SURGERY_LIST,
-} from '@client/src/data/surgery-icd9cm3';
+import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
+import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal.gif';
@@ -56,21 +53,6 @@ const SURGERY_RISKS = [
   { id: 'r11', name: '术中及术后病情突变，危及生命' },
   { id: 'r12', name: '其他不可预见的并发症和意外' },
 ];
-
-function getGradeBadgeClass(grade: string): string {
-  switch (grade) {
-    case '一级':
-      return 'bg-emerald-50 text-emerald-600 border-emerald-200';
-    case '二级':
-      return 'bg-blue-50 text-blue-600 border-blue-200';
-    case '三级':
-      return 'bg-amber-50 text-amber-600 border-amber-200';
-    case '四级':
-      return 'bg-red-50 text-red-600 border-red-200';
-    default:
-      return 'bg-slate-50 text-slate-600 border-slate-200';
-  }
-}
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -125,26 +107,9 @@ export default function ConsentSurgeryPage() {
     return Array.from(customMap.values());
   }, [customDiagnoses]);
   const [surgeryName, setSurgeryName] = useState('');
-  const [surgerySearch, setSurgerySearch] = useState('');
   const [surgeryGrade, setSurgeryGrade] = useState('');
   const [surgeryIcd9, setSurgeryIcd9] = useState('');
-  const [gradeFilter, setGradeFilter] = useState<string>('');
-  const [surgeryPage, setSurgeryPage] = useState(1);
-  const PAGE_SIZE = 50;
-
-  const filteredSurgeries: Icd9SurgeryItem[] = useMemo(() => {
-    const hasSearch = surgerySearch.trim().length > 0;
-    const hasGrade = gradeFilter.length > 0;
-    if (!hasSearch && !hasGrade) return [];
-    const base = hasSearch ? searchIcd9Surgeries(surgerySearch) : ICD9_SURGERY_LIST;
-    if (hasGrade) return base.filter((s: Icd9SurgeryItem) => s.grade === gradeFilter);
-    return base;
-  }, [surgerySearch, gradeFilter]);
-
-  const hasSurgeryQuery = surgerySearch.trim().length > 0 || gradeFilter.length > 0;
-  const totalSurgeryCount = filteredSurgeries.length;
-  const visibleSurgeries: Icd9SurgeryItem[] = filteredSurgeries.slice(0, surgeryPage * PAGE_SIZE);
-  const hasMoreSurgeries = visibleSurgeries.length < totalSurgeryCount;
+  const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const [anesthesia, setAnesthesia] = useState('局部麻醉');
   const [selectedRisks, setSelectedRisks] = useState<string[]>(['r1', 'r2', 'r5', 'r7', 'r12']);
   const [otherRisks, setOtherRisks] = useState('');
@@ -207,10 +172,6 @@ export default function ConsentSurgeryPage() {
     preDiagnosisItems, customDiagnoses,
   ]);
 
-  useEffect(() => {
-    setSurgeryPage(1);
-  }, [surgerySearch, gradeFilter]);
-
   const handlePatientChange = (patient: Patient | null) => {
     if (!patient) {
       setSelectedPatientId('');
@@ -235,11 +196,8 @@ export default function ConsentSurgeryPage() {
     setPreDiagnosisItems(parsed);
     setCustomDiagnoses(parsed);
     setSurgeryName('');
-    setSurgerySearch('');
     setSurgeryGrade('');
     setSurgeryIcd9('');
-    setGradeFilter('');
-    setSurgeryPage(1);
     setAnesthesia('局部麻醉');
     setSelectedRisks(['r1', 'r2', 'r5', 'r7', 'r12']);
     setOtherRisks('');
@@ -725,100 +683,21 @@ export default function ConsentSurgeryPage() {
                 <label className="text-sm font-bold text-slate-700 mb-2 block">
                   拟施手术名称
                 </label>
-                <div className="relative">
-                  <Input
-                    value={surgeryName}
-                    onChange={(e) => {
-                      setSurgeryName(e.target.value);
-                      setSurgerySearch(e.target.value);
-                    }}
-                    onFocus={() => setSurgerySearch(surgeryName)}
-                    className="text-sm"
-                    placeholder="输入或选择手术名称"
-                  />
-                  <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                    <span className="text-xs text-slate-500 flex-shrink-0">分级筛选：</span>
-                    {(['一级', '二级', '三级', '四级'] as const).map((g) => (
-                      <button
-                        key={g}
-                        type="button"
-                         onClick={() => {
-                           setGradeFilter(gradeFilter === g ? '' : g);
-                         }}
-                        className={`text-[11px] px-2 py-0.5 rounded border transition-colors ${
-                          gradeFilter === g
-                            ? getGradeBadgeClass(g)
-                            : 'border-slate-200 text-slate-500 hover:border-slate-300'
-                        }`}
-                      >
-                        {g}
-                      </button>
-                    ))}
-                    {gradeFilter && (
-                      <button
-                        type="button"
-                        onClick={() => { setGradeFilter(''); setSurgerySearch(surgeryName); }}
-                        className="text-[11px] text-blue-600 hover:text-blue-700"
-                      >
-                        清除
-                      </button>
-                    )}
-                  </div>
-                  {hasSurgeryQuery && (
-                    <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg max-h-80 overflow-y-auto shadow-lg">
-                      {totalSurgeryCount > 0 && (
-                        <div className="px-3 py-1.5 text-xs text-slate-400 border-b border-slate-100 sticky top-0 bg-white">
-                          共 {totalSurgeryCount} 条，显示 {Math.min(visibleSurgeries.length, totalSurgeryCount)} 条
-                        </div>
-                      )}
-                      {visibleSurgeries.map((surgery: Icd9SurgeryItem) => (
-                        <div
-                          key={surgery.id}
-                          className="px-3 py-2 text-sm hover:bg-blue-50 cursor-pointer"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => {
-                            setSurgeryName(surgery.name);
-                            setSurgeryGrade(surgery.grade);
-                            setSurgeryIcd9(surgery.code);
-                            setSurgerySearch('');
-                            setGradeFilter('');
-                            setSurgeryPage(1);
-                          }}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-slate-800 truncate">{surgery.name}</span>
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded border flex-shrink-0 ${getGradeBadgeClass(surgery.grade)}`}>
-                              {surgery.grade}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
-                            <span>ICD-9: {surgery.code}</span>
-                            <span>·</span>
-                            <span className="truncate">{surgery.chapter}</span>
-                          </div>
-                        </div>
-                      ))}
-                      {hasMoreSurgeries && (
-                        <button
-                          type="button"
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={() => setSurgeryPage((p) => p + 1)}
-                          className="w-full py-2 text-sm text-blue-600 hover:bg-blue-50 text-center border-t border-slate-100"
-                        >
-                          加载更多
-                        </button>
-                      )}
-                      {totalSurgeryCount === 0 && (
-                        <div className="px-3 py-2 text-sm text-slate-400">无匹配结果，可直接输入自定义手术名称</div>
-                      )}
-                    </div>
+                <Input
+                  value={surgeryName}
+                  onChange={(e) => setSurgeryName(e.target.value)}
+                  onFocus={() => setSurgeryPickerOpen(true)}
+                  onClick={() => setSurgeryPickerOpen(true)}
+                  className="text-sm cursor-pointer"
+                  placeholder="点击选择手术名称"
+                  readOnly
+                />
+                <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">
+                  {surgeryIcd9 && (
+                    <span>ICD-9 编码：<span className="font-mono text-slate-700">{surgeryIcd9}</span></span>
                   )}
-                  {!hasSurgeryQuery && (
-                    <div className="absolute z-50 w-full mt-1 bg-white border border-slate-200 rounded-lg shadow-lg">
-                      <div className="px-3 py-3 text-sm text-slate-400 text-center">
-                        请输入关键词搜索（共 {ICD9_SURGERY_LIST.length} 条手术数据）
-                      </div>
-                    </div>
+                  {surgeryGrade && (
+                    <span>手术分级：<span className="text-slate-700">{surgeryGrade}</span></span>
                   )}
                 </div>
               </div>
@@ -1058,6 +937,21 @@ export default function ConsentSurgeryPage() {
           </CardContent>
         </Card>
       </div>
+      <SurgeryPicker
+        open={surgeryPickerOpen}
+        onClose={() => setSurgeryPickerOpen(false)}
+        onSelect={(items: SurgeryEntry[]) => {
+          if (items.length > 0) {
+            const item = items[0];
+            setSurgeryName(item.name);
+            setSurgeryIcd9(item.code);
+            setSurgeryGrade('');
+          }
+        }}
+        title="选择手术"
+        mode="single"
+        defaultSystem="icd9cm3"
+      />
     </div>
   );
 }
