@@ -485,6 +485,7 @@ export function ExamItemSelect({
           emptyText={standardLoading ? '正在加载标准编码库...' : '无匹配项目'}
           createText={(kw) => `新建项目：${kw}`}
           onSearch={handleDropdownSearch}
+          disableClientFilter
           renderItem={(item, selected) => (
             <div className="flex items-center justify-between gap-2">
               <div className="flex-1 min-w-0">
