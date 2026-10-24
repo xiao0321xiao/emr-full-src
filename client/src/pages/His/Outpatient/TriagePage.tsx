@@ -207,7 +207,7 @@ export default function TriagePage() {
       patientId: selectedPatient.id,
       patientName: selectedPatient.name,
       gender: selectedPatient.gender,
-      age: selectedPatient.age,
+      age: Number(selectedPatient.age) || 0,
       department: selectedDept.name,
       departmentId: selectedDept.id,
       doctorId: selectedDoctor.id,

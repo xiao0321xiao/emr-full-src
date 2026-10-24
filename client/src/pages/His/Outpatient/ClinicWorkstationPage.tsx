@@ -1326,7 +1326,7 @@ export default function ClinicWorkstationPage() {
       id: newId,
       name: addPatient.name,
       gender: (addPatient.gender as '男' | '女') || '男',
-      age: addPatient.age || 0,
+      age: Number(addPatient.age) || 0,
       department: dept,
       status: '待诊',
       regNo: `MZ${dateStr}${visitNo}`,

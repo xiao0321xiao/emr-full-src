@@ -278,7 +278,8 @@ export default function ConsentSurgeryPage() {
          .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
          .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 32px; position: relative; }
          .signature-img { position: absolute; bottom: 2px; left: 0; height: 36px; object-fit: contain; transform: rotate(-6deg); }
-         .seal-stamp { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); width: 158px; height: 158px; z-index: 0; pointer-events: none; opacity: 1; }
+         .seal-stamp { position: absolute; left: 50%; top: -20px; transform: translateX(-50%); width: 130px; height: 130px; z-index: 0; pointer-events: none; opacity: 1; mix-blend-mode: multiply; filter: contrast(1.1); }
+         .seal-date-wrap { position: relative; display: inline-block; min-width: 200px; }
       </style></head><body>
       <div class="print-header">
         <img src="${nailongEmblem}" class="print-emblem" alt="院徽" />
@@ -314,32 +315,46 @@ export default function ConsentSurgeryPage() {
       <div class="section-title">患者/家属意见</div>
       <div>${consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : '我已详细阅读并理解以上内容，不同意手术。'}</div>
        <div class="signature-block">
-         <div class="signature-col">
-           <div class="signature-line-wrap">
-              <span class="signature-label">患者签名：</span>
-              <span class="signature-line"></span>
-           </div>
-         </div>
-         <div class="signature-col">
-           <div class="signature-line-wrap">
-              <span class="signature-label">家属签名：</span>
-              <span class="signature-line"></span>
-           </div>
-           <div style="font-size:12px;margin-top:4px;">与患者关系：${familyRelation || '______'}</div>
-         </div>
-         <div class="signature-col">
-           <div class="signature-line-wrap">
-             <span class="signature-label">手术医师签名：</span>
-             <span class="signature-line">
-               ${doctorSigned ? `<img src="${getDoctorSignature(surgeonName)}" class="signature-img" alt="医师签名" />` : ''}
-             </span>
-           </div>
-         </div>
-       </div>
-        <div class="seal-date-block" style="min-height:180px;position:relative;display:flex;align-items:flex-end;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
-          <img src="${hospitalSeal}" class="seal-stamp" alt="医院公章" style="position:absolute;left:50%;top:0;transform:translateX(-50%);width:158px;height:158px;z-index:0;pointer-events:none;opacity:1;" />
-          <div style="position:relative;z-index:1;width:100%;text-align:right;">日期：${consentDate || new Date().toLocaleDateString('zh-CN')}</div>
+          <div class="signature-col">
+            <div class="signature-line-wrap">
+               <span class="signature-label">患者签名：</span>
+               <span class="signature-line"></span>
+            </div>
+          </div>
+          <div class="signature-col">
+            <div class="signature-line-wrap">
+               <span class="signature-label">家属签名：</span>
+               <span class="signature-line"></span>
+            </div>
+            <div style="font-size:12px;margin-top:4px;">与患者关系：${familyRelation || '______'}</div>
+          </div>
         </div>
+        <div class="signature-block" style="margin-top:16px;border-top:1px dashed #ccc;padding-top:16px;">
+          <div class="signature-col">
+            <div class="signature-line-wrap">
+              <span class="signature-label">经治医师签名：</span>
+              <span class="signature-line">
+                ${doctorSigned ? `<img src="${getDoctorSignature(surgeonName)}" class="signature-img" alt="经治医师签名" />` : ''}
+              </span>
+            </div>
+          </div>
+          <div class="signature-col">
+            <div class="signature-line-wrap">
+              <span class="signature-label">上级医师签名：</span>
+              <span class="signature-line">
+                ${seniorDoctorSigned ? `<img src="${getDoctorSignature(seniorDoctorName)}" class="signature-img" alt="上级医师签名" />` : ''}
+              </span>
+            </div>
+          </div>
+        </div>
+         <div class="seal-date-block" style="min-height:160px;position:relative;display:flex;align-items:flex-end;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
+           <div style="position:relative;z-index:1;text-align:right;">
+             <div class="seal-date-wrap" style="position:relative;display:inline-block;min-width:200px;">
+               <img src="${hospitalSeal}" class="seal-stamp" alt="医院公章" />
+               <div>日期：${consentDate || new Date().toLocaleDateString('zh-CN')}</div>
+             </div>
+           </div>
+         </div>
       <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
       </body></html>
     `);
@@ -902,27 +917,31 @@ export default function ConsentSurgeryPage() {
                        </div>
                      </div>
                    </div>
-                    <div 
-                      className="text-right mt-3 relative min-h-[180px] flex items-end justify-end"
-                      style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
-                    >
-                      <Image
-                        src={hospitalSeal}
-                        alt="医院公章"
-                        className="absolute left-1/2 -translate-x-1/2 top-0 w-[158px] h-[158px] opacity-100 -z-0 pointer-events-none print:opacity-100"
-                      />
-                      <div className="relative z-10 w-full">
-                        <label className="text-sm text-slate-600 mb-1 block">
-                          <Calendar className="w-3.5 h-3.5 inline mr-1" />
-                          日期时间
-                        </label>
-                        <Input
-                          value={consentDate}
-                          onChange={(e) => setConsentDate(e.target.value)}
-                          className="text-sm w-44 ml-auto"
-                        />
-                      </div>
-                    </div>
+                     <div 
+                       className="text-right mt-3 min-h-[160px] flex items-end justify-end"
+                       style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+                     >
+                       <div className="relative z-10">
+                         <div className="relative inline-block">
+                           {/* 公章：水平居中于日期输入框正上方 */}
+                           <Image
+                             src={hospitalSeal}
+                             alt="医院公章"
+                             className="absolute left-1/2 -translate-x-1/2 -top-[110px] w-[130px] h-[130px] opacity-100 pointer-events-none print:opacity-100"
+                             style={{ mixBlendMode: 'multiply', filter: 'contrast(1.1)' }}
+                           />
+                           <label className="text-sm text-slate-600 mb-1 block text-left">
+                             <Calendar className="w-3.5 h-3.5 inline mr-1" />
+                             日期时间
+                           </label>
+                           <Input
+                             value={consentDate}
+                             onChange={(e) => setConsentDate(e.target.value)}
+                             className="text-sm w-44"
+                           />
+                         </div>
+                       </div>
+                     </div>
                  </div>
                </div>
 

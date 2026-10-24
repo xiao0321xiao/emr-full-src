@@ -293,7 +293,7 @@ export default function AppointmentPage() {
       patientName: patient.name,
       patientId: patient.patientNo,
       gender: patient.gender || '男',
-      age: patient.age || 30,
+      age: Number(patient.age) || 30,
     });
   };
 

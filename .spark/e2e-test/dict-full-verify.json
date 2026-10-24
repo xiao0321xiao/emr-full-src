@@ -1,0 +1,5 @@
+{"cases": [
+  {"id": 1, "priority": "p0", "description": "门诊工作站搜索胰岛素药品，医保药品库tab返回含胰岛素的结果，显示批准文号和厂家"},
+  {"id": 2, "priority": "p0", "description": "门诊搜索高血压诊断，返回ICD-10编码的高血压相关诊断"},
+  {"id": 3, "priority": "p1", "description": "手术选择搜索阑尾切除术，返回ICD-9-CM-3手术编码结果"}
+]}

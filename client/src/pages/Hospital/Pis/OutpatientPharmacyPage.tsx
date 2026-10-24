@@ -22,7 +22,6 @@ import {
 } from '@client/src/components/ui/select';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import type { Patient } from '@client/src/data/patients';
-import { PATIENT_LIST } from '@client/src/data/patients';
 
 interface PharmacyOrder {
   id: string;
@@ -114,7 +113,7 @@ export default function OutpatientPharmacyPage() {
     dispatched: orders.filter((o) => o.status === 'dispatched').length,
   };
 
-  const allPatients = PATIENT_LIST;
+  const allPatients: Patient[] = [];
 
   return (
     <div className="space-y-4">

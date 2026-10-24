@@ -7,10 +7,10 @@ import {
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { Search, User, X, Loader2 } from 'lucide-react';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import type { Patient } from '@client/src/data/patients';
 import { cn } from '@client/src/lib/utils';
 import * as api from '@client/src/api/his';
-import type { HisInpatient } from '@shared/api.interface';
+import type { HisInpatient, PatientSearchItem } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface PatientSelectProps {
@@ -20,6 +20,25 @@ interface PatientSelectProps {
   width?: string;
   disabled?: boolean;
   patientType?: 'inpatient' | 'outpatient' | 'all';
+}
+
+function searchItemToPatient(item: PatientSearchItem): Patient {
+  return {
+    id: item.id,
+    patientNo: item.patientNo,
+    inpatientNo: item.inpatientNo,
+    outpatientNo: item.outpatientNo,
+    name: item.name,
+    gender: (item.gender as '男' | '女' | '其他') || '男',
+    age: item.age ? Number(item.age) || 0 : 0,
+    phone: item.phone || '',
+    idCard: item.idCard || '',
+    address: item.address || '',
+    department: '',
+    bedNo: '',
+    patientType: item.patientType === 'inpatient' ? '住院' : '门诊',
+    diagnosis: '',
+  };
 }
 
 function inpatientToPatient(ip: HisInpatient): Patient {
@@ -66,11 +85,6 @@ export default function PatientSelect({
     const fromResults = searchResults.find((p) => p.id === value);
     if (fromResults) {
       setSelectedPatient(fromResults);
-      return;
-    }
-    const fromStatic = PATIENT_LIST.find((p) => p.id === value);
-    if (fromStatic) {
-      setSelectedPatient(fromStatic);
     }
   }, [value, searchResults]);
 
@@ -87,6 +101,14 @@ export default function PatientSelect({
     debounceRef.current = setTimeout(async () => {
       try {
         const results: Patient[] = [];
+        if (patientType === 'all' || patientType === 'outpatient') {
+          const res = await api.searchPatients({
+            keyword: kw,
+            page: 1,
+            pageSize: 20,
+          });
+          results.push(...res.items.map(searchItemToPatient));
+        }
         if (patientType === 'all' || patientType === 'inpatient') {
           const res = await api.listInpatients({
             page: 1,
@@ -110,8 +132,8 @@ export default function PatientSelect({
   }, [search, patientType]);
 
   const displayPatients = useMemo(() => {
-    if (!search.trim()) {
-      return PATIENT_LIST.slice(0, 10);
+    if (!search.trim() && searchResults.length === 0) {
+      return [];
     }
     return searchResults;
   }, [search, searchResults]);

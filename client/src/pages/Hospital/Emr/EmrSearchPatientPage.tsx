@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import {
   Search,
@@ -18,10 +18,12 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import { PATIENT_LIST } from '@client/src/data/patients';
 import type { Patient } from '@client/src/data/patients';
+import * as api from '@client/src/api/his';
+import type { PatientSearchItem } from '@shared/api.interface';
 import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
 import type { GeneralDiagnosis } from '@client/src/data/general-diagnoses';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface PatientRecord {
   id: string;
@@ -53,13 +55,14 @@ function generatePatientEmrRecords(patient: Patient): PatientRecord[] {
   const seed: number = hashStr(patient.id + patient.name);
   const count: number = 3 + (seed % 8); // 3-10条
   const records: PatientRecord[] = [];
+  const ageNum: number = typeof patient.age === 'number' ? patient.age : Number(patient.age) || 0;
 
   // 第一条用患者已有诊断（最新记录）
   records.push({
     id: `${patient.id}-emr-0`,
     name: patient.name,
     gender: patient.gender,
-    age: patient.age,
+    age: ageNum,
     mrn: patient.patientNo,
     department: patient.department,
     diagnosis: patient.diagnosis,
@@ -74,7 +77,7 @@ function generatePatientEmrRecords(patient: Patient): PatientRecord[] {
       id: `${patient.id}-emr-followup`,
       name: patient.name,
       gender: patient.gender,
-      age: patient.age,
+      age: ageNum,
       mrn: patient.patientNo,
       department: patient.department,
       diagnosis: patient.diagnosis + '（复诊）',
@@ -96,7 +99,7 @@ function generatePatientEmrRecords(patient: Patient): PatientRecord[] {
       id: `${patient.id}-emr-${i}`,
       name: patient.name,
       gender: patient.gender,
-      age: Math.max(1, patient.age - Math.floor(i / 2)), // 每两条减1岁
+      age: Math.max(1, ageNum - Math.floor(i / 2)), // 每两条减1岁
       mrn: patient.patientNo,
       department: patient.department,
       diagnosis: DIAGNOSES_POOL[diagIdx].name,
@@ -112,26 +115,58 @@ function generatePatientEmrRecords(patient: Patient): PatientRecord[] {
   return records;
 }
 
-// 按搜索类型过滤 PATIENT_LIST
-function filterPatients(kw: string, searchType: string): Patient[] {
-  const lowerKw: string = kw.toLowerCase().trim();
+// 将后端搜索结果适配为 Patient 类型
+function searchItemToPatient(item: PatientSearchItem): Patient {
+  return {
+    id: item.id,
+    patientNo: item.patientNo,
+    inpatientNo: item.inpatientNo,
+    outpatientNo: item.outpatientNo,
+    name: item.name,
+    gender: item.gender || '',
+    age: item.age || '',
+    phone: item.phone || '',
+    idCard: item.idCard || '',
+    address: item.address || '',
+    department: '',
+    diagnosis: '',
+    patientType: item.patientType || '',
+    status: item.status,
+  };
+}
+
+// 按搜索类型从后端搜索患者
+async function searchPatientsApi(
+  kw: string,
+  searchType: string,
+): Promise<Patient[]> {
+  const lowerKw = kw.trim();
   if (!lowerKw) return [];
-  return PATIENT_LIST.filter((p: Patient) => {
-    switch (searchType) {
-      case 'name':
-        return p.name.toLowerCase().includes(lowerKw);
-      case 'mrn':
-        return (p.inpatientNo || '').toLowerCase().includes(lowerKw) ||
-          p.patientNo.toLowerCase().includes(lowerKw);
-      case 'outpatientNo':
-        return (p.outpatientNo || '').toLowerCase().includes(lowerKw) ||
-          p.patientNo.toLowerCase().includes(lowerKw);
-      case 'idCard':
-        return (p.idCard || '').toLowerCase().includes(lowerKw);
-      default:
-        return false;
-    }
-  }).slice(0, 10);
+  try {
+    // 后端搜索是全文匹配，用关键词直接搜索后，前端再按类型过滤
+    const res = await api.searchPatients({ keyword: lowerKw, pageSize: 50 });
+    const all = (res.items || []).map(searchItemToPatient);
+    // 按 searchType 二次过滤
+    return all.filter((p: Patient) => {
+      switch (searchType) {
+        case 'name':
+          return p.name.toLowerCase().includes(lowerKw.toLowerCase());
+        case 'mrn':
+          return (p.inpatientNo || '').toLowerCase().includes(lowerKw.toLowerCase()) ||
+            p.patientNo.toLowerCase().includes(lowerKw.toLowerCase());
+        case 'outpatientNo':
+          return (p.outpatientNo || '').toLowerCase().includes(lowerKw.toLowerCase()) ||
+            p.patientNo.toLowerCase().includes(lowerKw.toLowerCase());
+        case 'idCard':
+          return (p.idCard || '').toLowerCase().includes(lowerKw.toLowerCase());
+        default:
+          return false;
+      }
+    }).slice(0, 10);
+  } catch (err) {
+    logger.error('搜索患者失败', err);
+    return [];
+  }
 }
 
 export default function EmrSearchPatientPage() {
@@ -142,29 +177,50 @@ export default function EmrSearchPatientPage() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [highlightIndex, setHighlightIndex] = useState(-1);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // 下拉选项
-  const filteredPatients: Patient[] = filterPatients(keyword, searchType);
+  // 防抖异步搜索
+  const triggerSearch = useCallback((kw: string, type: string) => {
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    const trimmed = kw.trim();
+    if (!trimmed) {
+      setFilteredPatients([]);
+      return;
+    }
+    setSearchLoading(true);
+    searchTimerRef.current = setTimeout(async () => {
+      const patients = await searchPatientsApi(trimmed, type);
+      setFilteredPatients(patients);
+      setSearchLoading(false);
+    }, 250);
+  }, []);
 
-  const handleSearch = () => {
+  const handleSearch = async () => {
     if (!keyword.trim()) {
       toast.error('请输入搜索关键词');
       return;
     }
     setDropdownOpen(false);
-    const patients: Patient[] = filterPatients(keyword, searchType);
-    if (patients.length > 0) {
-      // 取第一个匹配的患者，显示其所有病历
-      const patient: Patient = patients[0];
-      setSelectedPatient(patient);
-      setResults(generatePatientEmrRecords(patient));
-      setHasSearched(true);
-    } else {
-      setSelectedPatient(null);
-      setResults([]);
-      setHasSearched(true);
+    setSearchLoading(true);
+    try {
+      const patients: Patient[] = await searchPatientsApi(keyword, searchType);
+      if (patients.length > 0) {
+        // 取第一个匹配的患者，显示其所有病历
+        const patient: Patient = patients[0];
+        setSelectedPatient(patient);
+        setResults(generatePatientEmrRecords(patient));
+        setHasSearched(true);
+      } else {
+        setSelectedPatient(null);
+        setResults([]);
+        setHasSearched(true);
+      }
+    } finally {
+      setSearchLoading(false);
     }
   };
 
@@ -192,7 +248,7 @@ export default function EmrSearchPatientPage() {
   }, []);
 
   const handleInputFocus = () => {
-    if (keyword.trim()) {
+    if (keyword.trim() && filteredPatients.length > 0) {
       setDropdownOpen(true);
     }
   };
@@ -201,10 +257,13 @@ export default function EmrSearchPatientPage() {
     const val: string = e.target.value;
     setKeyword(val);
     setHighlightIndex(-1);
-    if (val.trim()) {
+    const trimmed = val.trim();
+    if (trimmed) {
       setDropdownOpen(true);
+      triggerSearch(val, searchType);
     } else {
       setDropdownOpen(false);
+      setFilteredPatients([]);
     }
   };
 

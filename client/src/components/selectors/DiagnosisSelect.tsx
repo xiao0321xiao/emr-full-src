@@ -10,7 +10,7 @@ import {
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import { searchIcd } from '@client/src/data/icd-search';
+import { searchIcd, loadIcd10 } from '@client/src/data/icd-search';
 import type { IcdEntry } from '@client/src/data/icd-search';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
@@ -63,6 +63,10 @@ export function DiagnosisSelect({
   const [selectedDiagnosis, setSelectedDiagnosis] = useState<DiagnosisItem | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    void loadIcd10();
+  }, []);
 
   // 选中值回显
   useEffect(() => {

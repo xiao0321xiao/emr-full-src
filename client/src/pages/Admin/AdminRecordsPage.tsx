@@ -220,6 +220,13 @@ const AdminRecordsPage: React.FC = () => {
               <span className="hidden md:inline">测评任务</span>
             </button>
             <button
+              onClick={() => navigate('/admin/patients')}
+              className="flex items-center gap-2 px-4 py-2 text-[14px] text-[#3182ce] border border-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-all"
+            >
+              <Users className="w-4 h-4" />
+              <span className="hidden md:inline">患者管理</span>
+            </button>
+            <button
               onClick={() => navigate('/admin/settings')}
               className="flex items-center gap-2 px-4 py-2 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >

@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Search, X, ChevronUp, ChevronDown, Star, Trash2, Edit3, Check } from 'lucide-react';
-import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
+import { searchIcd, loadIcd10, type IcdEntry } from '@client/src/data/icd-search';
 
 // ICD-10/11 编码搜索选择器组件
 // 用途：在诊断录入时，通过疾病名或 ICD 编码快速检索并选择诊断条目
@@ -83,6 +83,10 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   }, [query, icdVersion]);
 
   const showDropdown = focused && query.trim() && results.length > 0;
+
+  useEffect(() => {
+    void loadIcd10();
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {

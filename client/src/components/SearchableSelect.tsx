@@ -30,6 +30,7 @@ export interface SearchableSelectProps<T> {
   align?: 'start' | 'center' | 'end';
   onSearch?: (keyword: string) => void;
   showChips?: boolean;
+  disableClientFilter?: boolean;
 }
 
 export function SearchableSelect<T extends object>({
@@ -52,7 +53,8 @@ export function SearchableSelect<T extends object>({
    align = 'start',
    onSearch,
    showChips = false,
- }: SearchableSelectProps<T>) {
+   disableClientFilter = false,
+  }: SearchableSelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -71,7 +73,7 @@ export function SearchableSelect<T extends object>({
 
   const filteredItems = useMemo(() => {
     const kw = search.trim().toLowerCase();
-    if (!kw) return items;
+    if (!kw || disableClientFilter) return items;
     return items.filter((item) =>
       searchKeys.some((key) => {
         const val = getVal(item, key);

@@ -1,0 +1,7 @@
+{"cases": [
+  {"id": 1, "priority": "p0", "description": "挂号页患者搜索只显示李仁杰无假患者，年龄15岁男精神心理科"},
+  {"id": 2, "priority": "p0", "description": "挂号页标题为挂号系统，选中李仁杰后自动带出个人信息"},
+  {"id": 3, "priority": "p0", "description": "LIS标本登记页检验项目搜索glucose出现LOINC蓝色标签结果"},
+  {"id": 4, "priority": "p0", "description": "手术知情同意书签字区文字不重复、公章在日期上方居中透明"},
+  {"id": 5, "priority": "p0", "description": "手术选择弹窗章节可切换、ICD-10-PCS tab可切换、搜索可过滤"}
+]}

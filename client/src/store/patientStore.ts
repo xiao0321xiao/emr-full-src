@@ -1,10 +1,14 @@
 import { useState, useEffect, useCallback } from 'react';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import * as api from '@client/src/api/his';
+import type { Patient } from '@client/src/data/patients';
 
-const STORAGE_KEY = 'emr_patients';
+export type { Patient };
+import type {
+  CreatePatientRequest,
+  UpdatePatientRequest,
+} from '@shared/api.interface';
+
 const SELECTED_KEY = 'emr_selected_patient_id';
-const DATA_VERSION = 2;
-const VERSION_KEY = 'emr_patients_version';
 
 type Listener = (patients: Patient[]) => void;
 const listeners = new Set<Listener>();
@@ -12,150 +16,194 @@ const listeners = new Set<Listener>();
 // ============ 数据层 ============
 
 let inMemoryPatients: Patient[] | null = null;
+let loadingPromise: Promise<Patient[]> | null = null;
+let hasLoaded = false;
 
-function checkVersion(): boolean {
-  if (typeof window === 'undefined') return true;
-  try {
-    const v = localStorage.getItem(VERSION_KEY);
-    return v === String(DATA_VERSION);
-  } catch {
-    return false;
-  }
+interface ListParams {
+  keyword?: string;
+  patientType?: string;
+  status?: string;
+  page?: number;
+  pageSize?: number;
 }
 
-function saveVersion(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(VERSION_KEY, String(DATA_VERSION));
-  } catch {
-    // ignore
-  }
-}
-
-function loadPatients(): Patient[] {
-  if (typeof window === 'undefined') return PATIENT_LIST;
-  // 版本不匹配时丢弃旧数据，从 PATIENT_LIST 重新加载
-  const versionOk = checkVersion();
-  if (!versionOk) {
+function notifyListeners(patients: Patient[]): void {
+  for (const listener of listeners) {
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      listener(patients);
     } catch {
       // ignore
     }
-    saveVersion();
-    return PATIENT_LIST;
   }
+}
+
+/** 将后端 PatientItem 适配为前端 Patient 类型 */
+function adaptPatient(item: { id: string; patientNo: string; name: string; gender?: string; age?: string; phone?: string; idCard?: string; address?: string; department?: string; diagnosis?: string; patientType?: string; status?: string; createdAt?: string; outpatientNo?: string; inpatientNo?: string; bedNo?: string; admissionDate?: string }): Patient {
+  return {
+    id: item.id,
+    patientNo: item.patientNo,
+    outpatientNo: item.outpatientNo,
+    inpatientNo: item.inpatientNo,
+    name: item.name,
+    gender: item.gender || '',
+    age: item.age ?? '',
+    phone: item.phone || '',
+    idCard: item.idCard || '',
+    address: item.address || '',
+    department: item.department || '',
+    bedNo: item.bedNo,
+    diagnosis: item.diagnosis || '',
+    patientType: item.patientType || '',
+    status: item.status,
+    admissionDate: item.admissionDate,
+    createdAt: item.createdAt,
+  };
+}
+
+/**
+ * 从后端拉取患者列表并更新内存缓存
+ */
+export async function fetchPatients(params: ListParams = {}): Promise<Patient[]> {
+  const { keyword, patientType, status, page = 1, pageSize = 50 } = params;
+
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as Patient[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
-      }
-    }
-  } catch {
-    // ignore
+    const res = await api.listPatients({ keyword, patientType, status, page, pageSize });
+    inMemoryPatients = (res.items || []).map(adaptPatient);
+    hasLoaded = true;
+    notifyListeners(inMemoryPatients);
+    return inMemoryPatients;
+  } catch (err) {
+    inMemoryPatients = [];
+    hasLoaded = true;
+    notifyListeners(inMemoryPatients);
+    throw err;
   }
-  return PATIENT_LIST;
+}
+
+/**
+ * 懒加载：确保至少加载过一次数据
+ */
+async function ensureLoaded(): Promise<Patient[]> {
+  if (hasLoaded && inMemoryPatients) {
+    return inMemoryPatients;
+  }
+  if (loadingPromise) {
+    return loadingPromise;
+  }
+  loadingPromise = fetchPatients();
+  try {
+    return await loadingPromise;
+  } finally {
+    loadingPromise = null;
+  }
 }
 
 export function getPatients(): Patient[] {
-  if (!inMemoryPatients) {
-    inMemoryPatients = loadPatients();
-  }
-  return inMemoryPatients;
+  return inMemoryPatients ?? [];
 }
 
-function persistPatients(patients: Patient[]) {
-  if (typeof window === 'undefined') return;
+export function isLoaded(): boolean {
+  return hasLoaded;
+}
+
+/**
+ * 搜索患者（优先走后端搜索接口）
+ */
+export async function searchPatients(keyword: string): Promise<Patient[]> {
+  const kw = keyword.trim();
+  if (!kw) {
+    const patients = await ensureLoaded();
+    return patients.slice(0, 10);
+  }
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
-    saveVersion();
+    const res = await api.searchPatients({ keyword: kw, pageSize: 20 });
+    const items: Patient[] = (res.items || []).map((item) => ({
+      id: item.id,
+      patientNo: item.patientNo,
+      outpatientNo: item.outpatientNo,
+      inpatientNo: item.inpatientNo,
+      name: item.name,
+      gender: item.gender || '',
+      age: item.age || '',
+      phone: item.phone || '',
+      idCard: item.idCard || '',
+      address: item.address || '',
+      department: '',
+      diagnosis: '',
+      patientType: item.patientType || 'outpatient',
+      status: item.status || 'active',
+      createdAt: '',
+    }));
+    return items;
   } catch {
-    // ignore
+    // 后端搜索失败时，在本地缓存中过滤兜底
+    const patients = await ensureLoaded();
+    const lowerKw = kw.toLowerCase();
+    return patients.filter(
+      (p) =>
+        p.name?.toLowerCase().includes(lowerKw) ||
+        p.patientNo?.toLowerCase().includes(lowerKw) ||
+        (p.phone && p.phone.includes(lowerKw)) ||
+        (p.department && p.department.toLowerCase().includes(lowerKw)),
+    ).slice(0, 20);
   }
 }
 
-function notifyListeners(patients: Patient[]) {
-  for (const listener of listeners) {
-    try { listener(patients); } catch { /* ignore */ }
-  }
-}
-
-export function searchPatients(keyword: string): Patient[] {
-  const patients = getPatients();
-  const kw = keyword.trim().toLowerCase();
-  if (!kw) return patients.slice(0, 10);
-  return patients.filter(
-    (p) =>
-      p.name.toLowerCase().includes(kw) ||
-      p.patientNo.toLowerCase().includes(kw) ||
-      (p.inpatientNo && p.inpatientNo.toLowerCase().includes(kw)) ||
-      (p.outpatientNo && p.outpatientNo.toLowerCase().includes(kw)) ||
-      p.phone.includes(kw) ||
-      p.department.toLowerCase().includes(kw),
-  ).slice(0, 20);
-}
-
-export function addPatient(data: Partial<Patient> & { name: string }): Patient {
-  const patients = getPatients();
-  const defaultNo = `MZ${Date.now().toString().slice(-8)}`;
-  const newPatient: Patient = {
-    id: data.id || `p_${Date.now()}`,
-    patientNo: data.patientNo || defaultNo,
-    inpatientNo: data.inpatientNo,
-    outpatientNo: data.outpatientNo || (data.patientType === '门诊' ? defaultNo : undefined),
+export async function addPatient(
+  data: Partial<Patient> & { name: string },
+): Promise<Patient> {
+  const payload: CreatePatientRequest = {
+    patientNo: data.patientNo,
+    outpatientNo: (data as { outpatientNo?: string }).outpatientNo,
+    inpatientNo: (data as { inpatientNo?: string }).inpatientNo,
     name: data.name,
-    gender: (data.gender as Patient['gender']) || '男',
-    age: data.age ?? 0,
-    phone: data.phone || '',
-    idCard: data.idCard || '',
-    address: data.address || '',
-    department: data.department || '',
-    bedNo: data.bedNo || '',
-    patientType: (data.patientType as Patient['patientType']) || '门诊',
-    admissionDate: data.admissionDate,
-    diagnosis: data.diagnosis || '',
+    gender: data.gender,
+    age: data.age != null ? String(data.age) : undefined,
+    phone: data.phone,
+    idCard: data.idCard,
+    address: (data as { address?: string }).address,
+    department: data.department,
+    bedNo: (data as { bedNo?: string }).bedNo,
+    diagnosis: data.diagnosis,
+    patientType: data.patientType,
+    status: data.status,
+    admissionDate: (data as { admissionDate?: string }).admissionDate,
   };
-  inMemoryPatients = [newPatient, ...patients];
-  persistPatients(inMemoryPatients);
-  notifyListeners(inMemoryPatients);
-  return newPatient;
+  const newPatient = await api.createPatient(payload);
+  // 写操作后刷新缓存
+  await fetchPatients();
+  return adaptPatient(newPatient);
 }
 
-export function updatePatient(id: string, updates: Partial<Patient>): Patient | null {
-  const patients = getPatients();
-  let updated: Patient | null = null;
-  inMemoryPatients = patients.map((p) => {
-    if (p.id === id) {
-      updated = { ...p, ...updates };
-      return updated;
-    }
-    return p;
-  });
-  if (updated) {
-    persistPatients(inMemoryPatients);
-    notifyListeners(inMemoryPatients);
-  }
-  return updated;
+export async function updatePatient(
+  id: string,
+  updates: UpdatePatientRequest,
+): Promise<Patient | null> {
+  const updated = await api.updatePatient(id, updates);
+  // 写操作后刷新缓存
+  await fetchPatients();
+  return adaptPatient(updated);
 }
 
-export function deletePatient(id: string): void {
-  const patients = getPatients();
-  inMemoryPatients = patients.filter((p) => p.id !== id);
-  persistPatients(inMemoryPatients);
-  notifyListeners(inMemoryPatients);
+export async function deletePatient(id: string): Promise<void> {
+  await api.deletePatient(id);
+  // 写操作后刷新缓存
+  await fetchPatients();
 }
 
 export function subscribe(listener: Listener): () => void {
   listeners.add(listener);
-  return () => { listeners.delete(listener); };
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 // ============ Hook ============
 
 export function usePatientStore() {
-  const [patients, setPatients] = useState<Patient[]>(() => loadPatients());
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     try {
@@ -165,16 +213,21 @@ export function usePatientStore() {
     }
   });
 
-  // 订阅中心化 store 的变化，保持与 imperative API (addPatient/updatePatient) 同步
+  // 订阅中心化 store 的变化
   useEffect(() => {
     return subscribe((ps) => setPatients([...ps]));
   }, []);
 
-  const selectedPatient = patients.find((p) => p.id === selectedPatientId) ?? null;
-
+  // 初始化：从内存同步当前数据（若已加载）
   useEffect(() => {
-    persistPatients(patients);
-  }, [patients]);
+    const current = getPatients();
+    if (current.length > 0 || isLoaded()) {
+      setPatients(current);
+    }
+  }, []);
+
+  const selectedPatient =
+    patients.find((p) => p.id === selectedPatientId) ?? null;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -193,30 +246,38 @@ export function usePatientStore() {
     setSelectedPatientId(patient ? patient.id : null);
   }, []);
 
-  const searchPatients = useCallback(
-    (keyword: string) => {
-      const kw = keyword.trim().toLowerCase();
-      if (!kw) return patients.slice(0, 10);
-      return patients.filter(
-        (p) =>
-          p.name.toLowerCase().includes(kw) ||
-          p.patientNo.toLowerCase().includes(kw) ||
-          (p.inpatientNo && p.inpatientNo.toLowerCase().includes(kw)) ||
-          (p.outpatientNo && p.outpatientNo.toLowerCase().includes(kw)) ||
-          p.phone.includes(kw) ||
-          p.department.toLowerCase().includes(kw),
-      ).slice(0, 20);
-    },
-    [patients],
-  );
+  const fetchData = useCallback(async (params?: ListParams) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await fetchPatients(params);
+      return result;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : '加载失败';
+      setError(message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const search = useCallback(async (keyword: string): Promise<Patient[]> => {
+    return searchPatients(keyword);
+  }, []);
 
   return {
     patients,
-    setPatients,
+    loading,
+    error,
     selectedPatientId,
     selectedPatient,
     selectPatient,
-    searchPatients,
+    fetchPatients: fetchData,
+    searchPatients: search,
+    getPatients,
+    addPatient,
+    updatePatient,
+    deletePatient,
   };
 }
 

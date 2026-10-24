@@ -1466,6 +1466,71 @@ export interface PatientSearchResponse {
   pageSize: number;
 }
 
+// ========== HIS 患者 CRUD ==========
+
+export interface PatientItem {
+  id: string;
+  patientNo: string;
+  outpatientNo?: string;
+  inpatientNo?: string;
+  name: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  idCard?: string;
+  address?: string;
+  department?: string;
+  bedNo?: string;
+  diagnosis?: string;
+  patientType?: string;
+  status?: string;
+  admissionDate?: string;
+  createdAt?: string;
+}
+
+export interface PatientListResponse {
+  items: PatientItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface CreatePatientRequest {
+  patientNo?: string;
+  outpatientNo?: string;
+  inpatientNo?: string;
+  name: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  idCard?: string;
+  address?: string;
+  department?: string;
+  bedNo?: string;
+  diagnosis?: string;
+  patientType?: string;
+  status?: string;
+  admissionDate?: string;
+}
+
+export interface UpdatePatientRequest {
+  patientNo?: string;
+  outpatientNo?: string;
+  inpatientNo?: string;
+  name?: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+  idCard?: string;
+  address?: string;
+  department?: string;
+  bedNo?: string;
+  diagnosis?: string;
+  patientType?: string;
+  status?: string;
+  admissionDate?: string;
+}
+
 // ========== HIS 入院申请 ==========
 
 export interface HisAdmissionRequest {

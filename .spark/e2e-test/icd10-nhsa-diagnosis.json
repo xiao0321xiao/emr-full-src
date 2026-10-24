@@ -1,0 +1,5 @@
+{"cases": [
+  {"id": 1, "priority": "p0", "description": "打开模拟门诊页面，进入诊断选择，搜索高血压，返回至少3条含ICD-10编码的结果"},
+  {"id": 2, "priority": "p0", "description": "搜索ICD编码E11，能搜到2型糖尿病相关诊断"},
+  {"id": 3, "priority": "p1", "description": "搜索糖尿病，返回多条糖尿病相关ICD-10诊断"}
+]}

@@ -294,7 +294,7 @@ export default function ReportPage() {
       patientName: newPatient.name,
       patientId: newPatient.patientNo || newPatient.id,
       gender: newPatient.gender || '男',
-      age: newPatient.age || 35,
+      age: Number(newPatient.age) || 35,
       dept: newDept?.name || '未填写',
       modality: newModality,
       bodyPart: [...BODY_PARTS, ...customBodyParts].find((bp) => bp.id === newBodyPartId)?.name || '胸部',

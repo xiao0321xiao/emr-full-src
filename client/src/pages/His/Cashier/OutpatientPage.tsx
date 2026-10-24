@@ -60,7 +60,6 @@ import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import type { Patient } from '@client/src/data/patients';
-import { SEED_PATIENTS } from '@client/src/hooks/usePatientSearch';
 import type { HisDepartment } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 import * as hisApi from '@client/src/api/his';
@@ -247,19 +246,12 @@ export default function OutpatientPage() {
     }
   };
 
-  // 合并本地 + 后端 + 种子患者（去重）
+  // 合并后端搜索结果 + 住院患者（去重）
   const mergedPatientOptions = useMemo<Patient[]>(() => {
     const seen = new Set<string>();
     const result: Patient[] = [];
     // 后端结果优先（更全面）
     for (const p of backendPatients) {
-      if (!seen.has(p.id)) {
-        seen.add(p.id);
-        result.push(p);
-      }
-    }
-    // 种子患者（保证能搜到李仁杰等）
-    for (const p of SEED_PATIENTS) {
       if (!seen.has(p.id)) {
         seen.add(p.id);
         result.push(p);
