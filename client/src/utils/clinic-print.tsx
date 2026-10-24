@@ -20,6 +20,7 @@ import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDrugDisplayName } from './drug-name-map';
+import { extractScaleKeysFromText } from '@client/src/data/clinic';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -32,58 +33,6 @@ const formatVisitDate = (dateStr: string): string => {
   const min = String(now.getMinutes()).padStart(2, '0');
   return `${y}年${m}月${d}日 ${h}时${min}分`;
 };
-
-/** 从文本中提取心理测评量表 key */
-const SCALE_KEY_PATTERNS: { key: string; patterns: RegExp[] }[] = [
-  { key: 'scl90', patterns: [/SCL-90|SCL90|症状自评/i] },
-  { key: 'sds', patterns: [/SDS|抑郁自评|抑郁量表/i] },
-  { key: 'sas', patterns: [/SAS|焦虑自评|焦虑量表/i] },
-  { key: 'phq9', patterns: [/PHQ-9|PHQ9|抑郁症筛查/i] },
-  { key: 'gad7', patterns: [/GAD-7|GAD7|广泛性焦虑/i] },
-  { key: 'epds', patterns: [/EPDS|爱丁堡产后抑郁/i] },
-  { key: 'hcl32', patterns: [/HCL-32|HCL32|轻躁狂自评/i] },
-  { key: 'brms', patterns: [/BRMS|倍克拉范森躁狂/i] },
-  { key: 'saps', patterns: [/SAPS|阳性症状/i] },
-  { key: 'adl', patterns: [/ADL|日常生活能力/i] },
-  { key: 'tess', patterns: [/TESS|副反应量表/i] },
-  { key: 'hrsd', patterns: [/HRSD|汉密尔顿抑郁/i] },
-  { key: 'hama', patterns: [/HAMA|汉密尔顿焦虑/i] },
-  { key: 'mdq', patterns: [/MDQ|心境障碍问卷/i] },
-  { key: 'ssi', patterns: [/SSI|自杀意念/i] },
-  { key: 'pcl5', patterns: [/PCL-5|PCL5|创伤后应激/i] },
-  { key: 'mssmhs', patterns: [/MSSMHS|军人心理/i] },
-  { key: 'epq', patterns: [/EPQ|艾森克人格/i] },
-  { key: 'iq', patterns: [/IQ|智力测验|瑞文/i] },
-  { key: 'panss', patterns: [/\bPANSS\b(?!.*SR)|阳性与阴性症状量表(?!.*自评)/i] },
-  { key: 'panss_sr', patterns: [/PANSS-SR|PANSS_SR|panss-sr|阳性与阴性症状量表.*自评|自评版.*PANSS/i] },
-  { key: 'gidyq-aa', patterns: [/GIDYQ|性别认同.*性别烦躁|性别烦躁问卷/i] },
-  { key: 'ybocs', patterns: [/YBOCS|耶鲁布朗|强迫量表/i] },
-  { key: 'oci-r', patterns: [/OCI-R|强迫量表.*修订/i] },
-  { key: 'psqi', patterns: [/PSQI|匹兹堡睡眠/i] },
-  { key: 'isi', patterns: [/\bISI\b|失眠严重程度/i] },
-  { key: 'ess', patterns: [/\bESS\b|Epworth|日间嗜睡/i] },
-  { key: 'bis', patterns: [/\bBIS\b|巴拉特冲动/i] },
-  { key: 'rses', patterns: [/RSES|自尊量表/i] },
-  { key: 'ctq', patterns: [/CTQ|童年创伤/i] },
-  { key: 'pss', patterns: [/\bPSS\b|知觉压力/i] },
-  { key: 'mmse', patterns: [/MMSE|简易精神状态/i] },
-  { key: 'moca', patterns: [/MoCA|蒙特利尔认知/i] },
-  { key: 'whoqol', patterns: [/WHOQOL|生存质量/i] },
-];
-
-function extractScaleKeysFromText(text: string): string[] {
-  if (!text) return [];
-  const found = new Set<string>();
-  for (const { key, patterns } of SCALE_KEY_PATTERNS) {
-    for (const p of patterns) {
-      if (p.test(text)) {
-        found.add(key);
-        break;
-      }
-    }
-  }
-  return Array.from(found);
-}
 
 const getDiseaseName = (item: {
   diseaseKey: string;

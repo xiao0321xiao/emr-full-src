@@ -427,37 +427,33 @@ export function getScaleUrlKey(clinicalKey: string): string {
   return clinicalKey.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+import { AUXILIARY_EXAM_CATEGORIES } from './auxiliary-exam';
+
 /**
- * 从一段文本（如治疗计划 details）中提取出所有能匹配到的量表 key。
- * 返回 scales.ts 中对应的 key 数组（用于生成二维码 URL）。
+ * 从文本（辅助检查文本、治疗计划详情等）中提取所有勾选中的心理测评量表 key。
+ * 基于 AUXILIARY_EXAM_CATEGORIES 中 isScale 项的名称做子串匹配，
+ * 覆盖全部 141 个量表，避免正则白名单遗漏。
  */
 export function extractScaleKeysFromText(text: string): string[] {
   if (!text) return [];
   const found: string[] = [];
   const seen = new Set<string>();
-  const normalize = (s: string): string =>
-    s.toLowerCase().replace(/[-_\s]/g, '');
-  const normText = normalize(text);
 
-  for (const scale of SCALE_LIST_FOR_EXAM) {
-    const normKey = normalize(scale.key);
-    const keyHit = normKey.length >= 3 && normText.includes(normKey);
-    const nameHit = text.toLowerCase().includes(scale.name.toLowerCase());
-    if (keyHit || nameHit) {
-      if (!seen.has(scale.key)) {
-        seen.add(scale.key);
-        found.push(scale.key);
+  for (const cat of AUXILIARY_EXAM_CATEGORIES) {
+    for (const item of cat.items) {
+      if (!item.isScale || !item.scaleKey) continue;
+      if (text.includes(item.name)) {
+        if (!seen.has(item.scaleKey)) {
+          seen.add(item.scaleKey);
+          found.push(item.scaleKey);
+        }
       }
     }
   }
 
   // 旧版量表兼容（28 个）：避免漏匹配
   for (const s of PSYCHOLOGICAL_ASSESSMENT_SCALES) {
-    if (
-      text.includes(s.name) ||
-      text.includes(s.key) ||
-      (s.englishAbbr && text.includes(s.englishAbbr))
-    ) {
+    if (text.includes(s.name) || text.includes(s.key) || (s.englishAbbr && text.includes(s.englishAbbr))) {
       const urlKey = getScaleUrlKey(s.key);
       if (urlKey && !seen.has(urlKey)) {
         seen.add(urlKey);

@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Home, ChevronRight, CheckCircle2, Loader2 } from 'lucide-react';
+import { AlertCircle, Home, ChevronRight, CheckCircle2, Loader2, Info } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig } from '@client/src/data/scales';
@@ -52,22 +52,37 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const validScales: ScaleConfig[] = useMemo(() => {
-    const result: ScaleConfig[] = [];
+  type TaskScaleItem = { scale: ScaleConfig; hasQuestions: boolean };
+
+  const scaleItems: TaskScaleItem[] = useMemo(() => {
+    const result: TaskScaleItem[] = [];
     const seenKeys = new Set<string>();
     for (const key of scaleKeyList) {
       const s = findScaleByKey(key);
       if (s) {
-        if (!seenKeys.has(s.key)) {
-          result.push(s);
-          seenKeys.add(s.key);
-        }
+        if (seenKeys.has(s.key)) continue;
+        seenKeys.add(s.key);
+        const qCount = s.questions?.length ?? 0;
+        result.push({ scale: s, hasQuestions: qCount > 0 });
       } else {
         logger.warn(`[ClinicAssessmentTask] 未找到量表："${key}"`);
       }
     }
     return result;
   }, [scaleKeyList]);
+
+  const validScales = scaleItems.filter((it) => it.hasQuestions).map((it) => it.scale);
+  const questionIndexMap = useMemo(() => {
+    const map = new Map<number, number>();
+    let qi = 0;
+    for (let i = 0; i < scaleItems.length; i++) {
+      if (scaleItems[i].hasQuestions) {
+        map.set(qi, i);
+        qi++;
+      }
+    }
+    return map;
+  }, [scaleItems]);
 
   const [phase, setPhase] = useState<Phase>('intro');
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -95,6 +110,8 @@ const ClinicAssessmentTaskPage: React.FC = () => {
 
   const currentScale = validScales[currentIndex];
   const isLast = currentIndex === validScales.length - 1;
+  const totalDisplayIndex =
+    currentScale !== undefined ? (questionIndexMap.get(currentIndex) ?? currentIndex) : 0;
 
   const handleStart = useCallback(() => {
     setPhase('info');
@@ -181,7 +198,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     setPhase('quiz');
   }, []);
 
-  if (validScales.length === 0) {
+  if (scaleItems.length === 0) {
     return (
       <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
         <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">
@@ -195,7 +212,10 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     );
   }
 
-  const totalQuestions = validScales.reduce((sum, s) => sum + (s.total ?? 0), 0);
+  const totalQuestions = scaleItems.reduce(
+    (sum, it) => sum + (it.hasQuestions ? (it.scale.total ?? 0) : 0),
+    0,
+  );
 
   return (
     <div className="min-h-screen bg-[#f7fafc]">
@@ -204,22 +224,34 @@ const ClinicAssessmentTaskPage: React.FC = () => {
           <div className="bg-white rounded-lg shadow-sm p-6">
             <h1 className="text-xl font-bold text-[#1a202c] mb-3">综合心理测评</h1>
             <p className="text-sm text-[#4a5568] mb-4">
-              本次测评共包含 {validScales.length} 个量表，总计约 {totalQuestions} 道题，
-              预计用时 15-30 分钟。
-            </p>
-            <div className="space-y-2 mb-6">
-              {validScales.map((s, i) => (
-                <div
-                  key={s.key}
-                  className="flex items-center gap-3 p-3 bg-[#f7fafc] rounded text-sm"
-                >
-                  <span className="w-6 h-6 rounded-full bg-[#3182ce] text-white text-xs flex items-center justify-center flex-shrink-0">
-                    {i + 1}
-                  </span>
-                  <span className="text-[#1a202c]">{s.name}</span>
-                </div>
-              ))}
-            </div>
+               本次测评共包含 {scaleItems.length} 个量表（其中 {validScales.length} 个可在线作答），
+               总计约 {totalQuestions} 道题，预计用时 15-30 分钟。
+             </p>
+             <div className="space-y-2 mb-6">
+               {scaleItems.map((item, i) => (
+                 <div
+                   key={item.scale.key}
+                   className="flex items-center gap-3 p-3 bg-[#f7fafc] rounded text-sm"
+                 >
+                   <span
+                     className={`w-6 h-6 rounded-full text-white text-xs flex items-center justify-center flex-shrink-0 ${
+                       item.hasQuestions ? 'bg-[#3182ce]' : 'bg-[#a0aec0]'
+                     }`}
+                   >
+                     {i + 1}
+                   </span>
+                   <div className="flex-1 min-w-0">
+                     <div className="text-[#1a202c] font-medium">{item.scale.name}</div>
+                     {!item.hasQuestions && (
+                       <div className="text-xs text-amber-600 flex items-center gap-1 mt-0.5">
+                         <Info className="w-3 h-3" />
+                         题库待补充，可查看量表说明
+                       </div>
+                     )}
+                   </div>
+                 </div>
+               ))}
+             </div>
             <p className="text-xs text-[#718096] mb-5">
               请在安静环境下完成，所有题目均为必答。测评完成后将生成综合报告。
             </p>
@@ -243,8 +275,8 @@ const ClinicAssessmentTaskPage: React.FC = () => {
           <div>
             <div className="bg-white rounded-lg shadow-sm mb-3 p-3 flex items-center justify-between text-sm">
               <span className="text-[#4a5568]">
-                第 {currentIndex + 1} / {validScales.length} 个量表
-              </span>
+                 第 {totalDisplayIndex + 1} / {scaleItems.length} 个量表
+               </span>
               <span className="text-[#2c5282] font-medium">{currentScale.name}</span>
             </div>
             <QuizView
@@ -277,8 +309,8 @@ const ClinicAssessmentTaskPage: React.FC = () => {
               {currentScale.name} 已完成
             </h2>
             <p className="text-sm text-[#4a5568] mb-6">
-              还剩 {validScales.length - currentIndex - 1} 个量表
-            </p>
+                 还剩 {validScales.length - currentIndex - 1} 个可作答题量表
+               </p>
             <Button onClick={handleNextScale}>
               继续下一个
               <ChevronRight className="w-4 h-4 ml-1" />
