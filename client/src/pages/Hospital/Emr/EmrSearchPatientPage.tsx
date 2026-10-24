@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { toast } from 'sonner';
 import {
   Search,
@@ -18,6 +18,10 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
+import { PATIENT_LIST } from '@client/src/data/patients';
+import type { Patient } from '@client/src/data/patients';
+import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
+import type { GeneralDiagnosis } from '@client/src/data/general-diagnoses';
 
 interface PatientRecord {
   id: string;
@@ -32,33 +36,209 @@ interface PatientRecord {
   status: string;
 }
 
-const MOCK_RESULTS: PatientRecord[] = [];
+const EMR_TYPES: string[] = ['门诊病历', '入院记录', '病程记录', '出院小结', '急诊病历', '会诊记录', '手术记录', '转诊记录'];
+const DIAGNOSES_POOL: GeneralDiagnosis[] = GENERAL_DIAGNOSES.slice(0, 80);
+
+function hashStr(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) {
+    h = ((h << 5) - h) + s.charCodeAt(i);
+    h |= 0;
+  }
+  return Math.abs(h);
+}
+
+// 为某患者生成 3-10 条历史病历记录
+function generatePatientEmrRecords(patient: Patient): PatientRecord[] {
+  const seed: number = hashStr(patient.id + patient.name);
+  const count: number = 3 + (seed % 8); // 3-10条
+  const records: PatientRecord[] = [];
+
+  // 第一条用患者已有诊断（最新记录）
+  records.push({
+    id: `${patient.id}-emr-0`,
+    name: patient.name,
+    gender: patient.gender,
+    age: patient.age,
+    mrn: patient.patientNo,
+    department: patient.department,
+    diagnosis: patient.diagnosis,
+    emrType: patient.patientType === '住院' ? '入院记录' : '门诊病历',
+    visitDate: patient.admissionDate || '2024-10-15',
+    status: patient.patientType === '住院' ? '在院' : '已完成',
+  });
+
+  // 第二条：近期复诊/随访记录
+  if (count >= 2) {
+    records.push({
+      id: `${patient.id}-emr-followup`,
+      name: patient.name,
+      gender: patient.gender,
+      age: patient.age,
+      mrn: patient.patientNo,
+      department: patient.department,
+      diagnosis: patient.diagnosis + '（复诊）',
+      emrType: '门诊病历',
+      visitDate: '2024-10-05',
+      status: '已完成',
+    });
+  }
+
+  // 剩余的生成历史记录
+  const startIdx: number = records.length;
+  for (let i = startIdx; i < count; i++) {
+    const rSeed: number = seed + i * 29;
+    const diagIdx: number = rSeed % DIAGNOSES_POOL.length;
+    const month: number = 1 + ((i * 2 + rSeed % 5) % 9); // 1-9月（往更早的时间推）
+    const day: number = ((i * 7 + rSeed % 10) % 27) + 1;
+    const isInpatient: boolean = rSeed % 3 === 0;
+    records.push({
+      id: `${patient.id}-emr-${i}`,
+      name: patient.name,
+      gender: patient.gender,
+      age: Math.max(1, patient.age - Math.floor(i / 2)), // 每两条减1岁
+      mrn: patient.patientNo,
+      department: patient.department,
+      diagnosis: DIAGNOSES_POOL[diagIdx].name,
+      emrType: EMR_TYPES[i % EMR_TYPES.length],
+      visitDate: `2024-0${month}-${String(day).padStart(2, '0')}`,
+      status: isInpatient ? '已出院' : '已完成',
+    });
+  }
+
+  // 按日期倒序排列
+  records.sort((a, b) => b.visitDate.localeCompare(a.visitDate));
+
+  return records;
+}
+
+// 按搜索类型过滤 PATIENT_LIST
+function filterPatients(kw: string, searchType: string): Patient[] {
+  const lowerKw: string = kw.toLowerCase().trim();
+  if (!lowerKw) return [];
+  return PATIENT_LIST.filter((p: Patient) => {
+    switch (searchType) {
+      case 'name':
+        return p.name.toLowerCase().includes(lowerKw);
+      case 'mrn':
+        return (p.inpatientNo || '').toLowerCase().includes(lowerKw) ||
+          p.patientNo.toLowerCase().includes(lowerKw);
+      case 'outpatientNo':
+        return (p.outpatientNo || '').toLowerCase().includes(lowerKw) ||
+          p.patientNo.toLowerCase().includes(lowerKw);
+      case 'idCard':
+        return (p.idCard || '').toLowerCase().includes(lowerKw);
+      default:
+        return false;
+    }
+  }).slice(0, 10);
+}
 
 export default function EmrSearchPatientPage() {
   const [keyword, setKeyword] = useState('');
   const [searchType, setSearchType] = useState('name');
   const [results, setResults] = useState<PatientRecord[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [highlightIndex, setHighlightIndex] = useState(-1);
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // 下拉选项
+  const filteredPatients: Patient[] = filterPatients(keyword, searchType);
 
   const handleSearch = () => {
     if (!keyword.trim()) {
       toast.error('请输入搜索关键词');
       return;
     }
-    setHasSearched(true);
-    const kw = keyword.trim().toLowerCase();
-    const filtered = MOCK_RESULTS.filter(
-      (r) =>
-        r.name.toLowerCase().includes(kw) ||
-        r.mrn.toLowerCase().includes(kw) ||
-        r.department.toLowerCase().includes(kw) ||
-        r.diagnosis.toLowerCase().includes(kw),
-    );
-    setResults(filtered);
+    setDropdownOpen(false);
+    const patients: Patient[] = filterPatients(keyword, searchType);
+    if (patients.length > 0) {
+      // 取第一个匹配的患者，显示其所有病历
+      const patient: Patient = patients[0];
+      setSelectedPatient(patient);
+      setResults(generatePatientEmrRecords(patient));
+      setHasSearched(true);
+    } else {
+      setSelectedPatient(null);
+      setResults([]);
+      setHasSearched(true);
+    }
   };
 
   const handleView = (record: PatientRecord) => {
     toast.info(`正在打开 ${record.name} 的病历`);
+  };
+
+  const handleSelectPatient = (patient: Patient) => {
+    setKeyword(patient.name);
+    setDropdownOpen(false);
+    setSelectedPatient(patient);
+    setResults(generatePatientEmrRecords(patient));
+    setHasSearched(true);
+  };
+
+  // 点击外部关闭下拉
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleInputFocus = () => {
+    if (keyword.trim()) {
+      setDropdownOpen(true);
+    }
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val: string = e.target.value;
+    setKeyword(val);
+    setHighlightIndex(-1);
+    if (val.trim()) {
+      setDropdownOpen(true);
+    } else {
+      setDropdownOpen(false);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!dropdownOpen || filteredPatients.length === 0) {
+      if (e.key === 'Enter') handleSearch();
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightIndex((prev) => (prev + 1) % filteredPatients.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightIndex((prev) => (prev <= 0 ? filteredPatients.length - 1 : prev - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (highlightIndex >= 0 && highlightIndex < filteredPatients.length) {
+        handleSelectPatient(filteredPatients[highlightIndex]);
+      } else {
+        handleSearch();
+      }
+    } else if (e.key === 'Escape') {
+      setDropdownOpen(false);
+    }
+  };
+
+  const getPlaceholder = (): string => {
+    switch (searchType) {
+      case 'name': return '请输入患者姓名...';
+      case 'mrn': return '请输入住院号...';
+      case 'outpatientNo': return '请输入门诊号...';
+      case 'idCard': return '请输入身份证号...';
+      default: return '请输入搜索关键词...';
+    }
   };
 
   return (
@@ -91,14 +271,62 @@ export default function EmrSearchPatientPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex-1">
+            <div className="flex-1 relative" ref={containerRef}>
               <label className="text-sm text-slate-600 mb-1 block">关键词</label>
               <Input
+                ref={inputRef}
                 value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                placeholder="请输入患者姓名或号码..."
+                onChange={handleInputChange}
+                onFocus={handleInputFocus}
+                onKeyDown={handleKeyDown}
+                placeholder={getPlaceholder()}
+                autoComplete="off"
               />
+              {/* 下拉列表 */}
+              {dropdownOpen && filteredPatients.length > 0 && (
+                <div className="absolute z-20 left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-64 overflow-y-auto">
+                  {filteredPatients.map((p: Patient, idx: number) => (
+                    <div
+                      key={p.id}
+                      className={`px-3 py-2 cursor-pointer ${
+                        idx === highlightIndex ? 'bg-blue-50' : 'hover:bg-slate-50'
+                      }`}
+                      onMouseEnter={() => setHighlightIndex(idx)}
+                      onClick={() => handleSelectPatient(p)}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
+                            <User className="w-3.5 h-3.5 text-blue-600" />
+                          </div>
+                          <div>
+                            <div className="text-sm font-medium text-slate-800">
+                              {p.name}
+                              <span className="text-xs text-slate-400 ml-2 font-normal">
+                                {p.gender} / {p.age}岁
+                              </span>
+                            </div>
+                            <div className="text-xs text-slate-400 font-mono">
+                              病案号：{p.patientNo}
+                            </div>
+                            <div className="text-xs text-slate-400">
+                              {p.department} · {p.patientType}
+                            </div>
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="bg-slate-50 text-slate-500 border-0 text-xs">
+                          {p.patientType}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {dropdownOpen && keyword.trim() && filteredPatients.length === 0 && (
+                <div className="absolute z-20 left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg">
+                  <div className="px-3 py-2 text-sm text-slate-400 text-center">未找到匹配的患者</div>
+                </div>
+              )}
             </div>
             <Button variant="default" onClick={handleSearch}>
               <Search className="w-4 h-4 mr-1" />
@@ -113,7 +341,14 @@ export default function EmrSearchPatientPage() {
           <CardHeader className="py-3 px-4 border-b border-slate-200">
             <div className="flex items-center justify-between">
               <CardTitle className="text-sm">
-                搜索结果 <span className="text-slate-400 font-normal">（{results.length} 条）</span>
+                {selectedPatient ? (
+                  <span>
+                    {selectedPatient.name} 的病历记录
+                    <span className="text-slate-400 font-normal ml-2">（共 {results.length} 条）</span>
+                  </span>
+                ) : (
+                  <span>搜索结果 <span className="text-slate-400 font-normal">（{results.length} 条）</span></span>
+                )}
               </CardTitle>
               <div className="flex gap-2">
                 <Select defaultValue="all">
@@ -144,7 +379,7 @@ export default function EmrSearchPatientPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {results.map((record) => (
+                  {results.map((record: PatientRecord) => (
                     <tr key={record.id} className="border-t border-slate-100 hover:bg-slate-50">
                       <td className="py-2.5 px-4">
                         <div className="flex items-center gap-2">

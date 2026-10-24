@@ -1457,7 +1457,7 @@ const ClinicRecordPage = () => {
               width: { size: 25, type: WidthType.PERCENTAGE },
               children: [
                 new Paragraph({
-                  children: [new TextRun({ text: `民族：\u3000\u3000${record.ethnicity || '__________'}` })],
+                  children: [new TextRun({ text: `民\u3000\u3000族：${record.ethnicity || '__________'}` })],
                 }),
               ],
             }),
@@ -1466,7 +1466,7 @@ const ClinicRecordPage = () => {
               columnSpan: 2,
               children: [
                 new Paragraph({
-                  children: [new TextRun({ text: `籍贯：\u3000\u3000\u3000${record.nativePlace || '____________________'}` })],
+                   children: [new TextRun({ text: `籍\u3000\u3000\u3000贯：${record.nativePlace || '____________________'}` })],
                 }),
               ],
             }),
@@ -1926,8 +1926,8 @@ const ClinicRecordPage = () => {
            <span>就诊方式：{record.visitMethod || '____________'}</span>
            <span>查体合作度：{record.cooperation || '____________'}</span>
            <span>职业：{record.occupation || '____________'}</span>
-            <span>民族：{'\u3000\u3000'}{record.ethnicity || '____________'}</span>
-            <span>籍贯：{'\u3000\u3000\u3000'}{record.nativePlace || '____________'}</span>
+             <span>民{'\u3000\u3000'}族：{record.ethnicity || '____________'}</span>
+             <span>籍{'\u3000\u3000\u3000'}贯：{record.nativePlace || '____________'}</span>
            <span className="col-span-2">住址：{record.address || '________________________________________'}</span>
          </div>
        </div>

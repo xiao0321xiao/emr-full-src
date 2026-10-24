@@ -324,7 +324,8 @@ export default function ConsentSurgeryPage() {
       </style></head><body>
       <div class="print-header">
         <img src="${nailongEmblem}" class="print-emblem" alt="院徽" />
-        <div style="font-size:16px;font-weight:bold;margin-top:8px;">奶龙国第一人民医院</div>
+        <div style="font-size:26px;font-weight:bold;margin-top:8px;letter-spacing:2px;">奶龙国第一人民医院</div>
+        <div style="font-size:10px;color:#666;margin-top:2px;letter-spacing:0.22em;text-align:justify;text-align-last:justify;font-family:Georgia,serif;width:100%;">Nailong First People&apos;s Hospital</div>
         <div class="print-title">手术知情同意书</div>
         <div class="print-subtitle">Informed Consent for Surgery</div>
         <div class="print-divider"></div>
@@ -486,12 +487,12 @@ export default function ConsentSurgeryPage() {
              border-radius: 50% !important;
              object-fit: cover !important;
            }
-           .print-header-hospital {
-             font-size: 18px !important;
-             font-weight: bold !important;
-             color: #1a365d !important;
-             line-height: 1.2 !important;
-           }
+            .print-header-hospital {
+              font-size: 26px !important;
+              font-weight: bold !important;
+              color: #1a365d !important;
+              line-height: 1.2 !important;
+            }
            .print-header-en {
              font-size: 10px !important;
              color: #64748b !important;
@@ -559,9 +560,9 @@ export default function ConsentSurgeryPage() {
               style={{ height: '44px', width: '44px' }}
             />
             <div>
-              <div className="text-lg font-bold text-slate-800 tracking-wide">
-                奶龙国第一人民医院
-              </div>
+              <div className="text-3xl font-bold text-slate-800 tracking-wide">
+                 奶龙国第一人民医院
+               </div>
               <div
                 className="text-xs text-slate-500 mt-0.5"
                 style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
@@ -594,9 +595,9 @@ export default function ConsentSurgeryPage() {
                      className="w-12 h-12 rounded-full object-cover flex-shrink-0"
                    />
                    <div className="text-left">
-                     <div className="text-xl font-bold text-slate-800 tracking-wide">
-                       奶龙国第一人民医院
-                     </div>
+                      <div className="text-3xl font-bold text-slate-800 tracking-wide">
+                        奶龙国第一人民医院
+                      </div>
                      <div
                        className="text-xs text-slate-500 mt-0.5"
                        style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}

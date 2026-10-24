@@ -342,12 +342,15 @@ export default function EmrLongTermOrdersPage() {
               style={{ height: '52px', width: '52px' }}
             />
             <div>
-              <div className="text-xl font-bold text-slate-800 tracking-wide">
-                奶龙国第一人民医院
-              </div>
-              <div className="text-xs text-slate-500 mt-0.5">
-                Nailong First People&apos;s Hospital
-              </div>
+             <div className="text-3xl font-bold text-slate-800 tracking-wide">
+                 奶龙国第一人民医院
+               </div>
+               <div
+                 className="text-xs text-slate-500 mt-0.5"
+                 style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
+               >
+                 Nailong First People&apos;s Hospital
+               </div>
             </div>
           </div>
           <div className="text-right text-xs text-slate-500">

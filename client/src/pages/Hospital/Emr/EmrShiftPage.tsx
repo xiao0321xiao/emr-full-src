@@ -285,8 +285,8 @@ export default function EmrShiftPage() {
             <div className="flex items-center gap-3">
               <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
-                <div className="print-hospital-name">奶龙国第一人民医院</div>
-                <div className="print-hospital-en">The First People's Hospital of Nailong Kingdom</div>
+                 <div className="print-hospital-name">奶龙国第一人民医院</div>
+                 <div className="print-hospital-en">Nailong First People's Hospital</div>
               </div>
             </div>
             <div className="print-patient-info">
@@ -380,8 +380,8 @@ export default function EmrShiftPage() {
             border-bottom: 2px solid #334155 !important;
           }
           .print-logo { width: 48px !important; height: 48px !important; border-radius: 50% !important; object-fit: cover !important; }
-          .print-hospital-name { font-size: 20px !important; font-weight: bold !important; color: #1a365d !important; line-height: 1.2 !important; }
-          .print-hospital-en { font-size: 10px !important; color: #64748b !important; letter-spacing: 0.05em !important; margin-top: 2px !important; font-family: Georgia, serif !important; }
+           .print-hospital-name { font-size: 26px !important; font-weight: bold !important; color: #1a365d !important; line-height: 1.2 !important; }
+           .print-hospital-en { font-size: 10px !important; color: #64748b !important; letter-spacing: 0.22em !important; margin-top: 2px !important; font-family: Georgia, serif !important; text-align: justify !important; text-align-last: justify !important; }
           .print-patient-info { text-align: right !important; font-size: 12px !important; color: #475569 !important; line-height: 1.8 !important; }
           .print-title {
             text-align: center !important; font-size: 22px !important; font-weight: bold !important;

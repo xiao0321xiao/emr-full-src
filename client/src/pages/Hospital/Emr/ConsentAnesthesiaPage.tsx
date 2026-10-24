@@ -237,7 +237,7 @@ export default function ConsentAnesthesiaPage() {
          <div style="display:inline-flex;align-items:center;gap:12px;">
            <img src="${nailongEmblem}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
            <div style="text-align:left;">
-             <div style="font-size:16px;font-weight:bold;">奶龙国第一人民医院</div>
+              <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">奶龙国第一人民医院</div>
              <div style="font-size:12px;color:#666;margin-top:2px;letter-spacing:0.22em;text-align:justify;text-align-last:justify;">Nailong First People&apos;s Hospital</div>
            </div>
          </div>
@@ -355,9 +355,9 @@ export default function ConsentAnesthesiaPage() {
                style={{ height: '44px', width: '44px' }}
              />
              <div>
-               <div className="text-lg font-bold text-slate-800 tracking-wide">
-                 奶龙国第一人民医院
-               </div>
+                <div className="text-3xl font-bold text-slate-800 tracking-wide">
+                  奶龙国第一人民医院
+                </div>
                <div
                  className="text-xs text-slate-500 mt-0.5"
                  style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
