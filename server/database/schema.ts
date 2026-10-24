@@ -262,6 +262,8 @@ export const hisPatients = pgTable("his_patients", {
   pastHistory: text("past_history"),
   patientType: varchar("patient_type", { length: 20 }).default('outpatient'),
   status: varchar("status", { length: 20 }).default('active'),
+  department: varchar("department", { length: 100 }),
+  diagnosis: text("diagnosis"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

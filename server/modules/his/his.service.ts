@@ -3505,6 +3505,8 @@ export class HisService implements OnModuleInit {
       phone: row.phone || '',
       idCard: row.idCard || '',
       address: row.address || '',
+      department: (row as any).department || '',
+      diagnosis: (row as any).diagnosis || '',
       patientType: row.patientType || 'outpatient',
       status: row.status || 'active',
     }));
@@ -3717,6 +3719,8 @@ export class HisService implements OnModuleInit {
       phone: row.phone ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
+      department: (row as any).department ?? undefined,
+      diagnosis: (row as any).diagnosis ?? undefined,
       patientType: row.patientType ?? undefined,
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
@@ -3749,6 +3753,8 @@ export class HisService implements OnModuleInit {
       phone: row.phone ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
+      department: (row as any).department ?? undefined,
+      diagnosis: (row as any).diagnosis ?? undefined,
       patientType: row.patientType ?? undefined,
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
@@ -3778,6 +3784,8 @@ export class HisService implements OnModuleInit {
         phone: dto.phone,
         idCard: dto.idCard,
         address: dto.address,
+        department: dto.department,
+        diagnosis: dto.diagnosis,
         patientType: dto.patientType ?? 'outpatient',
         status: 'active',
       })
@@ -3792,6 +3800,8 @@ export class HisService implements OnModuleInit {
       phone: row.phone ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
+      department: (row as any).department ?? undefined,
+      diagnosis: (row as any).diagnosis ?? undefined,
       patientType: row.patientType ?? undefined,
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
@@ -3807,6 +3817,8 @@ export class HisService implements OnModuleInit {
     if (patch.phone !== undefined) updateData.phone = patch.phone;
     if (patch.idCard !== undefined) updateData.idCard = patch.idCard;
     if (patch.address !== undefined) updateData.address = patch.address;
+    if (patch.department !== undefined) updateData.department = patch.department;
+    if (patch.diagnosis !== undefined) updateData.diagnosis = patch.diagnosis;
     if (patch.patientType !== undefined) updateData.patientType = patch.patientType;
     if (patch.status !== undefined) updateData.status = patch.status;
 
@@ -3866,6 +3878,8 @@ export class HisService implements OnModuleInit {
         phone: '13900139001',
         idCard: '110102200903202345',
         address: '北京市朝阳区建国路88号',
+        department: '精神心理科',
+        diagnosis: '双相情感障碍，轻躁狂发作；心因性呕吐；性别烦躁；青春期性功能发育异常',
         patientType: 'outpatient',
         status: 'active',
       });
