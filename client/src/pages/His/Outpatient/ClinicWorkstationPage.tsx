@@ -104,7 +104,7 @@ import {
   SURGERY_LIBRARY,
   searchSurgeries as searchSurgeryLibrary,
 } from '@client/src/data/surgery-library';
-import { scales } from '@client/src/data/scales';
+import { scales, SCALE_CATEGORIES } from '@client/src/data/scales';
 import {
   ANESTHESIA_OPTIONS,
   type AnesthesiaOption,
@@ -785,23 +785,30 @@ export default function ClinicWorkstationPage() {
   const [selectedScaleKeys, setSelectedScaleKeys] = useState<string[]>([]);
   const [scalePatientName, setScalePatientName] = useState('');
   const [generatedScaleTasks, setGeneratedScaleTasks] = useState<ScaleTask[]>([]);
+  const [scaleSearchText, setScaleSearchText] = useState('');
+  const [scaleCategoryFilter, setScaleCategoryFilter] = useState<string>('all');
 
   // 检查结果录入弹窗
   const [examResultListOpen, setExamResultListOpen] = useState(false);
   const [editingExamRecordId, setEditingExamRecordId] = useState<string>('');
 
-  // 可用量表列表（门诊常用）
+  // 全量量表列表（从全局字典读取，支持搜索+分类筛选）
   const availableScales = useMemo(() => {
-    const keys = [
-      'scl90', 'sds', 'sas', 'phq9', 'gad7', 'epds', 'hcl32', 'mdq',
-      'brms', 'pcl5', 'mssmhs', 'ssi', 'epq', 'iq', 'raven',
-      'hrsd', 'hama', 'panss', 'ymrs', 'adl', 'tess', 'saps',
-      'psqi', 'ybocs', 'bdi2', 'bai',
-    ];
-    return keys
-      .filter((k) => scales[k])
-      .map((k) => ({ key: k, name: scales[k].name, total: scales[k].total }));
-  }, []);
+    const all = Object.values(scales);
+    const keyword = scaleSearchText.trim().toLowerCase();
+    return all
+      .filter((s) => scaleCategoryFilter === 'all' || s.category === scaleCategoryFilter)
+      .filter((s) => {
+        if (!keyword) return true;
+        return (
+          s.name.toLowerCase().includes(keyword) ||
+          s.key.toLowerCase().includes(keyword) ||
+          s.briefIntro?.toLowerCase().includes(keyword)
+        );
+      })
+      .map((s) => ({ key: s.key, name: s.name, total: s.total, category: s.category }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+  }, [scaleSearchText, scaleCategoryFilter]);
 
   // 量表价格表
   const getScalePrice = (key: string): number => {
@@ -4872,45 +4879,45 @@ export default function ClinicWorkstationPage() {
                 </div>
                {consultSigned ? (
                  <div className="flex items-baseline gap-2" role="group" aria-label="已签名，可取消">
-                   <span className="text-sm text-slate-600 whitespace-nowrap">医师签名：</span>
-                   <span className="relative flex-1 min-w-[160px] border-b border-slate-400 pb-0.5 inline-block">
-                     <span
-                       className="font-bold text-slate-800 text-base absolute bottom-1 left-0"
-                       style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                    <span className="text-sm text-slate-600 whitespace-nowrap">医师签名：</span>
+                     <span className="relative flex-1 min-w-[160px] border-b border-slate-400 pb-0.5 inline-block">
+                       <span
+                         className="font-bold text-slate-800 text-base absolute bottom-1 left-0"
+                         style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                       >
+                         {currentDoctorName}
+                       </span>
+                        <Image
+                          src={getDoctorSignature(currentDoctorName)}
+                          alt={`${currentDoctorName}签名`}
+                          className="h-8 opacity-85 absolute right-0 -bottom-1"
+                          style={{ transform: 'rotate(-6deg)' }}
+                        />
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs text-slate-500 hover:text-red-500 print:hidden"
+                        onClick={() => setConsultSigned(false)}
                      >
-                       {currentDoctorName}
-                     </span>
-                      <Image
-                        src={getDoctorSignature(currentDoctorName)}
-                        alt={`${currentDoctorName}签名`}
-                        className="h-8 opacity-85 absolute right-0 -bottom-1"
-                        style={{ transform: 'rotate(-6deg)' }}
-                      />
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 text-xs text-slate-500 hover:text-red-500 print:hidden"
-                      onClick={() => setConsultSigned(false)}
-                   >
-                     取消签名
-                   </Button>
-                 </div>
-               ) : (
-                 <Button
-                   type="button"
-                   variant="outline"
-                   size="sm"
-                   onClick={() => {
-                     setConsultSigned(true);
-                     toast.success('签名成功');
-                   }}
-                   className="h-8"
-                 >
-                   签署（当前医生：{currentDoctorName}）
-                 </Button>
-               )}
+                       取消签名
+                     </Button>
+                    </div>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setConsultSigned(true);
+                      toast.success('签名成功');
+                    }}
+                    className="h-8"
+                  >
+                    签署（当前医生：{currentDoctorName}）
+                  </Button>
+                )}
              </div>
            </div>
 
@@ -5078,15 +5085,36 @@ export default function ClinicWorkstationPage() {
                     placeholder="请输入受检者姓名"
                   />
                 </div>
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-sm font-medium text-slate-700">选择量表（可多选）</Label>
-                    <span className="text-xs text-slate-500">
-                      已选 {selectedScaleKeys.length} 项
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 gap-1.5 max-h-72 overflow-y-auto border border-slate-200 rounded-md p-2">
-                    {availableScales.map((s) => {
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm font-medium text-slate-700">选择量表（可多选）</Label>
+                      <span className="text-xs text-slate-500">
+                        共 {availableScales.length} 项 · 已选 {selectedScaleKeys.length} 项
+                      </span>
+                    </div>
+                    <div className="flex gap-2">
+                      <Input
+                        value={scaleSearchText}
+                        onChange={(e) => setScaleSearchText(e.target.value)}
+                        placeholder="搜索量表名称..."
+                        className="flex-1 text-xs"
+                      />
+                      <select
+                        value={scaleCategoryFilter}
+                        onChange={(e) => setScaleCategoryFilter(e.target.value)}
+                        className="text-xs px-2 py-1.5 border border-slate-300 rounded-md bg-white text-slate-700"
+                      >
+                        <option value="all">全部分类</option>
+                        {SCALE_CATEGORIES.map((c) => (
+                          <option key={c.key} value={c.key}>{c.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-1 gap-1.5 max-h-72 overflow-y-auto border border-slate-200 rounded-md p-2">
+                    {availableScales.length === 0 ? (
+                      <div className="py-8 text-center text-xs text-slate-400">没有匹配的量表</div>
+                    ) : (
+                    availableScales.map((s) => {
                       const checked = selectedScaleKeys.includes(s.key);
                       const price = getScalePrice(s.key);
                       return (
@@ -5131,11 +5159,12 @@ export default function ClinicWorkstationPage() {
                             ¥{price}
                           </span>
                         </button>
-                      );
-                    })}
-                  </div>
-                  {selectedScaleKeys.length > 0 && (
-                    <div className="flex items-center justify-between text-sm px-1 pt-1 border-t border-slate-100">
+                       );
+                    })
+                    )}
+                   </div>
+                   {selectedScaleKeys.length > 0 && (
+                     <div className="flex items-center justify-between text-sm px-1 pt-1 border-t border-slate-100">
                       <span className="text-slate-500">合计费用</span>
                       <span className="font-bold text-amber-600 text-base">
                         ¥{selectedScaleKeys.reduce((sum, k) => sum + getScalePrice(k), 0)}
