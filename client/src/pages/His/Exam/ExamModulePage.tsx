@@ -43,7 +43,6 @@ import type { Doctor } from '@client/src/data/doctors';
 import type { ExamItem } from '@client/src/data/exam-items';
 import { EXAM_ITEMS } from '@client/src/data/exam-items';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
-import { SEED_PATIENTS } from '@client/src/hooks/usePatientSearch';
 
 type RequestType = 'lab' | 'radiology' | 'ultrasound' | 'ecg' | 'endoscopy' | 'pathology';
 
@@ -132,9 +131,9 @@ export default function ExamModulePage({
     loadData();
   }, [requestType]);
 
-  // 生成示例申请单数据（基于种子患者，确保有数据展示）
+  // 生成示例申请单数据（基于空种子，真实数据应从后端获取）
   const demoItems: HisExamRequest[] = useMemo(() => {
-    const seed = SEED_PATIENTS.slice(0, 3);
+    const seed: Patient[] = [];
     const deptItems = EXAM_ITEMS.filter((e) =>
       e.name.includes(departmentName.replace('科', '')) || e.category === departmentName
     ).slice(0, 4);
@@ -217,15 +216,9 @@ export default function ExamModulePage({
       patientType: '住院',
       diagnosis: ip.diagnosis || '',
     }));
-    // 合并种子患者（保证能搜到李仁杰等）
+    // 患者搜索结果（无种子数据，仅后端结果）
     const seen = new Set<string>();
     const result: Patient[] = [];
-    for (const p of SEED_PATIENTS) {
-      if (!seen.has(p.id)) {
-        seen.add(p.id);
-        result.push(p);
-      }
-    }
     for (const p of fromInpatients) {
       if (!seen.has(p.id)) {
         seen.add(p.id);

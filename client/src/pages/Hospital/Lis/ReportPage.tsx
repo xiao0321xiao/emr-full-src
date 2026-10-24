@@ -311,7 +311,7 @@ export default function ReportPage() {
       patientName,
       patientId: newPatient?.patientNo || `P${Math.floor(Math.random() * 900 + 100)}`,
       gender: newGender,
-      age: newPatient?.age || 30,
+      age: Number(newPatient?.age) || 30,
       dept: deptName,
       bedNo: newPatient?.bedNo || '',
       item: itemNames,

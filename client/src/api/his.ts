@@ -56,9 +56,14 @@ import type {
     CreateHisAdmissionRequestRequest,
     HisAdmissionRequestListResponse,
     PatientSearchItem,
-    PatientSearchResponse,
-    ExamItemListResponse,
-  } from '@shared/api.interface';
+     PatientSearchResponse,
+     ExamItemListResponse,
+     PatientItem,
+     PatientListResponse,
+     CreatePatientRequest,
+     UpdatePatientRequest,
+
+   } from '@shared/api.interface';
 
 export async function listCampuses(): Promise<HisCampus[]> {
   const res = await axiosForBackend.get('/api/his/campuses');
@@ -589,6 +594,55 @@ export async function searchPatients(params: {
   return res.data;
 }
 
+// ========== 患者 CRUD ==========
+
+export async function listPatients(params: {
+  keyword?: string;
+  patientType?: string;
+  status?: string;
+  page?: number;
+  pageSize?: number;
+} = {}): Promise<PatientListResponse> {
+  const token = getHisToken();
+  const res = await axiosForBackend.get('/api/his/patients', {
+    params,
+    headers: { 'x-his-token': token },
+  });
+  return res.data;
+}
+
+export async function getPatient(id: string): Promise<PatientItem> {
+  const token = getHisToken();
+  const res = await axiosForBackend.get(`/api/his/patients/${id}`, {
+    headers: { 'x-his-token': token },
+  });
+  return res.data;
+}
+
+export async function createPatient(data: CreatePatientRequest): Promise<PatientItem> {
+  const token = getHisToken();
+  const res = await axiosForBackend.post('/api/his/patients', data, {
+    headers: { 'x-his-token': token },
+  });
+  return res.data;
+}
+
+export async function updatePatient(id: string, data: UpdatePatientRequest): Promise<PatientItem> {
+  const token = getHisToken();
+  const res = await axiosForBackend.patch(`/api/his/patients/${id}`, data, {
+    headers: { 'x-his-token': token },
+  });
+  return res.data;
+}
+
+export async function deletePatient(id: string): Promise<{ success: boolean }> {
+  const token = getHisToken();
+  const res = await axiosForBackend.delete(`/api/his/patients/${id}`, {
+    headers: { 'x-his-token': token },
+  });
+  return res.data;
+}
+
 export async function exportSystemLogs(params?: {
   level?: string;
   module?: string;
@@ -599,4 +653,7 @@ export async function exportSystemLogs(params?: {
   });
   return res.data;
 }
+
+
+
 

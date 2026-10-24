@@ -9,7 +9,7 @@ import {
   type RegistrationForm,
 } from '@client/src/data/clinic';
 import { searchPatients, addPatient } from '@client/src/store/patientStore';
-import type { Patient } from '@client/src/data/patients';
+import type { Patient } from '@client/src/store/patientStore';
 
 const ClinicHomePage = () => {
   const navigate = useNavigate();
@@ -33,6 +33,7 @@ const ClinicHomePage = () => {
   const [showPatientDropdown, setShowPatientDropdown] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [patientHighlightIdx, setPatientHighlightIdx] = useState(-1);
+  const [patientSearchLoading, setPatientSearchLoading] = useState(false);
   const patientInputRef = useRef<HTMLInputElement>(null);
   const patientDropdownRef = useRef<HTMLDivElement>(null);
   const patientSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -47,24 +48,24 @@ const ClinicHomePage = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validate()) return;
 
-    // 新患者（未从下拉选中）保存到患者库
+  // 新患者（未从下拉选中）保存到患者库
     if (!selectedPatient && form.patientName.trim()) {
       try {
-        addPatient({
+        await addPatient({
           name: form.patientName.trim(),
-          gender: (form.gender as Patient['gender']) || '男',
-          age: Number(form.age) || 0,
+          gender: (form.gender as string) || '男',
+          age: String(Number(form.age) || 0),
           phone: form.phone,
           idCard: form.idCard,
           address: form.address,
           department: form.departments.length > 0
             ? getDepartmentName(form.departments[0])
             : '',
-          patientType: '门诊',
+          patientType: 'outpatient',
         });
       } catch (err) {
         logger.error('保存新患者失败', err);
@@ -108,12 +109,21 @@ const ClinicHomePage = () => {
       return;
     }
 
-    patientSearchTimer.current = setTimeout(() => {
-      const results = searchPatients(kw).slice(0, 6);
-      setPatientResults(results);
-      setShowPatientDropdown(true);
-      setPatientHighlightIdx(-1);
-    }, 150);
+    patientSearchTimer.current = setTimeout(async () => {
+      try {
+        setPatientSearchLoading(true);
+        const results = await searchPatients(kw);
+        setPatientResults(results.slice(0, 6));
+        setShowPatientDropdown(true);
+        setPatientHighlightIdx(-1);
+      } catch (err) {
+        logger.error('搜索患者失败', err);
+        setPatientResults([]);
+        setShowPatientDropdown(false);
+      } finally {
+        setPatientSearchLoading(false);
+      }
+    }, 200);
   };
 
   const selectPatient = (patient: Patient) => {

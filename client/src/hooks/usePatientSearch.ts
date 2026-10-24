@@ -1,28 +1,27 @@
-import { useState, useMemo, useCallback, useEffect } from 'react';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
-import {
-  getPatients,
-  addPatient as storeAddPatient,
-  subscribe as storeSubscribe,
-} from '@client/src/store/patientStore';
+import { useState, useCallback } from 'react';
+import type { Patient } from '@client/src/data/patients';
+import * as api from '@client/src/api/his';
+import { addPatient as storeAddPatient } from '@client/src/store/patientStore';
+import type { PatientSearchItem } from '@shared/api.interface';
 
-// 种子患者数据（兼容旧引用，现已统一由 patientStore 提供）
-// 保留导出供收费/药房等页面合并搜索使用
-export const SEED_PATIENTS: Patient[] = PATIENT_LIST;
-
-/**
- * 从 localStorage 读取自定义患者（统一使用 patientStore）
- */
-function loadLocalPatients(): Patient[] {
-  // 从统一 patientStore 读取，保证与 HIS 分诊/门诊工作站等页面数据一致
-  return getPatients().filter((p) => p.id.startsWith('p_') || p.id.startsWith('pt_') || p.id.startsWith('custom_'));
-}
-
-/**
- * 保存患者到 localStorage（统一使用 patientStore）
- */
-export function saveLocalPatient(patient: Patient): void {
-  storeAddPatient(patient);
+/** 将后端 PatientSearchItem 适配为前端 Patient 类型 */
+function searchItemToPatient(item: PatientSearchItem): Patient {
+  return {
+    id: item.id,
+    patientNo: item.patientNo,
+    inpatientNo: item.inpatientNo,
+    outpatientNo: item.outpatientNo,
+    name: item.name,
+    gender: item.gender || '',
+    age: item.age || '',
+    phone: item.phone || '',
+    idCard: item.idCard || '',
+    address: item.address || '',
+    department: '',
+    diagnosis: '',
+    patientType: item.patientType || '',
+    status: item.status,
+  };
 }
 
 export interface UsePatientSearchOptions {
@@ -34,60 +33,52 @@ export interface UsePatientSearchOptions {
 
 /**
  * 统一患者搜索 Hook
- * 合并：种子患者 + localStorage 患者 + 额外传入患者
+ * 直接走后端患者搜索 API，不再依赖 localStorage 种子数据
  */
 export function usePatientSearch(options: UsePatientSearchOptions = {}) {
   const { extraPatients = [], limit = 50 } = options;
-  const [localPatients, setLocalPatients] = useState<Patient[]>(() => loadLocalPatients());
-
-  useEffect(() => {
-    return storeSubscribe(() => setLocalPatients(loadLocalPatients()));
-  }, []);
-
-  const allPatients = useMemo<Patient[]>(() => {
-    const seen = new Set<string>();
-    const result: Patient[] = [];
-    // 种子患者（最优先，保证能搜到李仁杰等）
-    for (const p of SEED_PATIENTS) {
-      if (!seen.has(p.id)) {
-        seen.add(p.id);
-        result.push(p);
-      }
-    }
-    // 额外传入（后端等）
-    for (const p of extraPatients) {
-      if (!seen.has(p.id)) {
-        seen.add(p.id);
-        result.push(p);
-      }
-    }
-    // localStorage
-    for (const p of localPatients) {
-      if (!seen.has(p.id)) {
-        seen.add(p.id);
-        result.push(p);
-      }
-    }
-    return result;
-  }, [extraPatients, localPatients]);
+  const [loading, setLoading] = useState(false);
 
   const search = useCallback(
-    (keyword: string): Patient[] => {
-      const kw = keyword.trim().toLowerCase();
-      if (!kw) return allPatients.slice(0, limit);
-      const result = allPatients.filter(
-        (p) =>
-          p.name.toLowerCase().includes(kw) ||
-          p.patientNo?.toLowerCase().includes(kw) ||
-          p.department?.toLowerCase().includes(kw) ||
-          p.phone?.toLowerCase().includes(kw),
-      );
-      return result.slice(0, limit);
+    async (keyword: string): Promise<Patient[]> => {
+      const kw = keyword.trim();
+      if (!kw) return [];
+      setLoading(true);
+      try {
+        const res = await api.searchPatients({ keyword: kw, pageSize: limit });
+        const apiPatients: Patient[] = (res.items || []).map(searchItemToPatient);
+        // 去重合并 extraPatients
+        const seenIds = new Set(apiPatients.map((p) => p.id));
+        const extras = extraPatients.filter((p) => !seenIds.has(p.id));
+        return [...apiPatients, ...extras].slice(0, limit);
+      } catch {
+        // 后端搜索失败时，仅返回 extraPatients 过滤结果
+        return extraPatients
+          .filter((p) => {
+            const lowerKw = kw.toLowerCase();
+            return (
+              p.name?.toLowerCase().includes(lowerKw) ||
+              p.patientNo?.toLowerCase().includes(lowerKw) ||
+              p.department?.toLowerCase().includes(lowerKw) ||
+              p.phone?.toLowerCase().includes(lowerKw)
+            );
+          })
+          .slice(0, limit);
+      } finally {
+        setLoading(false);
+      }
     },
-    [allPatients, limit],
+    [extraPatients, limit],
   );
 
-  return { allPatients, search };
+  const addPatient = useCallback(
+    async (data: Partial<Patient> & { name: string }): Promise<Patient> => {
+      return storeAddPatient(data);
+    },
+    [],
+  );
+
+  return { loading, search, addPatient };
 }
 
 export default usePatientSearch;

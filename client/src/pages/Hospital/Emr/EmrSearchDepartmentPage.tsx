@@ -12,10 +12,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
-import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
-import { PATIENT_LIST } from '@client/src/data/patients';
 import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
 import type { GeneralDiagnosis } from '@client/src/data/general-diagnoses';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 
 interface DeptRecord {
   department: string;
@@ -203,29 +202,11 @@ function generateDeptRecords(
   const diagnoses: GeneralDiagnosis[] = getDiagnosesForDept(deptName);
   if (diagnoses.length === 0) return [];
 
-  const matchedPatients = PATIENT_LIST.filter((p) => p.department === deptName);
   const records: { id: string; name: string; gender: string; age: number; doctor: string; diagnosis: string; visitDate: string; emrType: string }[] = [];
 
-  // 已匹配的患者直接生成一条记录
-  for (let i = 0; i < Math.min(matchedPatients.length, count); i++) {
-    const p = matchedPatients[i];
-    const diagIdx: number = hashStr(deptName + '-p' + i) % diagnoses.length;
-    const day: number = ((i * 3 + hashStr(deptName + '-d' + i) % 10) % 27) + 1;
-    records.push({
-      id: `dept-${deptName}-record-${i}`,
-      name: p.name,
-      gender: p.gender,
-      age: p.age,
-      doctor: getDoctorForDept(deptName, i),
-      diagnosis: p.diagnosis || diagnoses[diagIdx].name,
-      visitDate: `2024-10-${String(day).padStart(2, '0')}`,
-      emrType: EMR_TYPES[i % EMR_TYPES.length],
-    });
-  }
-
-  // 不足的用确定性数据补充
+  const total = Math.max(3, Math.min(20, count));
   const baseSeed: number = hashStr(deptName);
-  for (let i = records.length; i < count; i++) {
+  for (let i = 0; i < total; i++) {
     const seed: number = baseSeed + i * 31;
     const gender: string = seed % 2 === 0 ? '男' : '女';
     const age: number = (seed % 60) + 18;

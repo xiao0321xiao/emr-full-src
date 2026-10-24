@@ -131,6 +131,10 @@ import type {
   CreateClinicRecordRequest,
   PatientSearchItem,
   PatientSearchResponse,
+  PatientItem,
+  PatientListResponse,
+  CreatePatientRequest,
+  UpdatePatientRequest,
    HisAdmissionRequest,
    HisAdmissionRequestListResponse,
    CreateHisAdmissionRequestRequest,
@@ -138,7 +142,7 @@ import type {
    HisInpatientSchedule,
    HisNurseSchedule,
    HisScheduleListResponse,
- } from '@shared/api.interface';
+} from '@shared/api.interface';
 
 const ITERATIONS = 100000;
 const KEY_LEN = 64;
@@ -189,6 +193,13 @@ function verifyPassword(password: string, storedHash: string): boolean {
 }
 function genId(): string {
   return randomBytes(16).toString('hex');
+}
+
+// 安全化 UUID 字段：空字符串或无效格式 → undefined，避免 PostgreSQL 22P02 错误
+function safeUuid(value: string | undefined | null): string | undefined {
+  if (!value) return undefined;
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  return uuidRegex.test(value) ? value : undefined;
 }
 
 interface InMemoryStore {
@@ -287,6 +298,8 @@ export class HisService implements OnModuleInit {
     this.seedInsurancePolicies();
     // 预置药品库存
     void this.seedDrugInventory();
+    // 预置患者初始数据
+    void this.seedPatients();
     // 预置系统日志一条启动记录
     this.addSystemLog('info', 'system', 'HIS 系统启动完成');
   }
@@ -991,6 +1004,14 @@ export class HisService implements OnModuleInit {
   // 办理入院登记：生成住院号、关联床位、写入费用记录和预交金
   async admitInpatient(dto: CreateHisInpatientRequest): Promise<{ id: string; inpatientNo: string }> {
     const inpatientNo = `ZY${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 100).toString().padStart(2, '0')}`;
+    const safeClinicRecordId = safeUuid(dto.clinicRecordId);
+    const safeAdmittingDeptId = safeUuid(dto.admittingDeptId ?? (dto as any).deptId);
+    const safeBedId = safeUuid(dto.bedId);
+
+    if (!safeAdmittingDeptId) {
+      throw new BadRequestException('入院科室ID无效');
+    }
+
     const [result] = await this.db
       .insert(hisInpatients)
       .values({
@@ -1001,10 +1022,10 @@ export class HisService implements OnModuleInit {
         phone: dto.phone,
         idCard: dto.idCard,
         address: dto.address,
-        clinicRecordId: dto.clinicRecordId,
-        admittingDeptId: dto.admittingDeptId ?? (dto as any).deptId,
-        currentDeptId: dto.admittingDeptId ?? (dto as any).deptId,
-        bedId: dto.bedId,
+        clinicRecordId: safeClinicRecordId,
+        admittingDeptId: safeAdmittingDeptId,
+        currentDeptId: safeAdmittingDeptId,
+        bedId: safeBedId,
         diagnosis: dto.diagnosis,
         nursingGrade: dto.nursingGrade ?? dto.nursingLevel,
         dietType: dto.dietType,
@@ -1014,8 +1035,8 @@ export class HisService implements OnModuleInit {
       })
       .returning({ id: hisInpatients.id, inpatientNo: hisInpatients.inpatientNo });
 
-    if (dto.bedId) {
-      await this.db.update(hisBeds).set({ status: 'occupied' }).where(eq(hisBeds.id, dto.bedId));
+    if (safeBedId) {
+      await this.db.update(hisBeds).set({ status: 'occupied' }).where(eq(hisBeds.id, safeBedId));
     }
     return { id: result.id, inpatientNo: result.inpatientNo };
   }
@@ -3629,7 +3650,7 @@ export class HisService implements OnModuleInit {
         admissionDate: new Date(),
         status: 'admitted',
         diagnosis: request.preliminaryDiagnosis,
-        clinicRecordId: request.clinicRecordId,
+        clinicRecordId: safeUuid(request.clinicRecordId),
       });
     });
   }
@@ -3643,6 +3664,214 @@ export class HisService implements OnModuleInit {
       .returning({ id: hisAdmissionRequests.id });
     if (updated.length === 0) {
       throw new NotFoundException('入院申请不存在');
+    }
+  }
+
+  // 患者列表 + 搜索
+  async listPatients(params: {
+    keyword?: string;
+    patientType?: string;
+    status?: string;
+    page: number;
+    pageSize: number;
+  }): Promise<PatientListResponse> {
+    const safePage = Math.max(1, params.page || 1);
+    const safePageSize = Math.min(100, Math.max(1, params.pageSize || 20));
+    const offset = (safePage - 1) * safePageSize;
+
+    const conditions = [];
+    if (params.keyword) {
+      conditions.push(or(
+        ilike(hisPatients.name, `%${params.keyword}%`),
+        ilike(hisPatients.phone, `%${params.keyword}%`),
+        ilike(hisPatients.patientNo, `%${params.keyword}%`),
+      ));
+    }
+    if (params.patientType) {
+      conditions.push(eq(hisPatients.patientType, params.patientType));
+    }
+    if (params.status) {
+      conditions.push(eq(hisPatients.status, params.status));
+    }
+    const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [countResult] = await this.db
+      .select({ count: count() })
+      .from(hisPatients)
+      .where(whereCondition);
+
+    const rows = await this.db
+      .select()
+      .from(hisPatients)
+      .where(whereCondition)
+      .orderBy(desc(hisPatients.createdAt))
+      .limit(safePageSize)
+      .offset(offset);
+
+    const items: PatientItem[] = rows.map((row) => ({
+      id: row.id,
+      patientNo: row.patientNo || '',
+      name: row.name || '',
+      gender: row.gender ?? undefined,
+      age: row.age ?? undefined,
+      phone: row.phone ?? undefined,
+      idCard: row.idCard ?? undefined,
+      address: row.address ?? undefined,
+      patientType: row.patientType ?? undefined,
+      status: row.status ?? undefined,
+      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
+    }));
+
+    return {
+      items,
+      total: Number(countResult.count),
+      page: safePage,
+      pageSize: safePageSize,
+    };
+  }
+
+  // 患者详情
+  async getPatient(id: string): Promise<PatientItem> {
+    const [row] = await this.db
+      .select()
+      .from(hisPatients)
+      .where(eq(hisPatients.id, id))
+      .limit(1);
+    if (!row) {
+      throw new NotFoundException('患者不存在');
+    }
+    return {
+      id: row.id,
+      patientNo: row.patientNo || '',
+      name: row.name || '',
+      gender: row.gender ?? undefined,
+      age: row.age ?? undefined,
+      phone: row.phone ?? undefined,
+      idCard: row.idCard ?? undefined,
+      address: row.address ?? undefined,
+      patientType: row.patientType ?? undefined,
+      status: row.status ?? undefined,
+      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
+    };
+  }
+
+  // 新增患者
+  async createPatient(dto: CreatePatientRequest): Promise<PatientItem> {
+    const patientNo = dto.patientNo || `MZ${Date.now()}`;
+
+    const existing = await this.db
+      .select({ id: hisPatients.id })
+      .from(hisPatients)
+      .where(eq(hisPatients.patientNo, patientNo))
+      .limit(1);
+    if (existing.length > 0) {
+      throw new ConflictException('病历号已存在');
+    }
+
+    const [row] = await this.db
+      .insert(hisPatients)
+      .values({
+        patientNo,
+        name: dto.name,
+        gender: dto.gender,
+        age: dto.age,
+        phone: dto.phone,
+        idCard: dto.idCard,
+        address: dto.address,
+        patientType: dto.patientType ?? 'outpatient',
+        status: 'active',
+      })
+      .returning();
+
+    return {
+      id: row.id,
+      patientNo: row.patientNo || '',
+      name: row.name || '',
+      gender: row.gender ?? undefined,
+      age: row.age ?? undefined,
+      phone: row.phone ?? undefined,
+      idCard: row.idCard ?? undefined,
+      address: row.address ?? undefined,
+      patientType: row.patientType ?? undefined,
+      status: row.status ?? undefined,
+      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
+    };
+  }
+
+  // 更新患者
+  async updatePatient(id: string, patch: UpdatePatientRequest): Promise<PatientItem> {
+    const updateData: Partial<typeof hisPatients.$inferInsert> = {};
+    if (patch.name !== undefined) updateData.name = patch.name;
+    if (patch.gender !== undefined) updateData.gender = patch.gender;
+    if (patch.age !== undefined) updateData.age = patch.age;
+    if (patch.phone !== undefined) updateData.phone = patch.phone;
+    if (patch.idCard !== undefined) updateData.idCard = patch.idCard;
+    if (patch.address !== undefined) updateData.address = patch.address;
+    if (patch.patientType !== undefined) updateData.patientType = patch.patientType;
+    if (patch.status !== undefined) updateData.status = patch.status;
+
+    if (Object.keys(updateData).length === 0) {
+      throw new BadRequestException('未提供可更新字段');
+    }
+
+    const [row] = await this.db
+      .update(hisPatients)
+      .set(updateData)
+      .where(eq(hisPatients.id, id))
+      .returning();
+
+    if (!row) {
+      throw new NotFoundException('患者不存在');
+    }
+
+    return {
+      id: row.id,
+      patientNo: row.patientNo || '',
+      name: row.name || '',
+      gender: row.gender ?? undefined,
+      age: row.age ?? undefined,
+      phone: row.phone ?? undefined,
+      idCard: row.idCard ?? undefined,
+      address: row.address ?? undefined,
+      patientType: row.patientType ?? undefined,
+      status: row.status ?? undefined,
+      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
+    };
+  }
+
+  // 删除患者
+  async deletePatient(id: string): Promise<void> {
+    const result = await this.db
+      .delete(hisPatients)
+      .where(eq(hisPatients.id, id))
+      .returning({ id: hisPatients.id });
+    if (result.length === 0) {
+      throw new NotFoundException('患者不存在');
+    }
+  }
+
+  // 预置患者初始数据
+  private async seedPatients(): Promise<void> {
+    try {
+      const [{ total }] = await this.db
+        .select({ total: count() })
+        .from(hisPatients);
+      if (total > 0) return;
+
+      await this.db.insert(hisPatients).values({
+        patientNo: 'MZ20240112001',
+        name: '李仁杰',
+        gender: '男',
+        age: '15',
+        phone: '13900139001',
+        idCard: '110102200903202345',
+        address: '北京市朝阳区建国路88号',
+        patientType: 'outpatient',
+        status: 'active',
+      });
+      this.logger.log('HIS 初始患者数据已插入：李仁杰');
+    } catch (err) {
+      this.logger.warn('HIS 初始患者数据初始化失败，可能表结构不兼容，跳过: ' + (err as Error).message);
     }
   }
 }

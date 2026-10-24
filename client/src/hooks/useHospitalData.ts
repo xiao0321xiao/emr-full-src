@@ -5,12 +5,7 @@ import {
   listUsers,
 } from '@client/src/api/his';
 import type { Patient } from '@client/src/data/patients';
-import {
-  getPatients,
-  searchPatients as storeSearchPatients,
-  addPatient as storeAddPatient,
-  subscribe as storeSubscribe,
-} from '@client/src/store/patientStore';
+import type { PatientSearchItem } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 import { EXTRA_DEPARTMENTS, mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import { DRUG_LIST, type DrugItem } from '@client/src/data/drug-database';
@@ -23,62 +18,52 @@ import type { HisUser, HisDepartment } from '@shared/api.interface';
 
 const DEFAULT_PAGE_SIZE = 50;
 
+/** 将后端 PatientSearchItem 适配为前端 Patient 类型 */
+function searchItemToPatient(item: PatientSearchItem): Patient {
+  return {
+    id: item.id,
+    patientNo: item.patientNo,
+    inpatientNo: item.inpatientNo,
+    outpatientNo: item.outpatientNo,
+    name: item.name,
+    gender: item.gender || '',
+    age: item.age || '',
+    phone: item.phone || '',
+    idCard: item.idCard || '',
+    address: item.address || '',
+    department: '',
+    diagnosis: '',
+    patientType: item.patientType || '',
+    status: item.status,
+  };
+}
+
 // ========== 患者搜索 ==========
 
 export function usePatientSearch() {
-  const [localPatients, setLocalPatients] = useState<Patient[]>(() => getPatients());
-
-  useEffect(() => {
-    return storeSubscribe((ps) => setLocalPatients([...ps]));
-  }, []);
+  const [loading, setLoading] = useState(false);
 
   const search = useCallback(
     async (keyword: string): Promise<Patient[]> => {
       const kw = keyword.trim();
-      // 1. 先查 HIS 后端
+      if (!kw) return [];
+      setLoading(true);
       try {
         const res = await searchHisPatients({ keyword: kw, pageSize: 20 });
-        if (res.items && res.items.length > 0) {
-          // 转换为 Patient 格式
-          const hisPatients: Patient[] = res.items.map((item) => ({
-            id: item.id,
-            patientNo: item.patientNo,
-            name: item.name,
-            gender: (item.gender as '男' | '女' | '其他') || '男',
-            age: Number(item.age) ?? 0,
-            phone: item.phone || '',
-            idCard: item.idCard || '',
-            address: item.address || '',
-            department: '',
-            bedNo: '',
-            patientType: (item.patientType as '门诊' | '住院') || '门诊',
-            diagnosis: '',
-          }));
-          // 合并本地 store 中的患者（去重）
-          const seenIds = new Set(hisPatients.map((p) => p.id));
-          const localMatches = storeSearchPatients(kw).filter(
-            (p) => !seenIds.has(p.id),
-          );
-          return [...hisPatients, ...localMatches];
-        }
+        const hisPatients: Patient[] = (res.items || []).map(searchItemToPatient);
+        return hisPatients;
       } catch {
-        // 后端失败使用本地兜底
+        return [];
+      } finally {
+        setLoading(false);
       }
-
-      // 2. 本地 PATIENT_LIST + store 兜底
-      return storeSearchPatients(kw);
     },
     [],
   );
 
-  const addPatient = useCallback((data: Partial<Patient> & { name: string }): Patient => {
-    return storeAddPatient(data);
-  }, []);
-
   return {
-    patients: localPatients,
+    loading,
     search,
-    addPatient,
   };
 }
 

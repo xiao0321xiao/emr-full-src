@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { User } from 'lucide-react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { PATIENT_LIST, type Patient } from '@client/src/data/patients';
+import type { Patient } from '@client/src/data/patients';
 import * as api from '@client/src/api/his';
-import type { HisInpatient } from '@shared/api.interface';
+import type { HisInpatient, PatientSearchItem } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface PatientSelectProps {
@@ -17,6 +17,25 @@ interface PatientSelectProps {
   items?: Patient[];
   onSearch?: (keyword: string) => void;
   patientType?: 'inpatient' | 'outpatient' | 'all';
+}
+
+function searchItemToPatient(item: PatientSearchItem): Patient {
+  return {
+    id: item.id,
+    patientNo: item.patientNo,
+    inpatientNo: item.inpatientNo,
+    outpatientNo: item.outpatientNo,
+    name: item.name,
+    gender: (item.gender as '男' | '女' | '其他') || '男',
+    age: item.age ? Number(item.age) || 0 : 0,
+    phone: item.phone || '',
+    idCard: item.idCard || '',
+    address: item.address || '',
+    department: '',
+    bedNo: '',
+    patientType: item.patientType === 'inpatient' ? '住院' : '门诊',
+    diagnosis: '',
+  };
 }
 
 function inpatientToPatient(ip: HisInpatient): Patient {
@@ -59,7 +78,6 @@ export function PatientSelect({
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
 
   const useStaticItems = items !== undefined;
-  const staticList = items ?? PATIENT_LIST;
 
   useEffect(() => {
     if (!value) {
@@ -71,8 +89,8 @@ export function PatientSelect({
       setSelectedPatient(found);
       return;
     }
-    if (useStaticItems) {
-      const p = staticList.find((x) => x.id === value);
+    if (useStaticItems && items) {
+      const p = items.find((x) => x.id === value);
       if (p) setSelectedPatient(p);
       return;
     }
@@ -80,7 +98,7 @@ export function PatientSelect({
     if (fromSearch) {
       setSelectedPatient(fromSearch);
     }
-  }, [value, customItems, useStaticItems, staticList, searchResults]);
+  }, [value, customItems, useStaticItems, items, searchResults]);
 
   useEffect(() => {
     if (useStaticItems) return;
@@ -96,6 +114,14 @@ export function PatientSelect({
     debounceRef.current = setTimeout(async () => {
       try {
         const results: Patient[] = [];
+        if (patientType === 'all' || patientType === 'outpatient') {
+          const res = await api.searchPatients({
+            keyword: kw,
+            page: 1,
+            pageSize: 20,
+          });
+          results.push(...res.items.map(searchItemToPatient));
+        }
         if (patientType === 'all' || patientType === 'inpatient') {
           const res = await api.listInpatients({
             page: 1,
@@ -119,13 +145,13 @@ export function PatientSelect({
   }, [keyword, patientType, useStaticItems]);
 
   const allItems = useMemo(() => {
-    const base = useStaticItems ? staticList : searchResults;
+    const base = useStaticItems && items ? items : searchResults;
     const result = [...base, ...customItems];
     if (selectedPatient && !result.some((p) => p.id === selectedPatient.id)) {
       result.unshift(selectedPatient);
     }
     return result;
-  }, [useStaticItems, staticList, searchResults, customItems, selectedPatient]);
+  }, [useStaticItems, items, searchResults, customItems, selectedPatient]);
 
   const handleSearch = (kw: string) => {
     setKeyword(kw);

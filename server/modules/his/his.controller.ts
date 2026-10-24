@@ -94,8 +94,12 @@ import type {
    UpdateHisInpatientDiagnosisRequest,
   HisInpatient,
   CreateClinicRecordRequest,
-  PatientSearchResponse,
-   HisAdmissionRequest,
+   PatientSearchResponse,
+   PatientListResponse,
+   PatientItem,
+   CreatePatientRequest,
+   UpdatePatientRequest,
+    HisAdmissionRequest,
    HisAdmissionRequestListResponse,
    CreateHisAdmissionRequestRequest,
    HisCreateBedRequest,
@@ -203,11 +207,111 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
    doctorName!: string;
  }
 
- class BatchDeleteClinicRecordsDto implements BatchDeleteClinicRecordsRequest {
+  class BatchDeleteClinicRecordsDto implements BatchDeleteClinicRecordsRequest {
    @IsArray()
    @ArrayMinSize(1, { message: '至少选择一条记录' })
    @IsString({ each: true })
    ids!: string[];
+ }
+
+ class CreatePatientDto implements CreatePatientRequest {
+   @IsString()
+   @IsOptional()
+   @MaxLength(30)
+   patientNo!: string;
+
+   @IsString()
+   @IsNotEmpty({ message: '患者姓名不能为空' })
+   @MaxLength(100)
+   name!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(10)
+   gender!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(20)
+   age!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(20)
+   phone!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(30)
+   idCard!: string;
+
+   @IsString()
+   @IsOptional()
+   address!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(100)
+   department!: string;
+
+   @IsString()
+   @IsOptional()
+   diagnosis!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(20)
+   patientType!: string;
+ }
+
+ class UpdatePatientDto implements UpdatePatientRequest {
+   @IsString()
+   @IsOptional()
+   @MaxLength(100)
+   name!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(10)
+   gender!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(20)
+   age!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(20)
+   phone!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(30)
+   idCard!: string;
+
+   @IsString()
+   @IsOptional()
+   address!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(100)
+   department!: string;
+
+   @IsString()
+   @IsOptional()
+   diagnosis!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(20)
+   patientType!: string;
+
+   @IsString()
+   @IsOptional()
+   @MaxLength(20)
+   status!: string;
  }
 
  class CreateHisAdmissionRequestDto implements CreateHisAdmissionRequestRequest {
@@ -1195,6 +1299,70 @@ export class HisController {
       parseInt(page, 10) || 1,
       parseInt(pageSize, 10) || 20,
     );
+  }
+
+  // ========== 患者 CRUD ==========
+
+  @Get('patients')
+  async listPatients(
+    @Req() req: Request,
+    @Query('keyword') keyword?: string,
+    @Query('patientType') patientType?: string,
+    @Query('status') status?: string,
+    @Query('page') page: string = '1',
+    @Query('pageSize') pageSize: string = '20',
+  ): Promise<PatientListResponse> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.listPatients({
+      keyword,
+      patientType,
+      status,
+      page: parseInt(page, 10) || 1,
+      pageSize: parseInt(pageSize, 10) || 20,
+    });
+  }
+
+  @Get('patients/:id')
+  async getPatient(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<PatientItem> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.getPatient(id);
+  }
+
+  @Post('patients')
+  async createPatient(
+    @Req() req: Request,
+    @Body() dto: CreatePatientDto,
+  ): Promise<PatientItem> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.createPatient(dto);
+  }
+
+  @Patch('patients/:id')
+  async updatePatient(
+    @Req() req: Request,
+    @Param('id') id: string,
+    @Body() dto: UpdatePatientDto,
+  ): Promise<PatientItem> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.updatePatient(id, dto);
+  }
+
+  @Delete('patients/:id')
+  async deletePatient(
+    @Req() req: Request,
+    @Param('id') id: string,
+  ): Promise<{ success: boolean }> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    await this.hisService.deletePatient(id);
+    return { success: true };
   }
 
   // ========== 入院申请 ==========

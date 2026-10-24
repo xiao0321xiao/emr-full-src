@@ -25,7 +25,6 @@ import { DoctorSelect, PatientSelect, BedSelect } from '@client/src/components/s
 import type { Doctor } from '@client/src/data/doctors';
 import type { BedItem } from '@client/src/data/beds';
 import { GENDER_OPTIONS, type Patient } from '@client/src/data/patients';
-import { SEED_PATIENTS } from '@client/src/hooks/usePatientSearch';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
@@ -395,7 +394,6 @@ export default function AdmissionPage() {
         result.push(p);
       }
     };
-    SEED_PATIENTS.forEach(addUnique);
     // 在院患者（可选包含）
     if (includeInpatients) {
       inpatients.forEach((ip) => {

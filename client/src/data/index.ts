@@ -1,4 +1,4 @@
-export { PATIENT_LIST, GENDER_OPTIONS } from './patients';
+export { GENDER_OPTIONS } from './patients';
 export type { Patient, GenderOption } from './patients';
 
 export { DEFAULT_DOCTORS } from './doctors';

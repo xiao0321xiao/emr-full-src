@@ -14,7 +14,6 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
 import type { GeneralDiagnosis } from '@client/src/data/general-diagnoses';
-import { PATIENT_LIST } from '@client/src/data/patients';
 
 interface DiagnosisPatient {
   id: string;
@@ -69,25 +68,8 @@ function generatePatientsForDiagnosis(diag: GeneralDiagnosis): DiagnosisPatient[
   const count: number = 5 + (seed % 11); // 5-15条
   const patients: DiagnosisPatient[] = [];
 
-  // 优先从 PATIENT_LIST 匹配（按诊断名模糊匹配）
-  const matched = PATIENT_LIST.filter((p) =>
-    p.diagnosis.includes(diag.name) || diag.name.includes(p.diagnosis.replace(/ .*/, ''))
-  );
-  for (let i = 0; i < Math.min(matched.length, count); i++) {
-    const p = matched[i];
-    patients.push({
-      id: `diag-patient-${i}`,
-      name: p.name,
-      gender: p.gender,
-      age: p.age,
-      department: p.department,
-      visitDate: `2024-10-${String(((i * 4 + 3) % 28) + 1).padStart(2, '0')}`,
-      emrType: EMR_TYPES[i % EMR_TYPES.length],
-    });
-  }
-
-  // 不足的用确定性数据补充
-  for (let i = patients.length; i < count; i++) {
+  // 全部用确定性数据生成
+  for (let i = 0; i < count; i++) {
     const pSeed: number = seed + i * 47;
     const gender: string = pSeed % 2 === 0 ? '男' : '女';
     const age: number = (pSeed % 65) + 15; // 15-79岁

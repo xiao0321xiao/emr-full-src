@@ -180,7 +180,7 @@ export default function ConsentInvoluntaryPage() {
     }
     setSelectedPatientId(patient.id);
     setPatientName(patient.name);
-    setPatientGender(patient.gender);
+    setPatientGender((patient.gender as '男' | '女' | '其他') || '男');
     setPatientAge(String(patient.age));
     setDepartment(patient.department);
     setBedNo(patient.bedNo);
