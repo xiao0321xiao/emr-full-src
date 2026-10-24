@@ -324,6 +324,8 @@ export class HisService implements OnModuleInit {
     void this.seedDrugInventory();
     // 预置患者初始数据
     void this.seedPatients();
+    // 预置门诊病历初始数据（MDT 多学科会诊示例）
+    void this.seedClinicRecords();
     // 预置系统日志一条启动记录
     this.addSystemLog('info', 'system', 'HIS 系统启动完成');
   }
@@ -3684,6 +3686,12 @@ export class HisService implements OnModuleInit {
       gender: row.gender || '',
       age: row.age || '',
       phone: row.phone || '',
+      visitMethod: (row as any).visitMethod || '',
+      cooperation: (row as any).cooperation || '',
+      occupation: (row as any).occupation || '',
+      ethnicity: (row as any).ethnicity || '',
+      nativePlace: (row as any).nativePlace || '',
+      address: (row as any).address || '',
       department: row.department || '',
       departments: (row.department || '').split(',').filter(Boolean),
       visitDate: row.visitDate || '',
@@ -3721,6 +3729,11 @@ export class HisService implements OnModuleInit {
         typeof row.treatmentPlan === 'string'
           ? JSON.parse(row.treatmentPlan)
           : (row.treatmentPlan as unknown) as { key: string; name: string; details?: string }[] || [],
+      preliminaryImpressions: (row as any).preliminaryImpressions
+        ? typeof (row as any).preliminaryImpressions === 'string'
+          ? JSON.parse((row as any).preliminaryImpressions)
+          : (row as any).preliminaryImpressions
+        : [],
       doctorName: row.doctorName || '',
       userId: row.userId || '',
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : '',
@@ -4186,6 +4199,253 @@ export class HisService implements OnModuleInit {
       .returning({ id: hisPatients.id });
     if (result.length === 0) {
       throw new NotFoundException('患者不存在');
+    }
+  }
+
+  // 预置门诊病历初始数据
+  private async seedClinicRecords(): Promise<void> {
+    try {
+      const existing = await this.db
+        .select({ recordNo: clinicRecords.recordNo })
+        .from(clinicRecords);
+      const existingNos = new Set(existing.map((r: { recordNo: string }) => r.recordNo));
+
+      const insertIfMissing = async (recordNo: string, values: Record<string, unknown>): Promise<void> => {
+        if (existingNos.has(recordNo)) return;
+        await this.db.insert(clinicRecords).values(values as any);
+        this.logger.log(`HIS 初始门诊病历已插入：${recordNo}`);
+      };
+
+      const mdtRecordNo = 'MZ202610242199';
+      const departments = ['精神科', '泌尿外科', '眼科', '肛肠科', '内分泌科'];
+      const doctorName = '乐可,张明,李华,王强,赵敏';
+
+      const physicalExam = {
+        consciousness: ['清晰'],
+        consciousnessNotes: '',
+        orientation: ['时间', '地点', '人物'],
+        orientationNotes: '定向力完整',
+        perception: [],
+        perceptionNotes: '未引出持续性幻听、幻视',
+        thinking: ['妄想', '思维逻辑性欠佳'],
+        thinkingNotes: '片段性精神病性妄想，思维逻辑性欠佳；存在顽固异常性偏好思维，反复出现恋童、性受虐相关执念，主观无法自控',
+        emotion: ['情感淡漠', '易激惹', '心境偏高'],
+        emotionNotes: '情感显著淡漠，共情能力缺失；心境偏高、易激惹，符合轻躁狂表现；存在持续性性欲减退，性唤起功能下降',
+        cognition: [],
+        cognitionNotes: '自知力缺失，否认患病，对性别烦躁带来的体像痛苦有部分体察',
+        behavior: ['冲动控制障碍', '行为脱抑制'],
+        behaviorNotes: '冲动控制能力严重受损，行为无视社会规则、道德约束及他人权益',
+        general: 'T 36.6℃，P 80次/分，R 18次/分，BP 120/74mmHg。心肺听诊无特殊，腹部平软无压痛。泌尿外科专科查体：先天性阴茎发育偏小；包皮过长、包茎，包皮口狭窄，包皮、龟头黏膜充血红肿，可见少量炎性渗出，局部触痛阳性。肛肠科专科查体：肛周外痔增生，肛管后正中见陈旧性裂口，触痛阳性，少量渗血。眼科专科查体：裸眼视力下降，验光提示双眼近视、不规则散光。内分泌查体：第二性征提前发育，符合性早熟体征。',
+        notes: '意识清，定向力完整，接触被动，对答尚可。思维存在片段性精神病性妄想，思维逻辑性欠佳。情感显著淡漠，共情能力缺失，对他人痛苦、伤害后果无内疚、羞耻、悔恨情绪；心境偏高、易激惹，符合轻躁狂表现。存在顽固异常性偏好思维，反复出现恋童、性受虐相关执念，主观无法自控；存在持续性性欲减退，性唤起功能下降。冲动控制能力严重受损，行为无视社会规则、道德约束及他人权益。自知力缺失，否认患病，对性别烦躁带来的体像痛苦有部分体察。未引出持续性幻听、幻视。',
+      };
+
+      const diagnoses = [
+        { diseaseKey: 'custom-bipolar-hypomania', displayName: '双相情感障碍目前为轻躁狂发作', icd10: 'F31.0' },
+        { diseaseKey: 'custom-gender-dysphoria', displayName: '性别烦躁（青少年和成人期）', icd10: 'F64.0' },
+        { diseaseKey: 'custom-nervous-vomiting', displayName: '神经性呕吐', icd10: 'F50.5' },
+        { diseaseKey: 'custom-micropenis', displayName: '先天性阴茎发育不全（小阴茎）', icd10: 'Q55.6' },
+        { diseaseKey: 'custom-erectile-dysfunction', displayName: '勃起功能障碍（阳痿）', icd10: 'F52.2' },
+        { diseaseKey: 'custom-premature-ejaculation', displayName: '早泄（过早射精）', icd10: 'F52.4' },
+        { diseaseKey: 'custom-antisocial-personality', displayName: '反社会型人格障碍（B簇）重度伴精神病质特征', icd10: 'F60.2' },
+        { diseaseKey: 'custom-male-hypoactive', displayName: '男性性欲减退障碍', icd10: 'F52.0' },
+        { diseaseKey: 'custom-pedophilia-male', displayName: '恋童症仅男性', icd10: 'F65.4' },
+        { diseaseKey: 'custom-sexual-masochism', displayName: '性受虐症', icd10: 'F65.5' },
+        { diseaseKey: 'custom-redundant-prepuce', displayName: '包皮过长', icd10: 'N47.x' },
+        { diseaseKey: 'custom-phimosis', displayName: '包茎', icd10: 'N47.x' },
+        { diseaseKey: 'custom-postpartum-hemorrhage', displayName: '产后出血', icd10: 'O72' },
+        { diseaseKey: 'custom-hemorrhoids', displayName: '痔疮', icd10: 'I84' },
+        { diseaseKey: 'custom-anal-fissure', displayName: '肛裂', icd10: 'K60.2' },
+        { diseaseKey: 'custom-myopia', displayName: '近视', icd10: 'H52.1' },
+        { diseaseKey: 'custom-astigmatism', displayName: '散光', icd10: 'H52.2' },
+        { diseaseKey: 'custom-precocious-puberty', displayName: '性早熟', icd10: 'E30.1' },
+        { diseaseKey: 'custom-balanoposthitis', displayName: '包皮龟头炎', icd10: 'N48.2' },
+      ];
+
+      const treatmentPlan = [
+        { key: 'surgery', name: '手术治疗', type: 'general' },
+        { key: 'medication', name: '药物治疗', type: 'general' },
+        { key: 'physical-therapy', name: '物理治疗', type: 'general' },
+        { key: 'mect', name: 'MECT（无抽搐电休克治疗）', type: 'general' },
+        { key: 'rtms', name: 'rTMS（重复经颅磁刺激）', type: 'general' },
+        { key: 'psychodynamic', name: '精神分析/心理动力学治疗', type: 'general' },
+        { key: 'penile-lengthening', name: '阴茎延长术', type: 'surgery', surgeryDate: '2026-10-30', anesthesia: '全身麻醉（气管插管全麻）', surgeon: '乐海' },
+        { key: 'penile-widening', name: '阴茎增粗术', type: 'surgery', surgeryDate: '2026-10-24', anesthesia: '全身麻醉（气管插管全麻）', surgeon: '乐海' },
+        { key: 'gender-reassignment', name: '变性手术', type: 'surgery', surgeryDate: '2026-10-30', anesthesia: '全身麻醉（气管插管全麻）', surgeon: '乐海' },
+        { key: 'bilateral-orchiectomy', name: '双侧睾丸切除术', type: 'surgery', surgeryDate: '2026-10-30', anesthesia: '全身麻醉（气管插管全麻）', surgeon: '乐海' },
+        { key: 'circumcision', name: '包皮环切术', type: 'surgery', surgeryDate: '2026-10-30', anesthesia: '全身麻醉（气管插管全麻）', surgeon: '乐海' },
+        { key: 'astigmatism-correction', name: '不规则散光矫正术', type: 'surgery', surgeryDate: '2026-10-30', anesthesia: '全身麻醉（气管插管全麻）', surgeon: '乐儿' },
+        { key: 'psychological-assessment', name: '心理测评', type: 'assessment', details: 'SDS（自评）、SAS（自评）、PANSS-SR（自评）、GIDYQ-AA（自评）、BDI、BAI、BIS、Y-BOCS、SDSS、PCL-5、EPQ' },
+      ];
+
+      const prescriptions = [
+        { drugKey: 'custom-risperidone', drugName: '利培酮片', specLabel: '1mg/片', dosage: '1mg', frequency: '每日2次', route: '口服', timeOfDay: '早晚饭后', remark: '控制精神病性症状、偏执妄想、异常冲动，定期监测泌乳素及锥体外系反应' },
+        { drugKey: 'custom-magnesium-valproate', drugName: '丙戊酸镁缓释片', specLabel: '0.25g/片', dosage: '0.25g', frequency: '每日2次', route: '口服', timeOfDay: '早晚饭后', remark: '稳定情绪、抑制冲动、改善行为失控，定期复查肝功能血药浓度' },
+        { drugKey: 'custom-sertraline', drugName: '盐酸舍曲林片', specLabel: '50mg/片', dosage: '50mg', frequency: '每日1次', route: '口服', timeOfDay: '晨起餐后', remark: '抑制异常性偏好执念、强迫性思维' },
+        { drugKey: 'custom-benzhexol', drugName: '苯海索片', specLabel: '2mg/片', dosage: '2mg', frequency: '每日2次', route: '口服', remark: '预防锥体外系反应' },
+        { drugKey: 'custom-potassium-permanganate', drugName: '高锰酸钾片', specLabel: '0.1g/片', dosage: '1:5000温水稀释', frequency: '每日2次 每次5分钟', route: '外洗', timeOfDay: '外阴患处', remark: '抗炎消肿杀菌治疗包皮龟头炎' },
+        { drugKey: 'custom-mupirocin', drugName: '莫匹罗星软膏', specLabel: '', dosage: '适量', frequency: '每日3次', route: '外涂', timeOfDay: '龟头包皮炎症区域', remark: '局部抗感染' },
+        { drugKey: 'custom-testosterone-undecanoate', drugName: '十一酸睾酮软胶囊', specLabel: '40mg', dosage: '40mg', frequency: '每日2次', route: '口服', remark: '改善性欲减退性唤起障碍' },
+        { drugKey: 'custom-mayinglong-hemorrhoid', drugName: '马应龙麝香痔疮膏', specLabel: '', dosage: '适量', frequency: '每日早晚各1次', route: '外涂', timeOfDay: '肛周肛裂创面', remark: '消肿止痛止血促愈合' },
+        { drugKey: 'custom-lactulose', drugName: '乳果糖口服溶液', specLabel: '', dosage: '15ml', frequency: '每日晨起1次', route: '口服', remark: '软化大便防肛裂加重' },
+        { drugKey: 'custom-diosmin', drugName: '地奥司明片', specLabel: '0.45g', dosage: '0.45g', frequency: '每日2次', route: '口服', remark: '改善肛周静脉回流减轻痔疮水肿出血' },
+      ];
+
+      const auxiliaryExam = [
+        '拟完善【待查】染色体核型分析',
+        '【待查】泌尿系B超（双肾输尿管膀胱前列腺）',
+        '【待查】阴囊彩超（彩色多普勒）',
+        '血常规',
+        'C反应蛋白',
+        '肝肾功能',
+        '电解质',
+        '性激素全套',
+        '睾酮',
+        '泌乳素',
+        '甲状腺功能',
+        '头颅核磁共振MRI',
+        '龟头分泌物涂片',
+        '细菌培养',
+        '肛门指检',
+        '医学验光检查',
+        '常规12导联心电图：窦性心律，正常心电图',
+      ].join('\n');
+
+      const nonDrugTreatment = [
+        '神经性呕吐干预：少量多餐，餐后避免立刻平卧，避免诱发呕吐食物；呕吐频繁进食差及时就诊补液纠正电解质紊乱。',
+        '心理干预：认知行为治疗、情绪调节训练、性别肯定支持心理治疗、体像困扰心理疏导。',
+        '随诊计划：精神科每月复诊；内分泌专科3月复诊；男科按需复诊；不适随诊。',
+      ].join('\n');
+
+      const healthEducation = [
+        '1. 所有精神科药物严格遵医嘱规律服用，严禁擅自停药、减药、加量，定期复查肝肾功能、血药浓度、激素水平',
+        '2. 外阴每日清洁，严格把控高锰酸钾稀释浓度，避免浓度过高灼伤黏膜',
+        '3. 清淡饮食，忌辛辣刺激、久坐久蹲，保持大便通畅',
+        '4. 患者存在高危性偏好及反社会冲动特质，具有极高社会风险，全程严格监管，杜绝独处高危行为',
+        '5. 规律用眼，术后按眼科医嘱护理，定期复查视力',
+        '6. 若出现精神症状加重、冲动暴力行为、生殖器化脓感染、大量便血，立即急诊就诊',
+      ].join('\n');
+
+      // 学习哥 - 精神障碍系统大病历（家属强制送诊）
+      const xuexiRecordNo = 'MZ202610252200';
+      const xuexiDepartments = ['精神心理科'];
+      const xuexiDoctorName = '乐可';
+
+      const xuexiPhysicalExam = {
+        consciousness: ['清晰'],
+        consciousnessNotes: '',
+        orientation: ['时间', '地点', '人物'],
+        orientationNotes: '定向力完整，时间、地点、人物定向准确',
+        perception: [],
+        perceptionNotes: '未引出幻听、幻视、错觉',
+        thinking: ['思维内容异常', '侵入性思维'],
+        thinkingNotes: '思维连贯，语速正常；思维内容可见大量异常猎奇思维、暴力侵入性想法、泛滥性性冲动思维；无被害妄想、关系妄想、夸大妄想',
+        emotion: ['情感淡漠', '共情缺失'],
+        emotionNotes: '表情平淡，情绪冷漠，无丰富情感反应；对残酷、暴力、伤害内容无感，对他人痛苦无感，情感平淡、共情缺失、良知缺失',
+        cognition: ['自知力缺失'],
+        cognitionNotes: '完全缺失，否认症状、否认疾病、拒绝干预',
+        behavior: ['冲动控制障碍'],
+        behaviorNotes: '冲动亢进，克制力极差，欲望驱动强烈；行为无明显躁动，但内在冲动活跃',
+        general: 'T 36.5℃，P 79次/分，R 18次/分，BP 115/75mmHg。心肺腹未见异常，神经系统生理反射存在，病理反射未引出。躯体发育正常。',
+        notes: '意识清晰，定向力完整，时间、地点、人物定向准确。接触被动，问诊配合一般，表情平淡，情绪冷漠，无丰富情感反应。思维连贯，语速正常，思维内容可见大量异常猎奇思维、暴力侵入性想法、泛滥性性冲动思维。无幻听、幻视、错觉。无被害妄想、关系妄想、夸大妄想。情感反应显著不协调：对残酷、暴力、伤害内容无感，对他人痛苦无感，情感平淡、共情缺失、良知缺失。意志活动：冲动亢进，克制力极差，欲望驱动强烈。行为无明显躁动，但内在冲动活跃。自知力：完全缺失，否认症状、否认疾病、拒绝干预。',
+      };
+
+      const xuexiDiagnoses = [
+        { diseaseKey: 'custom-impulse-control-disorder', displayName: '冲动控制障碍（强迫性性行为障碍/性瘾综合征）', icd10: 'F63.9' },
+        { diseaseKey: 'custom-antisocial-personality-trait', displayName: '反社会人格特质（重度，共情缺失、愧疚缺失、冷酷无情特质）', icd10: 'F60.2' },
+        { diseaseKey: 'custom-violent-curiosity-preference', displayName: '病理性暴力猎奇偏好、异常思维结构', icd10: 'F69' },
+        { diseaseKey: 'custom-impulse-control-impairment', displayName: '冲动控制功能严重受损', icd10: 'F63.9' },
+        { diseaseKey: 'custom-social-maladjustment', displayName: '社会适应不良', icd10: 'Z60.5' },
+      ];
+
+      const xuexiTreatmentPlan = [
+        { key: 'medication', name: '药物治疗', type: 'general' },
+        { key: 'psychotherapy', name: '心理治疗', type: 'general' },
+        { key: 'cbt', name: '认知行为治疗（CBT）', type: 'general' },
+        { key: 'psychological-assessment', name: '心理测评', type: 'assessment', details: 'SCL-90、PDQ-4+人格障碍筛查、BIS冲动量表、Y-BOCS强迫量表、共情能力量表' },
+      ];
+
+      const xuexiPrescriptions = [
+        { drugKey: 'custom-magnesium-valproate', drugName: '丙戊酸镁缓释片', specLabel: '0.25g/片（湖南湘中制药）', dosage: '0.25g', frequency: '每日2次', route: '口服', timeOfDay: '早晚固定服用', remark: '降低中枢兴奋性，压制破坏性冲动、性冲动、暴力侵入思维' },
+        { drugKey: 'custom-sertraline', drugName: '盐酸舍曲林片', specLabel: '50mg/片（浙江华海药业）', dosage: '50mg', frequency: '每日1次', route: '口服', timeOfDay: '晨起服用', remark: '改善强迫性循环思维、无法自控的性行为冲动、心理成瘾渴求' },
+        { drugKey: 'custom-quetiapine-fumarate', drugName: '富马酸喹硫平片', specLabel: '25mg/片（湖南洞庭药业）', dosage: '25mg', frequency: '每晚睡前一次', route: '口服', timeOfDay: '睡前', remark: '镇静异常活跃的猎奇、暴力、性幻想思维' },
+        { drugKey: 'custom-oryzanol', drugName: '谷维素片', specLabel: '10mg/片（上海青平药业）', dosage: '10mg', frequency: '每日3次', route: '口服', remark: '调节植物神经、减少欲望亢奋' },
+      ];
+
+      const xuexiAuxiliaryExam = [
+        '拟完善：血常规、肝肾功能、电解质、甲状腺功能、性激素六项、血脂、血糖、头颅核磁共振MRI',
+        '心理测评：SCL-90、PDQ-4+人格障碍筛查、BIS冲动量表、Y-BOCS强迫量表、共情能力量表',
+      ].join('\n');
+
+      const xuexiNonDrugTreatment = [
+        '心理与行为干预：认知行为治疗（CBT）矫正暴力认知、变态偏好、错误三观、欲望泛滥思维；共情重建训练、道德情绪重建训练；冲动延迟训练、欲望阻断训练；严格管控网络，杜绝暴力猎奇色情信息输入。',
+        '病情分析：患者属于典型的心理人格发育异常+冲动控制障碍+强迫性性行为成瘾组合。核心病理：情感中枢共情功能低下、奖赏机制异常、冲动抑制系统薄弱。表现为：冷血、无愧疚、爱猎奇、爱暴力、性冲动失控、自我约束失效、三观偏异。属于长期形成的复合型心理行为障碍，非精神病性，但人格偏差明显、冲动风险高，必须长期药物+心理干预。',
+      ].join('\n');
+
+      const xuexiHealthEducation = [
+        '1. 严格规律服药，严禁擅自停药减药',
+        '2. 完全禁止浏览暴力、暗黑、猎奇、色情内容',
+        '3. 家属全程监护，管控作息、网络、独处时间，预防冲动性行为失控',
+        '4. 每月精神科复诊，定期复查肝功能、血常规、情绪冲动评估',
+        '5. 若冲动加剧、暴力意念增强、行为失控，立即就诊干预',
+      ].join('\n');
+
+      await insertIfMissing(xuexiRecordNo, {
+        recordNo: xuexiRecordNo,
+        patientName: '学习哥',
+        gender: '男',
+        age: '17岁',
+        phone: '',
+        departments: xuexiDepartments,
+        department: xuexiDepartments.join(','),
+        visitDate: '2026-10-25',
+        occupation: '学生',
+        ethnicity: '汉族',
+        nativePlace: '',
+        address: '',
+        visitMethod: '家属送诊',
+        cooperation: '欠佳（非自愿）',
+        chiefComplaint: '长期反复无法自控的强迫性性行为、性冲动亢进多年；伴情感淡漠、共情缺失、良知愧疚感缺失、暴力猎奇偏好、残忍思维倾向、冲动控制能力极差、人格发育异常，社会适应不良。',
+        presentIllness: '患者自幼性格异于常人，童年期即表现出情感冷漠、缺乏同情心、无怜悯心，对他人痛苦、悲伤、哭泣完全无触动，无法产生正常人的共情、愧疚、自责情绪。成长过程中性格孤僻、凉薄，待人功利化，人际关系极度淡漠，极少对他人产生真实情感联结，几乎不存在感恩、感动、歉意等正常情绪体验。\n青春期后，患者逐渐出现明显异常的性心理、性冲动亢进症状，表现为：性想法泛滥、性幻想频繁、无法控制浏览色情内容、频繁产生性行为冲动，自我克制完全失效，明知行为过度、不健康、浪费大量时间精力、影响身心与学习生活，依然完全无法自控，符合强迫性性行为障碍（俗称性瘾）全套临床表现。\n同时患者长期存在严重暴力猎奇、变态偏好，主动痴迷血腥、暴力、残害、阴暗、残忍题材内容，对伤害、杀戮、痛苦画面存在特殊兴趣与心理快感，无恐惧感、无不适感，反而具有心理满足感。思维中频繁出现伤害他人、极端暴力、破坏性侵入性想法，可主动脑补残忍场景，无道德排斥、无心理抵触。\n患者情绪特征：情绪偏冷酷稳定，极少焦虑、极少难过、极少自责，对自身所有异常思维、异常偏好、冲动行为无羞耻感、无悔过感。对社会规则、道德约束认可度低，内心蔑视常规、束缚、他人感受，存在明显反社会人格特质。\n冲动控制极差：想法出现即难以压制，欲望驱动极强，自我约束力薄弱，做事随心所欲，缺乏长远后果思考，易被本能、欲望、猎奇心理支配行为。\n人际交往方面：待人敷衍、冷漠、薄情，善于伪装外表温和，内心极度自私凉薄，可理性算计、利用他人，几乎无真心共情与情感付出。\n睡眠节律可，饮食正常，无明显躯体疼痛，无幻觉、无系统性妄想，意识始终清晰。\n患者自知力严重缺失：完全不认为自身心理、人格、冲动、偏好存在疾病问题，拒绝治疗、拒绝干预、否认异常，由家属强制带来就诊。',
+        pastHistory: '既往无重大颅脑外伤史、无昏迷史、无癫痫抽搐史。无严重躯体疾病、无慢性肝肾疾病、无内分泌重大疾病。否认药物过敏史、否认食物过敏史。无精神疾病既往就诊史、无住院史。',
+        personalHistory: '幼年家庭教育严格压抑，自由度低，情感养育薄弱，童年情绪释放渠道缺失。较早接触网络不良信息，长期主动浏览暗黑、暴力、色情、猎奇内容，长期强化异常心理结构。青春期人格进一步固化：冷漠化、欲望化、无共情、无自责、冲动化。',
+        familyHistory: '家族无明确重性精神疾病史。',
+        physicalExam: JSON.stringify(xuexiPhysicalExam) as any,
+        auxiliaryExam: xuexiAuxiliaryExam,
+        diagnoses: JSON.stringify(xuexiDiagnoses) as any,
+        treatmentPlan: JSON.stringify(xuexiTreatmentPlan) as any,
+        nonDrugTreatment: xuexiNonDrugTreatment,
+        healthEducation: xuexiHealthEducation,
+        prescriptions: JSON.stringify(xuexiPrescriptions) as any,
+        doctorName: xuexiDoctorName,
+      });
+
+      await insertIfMissing(mdtRecordNo, {
+        recordNo: mdtRecordNo,
+        patientName: '李仁杰',
+        gender: '男',
+        age: '15岁',
+        phone: '',
+        department: departments.join(','),
+        visitDate: '2026-10-24',
+        occupation: '学生',
+        nativePlace: '湖南',
+        address: '湖南省郴州市嘉禾县天平苑小区',
+        chiefComplaint: '情绪不稳、易激惹伴反复餐后呕吐，外生殖器发育异常、性功能障碍，反复肛周疼痛便血，视物模糊，性心理异常',
+        presentIllness: '患者自幼起性格异常，缺乏共情、无悔疚感，无视社会规范，间断出现妄想、多疑等精神病性症状；情绪波动明显，目前处于轻躁狂状态，精力旺盛、烦躁不耐受。存在持续性别烦躁，对自身男性躯体强烈厌恶，存在多种性偏好异常：恋童症（仅男性）、性受虐症；同时存在男性性欲减退，性兴趣下降、性唤起困难。反复餐后恶心呕吐，平卧后易发，符合神经性呕吐表现。查体发现先天性阴茎发育不全（小阴茎），合并勃起功能障碍、早泄；存在包皮过长、包茎，反复包皮龟头红肿发炎。排便时肛门疼痛、便后滴血，反复发作，诊断痔疮、肛裂。自幼视力下降，验光提示近视、散光，拟行散光矫正手术；存在性早熟，第二性征提前发育。既往产后出血。患者睡眠尚可，饮食一般，大小便因肛肠、生殖器疾病时有不适。自知力极差，对自身人格、精神、性心理及躯体疾病均无正确认知，无主动求治意愿，由家属陪同就诊。',
+        pastHistory: '否认严重颅脑外伤史，否认药物过敏史',
+        personalHistory: '',
+        familyHistory: '',
+        physicalExam: JSON.stringify(physicalExam) as any,
+        auxiliaryExam,
+        diagnoses: JSON.stringify(diagnoses) as any,
+        treatmentPlan: JSON.stringify(treatmentPlan) as any,
+        nonDrugTreatment,
+        healthEducation,
+        prescriptions: JSON.stringify(prescriptions) as any,
+        doctorName,
+      });
+    } catch (err) {
+      this.logger.warn('HIS 初始门诊病历数据初始化失败，可能表结构不兼容，跳过: ' + (err as Error).message);
     }
   }
 

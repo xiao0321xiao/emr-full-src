@@ -178,16 +178,16 @@ export function loadSurgeryData(system: SurgeryCodeSystem): Promise<SurgeryEntry
 
 /**
  * 搜索工具：在给定数据中按关键词（编码/名称/拼音）过滤
- * 不区分大小写，结果默认限制 100 条
+ * 不区分大小写，默认返回全部匹配结果（不做条数限制）
  */
 export function searchSurgeries(
   data: SurgeryEntry[],
   keyword: string,
-  limit: number = 100,
+  limit: number = Infinity,
 ): SurgeryEntry[] {
   const trimmed = keyword.trim();
   if (!trimmed) {
-    return data.slice(0, limit);
+    return Number.isFinite(limit) ? data.slice(0, limit) : data.slice();
   }
 
   const lower = trimmed.toLowerCase();
@@ -236,8 +236,10 @@ export function searchSurgeries(
   // 第三阶段：拼音首字母匹配（仅 icd9cm3）
   const pinyinMatches: SurgeryEntry[] = [];
 
+  const hasLimit = Number.isFinite(limit);
+
   for (const item of data) {
-    if (codeMatches.length + nameMatches.length + pinyinMatches.length >= limit) break;
+    if (hasLimit && codeMatches.length + nameMatches.length + pinyinMatches.length >= limit) break;
 
     const codeLower = item.code.toLowerCase();
     if (codeLower.startsWith(lower) || codeLower.includes(lower)) {
@@ -290,7 +292,7 @@ export function searchSurgeries(
   }
 
   const result = [...codeMatches, ...nameMatches, ...pinyinMatches];
-  return result.slice(0, limit);
+  return hasLimit ? result.slice(0, limit) : result;
 }
 
 /**
