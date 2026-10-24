@@ -249,10 +249,13 @@ export function DrugSelect({
   };
 
   // 医保库搜索（返回 NhsaDrugItem[]，保留完整字段）
+  const [nhsaTotal, setNhsaTotal] = useState(0);
   const doSearchNhsa = (kw: string): NhsaDrugItem[] => {
     const trimmed = kw.trim();
-    if (!trimmed) return [];
-    return searchNhsaDrugs(trimmed, { limit: 50 });
+    if (!trimmed) { setNhsaTotal(0); return []; }
+    const result = searchNhsaDrugs(trimmed, { limit: 200 });
+    setNhsaTotal(result.total);
+    return result.items;
   };
 
   // 按通用名查找：仅用于常用药品规格分组（含自定义药品）
@@ -609,6 +612,12 @@ export function DrugSelect({
 
           {/* 搜索结果区 */}
           <div className="overflow-y-auto flex-1">
+            {drugSource === 'nhsa' && !isNhsaLoading && nhsaTotal > 0 && (
+              <div className="px-3 py-1.5 text-xs text-slate-500 bg-slate-50 border-b border-slate-100 flex justify-between">
+                <span>共匹配 <span className="font-medium text-slate-700">{nhsaTotal}</span> 条</span>
+                <span>{nhsaTotal > 200 ? '显示前 200 条' : `显示全部 ${nhsaTotal} 条`}</span>
+              </div>
+            )}
             {isNhsaLoading ? (
               <div className="p-6 text-center text-sm text-slate-400">
                 <div className="inline-block animate-pulse">正在加载医保药品库（26.2 万条）...</div>
