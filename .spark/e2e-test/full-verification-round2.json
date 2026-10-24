@@ -1,0 +1,6 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开测评报告页/report/{recordId}，滚动到报告底部签名区，截图签名布局（心理咨询师/评定者位置、是否有横线）"},
+  {"id":2,"priority":"p0","description":"在报告页点击打印按钮或执行window.print()，截图打印预览/打印样式下的报告内容，确认不是空白页"},
+  {"id":3,"priority":"p0","description":"打开测评页/assessment/sds，截图完整页面，确认能看到量表标题、信息表单（姓名性别年龄等）、开始按钮，非白屏"},
+  {"id":4,"priority":"p0","description":"打开HIS门诊病历列表/his/outpatient/clinic-records，点开一条病历详情，截图详情弹窗，查看心理测评结果区域是否正常展示"}
+]}
