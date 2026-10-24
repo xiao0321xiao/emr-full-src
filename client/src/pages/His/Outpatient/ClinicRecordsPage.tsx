@@ -14,6 +14,7 @@ import {
    Trash2,
    CheckSquare,
    Square,
+   Printer,
  } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -48,9 +49,20 @@ import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import getDepartmentDisplayName from '@client/src/utils/department-map';
+import { printClinicRecord } from '@client/src/utils/clinic-print';
+import {
+  DoctorSelect,
+  DiagnosisSelect,
+  ExamItemSelect,
+  DrugSelect,
+} from '@client/src/components/selectors';
 import type {
    ClinicRecord,
    UpdateClinicRecordRequest,
+   ClinicDiagnosisItem,
+   ClinicTreatmentItem,
+   ClinicPrescriptionItem,
  } from '@shared/api.interface';
 
 const PAGE_SIZE = 10;
@@ -212,6 +224,50 @@ export default function ClinicRecordsPage() {
         prescriptions: full.prescriptions,
         treatmentPlan: full.treatmentPlan,
       });
+    } catch (err: unknown) {
+      logger.error('加载病历详情失败', err);
+      const status =
+        (err as { response?: { status?: number } })?.response?.status ?? 0;
+      if (status === 401) {
+        toast.error('登录已过期，请重新登录');
+        navigate('/his/login', { replace: true });
+        return;
+      }
+      toast.error('加载病历详情失败');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleViewAndEdit = async (record: ClinicRecord) => {
+    setDetailOpen(true);
+    setDetailRecord(record);
+    setDetailLoading(true);
+    try {
+      const full = await getClinicRecord(record.id);
+      setDetailRecord(full);
+      setEditForm({
+        patientName: full.patientName,
+        gender: full.gender,
+        age: full.age,
+        phone: full.phone,
+        department: full.department,
+        departments: full.departments,
+        visitDate: full.visitDate,
+        chiefComplaint: full.chiefComplaint,
+        presentIllness: full.presentIllness,
+        pastHistory: full.pastHistory,
+        personalHistory: full.personalHistory,
+        familyHistory: full.familyHistory,
+        auxiliaryExam: full.auxiliaryExam,
+        nonDrugTreatment: full.nonDrugTreatment,
+        healthEducation: full.healthEducation,
+        doctorName: full.doctorName,
+        diagnoses: full.diagnoses,
+        prescriptions: full.prescriptions,
+        treatmentPlan: full.treatmentPlan,
+      });
+      setEditing(true);
     } catch (err: unknown) {
       logger.error('加载病历详情失败', err);
       const status =
@@ -641,18 +697,28 @@ export default function ClinicRecordsPage() {
                       </td>
                       <td className="px-4 py-3 text-slate-600">{record.gender || '-'}</td>
                       <td className="px-4 py-3 text-slate-600">{record.age || '-'}</td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {record.department || '-'}
-                      </td>
+                       <td className="px-4 py-3 text-slate-600 w-32 min-w-0 break-words">
+                         {getDepartmentDisplayName(record.department)}
+                       </td>
                       <td className="px-4 py-3 text-slate-600">
                         {formatDate(record.visitDate)}
                       </td>
                       <td className="px-4 py-3 text-slate-600 max-w-[180px] truncate">
                         {getDiagnosisDisplay(record)}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {record.doctorName || '-'}
-                      </td>
+                       <td className="px-4 py-3 text-slate-600">
+                         {record.doctorName ? (
+                           record.doctorName
+                         ) : (
+                           <button
+                             type="button"
+                             className="text-blue-600 hover:text-blue-700 underline cursor-pointer"
+                              onClick={() => handleViewAndEdit(record)}
+                           >
+                             未设置
+                           </button>
+                         )}
+                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
                            <Button
@@ -664,27 +730,36 @@ export default function ClinicRecordsPage() {
                              <Eye className="w-4 h-4 mr-1" />
                              查看
                            </Button>
-                           <Button
-                             variant="ghost"
-                             size="sm"
-                             onClick={() => {
-                               handleView(record);
-                               setEditing(true);
-                             }}
-                             className="h-7 px-2 text-amber-600 hover:text-amber-700"
-                           >
-                             <Pencil className="w-4 h-4 mr-1" />
-                             编辑
-                           </Button>
-                           <Button
-                             variant="ghost"
-                             size="sm"
-                             onClick={() => handleDeleteClick(record)}
-                             className="h-7 px-2 text-red-500 hover:text-red-600 hover:bg-red-50"
-                           >
-                             <Trash2 className="w-4 h-4 mr-1" />
-                             删除
-                           </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                handleView(record);
+                                setEditing(true);
+                              }}
+                              className="h-7 px-2 text-amber-600 hover:text-amber-700"
+                            >
+                              <Pencil className="w-4 h-4 mr-1" />
+                              编辑
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => printClinicRecord(record)}
+                              className="h-7 px-2 text-emerald-600 hover:text-emerald-700"
+                            >
+                              <Printer className="w-4 h-4 mr-1" />
+                              打印
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleDeleteClick(record)}
+                              className="h-7 px-2 text-red-500 hover:text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="w-4 h-4 mr-1" />
+                              删除
+                            </Button>
                          </div>
                       </td>
                     </tr>
@@ -774,17 +849,29 @@ export default function ClinicRecordsPage() {
                         {renderEditField('联系电话', 'phone', editForm.phone || '')}
                         {renderEditField('科室', 'department', editForm.department || '')}
                         {renderEditField('就诊日期', 'visitDate', editForm.visitDate || '')}
-                        {renderEditField('医生', 'doctorName', editForm.doctorName || '')}
-                      </>
-                    ) : (
-                      <>
-                        {renderField('患者姓名', detailRecord.patientName)}
-                        {renderField('性别', detailRecord.gender)}
-                        {renderField('年龄', detailRecord.age)}
-                        {renderField('联系电话', detailRecord.phone)}
-                        {renderField('科室', detailRecord.department)}
-                        {renderField('就诊日期', formatDate(detailRecord.visitDate))}
-                        {renderField('医生', detailRecord.doctorName)}
+                         <div className="space-y-1.5">
+                           <Label className="text-xs text-slate-500">医生</Label>
+                           <DoctorSelect
+                             value={editForm.doctorName || ''}
+                             onChange={(doc) =>
+                               setEditForm((prev) => ({
+                                 ...prev,
+                                 doctorName: doc.name,
+                               }))
+                             }
+                             placeholder="选择医师"
+                           />
+                         </div>
+                       </>
+                     ) : (
+                       <>
+                         {renderField('患者姓名', detailRecord.patientName)}
+                         {renderField('性别', detailRecord.gender)}
+                         {renderField('年龄', detailRecord.age)}
+                         {renderField('联系电话', detailRecord.phone)}
+                         {renderField('科室', getDepartmentDisplayName(detailRecord.department))}
+                         {renderField('就诊日期', formatDate(detailRecord.visitDate))}
+                         {renderField('医生', detailRecord.doctorName)}
                       </>
                     )}
                   </div>
@@ -841,49 +928,194 @@ export default function ClinicRecordsPage() {
                 </div>
 
                 {/* 诊断 */}
-                <div className="border-b border-slate-200 pb-4">
-                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
-                    诊断
-                  </h3>
-                  {editing ? (
-                    <div className="text-sm text-amber-600 bg-amber-50 px-3 py-2 rounded flex items-start">
-                      <AlertCircle className="w-4 h-4 mr-2 flex-shrink-0 mt-0.5" />
-                      诊断字段编辑功能需结合疾病字典，暂仅支持其他文本字段编辑。
-                    </div>
-                  ) : (
-                    renderDiagnosisList()
-                  )}
-                </div>
+                 <div className="border-b border-slate-200 pb-4">
+                   <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                     诊断
+                   </h3>
+                   {editing ? (
+                     <div className="space-y-2">
+                       <div className="flex flex-wrap gap-1.5">
+                         {(editForm.diagnoses || []).length === 0 ? (
+                           <span className="text-sm text-slate-400">暂无诊断</span>
+                         ) : (
+                           (editForm.diagnoses || []).map((d: ClinicDiagnosisItem, i: number) => (
+                             <Badge key={i} variant="secondary" className="gap-1">
+                               {d.displayName || getDiagnosisDisplayName(d.diseaseKey)}
+                               <button
+                                 type="button"
+                                 className="ml-1 text-slate-400 hover:text-slate-600"
+                                 onClick={() =>
+                                   setEditForm((prev) => ({
+                                     ...prev,
+                                     diagnoses: (prev.diagnoses || []).filter((_, idx) => idx !== i),
+                                   }))
+                                 }
+                                 aria-label="删除诊断"
+                               >
+                                 ×
+                               </button>
+                             </Badge>
+                           ))
+                         )}
+                       </div>
+                       <DiagnosisSelect
+                         value={''}
+                         onChange={(diag) => {
+                           const newDiag: ClinicDiagnosisItem = {
+                             diseaseKey: diag.id,
+                             displayName: diag.name,
+                           };
+                           setEditForm((prev) => ({
+                             ...prev,
+                             diagnoses: [...(prev.diagnoses || []), newDiag],
+                           }));
+                         }}
+                         placeholder="搜索并添加诊断..."
+                       />
+                     </div>
+                   ) : (
+                     renderDiagnosisList()
+                   )}
+                 </div>
 
                 {/* 治疗计划 */}
-                <div className="border-b border-slate-200 pb-4">
-                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
-                    治疗计划
-                  </h3>
-                  {editing ? (
-                    <div className="text-sm text-amber-600 bg-amber-50 px-3 py-2 rounded flex items-start">
-                      <AlertCircle className="w-4 h-4 mr-2 flex-shrink-0 mt-0.5" />
-                      治疗计划编辑功能需结合项目字典，暂仅支持其他文本字段编辑。
-                    </div>
-                  ) : (
-                    renderTreatmentPlanList()
-                  )}
-                </div>
+                 <div className="border-b border-slate-200 pb-4">
+                   <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                     治疗计划
+                   </h3>
+                   {editing ? (
+                     <div className="space-y-2">
+                       <div className="space-y-1">
+                         {(editForm.treatmentPlan || []).length === 0 ? (
+                           <span className="text-sm text-slate-400">暂无治疗项目</span>
+                         ) : (
+                           (editForm.treatmentPlan || []).map((t: ClinicTreatmentItem, i: number) => (
+                             <div
+                               key={i}
+                               className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
+                             >
+                               <span className="text-slate-800">{t.name}</span>
+                               <button
+                                 type="button"
+                                 className="text-slate-400 hover:text-red-500"
+                                 onClick={() =>
+                                   setEditForm((prev) => ({
+                                     ...prev,
+                                     treatmentPlan: (prev.treatmentPlan || []).filter(
+                                       (_, idx) => idx !== i,
+                                     ),
+                                   }))
+                                 }
+                                 aria-label="删除治疗项目"
+                               >
+                                 ×
+                               </button>
+                             </div>
+                           ))
+                         )}
+                       </div>
+                       <ExamItemSelect
+                         value={[]}
+                         onChange={(items) => {
+                           const existing = editForm.treatmentPlan || [];
+                           const existingKeys = new Set(existing.map((t: ClinicTreatmentItem) => t.key));
+                           const newItems = items
+                             .filter((item) => !existingKeys.has(item.id))
+                             .map((item): ClinicTreatmentItem => ({
+                               key: item.id,
+                               name: item.name,
+                             }));
+                           if (newItems.length > 0) {
+                             setEditForm((prev) => ({
+                               ...prev,
+                               treatmentPlan: [...(prev.treatmentPlan || []), ...newItems],
+                             }));
+                           }
+                         }}
+                         placeholder="搜索并添加治疗项目..."
+                         enableModal={false}
+                       />
+                     </div>
+                   ) : (
+                     renderTreatmentPlanList()
+                   )}
+                 </div>
 
                 {/* 处方 */}
-                <div className="border-b border-slate-200 pb-4">
-                  <h3 className="font-semibold text-slate-700 mb-2 text-sm">
-                    处方
-                  </h3>
-                  {editing ? (
-                    <div className="text-sm text-amber-600 bg-amber-50 px-3 py-2 rounded flex items-start">
-                      <AlertCircle className="w-4 h-4 mr-2 flex-shrink-0 mt-0.5" />
-                      处方编辑功能需结合药品字典，暂仅支持其他文本字段编辑。
-                    </div>
-                  ) : (
-                    renderPrescriptionList()
-                  )}
-                </div>
+                 <div className="border-b border-slate-200 pb-4">
+                   <h3 className="font-semibold text-slate-700 mb-2 text-sm">
+                     处方
+                   </h3>
+                   {editing ? (
+                     <div className="space-y-2">
+                       <div className="space-y-1">
+                         {(editForm.prescriptions || []).length === 0 ? (
+                           <span className="text-sm text-slate-400">暂无处方</span>
+                         ) : (
+                           (editForm.prescriptions || []).map((p: ClinicPrescriptionItem, i: number) => (
+                             <div
+                               key={i}
+                               className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
+                             >
+                               <div className="flex-1 min-w-0">
+                                 <span className="text-slate-800 font-medium">
+                                   {p.drugName || p.drugKey}
+                                 </span>
+                                 {p.specLabel && (
+                                   <span className="text-slate-500 ml-1">（{p.specLabel}）</span>
+                                 )}
+                                 {p.dosage && (
+                                   <span className="text-slate-500 ml-1">{p.dosage}</span>
+                                 )}
+                                 {p.frequency && (
+                                   <span className="text-slate-500 ml-1">{p.frequency}</span>
+                                 )}
+                                 {p.route && (
+                                   <span className="text-slate-500 ml-1">{p.route}</span>
+                                 )}
+                               </div>
+                               <button
+                                 type="button"
+                                 className="text-slate-400 hover:text-red-500 ml-2 flex-shrink-0"
+                                 onClick={() =>
+                                   setEditForm((prev) => ({
+                                     ...prev,
+                                     prescriptions: (prev.prescriptions || []).filter(
+                                       (_, idx) => idx !== i,
+                                     ),
+                                   }))
+                                 }
+                                 aria-label="删除药品"
+                               >
+                                 ×
+                               </button>
+                             </div>
+                           ))
+                         )}
+                       </div>
+                       <DrugSelect
+                         value={''}
+                         onChange={(drug) => {
+                           const newRx: ClinicPrescriptionItem = {
+                             drugKey: drug.id,
+                             drugName: drug.genericName,
+                             specLabel: drug.spec,
+                             dosage: drug.defaultDosage || '',
+                             frequency: drug.defaultFrequency || '',
+                             route: drug.defaultUsage || '',
+                           };
+                           setEditForm((prev) => ({
+                             ...prev,
+                             prescriptions: [...(prev.prescriptions || []), newRx],
+                           }));
+                         }}
+                         placeholder="搜索并添加药品..."
+                       />
+                     </div>
+                   ) : (
+                     renderPrescriptionList()
+                   )}
+                 </div>
 
                 {/* 非药物治疗 / 健康教育 */}
                 <div className="border-b border-slate-200 pb-4">
@@ -904,22 +1136,32 @@ export default function ClinicRecordsPage() {
                     : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.healthEducation || '-'}</p>}
                 </div>
 
-                {/* 医生签名 */}
-                 <div className="pt-3 border-t border-slate-200 flex justify-end items-end gap-4">
-                   <div className="text-right">
-                     <div className="text-sm text-slate-500">医师签名</div>
-                     <div className="text-base font-medium text-slate-700 mt-1">
-                       {detailRecord.doctorName || '-'}
-                     </div>
-                   </div>
-                   {detailRecord.doctorName && (
-                     <Image
-                       src={getDoctorSignature(detailRecord.doctorName)}
-                       alt="医师签名"
-                       className="h-14 w-auto"
-                     />
-                   )}
-                 </div>
+                 {/* 医生签名 */}
+                  <div className="pt-3 border-t border-slate-200 flex justify-end items-end gap-4">
+                    <div className="text-right">
+                      <div className="text-sm text-slate-500">医师签名</div>
+                      {detailRecord.doctorName ? (
+                        <div className="text-base font-medium text-slate-700 mt-1">
+                          {detailRecord.doctorName}
+                        </div>
+                      ) : editing ? null : (
+                        <button
+                          type="button"
+                          className="text-base font-medium text-blue-600 hover:text-blue-700 underline cursor-pointer mt-1"
+                          onClick={handleEdit}
+                        >
+                          未设置
+                        </button>
+                      )}
+                    </div>
+                    {detailRecord.doctorName && (
+                      <Image
+                        src={getDoctorSignature(detailRecord.doctorName)}
+                        alt="医师签名"
+                        className="h-14 w-auto"
+                      />
+                    )}
+                  </div>
               </div>
             )}
           </div>
