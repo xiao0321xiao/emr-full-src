@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开管理后台病历列表，确认共2条记录（李仁杰+学习哥），无重复"},
+  {"id":2,"priority":"p0","description":"打开李仁杰MZ202610242199病历详情，确认医生均为乐姓（乐可+乐海+乐安+乐平+乐康）"},
+  {"id":3,"priority":"p0","description":"李仁杰病历详情中处方药品名显示为中文（利培酮片等），无custom-英文"},
+  {"id":4,"priority":"p0","description":"打印预览中签名区右对齐、多行列对齐、签名图紧凑显示"},
+  {"id":5,"priority":"p1","description":"乐可在医生选择器中显示上传的手写签名图（非canvas生成）"}
+]}
