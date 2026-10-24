@@ -63,7 +63,9 @@ const ClinicAssessmentTaskPage: React.FC = () => {
         if (seenKeys.has(s.key)) continue;
         seenKeys.add(s.key);
         const qCount = s.questions?.length ?? 0;
-        result.push({ scale: s, hasQuestions: qCount > 0 });
+        const itemCount = s.items?.length ?? 0;
+        const hasContent = s.optionType === 'item' ? itemCount > 0 : qCount > 0;
+        result.push({ scale: s, hasQuestions: hasContent });
       } else {
         logger.warn(`[ClinicAssessmentTask] 未找到量表："${key}"`);
       }

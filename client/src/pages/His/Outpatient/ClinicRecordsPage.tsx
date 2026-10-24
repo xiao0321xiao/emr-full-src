@@ -49,7 +49,7 @@ import {
   } from '@client/src/api/his/clinic-records';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
-import { getDoctorSignature, getDoctorHandwrittenSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
@@ -1375,33 +1375,25 @@ export default function ClinicRecordsPage() {
                              </div>
                            );
                          }
-                         return validNames.map((name) => (
-                           <div
-                             key={name}
-                             className="flex items-center gap-6 flex-wrap"
-                           >
-                             <div className="flex items-center gap-1">
-                               <span className="text-sm text-slate-500 whitespace-nowrap">医师签名：</span>
-                               <span className="text-base font-medium text-slate-700">{name}</span>
-                             </div>
-                             <div className="flex items-center gap-1">
-                               <span className="text-sm text-slate-500 whitespace-nowrap">手写签名：</span>
-                               <Image
-                                 src={getDoctorHandwrittenSignature(name)}
-                                 alt={`${name} 手写签名`}
-                                 className="h-10 w-auto"
-                               />
-                             </div>
-                             <div className="flex items-center gap-1">
-                               <span className="text-sm text-slate-500 whitespace-nowrap">电子签名：</span>
-                               <Image
-                                 src={getDoctorSignature(name)}
-                                 alt={`${name} 电子签名`}
-                                 className="h-10 w-auto"
-                               />
-                             </div>
-                           </div>
-                         ));
+                          return (
+                            <div className="flex flex-wrap justify-start items-center gap-x-8 gap-y-3">
+                              {validNames.map((name) => (
+                                <div
+                                  key={name}
+                                  className="flex items-center gap-1"
+                                >
+                                  <span className="text-sm text-slate-500 whitespace-nowrap">医师签名：</span>
+                                  <span className="text-base font-medium text-slate-700 mr-2">{name}</span>
+                                  <span className="text-sm text-slate-500 whitespace-nowrap">签名：</span>
+                                  <Image
+                                    src={getDoctorSignature(name)}
+                                    alt={`${name} 签名`}
+                                    className="h-10 w-auto"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          );
                        })()
                      )}
                    </div>

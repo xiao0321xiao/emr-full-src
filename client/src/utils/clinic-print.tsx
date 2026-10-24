@@ -15,7 +15,7 @@ import type {
   ClinicPrescriptionItem,
   ClinicPhysicalExam,
 } from '@shared/api.interface';
-import { getDoctorSignature, getDoctorHandwrittenSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -361,33 +361,29 @@ export function printClinicRecord(record: ClinicRecord): void {
     </div>
   </div>`;
 
-  // 医生签名（支持多医生 MDT）
+  // 医生签名（支持多医生 MDT）——流式横排，靠左对齐
   const doctorNames = (record.doctorName || '')
     .split(/[,，、]/)
     .filter((n: string) => n && n !== '未设置');
   const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
-  const signaturesHtml = displayDoctors
-    .map((name: string) => {
-      const sigUrl = getDoctorSignature(name);
-      const sigAbsUrl = new URL(sigUrl, window.location.href).href;
-      const hwUrl = getDoctorHandwrittenSignature(name);
-      const hwAbsUrl = new URL(hwUrl, window.location.href).href;
-      return `<div class="signature-row">
-        <div class="signature-col">
+  const signaturesHtml = `<div class="signatures-flow">
+    ${displayDoctors
+      .map((name: string) => {
+        const sigUrl = getDoctorSignature(name);
+        const sigAbsUrl = new URL(sigUrl, window.location.href).href;
+        const hasSig = hasDoctorSignature(name);
+        return `<div class="signature-item">
           <span class="signature-label">医师签名：</span>
           <span class="signature-name">${name}</span>
-        </div>
-        <div class="signature-col">
-          <span class="signature-label">手写签名：</span>
-          <img src="${hwAbsUrl}" class="signature-img" alt="${name} 手写签名"/>
-        </div>
-        <div class="signature-col">
-          <span class="signature-label">电子签名：</span>
-          <img src="${sigAbsUrl}" class="signature-img" alt="${name} 电子签名"/>
-        </div>
-      </div>`;
-    })
-    .join('');
+          <span class="signature-colon">签名：</span>
+          ${hasSig
+            ? `<img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>`
+            : `<span class="signature-blank"></span>`
+          }
+        </div>`;
+      })
+      .join('')}
+  </div>`;
 
   // 科室显示
   const deptDisplay = getDepartmentDisplayName(record.department);
@@ -571,38 +567,49 @@ export function printClinicRecord(record: ClinicRecord): void {
       margin-top: 4px;
       font-style: italic;
     }
-     .signatures-row {
-       margin-top: 16px;
-       margin-bottom: 6px;
-       page-break-inside: avoid;
-       break-inside: avoid;
-     }
-     .signature-row {
-       display: flex;
-       align-items: center;
-       gap: 32px;
-       flex-wrap: wrap;
-     }
-     .signature-col {
-       display: flex;
-       align-items: center;
-       gap: 4px;
-       white-space: nowrap;
-     }
-     .signature-label {
-       font-size: 10pt;
-       color: #666;
-       flex-shrink: 0;
-     }
-     .signature-name {
-       font-size: 11pt;
-       font-weight: 600;
-     }
-     .signature-img {
-       height: 36px;
-       width: auto;
-       vertical-align: middle;
-     }
+     .signatures-flow {
+        margin-top: 16px;
+        margin-bottom: 6px;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        align-items: center;
+        gap: 28px 36px;
+      }
+      .signature-item {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        white-space: nowrap;
+      }
+      .signature-label {
+        font-size: 10pt;
+        color: #666;
+        flex-shrink: 0;
+      }
+      .signature-name {
+        font-size: 11pt;
+        font-weight: 600;
+        margin-right: 8px;
+      }
+      .signature-colon {
+        font-size: 10pt;
+        color: #666;
+        flex-shrink: 0;
+      }
+      .signature-img {
+        height: 36px;
+        width: auto;
+        vertical-align: middle;
+      }
+      .signature-blank {
+        display: inline-block;
+        width: 90px;
+        height: 36px;
+        vertical-align: middle;
+      }
     p {
       orphans: 2;
       widows: 2;

@@ -2216,49 +2216,68 @@ const ClinicRecordPage = () => {
                    {section.node}
                  </div>
                ))}
-               {/* 医师签名：在内容末尾 */}
-                 <div
-                   style={{
-                     display: 'flex',
-                     justifyContent: 'flex-end',
-                     alignItems: 'flex-end',
-                     marginTop: '24px',
-                     paddingTop: '16px',
-                     marginBottom: '16px',
-                     breakInside: 'avoid',
-                     pageBreakInside: 'avoid',
-                   }}
-                 >
-                   <span
-                     style={{
-                       fontSize: '13px',
-                       color: '#1a202c',
-                       whiteSpace: 'nowrap',
-                       marginRight: '4px',
-                     }}
-                   >
-                     医师签名：
-                   </span>
-                    {signed ? (
-                      <Image
-                        src={getDoctorSignature('乐可')}
-                        alt="医师签名"
-                        style={{
-                          height: '110px',
-                          verticalAlign: 'bottom',
-                         marginBottom: '-2px',
-                        }}
-                      />
-                     ) : (
-                       <span
+                {/* 医师签名：在内容末尾 */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'flex-start',
+                      alignItems: 'flex-end',
+                      marginTop: '24px',
+                      paddingTop: '16px',
+                      marginBottom: '16px',
+                      breakInside: 'avoid',
+                      pageBreakInside: 'avoid',
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: '13px',
+                        color: '#666',
+                        whiteSpace: 'nowrap',
+                        marginRight: '4px',
+                      }}
+                    >
+                      医师签名：
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '13px',
+                        fontWeight: 600,
+                        color: '#1a202c',
+                        marginRight: '12px',
+                      }}
+                    >
+                      乐可
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '13px',
+                        color: '#666',
+                        whiteSpace: 'nowrap',
+                        marginRight: '4px',
+                      }}
+                    >
+                      签名：
+                    </span>
+                     {signed ? (
+                       <Image
+                         src={getDoctorSignature('乐可')}
+                         alt="医师签名"
                          style={{
-                           display: 'inline-block',
-                           borderBottom: '1px solid #333',
-                           width: '130px',
-                           paddingTop: '18px',
+                           height: '40px',
                            verticalAlign: 'bottom',
+                          marginBottom: '-2px',
                          }}
                        />
+                      ) : (
+                        <span
+                          style={{
+                            display: 'inline-block',
+                            width: '100px',
+                            height: '40px',
+                            verticalAlign: 'bottom',
+                          }}
+                        />
                      )}
                   </div>
               </div>
@@ -2315,44 +2334,63 @@ const ClinicRecordPage = () => {
             ))}
           </div>
            <div
-             style={{
-               display: 'flex',
-               justifyContent: 'flex-end',
-               alignItems: 'flex-end',
-               marginTop: '30px',
-               paddingTop: '20px',
-             }}
-           >
-              <span
-                style={{
-                  fontSize: '14px',
-                  color: '#1a202c',
-                  whiteSpace: 'nowrap',
-                  marginRight: '4px',
-                }}
-              >
-                医师签名：
-              </span>
-              {signed ? (
-                <Image
-                  src={getDoctorSignature('乐可')}
-                  alt="医师签名"
-                  style={{
-                    height: '24px',
-                    verticalAlign: 'bottom',
-                    marginBottom: '-2px',
-                  }}
-                />
-               ) : (
-                 <span
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-start',
+                alignItems: 'flex-end',
+                marginTop: '30px',
+                paddingTop: '20px',
+              }}
+            >
+               <span
+                 style={{
+                   fontSize: '14px',
+                   color: '#666',
+                   whiteSpace: 'nowrap',
+                   marginRight: '4px',
+                 }}
+               >
+                 医师签名：
+               </span>
+               <span
+                 style={{
+                   fontSize: '14px',
+                   fontWeight: 600,
+                   color: '#1a202c',
+                   marginRight: '12px',
+                 }}
+               >
+                 乐可
+               </span>
+               <span
+                 style={{
+                   fontSize: '14px',
+                   color: '#666',
+                   whiteSpace: 'nowrap',
+                   marginRight: '4px',
+                 }}
+               >
+                 签名：
+               </span>
+               {signed ? (
+                 <Image
+                   src={getDoctorSignature('乐可')}
+                   alt="医师签名"
                    style={{
-                     display: 'inline-block',
-                     borderBottom: '1px solid #333',
-                     width: '130px',
-                     paddingTop: '20px',
+                     height: '32px',
                      verticalAlign: 'bottom',
+                     marginBottom: '-2px',
                    }}
                  />
+                ) : (
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      width: '90px',
+                      height: '32px',
+                      verticalAlign: 'bottom',
+                    }}
+                  />
                )}
             </div>
           </div>
