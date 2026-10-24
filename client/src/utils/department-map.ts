@@ -9,6 +9,7 @@ const DEPARTMENT_MAP: Record<string, string> = {
   psychopharmacology: '精神药理学',
   psychology: '心理科',
   psychotherapy: '心理治疗',
+  psychothe: '心理治疗',
   'child-psychiatry': '儿童精神科',
 
   // 内科系统
@@ -75,12 +76,12 @@ export function getDepartmentDisplayName(department: string): string {
 
   const displayNames = parts.map((key) => {
     const lowerKey = key.toLowerCase();
-    // 先尝试精确匹配（小写）
     if (DEPARTMENT_MAP[lowerKey]) return DEPARTMENT_MAP[lowerKey];
-    // 再尝试带连字符的变体
     const hyphenKey = key.replace(/\s+/g, '-').toLowerCase();
     if (DEPARTMENT_MAP[hyphenKey]) return DEPARTMENT_MAP[hyphenKey];
-    // 都找不到就保留原文
+    for (const [mapKey, mapVal] of Object.entries(DEPARTMENT_MAP)) {
+      if (mapKey.startsWith(lowerKey) && lowerKey.length >= 6) return mapVal;
+    }
     return key;
   });
 

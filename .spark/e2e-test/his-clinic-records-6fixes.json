@@ -1,0 +1,12 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"进入 /his/outpatient/clinic-records 页面，列表正常渲染至少1行数据"},
+  {"id":2,"priority":"p0","description":"科室列显示中文名称（非英文逗号分隔串），长科室名换行不与就诊日期列重叠"},
+  {"id":3,"priority":"p0","description":"操作列包含4个按钮：查看/编辑/删除/打印，打印按钮可见"},
+  {"id":4,"priority":"p0","description":"点击列表操作列\"打印\"按钮，打开打印窗口或触发打印动作"},
+  {"id":5,"priority":"p0","description":"点击列表操作列\"查看\"按钮，打开详情弹窗，科室显示中文"},
+  {"id":6,"priority":"p1","description":"详情弹窗点击\"编辑\"按钮进入编辑态，诊断/治疗计划/处方板块无黄色提示"},
+  {"id":7,"priority":"p1","description":"编辑态诊断板块可添加诊断（DiagnosisSelect 搜索并选中）"},
+  {"id":8,"priority":"p1","description":"编辑态处方板块可添加药品（DrugSelect 搜索并选中）"},
+  {"id":9,"priority":"p1","description":"点击医生列\"-\"或\"未设置\"能进入编辑态，医生字段有选择器"},
+  {"id":10,"priority":"p1","description":"编辑态保存后弹窗关闭，列表对应行医生名更新"}
+]}
