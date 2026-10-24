@@ -1,0 +1,244 @@
+// 手术编码数据加载模块
+// 支持 ICD-9-CM-3 国临版（中文）和 ICD-10-PCS（英文）两套体系
+// 数据通过 fetch 懒加载，不进前端 bundle
+
+export type SurgeryCodeSystem = 'icd9cm3' | 'icd10pcs';
+
+export interface SurgeryEntry {
+  code: string;
+  name: string;
+  nameEn?: string;
+  system: SurgeryCodeSystem;
+  chapter?: string;
+  chapterCode?: string;
+  level?: string;
+  category?: string;
+  pinyin?: string;
+  bodySystem?: string;
+  rootOperation?: string;
+}
+
+// ICD-9-CM-3 JSON 原始结构
+interface RawIcd9Cm3Item {
+  code: string;
+  name: string;
+  chapter: string;
+  chapterCode: string;
+  level: string;
+  class: string;
+  pinyin: string;
+  source: string;
+}
+
+// ICD-10-PCS JSON 原始结构
+interface RawIcd10PcsItem {
+  code: string;
+  name_en: string;
+  name_zh: string;
+  section: string;
+  section_name: string;
+  section_name_zh: string;
+  body_system: string;
+  body_system_name: string;
+  body_system_name_zh: string;
+  root_operation: string;
+  root_operation_name: string;
+  root_operation_name_zh: string;
+  approach: string;
+  device: string;
+  qualifier: string;
+  short_name_en: string;
+}
+
+const cache = new Map<SurgeryCodeSystem, SurgeryEntry[]>();
+const loadingPromises = new Map<SurgeryCodeSystem, Promise<SurgeryEntry[]>>();
+
+function getBaseUrl(): string {
+  // 优先使用 <base> 标签（Vite + 平台部署都会设置）
+  const baseEl = document.querySelector('base');
+  if (baseEl && baseEl.href) {
+    try {
+      const url = new URL(baseEl.href, window.location.origin);
+      return url.pathname;
+    } catch {
+      // fall through
+    }
+  }
+  // 兜底：从当前脚本路径推断（适用于非 base 场景）
+  const path = window.location.pathname;
+  // 匹配 /app/<appId>/ 前缀
+  const match = path.match(/^(\/app\/[^/]+\/)/);
+  if (match) return match[1];
+  return '/';
+}
+
+function mapIcd9Cm3(raw: RawIcd9Cm3Item[]): SurgeryEntry[] {
+  return raw.map((item) => ({
+    code: item.code,
+    name: item.name,
+    system: 'icd9cm3' as const,
+    chapter: item.chapter,
+    chapterCode: item.chapterCode,
+    level: item.level,
+    category: item.class,
+    pinyin: item.pinyin || undefined,
+  }));
+}
+
+function mapIcd10Pcs(raw: RawIcd10PcsItem[]): SurgeryEntry[] {
+  return raw.map((item) => ({
+    code: item.code,
+    name: item.name_zh || item.name_en,
+    nameEn: item.name_en,
+    system: 'icd10pcs' as const,
+    chapter: item.section_name_zh || item.section_name,
+    chapterCode: item.section,
+    category: item.root_operation_name_zh || item.root_operation_name,
+    bodySystem: item.body_system_name_zh || item.body_system_name,
+    rootOperation: item.root_operation_name_zh || item.root_operation_name,
+  }));
+}
+
+async function fetchAndParse(system: SurgeryCodeSystem): Promise<SurgeryEntry[]> {
+  const base = getBaseUrl();
+  const fileName =
+    system === 'icd9cm3' ? 'surgery-icd9cm3.json' : 'surgery-icd10pcs.json';
+  const url = `${base}data/${fileName}`;
+
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`加载手术数据失败: ${response.status} ${response.statusText}`);
+  }
+  const raw = await response.json();
+  return system === 'icd9cm3' ? mapIcd9Cm3(raw) : mapIcd10Pcs(raw);
+}
+
+/**
+ * 加载指定体系的手术数据（Promise，内部缓存，重复调用不重复 fetch）
+ */
+export function loadSurgeryData(system: SurgeryCodeSystem): Promise<SurgeryEntry[]> {
+  const cached = cache.get(system);
+  if (cached) return Promise.resolve(cached);
+
+  const pending = loadingPromises.get(system);
+  if (pending) return pending;
+
+  const promise = fetchAndParse(system)
+    .then((data) => {
+      cache.set(system, data);
+      loadingPromises.delete(system);
+      return data;
+    })
+    .catch((err) => {
+      loadingPromises.delete(system);
+      throw err;
+    });
+
+  loadingPromises.set(system, promise);
+  return promise;
+}
+
+/**
+ * 搜索工具：在给定数据中按关键词（编码/名称/拼音）过滤
+ * 不区分大小写，结果默认限制 100 条
+ */
+export function searchSurgeries(
+  data: SurgeryEntry[],
+  keyword: string,
+  limit: number = 100,
+): SurgeryEntry[] {
+  const trimmed = keyword.trim();
+  if (!trimmed) {
+    return data.slice(0, limit);
+  }
+
+  const lower = trimmed.toLowerCase();
+
+  // 第一阶段：编码前缀匹配（优先级最高）
+  const codeMatches: SurgeryEntry[] = [];
+  // 第二阶段：名称模糊匹配
+  const nameMatches: SurgeryEntry[] = [];
+  // 第三阶段：拼音首字母匹配（仅 icd9cm3）
+  const pinyinMatches: SurgeryEntry[] = [];
+
+  for (const item of data) {
+    if (codeMatches.length + nameMatches.length + pinyinMatches.length >= limit) break;
+
+    const codeLower = item.code.toLowerCase();
+    if (codeLower.startsWith(lower) || codeLower.includes(lower)) {
+      codeMatches.push(item);
+      continue;
+    }
+
+    const nameLower = item.name.toLowerCase();
+    if (nameLower.includes(lower)) {
+      nameMatches.push(item);
+      continue;
+    }
+
+    if (item.nameEn) {
+      const nameEnLower = item.nameEn.toLowerCase();
+      if (nameEnLower.includes(lower)) {
+        nameMatches.push(item);
+        continue;
+      }
+    }
+
+    if (item.pinyin && item.system === 'icd9cm3') {
+      const pinyinLower = item.pinyin.toLowerCase();
+      if (pinyinLower.startsWith(lower) || pinyinLower.includes(lower)) {
+        pinyinMatches.push(item);
+        continue;
+      }
+    }
+  }
+
+  const result = [...codeMatches, ...nameMatches, ...pinyinMatches];
+  return result.slice(0, limit);
+}
+
+/**
+ * 按章节/section 分组
+ */
+export function groupSurgeriesByChapter(
+  data: SurgeryEntry[],
+): Record<string, SurgeryEntry[]> {
+  const groups: Record<string, SurgeryEntry[]> = {};
+  for (const item of data) {
+    const key = item.chapter || '未分类';
+    if (!groups[key]) {
+      groups[key] = [];
+    }
+    groups[key].push(item);
+  }
+  return groups;
+}
+
+/**
+ * 获取章节列表（含编码和计数），按 chapterCode 排序
+ */
+export function getChapterList(
+  data: SurgeryEntry[],
+): { chapter: string; chapterCode: string; count: number }[] {
+  const map = new Map<string, { chapter: string; chapterCode: string; count: number }>();
+  for (const item of data) {
+    const key = item.chapter || '未分类';
+    const entry = map.get(key);
+    if (entry) {
+      entry.count += 1;
+    } else {
+      map.set(key, {
+        chapter: key,
+        chapterCode: item.chapterCode || '',
+        count: 1,
+      });
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => {
+    // 按 chapterCode 字符串排序，空值放最后
+    if (!a.chapterCode && !b.chapterCode) return 0;
+    if (!a.chapterCode) return 1;
+    if (!b.chapterCode) return -1;
+    return a.chapterCode.localeCompare(b.chapterCode);
+  });
+}
