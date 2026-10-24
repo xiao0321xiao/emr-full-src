@@ -19,6 +19,7 @@ import { getDoctorSignature, getDoctorHandwrittenSignature } from '@client/src/u
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getDrugDisplayName } from './drug-name-map';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -53,6 +54,21 @@ const SCALE_KEY_PATTERNS: { key: string; patterns: RegExp[] }[] = [
   { key: 'mssmhs', patterns: [/MSSMHS|军人心理/i] },
   { key: 'epq', patterns: [/EPQ|艾森克人格/i] },
   { key: 'iq', patterns: [/IQ|智力测验|瑞文/i] },
+  { key: 'panss', patterns: [/\bPANSS\b(?!.*SR)|阳性与阴性症状量表(?!.*自评)/i] },
+  { key: 'panss_sr', patterns: [/PANSS-SR|PANSS_SR|panss-sr|阳性与阴性症状量表.*自评|自评版.*PANSS/i] },
+  { key: 'gidyq-aa', patterns: [/GIDYQ|性别认同.*性别烦躁|性别烦躁问卷/i] },
+  { key: 'ybocs', patterns: [/YBOCS|耶鲁布朗|强迫量表/i] },
+  { key: 'oci-r', patterns: [/OCI-R|强迫量表.*修订/i] },
+  { key: 'psqi', patterns: [/PSQI|匹兹堡睡眠/i] },
+  { key: 'isi', patterns: [/\bISI\b|失眠严重程度/i] },
+  { key: 'ess', patterns: [/\bESS\b|Epworth|日间嗜睡/i] },
+  { key: 'bis', patterns: [/\bBIS\b|巴拉特冲动/i] },
+  { key: 'rses', patterns: [/RSES|自尊量表/i] },
+  { key: 'ctq', patterns: [/CTQ|童年创伤/i] },
+  { key: 'pss', patterns: [/\bPSS\b|知觉压力/i] },
+  { key: 'mmse', patterns: [/MMSE|简易精神状态/i] },
+  { key: 'moca', patterns: [/MoCA|蒙特利尔认知/i] },
+  { key: 'whoqol', patterns: [/WHOQOL|生存质量/i] },
 ];
 
 function extractScaleKeysFromText(text: string): string[] {
@@ -277,7 +293,7 @@ export function printClinicRecord(record: ClinicRecord): void {
            <div class="section-body prescription-list">
              ${record.prescriptions
                .map((p: ClinicPrescriptionItem, index: number) => {
-                 const drugName = p.drugName || p.drugKey || '';
+                 const drugName = getDrugDisplayName(p.drugKey) || p.drugName || p.drugKey || '';
                  const usageLine = [p.usage, p.dosage, p.frequency]
                    .filter(Boolean)
                    .join('，');

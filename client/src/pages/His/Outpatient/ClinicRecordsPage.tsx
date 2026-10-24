@@ -53,6 +53,7 @@ import { getDoctorSignature, getDoctorHandwrittenSignature } from '@client/src/u
 import { Image } from '@client/src/components/ui/image';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
+import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 import { printClinicRecord } from '@client/src/utils/clinic-print';
 import {
   DoctorSelect,
@@ -551,7 +552,7 @@ export default function ClinicRecordsPage() {
       <ul className="text-sm space-y-1">
         {detailRecord.prescriptions.map((p, i) => (
           <li key={i} className="text-slate-800">
-            {p.drugName || p.drugKey}
+            {getDrugDisplayName(p.drugKey, p.drugName)}
             {p.specLabel ? `（${p.specLabel}）` : ''}
             {p.dosage ? ` ${p.dosage}` : ''}
             {p.frequency ? ` ${p.frequency}` : ''}
@@ -1294,7 +1295,7 @@ export default function ClinicRecordsPage() {
                              >
                                <div className="flex-1 min-w-0">
                                  <span className="text-slate-800 font-medium">
-                                   {p.drugName || p.drugKey}
+                                   {getDrugDisplayName(p.drugKey, p.drugName)}
                                  </span>
                                  {p.specLabel && (
                                    <span className="text-slate-500 ml-1">（{p.specLabel}）</span>

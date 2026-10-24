@@ -2786,25 +2786,24 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             marginTop: '20px',
             paddingTop: '10px',
             display: 'flex',
+            alignItems: 'center',
             justifyContent: 'space-between',
+            gap: '16px',
             fontSize: '13px',
             lineHeight: '1.8',
             color: '#333',
+            minHeight: '56px',
           }}
         >
-          <div style={{ width: '33%', textAlign: 'left' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', height: '56px' }}>
-              <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>心理咨询师：</span>
-              <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '48px', width: 'auto', display: 'block' }} />
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>心理咨询师：</span>
+            <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '48px', width: 'auto', display: 'block' }} />
           </div>
-          <div style={{ width: '34%', textAlign: 'center' }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', height: '56px' }}>
-              <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>评定者：</span>
-              <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '48px', width: 'auto', display: 'block' }} />
-            </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>评定者：</span>
+            <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '48px', width: 'auto', display: 'block' }} />
           </div>
-          <div style={{ width: '33%', textAlign: 'right' }}>
+          <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
             报告日期：{formatDate(safeCreatedAt)}
           </div>
         </div>

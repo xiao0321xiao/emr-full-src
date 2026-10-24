@@ -435,12 +435,14 @@ export function extractScaleKeysFromText(text: string): string[] {
   if (!text) return [];
   const found: string[] = [];
   const seen = new Set<string>();
+  const normalize = (s: string): string =>
+    s.toLowerCase().replace(/[-_\s]/g, '');
+  const normText = normalize(text);
 
   for (const scale of SCALE_LIST_FOR_EXAM) {
-    // 用 key 和名称双向匹配
-    const lowerText = text.toLowerCase();
-    const keyHit = scale.key.length >= 3 && lowerText.includes(scale.key.toLowerCase());
-    const nameHit = lowerText.includes(scale.name.toLowerCase());
+    const normKey = normalize(scale.key);
+    const keyHit = normKey.length >= 3 && normText.includes(normKey);
+    const nameHit = text.toLowerCase().includes(scale.name.toLowerCase());
     if (keyHit || nameHit) {
       if (!seen.has(scale.key)) {
         seen.add(scale.key);
@@ -451,7 +453,11 @@ export function extractScaleKeysFromText(text: string): string[] {
 
   // 旧版量表兼容（28 个）：避免漏匹配
   for (const s of PSYCHOLOGICAL_ASSESSMENT_SCALES) {
-    if (text.includes(s.name) || text.includes(s.key) || (s.englishAbbr && text.includes(s.englishAbbr))) {
+    if (
+      text.includes(s.name) ||
+      text.includes(s.key) ||
+      (s.englishAbbr && text.includes(s.englishAbbr))
+    ) {
       const urlKey = getScaleUrlKey(s.key);
       if (urlKey && !seen.has(urlKey)) {
         seen.add(urlKey);
