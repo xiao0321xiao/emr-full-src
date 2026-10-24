@@ -1015,17 +1015,17 @@ export default function ClinicRecordsPage() {
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
           <DialogHeader className="flex-shrink-0">
-            <div className="flex items-center justify-between">
-              <DialogTitle className="text-lg">
-                {editing ? '编辑病历' : '病历详情'}
-              </DialogTitle>
-              {!editing && detailRecord && (
-                <Button variant="outline" size="sm" onClick={handleEdit}>
-                  <Pencil className="w-4 h-4 mr-1" />
-                  编辑
-                </Button>
-              )}
-            </div>
+             <div className="flex items-center gap-3 pr-8">
+               <DialogTitle className="text-lg">
+                 {editing ? '编辑病历' : '病历详情'}
+               </DialogTitle>
+               {!editing && detailRecord && (
+                 <Button variant="outline" size="sm" onClick={handleEdit}>
+                   <Pencil className="w-4 h-4 mr-1" />
+                   编辑
+                 </Button>
+               )}
+             </div>
             {detailRecord && !editing && (
               <div className="text-sm text-slate-500 mt-1">
                 病历号：{detailRecord.recordNo}
