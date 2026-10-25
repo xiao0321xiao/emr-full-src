@@ -1409,10 +1409,11 @@ export default function ClinicRecordsPage() {
                               <div
                                 className="grid"
                                 style={{
-                                  gridTemplateColumns: 'repeat(3, auto)',
-                                  gap: '4px 18px',
+                                  gridTemplateColumns: 'repeat(3, max-content)',
+                                  gap: '2px 14px',
                                   alignItems: 'center',
                                   justifyContent: 'end',
+                                  direction: 'rtl',
                                 }}
                               >
                                 {validNames.map((name: string, idx: number) => {
@@ -1443,7 +1444,7 @@ export default function ClinicRecordsPage() {
                                       style={{
                                         display: 'flex',
                                         alignItems: 'center',
-                                        gap: '4px',
+                                        gap: '2px',
                                         whiteSpace: 'nowrap',
                                         height: '26px',
                                         lineHeight: 1,
@@ -1453,6 +1454,7 @@ export default function ClinicRecordsPage() {
                                         borderRadius: '2px',
                                         border: '1px dashed transparent',
                                         transition: 'border-color 0.15s, background-color 0.15s',
+                                        direction: 'ltr',
                                         ...(isSecondRow && total <= 5
                                           ? { gridColumnStart: colStart }
                                           : {}),
@@ -1487,16 +1489,16 @@ export default function ClinicRecordsPage() {
                                         {name}
                                       </span>
                                       {showSig ? (
-                                        <span
-                                          style={{
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '3px',
-                                            height: '24px',
-                                            flexShrink: 0,
-                                            pointerEvents: 'none',
-                                          }}
-                                        >
+                                      <span
+                                        style={{
+                                          display: 'inline-flex',
+                                          alignItems: 'center',
+                                          gap: '2px',
+                                          height: '24px',
+                                          flexShrink: 0,
+                                          pointerEvents: 'none',
+                                        }}
+                                      >
                                           <Image
                                             src={getDoctorSignature(name)}
                                             alt={`${name} 签名`}

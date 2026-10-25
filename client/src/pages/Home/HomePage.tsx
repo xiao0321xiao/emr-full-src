@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Sparkles, BookOpen, Building2, Pill, QrCode } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { SCALE_CATEGORIES, scales } from '@client/src/data/scales';
@@ -16,17 +16,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@client/src/components/ui/dialog';
-import HisLoginDialog from '@client/src/components/HisLoginDialog';
-import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 
 const HomePage = () => {
-  const navigate = useNavigate();
-  const { isAuthenticated } = useHisAuth();
   const [activeCategory, setActiveCategory] = useState<string>('mood');
   const [showQrDialog, setShowQrDialog] = useState(false);
   const [selectedScales, setSelectedScales] = useState<string[]>([]);
   const [qrCategory, setQrCategory] = useState<string>('all');
-  const [showHisLoginDialog, setShowHisLoginDialog] = useState(false);
 
   const allScales = Object.values(scales);
 
@@ -85,14 +80,6 @@ const HomePage = () => {
     setShowQrDialog(true);
   };
 
-  const handleHisCardClick = () => {
-    if (isAuthenticated) {
-      navigate('/his/dashboard');
-    } else {
-      setShowHisLoginDialog(true);
-    }
-  };
-
   return (
     <div className="min-h-screen bg-[#f7fafc]">
       <AnnouncementBanner />
@@ -148,17 +135,9 @@ const HomePage = () => {
               </div>
             </div>
           </Link>
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={handleHisCardClick}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                handleHisCardClick();
-              }
-            }}
-            className="cursor-pointer rounded-xl p-4 bg-gradient-to-br from-[#1a365d] to-[#2c5282] text-white shadow-md hover:shadow-lg transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
+          <Link
+            to="/his/dashboard"
+            className="block rounded-xl p-4 bg-gradient-to-br from-[#1a365d] to-[#2c5282] text-white shadow-md hover:shadow-lg transition-shadow"
           >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
@@ -169,7 +148,7 @@ const HomePage = () => {
                 <div className="text-xs text-white/80">HIS/EMR/LIS/PACS 全系统</div>
               </div>
             </div>
-          </div>
+          </Link>
         </div>
 
         <div className="flex items-center justify-between mb-4">
@@ -217,12 +196,6 @@ const HomePage = () => {
           </div>
         )}
       </main>
-
-      {/* HIS 登录弹窗 */}
-      <HisLoginDialog
-        open={showHisLoginDialog}
-        onOpenChange={setShowHisLoginDialog}
-      />
 
       {/* 批量测评二维码弹窗 */}
       <Dialog open={showQrDialog} onOpenChange={setShowQrDialog}>

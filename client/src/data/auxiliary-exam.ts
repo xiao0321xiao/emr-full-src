@@ -2115,12 +2115,12 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         defaultResult: '智力水平在正常范围',
         presetResults: [
           '',
-          '智力超常（IQ≥130）',
-          '智力高于平常（IQ 110-119）',
-          '智力平常（IQ 90-109）',
-          '智力低于平常（IQ 80-89）',
-          '边界智力（IQ 70-79）',
-          '轻度智力缺陷（IQ 50-69）',
+          '智力超常（智力商数IQ≥130）',
+           '智力高于平常（智力商数IQ 110-119）',
+           '智力平常（智力商数IQ 90-109）',
+           '智力低于平常（智力商数IQ 80-89）',
+           '边界智力（智力商数IQ 70-79）',
+           '轻度智力缺陷（智力商数IQ 50-69）',
         ],
       },
       {
@@ -2175,14 +2175,14 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       },
       {
         key: 'hama-psych',
-        name: '汉密尔顿焦虑量表（HAMA）',
+        name: '汉密尔顿焦虑量表HAMA',
         defaultResult: '正常',
         presetResults: [
           '',
-          '无焦虑（HAMA<7）',
-          '轻度焦虑（HAMA 7-14）',
-          '中度焦虑（HAMA 15-21）',
-          '重度焦虑（HAMA>21）',
+          '无焦虑（汉密尔顿焦虑量表HAMA<7）',
+          '轻度焦虑（汉密尔顿焦虑量表HAMA 7-14）',
+          '中度焦虑（汉密尔顿焦虑量表HAMA 15-21）',
+          '重度焦虑（汉密尔顿焦虑量表HAMA>21）',
         ],
       },
     ],
@@ -2611,33 +2611,33 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       // 症状自评
       {
         key: 'scl-90',
-        name: 'SCL-90',
+        name: '症状自评量表SCL-90',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '轻度异常（总分>160）', '中度异常（总分>200）', '重度异常（总分>250）', '阳性项目数增多'],
       },
       // 抑郁/焦虑自评
       {
         key: 'sds',
-        name: 'SDS（抑郁自评量表）',
+        name: '抑郁自评量表SDS',
         defaultResult: '正常范围',
         presetResults: ['', '正常范围（<53）', '轻度抑郁（53-62）', '中度抑郁（63-72）', '重度抑郁（>72）'],
       },
       {
         key: 'sas',
-        name: 'SAS（焦虑自评量表）',
+        name: '焦虑自评量表SAS',
         defaultResult: '正常范围',
         presetResults: ['', '正常范围（<50）', '轻度焦虑（50-59）', '中度焦虑（60-69）', '重度焦虑（>70）'],
       },
       // 他评量表
       {
         key: 'hamd',
-        name: 'HAMD（汉密尔顿抑郁量表）',
+        name: '汉密尔顿抑郁量表HRSD',
         defaultResult: '正常',
         presetResults: ['', '正常（<8）', '轻度抑郁（8-17）', '中度抑郁（18-24）', '重度抑郁（>24）'],
       },
       {
         key: 'hama',
-        name: 'HAMA（汉密尔顿焦虑量表）',
+        name: '汉密尔顿焦虑量表HAMA',
         defaultResult: '正常',
         presetResults: ['', '正常（<7）', '轻度焦虑（7-14）', '中度焦虑（15-21）', '重度焦虑（>21）'],
       },
@@ -2701,7 +2701,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       },
       {
         key: 'epq',
-        name: '艾森克人格问卷（EPQ）',
+        name: '艾森克人格问卷EPQ',
         defaultResult: '中间型',
         presetResults: ['', '典型外向', '外向倾向', '中间型', '内向倾向', '典型内向', '情绪不稳定型'],
       },
@@ -2775,7 +2775,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
       },
       {
         key: 'pcl-5',
-        name: 'PCL-5（创伤后应激障碍量表）',
+        name: '创伤后应激障碍检查表PCL-5',
         defaultResult: '正常范围',
         presetResults: ['', '正常范围（<33）', '阈值以下但有症状', '创伤后应激障碍可能（≥33）', '显著创伤后应激障碍症状'],
       },

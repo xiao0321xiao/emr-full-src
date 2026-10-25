@@ -6,6 +6,11 @@ function isLekeDoctor(doctorName: string, doctorId?: string): boolean {
   return false;
 }
 
+function isYueDoctor(doctorName: string): boolean {
+  if (!doctorName) return false;
+  return doctorName.startsWith('乐');
+}
+
 function seededRandom(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
@@ -118,8 +123,8 @@ function trimCanvasWhitespace(canvas: HTMLCanvasElement, padding = 5): string {
 // ============================================================================
 
 const CHINESE_FONT_STACK =
-  '"Noto Serif SC", "Source Han Serif CN", "SimSun", "宋体", ' +
-  '"STKaiti", "KaiTi", "楷体", serif';
+  '"STXingkai", "华文行楷", "Xingkai SC", "STKaiti", "KaiTi", ' +
+  '"楷体", "Ma Shan Zheng", "ZCOOL KuaiLe", cursive, sans-serif';
 
 interface TextLayerOptions {
   fontWeight: number;
@@ -226,22 +231,34 @@ function drawConnectingStrokes(
     const charSeed = (hashName(chars[i]) + i * 2654435761 + nameSeed) >>> 0;
     const rng = seededRandom(charSeed);
 
-    if (rng() > 0.7) continue;
+    if (rng() > 0.8) continue;
 
-    const fromX = startX + i * charSpacing + charSize * 0.75;
-    const fromY = baseY - charSize * 0.2 + (rng() - 0.5) * 4;
-    const toX = startX + (i + 1) * charSpacing + charSize * 0.15;
-    const toY = baseY - charSize * 0.45 + (rng() - 0.5) * 4;
+    const fromX = startX + i * charSpacing + charSize * 0.78;
+    const fromY = baseY - charSize * 0.25 + (rng() - 0.5) * 6;
+    const toX = startX + (i + 1) * charSpacing + charSize * 0.12;
+    const toY = baseY - charSize * 0.5 + (rng() - 0.5) * 6;
 
-    const cpx = fromX + (toX - fromX) * (0.4 + rng() * 0.2);
-    const cpy = Math.min(fromY, toY) - charSize * (0.08 + rng() * 0.08);
+    const cpx = fromX + (toX - fromX) * (0.35 + rng() * 0.3);
+    const cpy = Math.min(fromY, toY) - charSize * (0.1 + rng() * 0.12);
 
-    ctx.strokeStyle = `rgba(20, 20, 20, ${0.25 + rng() * 0.15})`;
-    ctx.lineWidth = 0.5 + rng() * 0.3;
+    const cp2x = fromX + (toX - fromX) * (0.7 + rng() * 0.2);
+    const cp2y = Math.max(fromY, toY) + charSize * (0.02 + rng() * 0.05);
+
+    ctx.strokeStyle = `rgba(28, 28, 36, ${0.2 + rng() * 0.15})`;
+    ctx.lineWidth = 0.4 + rng() * 0.4;
     ctx.beginPath();
     ctx.moveTo(fromX, fromY);
-    ctx.quadraticCurveTo(cpx, cpy, toX, toY);
+    ctx.bezierCurveTo(cpx, cpy, cp2x, cp2y, toX, toY);
     ctx.stroke();
+
+    if (rng() > 0.6) {
+      ctx.strokeStyle = `rgba(45, 45, 55, ${0.12 + rng() * 0.1})`;
+      ctx.lineWidth = 0.2 + rng() * 0.2;
+      ctx.beginPath();
+      ctx.moveTo(fromX + 1, fromY + 1);
+      ctx.bezierCurveTo(cpx + 0.5, cpy + 1, cp2x + 0.5, cp2y + 1, toX + 1, toY + 1);
+      ctx.stroke();
+    }
   }
 
   ctx.restore();
@@ -262,99 +279,147 @@ function drawHandwrittenSignature(name: string, width: number, height: number): 
   const chars = name.trim();
   const charCount = chars.length;
 
-  // ---- 基本尺寸 ----
-  const charSize = Math.min(56, (width - 24) / (charCount * 0.85 + 0.2));
-  const charSpacing = charSize * (0.73 + rng() * 0.08);
+  const charSize = Math.min(58, (width - 20) / (charCount * 0.82 + 0.15));
+  const charSpacing = charSize * (0.7 + rng() * 0.1);
   const totalWidth = charSpacing * (charCount - 1) + charSize * 0.85;
   const startX = (width - totalWidth) / 2;
-  const baseY = height * 0.72 + rng() * 2;
+  const baseY = height * 0.72 + rng() * 3;
 
-  // ---- 整体倾斜 ----
-  const tiltDeg = -3.5 - rng() * 2;
+  const tiltDeg = 4 + rng() * 2.5;
   const tiltRad = (tiltDeg * Math.PI) / 180;
 
-  // ---- 离屏 canvas：绘制多层手写效果 ----
   const off = document.createElement('canvas');
   off.width = width;
   off.height = height;
   const octx = off.getContext('2d');
   if (!octx) return '';
 
+  const inkBase = 'rgba(28, 28, 36, 0.92)';
+  const inkLight = 'rgba(45, 45, 55, 0.7)';
+  const inkDeep = 'rgba(18, 18, 26, 0.95)';
+
   const layerOpts = (seedOff: number, overrides: Partial<TextLayerOptions> = {}): TextLayerOptions => {
     const lrng = seededRandom(seed + seedOff);
     return {
       fontWeight: 500,
-      color: 'rgba(20, 20, 20, 0.95)',
+      color: inkBase,
       globalAlpha: 1,
-      offsetX: (lrng() - 0.5) * 0.6,
+      offsetX: (lrng() - 0.5) * 0.8,
       offsetY: (lrng() - 0.5) * 0.6,
-      jitterAmp: 1.2,
-      rotateRange: 3,
-      sizeJitter: 0.04,
+      jitterAmp: 1.8,
+      rotateRange: 5,
+      sizeJitter: 0.1,
       ...overrides,
     };
   };
 
-  // 第 1 层：墨晕层（底层，8方向微偏移 + 低 alpha，模拟墨水晕开）
   octx.save();
-  octx.globalAlpha = 0.18;
+  octx.globalAlpha = 0.14;
   const bleedDirs: Array<[number, number]> = [
-    [-0.8, 0], [0.8, 0], [0, -0.8], [0, 0.8],
-    [-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6],
+    [-1, 0], [1, 0], [0, -1], [0, 1],
+    [-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7],
+    [-0.4, 0.4], [0.4, -0.4],
   ];
   for (const [bx, by] of bleedDirs) {
     drawTextLayer(octx, chars, charCount, charSize, charSpacing, startX + bx, baseY + by,
-      seed, layerOpts(10, { fontWeight: 600, globalAlpha: 1, jitterAmp: 0.8, rotateRange: 1.5, sizeJitter: 0.02 }));
+      seed, layerOpts(10, { fontWeight: 700, globalAlpha: 1, jitterAmp: 1.2, rotateRange: 2, sizeJitter: 0.05 }));
   }
   octx.restore();
 
-  // 第 2 层：加粗层（竖笔偏粗模拟，用稍大字重 + 垂直微缩放）
+  octx.save();
+  octx.globalAlpha = 0.35;
+  octx.filter = 'blur(0.5px)';
+  drawTextLayer(octx, chars, charCount, charSize, charSpacing, startX, baseY,
+    seed, layerOpts(20, { fontWeight: 700, color: inkDeep, jitterAmp: 1, rotateRange: 2, sizeJitter: 0.05 }));
+  octx.restore();
+
   octx.save();
   octx.translate(width / 2, height / 2);
-  octx.scale(1, 1.015);
+  octx.scale(1.01, 1.015);
   octx.translate(-width / 2, -height / 2);
   drawTextLayer(octx, chars, charCount, charSize, charSpacing, startX, baseY,
-    seed, layerOpts(20, { fontWeight: 600, color: 'rgba(15, 15, 15, 0.55)', globalAlpha: 1, jitterAmp: 0.8 }));
+    seed, layerOpts(25, { fontWeight: 600, color: inkDeep, jitterAmp: 1.2, rotateRange: 3, sizeJitter: 0.06 }));
   octx.restore();
 
-  // 第 3 层：基础主层
   drawTextLayer(octx, chars, charCount, charSize, charSpacing, startX, baseY,
-    seed, layerOpts(30, { fontWeight: 500, color: 'rgba(20, 20, 20, 0.92)' }));
+    seed, layerOpts(30, { fontWeight: 500, color: inkBase, jitterAmp: 2, rotateRange: 4, sizeJitter: 0.08 }));
 
-  // 第 4 层：抖动层（模拟手抖，偏移 + 浅色）
   drawTextLayer(octx, chars, charCount, charSize, charSpacing, startX, baseY,
     seed, layerOpts(40, {
-      fontWeight: 500,
-      color: 'rgba(40, 40, 40, 0.5)',
-      globalAlpha: 1,
-      offsetX: 0.8,
-      offsetY: 0.4,
-      jitterAmp: 1.5,
-      rotateRange: 2,
-      sizeJitter: 0.03,
+      fontWeight: 400,
+      color: inkLight,
+      offsetX: 1.2,
+      offsetY: 0.6,
+      jitterAmp: 2.5,
+      rotateRange: 4,
+      sizeJitter: 0.08,
     }));
 
-  // 字间连笔
+  drawTextLayer(octx, chars, charCount, charSize, charSpacing, startX, baseY,
+    seed, layerOpts(45, {
+      fontWeight: 500,
+      color: 'rgba(60, 60, 72, 0.35)',
+      offsetX: -0.6,
+      offsetY: -0.8,
+      jitterAmp: 1.5,
+      rotateRange: 3.5,
+      sizeJitter: 0.06,
+    }));
+
   drawConnectingStrokes(octx, chars, charCount, charSize, charSpacing, startX, baseY, seed);
 
-  // 飞白纹理（用 destination-in 混合，只保留笔画上的噪点）
   octx.save();
-  octx.globalCompositeOperation = 'destination-in';
-  const noiseCanvas = document.createElement('canvas');
-  noiseCanvas.width = width;
-  noiseCanvas.height = height;
-  const nctx = noiseCanvas.getContext('2d');
-  if (nctx) {
-    // 先把当前字形画到 noiseCanvas 作为遮罩底
-    nctx.drawImage(off, 0, 0);
-    // 再叠加一层半透明白（降低整体浓度，模拟飞白）
-    nctx.globalCompositeOperation = 'destination-out';
-    drawNoiseTexture(nctx, width, height, seededRandom(seed + 500), 0.06, 0.25);
-    octx.drawImage(noiseCanvas, 0, 0);
+  octx.globalCompositeOperation = 'destination-out';
+  drawNoiseTexture(octx, width, height, seededRandom(seed + 500), 0.08, 0.35);
+  drawNoiseTexture(octx, width, height, seededRandom(seed + 600), 0.04, 0.2);
+  octx.restore();
+
+  octx.save();
+  octx.globalCompositeOperation = 'destination-out';
+  const scratchCanvas = document.createElement('canvas');
+  scratchCanvas.width = width;
+  scratchCanvas.height = height;
+  const sctx = scratchCanvas.getContext('2d');
+  if (sctx) {
+    sctx.globalAlpha = 0.08;
+    sctx.strokeStyle = '#000';
+    sctx.lineWidth = 0.5;
+    const srng = seededRandom(seed + 700);
+    for (let i = 0; i < 40; i++) {
+      const y = srng() * height;
+      sctx.beginPath();
+      sctx.moveTo(0, y);
+      sctx.bezierCurveTo(
+        width * 0.3, y + (srng() - 0.5) * 4,
+        width * 0.7, y + (srng() - 0.5) * 4,
+        width, y + (srng() - 0.5) * 2
+      );
+      sctx.stroke();
+    }
+    octx.drawImage(scratchCanvas, 0, 0);
   }
   octx.restore();
 
-  // ---- 整体倾斜绘制到主画布 ----
+  octx.save();
+  octx.globalCompositeOperation = 'source-atop';
+  const shadeCanvas = document.createElement('canvas');
+  shadeCanvas.width = width;
+  shadeCanvas.height = height;
+  const shctx = shadeCanvas.getContext('2d');
+  if (shctx) {
+    const grad = shctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, 'rgba(10, 10, 18, 0.15)');
+    grad.addColorStop(0.5, 'rgba(0, 0, 0, 0)');
+    grad.addColorStop(1, 'rgba(50, 50, 65, 0.1)');
+    shctx.fillStyle = grad;
+    shctx.fillRect(0, 0, width, height);
+    const shrng = seededRandom(seed + 800);
+    shctx.globalCompositeOperation = 'destination-out';
+    drawNoiseTexture(shctx, width, height, shrng, 0.1, 0.5);
+    octx.drawImage(shadeCanvas, 0, 0);
+  }
+  octx.restore();
+
   ctx.save();
   ctx.translate(width / 2, height / 2);
   ctx.rotate(tiltRad);
@@ -362,8 +427,7 @@ function drawHandwrittenSignature(name: string, width: number, height: number): 
   ctx.drawImage(off, 0, 0);
   ctx.restore();
 
-  // 裁剪空白并输出
-  const cropped = trimCanvasWhitespace(canvas, 5);
+  const cropped = trimCanvasWhitespace(canvas, 4);
   if (cropped) return cropped;
 
   return canvas.toDataURL('image/png');
@@ -429,7 +493,7 @@ export function getDoctorHandwrittenSignature(doctorName: string, doctorId?: str
   return generateDoctorSignature(doctorName, doctorId);
 }
 
-/** 是否有签名（始终有，因为可以生成） */
-export function hasDoctorSignature(_doctorName: string, _doctorId?: string): boolean {
-  return true;
+/** 是否有签名（乐姓医生都有签名） */
+export function hasDoctorSignature(doctorName: string, _doctorId?: string): boolean {
+  return isYueDoctor(doctorName);
 }

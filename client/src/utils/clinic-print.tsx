@@ -596,8 +596,8 @@ export function printClinicRecord(
       font-style: italic;
     }
        .signatures-row {
-          margin-top: 16px;
-          margin-bottom: 6px;
+          margin-top: 12px;
+          margin-bottom: 4px;
           page-break-inside: avoid;
           break-inside: avoid;
           text-align: right;
@@ -608,18 +608,23 @@ export function printClinicRecord(
         }
        .signatures-grid {
           display: grid;
-          grid-template-columns: repeat(3, auto);
-          gap: 4px 18px;
+          grid-template-columns: repeat(3, minmax(0, max-content));
+          gap: 2px 14px;
           align-items: center;
           justify-content: end;
+          direction: rtl;
+        }
+        .signatures-grid > * {
+          direction: ltr;
         }
         .signature-item {
           display: flex;
           align-items: center;
-          gap: 4px;
+          gap: 2px;
           white-space: nowrap;
           height: 26px;
           line-height: 1;
+          justify-content: flex-start;
         }
         .sig-label {
           font-size: 10.5pt;
@@ -637,7 +642,7 @@ export function printClinicRecord(
           display: inline-flex;
           align-items: center;
           justify-content: flex-start;
-          gap: 3px;
+          gap: 2px;
           height: 24px;
           flex-shrink: 0;
         }
@@ -652,9 +657,10 @@ export function printClinicRecord(
           border: none;
           border-bottom: none;
           background: transparent;
+          filter: none;
         }
         .sig-e-label {
-          font-size: 8.5pt;
+          font-size: 8pt;
           color: #999;
           flex-shrink: 0;
         }
@@ -664,6 +670,7 @@ export function printClinicRecord(
           height: 24px;
           vertical-align: middle;
           border-bottom: none;
+          border: none;
         }
        .psych-results {
          padding-left: 2em;
