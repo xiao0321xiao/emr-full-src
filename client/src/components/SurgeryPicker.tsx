@@ -267,7 +267,7 @@ export function SurgeryPicker({
 
   return (
     <Dialog open={open} onOpenChange={(openVal) => !openVal && onClose()}>
-      <DialogContent className="max-w-4xl w-[92vw] h-[80vh] flex flex-col p-0 gap-0">
+      <DialogContent className="max-w-4xl w-[92vw] h-[80vh] flex flex-col p-0 gap-0" showCloseButton={false}>
         <DialogHeader className="px-5 py-3 border-b border-slate-200 flex-shrink-0">
           <div className="flex items-center justify-between">
             <DialogTitle className="text-base font-semibold text-slate-800">

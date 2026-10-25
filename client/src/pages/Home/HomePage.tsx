@@ -258,7 +258,7 @@ const HomePage = () => {
                                 />
                                 <label
                                   htmlFor={`qr-scale-${scale.key}`}
-                                  className="text-sm text-slate-600 cursor-pointer flex-1 truncate"
+                                  className="text-sm text-slate-600 cursor-pointer flex-1 break-words leading-snug"
                                 >
                                   {scale.name}
                                 </label>
@@ -277,7 +277,7 @@ const HomePage = () => {
                         />
                         <label
                           htmlFor={`qr-scale-${scale.key}`}
-                          className="text-sm text-slate-700 cursor-pointer flex-1"
+                          className="text-sm text-slate-700 cursor-pointer flex-1 break-words leading-snug"
                         >
                           {scale.name}
                         </label>
