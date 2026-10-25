@@ -1,6 +1,7 @@
 import React from 'react';
 import { Image } from '@client/src/components/ui/image';
 import type { HospitalCertificate } from '@shared/api.interface';
+import { translateDiagnosisString } from '@client/src/utils/icd-diagnosis-map';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
@@ -22,25 +23,62 @@ const conditionLabel = (condition?: string): string => {
 const FieldLine: React.FC<{
   label: string;
   value: string;
-  width?: string;
-  labelWidth?: string;
+  width?: string | number;
+  labelWidth?: string | number;
   suffix?: string;
 }> = ({ label, value, width = 'auto', labelWidth = 'auto', suffix = '' }) => (
-  <div className="inline-flex items-end" style={{ width }}>
-    <span className="text-slate-900" style={{ width: labelWidth, flexShrink: 0, fontSize: 22 }}>
-      {label}
-    </span>
-    <span
-      className="text-slate-900 border-b border-slate-900 text-center flex-1"
-      style={{ fontSize: 22, minHeight: 30, lineHeight: 1.4 }}
-    >
-      {value || '\u00A0'}
-    </span>
-    {suffix && (
-      <span className="text-slate-900 ml-1" style={{ fontSize: 22 }}>
-        {suffix}
+  <div
+    style={{
+      display: 'inline-block',
+      width: typeof width === 'number' ? `${width}px` : width,
+      verticalAlign: 'bottom',
+    }}
+  >
+    <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+      <span
+        style={{
+          fontFamily: '"SimSun", "宋体", serif',
+          fontSize: 22,
+          color: '#000',
+          width: typeof labelWidth === 'number' ? `${labelWidth}px` : labelWidth,
+          flexShrink: 0,
+          whiteSpace: 'nowrap',
+          lineHeight: 1.4,
+        }}
+      >
+        {label}
       </span>
-    )}
+      <span
+        style={{
+          fontFamily: '"SimSun", "宋体", serif',
+          fontSize: 22,
+          color: '#000',
+          flex: 1,
+          borderBottom: '1px solid #000',
+          minHeight: 32,
+          lineHeight: 1.4,
+          textAlign: 'left',
+          paddingLeft: 2,
+        }}
+      >
+        {value || '\u00A0'}
+      </span>
+      {suffix && (
+        <span
+          style={{
+            fontFamily: '"SimSun", "宋体", serif',
+            fontSize: 22,
+            color: '#000',
+            marginLeft: 4,
+            flexShrink: 0,
+            lineHeight: 1.4,
+            paddingBottom: 1,
+          }}
+        >
+          {suffix}
+        </span>
+      )}
+    </div>
   </div>
 );
 
@@ -49,143 +87,199 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   className = '',
 }) => {
   return (
-    <div
-      className={`bg-white print:bg-white ${className}`}
-      style={{
-        fontFamily: '"SimSun", "宋体", "STSong", "FangSong", "仿宋", serif',
-      }}
-    >
+    <div className={className} style={{ fontFamily: '"SimSun", "宋体", serif' }}>
       <div
-        className="mx-auto bg-white"
-        style={{ width: '210mm', minHeight: '297mm', padding: '20mm 18mm' }}
+        style={{
+          width: '210mm',
+          minHeight: '297mm',
+          padding: '20mm 20mm',
+          background: '#fff',
+          color: '#000',
+          margin: '0 auto',
+          boxSizing: 'border-box',
+        }}
       >
-        {/* 顶部区域：三栏布局 */}
-        <div className="flex items-start justify-between mb-2">
-          {/* 左侧：原二维码位置，留空 */}
-          <div style={{ width: 120 }} />
+        {/* 顶部标题区 */}
+        <div style={{ position: 'relative', marginBottom: 8 }}>
+          {/* 右上角登记号 */}
+          <div
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              textAlign: 'right',
+              fontSize: 18,
+              fontFamily: '"SimSun", "宋体", serif',
+              color: '#000',
+            }}
+          >
+            登记号：
+            <span style={{ letterSpacing: 1 }}>{data.registrationNo || ''}</span>
+          </div>
 
-          {/* 中间：医院名 + 住院证 */}
-          <div className="flex-1 text-center">
+          {/* 中间医院名 + 住院证 */}
+          <div style={{ textAlign: 'center' }}>
             <div
-              className="font-bold text-slate-900 tracking-wider"
-              style={{ fontSize: 36, lineHeight: 1.3 }}
+              style={{
+                fontFamily: '"SimSun", "宋体", serif',
+                fontSize: 36,
+                fontWeight: 'bold',
+                color: '#000',
+                letterSpacing: '0.1em',
+                lineHeight: 1.3,
+              }}
             >
               奶龙国第一人民医院
             </div>
             <div
-              className="font-bold text-slate-900 tracking-[0.5em]"
-              style={{ fontSize: 36, lineHeight: 1.5, marginTop: 4 }}
+              style={{
+                fontFamily: '"SimSun", "宋体", serif',
+                fontSize: 34,
+                fontWeight: 'bold',
+                color: '#000',
+                letterSpacing: '0.8em',
+                lineHeight: 1.5,
+                marginTop: 6,
+                paddingLeft: '0.8em',
+              }}
             >
               住&nbsp;院&nbsp;证
             </div>
           </div>
-
-          {/* 右侧：登记号（去掉条形码） */}
-          <div style={{ width: 200, textAlign: 'right' }}>
-            <div className="text-slate-900 font-bold" style={{ fontSize: 22, marginTop: 60 }}>
-              登记号：
-              <span className="tracking-widest">{data.registrationNo || ''}</span>
-            </div>
-          </div>
         </div>
 
-        {/* 顶部黑线分隔 */}
-        <div className="border-b-2 border-slate-900 mb-6" />
+        {/* 顶部粗黑横线 */}
+        <div style={{ borderBottom: '3px solid #000', marginTop: 12, marginBottom: 24 }} />
 
-        {/* 内容区：逐行字段，与样本布局一致 */}
-        <div className="space-y-5 text-slate-900">
-          {/* 第一行：姓名 / 性别 / 年龄 */}
-          <div className="flex items-start gap-8">
-            <FieldLine label="姓名：" value={data.patientName || ''} width="30%" />
-            <FieldLine label="性别：" value={data.patientGender || ''} width="22%" />
-            <FieldLine label="年龄：" value={data.patientAge || ''} width="22%" suffix="岁" />
+        {/* 内容区：逐行字段 */}
+        <div style={{ color: '#000' }}>
+          {/* 第1行：姓名 / 性别 / 年龄 */}
+          <div style={{ marginBottom: 22 }}>
+            <FieldLine label="姓名：" value={data.patientName || ''} width={260} labelWidth={70} />
+            <span style={{ display: 'inline-block', width: 40 }} />
+            <FieldLine label="性别：" value={data.patientGender || ''} width={160} labelWidth={70} />
+            <span style={{ display: 'inline-block', width: 40 }} />
+            <FieldLine label="年龄：" value={data.patientAge || ''} width={160} labelWidth={70} suffix="岁" />
           </div>
 
-          {/* 第二行：联系电话 */}
-          <div className="flex items-start">
-            <FieldLine label="联系电话：" value={data.contactPhone || ''} width="45%" />
+          {/* 第2行：联系电话 */}
+          <div style={{ marginBottom: 22 }}>
+            <FieldLine label="联系电话：" value={data.contactPhone || ''} width={380} labelWidth={100} />
           </div>
 
-          {/* 第三行：联系人 / 联系人电话 */}
-          <div className="flex items-start gap-8">
-            <FieldLine label="联系人：" value={data.contactPerson || ''} width="35%" />
-            <FieldLine label="联系人电话：" value={data.contactPersonPhone || ''} width="45%" />
+          {/* 第3行：联系人 / 联系人电话 */}
+          <div style={{ marginBottom: 22 }}>
+            <FieldLine label="联系人：" value={data.contactPerson || ''} width={280} labelWidth={80} />
+            <span style={{ display: 'inline-block', width: 50 }} />
+            <FieldLine label="联系人电话：" value={data.contactPersonPhone || ''} width={320} labelWidth={110} />
           </div>
 
-          {/* 第四行：初步诊断 */}
-          <div className="flex items-start">
+          {/* 第4行：初步诊断（下划线横贯整行） */}
+          <div style={{ marginBottom: 22 }}>
             <FieldLine
               label="初步诊断："
-              value={data.preliminaryDiagnosis || ''}
+              value={translateDiagnosisString(data.preliminaryDiagnosis || '')}
               width="100%"
+              labelWidth={100}
             />
           </div>
 
-          {/* 第五行：预约科室 */}
-          <div className="flex items-start">
-            <FieldLine label="预约科室：" value={data.appointmentDepartment || ''} width="60%" />
+          {/* 第5行：预约科室 */}
+          <div style={{ marginBottom: 22 }}>
+            <FieldLine label="预约科室：" value={data.appointmentDepartment || ''} width={420} labelWidth={100} />
           </div>
 
-          {/* 第六行：预约病区 */}
-          <div className="flex items-start">
-            <FieldLine label="预约病区：" value={data.appointmentWard || ''} width="100%" />
+          {/* 第6行：预约病区（下划线横贯整行） */}
+          <div style={{ marginBottom: 22 }}>
+            <FieldLine
+              label="预约病区："
+              value={data.appointmentWard || ''}
+              width="100%"
+              labelWidth={100}
+            />
           </div>
 
-          {/* 第七行：门诊日期 / 病情 / 是否日间 */}
-          <div className="flex items-start gap-6">
+          {/* 第7行：门诊日期 / 病情 / 是否日间 */}
+          <div style={{ marginBottom: 22 }}>
             <FieldLine
               label="门诊日期："
               value={formatDate(data.outpatientDate)}
-              width="28%"
+              width={240}
+              labelWidth={90}
             />
-            <FieldLine label="病情：" value={conditionLabel(data.condition)} width="22%" />
+            <span style={{ display: 'inline-block', width: 40 }} />
+            <FieldLine label="病情：" value={conditionLabel(data.condition)} width={160} labelWidth={60} />
+            <span style={{ display: 'inline-block', width: 40 }} />
             <FieldLine
-              label="是否日间"
+              label="是否日间："
               value={data.isDaycare ? '是' : '否'}
-              width="18%"
+              width={160}
+              labelWidth={90}
             />
           </div>
 
-          {/* 第八行：住院押金 */}
-          <div className="flex items-start">
+          {/* 第8行：住院押金 */}
+          <div style={{ marginBottom: 22 }}>
             <FieldLine
               label="住院押金："
               value={data.depositAmount != null ? String(data.depositAmount) : ''}
-              width="45%"
+              width={320}
+              labelWidth={100}
               suffix="元"
             />
           </div>
 
-          {/* 第九行：申请科室 / 开证医师 / 医生签字 */}
-          <div className="flex items-start justify-between">
-            <div className="flex items-start" style={{ width: '35%' }}>
-              <FieldLine label="申请科室：" value={data.applyDepartment || ''} width="100%" />
-            </div>
-            <div className="flex items-start" style={{ width: '30%' }}>
-              <FieldLine label="开证医师：" value={data.prescribingDoctorName || ''} width="100%" />
-            </div>
-            <div style={{ width: '25%' }}>
-              <div className="flex items-end">
-                <span className="text-slate-900" style={{ fontSize: 22, flexShrink: 0 }}>
+          {/* 第9行：申请科室 / 开证医师 / 医生签字 */}
+          <div style={{ marginBottom: 22, display: 'flex', alignItems: 'flex-end' }}>
+            <FieldLine label="申请科室：" value={data.applyDepartment || ''} width={260} labelWidth={90} />
+            <span style={{ display: 'inline-block', width: 30 }} />
+            <FieldLine label="开证医师：" value={data.prescribingDoctorName || ''} width={220} labelWidth={90} />
+            <span style={{ display: 'inline-block', width: 30 }} />
+            {/* 医生签字 */}
+            <div style={{ flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+                <span
+                  style={{
+                    fontFamily: '"SimSun", "宋体", serif',
+                    fontSize: 22,
+                    color: '#000',
+                    flexShrink: 0,
+                    whiteSpace: 'nowrap',
+                    lineHeight: 1.4,
+                  }}
+                >
                   医生签字：
                 </span>
                 <div
-                  className="border-b border-slate-900 flex-1 relative"
-                  style={{ minHeight: 30 }}
+                  style={{
+                    flex: 1,
+                    borderBottom: '1px solid #000',
+                    minHeight: 32,
+                    position: 'relative',
+                  }}
                 >
                   {data.doctorSignature ? (
                     <Image
                       src={data.doctorSignature}
                       alt="医生签名"
-                      className="absolute right-2 bottom-0 h-12 w-auto opacity-90"
-                      style={{ transform: 'rotate(-5deg)' }}
+                      style={{
+                        position: 'absolute',
+                        right: 8,
+                        bottom: 2,
+                        height: 44,
+                        width: 'auto',
+                        transform: 'rotate(-5deg)',
+                      }}
                     />
                   ) : (
                     <span
-                      className="absolute right-2 bottom-0 text-slate-700"
                       style={{
+                        position: 'absolute',
+                        right: 8,
+                        bottom: 2,
                         fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-                        fontSize: 24,
+                        fontSize: 26,
+                        color: '#000',
                       }}
                     >
                       {data.prescribingDoctorName || ''}
@@ -197,28 +291,9 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           </div>
         </div>
 
-        {/* 底部黑线 */}
-        <div className="border-b-2 border-slate-900 mt-6" />
+        {/* 底部粗黑横线 */}
+        <div style={{ borderBottom: '3px solid #000', marginTop: 16 }} />
       </div>
-
-      <style>{`
-        @media print {
-          @page {
-            size: A4 portrait;
-            margin: 0;
-          }
-          body {
-            background: white !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-            margin: 0;
-            padding: 0;
-          }
-          .print-only-margin {
-            display: block;
-          }
-        }
-      `}</style>
     </div>
   );
 };

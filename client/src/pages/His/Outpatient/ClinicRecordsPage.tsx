@@ -560,12 +560,9 @@ export default function ClinicRecordsPage() {
             <meta charSet="UTF-8" />
             <title>住院证 - {cert.registrationNo}</title>
             <style>{`
-              @page { size: A4; margin: 15mm; }
-              body { margin: 0; padding: 0; font-family: "SimSun", "宋体", serif; }
+              @page { size: A4; margin: 0; }
+              body { margin: 0; padding: 0; }
               * { box-sizing: border-box; }
-              table { border-collapse: collapse; width: 100%; }
-              td { border: 1px solid #94a3b8; padding: 6px 12px; }
-              .bg-slate-50 { background-color: #f8fafc; }
             `}</style>
           </head>
           <body>

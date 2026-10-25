@@ -106,12 +106,95 @@ export const ICD_DIAGNOSIS_MAP: Record<string, string> = {
   'selective-mutism': '选择性缄默症',
   'reactive-attachment': '反应性依恋障碍',
   'disinhibited-social': '脱抑制性社会参与障碍',
+  // 双相谱系补充
+  'bipolar-hypomania': '双相情感障碍，目前为轻躁狂发作',
+  // 人格与行为
+  'antisocial-personality': '反社会性人格障碍',
+  // 性功能补充
+  'male-hypoactive': '男性性欲低下障碍',
+  'micropenis': '小阴茎',
+  'phimosis': '包茎',
+  'sexual-masochism': '性受虐障碍',
+  'pedophilia-male': '恋童障碍（男性指向）',
+  // 外科/男科
+  'postpartum-hemorrhage': '产后出血',
+  'balanoposthitis': '龟头包皮炎',
+  // 眼科
+  'myopia': '近视',
+  'astigmatism': '散光',
+  // 内分泌
+  'precocious-puberty': '性早熟',
 };
+
+import { GENERAL_DIAGNOSES } from '@client/src/data/general-diagnoses';
+
+let generalDiagnosisMap: Record<string, string> | null = null;
+
+function getGeneralDiagnosisMap(): Record<string, string> {
+  if (!generalDiagnosisMap) {
+    generalDiagnosisMap = {};
+    for (const d of GENERAL_DIAGNOSES) {
+      generalDiagnosisMap[d.key] = d.name;
+    }
+  }
+  return generalDiagnosisMap;
+}
 
 /**
  * 获取诊断展示名
- * 优先用映射字典中的中文名，兜底用传入的 fallback，最后用原始 key
+ * 查找优先级：
+ * 1. ICD_DIAGNOSIS_MAP 精确匹配
+ * 2. 去掉 custom- 前缀后再查 ICD_DIAGNOSIS_MAP
+ * 3. GENERAL_DIAGNOSES 精确匹配
+ * 4. 去掉 custom- 前缀后查 GENERAL_DIAGNOSES
+ * 5. fallback 名称
+ * 6. 去掉 custom-/custom-user- 前缀后的 key（兜底显示至少去掉前缀）
  */
 export function getDiagnosisDisplayName(diseaseKey: string, fallback?: string): string {
-  return ICD_DIAGNOSIS_MAP[diseaseKey] || fallback || diseaseKey;
+  if (!diseaseKey) return fallback || '';
+  if (ICD_DIAGNOSIS_MAP[diseaseKey]) return ICD_DIAGNOSIS_MAP[diseaseKey];
+
+  const noCustomPrefix = diseaseKey.replace(/^custom-/, '');
+  if (noCustomPrefix !== diseaseKey && ICD_DIAGNOSIS_MAP[noCustomPrefix]) {
+    return ICD_DIAGNOSIS_MAP[noCustomPrefix];
+  }
+
+  const generalMap = getGeneralDiagnosisMap();
+  if (generalMap[diseaseKey]) return generalMap[diseaseKey];
+  if (noCustomPrefix !== diseaseKey && generalMap[noCustomPrefix]) {
+    return generalMap[noCustomPrefix];
+  }
+
+  if (fallback && fallback !== diseaseKey) return fallback;
+
+  if (diseaseKey.startsWith('custom-user-')) {
+    return diseaseKey.replace(/^custom-user-/, '');
+  }
+  return noCustomPrefix || diseaseKey;
+}
+
+export const n = getDiagnosisDisplayName;
+
+/**
+ * 将诊断字符串中的英文 slug 全部替换为中文
+ * 支持分号、逗号、顿号分隔的多个诊断
+ * 例如："pica; redundant-prepuce; hemorrhoids" → "异食癖；包皮过长；痔"
+ */
+export function translateDiagnosisString(diagnosisStr: string): string {
+  if (!diagnosisStr) return '';
+  // 按分隔符拆分，保留原分隔符
+  const parts = diagnosisStr.split(/([；;，,、\n])/g);
+  return parts.map((part) => {
+    // 分隔符直接返回
+    if (/^[；;，,、\n]$/.test(part)) return part;
+    const trimmed = part.trim();
+    if (!trimmed) return part;
+    // 尝试翻译
+    const translated = getDiagnosisDisplayName(trimmed);
+    // 如果翻译结果和原key不同（说明找到了中文名），替换
+    if (translated !== trimmed && translated !== trimmed.replace(/^custom-/, '')) {
+      return part.replace(trimmed, translated);
+    }
+    return part;
+  }).join('');
 }

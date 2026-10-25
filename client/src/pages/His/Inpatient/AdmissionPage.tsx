@@ -759,6 +759,46 @@ export default function AdmissionPage() {
     setCertPrintOpen(true);
   };
 
+  // 新窗口打印住院证
+  const handlePrintCert = async (): Promise<void> => {
+    if (!printCertData) return;
+    try {
+      const HospitalCertificatePrintMod = await import('@client/src/components/HospitalCertificatePrint');
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const html = renderToStaticMarkup(
+        <html>
+          <head>
+            <meta charSet="UTF-8" />
+            <title>住院证 - {printCertData.registrationNo}</title>
+            <style>{`
+              @page { size: A4; margin: 0; }
+              body { margin: 0; padding: 0; }
+              * { box-sizing: border-box; }
+            `}</style>
+          </head>
+          <body>
+            <HospitalCertificatePrintMod.default data={printCertData} />
+          </body>
+        </html>
+      );
+      const printWin = window.open('', '_blank', 'width=900,height=700');
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(`<!DOCTYPE html>${html}`);
+        printWin.document.close();
+        printWin.onload = () => {
+          printWin.focus();
+          printWin.print();
+        };
+      } else {
+        toast.error('请允许弹出窗口以打印住院证');
+      }
+    } catch (err: unknown) {
+      logger.error('打印住院证失败', err);
+      toast.error('打印住院证失败');
+    }
+  };
+
   /**
    * 更新指定住院证的状态（写入 localStorage）
    * 入院登记成功后调用，将状态从 pending 改为 admitted
@@ -1439,14 +1479,14 @@ export default function AdmissionPage() {
              >
                关闭
              </button>
-             <button
-               type="button"
-               onClick={() => window.print()}
-               className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
-             >
-               <Printer size={16} />
-               打印住院证
-             </button>
+              <button
+                type="button"
+                onClick={handlePrintCert}
+                className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+              >
+                <Printer size={16} />
+                打印住院证
+              </button>
            </DialogFooter>
          </DialogContent>
        </Dialog>
