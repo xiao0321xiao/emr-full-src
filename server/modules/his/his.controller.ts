@@ -236,43 +236,48 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
    @IsString()
    @IsOptional()
    @MaxLength(10)
-   gender!: string;
+    gender!: string;
 
-   @IsString()
-   @IsOptional()
-   @MaxLength(20)
-   age!: string;
+    @IsString()
+    @IsOptional()
+    @MaxLength(20)
+    age!: string;
 
-   @IsString()
-   @IsOptional()
-   @MaxLength(20)
-   phone!: string;
+    @IsString()
+    @IsOptional()
+    @MaxLength(20)
+    birthDate!: string;
 
-   @IsString()
-   @IsOptional()
-   @MaxLength(30)
-   idCard!: string;
+    @IsString()
+    @IsOptional()
+    @MaxLength(20)
+    phone!: string;
 
-   @IsString()
-   @IsOptional()
-   address!: string;
+    @IsString()
+    @IsOptional()
+    @MaxLength(30)
+    idCard!: string;
 
-   @IsString()
-   @IsOptional()
-   @MaxLength(100)
-   department!: string;
+    @IsString()
+    @IsOptional()
+    address!: string;
 
-   @IsString()
-   @IsOptional()
-   diagnosis!: string;
+    @IsString()
+    @IsOptional()
+    @MaxLength(100)
+    department!: string;
 
-   @IsString()
-   @IsOptional()
-   @MaxLength(20)
-   patientType!: string;
- }
+    @IsString()
+    @IsOptional()
+    diagnosis!: string;
 
- class UpdatePatientDto implements UpdatePatientRequest {
+    @IsString()
+    @IsOptional()
+    @MaxLength(20)
+    patientType!: string;
+  }
+
+  class UpdatePatientDto implements UpdatePatientRequest {
    @IsString()
    @IsOptional()
    @MaxLength(100)
@@ -283,46 +288,51 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
    @MaxLength(10)
    gender!: string;
 
-   @IsString()
-   @IsOptional()
-   @MaxLength(20)
-   age!: string;
+    @IsString()
+    @IsOptional()
+    @MaxLength(20)
+    age!: string;
 
-   @IsString()
-   @IsOptional()
-   @MaxLength(20)
-   phone!: string;
+    @IsString()
+    @IsOptional()
+    @MaxLength(20)
+    birthDate!: string;
 
-   @IsString()
-   @IsOptional()
-   @MaxLength(30)
-   idCard!: string;
+    @IsString()
+    @IsOptional()
+    @MaxLength(20)
+    phone!: string;
 
-   @IsString()
-   @IsOptional()
-   address!: string;
+    @IsString()
+    @IsOptional()
+    @MaxLength(30)
+    idCard!: string;
 
-   @IsString()
-   @IsOptional()
-   @MaxLength(100)
-   department!: string;
+    @IsString()
+    @IsOptional()
+    address!: string;
 
-   @IsString()
-   @IsOptional()
-   diagnosis!: string;
+    @IsString()
+    @IsOptional()
+    @MaxLength(100)
+    department!: string;
 
-   @IsString()
-   @IsOptional()
-   @MaxLength(20)
-   patientType!: string;
+    @IsString()
+    @IsOptional()
+    diagnosis!: string;
 
-   @IsString()
-   @IsOptional()
-   @MaxLength(20)
-   status!: string;
- }
+    @IsString()
+    @IsOptional()
+    @MaxLength(20)
+    patientType!: string;
 
- class CreateHisAdmissionRequestDto implements CreateHisAdmissionRequestRequest {
+    @IsString()
+    @IsOptional()
+    @MaxLength(20)
+    status!: string;
+  }
+
+  class CreateHisAdmissionRequestDto implements CreateHisAdmissionRequestRequest {
   @IsString()
   @IsNotEmpty({ message: '患者ID不能为空' })
   patientId!: string;

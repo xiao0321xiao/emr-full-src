@@ -1047,9 +1047,10 @@ const ClinicRecordPage = () => {
                const visible = signatureVisible[name] !== false;
                const showSig = hasSig && visible;
                const total = printDisplayDoctors.length;
-               const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
-               const colStart = total === 5 && idx === 3 ? 2 : total === 4 && idx === 2 ? 2 : 1;
-                const itemStyle = isSecondRow && total <= 5 ? `grid-column-start: ${colStart};` : '';
+                const lastRowCount = total % 3 === 0 ? 3 : total % 3;
+                const isLastRow = idx >= total - lastRowCount;
+                const colStart = (3 - lastRowCount + 1) + (idx - (total - lastRowCount));
+                const itemStyle = isLastRow && total % 3 !== 0 ? `grid-column-start: ${colStart};` : '';
                 return `
                   <div class="signature-item" style="${itemStyle}">
                     <span class="sig-label">医师签名：</span>
@@ -2664,40 +2665,39 @@ const ClinicRecordPage = () => {
                         const hasSig = resolveHasSignature(name);
                         const visible = signatureVisible[name] !== false;
                         const showSig = hasSig && visible;
-                        const total = displayDoctors.length;
-                        const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
-                        const secondRowCount = total - 3;
-                const colStart = idx - total + 4;
-                        return (
-                           <div
-                             key={name}
-                             role="button"
-                             tabIndex={0}
-                             aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
-                             onClick={() => toggleSignature(name)}
-                             onKeyDown={(e) => {
-                               if (e.key === 'Enter' || e.key === ' ') {
-                                 e.preventDefault();
-                                 toggleSignature(name);
-                               }
-                             }}
-                             style={{
-                               display: 'grid',
-                               gridTemplateColumns: '72px 48px 120px',
-                               gap: '0 4px',
-                               alignItems: 'center',
-                               whiteSpace: 'nowrap',
-                               height: '26px',
-                               lineHeight: 1,
-                               cursor: 'pointer',
-                               userSelect: 'none',
-                               padding: '0 2px',
-                               borderRadius: '2px',
-                               border: '1px dashed transparent',
-                               transition: 'border-color 0.15s, background-color 0.15s',
-                               direction: 'ltr',
-                               width: '248px',
-                               ...(isSecondRow && total <= 5 ? { gridColumnStart: colStart } : {}),
+                         const total = displayDoctors.length;
+                         const lastRowCount = total % 3 === 0 ? 3 : total % 3;
+                         const isLastRow = idx >= total - lastRowCount;
+                         const colStart = (3 - lastRowCount + 1) + (idx - (total - lastRowCount));
+                         return (
+                            <div
+                              key={name}
+                              role="button"
+                              tabIndex={0}
+                              aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
+                              onClick={() => toggleSignature(name)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  toggleSignature(name);
+                                }
+                              }}
+                              style={{
+                                display: 'grid',
+                                gridTemplateColumns: '72px 48px 120px',
+                                gap: '0 4px',
+                                alignItems: 'center',
+                                whiteSpace: 'nowrap',
+                                height: '26px',
+                                lineHeight: 1,
+                                cursor: 'pointer',
+                                userSelect: 'none',
+                                padding: '0 2px',
+                                borderRadius: '2px',
+                                border: '1px dashed transparent',
+                                transition: 'border-color 0.15s, background-color 0.15s',
+                                width: '248px',
+                                ...(isLastRow && total % 3 !== 0 ? { gridColumnStart: colStart } : {}),
                              }}
                                onMouseEnter={(e) => {
                                  e.currentTarget.style.borderColor = '#cbd5e0';

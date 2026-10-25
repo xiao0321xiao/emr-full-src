@@ -126,7 +126,20 @@ interface Patient {
   diagnosis?: string;
 }
 
-const mockPatients: Patient[] = [];
+const defaultPatients: Patient[] = [
+  {
+    id: 'pt_lei_qiyuan_default',
+    name: '雷琪媛',
+    gender: '女',
+    age: 17,
+    department: '精神心理科门诊',
+    status: '待诊',
+    regNo: 'MZ20261025018',
+    visitNo: '001',
+    phone: '',
+    diagnosis: '',
+  },
+];
 
 const CLINIC_DEPARTMENTS: HisDepartment[] = EXTRA_DEPARTMENTS;
 
@@ -510,7 +523,7 @@ export default function ClinicWorkstationPage() {
     } catch {
       // ignore
     }
-    return mockPatients;
+    return defaultPatients;
   });
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
 
@@ -547,7 +560,7 @@ export default function ClinicWorkstationPage() {
     patientSearchTimerRef.current = setTimeout(async () => {
       setPatientSearching(true);
       try {
-        const res = await hisApi.searchPatients({ keyword: kw, pageSize: 10 });
+        const res = await hisApi.searchPatients({ keyword: kw, pageSize: 20 });
         const existingIds = new Set(patientList.map((p) => p.id));
         const results: import('@client/src/data/patients').Patient[] = res.items
           .filter((item) => !existingIds.has(item.id))
@@ -3462,7 +3475,7 @@ export default function ClinicWorkstationPage() {
                   <Textarea
                     value={peGeneral}
                     onChange={(e) => setPeGeneral(e.target.value)}
-                    placeholder="T: ℃ P: 次/分 R: 次/分 BP: mmHg 神志清楚，精神可"
+                    placeholder="体温：℃ 脉搏：次/分 呼吸：次/分 血压：mmHg 神志清楚，精神可"
                     rows={2}
                   />
                 </div>

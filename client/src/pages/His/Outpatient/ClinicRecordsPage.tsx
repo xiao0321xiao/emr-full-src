@@ -1508,25 +1508,24 @@ export default function ClinicRecordsPage() {
                            );
                          }
                           return (
-                            <div className="flex justify-end pt-1">
-                              <div
-                                className="grid"
-                                style={{
-                                  gridTemplateColumns: 'repeat(3, max-content)',
-                                  gap: '2px 14px',
-                                  alignItems: 'center',
-                                  justifyContent: 'end',
-                                  direction: 'rtl',
-                                }}
-                              >
-                                {validNames.map((name: string, idx: number) => {
-                                  const hasSig = hasDoctorSignature(name);
-                                  const visible = signatureVisible[name] !== false;
-                                  const showSig = hasSig && visible;
-                                  const total = validNames.length;
-                                  const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
-                                   const secondRowCount = total - 3;
-                                   const colStart = idx - total + 4;
+                             <div className="flex justify-end pt-1">
+                               <div
+                                 className="grid"
+                                 style={{
+                                   gridTemplateColumns: 'repeat(3, max-content)',
+                                   gap: '2px 14px',
+                                   alignItems: 'center',
+                                   justifyContent: 'end',
+                                 }}
+                               >
+                                 {validNames.map((name: string, idx: number) => {
+                                   const hasSig = hasDoctorSignature(name);
+                                   const visible = signatureVisible[name] !== false;
+                                   const showSig = hasSig && visible;
+                                   const total = validNames.length;
+                                   const lastRowCount = total % 3 === 0 ? 3 : total % 3;
+                                   const isLastRow = idx >= total - lastRowCount;
+                                   const colStart = isLastRow ? (3 - lastRowCount + 1) + (idx - (total - lastRowCount)) : undefined;
                                   return (
                                     <div
                                       key={name}
@@ -1553,10 +1552,9 @@ export default function ClinicRecordsPage() {
                                         borderRadius: '2px',
                                         border: '1px dashed transparent',
                                         transition: 'border-color 0.15s, background-color 0.15s',
-                                        direction: 'ltr',
-                                        ...(isSecondRow && total <= 5
-                                          ? { gridColumnStart: colStart }
-                                          : {}),
+                                         ...(isLastRow && total % 3 !== 0
+                                           ? { gridColumnStart: colStart }
+                                           : {}),
                                       }}
                                       onMouseEnter={(e) => {
                                         e.currentTarget.style.borderColor = '#cbd5e0';
