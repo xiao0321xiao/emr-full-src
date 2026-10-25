@@ -5547,14 +5547,14 @@ const ClinicConsultPage = () => {
                       )}
                     </div>
                     <button
-                      type="button"
-                      onClick={(e) => openSigUpload(name, e)}
-                      className="text-white/30 hover:text-white/80 transition-colors p-0.5"
-                      title={`设置 ${name} 的电子签名`}
-                      aria-label={`设置 ${name} 的电子签名`}
-                    >
-                      <Settings className="w-3 h-3" />
-                    </button>
+                       type="button"
+                       onClick={(e) => openSigUpload(name, e)}
+                       className="ml-0.5 w-5 h-5 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white/70 hover:text-white transition-all"
+                       title={`设置 ${name} 的电子签名`}
+                       aria-label={`设置 ${name} 的电子签名`}
+                     >
+                       <Settings className="w-3.5 h-3.5" />
+                     </button>
                   </div>
                 );
               })}
