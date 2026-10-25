@@ -68,7 +68,7 @@ const INITIAL_LONG_TERM_ORDERS: OrderItem[] = [
     route: '口服',
     startTime: '2026-10-20 08:00',
     status: 'ongoing',
-    doctor: '张医生',
+    doctor: '刘桂芳',
   },
   {
     id: 'lt-2',
@@ -80,7 +80,7 @@ const INITIAL_LONG_TERM_ORDERS: OrderItem[] = [
     route: '口服',
     startTime: '2026-10-20 08:00',
     status: 'ongoing',
-    doctor: '张医生',
+    doctor: '刘桂芳',
   },
   {
     id: 'lt-3',
@@ -92,7 +92,7 @@ const INITIAL_LONG_TERM_ORDERS: OrderItem[] = [
     route: '-',
     startTime: '2026-10-20 08:00',
     status: 'ongoing',
-    doctor: '李医生',
+    doctor: '李晓红',
   },
 ];
 
@@ -107,7 +107,7 @@ const INITIAL_TEMP_ORDERS: OrderItem[] = [
     route: '-',
     execTime: '2026-10-22 09:00',
     status: 'completed',
-    doctor: '王医生',
+    doctor: '曹雪梅',
   },
   {
     id: 'tmp-2',
@@ -119,7 +119,7 @@ const INITIAL_TEMP_ORDERS: OrderItem[] = [
     route: '-',
     execTime: '2026-10-23 10:00',
     status: 'pending',
-    doctor: '张医生',
+    doctor: '高伟明',
   },
 ];
 
