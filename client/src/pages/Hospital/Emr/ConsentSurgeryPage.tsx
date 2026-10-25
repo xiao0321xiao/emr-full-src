@@ -460,16 +460,7 @@ export default function ConsentSurgeryPage() {
               color: #1a365d !important;
               line-height: 1.2 !important;
             }
-           .print-header-en {
-             font-size: 10px !important;
-             color: #64748b !important;
-             letter-spacing: 0.22em !important;
-             font-family: Georgia, serif !important;
-             margin-top: 2px !important;
-             text-align: justify !important;
-             text-align-last: justify !important;
-           }
-           .print-header-right {
+            .print-header-right {
              display: none !important;
            }
         }

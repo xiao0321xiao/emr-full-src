@@ -215,7 +215,7 @@ export default function IcuPatientsPage() {
                 <TableHead className="w-16">年龄</TableHead>
                 <TableHead>诊断</TableHead>
                 <TableHead className="w-36">入科时间</TableHead>
-                <TableHead className="w-28 text-center">APACHE II 评分</TableHead>
+                <TableHead className="w-36 text-center">急性生理与慢性健康评分 APACHE II</TableHead>
                 <TableHead className="w-24 text-center">呼吸机</TableHead>
                 <TableHead className="w-20 text-center">状态</TableHead>
               </TableRow>

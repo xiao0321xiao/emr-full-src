@@ -21,7 +21,8 @@ const AnnouncementBanner = () => {
           setAnnouncement(result.announcement);
         }
       } catch (err: unknown) {
-        logger.error('获取公告失败', err);
+        // 公告为可选展示功能，接口异常时降级不显示即可，不打 error
+        logger.debug('获取公告失败', err);
       } finally {
         setLoading(false);
       }

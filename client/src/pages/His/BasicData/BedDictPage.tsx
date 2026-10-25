@@ -55,7 +55,7 @@ const STATUS_MAP: Record<string, { label: string; className: string }> = {
 const BED_TYPE_MAP: Record<string, string> = {
   general: '普通',
   icu: '重症',
-  vip: 'VIP',
+  vip: '贵宾(VIP)',
   isolation: '隔离',
   single: '单人',
   double: '双人',

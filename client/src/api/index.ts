@@ -246,7 +246,13 @@ export async function getUserProfile(): Promise<UserProfileResponse> {
     });
     return response.data;
   } catch (error) {
-    logger.error('获取用户信息失败', error);
+    const status = (error as { response?: { status?: number } })?.response?.status;
+    if (status === 401) {
+      // token 过期或未登录，属预期内场景，不打 error
+      logger.debug('获取用户信息失败（未授权）', error);
+    } else {
+      logger.error('获取用户信息失败', error);
+    }
     throw error;
   }
 }
@@ -301,7 +307,8 @@ export async function getPublicSettings(): Promise<PublicSettingsResponse> {
     });
     return response.data;
   } catch (error) {
-    logger.error('获取公开设置失败', error);
+    // 站点设置为公共可选接口，失败时有降级逻辑（默认开放），不打 error
+    logger.debug('获取公开设置失败', error);
     throw error;
   }
 }
@@ -349,7 +356,8 @@ export async function getLatestAnnouncement(): Promise<PublicLatestAnnouncementR
     });
     return response.data;
   } catch (error) {
-    logger.error('获取最新公告失败', error);
+    // 公告为可选展示功能，接口异常时页面降级为不显示，不打 error
+    logger.debug('获取最新公告失败', error);
     throw error;
   }
 }

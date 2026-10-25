@@ -259,7 +259,7 @@ export function SurgeryPicker({
   }, []);
 
   const systemLabel =
-    system === 'icd9cm3' ? 'ICD-9-CM-3 国临版' : 'ICD-10-PCS';
+    system === 'icd9cm3' ? '手术编码 ICD-9-CM-3 国临版' : '手术编码 ICD-10-PCS';
 
   const currentChapterItemsCount = displayChapter
     ? chapterList.find((c) => c.chapter === displayChapter)?.count ?? 0
@@ -294,7 +294,7 @@ export function SurgeryPicker({
             className="w-full"
           >
             <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="icd9cm3">ICD-9-CM-3 国临版</TabsTrigger>
+              <TabsTrigger value="icd9cm3">手术编码 ICD-9-CM-3 国临版</TabsTrigger>
               <TabsTrigger value="icd10pcs">手术编码 ICD-10-PCS</TabsTrigger>
             </TabsList>
           </Tabs>
