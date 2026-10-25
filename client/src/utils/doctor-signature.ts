@@ -35,11 +35,6 @@ const SIGNATURE_MAP: Record<string, string> = {
   '黄诗韵': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3ws6ad4fw_ve_miaoda',
   '周文博': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wqqxkoha_ve_miaoda',
   '吴雅芳': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wuyipiga_ve_miaoda',
-  '乐海': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wkevvwhs_ve_miaoda',
-  '乐安': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wuwjdecu_ve_miaoda',
-  '乐平': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wqa274fw_ve_miaoda',
-  '乐康': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wsuxnmpw_ve_miaoda',
-  '乐评': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wrwjtqfu_ve_miaoda',
 };
 
 /**
