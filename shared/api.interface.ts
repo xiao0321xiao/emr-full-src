@@ -489,6 +489,7 @@ export interface ClinicRecord {
   healthEducation: string;
   prescriptions: ClinicPrescriptionItem[];
   doctorName: string;
+  signatureHidden: string[];
   userId: string;
   createdAt: string;
   updatedAt: string;
@@ -523,6 +524,7 @@ export interface CreateClinicRecordRequest {
   healthEducation: string;
   prescriptions: ClinicPrescriptionItem[];
   doctorName: string;
+  signatureHidden?: string[];
 }
 
 export interface UpdateClinicRecordRequest {
@@ -553,6 +555,7 @@ export interface UpdateClinicRecordRequest {
   healthEducation?: string;
   prescriptions?: ClinicPrescriptionItem[];
   doctorName?: string;
+  signatureHidden?: string[];
 }
 
 export interface ClinicRecordListResponse {

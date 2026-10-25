@@ -715,6 +715,7 @@ export interface ClinicRecord {
   nonDrugTreatment: string;
   healthEducation: string;
   doctorName: string;
+  signatureHidden: string[];
   createdAt: number;
 }
 
@@ -1304,6 +1305,7 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
     treatmentPlan: [],
     nonDrugTreatment: '',
     healthEducation: '',
+    signatureHidden: [],
     createdAt: Date.now(),
   };
 }

@@ -413,9 +413,15 @@ export function printClinicRecord(
       ${displayDoctors
         .map((name: string, idx: number) => {
           const sigUrl = getDoctorSignature(name);
-          const sigAbsUrl = new URL(sigUrl, window.location.href).href;
+          const sigAbsUrl = sigUrl ? new URL(sigUrl, window.location.href).href : '';
           const hasSig = hasDoctorSignature(name);
-          const visible = signatureVisible ? signatureVisible[name] !== false : hasSig;
+          const hiddenSet = new Set(record.signatureHidden ?? []);
+          let visible: boolean;
+          if (signatureVisible) {
+            visible = signatureVisible[name] !== false;
+          } else {
+            visible = hasSig && !hiddenSet.has(name);
+          }
           const showSig = hasSig && visible;
           const total = displayDoctors.length;
           // 第二行（idx>=3）右对齐：让不足 3 个的行从右侧开始，与上行对齐

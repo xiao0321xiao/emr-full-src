@@ -148,6 +148,11 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
   @IsOptional()
   @IsString()
   doctorName!: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  signatureHidden!: string[];
 }
 
 class UpdateClinicRecordDto implements UpdateClinicRecordRequest {
@@ -264,6 +269,11 @@ class UpdateClinicRecordDto implements UpdateClinicRecordRequest {
   @IsOptional()
   @IsString()
   doctorName?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  signatureHidden?: string[];
 }
 
 class BatchDeleteDto implements BatchDeleteClinicRecordsRequest {

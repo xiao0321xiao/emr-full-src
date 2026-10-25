@@ -416,6 +416,7 @@ const ClinicRecordPage = () => {
       nonDrugTreatment: apiRecord.nonDrugTreatment ?? '',
       healthEducation: apiRecord.healthEducation ?? '',
       doctorName: (apiRecord as { doctorName?: string }).doctorName ?? '乐可',
+      signatureHidden: (apiRecord as { signatureHidden?: string[] }).signatureHidden ?? [],
       createdAt: apiRecord.createdAt ? new Date(apiRecord.createdAt).getTime() : Date.now(),
     };
   };

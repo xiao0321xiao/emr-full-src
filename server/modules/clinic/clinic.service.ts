@@ -89,6 +89,7 @@ export class ClinicService {
         healthEducation: dto.healthEducation ?? '',
         prescriptions: JSON.stringify(dto.prescriptions ?? []),
         doctorName,
+        signatureHidden: dto.signatureHidden ?? [],
         userId,
       } as typeof clinicRecords.$inferInsert)
       .returning({ id: clinicRecords.id });
@@ -406,6 +407,9 @@ export class ClinicService {
     if (dto.doctorName !== undefined) {
       patch.doctorName = this.truncateVarchar(dto.doctorName, 200);
     }
+    if (dto.signatureHidden !== undefined) {
+      patch.signatureHidden = dto.signatureHidden;
+    }
     return patch;
   }
 
@@ -465,6 +469,7 @@ export class ClinicService {
           : (row as any).preliminaryImpressions
         : [],
       doctorName: row.doctorName ?? '',
+      signatureHidden: row.signatureHidden ?? [],
       userId: row.userId ?? '',
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',

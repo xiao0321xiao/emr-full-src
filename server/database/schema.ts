@@ -926,6 +926,7 @@ export const clinicRecords = pgTable("clinic_records", {
   ethnicity: varchar("ethnicity", { length: 50 }),
   nativePlace: varchar("native_place", { length: 200 }),
   address: varchar("address", { length: 500 }),
+  signatureHidden: text("signature_hidden").array().notNull().default([]),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)
