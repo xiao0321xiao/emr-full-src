@@ -570,4 +570,44 @@
   @page :first {
     margin-top: 12mm;
   }
+
+  /* ========== 住院证打印专用 ========== */
+  /* 打印住院证时隐藏 Dialog 遮罩和头部/底部，只显示内容区 */
+  body:has(#hospital-cert-print-area) [data-radix-dialog-overlay],
+  body:has(#hospital-cert-print-area) [data-radix-dialog-close],
+  body:has(#hospital-cert-print-area) [role="dialog"] header,
+  body:has(#hospital-cert-print-area) [role="dialog"] footer {
+    display: none !important;
+  }
+  body:has(#hospital-cert-print-area) [role="dialog"] {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+  }
+  body:has(#hospital-cert-print-area) [data-radix-dialog-content] {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+  }
+  #hospital-cert-print-area {
+    display: block !important;
+    width: 100% !important;
+    page-break-inside: avoid;
+  }
 }

@@ -631,7 +631,8 @@ export function printClinicRecord(
           margin-bottom: 4px;
           page-break-inside: avoid;
           break-inside: avoid;
-          text-align: right;
+          display: flex;
+          justify-content: flex-end;
           width: 100%;
         }
        .signatures-wrap {

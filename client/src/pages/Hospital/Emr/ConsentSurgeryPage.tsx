@@ -123,7 +123,7 @@ export default function ConsentSurgeryPage() {
   const [consentDate, setConsentDate] = useState('');
   const [surgeonName, setSurgeonName] = useState('乐可');
   const [doctorSigned, setDoctorSigned] = useState(false);
-  const [seniorDoctorName, setSeniorDoctorName] = useState('孙文博');
+  const [seniorDoctorName, setSeniorDoctorName] = useState('乐清');
   const [seniorDoctorSigned, setSeniorDoctorSigned] = useState(false);
 
   const SIGNATURE_RELATIONS = ['本人', '配偶', '父母', '子女', '兄弟姐妹', '监护人', '其他'];

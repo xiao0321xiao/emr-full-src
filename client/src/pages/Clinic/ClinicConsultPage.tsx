@@ -17,10 +17,11 @@ import { Image } from '@client/src/components/ui/image';
    Check,
    Search,
    QrCode,
-   FileText,
-   Upload,
-   Settings,
- } from 'lucide-react';
+    FileText,
+    Upload,
+    Settings,
+    Printer,
+  } from 'lucide-react';
 import { medications, medicationCategories, type MedicationInfo } from '@client/src/data/medications';
 import {
   GENERAL_MEDICATIONS,
@@ -94,6 +95,10 @@ import { updateUser } from '@client/src/api/his';
 import { USAGE_OPTIONS } from '@client/src/data/drug-database';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors';
+import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
+import type { HospitalCertificate } from '@shared/api.interface';
 import {
   Dialog,
   DialogContent,
@@ -297,6 +302,8 @@ const ClinicConsultPage = () => {
   // 住院证弹窗
   const [hospitalCertOpen, setHospitalCertOpen] = useState(false);
   const [hospitalCertSubmitting, setHospitalCertSubmitting] = useState(false);
+  // 病区选项：从科室列表派生
+  const [wardOptions, setWardOptions] = useState<{ id: string; name: string }[]>([]);
   const [hospitalCertForm, setHospitalCertForm] = useState<{
     patientName: string;
     patientGender: string;
@@ -312,6 +319,8 @@ const ClinicConsultPage = () => {
     isDaycare: boolean;
     depositAmount: string;
     applyDepartment: string;
+    prescribingDoctorName: string;
+    prescribingDoctorId: string;
   }>({
     patientName: '',
     patientGender: '',
@@ -327,7 +336,16 @@ const ClinicConsultPage = () => {
     isDaycare: false,
     depositAmount: '0',
     applyDepartment: '',
+    prescribingDoctorName: '',
+    prescribingDoctorId: '',
   });
+
+  // 住院证打印弹窗
+  const [hospitalCertPrintOpen, setHospitalCertPrintOpen] = useState(false);
+  const [lastHospitalCert, setLastHospitalCert] = useState<HospitalCertificate | null>(null);
+  // 住院证预约科室ID（SearchableDeptSelect 选中时保存，用于科室名称回显）
+  const [appointmentDeptId, setAppointmentDeptId] = useState('');
+  const [applyDeptId, setApplyDeptId] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -2078,6 +2096,8 @@ const ClinicConsultPage = () => {
       )
       .filter(Boolean)
       .join('；');
+    const primaryDoctorName = displayDoctors[0] || profile.name || '';
+    const matchedDoctor = doctors.find((d) => d.name === primaryDoctorName);
     setHospitalCertForm({
       patientName: record.patientName || '',
       patientGender: record.gender || '',
@@ -2093,7 +2113,27 @@ const ClinicConsultPage = () => {
       isDaycare: false,
       depositAmount: '2000',
       applyDepartment: record.department || '',
+      prescribingDoctorName: primaryDoctorName,
+      prescribingDoctorId: matchedDoctor?.id || '',
     });
+    setAppointmentDeptId('');
+    setApplyDeptId('');
+    // 初始化病区选项：用所有科室名称作为病区候选项
+    const allWards: { id: string; name: string }[] = [];
+    const seen = new Set<string>();
+    if (record.department && !seen.has(record.department)) {
+      allWards.push({ id: record.department, name: record.department });
+      seen.add(record.department);
+    }
+    if (record.departments) {
+      for (const d of record.departments) {
+        if (d && !seen.has(d)) {
+          allWards.push({ id: d, name: d });
+          seen.add(d);
+        }
+      }
+    }
+    setWardOptions(allWards);
     setHospitalCertOpen(true);
   };
 
@@ -2106,7 +2146,7 @@ const ClinicConsultPage = () => {
     }
     setHospitalCertSubmitting(true);
     try {
-      const primaryDoctor = displayDoctors[0] || profile.name || '';
+      const primaryDoctor = hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '';
       const sigUrl = getDoctorSignature(primaryDoctor);
       const result = await createHospitalCertificate({
         clinicRecordId: editId || undefined,
@@ -2125,10 +2165,40 @@ const ClinicConsultPage = () => {
         depositAmount: Number(hospitalCertForm.depositAmount) || 0,
         applyDepartment: hospitalCertForm.applyDepartment || undefined,
         prescribingDoctorName: primaryDoctor || undefined,
+        prescribingDoctorId: hospitalCertForm.prescribingDoctorId || undefined,
         doctorSignature: sigUrl || undefined,
       });
       toast.success(`住院证已开具成功\n登记号：${result.registrationNo}`);
+
+      // 将住院证写入 localStorage，供入院登记页面读取
+      try {
+        const STORAGE_KEY = 'his_admission_certificates';
+        const all = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        const cert = {
+          id: result.id,
+          patientId: record.id,
+          patientName: result.patientName,
+          gender: result.patientGender || '',
+          age: result.patientAge ? Number(result.patientAge) : 0,
+          diagnosis: result.preliminaryDiagnosis || '',
+          targetDepartment: result.appointmentDepartment || '',
+          targetDeptId: appointmentDeptId || undefined,
+          admissionDate: result.outpatientDate || result.createdAt,
+          doctorName: result.prescribingDoctorName || '',
+          doctorId: result.prescribingDoctorId || undefined,
+          createdAt: result.createdAt,
+          status: 'pending' as const,
+          admissionReason: hospitalCertForm.preliminaryDiagnosis || '',
+        };
+        all.push(cert);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+      } catch (e) {
+        logger.error('写入住院证本地存储失败', e);
+      }
+
+      setLastHospitalCert(result);
       setHospitalCertOpen(false);
+      setHospitalCertPrintOpen(true);
     } catch (err) {
       logger.error('开具住院证失败', err);
       toast.error('开具住院证失败，请重试');
@@ -3966,7 +4036,7 @@ const ClinicConsultPage = () => {
                                    术者
                                 </label>
                                 <DoctorSelect
-                                  value={doctors.find((d) => d.name === item.surgeon)?.id || ''}
+                                  value={item.surgeon || ''}
                                   onChange={(doc) =>
                                     updateSurgeryItemField(item.key, 'surgeon', doc.name)
                                   }
@@ -5241,7 +5311,7 @@ const ClinicConsultPage = () => {
                    术者
                  </label>
                  <DoctorSelect
-                   value={doctors.find((d) => d.name === surgeryDraft.surgeon)?.id || ''}
+                   value={surgeryDraft.surgeon || ''}
                    onChange={(doc) => updateSurgeryDraftField('surgeon', doc.name)}
                    placeholder="选择术者"
                  />
@@ -5389,21 +5459,33 @@ const ClinicConsultPage = () => {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <div className="text-sm font-medium text-slate-700">预约科室</div>
-                  <input
-                    type="text"
-                    value={hospitalCertForm.appointmentDepartment}
-                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, appointmentDepartment: e.target.value }))}
-                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                  <SearchableDeptSelect
+                    value={appointmentDeptId}
+                    onChange={(deptId, deptName) => {
+                      setAppointmentDeptId(deptId);
+                      setHospitalCertForm((p) => ({ ...p, appointmentDepartment: deptName }));
+                    }}
+                    placeholder="请选择预约科室"
+                    source="all"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <div className="text-sm font-medium text-slate-700">预约病区</div>
-                  <input
-                    type="text"
+                  <SearchableSelect
+                    items={wardOptions}
                     value={hospitalCertForm.appointmentWard}
-                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, appointmentWard: e.target.value }))}
-                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                    onChange={(item) => {
+                      const ward = item as { id: string; name: string };
+                      setHospitalCertForm((p) => ({ ...p, appointmentWard: ward?.name || '' }));
+                    }}
+                    searchKeys={['name']}
+                    labelKey="name"
+                    valueKey="id"
                     placeholder="可选"
+                    allowCreate
+                    onCreate={(kw) => {
+                      setHospitalCertForm((p) => ({ ...p, appointmentWard: kw }));
+                    }}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -5455,26 +5537,40 @@ const ClinicConsultPage = () => {
               {/* 申请科室 */}
               <div className="space-y-1.5">
                 <div className="text-sm font-medium text-slate-700">申请科室</div>
-                <input
-                  type="text"
-                  value={hospitalCertForm.applyDepartment}
-                  onChange={(e) => setHospitalCertForm((p) => ({ ...p, applyDepartment: e.target.value }))}
-                  className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                <SearchableDeptSelect
+                  value={applyDeptId}
+                  onChange={(deptId, deptName) => {
+                    setApplyDeptId(deptId);
+                    setHospitalCertForm((p) => ({ ...p, applyDepartment: deptName }));
+                  }}
+                  placeholder="请选择申请科室"
+                  source="all"
                 />
               </div>
 
               {/* 医师信息 */}
               <div className="pt-2 flex justify-end items-center min-h-[50px] border-t border-slate-200">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-sm text-slate-600 whitespace-nowrap">开证医师：</span>
-                  <span className="font-bold text-slate-800 text-base" style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}>
-                    {displayDoctors[0] || profile.name || ''}
-                  </span>
-                  {getDoctorSignature(displayDoctors[0] || profile.name || '') && (
+                <div className="flex items-center gap-3 w-full md:w-auto md:justify-end">
+                  <span className="text-sm text-slate-600 whitespace-nowrap flex-shrink-0">开证医师：</span>
+                  <div className="flex-1 md:w-56 md:flex-none">
+                    <DoctorSelect
+                      value={hospitalCertForm.prescribingDoctorId}
+                      onChange={(doctor) => {
+                        setHospitalCertForm((p) => ({
+                          ...p,
+                          prescribingDoctorName: doctor.name,
+                          prescribingDoctorId: doctor.id,
+                        }));
+                      }}
+                      placeholder="选择开证医师"
+                      allowCreate
+                    />
+                  </div>
+                  {getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
                     <Image
-                      src={getDoctorSignature(displayDoctors[0] || profile.name || '')}
+                      src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
                       alt="签名"
-                      className="h-8 opacity-85 ml-2"
+                      className="h-8 opacity-85"
                       style={{ transform: 'rotate(-6deg)' }}
                     />
                   )}
@@ -5501,6 +5597,42 @@ const ClinicConsultPage = () => {
                 }`}
               >
                 {hospitalCertSubmitting ? '提交中...' : '开具住院证'}
+              </button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 住院证打印弹窗 */}
+        <Dialog open={hospitalCertPrintOpen} onOpenChange={setHospitalCertPrintOpen}>
+          <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto print-only-container">
+            <DialogHeader>
+              <DialogTitle className="text-lg text-center flex items-center justify-center gap-2">
+                <Printer size={18} />
+                打印住院证
+              </DialogTitle>
+            </DialogHeader>
+            <div className="py-2">
+              {lastHospitalCert && (
+                <div id="hospital-cert-print-area">
+                  <HospitalCertificatePrint data={lastHospitalCert} />
+                </div>
+              )}
+            </div>
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setHospitalCertPrintOpen(false)}
+                className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
+              >
+                关闭
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+              >
+                <Printer size={16} />
+                打印住院证
               </button>
             </DialogFooter>
           </DialogContent>

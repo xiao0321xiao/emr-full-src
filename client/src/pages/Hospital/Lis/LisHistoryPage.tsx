@@ -126,7 +126,7 @@ function exportReportAsText(record: HistoryRecord) {
   lines.push('');
   lines.push('----------------------------------------------');
   lines.push(`检验医生：${record.inspector || '李检验'}`);
-  lines.push(`审核医生：${record.reviewer || '曹雪梅'}`);
+  lines.push(`审核医生：${record.reviewer || '乐康'}`);
   lines.push('');
   lines.push('==============================================');
   lines.push('   本报告仅对本次送检标本负责，仅供临床参考');
@@ -496,7 +496,7 @@ export default function LisHistoryPage() {
 
               <div className="text-right text-sm text-slate-500 pt-2 border-t border-slate-200">
                 检验医生：{selectedRecord.inspector || '李检验'} &nbsp;|&nbsp;
-                审核医生：{selectedRecord.reviewer || '曹雪梅'}
+                审核医生：{selectedRecord.reviewer || '乐康'}
               </div>
             </div>
           )}

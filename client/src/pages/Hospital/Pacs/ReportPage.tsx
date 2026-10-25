@@ -269,7 +269,7 @@ export default function ReportPage() {
     setReports((prev) =>
       prev.map((r) =>
         r.id === selectedReport.id
-          ? { ...r, status: 'approved' as ReportStatus, reviewer: '高伟明' }
+          ? { ...r, status: 'approved' as ReportStatus, reviewer: '乐辉' }
           : r
       )
     );
