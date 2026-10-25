@@ -257,7 +257,7 @@ export function SearchableSelect<T extends object>({
          align={align}
          style={{
            width: 'var(--radix-popover-trigger-width)',
-           maxHeight: 'var(--radix-popover-content-available-height, 24rem)',
+           maxHeight: 'min(var(--radix-popover-content-available-height, 400px), 400px)',
          }}
        >
         <div className="flex items-center border-b border-slate-200 pb-2 mb-2">
@@ -281,7 +281,7 @@ export function SearchableSelect<T extends object>({
           )}
         </div>
 
-        <div className="max-h-72 overflow-y-auto flex-1 min-h-0">
+        <div className="overflow-y-auto flex-1 min-h-0" style={{ maxHeight: 320 }}>
           {filteredItems.length === 0 && !showCreateOption ? (
             <div className="py-6 text-center text-sm text-slate-400">
               {emptyText}
