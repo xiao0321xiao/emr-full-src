@@ -323,17 +323,16 @@ export default function HisLayout() {
     };
     window.addEventListener('storage', handleStorage);
     // 定时轮询（同标签页切换时 storage 事件不触发）
+    // 降低轮询频率至 3s，且不依赖 role state，避免每次 setRole 重建定时器
     const timer = setInterval(() => {
       const current = getCurrentRole();
-      if (current !== role) {
-        setRole(current);
-      }
-    }, 1000);
+      setRole((prev) => (current !== prev ? current : prev));
+    }, 3000);
     return () => {
       window.removeEventListener('storage', handleStorage);
       clearInterval(timer);
     };
-  }, [role]);
+  }, []);
 
   // 从 localStorage 读取值班医生设置，默认选中乐可
   const [dutyDoctor, setDutyDoctor] = useState<DutyDoctorInfo>(() => {

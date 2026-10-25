@@ -499,7 +499,7 @@ export default function EmrLongTermOrdersPage() {
                 src={getDoctorSignature('乐可')}
                 alt="医师签名"
                 className="h-10 object-contain inline-block"
-                style={{ transform: 'rotate(-6deg)' }}
+                style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
               />
               <div className="text-xs text-slate-500 mt-1">
                 {new Date().toLocaleDateString('zh-CN')}

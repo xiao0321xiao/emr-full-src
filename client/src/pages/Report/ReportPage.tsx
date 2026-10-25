@@ -11,6 +11,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
+import { formatAge } from '@client/src/utils/format-age';
 
 const ReportPage: React.FC = () => {
   const { recordId } = useParams<{ recordId: string }>();
@@ -198,7 +199,7 @@ const ReportPage: React.FC = () => {
                 <div><span className="font-medium">量表：</span>{scale?.name || '-'}</div>
                 <div><span className="font-medium">姓名：</span>{record.isAnonymous ? '匿名' : record.userName || '-'}</div>
                 <div><span className="font-medium">性别：</span>{record.gender || '-'}</div>
-                <div><span className="font-medium">年龄：</span>{record.age ? `${record.age}岁` : '-'}</div>
+                <div><span className="font-medium">年龄：</span>{record.age ? formatAge(record.age, '-') : '-'}</div>
                 <div><span className="font-medium">总分：</span>{typeof record.totalScore === 'number' ? record.totalScore : '-'}</div>
                 <div><span className="font-medium">结果：</span>{record.resultLevel || '-'}</div>
                 <div><span className="font-medium">提交时间：</span>{record.createdAt || '-'}</div>

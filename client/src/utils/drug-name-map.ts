@@ -1,9 +1,10 @@
 const DRUG_KEY_TO_GENERIC_NAME: Record<string, string> = {
   'sodium-valproate': '丙戊酸钠',
-  'magnesium-valproate': '丙戊酸镁',
+  'magnesium-valproate': '丙戊酸镁缓释片',
   'sodium-valproate-extended': '丙戊酸钠缓释片',
   olanzapine: '奥氮平',
-  risperidone: '利培酮',
+  risperidone: '利培酮片',
+  'risperidone-tablet': '利培酮片',
   quetiapine: '喹硫平',
   aripiprazole: '阿立哌唑',
   paliperidone: '帕利哌酮',
@@ -24,7 +25,15 @@ const DRUG_KEY_TO_GENERIC_NAME: Record<string, string> = {
   topiramate: '托吡酯',
   gabapentin: '加巴喷丁',
   fluoxetine: '氟西汀',
-  sertraline: '舍曲林',
+  sertraline: '盐酸舍曲林片',
+  'sertraline-hydrochloride': '盐酸舍曲林片',
+  benzhexol: '苯海索片',
+  'potassium-permanganate': '高锰酸钾片',
+  mupirocin: '莫匹罗星软膏',
+  'testosterone-undecanoate': '十一酸睾酮软胶囊',
+  'mayinglong-hemorrhoid': '马应龙麝香痔疮膏',
+  lactulose: '乳果糖口服溶液',
+  diosmin: '地奥司明片',
   paroxetine: '帕罗西汀',
   fluvoxamine: '氟伏沙明',
   citalopram: '西酞普兰',
@@ -116,16 +125,60 @@ export function getDrugDisplayName(
   drugKey: string,
   drugName?: string,
 ): string {
+  // 已有明确中文名称直接返回
   if (drugName && drugName.trim() && !/^[a-z][a-z0-9-]*$/i.test(drugName.trim())) {
     return drugName.trim();
   }
-  const key = (drugKey || '').toLowerCase().trim();
-  if (!key) return drugName || drugKey || '';
-  if (DRUG_KEY_TO_GENERIC_NAME[key]) return DRUG_KEY_TO_GENERIC_NAME[key];
+
+  const rawKey = (drugKey || '').trim();
+  if (!rawKey) return drugName || drugKey || '';
+
+  // 已经是中文（含中文字符）直接返回
+  if (/[\u4e00-\u9fa5]/.test(rawKey)) {
+    return rawKey;
+  }
+
+  const key = rawKey.toLowerCase();
+
+  // 1. 精确匹配
+  if (DRUG_KEY_TO_GENERIC_NAME[key]) {
+    return DRUG_KEY_TO_GENERIC_NAME[key];
+  }
+
+  // 2. 去掉 custom- 前缀再匹配
+  if (key.startsWith('custom-')) {
+    const withoutCustom = key.slice(7);
+    if (DRUG_KEY_TO_GENERIC_NAME[withoutCustom]) {
+      return DRUG_KEY_TO_GENERIC_NAME[withoutCustom];
+    }
+    // 去掉 custom-drug- 前缀再匹配
+    if (withoutCustom.startsWith('drug-')) {
+      const withoutDrug = withoutCustom.slice(5);
+      if (DRUG_KEY_TO_GENERIC_NAME[withoutDrug]) {
+        return DRUG_KEY_TO_GENERIC_NAME[withoutDrug];
+      }
+    }
+  }
+
+  // 3. 把连字符替换成空格再匹配（先精确，再去掉 custom-）
+  const spaceKey = key.replace(/-/g, ' ');
+  if (DRUG_KEY_TO_GENERIC_NAME[spaceKey]) {
+    return DRUG_KEY_TO_GENERIC_NAME[spaceKey];
+  }
+  if (spaceKey.startsWith('custom ')) {
+    const withoutCustom = spaceKey.slice(7);
+    if (DRUG_KEY_TO_GENERIC_NAME[withoutCustom]) {
+      return DRUG_KEY_TO_GENERIC_NAME[withoutCustom];
+    }
+  }
+
+  // 4. 归一化比较（去掉所有连字符/下划线/空格后匹配）
   const normKey = key.replace(/[-_\s]/g, '');
   for (const [k, v] of Object.entries(DRUG_KEY_TO_GENERIC_NAME)) {
     if (normKey === k.replace(/[-_\s]/g, '')) return v;
   }
+
+  // 5. 兜底：返回 drugName 或原 key
   return drugName || drugKey || '';
 }
 

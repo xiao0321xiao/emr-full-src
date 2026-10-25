@@ -547,7 +547,7 @@ export default function ConsentSelfPayPage() {
                               src={getDoctorSignature(form.doctorName)}
                               alt="医师签名"
                               className="h-9 object-contain absolute bottom-0 left-0"
-                              style={{ transform: 'rotate(-6deg)' }}
+                              style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                             />
                           ) : null}
                         </span>

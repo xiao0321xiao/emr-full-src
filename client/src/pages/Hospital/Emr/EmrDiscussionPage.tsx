@@ -384,7 +384,7 @@ export default function EmrDiscussionPage() {
                         src={getDoctorSignature(record.chairman)}
                         alt="主持人签名"
                         className="h-8 object-contain"
-                        style={{ transform: 'rotate(-6deg)' }}
+                         style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                       />
                     </div>
                   )}
@@ -400,7 +400,7 @@ export default function EmrDiscussionPage() {
                   src={getDoctorSignature('乐可')}
                   alt="医师签名"
                   className="h-10 object-contain"
-                  style={{ transform: 'rotate(-6deg)' }}
+                  style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                 />
               </div>
             </div>

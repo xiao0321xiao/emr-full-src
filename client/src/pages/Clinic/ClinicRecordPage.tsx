@@ -30,6 +30,8 @@ import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
 import { getRecordById, saveRecord, getDiagnosisDisplay, getDepartmentDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText } from '@client/src/data/clinic';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
+import { formatAge } from '@client/src/utils/format-age';
 import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -719,7 +721,7 @@ const ClinicRecordPage = () => {
                 const med = medications[p.drugKey];
                 const genMed = GENERAL_MEDS_BY_KEY[p.drugKey];
                 const display = formatPrescriptionDisplay(p, med);
-                const drugName = p.customName || med?.genericName || genMed?.name || p.drugKey;
+                 const drugName = p.customName || med?.genericName || genMed?.name || getDrugDisplayName(p.drugKey);
                 const nameLine = drugName
                   + (p.manufacturer ? `[${p.manufacturer}]` : '')
                   + (p.specLabel ? `[${p.specLabel}]` : '')
@@ -886,11 +888,11 @@ const ClinicRecordPage = () => {
              ${record.prescriptions.map((p, index) => {
                const med = medications[p.drugKey];
                const display = formatPrescriptionDisplay(p, med);
-               const drugName = p.customName || med?.genericName || GENERAL_MEDS_BY_KEY[p.drugKey]?.name || p.drugKey;
-                const nameLine = drugName
-                  + (p.manufacturer ? `[${p.manufacturer}]` : '')
-                  + (p.specLabel ? `[${p.specLabel}]` : '')
-                  + ` X ${p.quantity || '1'}${p.specLabel && p.specLabel.includes('瓶') ? '瓶' : p.specLabel && p.specLabel.includes('支') ? '支' : p.specLabel && p.specLabel.includes('板') ? '板' : p.specLabel && p.specLabel.includes('袋') ? '袋' : '盒'}`;
+                const drugName = p.customName || med?.genericName || GENERAL_MEDS_BY_KEY[p.drugKey]?.name || getDrugDisplayName(p.drugKey);
+                 const nameLine = drugName
+                   + (p.manufacturer ? `[${p.manufacturer}]` : '')
+                   + (p.specLabel ? `[${p.specLabel}]` : '')
+                   + ` X ${p.quantity || '1'}${p.specLabel && p.specLabel.includes('瓶') ? '瓶' : p.specLabel && p.specLabel.includes('支') ? '支' : p.specLabel && p.specLabel.includes('板') ? '板' : p.specLabel && p.specLabel.includes('袋') ? '袋' : '盒'}`;
                return `
                   <div class="rx-item">
                     <div>${index + 1}. ${nameLine}</div>
@@ -1326,7 +1328,7 @@ const ClinicRecordPage = () => {
 
   <div class="patient-row">
     <span>姓名：${record.patientName || '____________'}</span>
-    <span>年龄：${record.age ? record.age + '岁' : '________'}</span>
+    <span>年龄：${record.age ? formatAge(record.age, '') : '________'}</span>
     <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
     <span>登记号：${record.recordNo}</span>
   </div>
@@ -1368,25 +1370,48 @@ const ClinicRecordPage = () => {
     };
 
     // 等一帧让 DOM 渲染，再等字体
-    printWin.onload = () => {
-      setTimeout(tryPrint, 300);
-    };
-    // 兜底：onload 可能因资源问题不触发
-    setTimeout(() => {
-      if (!printWin.closed) {
-        tryPrint();
-      }
-    }, 1500);
+    let onloadTimer: ReturnType<typeof setTimeout> | null = null;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let hasPrinted = false;
 
-    // 打印完成后关闭窗口
-    const closeAfterPrint = (): void => {
+    const cleanupAndClose = (): void => {
+      if (onloadTimer) {
+        clearTimeout(onloadTimer);
+        onloadTimer = null;
+      }
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      try {
+        printWin.removeEventListener('afterprint', closeAfterPrint);
+      } catch (_e) {
+        // ignore
+      }
       try {
         printWin.close();
       } catch (_e) {
         // ignore
       }
     };
+
+    // 打印完成后关闭窗口
+    const closeAfterPrint = (): void => {
+      if (hasPrinted) return;
+      hasPrinted = true;
+      cleanupAndClose();
+    };
     printWin.addEventListener('afterprint', closeAfterPrint);
+
+    printWin.onload = () => {
+      onloadTimer = setTimeout(tryPrint, 300);
+    };
+    // 兜底：onload 可能因资源问题不触发
+    fallbackTimer = setTimeout(() => {
+      if (!printWin.closed) {
+        tryPrint();
+      }
+    }, 1500);
   };
 
    // 导出病历长图：使用流式打印容器，避免分页间隙和空白页，生成一张完整连续的图片
@@ -1625,7 +1650,7 @@ const ClinicRecordPage = () => {
              width: { size: 25, type: WidthType.PERCENTAGE },
              children: [
                new Paragraph({
-                 children: [new TextRun({ text: `年龄：${record.age ? record.age + '岁' : '________'}` })],
+                  children: [new TextRun({ text: `年龄：${record.age ? formatAge(record.age, '') : '________'}` })],
                }),
              ],
            }),
@@ -2009,7 +2034,7 @@ const ClinicRecordPage = () => {
          record.prescriptions.forEach((p, index) => {
            const med = medications[p.drugKey];
            const display = formatPrescriptionDisplay(p, med);
-           const drugName = p.customName || med?.genericName || GENERAL_MEDS_BY_KEY[p.drugKey]?.name || p.drugKey;
+            const drugName = p.customName || med?.genericName || GENERAL_MEDS_BY_KEY[p.drugKey]?.name || getDrugDisplayName(p.drugKey);
            const unit = p.specLabel && p.specLabel.includes('瓶') ? '瓶'
              : p.specLabel && p.specLabel.includes('支') ? '支'
              : p.specLabel && p.specLabel.includes('板') ? '板'
@@ -2220,7 +2245,7 @@ const ClinicRecordPage = () => {
             姓名：{record.patientName || '____________'}
           </span>
           <span>
-            年龄：{record.age ? record.age + '岁' : '________'}
+             年龄：{record.age ? formatAge(record.age, '') : '________'}
           </span>
           <span>
             性别：{record.gender || '____'}
@@ -2455,6 +2480,7 @@ const ClinicRecordPage = () => {
                                     width: 'auto',
                                     verticalAlign: 'middle',
                                     marginLeft: '2px',
+                                    backgroundColor: 'transparent',
                                   }}
                                 />
                               ) : (
@@ -2581,6 +2607,7 @@ const ClinicRecordPage = () => {
                              width: 'auto',
                              verticalAlign: 'middle',
                              marginLeft: '2px',
+                             backgroundColor: 'transparent',
                            }}
                          />
                        ) : (

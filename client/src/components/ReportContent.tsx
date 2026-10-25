@@ -7,6 +7,7 @@ import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
 import { generateReportNo } from '@client/src/utils/reportExport';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { formatAge } from '@client/src/utils/format-age';
 import { Image } from '@client/src/components/ui/image';
 
 export interface ReportContentProps {
@@ -1429,7 +1430,7 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             姓名：{record.isAnonymous ? '匿名' : record.userName || '-'}
           </span>
           <span style={infoSpanStyle}>性别：{record.gender || '-'}</span>
-          <span style={infoSpanStyle}>年龄：{record.age ? `${record.age}岁` : '-'}</span>
+          <span style={infoSpanStyle}>年龄：{record.age ? formatAge(record.age, '-') : '-'}</span>
           <span style={infoSpanStyle}>文化程度：{record.education || '-'}</span>
           <span style={infoSpanStyle}>婚姻状况：{record.maritalStatus || '-'}</span>
           <span>测验耗时：{formatDuration(safeDurationMs)}</span>
@@ -2797,11 +2798,11 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>心理咨询师：</span>
-            <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '48px', width: 'auto', display: 'block' }} />
+            <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '48px', width: 'auto', display: 'block', backgroundColor: 'transparent' }} />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>评定者：</span>
-            <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '48px', width: 'auto', display: 'block' }} />
+            <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '48px', width: 'auto', display: 'block', backgroundColor: 'transparent' }} />
           </div>
           <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
             报告日期：{formatDate(safeCreatedAt)}

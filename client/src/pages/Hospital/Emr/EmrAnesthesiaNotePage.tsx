@@ -304,7 +304,7 @@ export default function EmrAnesthesiaNotePage() {
                   src={getDoctorSignature('乐可')}
                   alt="麻醉医师签名"
                   className="h-10 object-contain"
-                  style={{ transform: 'rotate(-6deg)' }}
+                  style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                 />
               </div>
             </div>
