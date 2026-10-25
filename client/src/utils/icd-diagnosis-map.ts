@@ -107,11 +107,11 @@ export const ICD_DIAGNOSIS_MAP: Record<string, string> = {
   'reactive-attachment': '反应性依恋障碍',
   'disinhibited-social': '脱抑制性社会参与障碍',
   // 双相谱系补充
-  'bipolar-hypomania': '双相情感障碍，目前为轻躁狂发作',
+  'bipolar-hypomania': '轻躁狂发作',
   // 人格与行为
-  'antisocial-personality': '反社会性人格障碍',
+  'antisocial-personality': '反社会人格',
   // 性功能补充
-  'male-hypoactive': '男性性欲低下障碍',
+  'male-hypoactive': '男性性欲低下',
   'micropenis': '小阴茎',
   'phimosis': '包茎',
   'sexual-masochism': '性受虐障碍',
@@ -165,7 +165,18 @@ export function getDiagnosisDisplayName(diseaseKey: string, fallback?: string): 
     return generalMap[noCustomPrefix];
   }
 
-  if (fallback && fallback !== diseaseKey) return fallback;
+  if (fallback && fallback !== diseaseKey) {
+    const fallbackNoCustom = fallback.replace(/^custom-/, '');
+    if (fallback.startsWith('custom-') && ICD_DIAGNOSIS_MAP[fallbackNoCustom]) {
+      return ICD_DIAGNOSIS_MAP[fallbackNoCustom];
+    }
+    if (fallback.startsWith('custom-') && generalMap[fallbackNoCustom]) {
+      return generalMap[fallbackNoCustom];
+    }
+    if (!fallback.startsWith('custom-')) {
+      return fallback;
+    }
+  }
 
   if (diseaseKey.startsWith('custom-user-')) {
     return diseaseKey.replace(/^custom-user-/, '');

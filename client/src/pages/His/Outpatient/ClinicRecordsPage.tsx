@@ -118,7 +118,7 @@ const formatDate = (dateStr: string): string => {
 const getDiagnosisDisplay = (record: ClinicRecord): string => {
   if (!record.diagnoses || record.diagnoses.length === 0) return '-';
     return record.diagnoses
-    .map((d) => d.displayName || getDiagnosisDisplayName(d.diseaseKey))
+    .map((d) => getDiagnosisDisplayName(d.diseaseKey, d.displayName))
     .filter(Boolean)
     .join('、');
 };
@@ -630,7 +630,7 @@ export default function ClinicRecordsPage() {
     if (!detailRecord?.diagnoses?.length) return '-';
     return detailRecord.diagnoses.map((d, i) => (
       <Badge key={i} variant="secondary" className="mr-1 mb-1">
-        {d.displayName || getDiagnosisDisplayName(d.diseaseKey)}
+        {getDiagnosisDisplayName(d.diseaseKey, d.displayName)}
       </Badge>
     ));
   };
@@ -1255,7 +1255,7 @@ export default function ClinicRecordsPage() {
                          ) : (
                            (editForm.diagnoses || []).map((d: ClinicDiagnosisItem, i: number) => (
                              <Badge key={i} variant="secondary" className="gap-1">
-                               {d.displayName || getDiagnosisDisplayName(d.diseaseKey)}
+                               {getDiagnosisDisplayName(d.diseaseKey, d.displayName)}
                                <button
                                  type="button"
                                  className="ml-1 text-slate-400 hover:text-slate-600"
