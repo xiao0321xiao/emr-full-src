@@ -309,6 +309,7 @@ export const hisPatients = pgTable("his_patients", {
   status: varchar("status", { length: 20 }).default('active'),
   department: varchar("department", { length: 100 }),
   diagnosis: text("diagnosis"),
+  birthDate: date("birth_date"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
   // System field: Creator (auto-filled, do not modify)

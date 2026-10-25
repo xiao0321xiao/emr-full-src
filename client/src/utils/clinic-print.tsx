@@ -423,15 +423,12 @@ export function printClinicRecord(
             visible = hasSig && !hiddenSet.has(name);
           }
           const showSig = hasSig && visible;
-          const total = displayDoctors.length;
-          // 第二行（idx>=3）右对齐：让不足 3 个的行从右侧开始，与上行对齐
-          const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
-          let colStart = 1;
-          if (isSecondRow) {
-            const secondRowCount = total - 3;
-            colStart = 3 - secondRowCount + 1 + (idx - 3);
-          }
-          return `<div class="signature-item" ${isSecondRow && total <= 5 ? `style="grid-column-start: ${colStart};"` : ''}>
+           const total = displayDoctors.length;
+           // 最后一行右对齐：不足 3 个的行从右侧开始，与上行对齐
+           const lastRowCount = total % 3 === 0 ? 3 : total % 3;
+           const isLastRow = idx >= total - lastRowCount;
+           const colStart = (3 - lastRowCount + 1) + (idx - (total - lastRowCount));
+           return `<div class="signature-item" ${isLastRow && total % 3 !== 0 ? `style="grid-column-start: ${colStart};"` : ''}>
             <span class="sig-label">医师签名：</span>
             <span class="sig-name">${name}</span>
             ${showSig

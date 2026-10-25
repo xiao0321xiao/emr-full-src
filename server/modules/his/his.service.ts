@@ -3874,6 +3874,7 @@ export class HisService implements OnModuleInit {
       name: row.name || '',
       gender: row.gender || '',
       age: row.age || '',
+      birthDate: row.birthDate ? String(row.birthDate) : '',
       phone: row.phone || '',
       idCard: row.idCard || '',
       address: row.address || '',
@@ -4315,6 +4316,7 @@ export class HisService implements OnModuleInit {
       name: row.name || '',
       gender: row.gender ?? undefined,
       age: row.age ?? undefined,
+      birthDate: row.birthDate ? String(row.birthDate) : undefined,
       phone: row.phone ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
@@ -4349,6 +4351,7 @@ export class HisService implements OnModuleInit {
       name: row.name || '',
       gender: row.gender ?? undefined,
       age: row.age ?? undefined,
+      birthDate: row.birthDate ? String(row.birthDate) : undefined,
       phone: row.phone ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
@@ -4380,6 +4383,7 @@ export class HisService implements OnModuleInit {
         name: dto.name,
         gender: dto.gender,
         age: dto.age,
+        birthDate: dto.birthDate || null,
         phone: dto.phone,
         idCard: dto.idCard,
         address: dto.address,
@@ -4396,6 +4400,7 @@ export class HisService implements OnModuleInit {
       name: row.name || '',
       gender: row.gender ?? undefined,
       age: row.age ?? undefined,
+      birthDate: row.birthDate ? String(row.birthDate) : undefined,
       phone: row.phone ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
@@ -4413,6 +4418,7 @@ export class HisService implements OnModuleInit {
     if (patch.name !== undefined) updateData.name = patch.name;
     if (patch.gender !== undefined) updateData.gender = patch.gender;
     if (patch.age !== undefined) updateData.age = patch.age;
+    if (patch.birthDate !== undefined) updateData.birthDate = patch.birthDate || null;
     if (patch.phone !== undefined) updateData.phone = patch.phone;
     if (patch.idCard !== undefined) updateData.idCard = patch.idCard;
     if (patch.address !== undefined) updateData.address = patch.address;
@@ -4441,9 +4447,12 @@ export class HisService implements OnModuleInit {
       name: row.name || '',
       gender: row.gender ?? undefined,
       age: row.age ?? undefined,
+      birthDate: row.birthDate ? String(row.birthDate) : undefined,
       phone: row.phone ?? undefined,
       idCard: row.idCard ?? undefined,
       address: row.address ?? undefined,
+      department: (row as any).department ?? undefined,
+      diagnosis: (row as any).diagnosis ?? undefined,
       patientType: row.patientType ?? undefined,
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,

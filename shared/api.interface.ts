@@ -1491,9 +1491,12 @@ export interface PatientSearchItem {
   name: string;
   gender: string;
   age: string;
+  birthDate?: string;
   phone: string;
-  idCard: string;
+  idCard?: string;
   address: string;
+  department?: string;
+  diagnosis?: string;
   patientType: string;
   status: string;
 }
@@ -1515,6 +1518,7 @@ export interface PatientItem {
   name: string;
   gender?: string;
   age?: string;
+  birthDate?: string;
   phone?: string;
   idCard?: string;
   address?: string;
@@ -1541,6 +1545,7 @@ export interface CreatePatientRequest {
   name: string;
   gender?: string;
   age?: string;
+  birthDate?: string;
   phone?: string;
   idCard?: string;
   address?: string;
@@ -1559,6 +1564,7 @@ export interface UpdatePatientRequest {
   name?: string;
   gender?: string;
   age?: string;
+  birthDate?: string;
   phone?: string;
   idCard?: string;
   address?: string;
