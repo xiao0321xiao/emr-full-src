@@ -54,14 +54,16 @@ import {
   TIME_SLOT_LABELS,
   migrateSimpleToFlexible,
   migrateFlexibleToSimple,
-  getDepartmentDisplay,
-  isMultiConsult,
   type ClinicRecord,
   type DiagnosisItem,
   type PrescriptionItem,
   type AuxExamChecked,
   type TreatmentPlanItem,
 } from '@client/src/data/clinic';
+import {
+  getClinicDepartmentDisplay as getDepartmentDisplay,
+  isMultiConsult,
+} from '@client/src/data/departments-extra';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 import { getDrugDisplayName as getDrugDisplayNameMap } from '@client/src/utils/drug-name-map';
 import { formatAge } from '@client/src/utils/format-age';

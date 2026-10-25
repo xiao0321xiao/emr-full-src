@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"我的病历列表能看到历史演示数据（李仁杰、学习哥两条）"},
+  {"id":2,"priority":"p0","description":"模拟门诊科室选择器包含MECT治疗室"},
+  {"id":3,"priority":"p1","description":"编辑病历弹窗医生选择器下拉可滚动"},
+  {"id":4,"priority":"p0","description":"普通登录用户可以进入模拟门诊页面"},
+  {"id":5,"priority":"p1","description":"HIS后台科室列表包含MECT治疗室"}
+]}

@@ -248,10 +248,13 @@ export function SearchableSelect<T extends object>({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[var(--radix-popover-trigger-width)] p-2"
-        align={align}
-        style={{ width: 'var(--radix-popover-trigger-width)' }}
-      >
+         className="w-[var(--radix-popover-trigger-width)] p-2 flex flex-col overflow-hidden"
+         align={align}
+         style={{
+           width: 'var(--radix-popover-trigger-width)',
+           maxHeight: 'var(--radix-popover-content-available-height, 24rem)',
+         }}
+       >
         <div className="flex items-center border-b border-slate-200 pb-2 mb-2">
           <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
           <Input
@@ -273,7 +276,7 @@ export function SearchableSelect<T extends object>({
           )}
         </div>
 
-        <div className="max-h-72 overflow-y-auto">
+        <div className="max-h-72 overflow-y-auto flex-1 min-h-0">
           {filteredItems.length === 0 && !showCreateOption ? (
             <div className="py-6 text-center text-sm text-slate-400">
               {emptyText}
