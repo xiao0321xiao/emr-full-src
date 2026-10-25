@@ -2664,7 +2664,8 @@ const ClinicRecordPage = () => {
                         const showSig = hasSig && visible;
                         const total = displayDoctors.length;
                         const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
-                        const colStart = total === 5 && idx === 3 ? 2 : total === 4 && idx === 2 ? 2 : 1;
+                        const secondRowCount = total - 3;
+                const colStart = idx - total + 4;
                         return (
                            <div
                              key={name}
@@ -2853,7 +2854,8 @@ const ClinicRecordPage = () => {
                     const showSig = hasSig && visible;
                     const total = displayDoctors.length;
                     const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
-                    const colStart = total === 5 && idx === 3 ? 2 : total === 4 && idx === 2 ? 2 : 1;
+                    const secondRowCount = total - 3;
+                const colStart = idx - total + 4;
                     return (
                       <div
                         key={name}
