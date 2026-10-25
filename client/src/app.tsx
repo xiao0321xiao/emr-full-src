@@ -66,6 +66,7 @@ import PathologyPage from './pages/His/Exam/PathologyPage';
 import RecordHomePage from './pages/His/RecordHome/RecordHomePage';
 import ClinicWorkstationPage from './pages/His/Outpatient/ClinicWorkstationPage';
 import ClinicRecordsPage from './pages/His/Outpatient/ClinicRecordsPage';
+import CertPreviewPage from './pages/Test/CertPreviewPage';
 import DoctorManagementPage from './pages/His/DoctorManagementPage';
 import PatientManagementPage from './pages/His/PatientManagementPage';
 import AuditLogPage from './pages/His/Platform/AuditLogPage';
@@ -731,6 +732,7 @@ const RoutesComponent = () => {
             <Route path="profile" element={<MhProfilePage />} />
           </Route>
         </Route>
+        <Route path="test/cert-preview" element={<CertPreviewPage />} />
         <Route path="*" element={<NotFound />} />
         </Routes>
         </ErrorBoundary>
