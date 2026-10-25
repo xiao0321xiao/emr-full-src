@@ -537,7 +537,7 @@ const LEIQIYUAN_RECORD: OutpatientRecord = {
       patientRefused: false,
     },
   ],
-  doctorName: '乐可',
+  doctorName: '乐可、张医生、李医生、王医生、赵医生',
 };
 
 // 住院证本地存储 key，用于门诊与住院科室间的数据流通
