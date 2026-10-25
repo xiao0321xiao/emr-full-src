@@ -57,35 +57,45 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           >
             奶龙国第一人民医院
           </div>
-          {/* 住院证标题 */}
+          {/* 住院证 + 登记号行：flex布局，标题居中，登记号右对齐 */}
           <div
             style={{
-              fontFamily: FONT,
-              fontSize: 34,
-              fontWeight: 'bold',
-              color: '#000',
-              letterSpacing: '0.8em',
-              lineHeight: 1.5,
+              display: 'flex',
+              alignItems: 'flex-end',
               marginTop: 4,
-              paddingLeft: '0.8em',
             }}
           >
-            住&nbsp;院&nbsp;证
-          </div>
-          {/* 右上角登记号（横线上面、与医院名同一水平区域偏右） */}
-          <div
-            style={{
-              position: 'absolute',
-              top: 42,
-              right: 0,
-              textAlign: 'right',
-              fontSize: FONT_SIZE,
-              fontFamily: FONT,
-              color: '#000',
-              lineHeight: LINE_HEIGHT,
-            }}
-          >
-            登记号：{data.registrationNo || ''}
+            <div style={{ flex: 1 }} />
+            <div
+              style={{
+                fontFamily: FONT,
+                fontSize: 34,
+                fontWeight: 'bold',
+                color: '#000',
+                letterSpacing: '0.8em',
+                lineHeight: 1.5,
+                paddingLeft: '0.8em',
+                textAlign: 'center',
+                flex: '0 0 auto',
+              }}
+            >
+              住&nbsp;院&nbsp;证
+            </div>
+            <div
+              style={{
+                flex: 1,
+                textAlign: 'right',
+                fontSize: FONT_SIZE,
+                fontWeight: 'normal',
+                letterSpacing: 'normal',
+                fontFamily: FONT,
+                color: '#000',
+                whiteSpace: 'nowrap',
+                paddingBottom: 4,
+              }}
+            >
+              登记号：{data.registrationNo || ''}
+            </div>
           </div>
         </div>
 
@@ -137,15 +147,15 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             预约病区：{data.appointmentWard || ''}
           </div>
 
-          {/* 第7行：门诊日期 / 病情 / 是否日间（无下划线，三项同行） */}
-          <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT }}>
-            <span style={{ display: 'inline-block', width: '32%' }}>
+          {/* 第7行：门诊日期 / 病情 / 是否日间（无下划线，三项同行，flex布局） */}
+          <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT, display: 'flex', alignItems: 'baseline' }}>
+            <span style={{ whiteSpace: 'nowrap' }}>
               门诊日期：{formatDate(data.outpatientDate)}
             </span>
-            <span style={{ display: 'inline-block', width: '32%' }}>
+            <span style={{ marginLeft: 40, whiteSpace: 'nowrap' }}>
               病情：{conditionLabel(data.condition)}
             </span>
-            <span style={{ display: 'inline-block', width: '32%' }}>
+            <span style={{ marginLeft: 40, whiteSpace: 'nowrap' }}>
               是否日间{data.isDaycare ? '是' : '否'}
             </span>
           </div>
