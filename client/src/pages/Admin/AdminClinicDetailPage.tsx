@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
+import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import {
   adminGetClinicRecord,
   adminUpdateClinicRecord,
@@ -1029,7 +1030,7 @@ const AdminClinicDetailPage: React.FC = () => {
                        className="bg-gray-50 rounded-md p-3 text-[14px]"
                      >
                        <span className="text-gray-800 font-medium">
-                         {idx + 1}. {d.displayName}
+                          {idx + 1}. {getDiagnosisDisplayName(d.diseaseKey, d.displayName)}
                        </span>
                        {d.icd10 && (
                          <span className="text-gray-500 text-[12px] ml-2">

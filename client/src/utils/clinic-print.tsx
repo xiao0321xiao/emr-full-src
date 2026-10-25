@@ -42,8 +42,7 @@ const getDiseaseName = (item: {
   customName?: string;
 }): string => {
   if (item.customName) return item.customName;
-  if (item.displayName) return item.displayName;
-  return getDiagnosisDisplayName(item.diseaseKey);
+  return getDiagnosisDisplayName(item.diseaseKey, item.displayName);
 };
 
 const dedupAuxExam = (text: string): string => {

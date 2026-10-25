@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"登录HIS系统，打开门诊病历详情页，诊断区Badge显示中文名称而非custom-英文slug"},
+  {"id":2,"priority":"p0","description":"HIS入院登记：填写患者信息并提交入院申请，然后点击打印住院证，登记号位于住院证标题行右侧、横线之上，不与标题文字重叠"},
+  {"id":3,"priority":"p0","description":"住院证大部分字段（姓名性别年龄等）无下划线，仅住院押金和医生签字有下划线"},
+  {"id":4,"priority":"p0","description":"住院证医生签字位于页面下方偏右位置，单独一行，不与申请科室开证医师同行"},
+  {"id":5,"priority":"p0","description":"住院证门诊日期、病情、是否日间三项同行，标签与值间距正确不重叠不换行"}
+]}

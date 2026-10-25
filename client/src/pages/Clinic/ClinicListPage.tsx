@@ -274,7 +274,7 @@ const ClinicListPage = () => {
 
     const diagnosesText = record.diagnoses?.length
       ? record.diagnoses.map((d, i) => {
-          const name = d.displayName || d.diseaseKey || '';
+          const name = getDiagnosisDisplayName(d.diseaseKey, d.displayName);
           return `${i + 1}. ${name}`;
         }).join('<br/>')
       : '无';
