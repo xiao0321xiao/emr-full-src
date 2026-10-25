@@ -60,8 +60,22 @@ export function SurgeryPicker({
   const [viewportHeight, setViewportHeight] = useState(0);
 
   const prevOpenRef = useRef(open);
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
+
+  const setScrollContainer = useCallback((el: HTMLDivElement | null) => {
+    scrollContainerRef.current = el;
+    if (!el) {
+      resizeObserverRef.current?.disconnect();
+      resizeObserverRef.current = null;
+      return;
+    }
+    setViewportHeight(el.clientHeight);
+    resizeObserverRef.current = new ResizeObserver(() => {
+      if (el.clientHeight > 0) setViewportHeight(el.clientHeight);
+    });
+    resizeObserverRef.current.observe(el);
+  }, []);
 
   // 打开弹窗时重置状态、加载默认体系数据
   // 仅在 open 从 false→true 的上升沿重置 UI 状态，避免 selectedCodes
@@ -206,23 +220,8 @@ export function SurgeryPicker({
     [mode, handleToggleItem, onSelect, onClose],
   );
 
-  // 虚拟滚动：监听容器高度变化
-  useEffect(() => {
-    if (!scrollContainerRef.current) return;
-    const el = scrollContainerRef.current;
-
-    const updateHeight = (): void => {
-      setViewportHeight(el.clientHeight);
-    };
-    updateHeight();
-
-    resizeObserverRef.current = new ResizeObserver(updateHeight);
-    resizeObserverRef.current.observe(el);
-    return () => {
-      resizeObserverRef.current?.disconnect();
-      resizeObserverRef.current = null;
-    };
-  }, [open]);
+  // 虚拟滚动：监听容器高度变化（通过 callback ref 设置，确保元素挂载即测量）
+  // （原 useEffect 已迁移到 setScrollContainer callback ref 中，此处保留空位避免行数变化过大）
 
   // 数据切换时重置滚动位置
   useEffect(() => {
@@ -369,7 +368,7 @@ export function SurgeryPicker({
             </div>
 
             <div
-              ref={scrollContainerRef}
+              ref={setScrollContainer}
               className="flex-1 min-h-0 overflow-y-auto"
               onScroll={handleScroll}
             >
