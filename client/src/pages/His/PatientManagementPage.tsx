@@ -573,12 +573,25 @@ export default function PatientManagementPage() {
               {/* 出生日期 */}
               <div className="space-y-2">
                 <Label htmlFor="fm-birth-date">出生日期</Label>
-                <Input
-                  id="fm-birth-date"
-                  type="date"
-                  value={formData.birthDate || ''}
-                  onChange={(e) => updateForm('birthDate', e.target.value || '')}
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="fm-birth-date"
+                    type="date"
+                    value={formData.birthDate || ''}
+                    onChange={(e) => updateForm('birthDate', e.target.value || '')}
+                    className="flex-1"
+                  />
+                  {formData.birthDate && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => updateForm('birthDate', '')}
+                    >
+                      清除
+                    </Button>
+                  )}
+                </div>
               </div>
               {/* 年龄 */}
               <div className="space-y-2">
