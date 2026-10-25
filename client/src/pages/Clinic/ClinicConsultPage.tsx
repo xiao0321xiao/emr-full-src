@@ -151,6 +151,7 @@ import {
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { QRCodeSVG } from 'qrcode.react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 
 // 防抖 QR 码组件：只有 value 变化时才重算 QR 矩阵
 // （QRCodeSVG 每次渲染都会重新计算 QR 矩阵，CPU 密集，在列表中频繁重渲染会卡顿）
@@ -2132,7 +2133,7 @@ const ClinicConsultPage = () => {
     if (!record) return;
     const diagnosisText = record.diagnoses
       .map((d: { displayName?: string; diseaseKey?: string; customName?: string }) =>
-        d.displayName || d.customName || d.diseaseKey || ''
+        d.customName || getDiagnosisDisplayName(d.diseaseKey || '', d.displayName) || ''
       )
       .filter(Boolean)
       .join('；');

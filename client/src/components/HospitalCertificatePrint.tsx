@@ -42,8 +42,24 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           position: 'relative',
         }}
       >
-        {/* 顶部区域：医院名 + 住院证 + 登记号 */}
+        {/* 顶部区域：医院名 + 住院证（居中），登记号（右上角小字号） */}
         <div style={{ position: 'relative', textAlign: 'center', marginBottom: 4 }}>
+          {/* 登记号：右上角小字号，绝对定位不挤压标题 */}
+          <div
+            style={{
+              position: 'absolute',
+              top: 8,
+              right: 0,
+              fontFamily: FONT,
+              fontSize: 15,
+              fontWeight: 'normal',
+              color: '#000',
+              whiteSpace: 'nowrap',
+              textAlign: 'right',
+            }}
+          >
+            登记号：{data.registrationNo || ''}
+          </div>
           {/* 医院名称 */}
           <div
             style={{
@@ -53,49 +69,26 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               color: '#000',
               letterSpacing: '0.1em',
               lineHeight: 1.3,
+              textAlign: 'center',
             }}
           >
             奶龙国第一人民医院
           </div>
-          {/* 住院证 + 登记号行：flex布局，标题居中，登记号右对齐 */}
+          {/* 住院证标题：居中 */}
           <div
             style={{
-              display: 'flex',
-              alignItems: 'flex-end',
-              marginTop: 4,
+              fontFamily: FONT,
+              fontSize: 34,
+              fontWeight: 'bold',
+              color: '#000',
+              letterSpacing: '0.8em',
+              lineHeight: 1.5,
+              paddingLeft: '0.8em',
+              textAlign: 'center',
+              marginTop: 6,
             }}
           >
-            <div style={{ flex: 1 }} />
-            <div
-              style={{
-                fontFamily: FONT,
-                fontSize: 34,
-                fontWeight: 'bold',
-                color: '#000',
-                letterSpacing: '0.8em',
-                lineHeight: 1.5,
-                paddingLeft: '0.8em',
-                textAlign: 'center',
-                flex: '0 0 auto',
-              }}
-            >
-              住&nbsp;院&nbsp;证
-            </div>
-            <div
-              style={{
-                flex: 1,
-                textAlign: 'right',
-                fontSize: FONT_SIZE,
-                fontWeight: 'normal',
-                letterSpacing: 'normal',
-                fontFamily: FONT,
-                color: '#000',
-                whiteSpace: 'nowrap',
-                paddingBottom: 4,
-              }}
-            >
-              登记号：{data.registrationNo || ''}
-            </div>
+            住&nbsp;院&nbsp;证
           </div>
         </div>
 

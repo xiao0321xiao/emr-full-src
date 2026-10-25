@@ -51,6 +51,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { Input } from '@client/src/components/ui/input';
+import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
 
 const ADMISSION_SOURCE_OPTIONS = [
@@ -332,7 +333,7 @@ export default function AdmissionPage() {
   const handleSelectPatient = (record: ClinicRecord) => {
     setSelectedRecord(record);
     if (record.diagnoses && record.diagnoses.length > 0) {
-      setDiagnosis(record.diagnoses.map((d) => d.displayName).join('、'));
+      setDiagnosis(record.diagnoses.map((d) => getDiagnosisDisplayName(d.diseaseKey, d.displayName)).join('、'));
     }
     setAdmissionReason(record.chiefComplaint || '');
     // 同步性别：匹配预设选项则选中对应项，否则归为"其他"并填入自定义值
@@ -381,7 +382,7 @@ export default function AdmissionPage() {
       department: r.department || '',
       bedNo: '',
       patientType: '门诊' as const,
-      diagnosis: r.diagnoses?.map((d) => d.displayName).join('、') || '',
+      diagnosis: r.diagnoses?.map((d) => getDiagnosisDisplayName(d.diseaseKey, d.displayName)).join('、') || '',
     }));
     // 加入转住院待入院患者
     const fromTransfers = pendingTransfers.map((r) => ({
