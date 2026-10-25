@@ -12,6 +12,7 @@ import {
   Stethoscope,
   Search,
   AlertCircle,
+  Printer,
 } from 'lucide-react';
 import * as api from '@client/src/api';
 import * as hisApi from '@client/src/api/his';
@@ -41,8 +42,16 @@ import {
   TabsTrigger,
   TabsContent,
 } from '@client/src/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { Input } from '@client/src/components/ui/input';
-import type { HisAdmissionRequest, HisInpatient } from '@shared/api.interface';
+import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
 
 const ADMISSION_SOURCE_OPTIONS = [
   '门诊',
@@ -141,6 +150,10 @@ export default function AdmissionPage() {
   const [activeCertId, setActiveCertId] = useState<string | null>(null);
   // 当前激活 tab
   const [activeTab, setActiveTab] = useState('pending');
+
+  // 住院证打印弹窗
+  const [certPrintOpen, setCertPrintOpen] = useState(false);
+  const [printCertData, setPrintCertData] = useState<HospitalCertificate | null>(null);
 
   // ========== 转住院待入院列表 ==========
   const [pendingTransfers, setPendingTransfers] = useState<PendingAdmissionRecord[]>([]);
@@ -719,6 +732,34 @@ export default function AdmissionPage() {
   };
 
   /**
+   * 打印住院证
+   * 将 AdmissionCertificate 转换为 HospitalCertificate 格式后打开打印弹窗
+   */
+  const handlePrintCertificate = (cert: AdmissionCertificate) => {
+    const printData: HospitalCertificate = {
+      id: cert.id,
+      patientName: cert.patientName,
+      patientGender: cert.gender,
+      patientAge: String(cert.age),
+      preliminaryDiagnosis: cert.diagnosis,
+      appointmentDepartment: cert.targetDepartment,
+      appointmentWard: '',
+      outpatientDate: cert.admissionDate,
+      applyDepartment: cert.targetDepartment,
+      prescribingDoctorName: cert.doctorName,
+      prescribingDoctorId: cert.doctorId,
+      registrationNo: `ZZ${cert.id.slice(-8).toUpperCase()}`,
+      createdAt: cert.createdAt,
+      updatedAt: cert.createdAt,
+      condition: 'normal',
+      isDaycare: false,
+      depositAmount: 0,
+    };
+    setPrintCertData(printData);
+    setCertPrintOpen(true);
+  };
+
+  /**
    * 更新指定住院证的状态（写入 localStorage）
    * 入院登记成功后调用，将状态从 pending 改为 admitted
    */
@@ -1012,18 +1053,28 @@ export default function AdmissionPage() {
                         <td className="px-3 py-2 text-slate-600">
                           {formatDate(cert.createdAt)}
                         </td>
-                        <td className="px-3 py-2">
-                          <button
-                            type="button"
-                            className="px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700 transition-colors"
-                            onClick={() => {
-                              handleAdmitFromCertificate(cert);
-                              setActiveTab('admission');
-                            }}
-                          >
-                            办理入院
-                          </button>
-                        </td>
+                         <td className="px-3 py-2">
+                           <div className="flex items-center gap-2">
+                             <button
+                               type="button"
+                               className="px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700 transition-colors"
+                               onClick={() => {
+                                 handleAdmitFromCertificate(cert);
+                                 setActiveTab('admission');
+                               }}
+                             >
+                               办理入院
+                             </button>
+                             <button
+                               type="button"
+                               className="px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors flex items-center gap-1"
+                               onClick={() => handlePrintCertificate(cert)}
+                             >
+                               <Printer size={12} />
+                               打印
+                             </button>
+                           </div>
+                         </td>
                       </tr>
                     ))}
                     {/* 转住院待入院记录（来自门诊转住院医嘱） */}
@@ -1362,7 +1413,43 @@ export default function AdmissionPage() {
           </div>
           </div>
         </div>
-      )}
-    </div>
-  );
-}
+       )}
+
+       {/* 住院证打印弹窗 */}
+       <Dialog open={certPrintOpen} onOpenChange={setCertPrintOpen}>
+         <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+           <DialogHeader>
+             <DialogTitle className="text-lg text-center flex items-center justify-center gap-2">
+               <Printer size={18} />
+               打印住院证
+             </DialogTitle>
+           </DialogHeader>
+           <div className="py-2">
+             {printCertData && (
+               <div id="hospital-cert-print-area">
+                 <HospitalCertificatePrint data={printCertData} />
+               </div>
+             )}
+           </div>
+           <DialogFooter>
+             <button
+               type="button"
+               onClick={() => setCertPrintOpen(false)}
+               className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
+             >
+               关闭
+             </button>
+             <button
+               type="button"
+               onClick={() => window.print()}
+               className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+             >
+               <Printer size={16} />
+               打印住院证
+             </button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+     </div>
+   );
+ }

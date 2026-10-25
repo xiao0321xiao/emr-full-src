@@ -22,11 +22,11 @@ function hisUserToTherapist(user: HisUser): TherapistItem {
 }
 
 const FALLBACK_THERAPISTS: TherapistItem[] = [
-  { id: 'therapist_fallback_1', name: '张明远', department: '康复医学科', title: '主任治疗师' },
-  { id: 'therapist_fallback_2', name: '李思雨', department: '康复医学科', title: '主管治疗师' },
-  { id: 'therapist_fallback_3', name: '王浩然', department: '康复医学科', title: '治疗师' },
-  { id: 'therapist_fallback_4', name: '陈婉婷', department: '康复医学科', title: '物理治疗师' },
-  { id: 'therapist_fallback_5', name: '刘建国', department: '康复医学科', title: '作业治疗师' },
+  { id: 'therapist_fallback_1', name: '乐康', department: '康复医学科', title: '主任治疗师' },
+  { id: 'therapist_fallback_2', name: '乐意', department: '康复医学科', title: '主管治疗师' },
+  { id: 'therapist_fallback_3', name: '乐山', department: '康复医学科', title: '治疗师' },
+  { id: 'therapist_fallback_4', name: '乐天', department: '康复医学科', title: '物理治疗师' },
+  { id: 'therapist_fallback_5', name: '乐清', department: '康复医学科', title: '作业治疗师' },
 ];
 
 interface TherapistSelectProps {

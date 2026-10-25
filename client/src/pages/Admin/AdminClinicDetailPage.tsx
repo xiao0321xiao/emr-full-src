@@ -55,24 +55,24 @@ interface DoctorItem {
 
 const DOCTOR_LIST: DoctorItem[] = [
   // 精神科
-  { id: 'd001', name: '张明远', department: '精神科', title: '主任医师' },
-  { id: 'd002', name: '李文华', department: '精神科', title: '副主任医师' },
-  { id: 'd003', name: '王志强', department: '精神科', title: '主治医师' },
-  { id: 'd004', name: '陈晓燕', department: '精神科', title: '主治医师' },
-  { id: 'd005', name: '刘建国', department: '精神科', title: '住院医师' },
+  { id: 'd001', name: '乐清', department: '精神科', title: '主任医师' },
+  { id: 'd002', name: '乐意', department: '精神科', title: '副主任医师' },
+  { id: 'd003', name: '乐康', department: '精神科', title: '主治医师' },
+  { id: 'd004', name: '乐安', department: '精神科', title: '主治医师' },
+  { id: 'd005', name: '乐平', department: '精神科', title: '住院医师' },
   // 心理科
-  { id: 'd006', name: '赵雅琴', department: '心理科', title: '主任医师' },
-  { id: 'd007', name: '孙丽娟', department: '心理科', title: '副主任医师' },
-  { id: 'd008', name: '周海涛', department: '心理科', title: '主治医师' },
-  { id: 'd009', name: '吴思琪', department: '心理科', title: '心理治疗师' },
-  { id: 'd010', name: '郑晓峰', department: '心理科', title: '主治医师' },
+  { id: 'd006', name: '乐怡', department: '心理科', title: '主任医师' },
+  { id: 'd007', name: '乐悦', department: '心理科', title: '副主任医师' },
+  { id: 'd008', name: '乐山', department: '心理科', title: '主治医师' },
+  { id: 'd009', name: '乐天', department: '心理科', title: '心理治疗师' },
+  { id: 'd010', name: '乐明', department: '心理科', title: '主治医师' },
   // 儿童精神科
-  { id: 'd011', name: '黄婉清', department: '儿童精神科', title: '主任医师' },
-  { id: 'd012', name: '林小燕', department: '儿童精神科', title: '副主任医师' },
+  { id: 'd011', name: '乐欣', department: '儿童精神科', title: '主任医师' },
+  { id: 'd012', name: '乐韵', department: '儿童精神科', title: '副主任医师' },
   // 内科
-  { id: 'd013', name: '马伟东', department: '内科', title: '主任医师' },
-  { id: 'd014', name: '高淑芬', department: '内科', title: '副主任医师' },
-  { id: 'd015', name: '何志明', department: '内科', title: '主治医师' },
+  { id: 'd013', name: '乐华', department: '内科', title: '主任医师' },
+  { id: 'd014', name: '乐荣', department: '内科', title: '副主任医师' },
+  { id: 'd015', name: '乐富', department: '内科', title: '主治医师' },
   { id: 'd016', name: '罗红梅', department: '内科', title: '主治医师' },
   // 外科
   { id: 'd017', name: '梁伟强', department: '外科', title: '主任医师' },

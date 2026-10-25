@@ -42,7 +42,7 @@ export const GENERAL_DIAGNOSES: GeneralDiagnosis[] = [
   { key: 'inguinal-hernia', name: '腹股沟疝', icd10: 'K40.9', department: '外科', aliases: ['疝气', '小肠气', '腹股沟斜疝'] },
   { key: 'intestinal-obstruction', name: '肠梗阻', icd10: 'K56.6', department: '外科', aliases: ['肠道梗阻', '粘连性肠梗阻'] },
   { key: 'acute-pancreatitis', name: '急性胰腺炎', icd10: 'K85.9', department: '外科', aliases: ['胰腺炎', '水肿型胰腺炎', '重症胰腺炎'] },
-  { key: 'hemorrhoids', name: '痔疮', icd10: 'I84.9', department: '外科', aliases: ['痔', '内痔', '外痔', '混合痔'] },
+  { key: 'hemorrhoids', name: '痔', icd10: 'I84.9', department: '外科', aliases: ['痔疮', '内痔', '外痔', '混合痔'] },
   { key: 'anal-fissure', name: '肛裂', icd10: 'K60.2', department: '外科', aliases: ['肛门裂伤'] },
   { key: 'anal-fistula', name: '肛瘘', icd10: 'K60.3', department: '外科', aliases: ['肛门直肠瘘', '肛漏'] },
   { key: 'varicose-veins-lower-limb', name: '下肢静脉曲张', icd10: 'I83.9', department: '外科', aliases: ['大隐静脉曲张', '静脉曲张'] },

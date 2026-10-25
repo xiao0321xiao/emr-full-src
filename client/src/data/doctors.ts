@@ -34,7 +34,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '2',
-    name: '张明远',
+    name: '乐康',
     empNo: '0002',
     department: '精神科',
     title: '主任医师',
@@ -43,7 +43,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '3',
-    name: '李思琪',
+    name: '乐安',
     empNo: '0003',
     department: '精神科',
     title: '副主任医师',
@@ -52,7 +52,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '4',
-    name: '王建国',
+    name: '乐平',
     empNo: '0004',
     department: '泌尿外科',
     title: '主任医师',
@@ -61,7 +61,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '5',
-    name: '陈志伟',
+    name: '乐清',
     empNo: '0005',
     department: '泌尿外科',
     title: '主治医师',
@@ -70,7 +70,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '6',
-    name: '刘桂芳',
+    name: '乐山',
     empNo: '0006',
     department: '内科',
     title: '主任医师',
@@ -79,7 +79,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '7',
-    name: '赵晓燕',
+    name: '乐天',
     empNo: '0007',
     department: '内科',
     title: '副主任医师',
@@ -88,7 +88,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '8',
-    name: '孙文博',
+    name: '乐意',
     empNo: '0008',
     department: '外科',
     title: '副主任医师',
@@ -97,7 +97,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '9',
-    name: '周海涛',
+    name: '乐欣',
     empNo: '0009',
     department: '外科',
     title: '主治医师',
@@ -106,7 +106,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '10',
-    name: '吴美玲',
+    name: '乐怡',
     empNo: '0010',
     department: '妇科',
     title: '主任医师',
@@ -115,7 +115,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '11',
-    name: '郑雅婷',
+    name: '乐悦',
     empNo: '0011',
     department: '妇科',
     title: '主治医师',
@@ -124,7 +124,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '12',
-    name: '黄晓峰',
+    name: '乐华',
     empNo: '0012',
     department: '儿科',
     title: '副主任医师',
@@ -133,7 +133,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '13',
-    name: '林婉清',
+    name: '乐荣',
     empNo: '0013',
     department: '儿科',
     title: '住院医师',
@@ -142,7 +142,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '14',
-    name: '马德春',
+    name: '乐富',
     empNo: '0014',
     department: '中医科',
     title: '主任医师',
@@ -151,7 +151,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '15',
-    name: '徐素芬',
+    name: '乐贵',
     empNo: '0015',
     department: '中医科',
     title: '副主任医师',
@@ -160,7 +160,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '16',
-    name: '何丽娟',
+    name: '乐福',
     empNo: '0016',
     department: '皮肤科',
     title: '副主任医师',
@@ -169,7 +169,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '17',
-    name: '谢志强',
+    name: '乐寿',
     empNo: '0017',
     department: '皮肤科',
     title: '主治医师',
@@ -178,7 +178,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '18',
-    name: '高伟明',
+    name: '乐乐',
     empNo: '0018',
     department: '影像科',
     title: '副主任医师',
@@ -187,7 +187,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '19',
-    name: '曹雪梅',
+    name: '乐笑',
     empNo: '0019',
     department: '检验科',
     title: '副主任医师',
@@ -196,7 +196,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '20',
-    name: '李晓红',
+    name: '乐欢',
     empNo: '0101',
     department: '护理部',
     title: '主任护师',
@@ -205,7 +205,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '21',
-    name: '王雅琴',
+    name: '乐念',
     empNo: '0102',
     department: '内科',
     title: '主管护师',
@@ -214,7 +214,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '22',
-    name: '陈美玲',
+    name: '乐思',
     empNo: '0103',
     department: '外科',
     title: '护师',
@@ -223,7 +223,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '23',
-    name: '张宇婷',
+    name: '乐梦',
     empNo: '0201',
     department: '康复医学科',
     title: '物理治疗师',
@@ -232,7 +232,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '24',
-    name: '林嘉豪',
+    name: '乐灵',
     empNo: '0202',
     department: '康复医学科',
     title: '作业治疗师',
@@ -241,7 +241,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '25',
-    name: '黄诗韵',
+    name: '乐明',
     empNo: '0203',
     department: '精神科',
     title: '心理治疗师',
@@ -250,7 +250,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '26',
-    name: '周文博',
+    name: '乐亮',
     empNo: '0301',
     department: '药剂科',
     title: '主任药师',
@@ -259,7 +259,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   },
   {
     id: '27',
-    name: '吴雅芳',
+    name: '乐辉',
     empNo: '0302',
     department: '药剂科',
     title: '主管药师',
