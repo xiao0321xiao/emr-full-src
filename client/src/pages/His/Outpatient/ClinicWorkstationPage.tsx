@@ -426,6 +426,120 @@ interface OutpatientRecord {
 }
 
 const STORAGE_KEY = 'his_outpatient_records';
+
+const LEIQIYUAN_RECORD: OutpatientRecord = {
+  id: 'rec_lei_qiyuan_001',
+  patientId: 'pt_lei_qiyuan_default',
+  patientName: '雷琪媛',
+  gender: '女',
+  age: 17,
+  department: '精神心理科门诊',
+  visitNo: '001',
+  regNo: 'MZ20261025018',
+  visitTime: '2026-10-25T09:30:00.000Z',
+  chiefComplaint: '情绪交替波动3年余，伴指向低龄女童的异常性偏好、冲动控制能力下降，加重1月',
+  presentIllness:
+    '患者3年余前无明显诱因出现情绪波动，时而情绪高涨、话多、精力充沛、睡眠需求减少，时而情绪低落、兴趣减退、乏力少语，曾在当地医院精神科就诊，诊断为"双相情感障碍"，予心境稳定剂（具体药物及剂量不详）治疗后症状有一定缓解。1月前患者无明显诱因上述症状加重，情绪不稳、易激惹，与家人频繁争吵，同时出现指向低龄女童的异常性偏好念头，自知想法不对但难以控制，伴冲动控制能力下降，有时出现挥霍、冒险行为。为进一步诊治来我院门诊。患者自发病以来，饮食尚可，睡眠欠佳，大小便正常，体重无明显变化。',
+  pastHistory: {
+    diseaseHistory: '否认慢性躯体疾病史，否认传染病史',
+    surgeryHistory: '否认手术史',
+    transfusionHistory: '否认输血史',
+    allergyHistory: '否认食物、药物过敏史',
+  },
+  personalHistory:
+    '湖南蓝山籍，在校学生，排行第二，自幼性格偏内向，适龄入学，学习成绩中等。否认烟酒嗜好，否认毒品接触史。月经史：14岁初潮，周期28-30天，经期5天，经量中等，无痛经。',
+  familyHistory: '父母体健，两系三代否认精神疾病史，否认遗传病史。',
+  physicalExam: {
+    general: '体温36.4℃，脉搏82次/分，呼吸18次/分，血压115/75mmHg。发育正常，营养中等，神志清楚，查体合作。',
+    head: '头颅无畸形，眼睑无水肿，结膜无充血，巩膜无黄染，瞳孔等大等圆，对光反射灵敏。',
+    neck: '柔软，无抵抗，颈静脉无怒张，气管居中，甲状腺未触及肿大。',
+    chest: '胸廓对称无畸形，双肺呼吸音清，未闻及干湿性啰音。心率82次/分，律齐，各瓣膜听诊区未闻及病理性杂音。',
+    abdomen: '平坦，未见胃肠型及蠕动波，腹软，无压痛及反跳痛，肝脾肋下未触及，移动性浊音阴性，肠鸣音正常。',
+    extremities: '脊柱四肢无畸形，关节无红肿，活动自如，双下肢无水肿。',
+    nervous:
+      '意识清晰，定向力完整。接触可，对答切题。未查及幻觉、妄想等精神病性症状。情绪不稳，易激惹。存在持续性恋童性兴趣与侵入性冲动，自知想法异常但难以控制。自知力部分存在。',
+  },
+  auxChecks: [
+    { name: '血常规', category: '检验', checked: false, result: '待查', unit: '' },
+    { name: '肝肾功能', category: '检验', checked: false, result: '待查', unit: '' },
+    { name: '电解质', category: '检验', checked: false, result: '待查', unit: '' },
+    { name: '甲状腺功能', category: '检验', checked: false, result: '待查', unit: '' },
+    { name: '心电图', category: '检查', checked: false, result: '待查', unit: '' },
+    { name: '血药浓度基线', category: '检验', checked: false, result: '待查', unit: '' },
+  ],
+  diagnosis:
+    '1. 双相情感障碍，目前为混合发作\n2. 恋童障碍（性偏好障碍，女性指向）',
+  treatmentOpinion:
+    '1. 完善相关检查：血常规、肝肾功能、电解质、甲状腺功能、心电图、血药浓度基线\n2. 药物治疗：碳酸锂缓释片+丙戊酸镁缓释片+富马酸喹硫平片\n3. 每周1次认知行为治疗（CBT）\n4. 家属24小时看护，严禁单独接触低龄儿童，管控网络内容，严防冲动\n5. 2周后复诊，复查血药浓度、肝肾功能',
+  treatmentPlan: {
+    drug: '碳酸锂缓释片 0.6g 口服 每日2次（早2片、晚2片）\n丙戊酸镁缓释片 早0.75g 晚0.5g 口服 每日2次（早3片、晚2片）\n富马酸喹硫平片 0.1g 口服 每晚1次（睡前服）',
+    surgery: '无',
+    psychology: '认知行为治疗（CBT），每周1次',
+    rehab: '无',
+    other: '家属24小时看护，严禁单独接触低龄儿童，管控网络内容，严防冲动自伤伤人；2周后复诊',
+  },
+  prescriptions: [
+    {
+      id: 'rx_1',
+      drugId: 'd_lithium',
+      genericName: '碳酸锂缓释片',
+      brandName: '碳酸锂缓释片',
+      dosageForm: '片剂',
+      spec: '0.3g',
+      manufacturer: '',
+      usage: '口服',
+      dosage: '0.6g',
+      dosageUnit: 'g',
+      frequency: '每日2次 早晚各2片',
+      days: 14,
+      quantity: 2,
+      unit: '盒',
+      price: 0,
+      note: '早2片、晚2片',
+      patientRefused: false,
+    },
+    {
+      id: 'rx_2',
+      drugId: 'd_valproate',
+      genericName: '丙戊酸镁缓释片',
+      brandName: '丙戊酸镁缓释片',
+      dosageForm: '片剂',
+      spec: '0.25g',
+      manufacturer: '',
+      usage: '口服',
+      dosage: '早0.75g 晚0.5g',
+      dosageUnit: 'g',
+      frequency: '每日2次 早3片晚2片',
+      days: 14,
+      quantity: 5,
+      unit: '盒',
+      price: 0,
+      note: '早3片、晚2片',
+      patientRefused: false,
+    },
+    {
+      id: 'rx_3',
+      drugId: 'd_quetiapine',
+      genericName: '富马酸喹硫平片',
+      brandName: '富马酸喹硫平片',
+      dosageForm: '片剂',
+      spec: '0.1g',
+      manufacturer: '',
+      usage: '口服',
+      dosage: '0.1g',
+      dosageUnit: 'g',
+      frequency: '每晚1次 睡前服',
+      days: 14,
+      quantity: 1,
+      unit: '盒',
+      price: 0,
+      note: '睡前服',
+      patientRefused: false,
+    },
+  ],
+  doctorName: '乐可',
+};
+
 // 住院证本地存储 key，用于门诊与住院科室间的数据流通
 const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
 // 当前出诊科室本地存储 key
@@ -929,6 +1043,18 @@ export default function ClinicWorkstationPage() {
       prescriptions.length !== snap.prescriptionsLen;
     setIsFormDirty(isDirty);
   }, [chiefComplaint, presentIllness, consultDiagnosis, treatmentOpinion, prescriptions.length, consultOpen]);
+
+  // 初始化雷琪媛默认门诊病历（localStorage无记录时写入）
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw || JSON.parse(raw).length === 0) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([LEIQIYUAN_RECORD]));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // 加载最新病历详情（用于右侧展示）
   const loadLatestRecordDetail = (patientId: string) => {

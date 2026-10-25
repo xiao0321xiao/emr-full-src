@@ -1,0 +1,9 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"进入患者档案页(/his/patients)，列表中应显示李仁杰和雷琪媛2名患者，无测试患者/王测试"},
+  {"id":2,"priority":"p0","description":"新增患者时输入出生日期2008-05-20，年龄自动计算且年龄框禁用；清空出生日期后年龄可手改"},
+  {"id":3,"priority":"p0","description":"新增患者时手机号留空可保存成功，不报错"},
+  {"id":4,"priority":"p0","description":"门诊工作站加号弹窗搜索雷琪媛，能从患者库搜到"},
+  {"id":5,"priority":"p1","description":"雷琪媛在门诊候诊队列中，点击后可见完整病历（主诉/诊断/处方）"},
+  {"id":6,"priority":"p1","description":"患者档案页按钮、标签、弹窗标题全部为中文"},
+  {"id":7,"priority":"p1","description":"门诊病历5人签名区第二行2人靠右对齐（右对齐）"}
+]}
