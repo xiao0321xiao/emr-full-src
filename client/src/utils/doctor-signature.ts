@@ -124,7 +124,7 @@ function trimCanvasWhitespace(canvas: HTMLCanvasElement, padding = 5): string {
 
 const CHINESE_FONT_STACK =
   '"STXingkai", "华文行楷", "Xingkai SC", "STKaiti", "KaiTi", ' +
-  '"楷体", "Ma Shan Zheng", "ZCOOL KuaiLe", cursive, sans-serif';
+  '"楷体", "Ma Shan Zheng", "ZCOOL KuaiLe", "LXGW WenKai", cursive, sans-serif';
 
 interface TextLayerOptions {
   fontWeight: number;
@@ -231,29 +231,29 @@ function drawConnectingStrokes(
     const charSeed = (hashName(chars[i]) + i * 2654435761 + nameSeed) >>> 0;
     const rng = seededRandom(charSeed);
 
-    if (rng() > 0.8) continue;
+    if (rng() > 0.2) continue;
 
-    const fromX = startX + i * charSpacing + charSize * 0.78;
-    const fromY = baseY - charSize * 0.25 + (rng() - 0.5) * 6;
-    const toX = startX + (i + 1) * charSpacing + charSize * 0.12;
-    const toY = baseY - charSize * 0.5 + (rng() - 0.5) * 6;
+    const fromX = startX + i * charSpacing + charSize * 0.72;
+    const fromY = baseY - charSize * 0.35 + (rng() - 0.5) * 8;
+    const toX = startX + (i + 1) * charSpacing + charSize * 0.15;
+    const toY = baseY - charSize * 0.55 + (rng() - 0.5) * 8;
 
-    const cpx = fromX + (toX - fromX) * (0.35 + rng() * 0.3);
-    const cpy = Math.min(fromY, toY) - charSize * (0.1 + rng() * 0.12);
+    const cpx = fromX + (toX - fromX) * (0.3 + rng() * 0.25);
+    const cpy = Math.min(fromY, toY) - charSize * (0.15 + rng() * 0.15);
 
-    const cp2x = fromX + (toX - fromX) * (0.7 + rng() * 0.2);
-    const cp2y = Math.max(fromY, toY) + charSize * (0.02 + rng() * 0.05);
+    const cp2x = fromX + (toX - fromX) * (0.65 + rng() * 0.25);
+    const cp2y = Math.max(fromY, toY) + charSize * (0.05 + rng() * 0.08);
 
-    ctx.strokeStyle = `rgba(28, 28, 36, ${0.2 + rng() * 0.15})`;
-    ctx.lineWidth = 0.4 + rng() * 0.4;
+    ctx.strokeStyle = `rgba(20, 20, 30, ${0.5 + rng() * 0.25})`;
+    ctx.lineWidth = 1.2 + rng() * 0.8;
     ctx.beginPath();
     ctx.moveTo(fromX, fromY);
     ctx.bezierCurveTo(cpx, cpy, cp2x, cp2y, toX, toY);
     ctx.stroke();
 
-    if (rng() > 0.6) {
-      ctx.strokeStyle = `rgba(45, 45, 55, ${0.12 + rng() * 0.1})`;
-      ctx.lineWidth = 0.2 + rng() * 0.2;
+    if (rng() > 0.4) {
+      ctx.strokeStyle = `rgba(35, 35, 45, ${0.25 + rng() * 0.15})`;
+      ctx.lineWidth = 0.6 + rng() * 0.4;
       ctx.beginPath();
       ctx.moveTo(fromX + 1, fromY + 1);
       ctx.bezierCurveTo(cpx + 0.5, cpy + 1, cp2x + 0.5, cp2y + 1, toX + 1, toY + 1);
@@ -279,14 +279,14 @@ function drawHandwrittenSignature(name: string, width: number, height: number): 
   const chars = name.trim();
   const charCount = chars.length;
 
-  const charSize = Math.min(58, (width - 20) / (charCount * 0.82 + 0.15));
-  const charSpacing = charSize * (0.7 + rng() * 0.1);
-  const totalWidth = charSpacing * (charCount - 1) + charSize * 0.85;
+  const charSize = Math.min(62, (width - 20) / (charCount * 0.78 + 0.1));
+  const charSpacing = charSize * (0.62 + rng() * 0.08);
+  const totalWidth = charSpacing * (charCount - 1) + charSize * 0.8;
   const startX = (width - totalWidth) / 2;
-  const baseY = height * 0.72 + rng() * 3;
+  const baseY = height * 0.68 + rng() * 2;
 
-  const tiltDeg = 4 + rng() * 2.5;
-  const tiltRad = (tiltDeg * Math.PI) / 180;
+  const tiltDeg = 0;
+  const tiltRad = 0;
 
   const off = document.createElement('canvas');
   off.width = width;
@@ -301,14 +301,14 @@ function drawHandwrittenSignature(name: string, width: number, height: number): 
   const layerOpts = (seedOff: number, overrides: Partial<TextLayerOptions> = {}): TextLayerOptions => {
     const lrng = seededRandom(seed + seedOff);
     return {
-      fontWeight: 500,
+      fontWeight: 600,
       color: inkBase,
       globalAlpha: 1,
-      offsetX: (lrng() - 0.5) * 0.8,
-      offsetY: (lrng() - 0.5) * 0.6,
-      jitterAmp: 1.8,
-      rotateRange: 5,
-      sizeJitter: 0.1,
+      offsetX: (lrng() - 0.5) * 0.6,
+      offsetY: (lrng() - 0.5) * 0.5,
+      jitterAmp: 2.5,
+      rotateRange: 8,
+      sizeJitter: 0.15,
       ...overrides,
     };
   };
@@ -322,7 +322,7 @@ function drawHandwrittenSignature(name: string, width: number, height: number): 
   ];
   for (const [bx, by] of bleedDirs) {
     drawTextLayer(octx, chars, charCount, charSize, charSpacing, startX + bx, baseY + by,
-      seed, layerOpts(10, { fontWeight: 700, globalAlpha: 1, jitterAmp: 1.2, rotateRange: 2, sizeJitter: 0.05 }));
+      seed, layerOpts(10, { fontWeight: 800, globalAlpha: 1, jitterAmp: 1.5, rotateRange: 3, sizeJitter: 0.08 }));
   }
   octx.restore();
 
@@ -330,19 +330,19 @@ function drawHandwrittenSignature(name: string, width: number, height: number): 
   octx.globalAlpha = 0.35;
   octx.filter = 'blur(0.5px)';
   drawTextLayer(octx, chars, charCount, charSize, charSpacing, startX, baseY,
-    seed, layerOpts(20, { fontWeight: 700, color: inkDeep, jitterAmp: 1, rotateRange: 2, sizeJitter: 0.05 }));
+    seed, layerOpts(20, { fontWeight: 800, color: inkDeep, jitterAmp: 1.5, rotateRange: 4, sizeJitter: 0.08 }));
   octx.restore();
 
   octx.save();
   octx.translate(width / 2, height / 2);
   octx.scale(1.01, 1.015);
   octx.translate(-width / 2, -height / 2);
-  drawTextLayer(octx, chars, charCount, charSize, charSpacing, startX, baseY,
-    seed, layerOpts(25, { fontWeight: 600, color: inkDeep, jitterAmp: 1.2, rotateRange: 3, sizeJitter: 0.06 }));
+    drawTextLayer(octx, chars, charCount, charSize, charSpacing, startX, baseY,
+      seed, layerOpts(25, { fontWeight: 700, color: inkDeep, jitterAmp: 2, rotateRange: 5, sizeJitter: 0.1 }));
   octx.restore();
 
   drawTextLayer(octx, chars, charCount, charSize, charSpacing, startX, baseY,
-    seed, layerOpts(30, { fontWeight: 500, color: inkBase, jitterAmp: 2, rotateRange: 4, sizeJitter: 0.08 }));
+    seed, layerOpts(30, { fontWeight: 600, color: inkBase, jitterAmp: 3, rotateRange: 6, sizeJitter: 0.12 }));
 
   drawTextLayer(octx, chars, charCount, charSize, charSpacing, startX, baseY,
     seed, layerOpts(40, {
@@ -370,8 +370,8 @@ function drawHandwrittenSignature(name: string, width: number, height: number): 
 
   octx.save();
   octx.globalCompositeOperation = 'destination-out';
-  drawNoiseTexture(octx, width, height, seededRandom(seed + 500), 0.08, 0.35);
-  drawNoiseTexture(octx, width, height, seededRandom(seed + 600), 0.04, 0.2);
+  drawNoiseTexture(octx, width, height, seededRandom(seed + 500), 0.12, 0.45);
+  drawNoiseTexture(octx, width, height, seededRandom(seed + 600), 0.06, 0.25);
   octx.restore();
 
   octx.save();

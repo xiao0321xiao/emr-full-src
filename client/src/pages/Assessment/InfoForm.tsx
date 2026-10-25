@@ -34,9 +34,10 @@ interface InfoFormProps {
   onStart: (info: UserInfo) => void;
   onBack: () => void;
   settings?: PublicSettings;
+  readOnly?: boolean;
 }
 
-export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, onBack, settings }) => {
+export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, onBack, settings, readOnly }) => {
   const [formData, setFormData] = useState<UserInfo>(userInfo);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -122,176 +123,208 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
           <div>
             <label className="mb-1.5 block text-sm font-medium text-gray-700">
               姓名
-              {!formData.isAnonymous && (
+              {!formData.isAnonymous && !readOnly && (
                 <span className="ml-1 text-red-500">*</span>
               )}
             </label>
-            <Input
-              type="text"
-              value={formData.userName}
-              disabled={formData.isAnonymous}
-              onChange={(e) =>
-                setFormData((prev) => ({ ...prev, userName: e.target.value }))
-              }
-              placeholder="请输入姓名"
-              className={formData.isAnonymous ? 'bg-gray-100' : ''}
-            />
-            {errors.userName && (
+            {readOnly ? (
+              <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                {formData.userName || '-'}
+              </div>
+            ) : (
+              <Input
+                type="text"
+                value={formData.userName}
+                disabled={formData.isAnonymous}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, userName: e.target.value }))
+                }
+                placeholder="请输入姓名"
+                className={formData.isAnonymous ? 'bg-gray-100' : ''}
+              />
+            )}
+            {errors.userName && !readOnly && (
               <p className="mt-1 text-xs text-red-500">{errors.userName}</p>
             )}
           </div>
 
-          {/* 性别 + 年龄 并排 */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                性别 <span className="text-red-500">*</span>
-              </label>
-              <Select
-                value={formData.gender}
-                onValueChange={(val) =>
-                  setFormData((prev) => ({ ...prev, gender: val }))
-                }
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="请选择性别" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="男">男</SelectItem>
-                  <SelectItem value="女">女</SelectItem>
-                  <SelectItem value="其他">其他</SelectItem>
-                </SelectContent>
-              </Select>
-              {errors.gender && (
-                <p className="mt-1 text-xs text-red-500">{errors.gender}</p>
-              )}
-            </div>
+           {/* 性别 + 年龄 并排 */}
+           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+             <div>
+               <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                 性别 {!readOnly && <span className="text-red-500">*</span>}
+               </label>
+               {readOnly ? (
+                 <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                   {formData.gender || '-'}
+                 </div>
+               ) : (
+                 <Select
+                   value={formData.gender}
+                   onValueChange={(val) =>
+                     setFormData((prev) => ({ ...prev, gender: val }))
+                   }
+                 >
+                   <SelectTrigger className="w-full">
+                     <SelectValue placeholder="请选择性别" />
+                   </SelectTrigger>
+                   <SelectContent>
+                     <SelectItem value="男">男</SelectItem>
+                     <SelectItem value="女">女</SelectItem>
+                     <SelectItem value="其他">其他</SelectItem>
+                   </SelectContent>
+                 </Select>
+               )}
+               {errors.gender && !readOnly && (
+                 <p className="mt-1 text-xs text-red-500">{errors.gender}</p>
+               )}
+             </div>
 
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                年龄 <span className="text-red-500">*</span>
-              </label>
-              <Input
-                type="text"
-                value={formData.age}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, age: e.target.value }))
-                }
-                placeholder="请输入年龄"
-              />
-              {errors.age && (
-                <p className="mt-1 text-xs text-red-500">{errors.age}</p>
-              )}
-            </div>
-          </div>
+             <div>
+               <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                 年龄 {!readOnly && <span className="text-red-500">*</span>}
+               </label>
+               {readOnly ? (
+                 <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                   {formData.age || '-'}
+                 </div>
+               ) : (
+                 <Input
+                   type="text"
+                   value={formData.age}
+                   onChange={(e) =>
+                     setFormData((prev) => ({ ...prev, age: e.target.value }))
+                   }
+                   placeholder="请输入年龄"
+                 />
+               )}
+               {errors.age && !readOnly && (
+                 <p className="mt-1 text-xs text-red-500">{errors.age}</p>
+               )}
+             </div>
+           </div>
 
-          {/* 文化程度 + 婚姻状况 并排 */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                文化程度
-              </label>
-              <Select
-                value={formData.education}
-                onValueChange={(val) =>
-                  setFormData((prev) => ({ ...prev, education: val }))
-                }
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="请选择文化程度" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="小学">小学</SelectItem>
-                  <SelectItem value="初中">初中</SelectItem>
-                  <SelectItem value="高中/中专">高中/中专</SelectItem>
-                  <SelectItem value="大专">大专</SelectItem>
-                  <SelectItem value="本科及以上">本科及以上</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+           {/* 文化程度 + 婚姻状况 并排 */}
+           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+             <div>
+               <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                 文化程度
+               </label>
+               {readOnly ? (
+                 <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                   {formData.education || '-'}
+                 </div>
+               ) : (
+                 <Select
+                   value={formData.education}
+                   onValueChange={(val) =>
+                     setFormData((prev) => ({ ...prev, education: val }))
+                   }
+                 >
+                   <SelectTrigger className="w-full">
+                     <SelectValue placeholder="请选择文化程度" />
+                   </SelectTrigger>
+                   <SelectContent>
+                     <SelectItem value="小学">小学</SelectItem>
+                     <SelectItem value="初中">初中</SelectItem>
+                     <SelectItem value="高中/中专">高中/中专</SelectItem>
+                     <SelectItem value="大专">大专</SelectItem>
+                     <SelectItem value="本科及以上">本科及以上</SelectItem>
+                   </SelectContent>
+                 </Select>
+               )}
+             </div>
 
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                婚姻状况
-              </label>
-              <Select
-                value={formData.maritalStatus}
-                onValueChange={(val) =>
-                  setFormData((prev) => ({ ...prev, maritalStatus: val }))
-                }
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="请选择婚姻状况" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="未婚">未婚</SelectItem>
-                  <SelectItem value="已婚">已婚</SelectItem>
-                  <SelectItem value="离异">离异</SelectItem>
-                  <SelectItem value="丧偶">丧偶</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+             <div>
+               <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                 婚姻状况
+               </label>
+               {readOnly ? (
+                 <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                   {formData.maritalStatus || '-'}
+                 </div>
+               ) : (
+                 <Select
+                   value={formData.maritalStatus}
+                   onValueChange={(val) =>
+                     setFormData((prev) => ({ ...prev, maritalStatus: val }))
+                   }
+                 >
+                   <SelectTrigger className="w-full">
+                     <SelectValue placeholder="请选择婚姻状况" />
+                   </SelectTrigger>
+                   <SelectContent>
+                     <SelectItem value="未婚">未婚</SelectItem>
+                     <SelectItem value="已婚">已婚</SelectItem>
+                     <SelectItem value="离异">离异</SelectItem>
+                     <SelectItem value="丧偶">丧偶</SelectItem>
+                   </SelectContent>
+                 </Select>
+               )}
+             </div>
+           </div>
 
-          {/* 勾选项 */}
-          <div className="space-y-3 border-t border-gray-100 pt-4">
-            {allowAnonymous && (
-              <div className="flex items-start gap-3">
-                <Checkbox
-                  id="anonymous"
-                  checked={formData.isAnonymous}
-                  onCheckedChange={(checked) =>
-                    handleAnonymousChange(checked === true)
-                  }
-                />
-                <label
-                  htmlFor="anonymous"
-                  className="cursor-pointer text-sm leading-5 text-gray-700"
-                >
-                  匿名测评（不显示真实姓名）
-                </label>
-              </div>
-            )}
+           {/* 勾选项 */}
+           <div className="space-y-3 border-t border-gray-100 pt-4">
+             {allowAnonymous && !readOnly && (
+               <div className="flex items-start gap-3">
+                 <Checkbox
+                   id="anonymous"
+                   checked={formData.isAnonymous}
+                   onCheckedChange={(checked) =>
+                     handleAnonymousChange(checked === true)
+                   }
+                 />
+                 <label
+                   htmlFor="anonymous"
+                   className="cursor-pointer text-sm leading-5 text-gray-700"
+                 >
+                   匿名测评（不显示真实姓名）
+                 </label>
+               </div>
+             )}
 
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id="autoNext"
-                checked={formData.autoNext}
-                onCheckedChange={(checked) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    autoNext: checked === true,
-                  }))
-                }
-              />
-              <label
-                htmlFor="autoNext"
-                className="cursor-pointer text-sm leading-5 text-gray-700"
+             <div className="flex items-start gap-3">
+               <Checkbox
+                 id="autoNext"
+                 checked={formData.autoNext}
+                 disabled={readOnly}
+                 onCheckedChange={(checked) =>
+                   setFormData((prev) => ({
+                     ...prev,
+                     autoNext: checked === true,
+                   }))
+                 }
+               />
+               <label
+                 htmlFor="autoNext"
+                 className={`text-sm leading-5 text-gray-700 ${readOnly ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
               >
                 自动跳转到下一题
               </label>
             </div>
 
-            {enableReliabilitySetting && (
-              <div className="flex items-start gap-3">
-                <Checkbox
-                  id="reliability"
-                  checked={formData.enableReliability}
-                  onCheckedChange={(checked) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      enableReliability: checked === true,
-                    }))
-                  }
-                />
-                <label
-                  htmlFor="reliability"
-                  className="cursor-pointer text-sm leading-5 text-gray-700"
-                >
-                  启用作答可靠性评估
-                </label>
-              </div>
-            )}
+             {enableReliabilitySetting && (
+               <div className="flex items-start gap-3">
+                 <Checkbox
+                   id="reliability"
+                   checked={formData.enableReliability}
+                   disabled={readOnly}
+                   onCheckedChange={(checked) =>
+                     setFormData((prev) => ({
+                       ...prev,
+                       enableReliability: checked === true,
+                     }))
+                   }
+                 />
+                 <label
+                   htmlFor="reliability"
+                   className={`text-sm leading-5 text-gray-700 ${readOnly ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                 >
+                   启用作答可靠性评估
+                 </label>
+               </div>
+             )}
           </div>
 
           {/* 按钮组 */}

@@ -1170,6 +1170,108 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     };
   }, [showItemDistribution, safeAnswers, scale]);
 
+  // 条目得分等级分布环形图（单因子/小题量量表用，补充到柱状图下方利用空白）
+  const itemSeverityOption = useMemo<EChartsOption | null>(() => {
+    if (!showItemDistribution) return null;
+    if (!scale.questions || scale.questions.length === 0) return null;
+
+    const itemScores = computeItemScoresForChart();
+    if (itemScores.length === 0) return null;
+
+    // 计算最高分值
+    let maxVal: number;
+    if (scale.optionType === 'yesno') {
+      maxVal = 1;
+    } else if (typeof scale.optionType === 'number') {
+      const isOneBased =
+        scale.optionType === 4 &&
+        scale.reverse &&
+        scale.reverse.length > 0 &&
+        !!scale.scoreRule.toStandard;
+      maxVal = isOneBased ? scale.optionType : scale.optionType - 1;
+    } else {
+      maxVal = 3;
+    }
+
+    // 按得分区间分档：轻度 / 中度 / 重度（yesno 则为 阴性 / 阳性）
+    let levels: Array<{ name: string; count: number; color: string }>;
+    if (scale.optionType === 'yesno') {
+      const positive = itemScores.filter((v: number) => v >= 1).length;
+      const negative = itemScores.length - positive;
+      levels = [
+        { name: '阴性', count: negative, color: '#28a745' },
+        { name: '阳性', count: positive, color: '#dc3545' },
+      ];
+    } else {
+      const low = itemScores.filter((v: number) => v <= maxVal / 3).length;
+      const mid = itemScores.filter(
+        (v: number) => v > maxVal / 3 && v <= (maxVal * 2) / 3,
+      ).length;
+      const high = itemScores.filter((v: number) => v > (maxVal * 2) / 3).length;
+      levels = [
+        { name: '轻度', count: low, color: '#28a745' },
+        { name: '中度', count: mid, color: '#ffc107' },
+        { name: '重度', count: high, color: '#dc3545' },
+      ];
+    }
+
+    const total = itemScores.length;
+
+    return {
+      backgroundColor: 'transparent',
+      animation: false,
+      tooltip: {
+        trigger: 'item' as const,
+        formatter: (params: CallbackDataParams) => {
+          const pct = total > 0 ? ((params.value as number) / total) * 100 : 0;
+          return `${params.name}<br/>条目数：${params.value}（${pct.toFixed(1)}%）`;
+        },
+      },
+      legend: {
+        orient: 'vertical' as const,
+        left: 'left',
+        top: 'middle',
+        itemWidth: 12,
+        itemHeight: 12,
+        textStyle: { fontSize: 12, color: '#333' },
+        formatter: (name: string) => {
+          const item = levels.find((l) => l.name === name);
+          if (!item) return name;
+          const pct = total > 0 ? ((item.count / total) * 100).toFixed(1) : '0';
+          return `${name}：${item.count}题 (${pct}%)`;
+        },
+      },
+      series: [
+        {
+          type: 'pie',
+          radius: ['45%', '70%'],
+          center: ['62%', '50%'],
+          avoidLabelOverlap: true,
+          itemStyle: {
+            borderColor: '#fff',
+            borderWidth: 2,
+          },
+          label: {
+            show: true,
+            position: 'center' as const,
+            formatter: () => `共 ${total} 题`,
+            fontSize: 13,
+            fontWeight: 'bold' as const,
+            color: '#333',
+          },
+          emphasis: {
+            label: { show: false },
+          },
+          data: levels.map((l) => ({
+            name: l.name,
+            value: l.count,
+            itemStyle: { color: l.color },
+          })),
+        },
+      ],
+    };
+  }, [showItemDistribution, safeAnswers, scale]);
+
   const chartHeight = Math.max(200, displayFactorEntries.length * 36 + 60);
 
   // SCL-90 专用：10 因子柱状图高度加大
@@ -2721,22 +2823,57 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
       {itemScoreOption && (
         <div className="report-section">
           <div style={sectionTitleStyle}>条目得分分布</div>
-          <div className="chart-block chart-item-scores" style={{ margin: '4px 0 12px', textAlign: 'center' }}>
-            <ReactECharts
-              option={itemScoreOption}
-              style={{ height: 240, width: '100%' }}
-              opts={{ renderer: 'canvas' }}
-            />
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'stretch',
+              gap: '12px',
+              margin: '4px 0 12px',
+            }}
+          >
             <div
-              style={{
-                fontSize: '11px',
-                color: '#888',
-                textAlign: 'center',
-                marginTop: '2px',
-              }}
+              className="chart-block chart-item-scores"
+              style={{ flex: '2 1 320px', minWidth: 0, textAlign: 'center' }}
             >
-              虚线为中等程度参考线；柱色：绿-轻 / 黄-中 / 红-重
+              <ReactECharts
+                option={itemScoreOption}
+                style={{ height: 240, width: '100%' }}
+                opts={{ renderer: 'canvas' }}
+              />
+              <div
+                style={{
+                  fontSize: '11px',
+                  color: '#888',
+                  textAlign: 'center',
+                  marginTop: '2px',
+                }}
+              >
+                虚线为中等程度参考线；柱色：绿-轻 / 黄-中 / 红-重
+              </div>
             </div>
+            {itemSeverityOption && (
+              <div
+                className="chart-block chart-item-severity"
+                style={{ flex: '1 1 220px', minWidth: 0, textAlign: 'center' }}
+              >
+                <div
+                  style={{
+                    fontSize: '13px',
+                    fontWeight: 'bold',
+                    color: '#333',
+                    marginBottom: '4px',
+                  }}
+                >
+                  症状程度占比
+                </div>
+                <ReactECharts
+                  option={itemSeverityOption}
+                  style={{ height: 220, width: '100%' }}
+                  opts={{ renderer: 'canvas' }}
+                />
+              </div>
+            )}
           </div>
         </div>
       )}

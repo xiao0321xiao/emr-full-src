@@ -43,7 +43,6 @@ export const HandwrittenSignature: React.FC<HandwrittenSignatureProps> = ({
               src={signatureUrl}
               alt="签名"
               className="h-9 object-contain opacity-100"
-              style={{ transform: 'rotate(-6deg)' }}
             />
           ) : (
             <button
@@ -84,7 +83,6 @@ export const HandwrittenSignature: React.FC<HandwrittenSignatureProps> = ({
               src={signatureUrl}
               alt="签名"
               className="h-9 object-contain opacity-100"
-              style={{ transform: 'rotate(-6deg)' }}
             />
           </span>
           {onRevoke && (

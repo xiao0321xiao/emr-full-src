@@ -1452,11 +1452,13 @@ export class HisController {
     @Query('departmentId') departmentId?: string,
     @Query('doctorId') doctorId?: string,
     @Query('dayOfWeek') dayOfWeek?: string,
+    @Query('pageSize') pageSize?: string,
   ): Promise<HisScheduleListResponse<HisOutpatientSchedule>> {
     return this.hisService.listOutpatientSchedules({
       departmentId,
       doctorId,
       dayOfWeek: dayOfWeek !== undefined ? parseInt(dayOfWeek, 10) : undefined,
+      pageSize: pageSize ? parseInt(pageSize, 10) : undefined,
     });
   }
 
@@ -1467,12 +1469,14 @@ export class HisController {
     @Query('doctorId') doctorId?: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
+    @Query('pageSize') pageSize?: string,
   ): Promise<HisScheduleListResponse<HisInpatientSchedule>> {
     return this.hisService.listInpatientSchedules({
       departmentId,
       doctorId,
       startDate,
       endDate,
+      pageSize: pageSize ? parseInt(pageSize, 10) : undefined,
     });
   }
 
@@ -1483,12 +1487,14 @@ export class HisController {
     @Query('nurseId') nurseId?: string,
     @Query('startDate') startDate?: string,
     @Query('endDate') endDate?: string,
+    @Query('pageSize') pageSize?: string,
   ): Promise<HisScheduleListResponse<HisNurseSchedule>> {
     return this.hisService.listNurseSchedules({
       departmentId,
       nurseId,
       startDate,
       endDate,
+      pageSize: pageSize ? parseInt(pageSize, 10) : undefined,
     });
   }
 }
