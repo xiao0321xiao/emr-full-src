@@ -5,24 +5,16 @@
  * —— 其余医生使用用户上传的手写签名图
  * —— 表内未包含的医生返回空字符串（显示空白签名位）
  */
-import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import lekeRealSig from '@client/src/assets/doctor-signatures/leke-real.png';
 import lepingRealSig from '@client/src/assets/doctor-signatures/leping-real.png';
 import { SIGNATURE_MAP } from './signature-map.generated';
-
-function resolvePublicSig(path: string): string {
-  if (!path) return '';
-  return resolveAppUrl(path);
-}
 
 export function getDoctorSignature(doctorName: string, _doctorId?: string): string {
   const name = doctorName?.trim();
   if (!name) return '';
   if (name === '乐可') return lekeRealSig;
   if (name === '乐平') return lepingRealSig;
-  const sigPath = SIGNATURE_MAP[name];
-  if (!sigPath) return '';
-  return resolvePublicSig(sigPath);
+  return SIGNATURE_MAP[name] ?? '';
 }
 
 export function hasDoctorSignature(doctorName: string, _doctorId?: string): boolean {
