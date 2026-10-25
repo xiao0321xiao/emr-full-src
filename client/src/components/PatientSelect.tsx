@@ -71,6 +71,7 @@ export default function PatientSelect({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [searchResults, setSearchResults] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
@@ -153,10 +154,26 @@ export default function PatientSelect({
   };
 
   useEffect(() => {
-    if (open && inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [open]);
+     if (open && inputRef.current) {
+       inputRef.current.focus();
+     }
+   }, [open]);
+
+   useEffect(() => {
+     if (!open) return;
+     const handleWheel = (e: WheelEvent) => {
+       const el = listRef.current;
+       if (!el) return;
+       if (!el.contains(e.target as Node)) return;
+       e.stopPropagation();
+       e.preventDefault();
+       el.scrollTop += e.deltaY;
+     };
+     document.addEventListener('wheel', handleWheel, { passive: false, capture: true });
+     return () => {
+       document.removeEventListener('wheel', handleWheel, { capture: true });
+     };
+   }, [open]);
 
   const emptyText = loading
     ? '搜索中...'
@@ -216,7 +233,17 @@ export default function PatientSelect({
             <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 animate-spin" />
           )}
         </div>
-        <div className="max-h-[320px] overflow-y-auto">
+        <div
+          ref={listRef}
+          className="max-h-[320px] overflow-y-auto"
+          onWheel={(e) => {
+            const el = listRef.current;
+            if (!el) return;
+            e.stopPropagation();
+            e.preventDefault();
+            el.scrollTop += e.deltaY;
+          }}
+        >
           {displayPatients.length === 0 ? (
             <div className="py-8 text-center text-sm text-slate-400">
               {emptyText}
