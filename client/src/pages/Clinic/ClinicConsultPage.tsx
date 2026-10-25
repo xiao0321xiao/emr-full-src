@@ -272,6 +272,8 @@ const ClinicConsultPage = () => {
     department: '',
   });
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const { editId } = useParams<{ editId: string }>();
   const isEditMode = !!editId;
 
@@ -1874,10 +1876,11 @@ const ClinicConsultPage = () => {
   // 成功后同步一份到 localStorage 用于离线列表展示（但主数据源是后端）
   // 编辑模式（有 editId）：走更新接口，保持原 id 不变
   const handleGenerate = async () => {
-    if (!record) return;
+    if (!record || isSubmitting) return;
 
     const isEditMode = !!editId;
 
+    setIsSubmitting(true);
     try {
       const payload = buildApiPayload();
       if (isEditMode && UUID_REGEX.test(record.id)) {
@@ -1912,6 +1915,8 @@ const ClinicConsultPage = () => {
       const msg =
         axiosErr.response?.data?.error?.message || '保存失败，请检查网络后重试';
       toast.error(`保存失败：${msg}`);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -5038,11 +5043,16 @@ const ClinicConsultPage = () => {
         <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5 flex justify-end">
           <button
             onClick={handleGenerate}
-            className="px-6 py-2 bg-[#3182ce] hover:bg-[#2a6bb0] text-white rounded-[2px] transition-colors flex items-center gap-2 text-sm border border-white/20"
+            disabled={isSubmitting}
+            className={`px-6 py-2 text-white rounded-[2px] transition-colors flex items-center gap-2 text-sm border border-white/20 ${
+              isSubmitting
+                ? 'bg-[#4a90d9] cursor-not-allowed'
+                : 'bg-[#3182ce] hover:bg-[#2a6bb0]'
+            }`}
             style={{ fontFamily: '"SimSun", "宋体", serif' }}
           >
             <Save className="w-4 h-4" />
-            生成病历单
+            {isSubmitting ? '提交中...' : '生成病历单'}
           </button>
         </div>
       </div>

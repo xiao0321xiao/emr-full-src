@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开门诊病历详情页，签名区整体右对齐、无横线、有电子签名标注、间距紧凑"},
+  {"id":2,"priority":"p0","description":"点击签名位可切换显示/隐藏电子签名"},
+  {"id":3,"priority":"p0","description":"打印预览中签名区右对齐、摆正、无下划线"},
+  {"id":4,"priority":"p0","description":"首页点击HIS卡片立即弹出登录窗口"},
+  {"id":5,"priority":"p0","description":"首页无运行错误提示弹窗"}
+]}

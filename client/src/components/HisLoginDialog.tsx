@@ -59,23 +59,15 @@ export default function HisLoginDialog({ open, onOpenChange }: HisLoginDialogPro
     }
 
     setLoading(true);
-    try {
-      const success = await login(employeeNo.trim(), password);
-      if (success) {
-        toast.success('登录成功');
-        onOpenChange(false);
-        navigate('/his/dashboard');
-      } else {
-        setError('工号或密码错误');
-      }
-    } catch (err: unknown) {
-      const msg =
-        (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data
-          ?.error?.message || '登录失败，请稍后重试';
-      setError(msg);
-    } finally {
-      setLoading(false);
+    const success = await login(employeeNo.trim(), password);
+    if (success) {
+      toast.success('登录成功');
+      onOpenChange(false);
+      navigate('/his/dashboard');
+    } else {
+      setError('工号或密码错误');
     }
+    setLoading(false);
   };
 
   return (

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, BookOpen, Building2, Pill, QrCode, X } from 'lucide-react';
+import { Sparkles, BookOpen, Building2, Pill, QrCode } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { SCALE_CATEGORIES, scales } from '@client/src/data/scales';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -29,8 +29,24 @@ const HomePage = () => {
   const [showHisLoginDialog, setShowHisLoginDialog] = useState(false);
 
   const allScales = Object.values(scales);
-  const categoryScales = Object.values(scales).filter(
-    (s) => s.category === activeCategory,
+
+  // 只展示有量表的分类，避免空分类
+  const validCategories = useMemo(() => {
+    const scaleCategories = new Set(allScales.map((s) => s.category));
+    return SCALE_CATEGORIES.filter((cat) => scaleCategories.has(cat.key));
+  }, [allScales]);
+
+  // 确保当前分类有效，否则回退到第一个有量表的分类
+  const effectiveCategory = useMemo(() => {
+    if (validCategories.some((c) => c.key === activeCategory)) {
+      return activeCategory;
+    }
+    return validCategories[0]?.key || 'mood';
+  }, [activeCategory, validCategories]);
+
+  const categoryScales = useMemo(
+    () => allScales.filter((s) => s.category === effectiveCategory),
+    [allScales, effectiveCategory],
   );
 
   const qrFilteredScales = qrCategory === 'all'
@@ -38,7 +54,7 @@ const HomePage = () => {
     : allScales.filter((s) => s.category === qrCategory);
 
   const activeCategoryName =
-    SCALE_CATEGORIES.find((c) => c.key === activeCategory)?.name ?? '';
+    validCategories.find((c) => c.key === effectiveCategory)?.name ?? '';
 
   const toggleScale = (key: string, checked: boolean) => {
     setSelectedScales((prev) =>
@@ -81,7 +97,11 @@ const HomePage = () => {
     <div className="min-h-screen bg-[#f7fafc]">
       <AnnouncementBanner />
       <AppHeader />
-      <CategoryTabs activeKey={activeCategory} onChange={setActiveCategory} />
+      <CategoryTabs
+        activeKey={effectiveCategory}
+        onChange={setActiveCategory}
+        categories={validCategories}
+      />
 
       <main className="max-w-[960px] mx-auto px-4 md:px-6 py-6">
           {/* 功能入口区 */}
@@ -224,7 +244,7 @@ const HomePage = () => {
                 >
                   全部
                 </Button>
-                {SCALE_CATEGORIES.map((cat) => (
+                {validCategories.map((cat) => (
                   <Button
                     key={cat.key}
                     size="sm"
@@ -237,9 +257,8 @@ const HomePage = () => {
               </div>
               <div className="space-y-3">
                 {qrCategory === 'all'
-                  ? SCALE_CATEGORIES.map((cat) => {
+                  ? validCategories.map((cat) => {
                       const catScales = allScales.filter((s) => s.category === cat.key);
-                      if (catScales.length === 0) return null;
                       const allChecked = catScales.every((s) => selectedScales.includes(s.key));
                       return (
                         <div key={cat.key} className="space-y-2">

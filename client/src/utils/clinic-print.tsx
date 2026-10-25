@@ -72,6 +72,7 @@ const dedupAuxExam = (text: string): string => {
 export function printClinicRecord(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
+  signatureVisible?: Record<string, boolean>,
 ): void {
   const printWin = window.open('', '_blank', 'width=900,height=1200');
   if (!printWin) {
@@ -265,9 +266,9 @@ export function printClinicRecord(
                    .join('，');
                  return `
                    <div class="rx-item">
-                     <div>${index + 1}. ${drugName}${
-                   p.quantity ? ` X ${p.quantity}` : ''
-                 }</div>
+                      <div>${index + 1}. ${drugName}${
+                    p.quantity ? ` × ${p.quantity}` : ''
+                  }</div>
                      ${p.remark ? `<div class="rx-remark">（${p.remark}）</div>` : ''}
                      ${
                        usageLine
@@ -378,7 +379,7 @@ export function printClinicRecord(
     </div>
   </div>`;
 
-  // 医生签名（支持多医生 MDT）——右对齐，三列 grid 垂直对齐
+  // 医生签名（支持多医生 MDT）——右对齐，三列 grid，单行紧凑布局
   const doctorNames = (record.doctorName || '')
     .split(/[,，、]/)
     .filter((n: string) => n && n !== '未设置');
@@ -386,19 +387,27 @@ export function printClinicRecord(
    const signaturesHtml = `<div class="signatures-wrap">
      <div class="signatures-grid">
        ${displayDoctors
-         .map((name: string) => {
+         .map((name: string, idx: number) => {
            const sigUrl = getDoctorSignature(name);
            const sigAbsUrl = new URL(sigUrl, window.location.href).href;
            const hasSig = hasDoctorSignature(name);
-           return `<div class="sig-label-col">医师签名：</div>
-             <div class="sig-name-col">${name}</div>
-             <div class="sig-image-col">
-               <span class="sig-image-label">签名：</span>
-               ${hasSig
-                 ? `<span class="sig-image-box"><img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/></span>`
-                 : `<span class="signature-blank"></span>`
-               }
-             </div>`;
+           const visible = signatureVisible ? signatureVisible[name] !== false : hasSig;
+           const showSig = hasSig && visible;
+           const total = displayDoctors.length;
+           // 第二行只有 2 个时，让它们占后两列（整体右对齐）
+           const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
+           const colStart = total === 5 && idx === 3 ? 2 : total === 4 && idx === 2 ? 2 : 1;
+           return `<div class="signature-item" style="${isSecondRow && total <= 5 ? `grid-column-start: ${colStart};` : ''}">
+             <span class="sig-label">医师签名：</span>
+             <span class="sig-name">${name}</span>
+             ${showSig
+               ? `<span class="sig-image-box">
+                   <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
+                   <span class="sig-e-label">（电子签名）</span>
+                 </span>`
+               : `<span class="signature-blank"></span>`
+             }
+           </div>`;
          })
          .join('')}
      </div>
@@ -593,67 +602,68 @@ export function printClinicRecord(
           break-inside: avoid;
           text-align: right;
         }
-        .signatures-wrap {
+       .signatures-wrap {
           display: inline-block;
           text-align: left;
         }
-        .signatures-grid {
+       .signatures-grid {
           display: grid;
-          grid-template-columns: 72px 80px 180px;
-          grid-auto-rows: 44px;
-          gap: 0 8px;
+          grid-template-columns: repeat(3, auto);
+          gap: 4px 18px;
           align-items: center;
+          justify-content: end;
         }
-        .sig-label-col {
-          font-size: 10.5pt;
-          color: #1a202c;
-          text-align: right;
-          white-space: nowrap;
-          line-height: 1;
-        }
-        .sig-name-col {
-          font-size: 10.5pt;
-          color: #1a202c;
-          font-weight: 600;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          line-height: 1;
-        }
-        .sig-image-col {
+        .signature-item {
           display: flex;
           align-items: center;
           gap: 4px;
-          font-size: 10pt;
-          color: #666;
           white-space: nowrap;
-          height: 100%;
+          height: 26px;
           line-height: 1;
         }
-        .sig-image-label {
+        .sig-label {
+          font-size: 10.5pt;
+          color: #1a202c;
           flex-shrink: 0;
+        }
+        .sig-name {
+          font-size: 10.5pt;
+          color: #1a202c;
+          font-weight: 600;
+          flex-shrink: 0;
+          min-width: 28px;
         }
         .sig-image-box {
           display: inline-flex;
           align-items: center;
           justify-content: flex-start;
-          width: 130px;
-          height: 40px;
+          gap: 3px;
+          height: 24px;
           flex-shrink: 0;
         }
         .signature-img {
-          max-width: 100%;
-          max-height: 100%;
+          max-height: 24px;
+          max-width: 100px;
           width: auto;
           height: auto;
           object-fit: contain;
           vertical-align: middle;
+          transform: none;
+          border: none;
+          border-bottom: none;
+          background: transparent;
+        }
+        .sig-e-label {
+          font-size: 8.5pt;
+          color: #999;
+          flex-shrink: 0;
         }
         .signature-blank {
           display: inline-block;
-          width: 130px;
-          height: 40px;
+          width: 100px;
+          height: 24px;
           vertical-align: middle;
+          border-bottom: none;
         }
        .psych-results {
          padding-left: 2em;
@@ -697,7 +707,7 @@ export function printClinicRecord(
       <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
       <div class="hospital-text">
         <div class="hospital-name">奶龙国第一人民医院</div>
-        <div class="hospital-en">Nailong First People&apos;s Hospital</div>
+        <div class="hospital-en">奶龙国第一人民医院</div>
       </div>
     </div>
     <div class="record-title">门（急）诊病历</div>
