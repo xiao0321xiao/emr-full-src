@@ -2064,7 +2064,7 @@ const ClinicConsultPage = () => {
       nonDrugTreatment: record.nonDrugTreatment,
       healthEducation: record.healthEducation,
       prescriptions: apiPrescriptions,
-      doctorName: profile.name || '未设置',
+      doctorName: displayDoctors.length > 0 ? displayDoctors.join(',') : (profile.name || '未设置'),
       signatureHidden: record.signatureHidden ?? [],
     };
   };
