@@ -7,18 +7,20 @@ import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescription
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
-import {
-  Stethoscope,
-  Plus,
-  X,
-  Save,
-  Pencil,
-  ChevronRight,
-  Check,
-  Search,
-  QrCode,
-  FileText,
-} from 'lucide-react';
+  import {
+   Stethoscope,
+   Plus,
+   X,
+   Save,
+   Pencil,
+   ChevronRight,
+   Check,
+   Search,
+   QrCode,
+   FileText,
+   Upload,
+   Settings,
+ } from 'lucide-react';
 import { medications, medicationCategories, type MedicationInfo } from '@client/src/data/medications';
 import {
   GENERAL_MEDICATIONS,
@@ -88,6 +90,7 @@ import {
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { useDoctors } from '@client/src/hooks/useDoctors';
+import { updateUser } from '@client/src/api/his';
 import { USAGE_OPTIONS } from '@client/src/data/drug-database';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors';
@@ -189,7 +192,7 @@ type FieldKey =
   | 'healthEducation';
 
 const ClinicConsultPage = () => {
-  const { doctors } = useDoctors();
+  const { doctors, refresh: refreshDoctors } = useDoctors();
   const navigate = useNavigate();
   const { profile } = useDoctorProfile();
   // 当前病历主数据：从挂号信息初始化，包含主诉/诊断/处方等全部字段
@@ -353,11 +356,62 @@ const ClinicConsultPage = () => {
   }, [displayDoctors]);
 
   const toggleSignature = (name: string): void => {
-    setSignatureVisible((prev) => ({
-      ...prev,
-      [name]: !prev[name],
-    }));
-  };
+     setSignatureVisible((prev) => ({
+       ...prev,
+       [name]: !prev[name],
+     }));
+   };
+
+   const [sigUploadOpen, setSigUploadOpen] = useState(false);
+   const [sigUploadName, setSigUploadName] = useState('');
+   const [sigUploadPreview, setSigUploadPreview] = useState('');
+   const [sigUploading, setSigUploading] = useState(false);
+   const sigFileInputRef = useRef<HTMLInputElement>(null);
+
+   const openSigUpload = (name: string, e?: React.MouseEvent) => {
+     if (e) {
+       e.stopPropagation();
+       e.preventDefault();
+     }
+     const doctor = doctors.find((d) => d.name === name);
+     setSigUploadName(name);
+     setSigUploadPreview(doctor?.signatureData || getDoctorSignature(name));
+     setSigUploadOpen(true);
+   };
+
+   const handleSigFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+     const file = e.target.files?.[0];
+     if (!file) return;
+     if (file.size > 2 * 1024 * 1024) {
+       toast.error('图片大小不能超过 2MB');
+       return;
+     }
+     const reader = new FileReader();
+     reader.onload = () => {
+       setSigUploadPreview(reader.result as string);
+     };
+     reader.readAsDataURL(file);
+   };
+
+   const handleSigSave = async () => {
+     if (!sigUploadName || !sigUploadPreview) return;
+     const doctor = doctors.find((d) => d.name === sigUploadName);
+     if (!doctor) {
+       toast.error('未找到该医生信息');
+       return;
+     }
+     setSigUploading(true);
+     try {
+       await updateUser(doctor.id, { signatureUrl: sigUploadPreview });
+       toast.success(`${sigUploadName} 的电子签名已保存`);
+       setSigUploadOpen(false);
+       void refreshDoctors();
+     } catch {
+       toast.error('保存失败，请重试');
+     } finally {
+       setSigUploading(false);
+     }
+   };
 
   // 组件卸载时清理所有定时器，防止内存泄漏和 setState on unmounted
   useEffect(() => {
@@ -5446,52 +5500,64 @@ const ClinicConsultPage = () => {
              <span className="text-white/60 text-xs flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                电子签名：
              </span>
-             {displayDoctors.map((name: string) => {
-               const hasSig = hasDoctorSignature(name);
-               const visible = signatureVisible[name] !== false;
-               const showSig = hasSig && visible;
-               return (
-                 <div
-                   key={name}
-                   role="button"
-                   tabIndex={0}
-                   aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
-                   onClick={() => toggleSignature(name)}
-                   onKeyDown={(e) => {
-                     if (e.key === 'Enter' || e.key === ' ') {
-                       e.preventDefault();
-                       toggleSignature(name);
-                     }
-                   }}
-                   className="flex items-center gap-1.5 flex-shrink-0 cursor-pointer group"
-                   title={`点击${showSig ? '隐藏' : '显示'} ${name} 的电子签名`}
-                 >
-                   <span className="text-white/80 text-xs" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                     {name}
-                   </span>
-                   {showSig ? (
-                     <div className="relative">
-                       <Image
-                         src={getDoctorSignature(name)}
-                         alt={`${name} 签名`}
-                         className="h-6 w-auto object-contain"
-                         style={{ filter: 'brightness(0) invert(1)' }}
-                       />
-                       <span className="absolute -top-6 left-1/2 -translate-x-1/2 bg-black/80 text-white text-xs px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-                         点击隐藏
-                       </span>
-                     </div>
-                   ) : (
-                     <span
-                       className="text-white/40 text-xs border border-dashed border-white/30 px-2 py-0.5 rounded group-hover:border-white/60 group-hover:text-white/60 transition-colors"
-                       style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                     >
-                       点击添加签名
-                     </span>
-                   )}
-                 </div>
-               );
-             })}
+              {displayDoctors.map((name: string) => {
+                const doctor = doctors.find((d) => d.name === name);
+                const sigUrl = doctor?.signatureData || getDoctorSignature(name);
+                const hasSig = Boolean(sigUrl);
+                const visible = signatureVisible[name] !== false;
+                const showSig = hasSig && visible;
+                return (
+                  <div
+                    key={name}
+                    className="flex items-center gap-1 flex-shrink-0 group"
+                  >
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
+                      onClick={() => toggleSignature(name)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleSignature(name);
+                        }
+                      }}
+                      className="flex items-center gap-1.5 cursor-pointer"
+                      title={`点击${showSig ? '隐藏' : '显示'} ${name} 的电子签名`}
+                    >
+                      <span className="text-white/80 text-xs" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                        {name}
+                      </span>
+                      {showSig ? (
+                        <div className="relative">
+                          <Image
+                            src={sigUrl}
+                            alt={`${name} 签名`}
+                            className="h-6 w-auto object-contain"
+                            style={{ filter: 'brightness(0) invert(1)' }}
+                          />
+                        </div>
+                      ) : (
+                        <span
+                          className="text-white/40 text-xs border border-dashed border-white/30 px-2 py-0.5 rounded hover:border-white/60 hover:text-white/60 transition-colors"
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        >
+                          未显示
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => openSigUpload(name, e)}
+                      className="text-white/30 hover:text-white/80 transition-colors p-0.5"
+                      title={`设置 ${name} 的电子签名`}
+                      aria-label={`设置 ${name} 的电子签名`}
+                    >
+                      <Settings className="w-3 h-3" />
+                    </button>
+                  </div>
+                );
+              })}
            </div>
             <button
               onClick={openHospitalCertDialog}
@@ -5516,6 +5582,73 @@ const ClinicConsultPage = () => {
            </button>
          </div>
        </div>
+
+        {/* 单独设置医师电子签名 */}
+        <Dialog open={sigUploadOpen} onOpenChange={setSigUploadOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>设置 {sigUploadName} 的电子签名</DialogTitle>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+              <div className="border-2 border-dashed border-slate-200 rounded-lg p-6 flex flex-col items-center justify-center min-h-[180px] bg-slate-50">
+                {sigUploadPreview ? (
+                  <div className="relative">
+                    <Image
+                      src={sigUploadPreview}
+                      alt="签名预览"
+                      className="max-h-40 max-w-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div className="text-center">
+                    <Upload className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                    <p className="text-sm text-slate-500">点击下方按钮上传签名图片</p>
+                    <p className="text-xs text-slate-400 mt-1">支持 JPG/PNG，最大 2MB</p>
+                  </div>
+                )}
+              </div>
+              <input
+                ref={sigFileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/jpg"
+                className="hidden"
+                onChange={handleSigFileSelect}
+              />
+              <button
+                type="button"
+                onClick={() => sigFileInputRef.current?.click()}
+                className="w-full px-4 py-2 border border-slate-300 rounded-md text-slate-700 hover:bg-slate-50 transition-colors text-sm font-medium flex items-center justify-center gap-2"
+              >
+                <Upload className="w-4 h-4" />
+                选择签名图片
+              </button>
+              <p className="text-xs text-slate-400">
+                保存后将写入该医生的签名档案，刷新后仍然保留。
+              </p>
+            </div>
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setSigUploadOpen(false)}
+                className="px-4 py-2 border border-slate-300 rounded-md text-slate-700 hover:bg-slate-50 transition-colors text-sm"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={handleSigSave}
+                disabled={sigUploading || !sigUploadPreview}
+                className={`px-4 py-2 rounded-md text-white text-sm font-medium transition-colors ${
+                  sigUploading || !sigUploadPreview
+                    ? 'bg-blue-300 cursor-not-allowed'
+                    : 'bg-blue-600 hover:bg-blue-700'
+                }`}
+              >
+                {sigUploading ? '保存中...' : '保存签名'}
+              </button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
     </div>
   );
 };

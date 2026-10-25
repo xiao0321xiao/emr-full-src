@@ -56,8 +56,9 @@ export function SearchableSelect<T extends object>({
    disableClientFilter = false,
   }: SearchableSelectProps<T>) {
   const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const searchInputRef = useRef<HTMLInputElement>(null);
+   const [search, setSearch] = useState('');
+   const searchInputRef = useRef<HTMLInputElement>(null);
+   const listRef = useRef<HTMLDivElement>(null);
 
   const valueArr = useMemo(
     () => (multiple ? (value as string[]) : value ? [value as string] : []),
@@ -281,7 +282,18 @@ export function SearchableSelect<T extends object>({
           )}
         </div>
 
-        <div className="overflow-y-auto flex-1 min-h-0" style={{ maxHeight: 320 }}>
+         <div
+           ref={listRef}
+           className="overflow-y-auto flex-1 min-h-0"
+           style={{ maxHeight: 320 }}
+           onWheel={(e) => {
+             const el = listRef.current;
+             if (!el) return;
+             e.stopPropagation();
+             e.preventDefault();
+             el.scrollTop += e.deltaY;
+           }}
+         >
           {filteredItems.length === 0 && !showCreateOption ? (
             <div className="py-6 text-center text-sm text-slate-400">
               {emptyText}
