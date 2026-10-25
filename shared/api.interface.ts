@@ -1035,6 +1035,7 @@ export interface HisUser {
   isActive: boolean;
   createdAt: string;
   specialty?: string;
+  introduction?: string;
 }
 
 export interface HisLoginRequest {
@@ -1078,6 +1079,8 @@ export interface HisUpdateUserRequest {
   isActive?: boolean;
   phone?: string;
   email?: string;
+  specialty?: string;
+  introduction?: string;
 }
 
 export interface HisUserListResponse {
@@ -1670,5 +1673,88 @@ export interface FeeItemListResponse {
   items: FeeItem[];
   total: number;
   categories: string[];
+}
+
+// ========== 住院证（住院单） ==========
+
+export interface HospitalCertificate {
+  id: string;
+  clinicRecordId?: string;
+  patientName: string;
+  patientGender?: string;
+  patientAge?: string;
+  contactPhone?: string;
+  contactPerson?: string;
+  contactPersonPhone?: string;
+  preliminaryDiagnosis?: string;
+  appointmentDepartment?: string;
+  appointmentWard?: string;
+  outpatientDate?: string;
+  condition?: 'normal' | 'urgent';
+  isDaycare?: boolean;
+  depositAmount?: number;
+  applyDepartment?: string;
+  prescribingDoctorId?: string;
+  prescribingDoctorName?: string;
+  doctorSignature?: string;
+  registrationNo: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateHospitalCertificateRequest {
+  clinicRecordId?: string;
+  patientName: string;
+  patientGender?: string;
+  patientAge?: string;
+  contactPhone?: string;
+  contactPerson?: string;
+  contactPersonPhone?: string;
+  preliminaryDiagnosis?: string;
+  appointmentDepartment?: string;
+  appointmentWard?: string;
+  outpatientDate?: string;
+  condition?: 'normal' | 'urgent';
+  isDaycare?: boolean;
+  depositAmount?: number;
+  applyDepartment?: string;
+  prescribingDoctorId?: string;
+  prescribingDoctorName?: string;
+  doctorSignature?: string;
+}
+
+export interface UpdateHospitalCertificateRequest {
+  patientName?: string;
+  patientGender?: string;
+  patientAge?: string;
+  contactPhone?: string;
+  contactPerson?: string;
+  contactPersonPhone?: string;
+  preliminaryDiagnosis?: string;
+  appointmentDepartment?: string;
+  appointmentWard?: string;
+  outpatientDate?: string;
+  condition?: 'normal' | 'urgent';
+  isDaycare?: boolean;
+  depositAmount?: number;
+  applyDepartment?: string;
+  prescribingDoctorId?: string;
+  prescribingDoctorName?: string;
+  doctorSignature?: string;
+}
+
+export interface HospitalCertificateListResponse {
+  items: HospitalCertificate[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface HospitalCertificateListParams {
+  page: number;
+  pageSize: number;
+  patientName?: string;
+  department?: string;
+  clinicRecordId?: string;
 }
 

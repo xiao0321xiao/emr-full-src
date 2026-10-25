@@ -158,11 +158,16 @@ export function SearchableSelect<T extends object>({
     if (multiple) {
       const total = selectedItems.length + customMultiCount;
       if (total === 0) return null;
-      return `${total} 项已选`;
+      const labels = selectedItems.map((item) => String(getVal(item, labelKey)));
+      const allLabels = [...labels, ...customMultiItems];
+      if (allLabels.length <= 2) {
+        return allLabels.join('、');
+      }
+      return `${allLabels.slice(0, 2).join('、')} 等${allLabels.length}项`;
     }
     if (selectedItems[0]) return String(getVal(selectedItems[0], labelKey));
     return customSingleLabel;
-  }, [selectedItems, customMultiCount, customSingleLabel, multiple, labelKey]);
+  }, [selectedItems, customMultiCount, customMultiItems, customSingleLabel, multiple, labelKey]);
 
   const totalSelected = selectedItems.length + customMultiCount;
 

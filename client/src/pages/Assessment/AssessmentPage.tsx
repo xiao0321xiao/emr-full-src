@@ -113,10 +113,14 @@ export const AssessmentPage: React.FC = () => {
           if (infoReadOnly) {
             return { ...prev };
           }
-          // 登录用户仅自动填充姓名，其他字段由用户手动填写
+          // 登录用户自动填充个人资料中的信息（已有值的不覆盖）
           return {
             ...prev,
             userName: prev.userName || profile.realName || profile.username,
+            gender: prev.gender || profile.gender || '',
+            age: prev.age || profile.age || '',
+            education: prev.education || '',
+            maritalStatus: prev.maritalStatus || '',
             isAnonymous: false,
           };
         });

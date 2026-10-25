@@ -220,9 +220,16 @@ export default function DoctorsPage() {
                 </div>
               </div>
 
+              {selectedDoctor.bio && (
+                <div className="bg-slate-50 rounded-lg p-3">
+                  <h4 className="text-xs font-medium text-slate-600 mb-1">医生介绍</h4>
+                  <p className="text-sm text-slate-700 mt-2">{selectedDoctor.bio}</p>
+                </div>
+              )}
+
               {selectedDoctor.specialty && (
                 <div className="bg-blue-50 rounded-lg p-3">
-                  <h4 className="text-xs font-medium text-blue-600 mb-1">擅长领域</h4>
+                  <h4 className="text-xs font-medium text-blue-600 mb-1">擅长</h4>
                   <p className="text-sm text-slate-700">{selectedDoctor.specialty}</p>
                 </div>
               )}

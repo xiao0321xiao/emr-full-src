@@ -112,8 +112,12 @@ import type {
    HisOutpatientSchedule,
    HisInpatientSchedule,
    HisNurseSchedule,
-   HisScheduleListResponse,
- } from '@shared/api.interface';
+    HisScheduleListResponse,
+  HospitalCertificate,
+  HospitalCertificateListResponse,
+  CreateHospitalCertificateRequest,
+  UpdateHospitalCertificateRequest,
+} from '@shared/api.interface';
 
 // ========== DTO ==========
 
@@ -384,13 +388,183 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
   @IsOptional()
   clinicRecordId?: string;
 
+   @IsString()
+   @IsOptional()
+   @MaxLength(20)
+   priority?: string;
+ }
+
+// ========== 住院证 DTO ==========
+
+class CreateHospitalCertificateDto implements CreateHospitalCertificateRequest {
+  @IsString()
+  @IsOptional()
+  clinicRecordId?: string;
+
+  @IsString()
+  @IsNotEmpty({ message: '患者姓名不能为空' })
+  @MaxLength(100)
+  patientName!: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  patientGender?: string;
+
   @IsString()
   @IsOptional()
   @MaxLength(20)
-  priority?: string;
+  patientAge?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  contactPhone?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  contactPerson?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  contactPersonPhone?: string;
+
+  @IsString()
+  @IsOptional()
+  preliminaryDiagnosis?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  appointmentDepartment?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  appointmentWard?: string;
+
+  @IsString()
+  @IsOptional()
+  outpatientDate?: string;
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['normal', 'urgent'])
+  @MaxLength(20)
+  condition?: 'normal' | 'urgent';
+
+  @IsOptional()
+  isDaycare?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  depositAmount?: number;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  applyDepartment?: string;
+
+  @IsString()
+  @IsOptional()
+  prescribingDoctorId?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  prescribingDoctorName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  doctorSignature?: string;
 }
 
-class CreateBedDto implements HisCreateBedRequest {
+class UpdateHospitalCertificateDto implements UpdateHospitalCertificateRequest {
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  patientName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  patientGender?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  patientAge?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  contactPhone?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  contactPerson?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(20)
+  contactPersonPhone?: string;
+
+  @IsString()
+  @IsOptional()
+  preliminaryDiagnosis?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  appointmentDepartment?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  appointmentWard?: string;
+
+  @IsString()
+  @IsOptional()
+  outpatientDate?: string;
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['normal', 'urgent'])
+  @MaxLength(20)
+  condition?: 'normal' | 'urgent';
+
+  @IsOptional()
+  isDaycare?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  depositAmount?: number;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(100)
+  applyDepartment?: string;
+
+  @IsString()
+  @IsOptional()
+  prescribingDoctorId?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(50)
+  prescribingDoctorName?: string;
+
+  @IsString()
+  @IsOptional()
+  @MaxLength(500)
+  doctorSignature?: string;
+}
+
+ class CreateBedDto implements HisCreateBedRequest {
   @IsString()
   @IsNotEmpty({ message: '科室不能为空' })
   deptId!: string;
@@ -1439,6 +1613,60 @@ export class HisController {
     const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
     await this.hisService.getCurrentUser(token);
     await this.hisService.rejectAdmissionRequest(id);
+    return { success: true };
+  }
+
+  // ========== 住院证 ==========
+
+  // 住院证列表
+  @Get('hospital-certificates')
+  async listHospitalCertificates(
+    @Query('page') page: string = '1',
+    @Query('pageSize') pageSize: string = '20',
+    @Query('patientName') patientName?: string,
+    @Query('department') department?: string,
+    @Query('clinicRecordId') clinicRecordId?: string,
+  ): Promise<HospitalCertificateListResponse> {
+    return this.hisService.listHospitalCertificates({
+      page: parseInt(page, 10) || 1,
+      pageSize: parseInt(pageSize, 10) || 20,
+      patientName,
+      department,
+      clinicRecordId,
+    });
+  }
+
+  // 住院证详情
+  @Get('hospital-certificates/:id')
+  async getHospitalCertificate(
+    @Param('id') id: string,
+  ): Promise<HospitalCertificate> {
+    return this.hisService.getHospitalCertificate(id);
+  }
+
+  // 创建住院证
+  @Post('hospital-certificates')
+  async createHospitalCertificate(
+    @Body() dto: CreateHospitalCertificateDto,
+  ): Promise<HospitalCertificate> {
+    return this.hisService.createHospitalCertificate(dto);
+  }
+
+  // 更新住院证
+  @Patch('hospital-certificates/:id')
+  async updateHospitalCertificate(
+    @Param('id') id: string,
+    @Body() dto: UpdateHospitalCertificateDto,
+  ): Promise<HospitalCertificate> {
+    return this.hisService.updateHospitalCertificate(id, dto);
+  }
+
+  // 删除住院证
+  @Delete('hospital-certificates/:id')
+  async deleteHospitalCertificate(
+    @Param('id') id: string,
+  ): Promise<{ success: boolean }> {
+    await this.hisService.deleteHospitalCertificate(id);
     return { success: true };
   }
 

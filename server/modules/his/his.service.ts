@@ -40,6 +40,7 @@ import {
   hisOutpatientSchedules,
   hisInpatientSchedules,
   hisNurseSchedules,
+  hospitalCertificates,
 } from '@server/database/schema';
 import { DRUG_SEEDS } from '@server/data/drug-seeds';
 import { EXAM_ITEM_SEEDS, EXAM_CATEGORIES } from '@server/data/exam-item-seeds';
@@ -138,10 +139,14 @@ import type {
    HisAdmissionRequest,
    HisAdmissionRequestListResponse,
    CreateHisAdmissionRequestRequest,
-   HisOutpatientSchedule,
-   HisInpatientSchedule,
-   HisNurseSchedule,
-   HisScheduleListResponse,
+    HisOutpatientSchedule,
+    HisInpatientSchedule,
+    HisNurseSchedule,
+    HisScheduleListResponse,
+  HospitalCertificate,
+  HospitalCertificateListResponse,
+  CreateHospitalCertificateRequest,
+  UpdateHospitalCertificateRequest,
 } from '@shared/api.interface';
 
 const ITERATIONS = 100000;
@@ -312,6 +317,33 @@ export class HisService implements OnModuleInit {
       }
     } catch (err) {
       this.logger.warn('HIS 初始管理员创建失败，可能表结构不兼容，跳过: ' + (err as Error).message);
+    }
+
+    // 确保医生签名：乐可的电子签名
+    try {
+      const lekeRows = await this.db
+        .select()
+        .from(appUsers)
+        .where(eq(appUsers.realName, '乐可'))
+        .limit(5);
+      for (const row of lekeRows) {
+        const r = row as Record<string, unknown>;
+        const sigUrl = (r.signatureUrl as string) || '';
+        if (!sigUrl) {
+          try {
+            await this.db.update(appUsers)
+              .set({ signatureUrl: 'https://aka.doubaocdn.com/s/4Vy9lH2WoH' } as any)
+              .where(eq(appUsers.id, row.id));
+            this.logger.log(`HIS 医生签名已初始化: ${row.realName}`);
+          } catch {
+            // 真实列不存在时，用 profile fallback
+            await this.setUserProfile(row.id, { signatureUrl: 'https://aka.doubaocdn.com/s/4Vy9lH2WoH' });
+            this.logger.log(`HIS 医生签名已初始化（profile 模式）: ${row.realName}`);
+          }
+        }
+      }
+    } catch (err) {
+      this.logger.warn('HIS 医生签名初始化失败，跳过: ' + (err as Error).message);
     }
 
     // 预置系统字典
@@ -760,6 +792,7 @@ export class HisService implements OnModuleInit {
       signatureUrl: p.signatureUrl || '',
       isActive: p.isActive !== false,
       specialty: row.specialty || '',
+      introduction: row.introduction || '',
       createdAt: row.createdAt ? toDateStr(row.createdAt) ?? '' : '',
     };
   }
@@ -2332,6 +2365,7 @@ export class HisService implements OnModuleInit {
     if (dto.phone !== undefined) patch.phone = dto.phone;
     if (dto.email !== undefined) patch.email = dto.email;
     if (dto.password) patch.passwordHash = hashPassword(dto.password);
+    if ((dto as any).introduction !== undefined) patch.introduction = (dto as any).introduction;
 
     let updatedRow = existing;
     if (Object.keys(patch).length > 0) {
@@ -3954,6 +3988,233 @@ export class HisService implements OnModuleInit {
       page: safePage,
       pageSize: safePageSize,
     };
+  }
+
+  // ========== 住院证 ==========
+
+  // 生成住院证登记号：ZY + 年月日 + 4位序号
+  private async generateRegistrationNo(): Promise<string> {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const datePart = `${y}${m}${d}`;
+    const prefix = `ZY${datePart}`;
+
+    // 查询当日最大序号
+    const result = await this.db
+      .select({ registrationNo: hospitalCertificates.registrationNo })
+      .from(hospitalCertificates)
+      .where(sql`${hospitalCertificates.registrationNo} LIKE ${prefix + '%'}`)
+      .orderBy(desc(hospitalCertificates.registrationNo))
+      .limit(1);
+
+    let seq = 1;
+    if (result.length > 0 && result[0].registrationNo) {
+      const seqStr = result[0].registrationNo.slice(prefix.length);
+      const parsed = parseInt(seqStr, 10);
+      if (!isNaN(parsed)) {
+        seq = parsed + 1;
+      }
+    }
+    return `${prefix}${String(seq).padStart(4, '0')}`;
+  }
+
+  // 住院证列表
+  async listHospitalCertificates(params: {
+    page: number;
+    pageSize: number;
+    patientName?: string;
+    department?: string;
+    clinicRecordId?: string;
+  }): Promise<HospitalCertificateListResponse> {
+    const safePage = Math.max(1, params.page || 1);
+    const safePageSize = Math.min(100, Math.max(1, params.pageSize || 20));
+    const offset = (safePage - 1) * safePageSize;
+
+    const conditions = [];
+    if (params.patientName) {
+      conditions.push(ilike(hospitalCertificates.patientName, `%${params.patientName}%`));
+    }
+    if (params.department) {
+      conditions.push(eq(hospitalCertificates.appointmentDepartment, params.department));
+    }
+    if (params.clinicRecordId) {
+      conditions.push(eq(hospitalCertificates.clinicRecordId, params.clinicRecordId));
+    }
+    const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [countResult] = await this.db
+      .select({ count: count() })
+      .from(hospitalCertificates)
+      .where(whereCondition);
+
+    const rows = await this.db
+      .select()
+      .from(hospitalCertificates)
+      .where(whereCondition)
+      .orderBy(desc(hospitalCertificates.createdAt))
+      .limit(safePageSize)
+      .offset(offset);
+
+    const items: HospitalCertificate[] = rows.map((row) => ({
+      id: row.id,
+      clinicRecordId: row.clinicRecordId ?? undefined,
+      patientName: row.patientName,
+      patientGender: row.patientGender ?? undefined,
+      patientAge: row.patientAge ?? undefined,
+      contactPhone: row.contactPhone ?? undefined,
+      contactPerson: row.contactPerson ?? undefined,
+      contactPersonPhone: row.contactPersonPhone ?? undefined,
+      preliminaryDiagnosis: row.preliminaryDiagnosis ?? undefined,
+      appointmentDepartment: row.appointmentDepartment ?? undefined,
+      appointmentWard: row.appointmentWard ?? undefined,
+      outpatientDate: row.outpatientDate ? String(row.outpatientDate) : undefined,
+      condition: (row.condition as 'normal' | 'urgent') ?? undefined,
+      isDaycare: row.isDaycare ?? undefined,
+      depositAmount: row.depositAmount ? Number(row.depositAmount) : undefined,
+      applyDepartment: row.applyDepartment ?? undefined,
+      prescribingDoctorId: row.prescribingDoctorId ?? undefined,
+      prescribingDoctorName: row.prescribingDoctorName ?? undefined,
+      doctorSignature: row.doctorSignature ?? undefined,
+      registrationNo: row.registrationNo,
+      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : '',
+      updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : '',
+    }));
+
+    return {
+      items,
+      total: Number(countResult.count),
+      page: safePage,
+      pageSize: safePageSize,
+    };
+  }
+
+  // 住院证详情
+  async getHospitalCertificate(id: string): Promise<HospitalCertificate> {
+    const [row] = await this.db
+      .select()
+      .from(hospitalCertificates)
+      .where(eq(hospitalCertificates.id, id))
+      .limit(1);
+
+    if (!row) {
+      throw new NotFoundException('住院证不存在');
+    }
+
+    return {
+      id: row.id,
+      clinicRecordId: row.clinicRecordId ?? undefined,
+      patientName: row.patientName,
+      patientGender: row.patientGender ?? undefined,
+      patientAge: row.patientAge ?? undefined,
+      contactPhone: row.contactPhone ?? undefined,
+      contactPerson: row.contactPerson ?? undefined,
+      contactPersonPhone: row.contactPersonPhone ?? undefined,
+      preliminaryDiagnosis: row.preliminaryDiagnosis ?? undefined,
+      appointmentDepartment: row.appointmentDepartment ?? undefined,
+      appointmentWard: row.appointmentWard ?? undefined,
+      outpatientDate: row.outpatientDate ? String(row.outpatientDate) : undefined,
+      condition: (row.condition as 'normal' | 'urgent') ?? undefined,
+      isDaycare: row.isDaycare ?? undefined,
+      depositAmount: row.depositAmount ? Number(row.depositAmount) : undefined,
+      applyDepartment: row.applyDepartment ?? undefined,
+      prescribingDoctorId: row.prescribingDoctorId ?? undefined,
+      prescribingDoctorName: row.prescribingDoctorName ?? undefined,
+      doctorSignature: row.doctorSignature ?? undefined,
+      registrationNo: row.registrationNo,
+      createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : '',
+      updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : '',
+    };
+  }
+
+  // 创建住院证
+  async createHospitalCertificate(
+    dto: CreateHospitalCertificateRequest,
+  ): Promise<HospitalCertificate> {
+    const registrationNo = await this.generateRegistrationNo();
+
+    const insertData: typeof hospitalCertificates.$inferInsert = {
+      registrationNo,
+      patientName: dto.patientName,
+      patientGender: dto.patientGender,
+      patientAge: dto.patientAge,
+      contactPhone: dto.contactPhone,
+      contactPerson: dto.contactPerson,
+      contactPersonPhone: dto.contactPersonPhone,
+      preliminaryDiagnosis: dto.preliminaryDiagnosis,
+      appointmentDepartment: dto.appointmentDepartment,
+      appointmentWard: dto.appointmentWard,
+      outpatientDate: dto.outpatientDate || undefined,
+      condition: dto.condition || 'normal',
+      isDaycare: dto.isDaycare ?? false,
+      depositAmount: String(dto.depositAmount ?? 0),
+      applyDepartment: dto.applyDepartment,
+      prescribingDoctorId: safeUuid(dto.prescribingDoctorId),
+      prescribingDoctorName: dto.prescribingDoctorName,
+      doctorSignature: dto.doctorSignature,
+      clinicRecordId: safeUuid(dto.clinicRecordId),
+    };
+
+    const [result] = await this.db
+      .insert(hospitalCertificates)
+      .values(insertData)
+      .returning({ id: hospitalCertificates.id });
+
+    return this.getHospitalCertificate(result.id);
+  }
+
+  // 更新住院证
+  async updateHospitalCertificate(
+    id: string,
+    dto: UpdateHospitalCertificateRequest,
+  ): Promise<HospitalCertificate> {
+    const patch: Partial<typeof hospitalCertificates.$inferInsert> = {};
+    if (dto.patientName !== undefined) patch.patientName = dto.patientName;
+    if (dto.patientGender !== undefined) patch.patientGender = dto.patientGender;
+    if (dto.patientAge !== undefined) patch.patientAge = dto.patientAge;
+    if (dto.contactPhone !== undefined) patch.contactPhone = dto.contactPhone;
+    if (dto.contactPerson !== undefined) patch.contactPerson = dto.contactPerson;
+    if (dto.contactPersonPhone !== undefined) patch.contactPersonPhone = dto.contactPersonPhone;
+    if (dto.preliminaryDiagnosis !== undefined) patch.preliminaryDiagnosis = dto.preliminaryDiagnosis;
+    if (dto.appointmentDepartment !== undefined) patch.appointmentDepartment = dto.appointmentDepartment;
+    if (dto.appointmentWard !== undefined) patch.appointmentWard = dto.appointmentWard;
+    if (dto.outpatientDate !== undefined) patch.outpatientDate = dto.outpatientDate || null;
+    if (dto.condition !== undefined) patch.condition = dto.condition;
+    if (dto.isDaycare !== undefined) patch.isDaycare = dto.isDaycare;
+    if (dto.depositAmount !== undefined) patch.depositAmount = String(dto.depositAmount);
+    if (dto.applyDepartment !== undefined) patch.applyDepartment = dto.applyDepartment;
+    if (dto.prescribingDoctorId !== undefined) patch.prescribingDoctorId = safeUuid(dto.prescribingDoctorId);
+    if (dto.prescribingDoctorName !== undefined) patch.prescribingDoctorName = dto.prescribingDoctorName;
+    if (dto.doctorSignature !== undefined) patch.doctorSignature = dto.doctorSignature;
+
+    if (Object.keys(patch).length === 0) {
+      throw new BadRequestException('未提供可更新字段');
+    }
+
+    const updated = await this.db
+      .update(hospitalCertificates)
+      .set(patch)
+      .where(eq(hospitalCertificates.id, id))
+      .returning({ id: hospitalCertificates.id });
+
+    if (updated.length === 0) {
+      throw new NotFoundException('住院证不存在');
+    }
+
+    return this.getHospitalCertificate(id);
+  }
+
+  // 删除住院证
+  async deleteHospitalCertificate(id: string): Promise<void> {
+    const deleted = await this.db
+      .delete(hospitalCertificates)
+      .where(eq(hospitalCertificates.id, id))
+      .returning({ id: hospitalCertificates.id });
+
+    if (deleted.length === 0) {
+      throw new NotFoundException('住院证不存在');
+    }
   }
 
   // 确认入院：更新状态 + 创建住院记录（事务）

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { UserRound, Plus, Trash2, Edit2, Upload, ImageIcon, Clock, Stethoscope } from 'lucide-react';
+import { UserRound, Plus, Trash2, Edit2, Upload, ImageIcon, Clock, Stethoscope, Download } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -31,13 +31,14 @@ import {
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
 import { useDoctors } from '@client/src/hooks/useDoctors';
+import { updateUser as apiUpdateUser } from '@client/src/api/his';
 import { DOCTOR_TITLE_OPTIONS, DOCTOR_LEVEL_OPTIONS } from '@client/src/data/doctors';
 import { toast } from 'sonner';
 import type { HisDepartment } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 
 export default function DoctorManagementPage() {
-  const { doctors, addDoctor, removeDoctor, updateDoctor } = useDoctors();
+  const { doctors, addDoctor, removeDoctor, updateDoctor, refresh: loadDoctors } = useDoctors();
   const [deptOptions, setDeptOptions] = useState<HisDepartment[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -48,6 +49,7 @@ export default function DoctorManagementPage() {
   const [title, setTitle] = useState('');
   const [level, setLevel] = useState('');
   const [specialty, setSpecialty] = useState('');
+  const [bio, setBio] = useState('');
   const [clinicHours, setClinicHours] = useState('');
   const [signaturePreview, setSignaturePreview] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -82,12 +84,13 @@ export default function DoctorManagementPage() {
     setTitle('');
     setLevel('');
     setSpecialty('');
+    setBio('');
     setClinicHours('');
     setSignaturePreview(null);
     setDialogOpen(true);
   };
 
-  const openEdit = (doctor: { id: string; name: string; department: string; departments?: string[]; title: string; level?: string; specialty?: string; clinicHours?: string; signatureData?: string }) => {
+  const openEdit = (doctor: { id: string; name: string; department: string; departments?: string[]; title: string; level?: string; specialty?: string; bio?: string; clinicHours?: string; signatureData?: string }) => {
     void fetchDepartments();
     setEditingId(doctor.id);
     setName(doctor.name);
@@ -102,6 +105,7 @@ export default function DoctorManagementPage() {
     setTitle(doctor.title);
     setLevel(doctor.level || '');
     setSpecialty(doctor.specialty || '');
+    setBio(doctor.bio || '');
     setClinicHours(doctor.clinicHours || '');
     setSignaturePreview(doctor.signatureData || null);
     setDialogOpen(true);
@@ -149,14 +153,23 @@ export default function DoctorManagementPage() {
       title: title.trim(),
       level: level || undefined,
       specialty: specialty.trim() || undefined,
+      bio: bio.trim() || undefined,
       clinicHours: clinicHours.trim() || undefined,
       hasSignature: !!signaturePreview,
       signatureData: signaturePreview || undefined,
     };
 
     if (editingId) {
-      updateDoctor(editingId, payload);
-      toast.success('医生信息已更新');
+      apiUpdateUser(editingId, { introduction: bio.trim() })
+        .then(() => {
+          toast.success('医生信息已更新');
+          void loadDoctors();
+        })
+        .catch(() => {
+          // 接口不可用时回退到本地 state
+          updateDoctor(editingId, payload);
+          toast.success('医生信息已更新');
+        });
     } else {
       addDoctor(payload);
       toast.success(`已添加医生：${name.trim()}`);
@@ -177,6 +190,64 @@ export default function DoctorManagementPage() {
     setDeleteTarget(null);
   };
 
+  // 导出医生列表为 CSV
+  const handleExportCsv = () => {
+    if (doctors.length === 0) {
+      toast.error('暂无医生数据可导出');
+      return;
+    }
+
+    const headers = ['姓名', '性别', '职称', '科室', '擅长', '医生介绍', '签名状态'];
+    const rows = doctors.map((doctor) => {
+      const deptName = doctor.departments && doctor.departments.length > 1
+        ? doctor.departments.join('、')
+        : doctor.department;
+      const hasSignature = !!doctor.signatureData;
+      // Doctor 类型无 gender 字段，留空
+      const gender = '';
+      return [
+        doctor.name,
+        gender,
+        doctor.title,
+        deptName,
+        doctor.specialty || '',
+        doctor.bio || '',
+        hasSignature ? '有签名' : '未上传',
+      ];
+    });
+
+    // CSV 转义：含逗号/引号/换行的字段用双引号包裹，内部引号双写
+    const escapeCsv = (val: string): string => {
+      if (val.includes(',') || val.includes('"') || val.includes('\n') || val.includes('\r')) {
+        return `"${val.replace(/"/g, '""')}"`;
+      }
+      return val;
+    };
+
+    const csvLines = [headers, ...rows].map((row) =>
+      row.map((cell) => escapeCsv(cell)).join(',')
+    );
+    // UTF-8 BOM 确保 Excel 打开不乱码
+    const csvContent = '\uFEFF' + csvLines.join('\n');
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+
+    const now = new Date();
+    const pad = (n: number): string => String(n).padStart(2, '0');
+    const dateStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+    link.download = `医生列表_${dateStr}.csv`;
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    toast.success(`已导出 ${doctors.length} 位医生`);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -184,10 +255,16 @@ export default function DoctorManagementPage() {
           <h1 className="text-2xl font-bold text-slate-800">医生管理</h1>
           <p className="text-sm text-slate-500 mt-1">管理系统医生列表，共 {doctors.length} 人</p>
         </div>
-        <Button onClick={openCreate}>
-          <Plus className="w-4 h-4 mr-2" />
-          添加医生
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleExportCsv} disabled={doctors.length === 0}>
+            <Download className="w-4 h-4 mr-2" />
+            导出医生列表
+          </Button>
+          <Button onClick={openCreate}>
+            <Plus className="w-4 h-4 mr-2" />
+            添加医生
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -211,8 +288,9 @@ export default function DoctorManagementPage() {
                      <TableHead>姓名</TableHead>
                      <TableHead>科室</TableHead>
                      <TableHead>职称</TableHead>
-                     <TableHead>专长</TableHead>
-                     <TableHead>坐诊时间</TableHead>
+                      <TableHead>擅长</TableHead>
+                      <TableHead>医生介绍</TableHead>
+                      <TableHead>坐诊时间</TableHead>
                      <TableHead>电子签名</TableHead>
                      <TableHead className="text-right w-32">操作</TableHead>
                    </TableRow>
@@ -231,31 +309,36 @@ export default function DoctorManagementPage() {
                        <TableCell className="text-slate-600">
                          {doctor.title}
                        </TableCell>
-                       <TableCell className="text-slate-600 max-w-[180px]">
-                         <div className="flex items-start gap-1.5">
-                           <Stethoscope className="w-3.5 h-3.5 text-slate-400 mt-0.5 flex-shrink-0" />
-                           <span className="truncate">{doctor.specialty || '-'}</span>
-                         </div>
-                       </TableCell>
-                       <TableCell className="text-slate-600 max-w-[160px]">
+                        <TableCell className="text-slate-600 max-w-[180px]">
+                          <div className="flex items-start gap-1.5">
+                            <Stethoscope className="w-3.5 h-3.5 text-slate-400 mt-0.5 flex-shrink-0" />
+                            <span className="truncate">{doctor.specialty || '-'}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-slate-600 max-w-[240px]">
+                          <div className="line-clamp-2" title={doctor.bio}>
+                            {doctor.bio || '-'}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-slate-600 max-w-[160px]">
                          <div className="flex items-start gap-1.5">
                            <Clock className="w-3.5 h-3.5 text-slate-400 mt-0.5 flex-shrink-0" />
                            <span className="truncate">{doctor.clinicHours || '-'}</span>
                          </div>
                        </TableCell>
                        <TableCell>
-                        {doctor.signatureData ? (
-                          <div className="flex items-center gap-2">
-                            <Image
-                              src={doctor.signatureData}
-                              alt="签名"
-                              className="h-8 w-auto object-contain"
-                            />
-                            <Badge className="bg-emerald-50 text-emerald-600">已上传</Badge>
-                          </div>
-                        ) : (
-                          <Badge className="bg-slate-100 text-slate-500">未上传</Badge>
-                        )}
+                          {doctor.signatureData ? (
+                            <div className="flex items-center gap-2">
+                              <Image
+                                src={doctor.signatureData}
+                                alt={`${doctor.name} 签名`}
+                                className="h-8 w-auto object-contain"
+                              />
+                              <Badge className="bg-emerald-50 text-emerald-600">已上传</Badge>
+                            </div>
+                          ) : (
+                            <Badge className="bg-slate-100 text-slate-500">未上传</Badge>
+                          )}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button variant="ghost" size="sm" onClick={() => openEdit(doctor)}>
@@ -337,7 +420,7 @@ export default function DoctorManagementPage() {
               </div>
              </div>
              <div className="space-y-2">
-               <Label htmlFor="doctor-specialty">专长</Label>
+                <Label htmlFor="doctor-specialty">擅长</Label>
                <Textarea
                  id="doctor-specialty"
                  value={specialty}
@@ -345,9 +428,19 @@ export default function DoctorManagementPage() {
                  placeholder="如：心血管疾病、冠心病介入治疗等"
                  rows={2}
                />
-             </div>
-             <div className="space-y-2">
-               <Label htmlFor="doctor-hours">坐诊时间</Label>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="doctor-bio">医生介绍</Label>
+                <Textarea
+                  id="doctor-bio"
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="请输入医生介绍"
+                  rows={3}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="doctor-hours">坐诊时间</Label>
                <Input
                  id="doctor-hours"
                  value={clinicHours}

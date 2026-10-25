@@ -2,6 +2,7 @@ import type { GetAssessmentResponse } from '@shared/api.interface';
 import type { ScaleConfig, ScaleFactor } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { formatAge } from './format-age';
 
 /**
  * 生成报告编号：6位随机字母数字串 + 年月日时分秒
@@ -930,7 +931,7 @@ export async function exportWord(
         new TextRun({ text: '    性别：', bold: true, size: 24, font: '宋体' }),
         new TextRun({ text: record.gender || '-', size: 24, font: '宋体' }),
         new TextRun({ text: '    年龄：', bold: true, size: 24, font: '宋体' }),
-        new TextRun({ text: `${record.age || '-'}岁`, size: 24, font: '宋体' }),
+        new TextRun({ text: formatAge(record.age, '-'), size: 24, font: '宋体' }),
       ],
     })
   );

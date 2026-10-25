@@ -35,27 +35,55 @@ const SIGNATURE_MAP: Record<string, string> = {
   '黄诗韵': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3ws6ad4fw_ve_miaoda',
   '周文博': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wqqxkoha_ve_miaoda',
   '吴雅芳': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wuyipiga_ve_miaoda',
+  '乐海': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wkevvwhs_ve_miaoda',
+  '乐安': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wuwjdecu_ve_miaoda',
+  '乐平': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wqa274fw_ve_miaoda',
+  '乐康': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wsuxnmpw_ve_miaoda',
+  '乐评': '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk3wrwjtqfu_ve_miaoda',
 };
 
 /**
+ * 生成 SVG 格式的手写风格签名
+ * @param name 医生姓名
+ * @returns SVG data URL
+ */
+export function generateSvgSignature(name: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40" viewBox="0 0 120 40">
+  <text
+    x="60"
+    y="28"
+    text-anchor="middle"
+    font-family="'Ma Shan Zheng', 'KaiTi', '楷体', cursive"
+    font-size="20"
+    fill="#1a365d"
+    transform="rotate(-3 60 20)"
+  >${name}</text>
+</svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+/**
  * 获取医生签名图 URL
+ * - SIGNATURE_MAP 中有配置：返回原图 URL
+ * - 未配置：自动生成 SVG 手写风格签名
  * @param doctorName 医生姓名
  * @param doctorId 医生 ID（可选，兼容旧 API）
- * @returns 签名图 URL，若未配置则返回空字符串
+ * @returns 签名图 URL（始终返回有效值，空姓名返回空字符串）
  */
 export function getDoctorSignature(doctorName: string, _doctorId?: string): string {
   const name = doctorName?.trim();
   if (!name) return '';
-  return SIGNATURE_MAP[name] ?? '';
+  return SIGNATURE_MAP[name] ?? generateSvgSignature(name);
 }
 
 /**
  * 是否有签名图
+ * 现在所有医生都有签名（原图或 SVG 生成），只要姓名非空即返回 true
  * @param doctorName 医生姓名
  */
 export function hasDoctorSignature(doctorName: string, _doctorId?: string): boolean {
   const name = doctorName?.trim();
-  return Boolean(name && SIGNATURE_MAP[name]);
+  return Boolean(name);
 }
 
 /**

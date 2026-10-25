@@ -1,10 +1,12 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { createClinicRecord, updateClinicRecord, getClinicRecord } from '@client/src/api/clinic';
+import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
+import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { Image } from '@client/src/components/ui/image';
 import {
   Stethoscope,
   Plus,
@@ -15,6 +17,7 @@ import {
   Check,
   Search,
   QrCode,
+  FileText,
 } from 'lucide-react';
 import { medications, medicationCategories, type MedicationInfo } from '@client/src/data/medications';
 import {
@@ -140,6 +143,20 @@ import {
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { QRCodeSVG } from 'qrcode.react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+
+// 防抖 QR 码组件：只有 value 变化时才重算 QR 矩阵
+// （QRCodeSVG 每次渲染都会重新计算 QR 矩阵，CPU 密集，在列表中频繁重渲染会卡顿）
+const MemoizedQRCode = React.memo(function MemoizedQRCode({
+  value,
+  size = 48,
+}: {
+  value: string;
+  size?: number;
+}) {
+  return (
+    <QRCodeSVG value={value} size={size} level="M" includeMargin={false} />
+  );
+});
 
 const labelStyle: React.CSSProperties = {
   fontFamily: '"SimSun", "宋体", serif',
@@ -274,10 +291,87 @@ const ClinicConsultPage = () => {
     department: '',
   });
 
+  // 住院证弹窗
+  const [hospitalCertOpen, setHospitalCertOpen] = useState(false);
+  const [hospitalCertSubmitting, setHospitalCertSubmitting] = useState(false);
+  const [hospitalCertForm, setHospitalCertForm] = useState<{
+    patientName: string;
+    patientGender: string;
+    patientAge: string;
+    contactPhone: string;
+    contactPerson: string;
+    contactPersonPhone: string;
+    preliminaryDiagnosis: string;
+    appointmentDepartment: string;
+    appointmentWard: string;
+    outpatientDate: string;
+    condition: 'normal' | 'urgent';
+    isDaycare: boolean;
+    depositAmount: string;
+    applyDepartment: string;
+  }>({
+    patientName: '',
+    patientGender: '',
+    patientAge: '',
+    contactPhone: '',
+    contactPerson: '',
+    contactPersonPhone: '',
+    preliminaryDiagnosis: '',
+    appointmentDepartment: '',
+    appointmentWard: '',
+    outpatientDate: '',
+    condition: 'normal',
+    isDaycare: false,
+    depositAmount: '0',
+    applyDepartment: '',
+  });
+
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // 医生签名显示状态（默认有签名则显示）
+  const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
 
   const { editId } = useParams<{ editId: string }>();
   const isEditMode = !!editId;
+
+  // 当前参与的医生列表（从 doctorName 字段解析，逗号分隔支持多医生）
+  const displayDoctors = useMemo<string[]>(() => {
+    if (!record) return [];
+    const names = (record.doctorName || '')
+      .split(/[,，、]/)
+      .filter((n) => n && n !== '未设置');
+    return names.length > 0 ? names : [profile.name || '乐可'];
+  }, [record?.doctorName, profile.name]);
+
+  // 初始化签名显示状态
+  useEffect(() => {
+    const initial: Record<string, boolean> = {};
+    for (const name of displayDoctors) {
+      initial[name] = hasDoctorSignature(name);
+    }
+    setSignatureVisible(initial);
+  }, [displayDoctors]);
+
+  const toggleSignature = (name: string): void => {
+    setSignatureVisible((prev) => ({
+      ...prev,
+      [name]: !prev[name],
+    }));
+  };
+
+  // 组件卸载时清理所有定时器，防止内存泄漏和 setState on unmounted
+  useEffect(() => {
+    return () => {
+      if (auxSyncDebounceRef.current) {
+        clearTimeout(auxSyncDebounceRef.current);
+        auxSyncDebounceRef.current = null;
+      }
+      if (icdBlurTimerRef.current) {
+        clearTimeout(icdBlurTimerRef.current);
+        icdBlurTimerRef.current = null;
+      }
+    };
+  }, []);
 
   // 初始化：有 editId 时加载已有记录进入编辑模式；否则从待接诊信息创建新病历
   // 加载顺序：本地 localStorage → 服务端 API（仅 UUID）→ 待接诊信息 → 跳转回列表
@@ -1493,6 +1587,12 @@ const ClinicConsultPage = () => {
   // 自定义检查项名称映射
   const [customExamNames, setCustomExamNames] = useState<Record<string, string>>({});
 
+  // 防抖定时器：辅助检查字段编辑时，避免每次按键都同步到 record
+  // （每次同步都触发 setRecord → 整页重渲染 + QR 码重算）
+  const auxSyncDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // ICD 下拉 blur 定时器引用，用于清理
+  const icdBlurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const syncAuxExamToRecordWithCustom = (
     checked: AuxExamChecked,
     other: string,
@@ -1634,6 +1734,19 @@ const ClinicConsultPage = () => {
     });
   };
 
+  // 防抖同步辅助检查到 record（避免每次按键都触发整页重渲染）
+  const debouncedSyncAuxToRecord = useCallback(
+    (nextChecked: AuxExamChecked, other: string, names: Record<string, string>) => {
+      if (auxSyncDebounceRef.current) {
+        clearTimeout(auxSyncDebounceRef.current);
+      }
+      auxSyncDebounceRef.current = setTimeout(() => {
+        syncAuxExamToRecordWithCustom(nextChecked, other, names);
+      }, 200);
+    },
+    [],
+  );
+
   // 主页面直接编辑辅助检查结果
   const updateExamResult = (key: string, result: string) => {
     const next = { ...auxExamChecked };
@@ -1646,7 +1759,7 @@ const ClinicConsultPage = () => {
       clinicalDiagnosis: existing?.clinicalDiagnosis ?? '',
     };
     setAuxExamChecked(next);
-    syncAuxExamToRecordWithCustom(next, auxExamOther, customExamNames);
+    debouncedSyncAuxToRecord(next, auxExamOther, customExamNames);
   };
 
   const updateExamField = (
@@ -1668,7 +1781,7 @@ const ClinicConsultPage = () => {
           : existing?.clinicalDiagnosis ?? '',
     };
     setAuxExamChecked(next);
-    syncAuxExamToRecordWithCustom(next, auxExamOther, customExamNames);
+    debouncedSyncAuxToRecord(next, auxExamOther, customExamNames);
   };
 
   const openAssessmentDialog = () => {
@@ -1886,6 +1999,74 @@ const ClinicConsultPage = () => {
       prescriptions: apiPrescriptions,
       doctorName: profile.name || '未设置',
     };
+  };
+
+  // 打开住院证弹窗，自动填充患者信息
+  const openHospitalCertDialog = (): void => {
+    if (!record) return;
+    const diagnosisText = record.diagnoses
+      .map((d: { displayName?: string; diseaseKey?: string; customName?: string }) =>
+        d.displayName || d.customName || d.diseaseKey || ''
+      )
+      .filter(Boolean)
+      .join('；');
+    setHospitalCertForm({
+      patientName: record.patientName || '',
+      patientGender: record.gender || '',
+      patientAge: record.age || '',
+      contactPhone: record.phone || '',
+      contactPerson: '',
+      contactPersonPhone: '',
+      preliminaryDiagnosis: diagnosisText || record.chiefComplaint || '',
+      appointmentDepartment: record.department || '',
+      appointmentWard: '',
+      outpatientDate: record.visitDate ? record.visitDate.split(' ')[0] : new Date().toISOString().split('T')[0],
+      condition: 'normal',
+      isDaycare: false,
+      depositAmount: '2000',
+      applyDepartment: record.department || '',
+    });
+    setHospitalCertOpen(true);
+  };
+
+  // 提交住院证
+  const handleHospitalCertSubmit = async (): Promise<void> => {
+    if (!record || hospitalCertSubmitting) return;
+    if (!hospitalCertForm.patientName.trim()) {
+      toast.error('患者姓名不能为空');
+      return;
+    }
+    setHospitalCertSubmitting(true);
+    try {
+      const primaryDoctor = displayDoctors[0] || profile.name || '';
+      const sigUrl = getDoctorSignature(primaryDoctor);
+      const result = await createHospitalCertificate({
+        clinicRecordId: editId || undefined,
+        patientName: hospitalCertForm.patientName,
+        patientGender: hospitalCertForm.patientGender || undefined,
+        patientAge: hospitalCertForm.patientAge || undefined,
+        contactPhone: hospitalCertForm.contactPhone || undefined,
+        contactPerson: hospitalCertForm.contactPerson || undefined,
+        contactPersonPhone: hospitalCertForm.contactPersonPhone || undefined,
+        preliminaryDiagnosis: hospitalCertForm.preliminaryDiagnosis || undefined,
+        appointmentDepartment: hospitalCertForm.appointmentDepartment || undefined,
+        appointmentWard: hospitalCertForm.appointmentWard || undefined,
+        outpatientDate: hospitalCertForm.outpatientDate || undefined,
+        condition: hospitalCertForm.condition,
+        isDaycare: hospitalCertForm.isDaycare,
+        depositAmount: Number(hospitalCertForm.depositAmount) || 0,
+        applyDepartment: hospitalCertForm.applyDepartment || undefined,
+        prescribingDoctorName: primaryDoctor || undefined,
+        doctorSignature: sigUrl || undefined,
+      });
+      toast.success(`住院证已开具成功\n登记号：${result.registrationNo}`);
+      setHospitalCertOpen(false);
+    } catch (err) {
+      logger.error('开具住院证失败', err);
+      toast.error('开具住院证失败，请重试');
+    } finally {
+      setHospitalCertSubmitting(false);
+    }
   };
 
   // 保存病历并跳转到预览页
@@ -2455,12 +2636,7 @@ const ClinicConsultPage = () => {
                           const scaleUrl = resolveAppUrl(`/assessment/${scaleKey}`);
                           return (
                             <div className="mt-2 pt-2 border-t border-[#bee3f8]/60 flex items-center gap-2">
-                              <QRCodeSVG
-                                value={scaleUrl}
-                                size={48}
-                                level="M"
-                                includeMargin={false}
-                              />
+                              <MemoizedQRCode value={scaleUrl} size={48} />
                               <div className="flex-1 min-w-0">
                                 <div className="text-[11px] text-[#2c5282] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                   扫码测评
@@ -3312,7 +3488,10 @@ const ClinicConsultPage = () => {
                           setCustomIcdDropdownOpen(true);
                         }}
                         onFocus={() => setCustomIcdDropdownOpen(true)}
-                        onBlur={() => setTimeout(() => setCustomIcdDropdownOpen(false), 150)}
+                        onBlur={() => {
+                          if (icdBlurTimerRef.current) clearTimeout(icdBlurTimerRef.current);
+                          icdBlurTimerRef.current = setTimeout(() => setCustomIcdDropdownOpen(false), 150);
+                        }}
                         placeholder="ICD-10/11编码（选填，可搜索）"
                         className={`${inputClass} w-full`}
                         style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
@@ -3976,7 +4155,7 @@ const ClinicConsultPage = () => {
 
                     return (
                       <div
-                        key={index}
+                        key={p.drugKey || `rx-${index}`}
                         className="p-2 border border-[#cbd5e0] rounded-[2px] bg-white space-y-2"
                       >
                         <div className="flex items-center gap-2">
@@ -5045,34 +5224,298 @@ const ClinicConsultPage = () => {
          </DialogContent>
        </Dialog>
 
-       {/* SurgeryPicker 手术选择器 */}
-       <SurgeryPicker
-         open={surgeryPickerOpen}
-         onClose={() => setSurgeryPickerOpen(false)}
-         onSelect={handleSurgeryPickerSelect}
-         title="选择手术"
-         mode="single"
-         defaultSystem="icd9cm3"
-       />
+        {/* SurgeryPicker 手术选择器 */}
+        <SurgeryPicker
+          open={surgeryPickerOpen}
+          onClose={() => setSurgeryPickerOpen(false)}
+          onSelect={handleSurgeryPickerSelect}
+          title="选择手术"
+          mode="single"
+          defaultSystem="icd9cm3"
+        />
 
-       {/* 底部固定操作栏 */}
-      <div className="fixed bottom-0 left-0 right-0 bg-[#2c5282] border-t border-[#234570] z-20">
-        <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5 flex justify-end">
-          <button
-            onClick={handleGenerate}
-            disabled={isSubmitting}
-            className={`px-6 py-2 text-white rounded-[2px] transition-colors flex items-center gap-2 text-sm border border-white/20 ${
-              isSubmitting
-                ? 'bg-[#4a90d9] cursor-not-allowed'
-                : 'bg-[#3182ce] hover:bg-[#2a6bb0]'
-            }`}
-            style={{ fontFamily: '"SimSun", "宋体", serif' }}
-          >
-            <Save className="w-4 h-4" />
-            {isSubmitting ? '提交中...' : '生成病历单'}
-          </button>
-        </div>
-      </div>
+        {/* 住院证弹窗 */}
+        <Dialog open={hospitalCertOpen} onOpenChange={setHospitalCertOpen}>
+          <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-lg text-center" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                开具住院证
+              </DialogTitle>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              {/* 患者信息 */}
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-md text-sm">
+                <div>
+                  <div className="text-slate-500 text-xs mb-1">姓名</div>
+                  <input
+                    type="text"
+                    value={hospitalCertForm.patientName}
+                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, patientName: e.target.value }))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                  />
+                </div>
+                <div>
+                  <div className="text-slate-500 text-xs mb-1">性别</div>
+                  <select
+                    value={hospitalCertForm.patientGender}
+                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, patientGender: e.target.value }))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 bg-white"
+                  >
+                    <option value="">请选择</option>
+                    <option value="男">男</option>
+                    <option value="女">女</option>
+                  </select>
+                </div>
+                <div>
+                  <div className="text-slate-500 text-xs mb-1">年龄</div>
+                  <input
+                    type="text"
+                    value={hospitalCertForm.patientAge}
+                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, patientAge: e.target.value }))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                  />
+                </div>
+                <div>
+                  <div className="text-slate-500 text-xs mb-1">联系电话</div>
+                  <input
+                    type="text"
+                    value={hospitalCertForm.contactPhone}
+                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, contactPhone: e.target.value }))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                  />
+                </div>
+                <div>
+                  <div className="text-slate-500 text-xs mb-1">联系人</div>
+                  <input
+                    type="text"
+                    value={hospitalCertForm.contactPerson}
+                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, contactPerson: e.target.value }))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                  />
+                </div>
+                <div>
+                  <div className="text-slate-500 text-xs mb-1">联系人电话</div>
+                  <input
+                    type="text"
+                    value={hospitalCertForm.contactPersonPhone}
+                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, contactPersonPhone: e.target.value }))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                  />
+                </div>
+              </div>
+
+              {/* 初步诊断 */}
+              <div className="space-y-1.5">
+                <div className="text-sm font-medium text-slate-700">初步诊断</div>
+                <textarea
+                  value={hospitalCertForm.preliminaryDiagnosis}
+                  onChange={(e) => setHospitalCertForm((p) => ({ ...p, preliminaryDiagnosis: e.target.value }))}
+                  placeholder="请输入初步诊断"
+                  rows={2}
+                  className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 resize-none"
+                />
+              </div>
+
+              {/* 预约科室/病区 + 门诊日期 */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <div className="text-sm font-medium text-slate-700">预约科室</div>
+                  <input
+                    type="text"
+                    value={hospitalCertForm.appointmentDepartment}
+                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, appointmentDepartment: e.target.value }))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="text-sm font-medium text-slate-700">预约病区</div>
+                  <input
+                    type="text"
+                    value={hospitalCertForm.appointmentWard}
+                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, appointmentWard: e.target.value }))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                    placeholder="可选"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="text-sm font-medium text-slate-700">门诊日期</div>
+                  <input
+                    type="date"
+                    value={hospitalCertForm.outpatientDate}
+                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, outpatientDate: e.target.value }))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                  />
+                </div>
+              </div>
+
+              {/* 病情 + 是否日间 + 押金 */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <div className="text-sm font-medium text-slate-700">病情</div>
+                  <select
+                    value={hospitalCertForm.condition}
+                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, condition: e.target.value as 'normal' | 'urgent' }))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 bg-white"
+                  >
+                    <option value="normal">普通</option>
+                    <option value="urgent">紧急</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="text-sm font-medium text-slate-700">是否日间</div>
+                  <select
+                    value={hospitalCertForm.isDaycare ? 'yes' : 'no'}
+                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, isDaycare: e.target.value === 'yes' }))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 bg-white"
+                  >
+                    <option value="no">否</option>
+                    <option value="yes">是</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <div className="text-sm font-medium text-slate-700">住院押金（元）</div>
+                  <input
+                    type="number"
+                    value={hospitalCertForm.depositAmount}
+                    onChange={(e) => setHospitalCertForm((p) => ({ ...p, depositAmount: e.target.value }))}
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                  />
+                </div>
+              </div>
+
+              {/* 申请科室 */}
+              <div className="space-y-1.5">
+                <div className="text-sm font-medium text-slate-700">申请科室</div>
+                <input
+                  type="text"
+                  value={hospitalCertForm.applyDepartment}
+                  onChange={(e) => setHospitalCertForm((p) => ({ ...p, applyDepartment: e.target.value }))}
+                  className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30"
+                />
+              </div>
+
+              {/* 医师信息 */}
+              <div className="pt-2 flex justify-end items-center min-h-[50px] border-t border-slate-200">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-sm text-slate-600 whitespace-nowrap">开证医师：</span>
+                  <span className="font-bold text-slate-800 text-base" style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}>
+                    {displayDoctors[0] || profile.name || ''}
+                  </span>
+                  {getDoctorSignature(displayDoctors[0] || profile.name || '') && (
+                    <Image
+                      src={getDoctorSignature(displayDoctors[0] || profile.name || '')}
+                      alt="签名"
+                      className="h-8 opacity-85 ml-2"
+                      style={{ transform: 'rotate(-6deg)' }}
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setHospitalCertOpen(false)}
+                className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={handleHospitalCertSubmit}
+                disabled={hospitalCertSubmitting}
+                className={`px-4 py-2 text-sm text-white rounded transition-colors ${
+                  hospitalCertSubmitting
+                    ? 'bg-blue-400 cursor-not-allowed'
+                    : 'bg-blue-600 hover:bg-blue-700'
+                }`}
+              >
+                {hospitalCertSubmitting ? '提交中...' : '开具住院证'}
+              </button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 底部固定操作栏 */}
+       <div className="fixed bottom-0 left-0 right-0 bg-[#2c5282] border-t border-[#234570] z-20">
+         <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between gap-4">
+           {/* 签名预览/切换区 */}
+           <div className="flex items-center gap-3 overflow-x-auto flex-1 min-w-0">
+             <span className="text-white/60 text-xs flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+               电子签名：
+             </span>
+             {displayDoctors.map((name: string) => {
+               const hasSig = hasDoctorSignature(name);
+               const visible = signatureVisible[name] !== false;
+               const showSig = hasSig && visible;
+               return (
+                 <div
+                   key={name}
+                   role="button"
+                   tabIndex={0}
+                   aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
+                   onClick={() => toggleSignature(name)}
+                   onKeyDown={(e) => {
+                     if (e.key === 'Enter' || e.key === ' ') {
+                       e.preventDefault();
+                       toggleSignature(name);
+                     }
+                   }}
+                   className="flex items-center gap-1.5 flex-shrink-0 cursor-pointer group"
+                   title={`点击${showSig ? '隐藏' : '显示'} ${name} 的电子签名`}
+                 >
+                   <span className="text-white/80 text-xs" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                     {name}
+                   </span>
+                   {showSig ? (
+                     <div className="relative">
+                       <Image
+                         src={getDoctorSignature(name)}
+                         alt={`${name} 签名`}
+                         className="h-6 w-auto object-contain"
+                         style={{ filter: 'brightness(0) invert(1)' }}
+                       />
+                       <span className="absolute -top-6 left-1/2 -translate-x-1/2 bg-black/80 text-white text-xs px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                         点击隐藏
+                       </span>
+                     </div>
+                   ) : (
+                     <span
+                       className="text-white/40 text-xs border border-dashed border-white/30 px-2 py-0.5 rounded group-hover:border-white/60 group-hover:text-white/60 transition-colors"
+                       style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                     >
+                       点击添加签名
+                     </span>
+                   )}
+                 </div>
+               );
+             })}
+           </div>
+            <button
+              onClick={openHospitalCertDialog}
+              className="px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 bg-[#38a169] hover:bg-[#2f855a] flex-shrink-0"
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+            >
+              <FileText className="w-4 h-4" />
+              开具住院证
+            </button>
+            <button
+              onClick={handleGenerate}
+             disabled={isSubmitting}
+             className={`px-6 py-2 text-white rounded-[2px] transition-colors flex items-center gap-2 text-sm border border-white/20 flex-shrink-0 ${
+               isSubmitting
+                 ? 'bg-[#4a90d9] cursor-not-allowed'
+                 : 'bg-[#3182ce] hover:bg-[#2a6bb0]'
+             }`}
+             style={{ fontFamily: '"SimSun", "宋体", serif' }}
+           >
+             <Save className="w-4 h-4" />
+             {isSubmitting ? '提交中...' : '生成病历单'}
+           </button>
+         </div>
+       </div>
     </div>
   );
 };

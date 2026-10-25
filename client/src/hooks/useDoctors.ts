@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { listUsers } from '@client/src/api/his';
 import type { HisUser } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 // ========== 科室 → 擅长方向映射 ==========
 const DEPT_SPECIALTY_MAP: Array<[RegExp, string[]]> = [
@@ -69,6 +70,15 @@ function getTitleRank(title: string): 'chief' | 'associate' | 'attending' | 'res
 interface DoctorInfo {
   specialty: string;
   clinicHours: string;
+}
+
+function generateDoctorBio(
+  department: string,
+  title: string,
+  name: string,
+  specialty: string
+): string {
+  return `${name}，${title}，从事${department}临床工作多年，擅长${specialty}。具有丰富的临床经验和专业诊疗能力，致力于为患者提供优质的医疗服务。`;
 }
 
 function generateDoctorInfo(department: string, title: string, name: string): DoctorInfo {
@@ -153,6 +163,7 @@ function hisUserToDoctor(user: HisUser): Doctor {
   const deptIds = user.departmentId ? [user.departmentId] : undefined;
   const title = user.title || '医师';
   const { specialty, clinicHours } = generateDoctorInfo(dept, title, user.realName);
+  const bio = user.introduction || generateDoctorBio(dept, title, user.realName, specialty);
   return {
     id: user.id,
     name: user.realName,
@@ -163,9 +174,10 @@ function hisUserToDoctor(user: HisUser): Doctor {
     title,
     level: user.level,
     specialty,
+    bio,
     clinicHours,
-    hasSignature: !!user.signatureUrl,
-    signatureData: user.signatureUrl,
+    hasSignature: true,
+    signatureData: user.signatureUrl || getDoctorSignature(user.realName),
   };
 }
 

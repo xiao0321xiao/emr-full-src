@@ -33,6 +33,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as hisApi from '@client/src/api/his';
 import type { HisDepartment } from '@shared/api.interface';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { useDoctors } from '@client/src/hooks/useDoctors';
 
 interface DepartmentExtra {
   location: string;
@@ -114,6 +115,8 @@ export default function DepartmentPage() {
   const [bedCount, setBedCount] = useState('0');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
+
+  const { doctors, loading: doctorsLoading } = useDoctors();
 
   // 加载科室列表：优先后端，失败用本地兜底
   const loadList = async () => {
@@ -493,12 +496,27 @@ export default function DepartmentPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="dept-director">科室主任</Label>
-                <Input
-                  id="dept-director"
-                  value={director}
-                  onChange={(e) => setDirector(e.target.value)}
-                  placeholder="负责人姓名"
-                />
+                <Select value={director} onValueChange={setDirector} disabled={doctorsLoading}>
+                  <SelectTrigger id="dept-director">
+                    <SelectValue placeholder={doctorsLoading ? '加载中...' : '请选择科室主任'} />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-60 overflow-y-auto">
+                    {doctors.length === 0 ? (
+                      <div className="px-2 py-4 text-center text-sm text-slate-400">暂无医生数据</div>
+                    ) : (
+                      doctors.map((doc) => {
+                        const deptName = doc.departments && doc.departments.length > 0
+                          ? doc.departments[0]
+                          : doc.department;
+                        return (
+                          <SelectItem key={doc.id} value={doc.name}>
+                            {doc.name} · {doc.title}（{deptName}）
+                          </SelectItem>
+                        );
+                      })
+                    )}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">

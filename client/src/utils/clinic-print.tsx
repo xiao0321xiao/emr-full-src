@@ -225,8 +225,8 @@ export function printClinicRecord(
         </div>
       `;
     }
-    // 心理测评条目：详情 + 结果 + 二维码（二维码紧跟在详情/结果下方，位于条目内部）
-    psychAssessmentHtml = `<div>心理测评：${details}${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}${qrCodeHtml}</div>`;
+    // 心理测评条目：详情 + 结果 + 二维码（二维码换行显示在文字下方左侧）
+    psychAssessmentHtml = `<div>心理测评：${details}${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}<div class="qr-line-break">${qrCodeHtml}</div></div>`;
   }
 
   // 辅助检查 + 二维码（二维码放诊疗意见区，不放抬头）
@@ -280,7 +280,7 @@ export function printClinicRecord(
   const prescriptionHtml =
     record.prescriptions && record.prescriptions.length > 0
       ? `<div class="section">
-           <div class="rx-label">RX</div>
+           <div class="rx-label">Rx:</div>
            <div class="section-body prescription-list">
              ${record.prescriptions
                .map((p: ClinicPrescriptionItem, index: number) => {
@@ -403,38 +403,38 @@ export function printClinicRecord(
     </div>
   </div>`;
 
-  // 医生签名（支持多医生 MDT）——右对齐，三列 grid，单行紧凑布局
+  // 医生签名（支持多医生 MDT）——右对齐，三列 grid，每位医生内部用子 grid 固定列宽，确保各行严格垂直对齐
   const doctorNames = (record.doctorName || '')
     .split(/[,，、]/)
     .filter((n: string) => n && n !== '未设置');
   const displayDoctors = doctorNames.length > 0 ? doctorNames : ['乐可'];
-   const signaturesHtml = `<div class="signatures-wrap">
-     <div class="signatures-grid">
-       ${displayDoctors
-         .map((name: string, idx: number) => {
-           const sigUrl = getDoctorSignature(name);
-           const sigAbsUrl = new URL(sigUrl, window.location.href).href;
-           const hasSig = hasDoctorSignature(name);
-           const visible = signatureVisible ? signatureVisible[name] !== false : hasSig;
-           const showSig = hasSig && visible;
-           const total = displayDoctors.length;
-           // 第二行只有 2 个时，让它们占后两列（整体右对齐）
-           const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
-           const colStart = total === 5 && idx === 3 ? 2 : total === 4 && idx === 2 ? 2 : 1;
-           return `<div class="signature-item" style="${isSecondRow && total <= 5 ? `grid-column-start: ${colStart};` : ''}">
-             <span class="sig-label">医师签名：</span>
-             <span class="sig-name">${name}</span>
-             ${showSig
-               ? `<span class="sig-image-box">
+  const signaturesHtml = `<div class="signatures-wrap">
+    <div class="signatures-grid">
+      ${displayDoctors
+        .map((name: string, idx: number) => {
+          const sigUrl = getDoctorSignature(name);
+          const sigAbsUrl = new URL(sigUrl, window.location.href).href;
+          const hasSig = hasDoctorSignature(name);
+          const visible = signatureVisible ? signatureVisible[name] !== false : hasSig;
+          const showSig = hasSig && visible;
+          const total = displayDoctors.length;
+          // 第二行（idx>=3）右对齐：让不足 3 个的行从右列开始，与上行对齐
+          const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
+          const colStart = total === 5 && idx === 3 ? 2 : total === 4 && idx === 2 ? 2 : 1;
+          return `<div class="signature-item" ${isSecondRow && total <= 5 ? `style="grid-column-start: ${colStart};"` : ''}>
+            <span class="sig-label">医师签名：</span>
+            <span class="sig-name">${name}</span>
+            ${showSig
+              ? `<span class="sig-image-box">
                    <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
                  </span>`
-               : `<span class="signature-blank"></span>`
-             }
-           </div>`;
-         })
-         .join('')}
-     </div>
-   </div>`;
+              : `<span class="signature-blank"></span>`
+            }
+          </div>`;
+        })
+        .join('')}
+    </div>
+  </div>`;
 
    // 科室显示
    const deptDisplay = getDepartmentDisplayName(record.department);
@@ -631,49 +631,46 @@ export function printClinicRecord(
           text-align: left;
         }
        .signatures-grid {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, max-content));
-          gap: 2px 14px;
-          align-items: center;
-          justify-content: end;
-          direction: rtl;
-        }
-        .signatures-grid > * {
-          direction: ltr;
-        }
-        .signature-item {
-          display: flex;
-          align-items: center;
-          gap: 2px;
-          white-space: nowrap;
-          height: 26px;
-          line-height: 1;
-          justify-content: flex-start;
-        }
+           display: grid;
+           grid-template-columns: repeat(3, 238px);
+           gap: 2px 14px;
+           align-items: center;
+           justify-content: end;
+         }
+         .signature-item {
+           display: grid;
+           grid-template-columns: 72px 48px 110px;
+           gap: 0 4px;
+           align-items: center;
+           height: 26px;
+           line-height: 1;
+           white-space: nowrap;
+           width: 238px;
+         }
         .sig-label {
           font-size: 10.5pt;
           color: #1a202c;
-          flex-shrink: 0;
+          text-align: right;
+          height: 26px;
+          line-height: 26px;
         }
         .sig-name {
           font-size: 10.5pt;
           color: #1a202c;
           font-weight: 600;
-          flex-shrink: 0;
-          min-width: 28px;
+          text-align: center;
+          height: 26px;
+          line-height: 26px;
         }
         .sig-image-box {
-          display: inline-flex;
+          display: flex;
           align-items: center;
           justify-content: flex-start;
-          gap: 2px;
-          height: 24px;
-          flex-shrink: 0;
+          height: 26px;
         }
         .signature-img {
           max-height: 24px;
-          max-width: 100px;
-          width: auto;
+          width: 100%;
           height: auto;
           object-fit: contain;
           vertical-align: middle;
@@ -690,7 +687,7 @@ export function printClinicRecord(
         }
         .signature-blank {
           display: inline-block;
-          width: 100px;
+          width: 100%;
           height: 24px;
           vertical-align: middle;
           border-bottom: none;
@@ -711,6 +708,11 @@ export function printClinicRecord(
     }
     .whitespace-pre-wrap {
       white-space: pre-wrap;
+    }
+    .qr-line-break {
+      display: block;
+      margin-top: 6px;
+      text-align: left;
     }
     .treatment-qr {
       display: inline-block;

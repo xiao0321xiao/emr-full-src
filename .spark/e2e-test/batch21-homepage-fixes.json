@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开首页/，检查页面只有1个'心理测评助手'主标题、1组功能入口卡片（症状自测/百科/药物手册/HIS）、1组分类tabs、1组量表卡片列表，没有重复内容"},
+  {"id":2,"priority":"p0","description":"首页切换到'精神病性症状'分类tab，该分类下只显示对应量表卡片，页面内容不重复（无二套header或二套列表）"},
+  {"id":3,"priority":"p1","description":"打开我的记录页/user/my-records，已登录用户能看到测评历史列表"},
+  {"id":4,"priority":"p1","description":"打印预览中处方标签为Rx:（小写x带冒号），不是RX大写"},
+  {"id":5,"priority":"p1","description":"打印预览中心理测评二维码在文字下方单独一行、左对齐显示"}
+]}

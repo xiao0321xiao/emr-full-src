@@ -577,6 +577,43 @@ export async function rejectAdmissionRequest(id: string): Promise<HisAdmissionRe
   return res.data;
 }
 
+// ========== 住院证 ==========
+
+export async function listHospitalCertificates(params: {
+  page?: number;
+  pageSize?: number;
+  patientName?: string;
+  department?: string;
+  clinicRecordId?: string;
+}): Promise<import('@shared/api.interface').HospitalCertificateListResponse> {
+  const res = await axiosForBackend.get('/api/his/hospital-certificates', { params });
+  return res.data;
+}
+
+export async function getHospitalCertificate(id: string): Promise<import('@shared/api.interface').HospitalCertificate> {
+  const res = await axiosForBackend.get(`/api/his/hospital-certificates/${id}`);
+  return res.data;
+}
+
+export async function createHospitalCertificate(
+  data: import('@shared/api.interface').CreateHospitalCertificateRequest,
+): Promise<import('@shared/api.interface').HospitalCertificate> {
+  const res = await axiosForBackend.post('/api/his/hospital-certificates', data);
+  return res.data;
+}
+
+export async function updateHospitalCertificate(
+  id: string,
+  data: import('@shared/api.interface').UpdateHospitalCertificateRequest,
+): Promise<import('@shared/api.interface').HospitalCertificate> {
+  const res = await axiosForBackend.patch(`/api/his/hospital-certificates/${id}`, data);
+  return res.data;
+}
+
+export async function deleteHospitalCertificate(id: string): Promise<void> {
+  await axiosForBackend.delete(`/api/his/hospital-certificates/${id}`);
+}
+
 // ========== 全局患者搜索 ==========
 
 export async function searchPatients(params: {
