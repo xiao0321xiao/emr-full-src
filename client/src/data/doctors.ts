@@ -13,6 +13,8 @@ export interface Doctor {
   title: string;
   level?: string;
   specialty?: string;
+  /** 医生介绍 */
+  bio?: string;
   clinicHours?: string;
   hasSignature?: boolean;
   signatureData?: string; // base64 data URL

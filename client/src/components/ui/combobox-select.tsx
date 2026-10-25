@@ -51,7 +51,11 @@ export function ComboboxSelect({
   const [search, setSearch] = useState('');
 
   const selectedOption = options.find((o) => o.value === value);
-  const displayLabel = selectedOption ? selectedOption.label : placeholder;
+  const displayLabel = selectedOption
+    ? selectedOption.label
+    : value
+      ? value
+      : placeholder;
 
   const exactMatch = options.some(
     (o) => o.label.toLowerCase() === search.toLowerCase(),

@@ -110,3 +110,28 @@ export async function adminBatchDeleteClinicRecords(
   );
   return res.data;
 }
+
+// ========== 住院证 ==========
+
+export async function listHospitalCertificatesByClinic(
+  clinicRecordId: string,
+): Promise<import('@shared/api.interface').HospitalCertificateListResponse> {
+  const res = await axiosForBackend.get('/api/his/hospital-certificates', {
+    params: { clinicRecordId, page: 1, pageSize: 50 },
+  });
+  return res.data;
+}
+
+export async function createHospitalCertificate(
+  data: import('@shared/api.interface').CreateHospitalCertificateRequest,
+): Promise<import('@shared/api.interface').HospitalCertificate> {
+  const res = await axiosForBackend.post('/api/his/hospital-certificates', data);
+  return res.data;
+}
+
+export async function getHospitalCertificate(
+  id: string,
+): Promise<import('@shared/api.interface').HospitalCertificate> {
+  const res = await axiosForBackend.get(`/api/his/hospital-certificates/${id}`);
+  return res.data;
+}

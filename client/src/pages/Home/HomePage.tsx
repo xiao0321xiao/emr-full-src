@@ -4,7 +4,6 @@ import { Sparkles, BookOpen, Building2, Pill, QrCode } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { SCALE_CATEGORIES, scales } from '@client/src/data/scales';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
-import AppHeader from '@client/src/components/AppHeader';
 import CategoryTabs from '@client/src/components/CategoryTabs';
 import ScaleCard from '@client/src/components/ScaleCard';
 import AnnouncementBanner from '@client/src/components/AnnouncementBanner';
@@ -83,7 +82,6 @@ const HomePage = () => {
   return (
     <div className="min-h-screen bg-[#f7fafc]">
       <AnnouncementBanner />
-      <AppHeader />
       <CategoryTabs
         activeKey={effectiveCategory}
         onChange={setActiveCategory}

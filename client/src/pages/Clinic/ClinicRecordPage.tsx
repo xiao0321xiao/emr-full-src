@@ -41,6 +41,7 @@ import { getAssessmentsByClinicRecordId } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
+import { useDoctors } from '@client/src/hooks/useDoctors';
 import { QRCodeSVG } from 'qrcode.react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
@@ -135,8 +136,30 @@ const ClinicRecordPage = () => {
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
   const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
 
+  const { doctors: doctorList } = useDoctors();
   const [loading, setLoading] = useState(true);
   const [errorType, setErrorType] = useState<ErrorType | null>(null);
+
+  // 医生姓名 → 签名 URL 映射（优先使用后端 signatureUrl，fallback 到本地生成）
+  const signatureMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const doc of doctorList) {
+      if (doc.signatureData) {
+        map[doc.name] = doc.signatureData;
+      }
+    }
+    return map;
+  }, [doctorList]);
+
+  const resolveSignatureUrl = (doctorName: string): string => {
+    if (!doctorName) return '';
+    return signatureMap[doctorName] || getDoctorSignature(doctorName);
+  };
+
+  const resolveHasSignature = (doctorName: string): boolean => {
+    if (!doctorName) return false;
+    return Boolean(signatureMap[doctorName]) || hasDoctorSignature(doctorName);
+  };
 
   useEffect(() => {
     if (!id) return;
@@ -238,10 +261,10 @@ const ClinicRecordPage = () => {
   useEffect(() => {
     const initial: Record<string, boolean> = {};
     for (const name of displayDoctors) {
-      initial[name] = hasDoctorSignature(name);
+      initial[name] = resolveHasSignature(name);
     }
     setSignatureVisible(initial);
-  }, [displayDoctors]);
+  }, [displayDoctors, doctorList]);
 
   // 切换单个医生签名显示状态
   const toggleSignature = (name: string): void => {
@@ -932,14 +955,14 @@ const ClinicRecordPage = () => {
             `;
          }
 
-          // 心理测评条目：详情 + 结果 + 二维码（二维码紧跟在详情/结果下方）
-          psychAssessmentHtml = `<div><span${psychCls}>心理测评：${details}${psychSuffix}</span>${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}${qrCodeHtml}</div>`;
+          // 心理测评条目：详情 + 结果 + 二维码（二维码换行显示在文字下方左侧）
+          psychAssessmentHtml = `<div><span${psychCls}>心理测评：${details}${psychSuffix}</span>${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}<div class="qr-line-break">${qrCodeHtml}</div></div>`;
        }
 
      // 处方 HTML
     const prescriptionHtml = record.prescriptions.length > 0
       ? `<div class="section">
-            <div class="rx-label">RX</div>
+             <div class="rx-label">Rx:</div>
            <div class="section-body prescription-list">
              ${record.prescriptions.map((p, index) => {
                const med = medications[p.drugKey];
@@ -1013,25 +1036,29 @@ const ClinicRecordPage = () => {
        <div class="signatures-wrap">
          <div class="signatures-grid">
            ${printDisplayDoctors
-             .map((name: string, idx: number) => {
-               const sigUrl = getDoctorSignature(name);
-               const sigAbsUrl = new URL(sigUrl, window.location.href).href;
-               const hasSig = hasDoctorSignature(name);
+              .map((name: string, idx: number) => {
+                const sigUrl = resolveSignatureUrl(name);
+                const sigAbsUrl = sigUrl.startsWith('data:')
+                  ? sigUrl
+                  : new URL(sigUrl, window.location.href).href;
+                const hasSig = resolveHasSignature(name);
                const visible = signatureVisible[name] !== false;
                const showSig = hasSig && visible;
                const total = printDisplayDoctors.length;
                const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
                const colStart = total === 5 && idx === 3 ? 2 : total === 4 && idx === 2 ? 2 : 1;
-               return `<div class="signature-item" style="${isSecondRow && total <= 5 ? `grid-column-start: ${colStart};` : ''}">
-                 <span class="sig-label">医师签名：</span>
-                 <span class="sig-name">${name}</span>
-                  ${showSig
-                    ? `<span class="sig-image-box">
-                        <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
-                      </span>`
-                    : `<span class="signature-blank"></span>`
-                  }
-               </div>`;
+                const itemStyle = isSecondRow && total <= 5 ? `grid-column-start: ${colStart};` : '';
+                return `
+                  <div class="signature-item" style="${itemStyle}">
+                    <span class="sig-label">医师签名：</span>
+                    <span class="sig-name">${name}</span>
+                     ${showSig
+                       ? `<span class="sig-image-box">
+                           <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
+                         </span>`
+                       : `<span class="signature-blank"></span>`
+                     }
+                  </div>`;
              })
              .join('')}
          </div>
@@ -1323,59 +1350,54 @@ const ClinicRecordPage = () => {
        display: inline-block;
        text-align: left;
      }
-     .signatures-grid {
-       display: grid;
-       grid-template-columns: repeat(3, minmax(0, max-content));
-       gap: 2px 14px;
-       align-items: center;
-       justify-content: end;
-       direction: rtl;
-     }
-     .signatures-grid > * {
-       direction: ltr;
-     }
-     .signature-item {
-       display: flex;
-       align-items: center;
-       gap: 2px;
-       white-space: nowrap;
-       height: 26px;
-       line-height: 1;
-       justify-content: flex-start;
-     }
-     .sig-label {
-       font-size: 10.5pt;
-       color: #1a202c;
-       flex-shrink: 0;
-     }
-     .sig-name {
-       font-size: 10.5pt;
-       color: #1a202c;
-       font-weight: 600;
-       flex-shrink: 0;
-       min-width: 28px;
-     }
-     .sig-image-box {
-       display: inline-flex;
-       align-items: center;
-       justify-content: flex-start;
-       gap: 2px;
-       height: 24px;
-       flex-shrink: 0;
-     }
-     .signature-img {
-       max-height: 24px;
-       max-width: 100px;
-       width: auto;
-       height: auto;
-       object-fit: contain;
-       vertical-align: middle;
-       transform: none;
-       border: none;
-       border-bottom: none;
-       background: transparent;
-       filter: none;
-     }
+      .signatures-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 238px);
+        gap: 2px 14px;
+        align-items: center;
+        justify-content: end;
+      }
+      .signature-item {
+        display: grid;
+        grid-template-columns: 72px 48px 110px;
+        gap: 0 4px;
+        align-items: center;
+        width: 238px;
+      }
+      .sig-label {
+        font-size: 10.5pt;
+        color: #1a202c;
+        text-align: right;
+        height: 26px;
+        line-height: 26px;
+      }
+      .sig-name {
+        font-size: 10.5pt;
+        color: #1a202c;
+        font-weight: 600;
+        text-align: center;
+        height: 26px;
+        line-height: 26px;
+      }
+      .sig-image-box {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        height: 26px;
+      }
+      .signature-img {
+        max-height: 24px;
+        max-width: 100px;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+        vertical-align: middle;
+        transform: none;
+        border: none;
+        border-bottom: none;
+        background: transparent;
+        filter: none;
+      }
      .sig-e-label {
        font-size: 8pt;
        color: #999;
@@ -1406,15 +1428,21 @@ const ClinicRecordPage = () => {
     .whitespace-pre-wrap {
       white-space: pre-wrap;
     }
-    /* 心理测评二维码：诊疗意见左下角 */
-    .treatment-qr {
-      display: inline-block;
-      vertical-align: top;
-      text-align: center;
-      margin-right: 12px;
-      margin-top: 4px;
-      margin-bottom: 2px;
-    }
+     /* 二维码换行容器：确保在文字下方单独一行左对齐 */
+     .qr-line-break {
+       display: block;
+       margin-top: 6px;
+       text-align: left;
+     }
+     /* 心理测评二维码：诊疗意见左下角，左对齐单独一行 */
+     .treatment-qr {
+       display: inline-block;
+       vertical-align: top;
+       text-align: center;
+       margin-right: 12px;
+       margin-top: 4px;
+       margin-bottom: 2px;
+     }
     .treatment-qr svg {
       width: 64px;
       height: 64px;
@@ -2621,134 +2649,132 @@ const ClinicRecordPage = () => {
                         pageBreakInside: 'avoid',
                       }}
                     >
-                      <div
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'repeat(3, max-content)',
-                          gap: '2px 14px',
-                          alignItems: 'center',
-                          justifyContent: 'end',
-                          direction: 'rtl',
-                        }}
-                      >
-                        {displayDoctors.map((name: string, idx: number) => {
-                          const hasSig = hasDoctorSignature(name);
-                          const visible = signatureVisible[name] !== false;
-                          const showSig = hasSig && visible;
-                          const total = displayDoctors.length;
-                          const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
-                          const colStart = total === 5 && idx === 3 ? 2 : total === 4 && idx === 2 ? 2 : 1;
-                          return (
-                             <div
-                               key={name}
-                               role="button"
-                               tabIndex={0}
-                               aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
-                               onClick={() => toggleSignature(name)}
-                               onKeyDown={(e) => {
-                                 if (e.key === 'Enter' || e.key === ' ') {
-                                   e.preventDefault();
-                                   toggleSignature(name);
-                                 }
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(3, 248px)',
+                        gap: '2px 14px',
+                        alignItems: 'center',
+                        justifyContent: 'end',
+                      }}
+                    >
+                      {displayDoctors.map((name: string, idx: number) => {
+                        const hasSig = resolveHasSignature(name);
+                        const visible = signatureVisible[name] !== false;
+                        const showSig = hasSig && visible;
+                        const total = displayDoctors.length;
+                        const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
+                        const colStart = total === 5 && idx === 3 ? 2 : total === 4 && idx === 2 ? 2 : 1;
+                        return (
+                           <div
+                             key={name}
+                             role="button"
+                             tabIndex={0}
+                             aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
+                             onClick={() => toggleSignature(name)}
+                             onKeyDown={(e) => {
+                               if (e.key === 'Enter' || e.key === ' ') {
+                                 e.preventDefault();
+                                 toggleSignature(name);
+                               }
+                             }}
+                             style={{
+                               display: 'grid',
+                               gridTemplateColumns: '72px 48px 120px',
+                               gap: '0 4px',
+                               alignItems: 'center',
+                               whiteSpace: 'nowrap',
+                               height: '26px',
+                               lineHeight: 1,
+                               cursor: 'pointer',
+                               userSelect: 'none',
+                               padding: '0 2px',
+                               borderRadius: '2px',
+                               border: '1px dashed transparent',
+                               transition: 'border-color 0.15s, background-color 0.15s',
+                               direction: 'ltr',
+                               width: '248px',
+                               ...(isSecondRow && total <= 5 ? { gridColumnStart: colStart } : {}),
+                             }}
+                               onMouseEnter={(e) => {
+                                 e.currentTarget.style.borderColor = '#cbd5e0';
+                                 e.currentTarget.style.backgroundColor = '#f7fafc';
                                }}
-                               style={{
-                                 display: 'flex',
-                                 alignItems: 'center',
-                                 gap: '2px',
-                                 whiteSpace: 'nowrap',
-                                 height: '26px',
-                                 lineHeight: 1,
-                                 cursor: 'pointer',
-                                 userSelect: 'none',
-                                 padding: '0 2px',
-                                 borderRadius: '2px',
-                                 border: '1px dashed transparent',
-                                 transition: 'border-color 0.15s, background-color 0.15s',
-                                 direction: 'ltr',
-                                 ...(isSecondRow && total <= 5 ? { gridColumnStart: colStart } : {}),
+                               onMouseLeave={(e) => {
+                                 e.currentTarget.style.borderColor = 'transparent';
+                                 e.currentTarget.style.backgroundColor = 'transparent';
                                }}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.borderColor = '#cbd5e0';
-                                e.currentTarget.style.backgroundColor = '#f7fafc';
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.borderColor = 'transparent';
-                                e.currentTarget.style.backgroundColor = 'transparent';
-                              }}
-                            >
-                              <span
-                                style={{
-                                  fontSize: '13px',
-                                  color: '#1a202c',
-                                  flexShrink: 0,
-                                }}
-                              >
-                                医师签名：
-                              </span>
-                              <span
-                                style={{
-                                  fontSize: '13px',
-                                  color: '#1a202c',
-                                  fontWeight: 600,
-                                  flexShrink: 0,
-                                  minWidth: '28px',
-                                }}
-                              >
-                                {name}
-                              </span>
-                              {showSig ? (
-                                 <span
-                                   style={{
-                                     display: 'inline-flex',
-                                     alignItems: 'center',
-                                     gap: '2px',
-                                     height: '24px',
-                                     flexShrink: 0,
-                                     pointerEvents: 'none',
-                                   }}
-                                 >
-                                  <Image
-                                    src={getDoctorSignature(name)}
-                                    alt={`${name} 签名`}
-                                    style={{
-                                      maxHeight: '24px',
-                                      maxWidth: '100px',
-                                      width: 'auto',
-                                      height: 'auto',
-                                      objectFit: 'contain',
-                                      verticalAlign: 'middle',
-                                      backgroundColor: 'transparent',
-                                      transform: 'none',
-                                      border: 'none',
-                                      borderBottom: 'none',
-                                      pointerEvents: 'none',
-                                    }}
-                                  />
+                             >
+                               <span
+                                 style={{
+                                   fontSize: '13px',
+                                   color: '#1a202c',
+                                   textAlign: 'right',
+                                 }}
+                               >
+                                 医师签名：
+                               </span>
+                               <span
+                                 style={{
+                                   fontSize: '13px',
+                                   color: '#1a202c',
+                                   fontWeight: 600,
+                                   textAlign: 'center',
+                                 }}
+                               >
+                                 {name}
+                               </span>
+                               {showSig ? (
                                   <span
                                     style={{
-                                      fontSize: '10px',
-                                      color: '#999',
-                                      flexShrink: 0,
+                                      display: 'flex',
+                                      alignItems: 'center',
+                                      justifyContent: 'flex-start',
+                                      height: '24px',
+                                      pointerEvents: 'none',
                                     }}
                                   >
-                                    （电子签名）
-                                  </span>
-                                </span>
-                              ) : (
-                                <span
-                                  style={{
-                                    display: 'inline-block',
-                                    width: '100px',
-                                    height: '24px',
-                                    verticalAlign: 'middle',
-                                    borderBottom: 'none',
-                                  }}
-                                />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
+                                   <Image
+                                     src={resolveSignatureUrl(name)}
+                                     alt={`${name} 签名`}
+                                     style={{
+                                       maxHeight: '24px',
+                                       width: '100%',
+                                       height: 'auto',
+                                       objectFit: 'contain',
+                                       backgroundColor: 'transparent',
+                                       transform: 'none',
+                                       border: 'none',
+                                       borderBottom: 'none',
+                                       pointerEvents: 'none',
+                                     }}
+                                   />
+                                   <span
+                                     style={{
+                                       fontSize: '10px',
+                                       color: '#999',
+                                       marginLeft: '2px',
+                                       flexShrink: 0,
+                                     }}
+                                   >
+                                     （电子签名）
+                                   </span>
+                                 </span>
+                               ) : (
+                                 <span
+                                   style={{
+                                     display: 'inline-block',
+                                     width: '100%',
+                                     height: '24px',
+                                     verticalAlign: 'middle',
+                                     borderBottom: 'none',
+                                   }}
+                                 />
+                               )}
+                             </div>
+                           );
+                         })}
+                       </div>
                     </div>
               </div>
            </div>
@@ -2812,108 +2838,106 @@ const ClinicRecordPage = () => {
                  paddingTop: '8px',
                }}
              >
-               <div
-                 style={{
-                   display: 'grid',
-                   gridTemplateColumns: 'repeat(3, max-content)',
-                   gap: '2px 14px',
-                   alignItems: 'center',
-                   justifyContent: 'end',
-                   direction: 'rtl',
-                 }}
-               >
-                 {displayDoctors.map((name: string, idx: number) => {
-                   const hasSig = hasDoctorSignature(name);
-                   const visible = signatureVisible[name] !== false;
-                   const showSig = hasSig && visible;
-                   const total = displayDoctors.length;
-                   const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
-                   const colStart = total === 5 && idx === 3 ? 2 : total === 4 && idx === 2 ? 2 : 1;
-                   return (
-                     <div
-                       key={name}
-                       style={{
-                         display: 'flex',
-                         alignItems: 'center',
-                         gap: '2px',
-                         whiteSpace: 'nowrap',
-                         height: '26px',
-                         lineHeight: 1,
-                         direction: 'ltr',
-                         ...(isSecondRow && total <= 5 ? { gridColumnStart: colStart } : {}),
-                       }}
-                     >
-                       <span
-                         style={{
-                           fontSize: '13px',
-                           color: '#1a202c',
-                           flexShrink: 0,
-                         }}
-                       >
-                         医师签名：
-                       </span>
-                       <span
-                         style={{
-                           fontSize: '13px',
-                           color: '#1a202c',
-                           fontWeight: 600,
-                           flexShrink: 0,
-                           minWidth: '28px',
-                         }}
-                       >
-                         {name}
-                       </span>
-                       {showSig ? (
-                       <span
-                         style={{
-                           display: 'inline-flex',
-                           alignItems: 'center',
-                           gap: '2px',
-                           height: '24px',
-                           flexShrink: 0,
-                         }}
-                       >
-                           <Image
-                             src={getDoctorSignature(name)}
-                             alt={`${name} 签名`}
-                             style={{
-                               maxHeight: '24px',
-                               maxWidth: '100px',
-                               width: 'auto',
-                               height: 'auto',
-                               objectFit: 'contain',
-                               verticalAlign: 'middle',
-                               backgroundColor: 'transparent',
-                               transform: 'none',
-                               border: 'none',
-                               borderBottom: 'none',
-                             }}
-                           />
-                           <span
-                             style={{
-                               fontSize: '10px',
-                               color: '#999',
-                               flexShrink: 0,
-                             }}
-                           >
-                             （电子签名）
-                           </span>
-                         </span>
-                       ) : (
-                         <span
-                           style={{
-                             display: 'inline-block',
-                             width: '100px',
-                             height: '24px',
-                             verticalAlign: 'middle',
-                             borderBottom: 'none',
-                           }}
-                         />
-                       )}
-                     </div>
-                   );
-                 })}
-               </div>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(3, 248px)',
+                    gap: '2px 14px',
+                    alignItems: 'center',
+                    justifyContent: 'end',
+                  }}
+                >
+                   {displayDoctors.map((name: string, idx: number) => {
+                     const hasSig = resolveHasSignature(name);
+                     const visible = signatureVisible[name] !== false;
+                    const showSig = hasSig && visible;
+                    const total = displayDoctors.length;
+                    const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
+                    const colStart = total === 5 && idx === 3 ? 2 : total === 4 && idx === 2 ? 2 : 1;
+                    return (
+                      <div
+                        key={name}
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: '72px 48px 120px',
+                          gap: '0 4px',
+                          alignItems: 'center',
+                          whiteSpace: 'nowrap',
+                          height: '26px',
+                          lineHeight: 1,
+                          direction: 'ltr',
+                          width: '248px',
+                          ...(isSecondRow && total <= 5 ? { gridColumnStart: colStart } : {}),
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: '13px',
+                            color: '#1a202c',
+                            textAlign: 'right',
+                          }}
+                        >
+                          医师签名：
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '13px',
+                            color: '#1a202c',
+                            fontWeight: 600,
+                            textAlign: 'center',
+                          }}
+                        >
+                          {name}
+                        </span>
+                        {showSig ? (
+                        <span
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'flex-start',
+                            height: '24px',
+                          }}
+                        >
+                            <Image
+                              src={resolveSignatureUrl(name)}
+                              alt={`${name} 签名`}
+                              style={{
+                                maxHeight: '24px',
+                                width: '100%',
+                                height: 'auto',
+                                objectFit: 'contain',
+                                backgroundColor: 'transparent',
+                                transform: 'none',
+                                border: 'none',
+                                borderBottom: 'none',
+                              }}
+                            />
+                            <span
+                              style={{
+                                fontSize: '10px',
+                                color: '#999',
+                                marginLeft: '2px',
+                                flexShrink: 0,
+                              }}
+                            >
+                              （电子签名）
+                            </span>
+                          </span>
+                        ) : (
+                          <span
+                            style={{
+                              display: 'inline-block',
+                              width: '100%',
+                              height: '24px',
+                              verticalAlign: 'middle',
+                              borderBottom: 'none',
+                            }}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
              </div>
           </div>
       </div>

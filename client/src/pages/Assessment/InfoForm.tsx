@@ -47,7 +47,20 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
   const allowAnonymous = settings?.allowAnonymous ?? true;
   const enableReliabilitySetting = settings?.enableReliability ?? true;
 
-  // 登录用户自动填充姓名和性别（仅在非只读且当前无值时）
+  // 当外部传入的 userInfo 变化时（如从用户资料异步加载完成），同步填充空字段
+  useEffect(() => {
+    if (readOnly) return;
+    setFormData((prev) => ({
+      ...prev,
+      userName: prev.userName || userInfo.userName,
+      gender: prev.gender || userInfo.gender,
+      age: prev.age || userInfo.age,
+      education: prev.education || userInfo.education,
+      maritalStatus: prev.maritalStatus || userInfo.maritalStatus,
+    }));
+  }, [userInfo, readOnly]);
+
+  // 登录用户自动填充姓名（仅在非只读且当前无值时）
   useEffect(() => {
     if (readOnly) return;
     if (formData.isAnonymous) return;

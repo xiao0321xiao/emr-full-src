@@ -145,11 +145,16 @@ export class UsersService {
       expiresAt,
     });
 
-    // 登录后尝试将未绑定用户的历史匿名测评（按姓名+手机号匹配）挂到当前用户下
+    // 登录后尝试将未绑定用户的历史匿名测评（按姓名匹配）挂到当前用户下
     try {
       const matchConditions = [isNull(assessments.appUserId)];
-      if (user.username) {
-        matchConditions.push(eq(assessments.userName, user.username));
+      const nameCandidates: string[] = [];
+      if (user.username) nameCandidates.push(user.username);
+      if (user.realName) nameCandidates.push(user.realName);
+      if (nameCandidates.length > 0) {
+        matchConditions.push(
+          or(...nameCandidates.map((name: string) => eq(assessments.userName, name))),
+        );
       }
       if (matchConditions.length > 1) {
         await this.db.update(assessments)
@@ -405,25 +410,51 @@ export class UsersService {
   }
 
   async getUserAssessments(
-    userId: string,
-    page: number,
-    pageSize: number,
-  ): Promise<UserAssessmentsResponse> {
-    const offset = (page - 1) * pageSize;
+     userId: string,
+     page: number,
+     pageSize: number,
+   ): Promise<UserAssessmentsResponse> {
+     const offset = (page - 1) * pageSize;
 
-    const [items, countResult] = await Promise.all([
-      this.db
-        .select()
-        .from(assessments)
-        .where(eq(assessments.appUserId, userId))
-        .orderBy(desc(assessments.createdAt))
-        .limit(pageSize)
-        .offset(offset),
-      this.db
-        .select({ count: count() })
-        .from(assessments)
-        .where(eq(assessments.appUserId, userId)),
-    ]);
+     // 先查当前用户的 username 和 realName，用于匹配历史匿名测评
+     const [user] = await this.db
+       .select({
+         username: appUsers.username,
+         realName: appUsers.realName,
+       })
+       .from(appUsers)
+       .where(eq(appUsers.id, userId))
+       .limit(1);
+
+     if (!user) {
+       throw new NotFoundException('用户不存在');
+     }
+
+     // 匿名记录的姓名匹配条件：匹配 username，realName 非空时也匹配 realName
+     const nameMatchConditions = [eq(assessments.userName, user.username)];
+     if (user.realName) {
+       nameMatchConditions.push(eq(assessments.userName, user.realName));
+     }
+
+     // 已绑定的记录 + 匿名但姓名匹配的历史记录
+     const whereClause = or(
+       eq(assessments.appUserId, userId),
+       and(isNull(assessments.appUserId), or(...nameMatchConditions)),
+     );
+
+     const [items, countResult] = await Promise.all([
+       this.db
+         .select()
+         .from(assessments)
+         .where(whereClause)
+         .orderBy(desc(assessments.createdAt))
+         .limit(pageSize)
+         .offset(offset),
+       this.db
+         .select({ count: count() })
+         .from(assessments)
+         .where(whereClause),
+     ]);
 
     const total = Number(countResult[0]?.count ?? 0);
 
@@ -442,7 +473,7 @@ export class UsersService {
       scaleName: row.scaleName,
       userName: row.userName,
       gender: row.gender,
-      age: row.age,
+      age: row.age ?? '',
       education: row.education ?? '',
       maritalStatus: row.maritalStatus ?? '',
       isAnonymous: row.isAnonymous,
@@ -452,6 +483,7 @@ export class UsersService {
       resultLevel: row.resultLevel ?? '',
       resultDiagnosis: row.resultDiagnosis ?? '',
       resultSuggestion: row.resultSuggestion ?? '',
+      symptomDescription: '',
       reliability: (row.reliability ?? null) as ReliabilityResult | null,
       durationMs: row.durationMs ?? 0,
       createdAt: row.createdAt.toISOString(),

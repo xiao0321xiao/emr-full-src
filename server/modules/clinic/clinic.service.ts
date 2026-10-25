@@ -173,6 +173,9 @@ export class ClinicService {
         sql`(${clinicRecords.userId}).user_id = ${userId}`,
         sql`(${clinicRecords.userId}).user_id IS NULL`,
         sql`(${clinicRecords.userId}).user_id = ''`,
+        sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+        sql`(${clinicRecords.createdBy}).user_id IS NULL`,
+        sql`(${clinicRecords.createdBy}).user_id = ''`,
       )))
       .limit(1);
     if (existing.length === 0) throw new NotFoundException('病历不存在或无权限修改');
@@ -190,6 +193,9 @@ export class ClinicService {
           sql`(${clinicRecords.userId}).user_id = ${userId}`,
           sql`(${clinicRecords.userId}).user_id IS NULL`,
           sql`(${clinicRecords.userId}).user_id = ''`,
+          sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+          sql`(${clinicRecords.createdBy}).user_id IS NULL`,
+          sql`(${clinicRecords.createdBy}).user_id = ''`,
         )));
     }
 
@@ -216,6 +222,9 @@ export class ClinicService {
         sql`(${clinicRecords.userId}).user_id = ${userId}`,
         sql`(${clinicRecords.userId}).user_id IS NULL`,
         sql`(${clinicRecords.userId}).user_id = ''`,
+        sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+        sql`(${clinicRecords.createdBy}).user_id IS NULL`,
+        sql`(${clinicRecords.createdBy}).user_id = ''`,
       )))
       .returning({ id: clinicRecords.id });
     if (deleted.length === 0) throw new NotFoundException('病历不存在或无权限删除');
@@ -232,6 +241,9 @@ export class ClinicService {
         sql`(${clinicRecords.userId}).user_id = ${userId}`,
         sql`(${clinicRecords.userId}).user_id IS NULL`,
         sql`(${clinicRecords.userId}).user_id = ''`,
+        sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+        sql`(${clinicRecords.createdBy}).user_id IS NULL`,
+        sql`(${clinicRecords.createdBy}).user_id = ''`,
       )))
       .returning({ id: clinicRecords.id });
     return { deletedCount: deleted.length };

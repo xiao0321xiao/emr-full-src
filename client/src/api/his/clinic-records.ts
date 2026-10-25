@@ -74,3 +74,24 @@ export async function batchDeleteClinicRecords(
   });
   return res.data;
 }
+
+export async function listHospitalCertificates(params: {
+  page?: number;
+  pageSize?: number;
+  clinicRecordId?: string;
+}): Promise<import('@shared/api.interface').HospitalCertificateListResponse> {
+  const res = await axiosForBackend.get('/api/his/hospital-certificates', {
+    params,
+    headers: getAuthHeaders(),
+  });
+  return res.data;
+}
+
+export async function getHospitalCertificate(
+  id: string,
+): Promise<import('@shared/api.interface').HospitalCertificate> {
+  const res = await axiosForBackend.get(`/api/his/hospital-certificates/${id}`, {
+    headers: getAuthHeaders(),
+  });
+  return res.data;
+}

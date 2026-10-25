@@ -44,8 +44,10 @@ import {
    listClinicRecords,
    getClinicRecord,
    updateClinicRecord,
-   deleteClinicRecord,
-   batchDeleteClinicRecords,
+    deleteClinicRecord,
+    batchDeleteClinicRecords,
+    listHospitalCertificates,
+    getHospitalCertificate,
   } from '@client/src/api/his/clinic-records';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
@@ -136,7 +138,9 @@ export default function ClinicRecordsPage() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [detailRecord, setDetailRecord] = useState<ClinicRecord | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
+   const [detailLoading, setDetailLoading] = useState(false);
+  const [hospitalCerts, setHospitalCerts] = useState<import('@shared/api.interface').HospitalCertificate[]>([]);
+  const [hospitalCertLoading, setHospitalCertLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editForm, setEditForm] = useState<UpdateClinicRecordRequest>({});
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -303,6 +307,20 @@ export default function ClinicRecordsPage() {
         setDetailAssessmentResults([]);
       } finally {
         setDetailAssessmentLoading(false);
+      }
+      // 加载住院证列表
+      setHospitalCertLoading(true);
+      try {
+        const certResp = await listHospitalCertificates({
+          clinicRecordId: full.id,
+          page: 1,
+          pageSize: 50,
+        });
+        setHospitalCerts(certResp.items || []);
+      } catch {
+        setHospitalCerts([]);
+      } finally {
+        setHospitalCertLoading(false);
       }
     } catch (err: unknown) {
       logger.error('加载病历详情失败', err);
@@ -527,6 +545,50 @@ export default function ClinicRecordsPage() {
     setDetailOpen(false);
     setDetailRecord(null);
     setEditing(false);
+    setHospitalCerts([]);
+  };
+
+  // 打印住院证
+  const handlePrintHospitalCert = async (certId: string): Promise<void> => {
+    try {
+      const cert = await getHospitalCertificate(certId);
+      const HospitalCertificatePrint = (await import('@client/src/components/HospitalCertificatePrint')).default;
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const html = renderToStaticMarkup(
+        <html>
+          <head>
+            <meta charSet="UTF-8" />
+            <title>住院证 - {cert.registrationNo}</title>
+            <style>{`
+              @page { size: A4; margin: 15mm; }
+              body { margin: 0; padding: 0; font-family: "SimSun", "宋体", serif; }
+              * { box-sizing: border-box; }
+              table { border-collapse: collapse; width: 100%; }
+              td { border: 1px solid #94a3b8; padding: 6px 12px; }
+              .bg-slate-50 { background-color: #f8fafc; }
+            `}</style>
+          </head>
+          <body>
+            <HospitalCertificatePrint data={cert} />
+          </body>
+        </html>
+      );
+      const printWin = window.open('', '_blank', 'width=900,height=700');
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(`<!DOCTYPE html>${html}`);
+        printWin.document.close();
+        printWin.onload = () => {
+          printWin.focus();
+          printWin.print();
+        };
+      } else {
+        toast.error('请允许弹出窗口以打印住院证');
+      }
+    } catch (err) {
+      logger.error('打印住院证失败', err);
+      toast.error('打印住院证失败');
+    }
   };
 
   const renderField = (label: string, value: string) => (
@@ -1588,8 +1650,67 @@ export default function ClinicRecordsPage() {
                      )}
                    </div>
               </div>
-            )}
-          </div>
+              )}
+
+              {/* 住院证列表（仅查看模式） */}
+              {!editing && detailRecord && (
+                <div className="border-t border-slate-200 pt-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="font-semibold text-slate-700 text-sm flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-blue-500" />
+                      住院证记录
+                    </h3>
+                  </div>
+                  {hospitalCertLoading ? (
+                    <div className="flex items-center justify-center py-6 text-slate-400 text-sm">
+                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                      加载中...
+                    </div>
+                  ) : hospitalCerts.length === 0 ? (
+                    <div className="text-center py-6 text-slate-400 text-sm">
+                      暂无住院证记录
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {hospitalCerts.map((cert) => (
+                        <div
+                          key={cert.id}
+                          className="flex items-center justify-between p-3 bg-slate-50 rounded border border-slate-200 hover:border-blue-300 transition-colors"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-3 text-sm">
+                              <span className="font-medium text-slate-800">
+                                {cert.registrationNo}
+                              </span>
+                              <Badge variant={cert.condition === 'urgent' ? 'destructive' : 'secondary'} className="text-xs">
+                                {cert.condition === 'urgent' ? '紧急' : '普通'}
+                              </Badge>
+                              {cert.isDaycare && (
+                                <Badge variant="outline" className="text-xs">日间</Badge>
+                              )}
+                            </div>
+                            <div className="text-xs text-slate-500 mt-1 flex items-center gap-3">
+                              <span>科室：{cert.appointmentDepartment || '-'}</span>
+                              <span>押金：¥{cert.depositAmount?.toFixed(2) || '0.00'}</span>
+                              <span>开证医师：{cert.prescribingDoctorName || '-'}</span>
+                            </div>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handlePrintHospitalCert(cert.id)}
+                            className="flex-shrink-0 ml-3"
+                          >
+                            <Printer className="w-3.5 h-3.5 mr-1" />
+                            打印
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
           <DialogFooter className="flex-shrink-0">
             {editing ? (

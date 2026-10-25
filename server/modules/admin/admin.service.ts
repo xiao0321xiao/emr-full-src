@@ -440,9 +440,9 @@ export class AdminService {
       scaleName: row.scaleName,
       userName: row.userName,
       gender: row.gender,
-      age: row.age,
-      education: row.education,
-      maritalStatus: row.maritalStatus,
+      age: row.age ?? '',
+      education: row.education ?? '',
+      maritalStatus: row.maritalStatus ?? '',
       isAnonymous: row.isAnonymous,
       answers: (row.answers ?? []) as number[],
       totalScore: row.totalScore ?? 0,
@@ -450,8 +450,10 @@ export class AdminService {
       resultLevel: row.resultLevel ?? '',
       resultDiagnosis: row.resultDiagnosis ?? '',
       resultSuggestion: row.resultSuggestion ?? '',
+      symptomDescription: '',
       reliability: (row.reliability ?? null) as ReliabilityResult | null,
       durationMs: row.durationMs ?? 0,
+      clinicRecordId: row.clinicRecordId ?? undefined,
       createdAt: row.createdAt.toISOString(),
     };
   }
