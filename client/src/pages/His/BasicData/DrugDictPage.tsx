@@ -199,9 +199,9 @@ export default function DrugDictPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
+          <div className="overflow-x-auto max-h-[650px] overflow-y-auto">
+             <Table>
+               <TableHeader className="sticky top-0 bg-slate-50 z-10">
                 <TableRow>
                   <TableHead>药品编码</TableHead>
                   <TableHead>药品名称</TableHead>

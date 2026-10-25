@@ -1,0 +1,8 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开首页量表分类页，验证量表卡片封面为图片风格（非纯SVG蓝人图标），卡片高度>120px"},
+  {"id":2,"priority":"p0","description":"打开专属码测评页URL：/clinic/assessment-task?scales=sds,sas,bdi2,bai,pdq4,bis11,ybocs,sdss,pcl5,epq,gidyq-aa&name=测试患者&gender=男&age=30 ，验证页面显示11个量表卡片（数卡片数量确认11个都在）"},
+  {"id":3,"priority":"p1","description":"专属码测评页个人信息表单为只读状态（姓名/性别/年龄字段不可编辑）"},
+  {"id":4,"priority":"p1","description":"下拉选择器可滚动：打开模拟门诊的诊断选择器，验证选项列表有最大高度且可通过滚轮滚动查看更多"},
+  {"id":5,"priority":"p1","description":"模拟门诊咨询页能正常打开，治疗计划中的手术功能入口可见"},
+  {"id":6,"priority":"p1","description":"量表答题页能正常加载题目（SDS量表第1题为真实题目文本非加载中）"}
+]}

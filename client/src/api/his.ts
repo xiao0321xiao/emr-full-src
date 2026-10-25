@@ -253,8 +253,6 @@ export async function dispenseDrug(id: string, pharmacistName: string): Promise<
 export async function listExamItems(params?: {
   category?: string;
   keyword?: string;
-  page?: number;
-  pageSize?: number;
 }): Promise<ExamItemListResponse> {
   const res = await axiosForBackend.get('/api/his/exam-items', { params });
   return res.data;

@@ -365,16 +365,31 @@ const ClinicRecordPage = () => {
             ? p.drugName
             : undefined,
       })),
-      treatmentPlan: safeTreatmentPlan.map((t) => ({
-        key: t.key ?? '',
-        name: t.name ?? '',
-        details: t.details ?? '',
-        type: (t.type as TreatmentPlanItem['type']) ?? undefined,
-        surgeryDate: t.surgeryDate ?? '',
-        anesthesia: t.anesthesia ?? '',
-        surgeon: t.surgeon ?? '',
-        refused: Boolean((t as { refused?: boolean }).refused),
-      })),
+      treatmentPlan: safeTreatmentPlan.map((t) => {
+        // 兜底推导 type：若后端未返回或值异常，按 key 规则推断
+        let itemType: TreatmentPlanItem['type'] = 'general';
+        const rawType = (t as { type?: string }).type;
+        if (rawType === 'surgery' || rawType === 'general' || rawType === 'assessment') {
+          itemType = rawType;
+        } else if (t.key && t.key.startsWith('surgery-')) {
+          itemType = 'surgery';
+        } else if (t.key === 'psychological-assessment') {
+          itemType = 'assessment';
+        }
+        const extra = t as { refused?: boolean; surgeryCode?: string; department?: string };
+        return {
+          key: t.key ?? '',
+          name: t.name ?? '',
+          details: t.details ?? '',
+          type: itemType,
+          surgeryDate: (t as { surgeryDate?: string }).surgeryDate ?? '',
+          anesthesia: (t as { anesthesia?: string }).anesthesia ?? '',
+          surgeon: (t as { surgeon?: string }).surgeon ?? '',
+          refused: Boolean(extra.refused),
+          surgeryCode: extra.surgeryCode ?? '',
+          department: extra.department ?? '',
+        };
+      }),
       nonDrugTreatment: apiRecord.nonDrugTreatment ?? '',
       healthEducation: apiRecord.healthEducation ?? '',
       doctorName: (apiRecord as { doctorName?: string }).doctorName ?? '乐可',
@@ -517,12 +532,19 @@ const ClinicRecordPage = () => {
                  {line}
                </p>
              ))}
-             {auxScaleKeys.length > 0 && (
-               <div className="flex items-center gap-4 mt-2 ml-6">
-                 {(() => {
-                   const batchUrl = resolveAppUrl(
-                     `/clinic/assessment-task?scales=${auxScaleKeys.join(',')}`,
-                   );
+              {auxScaleKeys.length > 0 && (
+                <div className="flex items-center gap-4 mt-2 ml-6">
+                  {(() => {
+                    const params = new URLSearchParams({
+                      scales: auxScaleKeys.join(','),
+                    });
+                    if (record.patientName) params.set('name', record.patientName);
+                    if (record.gender) params.set('gender', record.gender);
+                    if (record.age) params.set('age', String(record.age));
+                    if (record.department) params.set('department', record.department);
+                    const batchUrl = resolveAppUrl(
+                      `/clinic/assessment-task?${params.toString()}`,
+                    );
                    return (
                      <div className="text-center" style={{ width: '96px' }}>
                        <QRCodeSVG
@@ -686,11 +708,18 @@ const ClinicRecordPage = () => {
                           const details = record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details || '';
                            const scaleKeys = extractScaleKeysFromText(details);
                           if (scaleKeys.length === 0) return null;
-                          const batchUrl = resolveAppUrl(`/clinic/assessment-task?scales=${scaleKeys.join(',')}`);
+                          const params2 = new URLSearchParams({
+                            scales: scaleKeys.join(','),
+                          });
+                          if (record.patientName) params2.set('name', record.patientName);
+                          if (record.gender) params2.set('gender', record.gender);
+                          if (record.age) params2.set('age', String(record.age));
+                          if (record.department) params2.set('department', record.department);
+                          const batchUrl2 = resolveAppUrl(`/clinic/assessment-task?${params2.toString()}`);
                           return (
                             <div className="text-center" style={{ width: '96px' }}>
                               <QRCodeSVG
-                                value={batchUrl}
+                                value={batchUrl2}
                                 size={96}
                                 level="M"
                                 includeMargin={false}
@@ -854,54 +883,63 @@ const ClinicRecordPage = () => {
      const psychItem = record.treatmentPlan.find(
        (t) => t.key === 'psychological-assessment',
      );
-      let psychAssessmentHtml = '';
-       let qrCodeHtml = '';
-       if (psychItem?.details) {
-         const details = psychItem.details;
-         const psychRefused = psychItem.refused;
-         const psychCls = psychRefused ? ' class="refused-item"' : '';
-         const psychSuffix = psychRefused ? '（患者拒绝）' : '';
-         // 测评结果追加
-         let resultLines = '';
-         if (assessmentResults.length > 0 && !psychRefused) {
-           resultLines = assessmentResults
-             .map((r) => {
-               const dateStr = r.createdAt
-                 ? new Date(r.createdAt).toISOString().slice(0, 10)
-                 : '';
-               return `<div class="psych-result-item">${r.scaleName}：总分${r.totalScore}，${r.resultLevel}，${dateStr}</div>`;
-             })
-             .join('');
+       let psychAssessmentHtml = '';
+        let qrCodeHtml = '';
+        if (psychItem?.details) {
+          const details = psychItem.details;
+          const psychRefused = psychItem.refused;
+          const psychCls = psychRefused ? ' class="refused-item"' : '';
+          const psychSuffix = psychRefused ? '（患者拒绝）' : '';
+          // 测评结果追加
+          let resultLines = '';
+          if (assessmentResults.length > 0 && !psychRefused) {
+            resultLines = assessmentResults
+              .map((r) => {
+                const dateStr = r.createdAt
+                  ? new Date(r.createdAt).toISOString().slice(0, 10)
+                  : '';
+                return `<div class="psych-result-item">${r.scaleName}：总分${r.totalScore}，${r.resultLevel}，${dateStr}</div>`;
+              })
+              .join('');
+          }
+
+         // 识别量表
+         const scaleKeys = extractScaleKeysFromText(details);
+
+         // 生成二维码 SVG 字符串（嵌入心理测评条目内部，紧跟详情下方）
+          if (scaleKeys.length > 0) {
+            const printParams = new URLSearchParams({
+              scales: scaleKeys.join(','),
+            });
+            if (record.patientName) printParams.set('name', record.patientName);
+            if (record.gender) printParams.set('gender', record.gender);
+            if (record.age) printParams.set('age', String(record.age));
+            if (record.department) printParams.set('department', record.department);
+            const batchUrl = resolveAppUrl(`/clinic/assessment-task?${printParams.toString()}`);
+           const qrSvgString = renderToStaticMarkup(
+             <QRCodeSVG
+               value={batchUrl}
+               size={80}
+               level="M"
+               includeMargin={false}
+             />,
+           );
+           qrCodeHtml = `
+              <div class="treatment-qr">
+                ${qrSvgString}
+                 <div class="treatment-qr-text">扫码完成全部测评</div>
+              </div>
+            `;
          }
-         psychAssessmentHtml = `<div><span${psychCls}>心理测评：${details}${psychSuffix}</span>${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}</div>`;
 
-        // 识别量表
-        const scaleKeys = extractScaleKeysFromText(details);
-
-        // 生成二维码 SVG 字符串
-        if (scaleKeys.length > 0) {
-          const batchUrl = resolveAppUrl(`/clinic/assessment-task?scales=${scaleKeys.join(',')}`);
-          const qrSvgString = renderToStaticMarkup(
-            <QRCodeSVG
-              value={batchUrl}
-              size={80}
-              level="M"
-              includeMargin={false}
-            />,
-          );
-          qrCodeHtml = `
-             <div class="treatment-qr">
-               ${qrSvgString}
-                <div class="treatment-qr-text">扫码完成全部测评</div>
-             </div>
-           `;
-        }
-      }
+          // 心理测评条目：详情 + 结果 + 二维码（二维码紧跟在详情/结果下方）
+          psychAssessmentHtml = `<div><span${psychCls}>心理测评：${details}${psychSuffix}</span>${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}${qrCodeHtml}</div>`;
+       }
 
      // 处方 HTML
     const prescriptionHtml = record.prescriptions.length > 0
       ? `<div class="section">
-           <div class="rx-label">处方</div>
+            <div class="rx-label">RX</div>
            <div class="section-body prescription-list">
              ${record.prescriptions.map((p, index) => {
                const med = medications[p.drugKey];
@@ -987,13 +1025,12 @@ const ClinicRecordPage = () => {
                return `<div class="signature-item" style="${isSecondRow && total <= 5 ? `grid-column-start: ${colStart};` : ''}">
                  <span class="sig-label">医师签名：</span>
                  <span class="sig-name">${name}</span>
-                 ${showSig
-                   ? `<span class="sig-image-box">
-                       <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
-                       <span class="sig-e-label">（电子签名）</span>
-                     </span>`
-                   : `<span class="signature-blank"></span>`
-                 }
+                  ${showSig
+                    ? `<span class="sig-image-box">
+                        <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
+                      </span>`
+                    : `<span class="signature-blank"></span>`
+                  }
                </div>`;
              })
              .join('')}
@@ -1041,8 +1078,8 @@ const ClinicRecordPage = () => {
         `;
      }
 
-     // 诊疗意见中的二维码：心理测评优先，其次用辅助检查的（都只放诊疗意见区，不放抬头）
-     const treatmentQrHtml = qrCodeHtml || auxExamQrHtml;
+     // 诊疗意见中的二维码：心理测评二维码已嵌入 psychAssessmentHtml 内部（紧跟详情下方）
+     // 辅助检查二维码仅在没有心理测评时放在诊疗意见区底部
      const hasTreatmentContent = treatmentItems.length > 0 || psychAssessmentHtml || !!auxExamQrHtml;
      const treatmentHtml = hasTreatmentContent
        ? `<div class="section">
@@ -1050,10 +1087,10 @@ const ClinicRecordPage = () => {
             <div class="section-body indent-list">
               ${treatmentItems.join('')}
               ${psychAssessmentHtml}
-              ${treatmentQrHtml}
+              ${qrCodeHtml ? '' : auxExamQrHtml}
             </div>
           </div>`
-        : '';
+       : '';
 
       const htmlContent = `
 <!DOCTYPE html>
@@ -1175,6 +1212,18 @@ const ClinicRecordPage = () => {
       word-break: break-all;
       overflow-wrap: break-word;
       line-height: 1.5;
+    }
+    .patient-extra {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 2px 16px;
+      font-size: 10pt;
+      line-height: 1.5;
+      padding: 4px 0;
+      border-bottom: 1px solid #2d3748;
+    }
+    .patient-extra .full-width {
+      grid-column: 1 / -1;
     }
     /* section — 默认允许跨页，但标题不与正文分离 */
      .section {
@@ -1395,6 +1444,14 @@ const ClinicRecordPage = () => {
     <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
     <span>登记号：${record.recordNo}</span>
   </div>
+  <div class="patient-extra">
+    <span>就诊方式：${record.visitMethod || '____________'}</span>
+    <span>查体合作度：${record.cooperation || '____________'}</span>
+    <span>职业：${record.occupation || '____________'}</span>
+    <span>民族：${record.ethnicity || '____________'}</span>
+    <span>籍贯：${record.nativePlace || '____________'}</span>
+    <span class="full-width">住址：${record.address || '________________________________________'}</span>
+  </div>
     <div class="patient-row second">
       <span class="dept-cell">就诊科室：${getDepartmentDisplay(record.department, record.departments)}门诊</span>
       <span>就诊日期：${visitDateStr}</span>
@@ -1593,14 +1650,70 @@ const ClinicRecordPage = () => {
        }
 
        // 再次校验：空白图通常尺寸极小或全透明
-       if (!dataUrl || dataUrl.length < 1000) {
-         throw new Error('导出图片数据为空或过小');
-       }
+        if (!dataUrl || dataUrl.length < 1000) {
+          throw new Error('导出图片数据为空或过小');
+        }
 
-       const link = document.createElement('a');
-        link.download = `病历单_${record?.recordNo || ''}.png`;
-        link.href = dataUrl;
-        link.click();
+        // ====== A4 分页切割：按 A4 比例将长图切成多张，逐张下载 ======
+        const fullImg = document.createElement('img');
+        fullImg.crossOrigin = 'anonymous';
+        await new Promise<void>((resolveImg, rejectImg) => {
+          fullImg.onload = () => resolveImg();
+          fullImg.onerror = () => rejectImg(new Error('图片加载失败，无法分页'));
+          fullImg.src = dataUrl;
+        });
+
+        const imgWidth = fullImg.naturalWidth;
+        const imgHeight = fullImg.naturalHeight;
+        // A4 宽高比 210:297，按当前图片宽度计算单页高度
+        const pageHeight = Math.round(imgWidth * (297 / 210));
+        const totalPages = Math.max(1, Math.ceil(imgHeight / pageHeight));
+
+         const recordNo = record?.recordNo || '';
+         const baseName = recordNo ? `病历记录_${recordNo}` : '病历记录';
+
+        loadingText.textContent = `正在生成第 1 / ${totalPages} 页...`;
+
+        for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+          const startY = pageIdx * pageHeight;
+          const actualHeight = Math.min(pageHeight, imgHeight - startY);
+
+          const pageCanvas = document.createElement('canvas');
+          pageCanvas.width = imgWidth;
+          pageCanvas.height = pageHeight;
+          const ctx = pageCanvas.getContext('2d');
+          if (!ctx) throw new Error('Canvas 上下文创建失败');
+
+          // 白底填充（避免最后一页不足时底部透明）
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, imgWidth, pageHeight);
+
+          // 将对应区域绘制到 canvas
+          ctx.drawImage(
+            fullImg,
+            0, startY, imgWidth, actualHeight,  // 源区域
+            0, 0, imgWidth, actualHeight,       // 目标区域
+          );
+
+          const pageDataUrl = pageCanvas.toDataURL('image/png');
+          const pageLink = document.createElement('a');
+          const pageNum = pageIdx + 1;
+           pageLink.download = `${baseName}-第${pageNum}页.png`;
+          pageLink.href = pageDataUrl;
+          document.body.appendChild(pageLink);
+          pageLink.click();
+          document.body.removeChild(pageLink);
+
+          // 更新加载提示
+          if (pageIdx < totalPages - 1) {
+            loadingText.textContent = `正在生成第 ${pageIdx + 2} / ${totalPages} 页...`;
+          }
+
+          // 翻页间稍作停顿，避免浏览器阻止连续下载
+          if (pageIdx < totalPages - 1) {
+            await new Promise<void>((r) => setTimeout(r, 300));
+          }
+        }
       } catch (e: unknown) {
         logger.error('导出图片失败', e);
         setExportError('导出图片失败，请稍后重试或使用打印功能保存');

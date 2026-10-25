@@ -202,7 +202,10 @@ export const QuizView: React.FC<QuizViewProps> = ({
           <span className="mr-2 font-bold text-[#3182ce]">
             {currentIndex + 1}.
           </span>
-          {scale.questions[currentIndex] ?? '题目加载中...'}
+          {scale.questions?.[currentIndex] ??
+            scale.items?.[currentIndex]?.desc ??
+            scale.items?.[currentIndex]?.name ??
+            '题目加载中...'}
         </h2>
 
         {/* 选项列表 */}

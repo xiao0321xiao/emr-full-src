@@ -1053,6 +1053,92 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
     return result;
   };
 
+  // 条目得分分布解读文字（填充图表下方空白区域）
+  const itemDistributionInterpretation = useMemo<string | null>(() => {
+    if (!showItemDistribution) return null;
+    if (!scale.questions || scale.questions.length === 0) return null;
+    const itemScores = computeItemScoresForChart();
+    if (itemScores.length === 0) return null;
+
+    let maxVal: number;
+    if (scale.optionType === 'yesno') {
+      maxVal = 1;
+    } else if (typeof scale.optionType === 'number') {
+      const isOneBased =
+        scale.optionType === 4 &&
+        scale.reverse &&
+        scale.reverse.length > 0 &&
+        !!scale.scoreRule.toStandard;
+      maxVal = isOneBased ? scale.optionType : scale.optionType - 1;
+    } else {
+      maxVal = 3;
+    }
+
+    const total = itemScores.length;
+    const avg = itemScores.reduce((s: number, v: number) => s + v, 0) / total;
+    const avgPct = maxVal > 0 ? (avg / maxVal) * 100 : 0;
+
+    // 找出得分最高的前 3 个条目
+    const indexed = itemScores.map((v: number, i: number) => ({ idx: i, score: v }));
+    indexed.sort((a, b) => b.score - a.score);
+    const topItems = indexed.filter((it) => it.score > 0).slice(0, 3);
+
+    // 程度分布
+    let highCount: number;
+    let midCount: number;
+    let lowCount: number;
+    if (scale.optionType === 'yesno') {
+      highCount = itemScores.filter((v: number) => v >= 1).length;
+      midCount = 0;
+      lowCount = total - highCount;
+    } else {
+      lowCount = itemScores.filter((v: number) => v <= maxVal / 3).length;
+      midCount = itemScores.filter(
+        (v: number) => v > maxVal / 3 && v <= (maxVal * 2) / 3,
+      ).length;
+      highCount = itemScores.filter((v: number) => v > (maxVal * 2) / 3).length;
+    }
+
+    const highPct = total > 0 ? ((highCount / total) * 100).toFixed(0) : '0';
+    const midPct = total > 0 ? ((midCount / total) * 100).toFixed(0) : '0';
+    const lowPct = total > 0 ? ((lowCount / total) * 100).toFixed(0) : '0';
+
+    let levelText = '';
+    if (avgPct <= 33) {
+      levelText = '整体症状水平较轻，大部分条目得分处于低区间';
+    } else if (avgPct <= 66) {
+      levelText = '整体症状处于中等水平，部分条目得分偏高';
+    } else {
+      levelText = '整体症状水平偏重，多数条目得分处于较高区间';
+    }
+
+    let topItemsText = '';
+    if (topItems.length > 0 && topItems[0].score > maxVal / 3) {
+      const names = topItems
+        .map((it) => `第${it.idx + 1}题（${scale.questions?.[it.idx]?.slice(0, 12) ?? ''}${(scale.questions?.[it.idx]?.length ?? 0) > 12 ? '…' : ''}）`)
+        .join('、');
+      topItemsText = `得分较高的条目主要包括：${names}，提示这些方面的症状表现相对突出，建议重点关注。`;
+    } else {
+      topItemsText = '各条目得分普遍较低，未发现明显突出的症状条目。';
+    }
+
+    const distText =
+      scale.optionType === 'yesno'
+        ? `条目阳性占比 ${highPct}%，阴性占比 ${lowPct}%。`
+        : `各条目得分分布：轻度 ${lowCount} 题（${lowPct}%）、中度 ${midCount} 题（${midPct}%）、重度 ${highCount} 题（${highPct}%）。`;
+
+    return `${levelText}。${distText}${topItemsText}`;
+  }, [showItemDistribution, safeAnswers, scale]);
+
+  // 各条目得分分布柱状图高度（根据题量动态调整，题少则更高以充分利用空间）
+  const itemScoreChartHeight = useMemo<number>(() => {
+    if (!scale.questions) return 300;
+    const qCount = scale.questions.length;
+    if (qCount <= 7) return 320;
+    if (qCount <= 12) return 300;
+    return 280;
+  }, [scale.questions]);
+
   // 各条目得分分布柱状图（单因子/小题量量表用）
   const itemScoreOption = useMemo<EChartsOption | null>(() => {
     if (!showItemDistribution) return null;
@@ -2827,9 +2913,9 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             style={{
               display: 'flex',
               flexWrap: 'wrap',
-              alignItems: 'stretch',
+              alignItems: 'flex-start',
               gap: '12px',
-              margin: '4px 0 12px',
+              margin: '4px 0 8px',
             }}
           >
             <div
@@ -2837,21 +2923,21 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
               style={{ flex: '2 1 320px', minWidth: 0, textAlign: 'center' }}
             >
               <ReactECharts
-                option={itemScoreOption}
-                style={{ height: 240, width: '100%' }}
-                opts={{ renderer: 'canvas' }}
-              />
-              <div
-                style={{
-                  fontSize: '11px',
-                  color: '#888',
-                  textAlign: 'center',
-                  marginTop: '2px',
-                }}
-              >
-                虚线为中等程度参考线；柱色：绿-轻 / 黄-中 / 红-重
-              </div>
-            </div>
+                 option={itemScoreOption}
+                 style={{ height: itemScoreChartHeight, width: '100%' }}
+                 opts={{ renderer: 'canvas' }}
+               />
+               <div
+                 style={{
+                   fontSize: '11px',
+                   color: '#888',
+                   textAlign: 'center',
+                   marginTop: '2px',
+                 }}
+               >
+                 虚线为中等程度参考线；柱色：绿-轻 / 黄-中 / 红-重
+               </div>
+             </div>
             {itemSeverityOption && (
               <div
                 className="chart-block chart-item-severity"
@@ -2867,16 +2953,34 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
                 >
                   症状程度占比
                 </div>
-                <ReactECharts
-                  option={itemSeverityOption}
-                  style={{ height: 220, width: '100%' }}
-                  opts={{ renderer: 'canvas' }}
-                />
+                 <ReactECharts
+                   option={itemSeverityOption}
+                   style={{ height: 280, width: '100%' }}
+                   opts={{ renderer: 'canvas' }}
+                 />
               </div>
-            )}
-          </div>
-        </div>
-      )}
+             )}
+           </div>
+            {itemDistributionInterpretation && (
+              <div
+                style={{
+                  fontSize: '13px',
+                  lineHeight: '1.8',
+                  color: '#4a5568',
+                  marginTop: '4px',
+                 padding: '10px 14px',
+                 backgroundColor: '#f7fafc',
+                 borderRadius: '6px',
+                 borderLeft: '3px solid #2b6cb0',
+                 textAlign: 'justify',
+               }}
+             >
+               <span style={{ fontWeight: 'bold', color: '#2b6cb0' }}>结果解读：</span>
+               {itemDistributionInterpretation}
+             </div>
+           )}
+         </div>
+       )}
 
       {/* 8. 症状描述段落 */}
       {record.symptomDescription && (

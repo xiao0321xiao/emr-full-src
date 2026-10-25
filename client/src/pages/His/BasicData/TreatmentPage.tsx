@@ -227,9 +227,9 @@ export default function TreatmentPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
             <Table>
-              <TableHeader>
+              <TableHeader className="sticky top-0 bg-slate-50 z-10">
                 <TableRow>
                   <TableHead>项目编码</TableHead>
                   <TableHead>项目名称</TableHead>
@@ -302,9 +302,9 @@ export default function TreatmentPage() {
                 ))}
               </TableBody>
             </Table>
-            {filtered.length > 200 && (
-              <div className="text-center text-xs text-slate-400 py-3">
-                仅显示前 200 条，共 {filtered.length} 条，请使用搜索缩小范围
+            {filtered.length > 0 && (
+              <div className="text-center text-xs text-slate-400 py-2 border-t border-slate-100">
+                共 {filtered.length} 条诊疗项目，滚动查看全部
               </div>
             )}
           </div>

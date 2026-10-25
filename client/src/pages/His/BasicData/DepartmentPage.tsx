@@ -367,9 +367,9 @@ export default function DepartmentPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
+          <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
+             <Table>
+               <TableHeader className="sticky top-0 bg-slate-50 z-10">
                 <TableRow>
                   <TableHead>科室名称</TableHead>
                   <TableHead>科室编码</TableHead>

@@ -10,12 +10,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@client/src/components/ui/select';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import type { ScaleConfig } from '@client/src/data/scales';
 
 export interface UserInfo {
   userName: string;
   gender: string;
   age: string;
+  department: string;
   education: string;
   maritalStatus: string;
   isAnonymous: boolean;
@@ -40,9 +42,20 @@ interface InfoFormProps {
 export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, onBack, settings, readOnly }) => {
   const [formData, setFormData] = useState<UserInfo>(userInfo);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const userProfile = useCurrentUserProfile();
 
   const allowAnonymous = settings?.allowAnonymous ?? true;
   const enableReliabilitySetting = settings?.enableReliability ?? true;
+
+  // 登录用户自动填充姓名和性别（仅在非只读且当前无值时）
+  useEffect(() => {
+    if (readOnly) return;
+    if (formData.isAnonymous) return;
+    const profileName = userProfile?.name;
+    if (profileName && !formData.userName) {
+      setFormData((prev) => ({ ...prev, userName: profileName }));
+    }
+  }, [userProfile?.name, readOnly, formData.isAnonymous, formData.userName]);
 
   // 当匿名勾选变化时，同步处理姓名
   useEffect(() => {
@@ -204,12 +217,24 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
              </div>
            </div>
 
-           {/* 文化程度 + 婚姻状况 并排 */}
-           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-             <div>
-               <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                 文化程度
-               </label>
+            {/* 科室（仅从病历时显示） */}
+            {formData.department && (
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                  科室
+                </label>
+                <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
+                  {formData.department}
+                </div>
+              </div>
+            )}
+
+            {/* 文化程度 + 婚姻状况 并排 */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-gray-700">
+                  文化程度
+                </label>
                {readOnly ? (
                  <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
                    {formData.education || '-'}

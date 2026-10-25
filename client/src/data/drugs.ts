@@ -1,6 +1,6 @@
 // 统一药品规格库（每条记录 = 一个具体的规格+厂家组合）
 // 用于门诊处方、医嘱、收费药品费等所有选药场景
-// 总规格数：670+
+// 总规格数：740+
 
 export interface DrugSpecItem {
   id: string;
@@ -2641,6 +2641,81 @@ export const DRUG_SPEC_LIST: DrugSpecItem[] = [
   { id: did('apomorphine', 1), genericName: '盐酸阿扑吗啡舌下片', brandName: '威尼乐', dosageForm: '舌下片', spec: '2mg', packageSpec: '2片/盒', manufacturer: '天方药业', unit: '盒', price: 88.0, stock: 80, defaultUsage: '舌下含服', defaultFrequency: '按需', defaultDosage: '2mg', category: '泌尿生殖系统用药' },
   // 前列地尔尿道栓
   { id: did('alprostadil', 3), genericName: '前列地尔尿道栓', brandName: '比法尔', dosageForm: '栓剂', spec: '0.1mg', packageSpec: '1枚/盒', manufacturer: '美国NexMed', unit: '盒', price: 128.0, stock: 50, defaultUsage: '尿道给药', defaultFrequency: '按需', defaultDosage: '0.1mg', category: '泌尿生殖系统用药' },
+
+  // ===== 精神科药品补充（原研+国内厂家全规格补齐）=====
+
+  // --- 抗精神病药：齐拉西酮（卓乐定 / 原研辉瑞 + 国内四家） ---
+  { id: did('ziprasidone', 4), genericName: '盐酸齐拉西酮胶囊', brandName: '卓乐定', dosageForm: '胶囊', spec: '20mg', packageSpec: '10粒/盒', manufacturer: '辉瑞制药', unit: '盒', price: 88.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '20mg', category: '抗精神病药' },
+  { id: did('ziprasidone', 5), genericName: '盐酸齐拉西酮胶囊', brandName: '卓乐定', dosageForm: '胶囊', spec: '60mg', packageSpec: '10粒/盒', manufacturer: '辉瑞制药', unit: '盒', price: 178.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '60mg', category: '抗精神病药' },
+  { id: did('ziprasidone', 6), genericName: '盐酸齐拉西酮片', brandName: '齐拉西酮', dosageForm: '片剂', spec: '20mg', packageSpec: '20片/盒', manufacturer: '重庆药友制药', unit: '盒', price: 32.0, stock: 220, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '20mg', category: '抗精神病药' },
+  { id: did('ziprasidone', 7), genericName: '盐酸齐拉西酮片', brandName: '齐拉西酮', dosageForm: '片剂', spec: '40mg', packageSpec: '20片/盒', manufacturer: '重庆药友制药', unit: '盒', price: 52.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '40mg', category: '抗精神病药' },
+  { id: did('ziprasidone', 8), genericName: '盐酸齐拉西酮片', brandName: '齐拉西酮', dosageForm: '片剂', spec: '20mg', packageSpec: '20片/盒', manufacturer: '江苏恩华药业', unit: '盒', price: 35.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '20mg', category: '抗精神病药' },
+  { id: did('ziprasidone', 9), genericName: '盐酸齐拉西酮片', brandName: '齐拉西酮', dosageForm: '片剂', spec: '40mg', packageSpec: '20片/盒', manufacturer: '江苏恩华药业', unit: '盒', price: 58.0, stock: 160, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '40mg', category: '抗精神病药' },
+  { id: did('ziprasidone', 10), genericName: '盐酸齐拉西酮胶囊', brandName: '齐拉西酮', dosageForm: '胶囊', spec: '60mg', packageSpec: '10粒/盒', manufacturer: '齐鲁制药', unit: '盒', price: 48.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '60mg', category: '抗精神病药' },
+  { id: did('ziprasidone', 11), genericName: '盐酸齐拉西酮片', brandName: '齐拉西酮', dosageForm: '片剂', spec: '20mg', packageSpec: '20片/盒', manufacturer: '齐鲁制药', unit: '盒', price: 30.0, stock: 250, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '20mg', category: '抗精神病药' },
+  { id: did('ziprasidone', 12), genericName: '盐酸齐拉西酮片', brandName: '齐拉西酮', dosageForm: '片剂', spec: '40mg', packageSpec: '20片/盒', manufacturer: '成都康弘药业', unit: '盒', price: 45.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '40mg', category: '抗精神病药' },
+
+  // --- 抗精神病药：氨磺必利（索里昂 / 原研赛诺菲 + 国内四家） ---
+  { id: did('amisulpride', 4), genericName: '氨磺必利片', brandName: '索里昂', dosageForm: '片剂', spec: '0.2g', packageSpec: '20片/盒', manufacturer: '赛诺菲(杭州)', unit: '盒', price: 178.0, stock: 120, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.2g', category: '抗精神病药' },
+  { id: did('amisulpride', 5), genericName: '氨磺必利片', brandName: '索里昂', dosageForm: '片剂', spec: '0.4g', packageSpec: '20片/盒', manufacturer: '赛诺菲(杭州)', unit: '盒', price: 308.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.4g', category: '抗精神病药' },
+  { id: did('amisulpride', 6), genericName: '氨磺必利片', brandName: '氨磺必利', dosageForm: '片剂', spec: '0.2g', packageSpec: '20片/盒', manufacturer: '齐鲁制药', unit: '盒', price: 68.0, stock: 220, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.2g', category: '抗精神病药' },
+  { id: did('amisulpride', 7), genericName: '氨磺必利片', brandName: '氨磺必利', dosageForm: '片剂', spec: '0.4g', packageSpec: '20片/盒', manufacturer: '齐鲁制药', unit: '盒', price: 118.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.4g', category: '抗精神病药' },
+  { id: did('amisulpride', 8), genericName: '氨磺必利片', brandName: '氨磺必利', dosageForm: '片剂', spec: '0.2g', packageSpec: '20片/盒', manufacturer: '石药集团', unit: '盒', price: 62.0, stock: 250, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.2g', category: '抗精神病药' },
+  { id: did('amisulpride', 9), genericName: '氨磺必利片', brandName: '氨磺必利', dosageForm: '片剂', spec: '0.4g', packageSpec: '20片/盒', manufacturer: '石药集团', unit: '盒', price: 105.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.4g', category: '抗精神病药' },
+  { id: did('amisulpride', 10), genericName: '氨磺必利片', brandName: '氨磺必利', dosageForm: '片剂', spec: '0.2g', packageSpec: '20片/盒', manufacturer: '成都康弘药业', unit: '盒', price: 72.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.2g', category: '抗精神病药' },
+  { id: did('amisulpride', 11), genericName: '氨磺必利片', brandName: '氨磺必利', dosageForm: '片剂', spec: '0.4g', packageSpec: '20片/盒', manufacturer: '江苏豪森药业', unit: '盒', price: 98.0, stock: 160, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.4g', category: '抗精神病药' },
+
+  // --- 抗精神病药：布南色林（洛珊 / 原研日本住友 + 国内两家） ---
+  { id: did('blonanserin', 3), genericName: '布南色林片', brandName: '洛珊', dosageForm: '片剂', spec: '8mg', packageSpec: '10片/盒', manufacturer: '日本住友制药', unit: '盒', price: 268.0, stock: 60, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '8mg', category: '抗精神病药' },
+  { id: did('blonanserin', 4), genericName: '布南色林片', brandName: '布南色林', dosageForm: '片剂', spec: '4mg', packageSpec: '10片/盒', manufacturer: '齐鲁制药', unit: '盒', price: 48.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '4mg', category: '抗精神病药' },
+  { id: did('blonanserin', 5), genericName: '布南色林片', brandName: '布南色林', dosageForm: '片剂', spec: '8mg', packageSpec: '10片/盒', manufacturer: '齐鲁制药', unit: '盒', price: 82.0, stock: 120, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '8mg', category: '抗精神病药' },
+  { id: did('blonanserin', 6), genericName: '布南色林片', brandName: '布南色林', dosageForm: '片剂', spec: '4mg', packageSpec: '10片/盒', manufacturer: '华海药业', unit: '盒', price: 42.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '4mg', category: '抗精神病药' },
+  { id: did('blonanserin', 7), genericName: '布南色林片', brandName: '布南色林', dosageForm: '片剂', spec: '8mg', packageSpec: '10片/盒', manufacturer: '华海药业', unit: '盒', price: 72.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '8mg', category: '抗精神病药' },
+
+  // --- 抗精神病药：鲁拉西酮（罗舒达 / 原研日本住友 + 国内华海） ---
+  { id: did('lurasidone', 3), genericName: '盐酸鲁拉西酮片', brandName: '罗舒达', dosageForm: '片剂', spec: '20mg', packageSpec: '7片/盒', manufacturer: '日本住友制药', unit: '盒', price: 168.0, stock: 80, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '20mg', category: '抗精神病药' },
+  { id: did('lurasidone', 4), genericName: '盐酸鲁拉西酮片', brandName: '罗舒达', dosageForm: '片剂', spec: '60mg', packageSpec: '7片/盒', manufacturer: '日本住友制药', unit: '盒', price: 358.0, stock: 50, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '60mg', category: '抗精神病药' },
+  { id: did('lurasidone', 5), genericName: '盐酸鲁拉西酮片', brandName: '鲁拉西酮', dosageForm: '片剂', spec: '20mg', packageSpec: '10片/盒', manufacturer: '华海药业', unit: '盒', price: 68.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '20mg', category: '抗精神病药' },
+  { id: did('lurasidone', 6), genericName: '盐酸鲁拉西酮片', brandName: '鲁拉西酮', dosageForm: '片剂', spec: '40mg', packageSpec: '10片/盒', manufacturer: '华海药业', unit: '盒', price: 118.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '40mg', category: '抗精神病药' },
+  { id: did('lurasidone', 7), genericName: '盐酸鲁拉西酮片', brandName: '鲁拉西酮', dosageForm: '片剂', spec: '60mg', packageSpec: '10片/盒', manufacturer: '华海药业', unit: '盒', price: 168.0, stock: 100, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '60mg', category: '抗精神病药' },
+
+  // --- 心境稳定剂：卡马西平（得理多 / 原研北京诺华 + 国内多家） ---
+  { id: did('carbamazepine', 3), genericName: '卡马西平片', brandName: '卡马西平', dosageForm: '片剂', spec: '0.1g', packageSpec: '100片/瓶', manufacturer: '江苏鹏鹞药业', unit: '瓶', price: 10.0, stock: 280, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.1g', category: '心境稳定剂' },
+  { id: did('carbamazepine', 4), genericName: '卡马西平片', brandName: '卡马西平', dosageForm: '片剂', spec: '0.2g', packageSpec: '100片/瓶', manufacturer: '上海中西三维', unit: '瓶', price: 18.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.2g', category: '心境稳定剂' },
+  { id: did('carbamazepine', 5), genericName: '卡马西平缓释片', brandName: '卡马西平', dosageForm: '缓释片', spec: '0.2g', packageSpec: '30片/盒', manufacturer: '江苏联环药业', unit: '盒', price: 28.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.2g', category: '心境稳定剂' },
+
+  // --- 心境稳定剂：丙戊酸钠（德巴金 / 原研赛诺菲 + 国内补充） ---
+  { id: did('sodium-valproate', 1), genericName: '丙戊酸钠片', brandName: '丙戊酸钠', dosageForm: '片剂', spec: '0.2g', packageSpec: '100片/瓶', manufacturer: '湖南湘中制药', unit: '瓶', price: 16.0, stock: 280, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '0.2g', category: '心境稳定剂' },
+  { id: did('sodium-valproate', 2), genericName: '丙戊酸钠缓释片', brandName: '丙戊酸钠', dosageForm: '缓释片', spec: '0.5g', packageSpec: '30片/盒', manufacturer: '江苏恒瑞医药', unit: '盒', price: 58.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.5g', category: '心境稳定剂' },
+  { id: did('sodium-valproate', 3), genericName: '丙戊酸钠缓释片', brandName: '丙戊酸钠', dosageForm: '缓释片', spec: '0.25g', packageSpec: '30片/盒', manufacturer: '江苏恩华药业', unit: '盒', price: 38.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '0.25g', category: '心境稳定剂' },
+
+  // --- 抗抑郁药：文拉法辛（怡诺思 / 原研辉瑞 + 国内补充） ---
+  { id: did('venlafaxine', 5), genericName: '盐酸文拉法辛缓释片', brandName: '博乐欣', dosageForm: '缓释片', spec: '150mg', packageSpec: '14片/盒', manufacturer: '成都康弘药业', unit: '盒', price: 108.0, stock: 120, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '150mg', category: '抗抑郁药' },
+  { id: did('venlafaxine', 6), genericName: '盐酸文拉法辛胶囊', brandName: '文拉法辛', dosageForm: '胶囊', spec: '25mg', packageSpec: '24粒/盒', manufacturer: '江苏万邦生化', unit: '盒', price: 28.0, stock: 250, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '25mg', category: '抗抑郁药' },
+  { id: did('venlafaxine', 7), genericName: '盐酸文拉法辛缓释片', brandName: '文拉法辛', dosageForm: '缓释片', spec: '75mg', packageSpec: '14片/盒', manufacturer: '华海药业', unit: '盒', price: 55.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '75mg', category: '抗抑郁药' },
+
+  // --- 抗抑郁药：度洛西汀（欣百达 / 原研礼来 + 国内补充） ---
+  { id: did('duloxetine', 5), genericName: '盐酸度洛西汀肠溶胶囊', brandName: '奥思平', dosageForm: '肠溶胶囊', spec: '60mg', packageSpec: '14粒/盒', manufacturer: '上海中西', unit: '盒', price: 108.0, stock: 150, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '60mg', category: '抗抑郁药' },
+  { id: did('duloxetine', 6), genericName: '盐酸度洛西汀肠溶片', brandName: '度洛西汀', dosageForm: '肠溶片', spec: '20mg', packageSpec: '20片/盒', manufacturer: '江苏恩华药业', unit: '盒', price: 42.0, stock: 220, defaultUsage: '口服', defaultFrequency: '每日2次(BID)', defaultDosage: '20mg', category: '抗抑郁药' },
+  { id: did('duloxetine', 7), genericName: '盐酸度洛西汀肠溶胶囊', brandName: '度洛西汀', dosageForm: '肠溶胶囊', spec: '30mg', packageSpec: '14粒/盒', manufacturer: '齐鲁制药', unit: '盒', price: 52.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日1次(QD)', defaultDosage: '30mg', category: '抗抑郁药' },
+
+  // --- 抗焦虑药：丁螺环酮（一舒 / 北大医药 + 国内补充） ---
+  { id: did('buspirone', 3), genericName: '盐酸丁螺环酮片', brandName: '一舒', dosageForm: '片剂', spec: '10mg', packageSpec: '24片/盒', manufacturer: '北大医药', unit: '盒', price: 48.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '10mg', category: '抗焦虑药' },
+  { id: did('buspirone', 4), genericName: '盐酸丁螺环酮片', brandName: '丁螺环酮', dosageForm: '片剂', spec: '5mg', packageSpec: '40片/瓶', manufacturer: '江苏恩华药业', unit: '瓶', price: 32.0, stock: 250, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '5mg', category: '抗焦虑药' },
+
+  // --- 催眠药：右佐匹克隆（文飞 / 原研美国太阳药业 + 国内多家） ---
+  { id: did('eszopiclone', 2), genericName: '右佐匹克隆片', brandName: '文飞', dosageForm: '片剂', spec: '3mg', packageSpec: '7片/盒', manufacturer: '美国太阳药业', unit: '盒', price: 88.0, stock: 100, defaultUsage: '口服', defaultFrequency: '睡前(qn)', defaultDosage: '3mg', category: '催眠药', controlledSubstance: '第二类' },
+  { id: did('eszopiclone', 3), genericName: '右佐匹克隆片', brandName: '文飞', dosageForm: '片剂', spec: '2mg', packageSpec: '7片/盒', manufacturer: '美国太阳药业', unit: '盒', price: 68.0, stock: 120, defaultUsage: '口服', defaultFrequency: '睡前(qn)', defaultDosage: '2mg', category: '催眠药', controlledSubstance: '第二类' },
+  { id: did('eszopiclone', 4), genericName: '右佐匹克隆片', brandName: '右佐匹克隆', dosageForm: '片剂', spec: '3mg', packageSpec: '14片/盒', manufacturer: '江苏天士力', unit: '盒', price: 48.0, stock: 220, defaultUsage: '口服', defaultFrequency: '睡前(qn)', defaultDosage: '3mg', category: '催眠药', controlledSubstance: '第二类' },
+  { id: did('eszopiclone', 5), genericName: '右佐匹克隆片', brandName: '右佐匹克隆', dosageForm: '片剂', spec: '2mg', packageSpec: '14片/盒', manufacturer: '齐鲁制药', unit: '盒', price: 38.0, stock: 200, defaultUsage: '口服', defaultFrequency: '睡前(qn)', defaultDosage: '2mg', category: '催眠药', controlledSubstance: '第二类' },
+
+  // --- 心血管：倍他司汀（贝泰灵 / 上海上药信谊、河南太龙药业等） ---
+  { id: did('betahistine', 3), genericName: '倍他司汀片', brandName: '贝泰灵', dosageForm: '片剂', spec: '4mg', packageSpec: '100片/瓶', manufacturer: '上海上药信谊', unit: '瓶', price: 18.0, stock: 300, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '4mg', category: '心血管' },
+  { id: did('betahistine', 4), genericName: '倍他司汀片', brandName: '贝泰灵', dosageForm: '片剂', spec: '6mg', packageSpec: '60片/瓶', manufacturer: '上海上药信谊', unit: '瓶', price: 22.0, stock: 280, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '6mg', category: '心血管' },
+  { id: did('betahistine', 5), genericName: '倍他司汀片', brandName: '贝泰灵', dosageForm: '片剂', spec: '12mg', packageSpec: '30片/盒', manufacturer: '上海上药信谊', unit: '盒', price: 25.0, stock: 200, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '12mg', category: '心血管' },
+  { id: did('betahistine', 6), genericName: '倍他司汀片', brandName: '倍他司汀', dosageForm: '片剂', spec: '4mg', packageSpec: '100片/瓶', manufacturer: '河南太龙药业', unit: '瓶', price: 15.0, stock: 320, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '4mg', category: '心血管' },
+  { id: did('betahistine', 7), genericName: '倍他司汀片', brandName: '倍他司汀', dosageForm: '片剂', spec: '6mg', packageSpec: '100片/瓶', manufacturer: '河南太龙药业', unit: '瓶', price: 22.0, stock: 260, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '6mg', category: '心血管' },
+  { id: did('betahistine', 8), genericName: '盐酸倍他司汀片', brandName: '倍他司汀', dosageForm: '片剂', spec: '12mg', packageSpec: '24片/盒', manufacturer: '河南太龙药业', unit: '盒', price: 20.0, stock: 180, defaultUsage: '口服', defaultFrequency: '每日3次(TID)', defaultDosage: '12mg', category: '心血管' },
 
 ];
 
