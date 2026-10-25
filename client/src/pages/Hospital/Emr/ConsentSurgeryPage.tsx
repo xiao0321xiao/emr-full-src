@@ -285,9 +285,7 @@ export default function ConsentSurgeryPage() {
       <div class="print-header">
         <img src="${nailongEmblem}" class="print-emblem" alt="院徽" />
         <div style="font-size:26px;font-weight:bold;margin-top:8px;letter-spacing:2px;">奶龙国第一人民医院</div>
-        <div style="font-size:10px;color:#666;margin-top:2px;letter-spacing:0.22em;text-align:justify;text-align-last:justify;font-family:Georgia,serif;width:100%;">Nailong First People&apos;s Hospital</div>
         <div class="print-title">手术知情同意书</div>
-        <div class="print-subtitle">Informed Consent for Surgery</div>
         <div class="print-divider"></div>
       </div>
       <div class="patient-info">
@@ -535,15 +533,9 @@ export default function ConsentSurgeryPage() {
               <div className="text-3xl font-bold text-slate-800 tracking-wide">
                  奶龙国第一人民医院
                </div>
-              <div
-                className="text-xs text-slate-500 mt-0.5"
-                style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
-              >
-                Nailong First People&apos;s Hospital
-              </div>
-            </div>
-          </div>
-          <div className="print-header-right text-right mt-2 w-full">
+             </div>
+           </div>
+           <div className="print-header-right text-right mt-2 w-full">
             <div
               className="print-header-qr inline-flex items-center justify-center border border-slate-300"
               style={{ width: '44px', height: '44px', fontSize: '9px', color: '#94a3b8' }}
@@ -570,20 +562,11 @@ export default function ConsentSurgeryPage() {
                       <div className="text-3xl font-bold text-slate-800 tracking-wide">
                         奶龙国第一人民医院
                       </div>
-                     <div
-                       className="text-xs text-slate-500 mt-0.5"
-                       style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
-                     >
-                       Nailong First People&apos;s Hospital
-                     </div>
-                   </div>
-                 </div>
-               </div>
-              {/* 标题 */}
-              <h1 className="text-2xl font-bold text-center text-slate-800 mb-2">手术知情同意书</h1>
-              <p className="text-center text-slate-500 text-sm mb-6">
-                Informed Consent for Surgery
-              </p>
+                    </div>
+                  </div>
+                </div>
+               {/* 标题 */}
+               <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">手术知情同意书</h1>
 
               {/* 患者信息 */}
               <div className="border border-slate-300 rounded-lg p-4 mb-6 bg-slate-50">

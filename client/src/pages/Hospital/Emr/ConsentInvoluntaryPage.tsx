@@ -251,7 +251,7 @@ export default function ConsentInvoluntaryPage() {
              <img src="${nailongEmblem}" class="print-emblem" alt="院徽" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
              <div style="text-align:left;">
                 <div style="font-size:26px;font-weight:bold;letter-spacing:2px;color:#000;">奶龙国第一人民医院</div>
-               <div style="font-size:11px;color:#666;margin-top:2px;letter-spacing:0.22em;text-align:justify;text-align-last:justify;">Nailong First People&apos;s Hospital</div>
+
              </div>
            </div>
            <div class="print-title">非自愿住院治疗通知书</div>
@@ -389,15 +389,9 @@ export default function ConsentInvoluntaryPage() {
               <div className="text-3xl font-bold text-slate-800 tracking-wide">
                  奶龙国第一人民医院
                </div>
-              <div
-                className="text-xs text-slate-500 mt-0.5"
-                style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
-              >
-                Nailong First People&apos;s Hospital
-              </div>
-            </div>
-          </div>
-          <div className="text-right text-xs text-slate-600 mt-2 w-full">
+             </div>
+           </div>
+           <div className="text-right text-xs text-slate-600 mt-2 w-full">
             <div>姓名：{patientName} &nbsp; 性别：{patientGender} &nbsp; 年龄：{patientAge}岁</div>
             <div>科室：{department} &nbsp; 床号：{bedNo} &nbsp; 住院号：{patientNo}</div>
           </div>
@@ -416,17 +410,11 @@ export default function ConsentInvoluntaryPage() {
                     <div className="text-3xl font-bold text-slate-800 tracking-wide">
                       奶龙国第一人民医院
                     </div>
-                   <div
-                     className="text-xs text-slate-500 mt-0.5"
-                     style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
-                   >
-                     Nailong First People&apos;s Hospital
-                   </div>
+
                  </div>
                </div>
              </div>
-            <h1 className="text-2xl font-bold text-center text-slate-800 mb-2">非自愿住院治疗通知书</h1>
-            <p className="text-center text-slate-500 text-xs mb-6">Involuntary Hospitalization Notice</p>
+<h1 className="text-2xl font-bold text-center text-slate-800 mb-6">非自愿住院治疗通知书</h1>
 
             {/* 患者基本信息 */}
             <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50">

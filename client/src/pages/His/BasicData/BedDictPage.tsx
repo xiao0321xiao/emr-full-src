@@ -732,7 +732,7 @@ export default function BedDictPage() {
                     <SelectItem value="isolation">隔离</SelectItem>
                     <SelectItem value="single">单人</SelectItem>
                     <SelectItem value="double">双人</SelectItem>
-                    <SelectItem value="vip">VIP</SelectItem>
+                    <SelectItem value="vip">贵宾(VIP)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

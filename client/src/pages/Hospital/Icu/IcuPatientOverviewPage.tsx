@@ -209,7 +209,7 @@ export default function IcuPatientOverviewPage() {
                   <TableHead>性别</TableHead>
                   <TableHead>年龄</TableHead>
                   <TableHead>诊断</TableHead>
-                  <TableHead className="text-center">APACHE II</TableHead>
+                  <TableHead className="text-center">急性生理与慢性健康评分 II (APACHE II)</TableHead>
                   <TableHead>入ICU日期</TableHead>
                   <TableHead>主治医生</TableHead>
                   <TableHead>状态</TableHead>
@@ -304,7 +304,7 @@ export default function IcuPatientOverviewPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-xs text-slate-500">APACHE II</div>
+                    <div className="text-xs text-slate-500">急性生理与慢性健康评分 II (APACHE II)</div>
                     <div
                       className={`text-xl font-bold ${
                         p.apacheScore >= 20

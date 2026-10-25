@@ -140,7 +140,7 @@ function exportQcToCsv(data: QcDataItem[], filename: string) {
     toast.warning('暂无质控数据可导出');
     return;
   }
-  const headers = ['日期', '仪器', '检验项目', '质控水平', '靶值', 'SD', 'CV%', '测定值', '偏移', '状态'];
+  const headers = ['日期', '仪器', '检验项目', '质控水平', '靶值', '标准差 SD', '变异系数 CV%', '测定值', '偏移', '状态'];
   const statusMap: Record<string, string> = {
     'in-control': '在控',
     'warning': '警告',
@@ -541,8 +541,8 @@ export default function QcPage() {
                     <TableHead>检验项目</TableHead>
                     <TableHead>质控水平</TableHead>
                     <TableHead className="text-right">靶值</TableHead>
-                    <TableHead className="text-right">SD</TableHead>
-                    <TableHead className="text-right">CV%</TableHead>
+<TableHead className="text-right">标准差 SD</TableHead>
+                     <TableHead className="text-right">变异系数 CV%</TableHead>
                     <TableHead className="text-right">测定值</TableHead>
                     <TableHead className="text-center">偏移</TableHead>
                     <TableHead>状态</TableHead>

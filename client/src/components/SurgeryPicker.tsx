@@ -295,7 +295,7 @@ export function SurgeryPicker({
           >
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="icd9cm3">ICD-9-CM-3 国临版</TabsTrigger>
-              <TabsTrigger value="icd10pcs">ICD-10-PCS</TabsTrigger>
+              <TabsTrigger value="icd10pcs">手术编码 ICD-10-PCS</TabsTrigger>
             </TabsList>
           </Tabs>
         </div>

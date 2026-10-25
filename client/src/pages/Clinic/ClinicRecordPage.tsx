@@ -883,7 +883,7 @@ const ClinicRecordPage = () => {
      // 处方 HTML
     const prescriptionHtml = record.prescriptions.length > 0
       ? `<div class="section">
-           <div class="rx-label">Rx</div>
+           <div class="rx-label">处方 Rx</div>
            <div class="section-body prescription-list">
              ${record.prescriptions.map((p, index) => {
                const med = medications[p.drugKey];

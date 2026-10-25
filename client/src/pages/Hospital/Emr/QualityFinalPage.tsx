@@ -186,7 +186,7 @@ export default function QualityFinalPage() {
                 <SelectItem value="消化内科">消化内科</SelectItem>
                 <SelectItem value="普外科">普外科</SelectItem>
                 <SelectItem value="妇产科">妇产科</SelectItem>
-                <SelectItem value="ICU">ICU</SelectItem>
+                <SelectItem value="ICU">重症医学科 ICU</SelectItem>
               </SelectContent>
             </Select>
           </div>
