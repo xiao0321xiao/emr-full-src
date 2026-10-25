@@ -177,9 +177,9 @@ export default function SystemDictPage() {
             </Button>
           </div>
 
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
+          <div className="rounded-md border max-h-[600px] overflow-y-auto">
+             <Table>
+               <TableHeader className="sticky top-0 bg-slate-50 z-10">
                 <TableRow>
                   <TableHead className="w-24">排序</TableHead>
                   <TableHead className="w-48">编码</TableHead>

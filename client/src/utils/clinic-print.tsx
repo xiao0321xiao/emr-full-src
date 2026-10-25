@@ -126,10 +126,16 @@ export function printClinicRecord(
   // 诊疗意见 HTML
   const treatmentItems: string[] = [];
   const treatmentPlan = record.treatmentPlan ?? [];
+  const isSurgeryItem = (t: ClinicTreatmentItem): boolean => {
+    const typeField = (t as ClinicTreatmentItem & { type?: string }).type;
+    if (typeField === 'surgery') return true;
+    // 兜底：按 key 规则判断手术项
+    if (t.key && t.key.startsWith('surgery-')) return true;
+    return false;
+  };
   const nonSurgical = treatmentPlan.filter(
     (t: ClinicTreatmentItem) =>
-      t.key !== 'psychological-assessment' &&
-      (t as ClinicTreatmentItem & { type?: string }).type !== 'surgery',
+      t.key !== 'psychological-assessment' && !isSurgeryItem(t),
   );
   if (nonSurgical.length > 0) {
     treatmentItems.push(
@@ -137,7 +143,7 @@ export function printClinicRecord(
     );
   }
   const surgeries = treatmentPlan.filter(
-    (t: ClinicTreatmentItem) => (t as ClinicTreatmentItem & { type?: string }).type === 'surgery',
+    (t: ClinicTreatmentItem) => isSurgeryItem(t),
   );
   if (surgeries.length > 0) {
     treatmentItems.push(
@@ -170,7 +176,7 @@ export function printClinicRecord(
     );
   }
 
-  // 心理测评 + 二维码 + 测评结果
+  // 心理测评 + 二维码（嵌入条目内） + 测评结果
   const psychItem = treatmentPlan.find(
     (t: ClinicTreatmentItem) => t.key === 'psychological-assessment',
   );
@@ -190,11 +196,19 @@ export function printClinicRecord(
         })
         .join('');
     }
-    psychAssessmentHtml = `<div>心理测评：${details}${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}</div>`;
+    // 生成二维码（嵌入心理测评条目内部，紧跟详情/结果下方）
     const scaleKeys = extractScaleKeysFromText(details);
     if (scaleKeys.length > 0) {
+      const patientParams = new URLSearchParams({
+        scales: scaleKeys.join(','),
+        clinicRecordId: record.id,
+      });
+      if (record.patientName) patientParams.set('name', record.patientName);
+      if (record.gender) patientParams.set('gender', record.gender);
+      if (record.age) patientParams.set('age', String(record.age));
+      if (record.department) patientParams.set('department', record.department);
       const batchUrl = resolveAppUrl(
-        `/clinic/assessment-task?scales=${scaleKeys.join(',')}&clinicRecordId=${record.id}`,
+        `/clinic/assessment-task?${patientParams.toString()}`,
       );
       const qrSvgString = renderToStaticMarkup(
         <QRCodeSVG
@@ -211,6 +225,8 @@ export function printClinicRecord(
         </div>
       `;
     }
+    // 心理测评条目：详情 + 结果 + 二维码（二维码紧跟在详情/结果下方，位于条目内部）
+    psychAssessmentHtml = `<div>心理测评：${details}${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}${qrCodeHtml}</div>`;
   }
 
   // 辅助检查 + 二维码（二维码放诊疗意见区，不放抬头）
@@ -218,8 +234,16 @@ export function printClinicRecord(
   const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
   let auxExamQrHtml = '';
   if (auxExamScaleKeys.length > 0 && !qrCodeHtml) {
+    const auxPatientParams = new URLSearchParams({
+      scales: auxExamScaleKeys.join(','),
+      clinicRecordId: record.id,
+    });
+    if (record.patientName) auxPatientParams.set('name', record.patientName);
+    if (record.gender) auxPatientParams.set('gender', record.gender);
+    if (record.age) auxPatientParams.set('age', String(record.age));
+    if (record.department) auxPatientParams.set('department', record.department);
     const auxBatchUrl = resolveAppUrl(
-      `/clinic/assessment-task?scales=${auxExamScaleKeys.join(',')}&clinicRecordId=${record.id}`,
+      `/clinic/assessment-task?${auxPatientParams.toString()}`,
     );
     const auxQrSvg = renderToStaticMarkup(
       <QRCodeSVG
@@ -237,11 +261,8 @@ export function printClinicRecord(
     `;
   }
 
-  // 诊疗意见区块（二维码紧跟心理测评下方）
-  const treatmentQrHtml = qrCodeHtml || auxExamQrHtml;
-  const psychWithQrHtml = psychAssessmentHtml
-    ? `${psychAssessmentHtml}${treatmentQrHtml ? `<div>${treatmentQrHtml}</div>` : ''}`
-    : '';
+  // 诊疗意见区块：心理测评二维码已嵌入 psychAssessmentHtml 内部（紧跟详情/结果下方）
+  // 辅助检查二维码仅在没有心理测评时放在诊疗意见区底部
   const hasTreatmentContent =
     treatmentItems.length > 0 || psychAssessmentHtml || !!auxExamQrHtml;
   const treatmentHtml = hasTreatmentContent
@@ -249,7 +270,8 @@ export function printClinicRecord(
          <div class="section-label">诊 疗 意 见：</div>
          <div class="section-body indent-list">
            ${treatmentItems.join('')}
-           ${psychWithQrHtml}
+           ${psychAssessmentHtml}
+           ${qrCodeHtml ? '' : auxExamQrHtml}
          </div>
        </div>`
     : '';
@@ -414,8 +436,9 @@ export function printClinicRecord(
      </div>
    </div>`;
 
-  // 科室显示
-  const deptDisplay = getDepartmentDisplayName(record.department);
+   // 科室显示
+   const deptDisplay = getDepartmentDisplayName(record.department);
+
 
   const htmlContent = `
 <!DOCTYPE html>
@@ -727,12 +750,12 @@ export function printClinicRecord(
     <span style="white-space: nowrap;">性别：${record.gender || '____'}</span>
     <span>登记号：${record.recordNo}</span>
   </div>
-    <div class="patient-row second">
-      <span class="dept-cell">就诊科室：${deptDisplay}门诊</span>
-      <span>就诊日期：${visitDateStr}</span>
-    </div>
+     <div class="patient-row second">
+       <span class="dept-cell">就诊科室：${deptDisplay}门诊</span>
+       <span>就诊日期：${visitDateStr}</span>
+     </div>
 
-  ${textSection('主　　诉：', record.chiefComplaint, true)}
+   ${textSection('主　　诉：', record.chiefComplaint, true)}
   ${textSection('现　病　史：', record.presentIllness, true)}
   ${textSection('既　往　史：', record.pastHistory, true)}
   ${textSection('个　人　史：', record.personalHistory, true)}

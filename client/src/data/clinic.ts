@@ -439,6 +439,18 @@ export function extractScaleKeysFromText(text: string): string[] {
   const found: string[] = [];
   const seen = new Set<string>();
 
+  // 1. 全量量表库（SCALE_LIST_FOR_EXAM，393 个）：名称精确匹配
+  //    不依赖 AUXILIARY_EXAM_CATEGORIES 的动态注入，从根源避免匹配遗漏
+  for (const s of SCALE_LIST_FOR_EXAM) {
+    if (text.includes(s.name)) {
+      if (!seen.has(s.key)) {
+        seen.add(s.key);
+        found.push(s.key);
+      }
+    }
+  }
+
+  // 2. AUXILIARY_EXAM_CATEGORIES 中 isScale 项（兼容辅助检查文本格式）
   for (const cat of AUXILIARY_EXAM_CATEGORIES) {
     for (const item of cat.items) {
       if (!item.isScale || !item.scaleKey) continue;
@@ -451,7 +463,7 @@ export function extractScaleKeysFromText(text: string): string[] {
     }
   }
 
-  // 旧版量表兼容（28 个）：避免漏匹配
+  // 3. 旧版量表兼容（28 个）：英文缩写等额外匹配，避免漏匹配
   for (const s of PSYCHOLOGICAL_ASSESSMENT_SCALES) {
     if (text.includes(s.name) || text.includes(s.key) || (s.englishAbbr && text.includes(s.englishAbbr))) {
       const urlKey = getScaleUrlKey(s.key);
@@ -1088,11 +1100,34 @@ export function getAllRecords(): ClinicRecord[] {
             ? r.department.split(',').filter(Boolean)
             : [r.department]
           : [],
-      diagnoses: migrateDiagnoses(r.diagnoses),
-    }));
+       diagnoses: migrateDiagnoses(r.diagnoses),
+       treatmentPlan: migrateTreatmentPlan(r.treatmentPlan),
+     }));
   } catch (e) {
     return [];
   }
+}
+
+/**
+ * 迁移治疗计划项：确保每项都有正确的 type 字段
+ * - key 以 'surgery-' 开头 → type: 'surgery'
+ * - key 为 'psychological-assessment' → type: 'assessment'
+ * - 其余（含 key 为 'surgery' 的大类） → type: 'general'
+ */
+export function migrateTreatmentPlan(items: TreatmentPlanItem[] | undefined | null): TreatmentPlanItem[] {
+  if (!Array.isArray(items)) return [];
+  return items.map((t) => {
+    if (t.type === 'surgery' || t.type === 'general' || t.type === 'assessment') {
+      return t;
+    }
+    let type: TreatmentPlanItem['type'] = 'general';
+    if (t.key && t.key.startsWith('surgery-')) {
+      type = 'surgery';
+    } else if (t.key === 'psychological-assessment') {
+      type = 'assessment';
+    }
+    return { ...t, type };
+  });
 }
 
 export function getRecordById(id: string): ClinicRecord | undefined {

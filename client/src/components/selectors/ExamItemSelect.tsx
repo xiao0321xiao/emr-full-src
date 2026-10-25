@@ -134,7 +134,7 @@ export function ExamItemSelect({
     let mounted = true;
     const load = async () => {
       try {
-        const res = await listExamItems({ pageSize: 500 });
+        const res = await listExamItems({});
         if (mounted) {
           const items = res.items || [];
           if (items.length > 0) {

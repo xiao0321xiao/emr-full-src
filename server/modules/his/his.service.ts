@@ -514,13 +514,11 @@ export class HisService implements OnModuleInit {
   async listExamItems(params: {
     category?: string;
     keyword?: string;
-    page?: number;
-    pageSize?: number;
   }): Promise<ExamItemListResponse> {
-    const { category, keyword, page = 1, pageSize = 50 } = params;
+    const { category, keyword } = params;
     const kw = (keyword || '').trim().toLowerCase();
 
-    let filtered: ExamItem[] = this.store.examItems.filter((item: ExamItem) => {
+    const filtered: ExamItem[] = this.store.examItems.filter((item: ExamItem) => {
       if (category && item.category !== category) return false;
       if (kw) {
         const matchName = item.name.toLowerCase().includes(kw);
@@ -534,12 +532,9 @@ export class HisService implements OnModuleInit {
       return true;
     });
 
-    const total = filtered.length;
-    const start = (page - 1) * pageSize;
-    const items = filtered.slice(start, start + pageSize);
     const categories = [...EXAM_CATEGORIES];
 
-    return { items, total, categories };
+    return { items: filtered, total: filtered.length, categories };
   }
 
   private async seedDrugInventory(): Promise<void> {

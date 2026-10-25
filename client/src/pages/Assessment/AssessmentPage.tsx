@@ -35,6 +35,7 @@ export const AssessmentPage: React.FC = () => {
     userName: '',
     gender: '',
     age: '',
+    department: '',
     education: '初中',
     maritalStatus: '未婚',
     isAnonymous: false,
@@ -72,6 +73,7 @@ export const AssessmentPage: React.FC = () => {
             userName: record.patientName || prev.userName,
             gender: record.gender || prev.gender,
             age: record.age || prev.age,
+            department: record.department || prev.department,
             isAnonymous: false,
           }));
           setInfoReadOnly(true);
@@ -107,15 +109,14 @@ export const AssessmentPage: React.FC = () => {
       .then((profile) => {
         if (cancelled) return;
         setUserInfo((prev) => {
-          // 病历模式下，只补充用户信息中没有的字段，不覆盖病历数据
+          // 病历模式下，不覆盖病历数据
           if (infoReadOnly) {
             return { ...prev };
           }
+          // 登录用户仅自动填充姓名，其他字段由用户手动填写
           return {
             ...prev,
-            userName: profile.realName || profile.username,
-            gender: profile.gender || prev.gender,
-            age: profile.age || prev.age,
+            userName: prev.userName || profile.realName || profile.username,
             isAnonymous: false,
           };
         });

@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Home, ChevronRight, CheckCircle2, Loader2 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
-import { scales, type ScaleConfig } from '@client/src/data/scales';
+import { scales, type ScaleConfig, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
+import { PSYCHOLOGICAL_ASSESSMENT_SCALES } from '@client/src/data/clinic';
 import { createAssessment } from '@client/src/api/index';
 import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
@@ -24,21 +25,99 @@ function normalizeScaleKey(key: string): string {
 /**
  * 从 scales 对象中根据 key 查找量表
  * 支持多种 key 格式：直接匹配、规范化后匹配
+ * 
+ * 查找优先级：
+ * 1. scales 对象（完整配置）— 直接匹配、小写、规范化、反向遍历
+ * 2. SCALE_LIST_FOR_EXAM（全量量表库，393个）— key/名称匹配
+ * 3. PSYCHOLOGICAL_ASSESSMENT_SCALES（旧版28个临床量表）— key/名称匹配
+ * 
+ * 当从 2 或 3 找到时，构造最小 ScaleConfig 交由 ensureScaleWithQuestions 补全题目和计分规则
  */
 function findScaleByKey(rawKey: string): ScaleConfig | null {
   if (!rawKey) return null;
-  // 1. 直接匹配
+
+  // 1. 直接匹配 scales 对象
   if (scales[rawKey]) return scales[rawKey];
-  // 2. 小写后匹配
   const lowerKey = rawKey.toLowerCase();
   if (scales[lowerKey]) return scales[lowerKey];
-  // 3. 规范化（去符号）后匹配
   const normalized = normalizeScaleKey(rawKey);
   if (scales[normalized]) return scales[normalized];
-  // 4. 遍历 scales 用规范化 key 反向匹配
   for (const s of Object.values(scales)) {
     if (normalizeScaleKey(s.key) === normalized) return s;
   }
+
+  // 2. 从 SCALE_LIST_FOR_EXAM 中查找（key 或 名称匹配）
+  const examMatch = SCALE_LIST_FOR_EXAM.find((s) => {
+    if (s.key.toLowerCase() === lowerKey) return true;
+    if (normalizeScaleKey(s.key) === normalized) return true;
+    if (s.name === rawKey) return true;
+    if (s.name.toLowerCase() === lowerKey) return true;
+    return false;
+  });
+  if (examMatch) {
+    return {
+      key: examMatch.key,
+      name: examMatch.name,
+      category: examMatch.category,
+      total: 20,
+      optionType: 4,
+      options: ['没有', '轻度', '中度', '重度'],
+      coverImage: '',
+      briefIntro: '',
+      intro: `本量表为${examMatch.name}，用于评估相关心理状态。请根据您最近一周的实际情况，如实回答以下问题。`,
+      questions: [],
+      scoreRule: {
+        levels: [
+          { min: 0, max: 30, level: '正常', diagnosis: '心理状态整体良好', suggestion: '继续保持健康的生活方式，定期关注自身心理状态。' },
+          { min: 31, max: 50, level: '轻度', diagnosis: '存在轻度心理困扰', suggestion: '建议加强自我调节，保持规律作息，必要时寻求专业心理咨询。' },
+          { min: 51, max: 70, level: '中度', diagnosis: '心理问题较为明显', suggestion: '建议尽快寻求专业心理评估和干预。' },
+          { min: 71, max: 100, level: '重度', diagnosis: '心理问题严重', suggestion: '强烈建议立即寻求专业精神科诊治。' },
+        ],
+      },
+    };
+  }
+
+  // 3. 从 PSYCHOLOGICAL_ASSESSMENT_SCALES 中查找（旧版临床量表兼容）
+  const legacyMatch = PSYCHOLOGICAL_ASSESSMENT_SCALES.find((s) => {
+    if (s.key === rawKey) return true;
+    if (s.key.toLowerCase() === lowerKey) return true;
+    if (normalizeScaleKey(s.key) === normalized) return true;
+    if (s.name === rawKey) return true;
+    if (s.englishAbbr && s.englishAbbr.toLowerCase() === lowerKey) return true;
+    return false;
+  });
+  if (legacyMatch) {
+    const catMap: Record<string, string> = {
+      mood: 'mood',
+      anxiety: 'anxiety',
+      psychotic: 'psychotic',
+      cognitive: 'cognitive',
+      sleep: 'sleep',
+      stress: 'stress',
+      other: 'other',
+    };
+    return {
+      key: legacyMatch.key,
+      name: legacyMatch.name,
+      category: catMap[legacyMatch.category] ?? 'other',
+      total: 20,
+      optionType: 4,
+      options: ['没有', '轻度', '中度', '重度'],
+      coverImage: '',
+      briefIntro: '',
+      intro: `本量表为${legacyMatch.name}，用于评估相关心理状态。请根据您最近一周的实际情况，如实回答以下问题。`,
+      questions: [],
+      scoreRule: {
+        levels: [
+          { min: 0, max: 30, level: '正常', diagnosis: '心理状态整体良好', suggestion: '继续保持健康的生活方式，定期关注自身心理状态。' },
+          { min: 31, max: 50, level: '轻度', diagnosis: '存在轻度心理困扰', suggestion: '建议加强自我调节，保持规律作息，必要时寻求专业心理咨询。' },
+          { min: 51, max: 70, level: '中度', diagnosis: '心理问题较为明显', suggestion: '建议尽快寻求专业心理评估和干预。' },
+          { min: 71, max: 100, level: '重度', diagnosis: '心理问题严重', suggestion: '强烈建议立即寻求专业精神科诊治。' },
+        ],
+      },
+    };
+  }
+
   return null;
 }
 
@@ -48,10 +127,19 @@ const ClinicAssessmentTaskPage: React.FC = () => {
 
   const scaleKeysParam = searchParams.get('scales') || '';
   const clinicRecordId = searchParams.get('clinicRecordId') || '';
+  const nameParam = searchParams.get('name') || '';
+  const genderParam = searchParams.get('gender') || '';
+  const ageParam = searchParams.get('age') || '';
+  const departmentParam = searchParams.get('department') || '';
   const scaleKeyList = scaleKeysParam
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+
+  // 判断是否为只读模式：有病历ID或已传入个人信息时，信息表单只读
+  const hasPrefilledInfo = Boolean(
+    clinicRecordId || nameParam || genderParam || ageParam || departmentParam,
+  );
 
   type TaskScaleItem = { scale: ScaleConfig; hasQuestions: boolean };
 
@@ -92,9 +180,10 @@ const ClinicAssessmentTaskPage: React.FC = () => {
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
 
   const [userInfo, setUserInfo] = useState<UserInfo>({
-    userName: '',
-    gender: '',
-    age: '',
+    userName: nameParam,
+    gender: genderParam,
+    age: ageParam,
+    department: departmentParam,
     education: '初中',
     maritalStatus: '未婚',
     isAnonymous: false,
@@ -258,6 +347,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
             userInfo={userInfo}
             onStart={handleInfoSubmit}
             onBack={() => setPhase('intro')}
+            readOnly={hasPrefilledInfo}
           />
         )}
 

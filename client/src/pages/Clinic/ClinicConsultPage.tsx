@@ -374,15 +374,30 @@ const ClinicConsultPage = () => {
                    remark: p.remark || '',
                    duration: '',
                 })),
-                treatmentPlan: (serverRecord.treatmentPlan || []).map((t) => ({
-                  key: t.key,
-                  name: t.name,
-                  details: t.details,
-                  type: t.type as TreatmentPlanItem['type'],
-                  surgeryDate: t.surgeryDate,
-                  anesthesia: t.anesthesia,
-                  surgeon: t.surgeon,
-                })),
+                treatmentPlan: (serverRecord.treatmentPlan || []).map((t) => {
+                  // 兜底推导 type：确保手术项正确识别
+                  let itemType: TreatmentPlanItem['type'] = 'general';
+                  if (t.type === 'surgery' || t.type === 'general' || t.type === 'assessment') {
+                    itemType = t.type as TreatmentPlanItem['type'];
+                  } else if (t.key && t.key.startsWith('surgery-')) {
+                    itemType = 'surgery';
+                  } else if (t.key === 'psychological-assessment') {
+                    itemType = 'assessment';
+                  }
+                  const extra = t as { refused?: boolean; surgeryCode?: string; department?: string };
+                  return {
+                    key: t.key ?? '',
+                    name: t.name ?? '',
+                    details: t.details ?? '',
+                    type: itemType,
+                    surgeryDate: t.surgeryDate ?? '',
+                    anesthesia: t.anesthesia ?? '',
+                    surgeon: t.surgeon ?? '',
+                    refused: Boolean(extra.refused),
+                    surgeryCode: extra.surgeryCode ?? '',
+                    department: extra.department ?? '',
+                  };
+                }),
                 preliminaryDiagnoses: [],
                  preliminaryImpressions: (serverRecord.preliminaryImpressions || []).map((p) => ({
                    diseaseKey: p.diseaseKey,
@@ -1580,7 +1595,7 @@ const ClinicConsultPage = () => {
     if (exists) {
       next = record.treatmentPlan.filter((t) => t.key !== key);
     } else {
-      next = [...record.treatmentPlan, { key, name }];
+      next = [...record.treatmentPlan, { key, name, type: 'general' }];
     }
     setRecord({ ...record, treatmentPlan: next });
   };

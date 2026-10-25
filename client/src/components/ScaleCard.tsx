@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import type { ScaleConfig } from '@client/src/data/scales';
 import { getScaleIllustration } from '@client/src/components/scale-illustrations';
+import Image from '@client/src/components/ui/image';
 
 interface ScaleCardProps {
   scale: ScaleConfig;
@@ -9,6 +11,9 @@ interface ScaleCardProps {
 
 const ScaleCard = ({ scale }: ScaleCardProps) => {
   const IllustComponent = getScaleIllustration(scale.key);
+  const hasCoverImage = !!scale.coverImage && scale.coverImage.trim() !== '';
+  const [imgError, setImgError] = useState(false);
+  const showCoverImage = hasCoverImage && !imgError;
 
   return (
     <div
@@ -17,8 +22,18 @@ const ScaleCard = ({ scale }: ScaleCardProps) => {
       onMouseEnter={(e) => { e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.1)'; }}
       onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.06)'; }}
     >
-      <div className="w-full h-[120px] bg-gradient-to-br from-[#ebf4ff] to-[#c9deff] flex items-center justify-center overflow-hidden">
-        <IllustComponent />
+      <div className="relative w-full h-[160px] bg-gradient-to-br from-[#ebf4ff] to-[#c9deff] flex items-center justify-center overflow-hidden">
+        {showCoverImage ? (
+          <Image
+            src={scale.coverImage}
+            alt={scale.name}
+            className="w-full h-full object-cover"
+            onError={() => setImgError(true)}
+          />
+        ) : (
+          <IllustComponent />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/5 pointer-events-none" />
       </div>
       <div className="p-5 md:p-6 flex flex-col flex-1">
         <div className="flex items-start justify-between gap-3 mb-2">

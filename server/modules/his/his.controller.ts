@@ -686,14 +686,10 @@ export class HisController {
   async listExamItems(
     @Query('category') category?: string,
     @Query('keyword') keyword?: string,
-    @Query('page') page?: string,
-    @Query('pageSize') pageSize?: string,
   ): Promise<ExamItemListResponse> {
     return this.hisService.listExamItems({
       category,
       keyword,
-      page: page ? parseInt(page, 10) : 1,
-      pageSize: pageSize ? parseInt(pageSize, 10) : 50,
     });
   }
 
