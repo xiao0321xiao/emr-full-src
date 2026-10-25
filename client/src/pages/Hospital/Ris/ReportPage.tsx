@@ -257,7 +257,7 @@ export default function RisReportPage() {
     setTasks((prev) =>
       prev.map((t) =>
         t.id === currentTask.id
-          ? { ...t, status: 'approved' as TaskStatus, reviewer: '李主任' }
+          ? { ...t, status: 'approved' as TaskStatus, reviewer: '高伟明' }
           : t
       )
     );

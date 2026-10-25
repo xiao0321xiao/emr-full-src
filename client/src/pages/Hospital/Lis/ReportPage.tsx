@@ -321,7 +321,7 @@ export default function ReportPage() {
       reportTime: now,
       status: 'draft' as ReportStatus,
       inspector: '李检验',
-      reviewer: '张主任',
+      reviewer: '曹雪梅',
       doctor: doctorName,
       diagnosis: '',
       hasAbnormal: false,
