@@ -257,14 +257,15 @@ const ClinicRecordPage = () => {
     return names.length > 0 ? names : ['乐可'];
   }, [record?.doctorName]);
 
-  // 初始化每位医生的签名显示状态：有签名图默认显示，没有则默认空白
+  // 初始化每位医生的签名显示状态：从record.signatureHidden读取持久化状态
   useEffect(() => {
+    const hidden = new Set(record?.signatureHidden ?? []);
     const initial: Record<string, boolean> = {};
     for (const name of displayDoctors) {
-      initial[name] = resolveHasSignature(name);
+      initial[name] = resolveHasSignature(name) && !hidden.has(name);
     }
     setSignatureVisible(initial);
-  }, [displayDoctors, doctorList]);
+  }, [displayDoctors, doctorList, record?.signatureHidden]);
 
   // 切换单个医生签名显示状态
   const toggleSignature = (name: string): void => {
