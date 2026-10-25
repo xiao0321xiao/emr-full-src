@@ -10,8 +10,15 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
   { id: 'dept-psy-04', code: 'PSM', name: '心身医学科', deptType: 'clinical', description: '心身医学科' },
   { id: 'dept-psy-05', code: 'GEROPSY', name: '老年精神科', deptType: 'clinical', description: '老年精神科' },
   { id: 'dept-psy-06', code: 'CHILDPSY', name: '儿童精神科', deptType: 'clinical', description: '儿童精神科' },
-  { id: 'dept-psy-07', code: 'ADDICTION', name: '成瘾科', deptType: 'clinical', description: '成瘾科' },
+  { id: 'dept-psy-07', code: 'ADDICTION', name: '成瘾医学科', deptType: 'clinical', description: '成瘾医学科' },
   { id: 'dept-psy-08', code: 'MHC', name: '精神卫生中心', deptType: 'clinical', description: '精神卫生中心' },
+  { id: 'dept-psy-09', code: 'PSYPHARM', name: '精神药理学', deptType: 'clinical', description: '精神药理学' },
+  { id: 'dept-psy-10', code: 'PSYCHOTHER', name: '心理治疗', deptType: 'clinical', description: '心理治疗' },
+  { id: 'dept-psy-11', code: 'PSY', name: '心理科', deptType: 'clinical', description: '心理科' },
+  { id: 'dept-psy-12', code: 'SLEEP', name: '睡眠医学科', deptType: 'clinical', description: '睡眠医学科' },
+  { id: 'dept-psy-13', code: 'REHABPSY', name: '精神康复科', deptType: 'clinical', description: '精神康复科' },
+  { id: 'dept-psy-14', code: 'MECT', name: 'MECT治疗室', deptType: 'clinical', description: 'MECT治疗室' },
+  { id: 'dept-psy-15', code: 'RTMS', name: 'rTMS治疗室', deptType: 'clinical', description: 'rTMS治疗室' },
 
   // ===== 内科系统 =====
   { id: 'dept-int-01', code: 'NEU', name: '神经内科', deptType: 'clinical', description: '神经内科' },
@@ -31,6 +38,7 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
   { id: 'dept-sur-04', code: 'URO', name: '泌尿外科', deptType: 'clinical', description: '泌尿外科' },
   { id: 'dept-sur-05', code: 'THO', name: '胸外科', deptType: 'clinical', description: '胸外科' },
   { id: 'dept-sur-06', code: 'ONC', name: '肿瘤科', deptType: 'clinical', description: '肿瘤科' },
+  { id: 'dept-sur-07', code: 'COL', name: '肛肠科', deptType: 'clinical', description: '肛肠科' },
 
   // ===== 妇儿眼耳鼻喉皮肤口腔 =====
   { id: 'dept-wch-01', code: 'OBG', name: '妇产科', deptType: 'clinical', description: '妇产科' },
@@ -52,6 +60,7 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
   { id: 'dept-tech-01', code: 'PHAR', name: '药剂科', deptType: 'medical_tech', description: '药剂科' },
   { id: 'dept-tech-02', code: 'LAB', name: '检验科', deptType: 'medical_tech', description: '检验科' },
   { id: 'dept-tech-03', code: 'RAD', name: '放射科', deptType: 'medical_tech', description: '放射科' },
+  { id: 'dept-tech-08', code: 'IMG', name: '影像科', deptType: 'medical_tech', description: '影像科' },
   { id: 'dept-tech-04', code: 'US', name: '超声科', deptType: 'medical_tech', description: '超声科' },
   { id: 'dept-tech-05', code: 'ECG', name: '心电图室', deptType: 'medical_tech', description: '心电图室' },
   { id: 'dept-tech-06', code: 'PATH', name: '病理科', deptType: 'medical_tech', description: '病理科' },
@@ -67,6 +76,103 @@ export function mergeWithExtraDepts(depts: HisDepartment[]): HisDepartment[] {
   const missing = EXTRA_DEPARTMENTS.filter((d) => !existingNames.has(d.name));
   if (missing.length === 0) return depts;
   return [...depts, ...missing];
+}
+
+export interface ClinicDepartmentOption {
+  key: string;
+  name: string;
+}
+
+const NAME_TO_KEY: Record<string, string> = {
+  '精神科': 'psychiatry',
+  '心理科': 'psychology',
+  '精神心理科': 'psycho-psychology',
+  '临床心理科': 'clinical-psychology',
+  '心身医学科': 'psychosomatic-medicine',
+  '老年精神科': 'geriatric-psychiatry',
+  '儿童精神科': 'child-psychiatry',
+  '成瘾医学科': 'addiction-medicine',
+  '成瘾科': 'addiction',
+  '精神卫生中心': 'mental-health-center',
+  '精神药理学': 'psychopharmacology',
+  '心理治疗': 'psychotherapy',
+  '睡眠医学科': 'sleep-medicine',
+  '精神康复科': 'rehabilitation-psychiatry',
+  'MECT治疗室': 'mect-treatment',
+  'rTMS治疗室': 'rtms-treatment',
+  '神经内科': 'neurology',
+  '心内科': 'cardiology',
+  '呼吸内科': 'respiratory',
+  '消化内科': 'gastroenterology',
+  '肾内科': 'nephrology',
+  '内分泌科': 'endocrinology',
+  '血液内科': 'hematology',
+  '感染科': 'infectious-disease',
+  '风湿免疫科': 'rheumatology',
+  '普外科': 'general-surgery',
+  '神经外科': 'neurosurgery',
+  '骨科': 'orthopedics',
+  '泌尿外科': 'urology',
+  '胸外科': 'thoracic-surgery',
+  '肿瘤科': 'oncology',
+  '肛肠科': 'colorectal-surgery',
+  '妇产科': 'obstetrics-gynecology',
+  '儿科': 'pediatrics',
+  '眼科': 'ophthalmology',
+  '耳鼻喉科': 'ent',
+  '口腔科': 'stomatology',
+  '皮肤科': 'dermatology',
+  '急诊科': 'emergency',
+  'ICU': 'icu',
+  '重症医学科': 'intensive-care',
+  '康复医学科': 'rehabilitation',
+  '中医科': 'tcm',
+  '针灸推拿科': 'acupuncture-tuina',
+  '麻醉科': 'anesthesiology',
+  '药剂科': 'pharmacy',
+  '检验科': 'laboratory',
+  '放射科': 'radiology',
+  '超声科': 'ultrasound',
+  '心电图室': 'ecg-room',
+  '病理科': 'pathology',
+  '营养科': 'nutrition',
+  '影像科': 'medical-imaging',
+};
+
+export const CLINIC_DEPARTMENTS: ClinicDepartmentOption[] = EXTRA_DEPARTMENTS.map(
+  (d) => ({
+    key: NAME_TO_KEY[d.name] ?? d.code.toLowerCase(),
+    name: d.name,
+  }),
+);
+
+export function getClinicDepartmentName(key: string): string {
+  const found = CLINIC_DEPARTMENTS.find((d) => d.key === key);
+  return found?.name ?? key;
+}
+
+export function getClinicDepartmentDisplay(
+  department: string,
+  departments?: string[],
+): string {
+  if (departments && departments.length > 0) {
+    const names = departments.map((k) => getClinicDepartmentName(k));
+    if (names.length === 1) return names[0];
+    return names.join('、');
+  }
+  if (department && department.includes(',')) {
+    const keys = department.split(',').filter(Boolean);
+    const names = keys.map((k) => getClinicDepartmentName(k.trim()));
+    if (names.length === 1) return names[0];
+    return names.join('、');
+  }
+  return department ? getClinicDepartmentName(department) || department : '';
+}
+
+export function isMultiConsult(department: string, departments?: string[]): boolean {
+  if (departments && departments.length > 1) return true;
+  if (department && department.includes(',')) return true;
+  return false;
 }
 
 export default EXTRA_DEPARTMENTS;

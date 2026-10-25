@@ -27,6 +27,8 @@ const Layout = () => {
         setAvatarUrl(p.avatarUrl || '');
       })
       .catch((err: unknown) => {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 401) return;
         logger.error('获取用户头像失败', err);
       });
     return () => {

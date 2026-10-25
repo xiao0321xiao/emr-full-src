@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, ilike, count, inArray, sql } from 'drizzle-orm';
+import { eq, desc, and, or, ilike, count, inArray, sql, isNull } from 'drizzle-orm';
 import { clinicRecords } from '@server/database/schema';
 import type {
   CreateClinicRecordRequest,
@@ -125,7 +125,7 @@ export class ClinicService {
     const pageSize = Math.min(50, Math.max(1, Number(params.pageSize) || 10));
     const offset = (page - 1) * pageSize;
 
-    const whereConditions = [eq(clinicRecords.userId, userId)];
+    const whereConditions = [or(eq(clinicRecords.userId, userId), isNull(clinicRecords.userId))];
     if (params.patientName) {
       whereConditions.push(ilike(clinicRecords.patientName, `%${params.patientName}%`));
     }
@@ -165,7 +165,7 @@ export class ClinicService {
     const existing = await this.db
       .select({ id: clinicRecords.id })
       .from(clinicRecords)
-      .where(and(eq(clinicRecords.id, id), eq(clinicRecords.userId, userId)))
+      .where(and(eq(clinicRecords.id, id), or(eq(clinicRecords.userId, userId), isNull(clinicRecords.userId))))
       .limit(1);
     if (existing.length === 0) throw new NotFoundException('病历不存在');
 
@@ -200,7 +200,7 @@ export class ClinicService {
   async delete(id: string, userId: string): Promise<void> {
     const deleted = await this.db
       .delete(clinicRecords)
-      .where(and(eq(clinicRecords.id, id), eq(clinicRecords.userId, userId)))
+      .where(and(eq(clinicRecords.id, id), or(eq(clinicRecords.userId, userId), isNull(clinicRecords.userId))))
       .returning({ id: clinicRecords.id });
     if (deleted.length === 0) throw new NotFoundException('病历不存在');
   }
@@ -212,7 +212,7 @@ export class ClinicService {
     if (!ids || ids.length === 0) return { deletedCount: 0 };
     const deleted = await this.db
       .delete(clinicRecords)
-      .where(and(inArray(clinicRecords.id, ids), eq(clinicRecords.userId, userId)))
+      .where(and(inArray(clinicRecords.id, ids), or(eq(clinicRecords.userId, userId), isNull(clinicRecords.userId))))
       .returning({ id: clinicRecords.id });
     return { deletedCount: deleted.length };
   }

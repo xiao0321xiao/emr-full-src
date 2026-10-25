@@ -1674,8 +1674,8 @@ export const medications: Record<string, MedicationInfo> = {
     appearance: '本品为硬胶囊，内容物为白色至类白色粉末。',
     specifications: ['20mg', '10mg', '60mg（分散片）'],
     indications: [
-      '重性抑郁障碍（MDD）',
-      '强迫症（OCD），成人及8岁以上儿童',
+      '抑郁症MDD',
+      '强迫症，成人及8岁以上儿童',
       '神经性贪食症，用于减少贪食和导泻行为',
       '惊恐障碍，伴或不伴广场恐怖',
       '社交焦虑障碍（社交恐惧症）',
@@ -1875,11 +1875,11 @@ export const medications: Record<string, MedicationInfo> = {
     specifications: ['20mg', '10mg', '30mg', '40mg'],
     indications: [
       '重性抑郁障碍',
-      '强迫症（OCD）',
+      '强迫症',
       '惊恐障碍，伴或不伴广场恐怖',
       '社交焦虑障碍（社交恐惧症）',
-      '广泛性焦虑障碍（GAD）',
-      '创伤后应激障碍（PTSD）',
+      '广泛性焦虑障碍GAD',
+      '创伤后应激障碍',
       '经前期烦躁障碍（PMDD）',
     ],
     dosageRange: '抑郁症：起始 10-20mg/日，晨服，有效剂量 20-50mg/日。',
@@ -2072,18 +2072,18 @@ export const medications: Record<string, MedicationInfo> = {
     appearance: '本品为薄膜衣片，除去包衣后显白色或类白色。',
     specifications: ['50mg', '100mg', '25mg'],
     indications: [
-      '重性抑郁障碍（MDD）',
-      '强迫症（OCD），成人及6岁以上儿童',
+      '抑郁症MDD',
+      '强迫症，成人及6岁以上儿童',
       '惊恐障碍，伴或不伴广场恐怖',
       '社交焦虑障碍（社交恐惧症）',
-      '创伤后应激障碍（PTSD）',
-      '广泛性焦虑障碍（GAD）',
+      '创伤后应激障碍',
+      '广泛性焦虑障碍GAD',
       '经前期烦躁障碍（PMDD）',
       '产后抑郁症',
     ],
     dosageRange: '抑郁症：起始 50mg/日，有效剂量 50-200mg/日，每日一次。',
     dosageAdult:
-      '抑郁症：起始剂量 50mg/日，每日一次，早晚均可。若2-4周后疗效不明显，可每周增加 50mg，最大剂量 200mg/日。强迫症：起始剂量 50mg/日，根据疗效每周增加 50mg，有效剂量一般为 100-200mg/日，最大 200mg/日。惊恐障碍：起始剂量 25mg/日（避免起始惊恐加重），一周后增至 50mg/日，根据疗效每周增加 50mg，最大 200mg/日。社交焦虑障碍/PTSD/广泛性焦虑障碍：起始剂量 50mg/日，根据疗效调整，一般 50-200mg/日。经前期烦躁障碍：50mg/日，可连续服用或仅黄体期服用。停药需逐渐减量。',
+      '抑郁症：起始剂量 50mg/日，每日一次，早晚均可。若2-4周后疗效不明显，可每周增加 50mg，最大剂量 200mg/日。强迫症：起始剂量 50mg/日，根据疗效每周增加 50mg，有效剂量一般为 100-200mg/日，最大 200mg/日。惊恐障碍：起始剂量 25mg/日（避免起始惊恐加重），一周后增至 50mg/日，根据疗效每周增加 50mg，最大 200mg/日。社交焦虑障碍/创伤后应激障碍/广泛性焦虑障碍：起始剂量 50mg/日，根据疗效调整，一般 50-200mg/日。经前期烦躁障碍：50mg/日，可连续服用或仅黄体期服用。停药需逐渐减量。',
     dosageElderly:
       '老年患者起始剂量为 25mg/日，加量宜慢，最大剂量一般不超过 100-150mg/日。老年患者清除率降低，应使用最低有效剂量。',
     dosageChildren:
@@ -2379,12 +2379,12 @@ export const medications: Record<string, MedicationInfo> = {
     appearance: '本品为薄膜衣片，除去包衣后显白色或类白色。',
     specifications: ['10mg', '5mg', '20mg'],
     indications: [
-      '重性抑郁障碍（MDD）',
-      '广泛性焦虑障碍（GAD）',
+      '抑郁症MDD',
+      '广泛性焦虑障碍GAD',
       '惊恐障碍，伴或不伴广场恐怖',
       '社交焦虑障碍（社交恐惧症）',
-      '强迫症（OCD）',
-      '创伤后应激障碍（PTSD）（超说明书）',
+      '强迫症',
+      '创伤后应激障碍（超说明书）',
     ],
     dosageRange: '抑郁症：起始 10mg/日，有效剂量 10-20mg/日，每日一次。',
     dosageAdult:
@@ -2578,11 +2578,11 @@ export const medications: Record<string, MedicationInfo> = {
     appearance: '本品为硬胶囊（缓释胶囊），内容物为白色至类白色球形小丸；或白色薄膜衣片。',
     specifications: ['75mg（缓释）', '150mg（缓释）', '25mg（速释）', '37.5mg（缓释）'],
     indications: [
-      '重性抑郁障碍（MDD）',
-      '广泛性焦虑障碍（GAD）',
+      '抑郁症MDD',
+      '广泛性焦虑障碍GAD',
       '社交焦虑障碍（社交恐惧症）',
       '惊恐障碍，伴或不伴广场恐怖',
-      '创伤后应激障碍（PTSD）',
+      '创伤后应激障碍',
       '经前期烦躁障碍（PMDD）（超说明书）',
       '糖尿病周围神经痛（超说明书）',
     ],
@@ -2775,8 +2775,8 @@ export const medications: Record<string, MedicationInfo> = {
     appearance: '本品为肠溶胶囊，内容物为白色至类白色球形小丸；或薄膜衣片。',
     specifications: ['60mg', '30mg', '20mg'],
     indications: [
-      '重性抑郁障碍（MDD）',
-      '广泛性焦虑障碍（GAD）',
+      '抑郁症MDD',
+      '广泛性焦虑障碍GAD',
       '糖尿病周围神经病理性疼痛',
       '纤维肌痛',
       '慢性肌肉骨骼疼痛（如慢性腰痛、骨关节炎疼痛）',
@@ -3022,7 +3022,7 @@ export const medications: Record<string, MedicationInfo> = {
     appearance: '本品为薄膜衣片，除去包衣后显白色或类白色。',
     specifications: ['30mg', '15mg', '45mg'],
     indications: [
-      '重性抑郁障碍（MDD）',
+      '抑郁症MDD',
       '伴失眠的抑郁症',
       '伴食欲下降和体重减轻的抑郁症',
       '焦虑障碍（广泛性焦虑障碍、惊恐障碍等，辅助治疗）',
@@ -3411,20 +3411,20 @@ export const medications: Record<string, MedicationInfo> = {
     appearance: '本品为薄膜衣片，除去包衣后显白色或类白色。',
     specifications: ['75mg（速释）', '150mg（缓释）', '300mg（缓释）'],
     indications: [
-      '重性抑郁障碍（MDD）',
+      '抑郁症MDD',
       '季节性情感障碍（SAD）',
       '戒烟辅助治疗',
-      '注意缺陷多动障碍（ADHD，超说明书）',
+      '注意缺陷多动障碍（超说明书）',
       'SSRI所致性功能障碍的辅助治疗',
       '双相抑郁（与心境稳定剂合用，超说明书）',
     ],
     dosageRange: '抑郁症：起始 150mg/日晨起服，有效剂量 300mg/日，缓释片分1-2次。',
     dosageAdult:
-      '抑郁症（缓释片）：起始剂量 150mg/日，早晨服用。3-7天后可增至 300mg/日，分1-2次服用（缓释片可一次服用）。最大剂量 450mg/日，单次剂量不超过 150mg（速释）或 300mg（缓释）。季节性情感障碍：秋季开始，起始 150mg/日，增至 300mg/日，春季停药。戒烟：起始 150mg/日，3天后增至 300mg/日，持续7-12周。ADHD：150-300mg/日。剂量调整需缓慢，避免快速加量增加癫痫风险。',
+      '抑郁症（缓释片）：起始剂量 150mg/日，早晨服用。3-7天后可增至 300mg/日，分1-2次服用（缓释片可一次服用）。最大剂量 450mg/日，单次剂量不超过 150mg（速释）或 300mg（缓释）。季节性情感障碍：秋季开始，起始 150mg/日，增至 300mg/日，春季停药。戒烟：起始 150mg/日，3天后增至 300mg/日，持续7-12周。注意缺陷多动障碍：150-300mg/日。剂量调整需缓慢，避免快速加量增加癫痫风险。',
     dosageElderly:
       '老年患者应减量使用，起始剂量为成人的 1/2，加量宜慢，最大剂量一般不超过 300mg/日。老年患者清除率降低，癫痫和心血管副作用风险增加。',
     dosageChildren:
-      '18岁以下儿童青少年抑郁症不推荐常规使用。ADHD可在专科评估后使用，但需密切监测自杀风险和癫痫风险。',
+      '18岁以下儿童青少年抑郁症不推荐常规使用。注意缺陷多动障碍可在专科评估后使用，但需密切监测自杀风险和癫痫风险。',
     commonSideEffects: [
       '失眠、焦虑、躁动（激活效应）',
       '口干、头痛',
@@ -3520,14 +3520,14 @@ export const medications: Record<string, MedicationInfo> = {
       pregnancy: '妊娠期慎用。',
       lactation: '哺乳期慎用。',
       elderly: '老年患者剂量酌减。',
-      children: '儿童青少年抑郁症不推荐，ADHD需专科评估。',
+      children: '儿童青少年抑郁症不推荐，注意缺陷多动障碍需专科评估。',
     },
     pregnancy:
       '妊娠期使用安非他酮需权衡获益和风险。妊娠早期使用数据显示不明显增加重大畸形风险，相对安全。已有较多数据支持安非他酮在妊娠期的安全性。但妊娠晚期暴露可能导致新生儿出现适应不良和撤药症状。妊娠期抑郁治疗应综合考虑，对于担心体重增加或嗜睡的孕妇，安非他酮是一个较好的选择。',
     lactation:
       '安非他酮及其代谢物可分泌入乳汁，乳汁中药物浓度相对较低，乳儿暴露剂量约为母体体重校正剂量的2%以下。多数研究未发现明显不良反应，但数据有限。哺乳期应权衡获益和风险，应使用最低有效剂量并观察婴儿反应。',
     pediatricUse:
-      '安非他酮在儿童青少年抑郁症中的安全性和有效性数据有限，不推荐常规使用。对于ADHD，安非他酮可作为二线选择，但需在专科医师严格评估后使用，从小剂量开始逐步调整，密切监测自杀风险和癫痫风险。',
+      '安非他酮在儿童青少年抑郁症中的安全性和有效性数据有限，不推荐常规使用。对于注意缺陷多动障碍，安非他酮可作为二线选择，但需在专科医师严格评估后使用，从小剂量开始逐步调整，密切监测自杀风险和癫痫风险。',
     geriatricUse:
       '老年患者使用安非他酮时清除率降低，血药浓度升高。老年患者更易出现心血管副作用（心动过速、血压升高）、焦虑和失眠。应从低剂量开始，加量宜慢，最大剂量一般不超过 300mg/日。安非他酮无镇静和体重增加副作用，对老年患者是一个优势，但需注意癫痫和跌倒风险。',
     overdose:
@@ -5243,7 +5243,7 @@ export const medications: Record<string, MedicationInfo> = {
     appearance: '本品为白色或类白色片。',
     specifications: ['0.4mg', '0.5mg', '1mg'],
     indications: [
-      '广泛性焦虑障碍（GAD）',
+      '广泛性焦虑障碍GAD',
       '惊恐障碍，伴或不伴广场恐怖',
       '社交焦虑障碍',
       '抑郁症伴发的焦虑症状（短期辅助治疗）',
@@ -7061,11 +7061,11 @@ export const medications: Record<string, MedicationInfo> = {
     categoryName: '精神兴奋剂与注意缺陷治疗药',
     subCategory: '中枢兴奋剂',
     indications: [
-      '注意缺陷多动障碍（ADHD）',
+      '注意缺陷多动障碍',
       '发作性睡病',
       '抑郁症（难治性辅助）',
     ],
-    dosageRange: 'ADHD：起始 5mg 每日2-3次，逐增至 20-60mg/日分次服用。',
+    dosageRange: '注意缺陷多动障碍：起始 5mg 每日2-3次，逐增至 20-60mg/日分次服用。',
     commonSideEffects: [
       '食欲下降、体重减轻',
       '失眠',
@@ -7103,7 +7103,7 @@ export const medications: Record<string, MedicationInfo> = {
       pregnancy: '妊娠期慎用，需充分权衡利弊。',
       lactation: '哺乳期禁用。',
       elderly: '老年患者起始剂量低，监测心血管反应。',
-      children: '儿童ADHD常用，6岁以上使用，需监测生长发育。',
+      children: '儿童注意缺陷多动障碍常用，6岁以上使用，需监测生长发育。',
     },
     mechanism: '哌甲酯是中枢神经系统兴奋剂，主要通过抑制多巴胺和去甲肾上腺素再摄取，增加突触间隙单胺类神经递质浓度。速释片起效快但作用时间短（约3-4小时），需每日多次服药。',
   },
@@ -7118,10 +7118,10 @@ export const medications: Record<string, MedicationInfo> = {
     categoryName: '精神兴奋剂与注意缺陷治疗药',
     subCategory: '中枢兴奋剂',
     indications: [
-      '注意缺陷多动障碍（ADHD）',
+      '注意缺陷多动障碍',
       '发作性睡病',
     ],
-    dosageRange: 'ADHD：起始 18mg/日晨起服，根据疗效调整，常用 18-54mg/日。',
+    dosageRange: '注意缺陷多动障碍：起始 18mg/日晨起服，根据疗效调整，常用 18-54mg/日。',
     commonSideEffects: [
       '食欲下降、体重减轻',
       '失眠',
@@ -7158,7 +7158,7 @@ export const medications: Record<string, MedicationInfo> = {
       pregnancy: '妊娠期慎用。',
       lactation: '哺乳期禁用。',
       elderly: '老年患者起始剂量低。',
-      children: '儿童ADHD一线用药，6岁以上使用，监测生长发育。',
+      children: '儿童注意缺陷多动障碍一线用药，6岁以上使用，监测生长发育。',
     },
     mechanism: '哌甲酯的渗透泵控释剂型（OROS），口服后持续释放12小时，血药浓度平稳，一次服药覆盖全天学业和活动时间。作用机制同速释哌甲酯。',
   },
@@ -7172,10 +7172,10 @@ export const medications: Record<string, MedicationInfo> = {
     categoryName: '精神兴奋剂与注意缺陷治疗药',
     subCategory: '中枢兴奋剂',
     indications: [
-      '注意缺陷多动障碍（ADHD）',
+      '注意缺陷多动障碍',
       '发作性睡病',
     ],
-    dosageRange: 'ADHD：起始 5mg 每日1-2次，逐增至 20-60mg/日。',
+    dosageRange: '注意缺陷多动障碍：起始 5mg 每日1-2次，逐增至 20-60mg/日。',
     commonSideEffects: [
       '食欲下降、体重减轻',
       '失眠',
@@ -7215,7 +7215,7 @@ export const medications: Record<string, MedicationInfo> = {
       pregnancy: '妊娠期禁用或仅在严格评估后使用。',
       lactation: '哺乳期禁用。',
       elderly: '老年患者慎用。',
-      children: '儿童ADHD可使用，需专科医生评估和监测。',
+      children: '儿童注意缺陷多动障碍可使用，需专科医生评估和监测。',
     },
     mechanism: '等摩尔比例的右旋安非他明和左旋安非他明盐混合物。促进多巴胺和去甲肾上腺素释放，并抑制其再摄取，中枢兴奋作用强。',
   },
@@ -7229,7 +7229,7 @@ export const medications: Record<string, MedicationInfo> = {
     categoryName: '精神兴奋剂与注意缺陷治疗药',
     subCategory: '非兴奋剂',
     indications: [
-      '注意缺陷多动障碍（ADHD）',
+      '注意缺陷多动障碍',
     ],
     dosageRange: '体重≤70kg：起始 0.5mg/kg/日，1周后增至 1.2mg/kg/日。体重>70kg：起始 40mg/日，增至 80-100mg/日。',
     commonSideEffects: [
@@ -7266,9 +7266,9 @@ export const medications: Record<string, MedicationInfo> = {
       pregnancy: '妊娠期慎用。',
       lactation: '哺乳期禁用。',
       elderly: '老年患者安全性数据有限。',
-      children: '儿童ADHD一线非兴奋剂治疗，6岁以上使用。',
+      children: '儿童注意缺陷多动障碍一线非兴奋剂治疗，6岁以上使用。',
     },
-    mechanism: '选择性去甲肾上腺素再摄取抑制剂（NRI），增加前额叶皮质去甲肾上腺素和多巴胺水平。非中枢兴奋剂，无滥用潜力，适用于有物质滥用风险或不适合兴奋剂的ADHD患者。',
+    mechanism: '选择性去甲肾上腺素再摄取抑制剂（NRI），增加前额叶皮质去甲肾上腺素和多巴胺水平。非中枢兴奋剂，无滥用潜力，适用于有物质滥用风险或不适合兴奋剂的注意缺陷多动障碍患者。',
   },
   'guanfacine': {
     key: 'guanfacine',
@@ -7280,10 +7280,10 @@ export const medications: Record<string, MedicationInfo> = {
     categoryName: '精神兴奋剂与注意缺陷治疗药',
     subCategory: '非兴奋剂',
     indications: [
-      '注意缺陷多动障碍（ADHD，6岁以上儿童和青少年）',
+      '注意缺陷多动障碍（6岁以上儿童和青少年）',
       '高血压（原适应症）',
     ],
-    dosageRange: 'ADHD缓释片：起始 1mg/日，逐增至 2-4mg/日，每日一次。',
+    dosageRange: '注意缺陷多动障碍缓释片：起始 1mg/日，逐增至 2-4mg/日，每日一次。',
     commonSideEffects: [
       '嗜睡、疲劳',
       '头晕、头痛',
@@ -7313,7 +7313,7 @@ export const medications: Record<string, MedicationInfo> = {
       pregnancy: '妊娠期慎用。',
       lactation: '哺乳期慎用。',
       elderly: '老年患者慎用，监测血压和心率。',
-      children: '儿童ADHD可用于6岁以上，常作为辅助用药。',
+      children: '儿童注意缺陷多动障碍可用于6岁以上，常作为辅助用药。',
     },
     mechanism: '选择性α2A肾上腺素受体激动剂，作用于前额叶皮质的α2A受体，改善注意功能和冲动控制。非兴奋剂，无滥用风险。对多动、冲动和攻击性症状效果较好。',
   },
@@ -7328,12 +7328,12 @@ export const medications: Record<string, MedicationInfo> = {
     subCategory: '非兴奋剂',
     indications: [
       '高血压',
-      'ADHD（超说明书，尤其是伴抽动或睡眠问题者）',
+      '注意缺陷多动障碍（超说明书，尤其是伴抽动或睡眠问题者）',
       'Tourette综合征',
       '阿片类戒断',
       '戒烟辅助',
     ],
-    dosageRange: 'ADHD：起始 0.05mg 每日2次，逐增至 0.1-0.4mg/日分2-3次。',
+    dosageRange: '注意缺陷多动障碍：起始 0.05mg 每日2次，逐增至 0.1-0.4mg/日分2-3次。',
     commonSideEffects: [
       '嗜睡、疲劳',
       '口干',
@@ -7365,9 +7365,9 @@ export const medications: Record<string, MedicationInfo> = {
       pregnancy: '妊娠期慎用。',
       lactation: '哺乳期禁用。',
       elderly: '老年患者起始剂量低，监测血压。',
-      children: '儿童可用于ADHD和抽动障碍，需在专科医生指导下使用。',
+      children: '儿童可用于注意缺陷多动障碍和抽动障碍，需在专科医生指导下使用。',
     },
-    mechanism: 'α2肾上腺素受体激动剂（主要作用于α2A和α2B），作用于脑干延髓腹外侧核的α2受体，降低交感神经输出，降低血压。对ADHD的作用机制与胍法辛类似，作用于前额叶皮质α2A受体。',
+    mechanism: 'α2肾上腺素受体激动剂（主要作用于α2A和α2B），作用于脑干延髓腹外侧核的α2受体，降低交感神经输出，降低血压。对注意缺陷多动障碍的作用机制与胍法辛类似，作用于前额叶皮质α2A受体。',
   },
 
   // ============ 第七章 抗帕金森与锥体外系副反应药 ============

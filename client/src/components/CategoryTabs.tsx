@@ -1,16 +1,23 @@
 import { SCALE_CATEGORIES } from '@client/src/data/scales';
 
+interface ScaleCategory {
+  key: string;
+  name: string;
+}
+
 interface CategoryTabsProps {
   activeKey: string;
   onChange: (key: string) => void;
+  categories?: ScaleCategory[];
 }
 
-const CategoryTabs = ({ activeKey, onChange }: CategoryTabsProps) => {
+const CategoryTabs = ({ activeKey, onChange, categories }: CategoryTabsProps) => {
+  const items = categories ?? SCALE_CATEGORIES;
   return (
     <div className="border-b border-gray-200 bg-white sticky top-0 z-10">
       <div className="max-w-[960px] mx-auto px-4 md:px-6 overflow-x-auto">
         <div className="flex gap-1 md:gap-2 min-w-max">
-          {SCALE_CATEGORIES.map((cat) => {
+          {items.map((cat) => {
             const isActive = cat.key === activeKey;
             return (
               <button

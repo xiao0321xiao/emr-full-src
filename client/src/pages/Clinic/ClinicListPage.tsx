@@ -26,10 +26,10 @@ import {
   getAllRecords as getLocalRecords,
   deleteRecord as deleteLocalRecord,
   batchDeleteRecords as batchDeleteLocalRecords,
-  getDepartmentDisplay,
   cleanupOrphanServerRecords,
   type ClinicRecord as LocalClinicRecord,
 } from '@client/src/data/clinic';
+import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { formatAge } from '@client/src/utils/format-age';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';

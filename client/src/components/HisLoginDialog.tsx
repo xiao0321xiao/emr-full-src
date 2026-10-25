@@ -1,0 +1,160 @@
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { User, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@client/src/components/ui/dialog';
+import { useHisAuth } from '@client/src/contexts/HisAuthContext';
+
+interface HisLoginDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+export default function HisLoginDialog({ open, onOpenChange }: HisLoginDialogProps) {
+  const { login, isAuthenticated } = useHisAuth();
+  const navigate = useNavigate();
+  const [employeeNo, setEmployeeNo] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  // 弹窗打开时重置表单
+  useEffect(() => {
+    if (open) {
+      setEmployeeNo('');
+      setPassword('');
+      setError('');
+      setShowPassword(false);
+    }
+  }, [open]);
+
+  // 已登录时自动跳转
+  useEffect(() => {
+    if (open && isAuthenticated) {
+      onOpenChange(false);
+      navigate('/his/dashboard');
+    }
+  }, [open, isAuthenticated, navigate, onOpenChange]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    if (!employeeNo.trim()) {
+      setError('请输入工号');
+      return;
+    }
+    if (!password) {
+      setError('请输入密码');
+      return;
+    }
+
+    setLoading(true);
+    const success = await login(employeeNo.trim(), password);
+    if (success) {
+      toast.success('登录成功');
+      onOpenChange(false);
+      navigate('/his/dashboard');
+    } else {
+      setError('工号或密码错误');
+    }
+    setLoading(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[420px]">
+        <DialogHeader>
+          <DialogTitle className="text-center text-lg font-bold text-[#dd6b20]">
+            奶龙国第一人民医院 HIS 系统登录
+          </DialogTitle>
+          <DialogDescription className="text-center">
+            请使用您的工号登录 HIS 系统
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+          <div className="relative">
+            <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+            <Input
+              id="dialog-employeeNo"
+              value={employeeNo}
+              onChange={(e) => setEmployeeNo(e.target.value)}
+              placeholder="请输入工号"
+              autoComplete="username"
+              autoFocus
+              className="pl-10 h-11 bg-slate-50 border-slate-200 focus:bg-white"
+            />
+          </div>
+
+          <div className="relative">
+            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+            <Input
+              id="dialog-password"
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="请输入密码"
+              autoComplete="current-password"
+              className="pl-10 pr-10 h-11 bg-slate-50 border-slate-200 focus:bg-white"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+              aria-label={showPassword ? '隐藏密码' : '显示密码'}
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+
+          {error && (
+            <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 px-3 py-2 rounded-md">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="flex items-center gap-3 pt-1">
+            <Button
+              type="submit"
+              disabled={loading}
+              className="flex-1 h-11 text-white font-medium"
+              style={{ backgroundColor: '#38a169' }}
+            >
+              {loading ? '登录中...' : '登 录'}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              className="h-11 px-5 text-slate-500 border-slate-300"
+            >
+              取消
+            </Button>
+          </div>
+
+          <div className="text-center text-xs text-slate-400 pt-3 border-t border-slate-100">
+            <p>
+              初始工号：<span className="font-mono text-blue-600">0001</span> / 密码：
+              <span className="font-mono text-blue-600">010321</span>
+            </p>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

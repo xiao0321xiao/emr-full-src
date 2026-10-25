@@ -140,7 +140,7 @@ export default function MhProfilePage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-400 to-amber-500 flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">VIP</span>
+                  <span className="text-white font-bold text-xs">贵宾(VIP)</span>
                 </div>
                 <div>
                   <div className="font-medium text-slate-800">开通会员</div>

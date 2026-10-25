@@ -32,6 +32,7 @@ import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as hisApi from '@client/src/api/his';
 import type { HisDepartment } from '@shared/api.interface';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 
 interface DepartmentExtra {
   location: string;
@@ -56,20 +57,15 @@ const DEPT_TYPE_MAP: Record<string, { label: string; deptType: 'clinical' | 'med
 const DEPT_TYPE_OPTIONS = Object.keys(DEPT_TYPE_MAP);
 
 // 默认科室数据（后端失败时兜底）
-const FALLBACK_DEPARTMENTS: DepartmentFull[] = [
-  { id: 'dept-001', code: 'XNK', name: '心内科', deptType: 'clinical', description: '', typeLabel: '临床', location: '门诊楼3层', phone: '8888-1001', director: '', bedCount: 60, status: 'active' },
-  { id: 'dept-002', code: 'HXNK', name: '呼吸内科', deptType: 'clinical', description: '', typeLabel: '临床', location: '门诊楼3层', phone: '8888-1002', director: '', bedCount: 50, status: 'active' },
-  { id: 'dept-003', code: 'XHNK', name: '消化内科', deptType: 'clinical', description: '', typeLabel: '临床', location: '门诊楼4层', phone: '8888-1003', director: '', bedCount: 45, status: 'active' },
-  { id: 'dept-004', code: 'SJNK', name: '神经内科', deptType: 'clinical', description: '', typeLabel: '临床', location: '门诊楼4层', phone: '8888-1004', director: '', bedCount: 40, status: 'active' },
-  { id: 'dept-005', code: 'PWK', name: '普外科', deptType: 'clinical', description: '', typeLabel: '临床', location: '外科楼2层', phone: '8888-2001', director: '', bedCount: 55, status: 'active' },
-  { id: 'dept-006', code: 'GK', name: '骨科', deptType: 'clinical', description: '', typeLabel: '临床', location: '外科楼3层', phone: '8888-2002', director: '', bedCount: 60, status: 'active' },
-  { id: 'dept-007', code: 'FCK', name: '妇产科', deptType: 'clinical', description: '', typeLabel: '临床', location: '妇产楼2层', phone: '8888-3001', director: '', bedCount: 50, status: 'active' },
-  { id: 'dept-008', code: 'EK', name: '儿科', deptType: 'clinical', description: '', typeLabel: '临床', location: '儿科楼2层', phone: '8888-4001', director: '', bedCount: 45, status: 'active' },
-  { id: 'dept-009', code: 'JZK', name: '急诊科', deptType: 'clinical', description: '', typeLabel: '临床', location: '急诊楼1层', phone: '8888-5001', director: '', bedCount: 30, status: 'active' },
-  { id: 'dept-010', code: 'FSK', name: '放射科', deptType: 'medical_tech', description: '', typeLabel: '医技', location: '医技楼1层', phone: '8888-7001', director: '', bedCount: 0, status: 'active' },
-  { id: 'dept-011', code: 'JYK', name: '检验科', deptType: 'medical_tech', description: '', typeLabel: '医技', location: '医技楼2层', phone: '8888-7002', director: '', bedCount: 0, status: 'active' },
-  { id: 'dept-012', code: 'YJK', name: '药剂科', deptType: 'medical_tech', description: '', typeLabel: '医技', location: '医技楼3层', phone: '8888-7003', director: '', bedCount: 0, status: 'active' },
-];
+const FALLBACK_DEPARTMENTS: DepartmentFull[] = EXTRA_DEPARTMENTS.map((d, i) => ({
+  ...d,
+  typeLabel: getTypeLabel(d.deptType),
+  location: '',
+  phone: '',
+  director: '',
+  bedCount: i < 20 ? 30 + ((i * 7) % 40) : 0,
+  status: 'active' as const,
+}));
 
 function getTypeLabel(dt: string): string {
   for (const key of DEPT_TYPE_OPTIONS) {

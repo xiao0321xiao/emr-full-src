@@ -96,7 +96,6 @@ function exportReportAsText(record: HistoryRecord) {
   const lines = [
     '==============================================',
     '           临床生化检验报告单',
-    '   CLINICAL BIOCHEMISTRY REPORT',
     '==============================================',
     '',
     `报告编号：${record.id}`,

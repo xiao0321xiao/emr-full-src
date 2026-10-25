@@ -135,7 +135,7 @@ export default function DrugCatalogPage() {
 
   const getStatusBadge = (status: string, otc: boolean) => {
     if (status === 'outofstock') return <Badge className="text-xs bg-red-100 text-red-700">缺货</Badge>;
-    if (otc) return <Badge className="text-xs bg-green-100 text-green-700">OTC</Badge>;
+    if (otc) return <Badge className="text-xs bg-green-100 text-green-700">非处方药(OTC)</Badge>;
     return <Badge className="text-xs bg-blue-100 text-blue-700">处方药</Badge>;
   };
 
@@ -288,7 +288,7 @@ export default function DrugCatalogPage() {
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-green-100 flex items-center justify-center"><BookOpen className="w-4 h-4 text-green-600" /></div>
-              <div><div className="text-xl font-bold text-green-600">{otcCount}</div><div className="text-xs text-slate-500">OTC药品</div></div>
+              <div><div className="text-xl font-bold text-green-600">{otcCount}</div><div className="text-xs text-slate-500">非处方药(OTC)</div></div>
             </div>
           </CardContent>
         </Card>

@@ -3,11 +3,13 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Stethoscope, ArrowRight, X, FileText, Search, Shield, UserPlus, Check } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
-  DEPARTMENTS,
   savePendingRegistration,
-  getDepartmentName,
   type RegistrationForm,
 } from '@client/src/data/clinic';
+import {
+  CLINIC_DEPARTMENTS as DEPARTMENTS,
+  getClinicDepartmentName as getDepartmentName,
+} from '@client/src/data/departments-extra';
 import { searchPatients, addPatient } from '@client/src/store/patientStore';
 import type { Patient } from '@client/src/store/patientStore';
 

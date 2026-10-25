@@ -116,7 +116,7 @@ export default function NisVitalSignsPage() {
   };
 
   const handleExport = () => {
-    const headers = ['患者', '床号', '测量时间', '体温(℃)', '脉搏(次/分)', '呼吸(次/分)', '血压(mmHg)', 'SpO2(%)', '护士'];
+    const headers = ['患者', '床号', '测量时间', '体温(℃)', '脉搏(次/分)', '呼吸(次/分)', '血压(mmHg)', '血氧饱和度 SpO₂(%)', '护士'];
     const rows = filtered.map((r) => [
       r.patient,
       r.bed,
@@ -263,7 +263,7 @@ export default function NisVitalSignsPage() {
               <Input className="h-9 text-sm" placeholder="120/80" value={newRecord.bp} onChange={(e) => setNewRecord((p) => ({ ...p, bp: e.target.value }))} />
             </div>
             <div>
-              <label className="text-xs text-slate-500 mb-1 block">SpO2(%)</label>
+              <label className="text-xs text-slate-500 mb-1 block">血氧饱和度 SpO₂(%)</label>
               <Input className="h-9 text-sm" placeholder="98" value={newRecord.spo2} onChange={(e) => setNewRecord((p) => ({ ...p, spo2: e.target.value }))} />
             </div>
             <div className="flex items-end">
@@ -304,7 +304,7 @@ export default function NisVitalSignsPage() {
                 <TableHead>脉搏(次/分)</TableHead>
                 <TableHead>呼吸(次/分)</TableHead>
                 <TableHead>血压(mmHg)</TableHead>
-                <TableHead>SpO2(%)</TableHead>
+                <TableHead>血氧饱和度 SpO₂(%)</TableHead>
                 <TableHead>护士</TableHead>
                 <TableHead className="text-right">操作</TableHead>
               </TableRow>
@@ -378,7 +378,7 @@ export default function NisVitalSignsPage() {
                   <Input className="h-9 text-sm mt-1" value={editForm.bp} onChange={(e) => setEditForm((p) => ({ ...p, bp: e.target.value }))} />
                 </div>
                 <div className="col-span-2">
-                  <Label className="text-xs text-slate-400">SpO2(%)</Label>
+                  <Label className="text-xs text-slate-400">血氧饱和度 SpO₂(%)</Label>
                   <Input className="h-9 text-sm mt-1" value={editForm.spo2} onChange={(e) => setEditForm((p) => ({ ...p, spo2: e.target.value }))} />
                 </div>
               </div>

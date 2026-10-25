@@ -200,11 +200,9 @@ export default function ConsentCriticalPage() {
            <img src="${nailongEmblem}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
            <div style="text-align:left;">
               <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">奶龙国第一人民医院</div>
-             <div style="font-size:12px;color:#666;margin-top:2px;letter-spacing:0.22em;text-align:justify;text-align-last:justify;">Nailong First People&apos;s Hospital</div>
            </div>
          </div>
          <div class="print-title">病危(重)通知书</div>
-         <div class="print-subtitle">Critical Condition Notification</div>
          <div class="print-divider"></div>
        </div>
       <div class="patient-info">
@@ -273,7 +271,6 @@ export default function ConsentCriticalPage() {
   };
 
   const levelText = form.level === 'critical' ? '病 危 通 知 书' : '病 重 通 知 书';
-  const levelEn = form.level === 'critical' ? 'Critical Condition Notice' : 'Serious Condition Notice';
 
   return (
     <div className="consent-critical-page space-y-4 pb-8">
@@ -331,15 +328,9 @@ export default function ConsentCriticalPage() {
                 <div className="text-3xl font-bold text-slate-800 tracking-wide">
                   奶龙国第一人民医院
                 </div>
-               <div
-                 className="text-xs text-slate-500 mt-0.5"
-                 style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
-               >
-                 Nailong First People&apos;s Hospital
-               </div>
-             </div>
-           </div>
-           <div className="text-right text-xs text-slate-500 mt-2 w-full">
+              </div>
+            </div>
+            <div className="text-right text-xs text-slate-500 mt-2 w-full">
              <div>病案号：{form.patientNo}</div>
            </div>
          </div>
@@ -349,10 +340,9 @@ export default function ConsentCriticalPage() {
             <div className="text-center mb-6">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-100 text-red-700 mb-3">
                 <AlertOctagon className="w-5 h-5" />
-                <span className="font-bold">{levelText}</span>
-                <AlertOctagon className="w-5 h-5" />
-              </div>
-              <p className="text-slate-500 text-sm">{levelEn}</p>
+              <span className="font-bold">{levelText}</span>
+                 <AlertOctagon className="w-5 h-5" />
+               </div>
             </div>
 
             <div className="mb-4 flex justify-end print:hidden">

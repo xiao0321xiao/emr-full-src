@@ -4218,7 +4218,7 @@ export class HisService implements OnModuleInit {
 
       const mdtRecordNo = 'MZ202610242199';
       const departments = ['精神科', '泌尿外科', '眼科', '肛肠科', '内分泌科'];
-      const doctorName = '乐可,张明,李华,王强,赵敏';
+      const doctorName = '乐可,乐海,乐安,乐平,乐康';
 
       const physicalExam = {
         consciousness: ['清晰'],

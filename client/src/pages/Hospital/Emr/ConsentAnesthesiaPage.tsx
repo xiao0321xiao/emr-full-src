@@ -231,11 +231,9 @@ export default function ConsentAnesthesiaPage() {
            <img src="${nailongEmblem}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
            <div style="text-align:left;">
               <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">奶龙国第一人民医院</div>
-             <div style="font-size:12px;color:#666;margin-top:2px;letter-spacing:0.22em;text-align:justify;text-align-last:justify;">Nailong First People&apos;s Hospital</div>
            </div>
          </div>
          <div class="print-title">麻醉知情同意书</div>
-         <div class="print-subtitle">Informed Consent for Anesthesia</div>
          <div class="print-divider"></div>
        </div>
       <div class="patient-info">
@@ -354,23 +352,16 @@ export default function ConsentAnesthesiaPage() {
                 <div className="text-3xl font-bold text-slate-800 tracking-wide">
                   奶龙国第一人民医院
                 </div>
-               <div
-                 className="text-xs text-slate-500 mt-0.5"
-                 style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify' }}
-               >
-                 Nailong First People&apos;s Hospital
-               </div>
-             </div>
-           </div>
-           <div className="text-right text-xs text-slate-600 mt-2 w-full">
+              </div>
+            </div>
+            <div className="text-right text-xs text-slate-600 mt-2 w-full">
               <div>姓名：{form.patientName} &nbsp; 性别：{form.patientGender} &nbsp; 年龄：{form.patientAge}岁</div>
               <div>科室：{form.department} &nbsp; 床号：{form.bedNo} &nbsp; 病案号：{form.patientNo}</div>
            </div>
          </div>
         <Card>
           <CardContent className="p-8">
-            <h1 className="text-2xl font-bold text-center text-slate-800 mb-2">麻醉知情同意书</h1>
-            <p className="text-center text-slate-500 text-sm mb-6">Informed Consent for Anesthesia</p>
+            <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">麻醉知情同意书</h1>
 
              <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50">
                <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">

@@ -227,7 +227,6 @@ export default function ReportPage() {
     if (!selectedReport) return;
     const lines: string[] = [];
     lines.push('临床生化检验报告单');
-    lines.push('CLINICAL BIOCHEMISTRY REPORT');
     lines.push('='.repeat(50));
     lines.push('');
     lines.push('【患者信息】');
@@ -561,7 +560,6 @@ export default function ReportPage() {
                 {/* 报告标题 */}
                 <div className="text-center mb-6 pb-4 border-b border-slate-200">
                   <h2 className="text-xl font-bold text-slate-800">临床生化检验报告单</h2>
-                  <p className="text-sm text-slate-500 mt-1">CLINICAL BIOCHEMISTRY REPORT</p>
                 </div>
 
                 {/* 患者信息 */}
