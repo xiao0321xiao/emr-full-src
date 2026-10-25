@@ -42,7 +42,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           position: 'relative',
         }}
       >
-        {/* 顶部区域：医院名 + 住院证 + 登记号 */}
+        {/* 顶部区域：医院名 + 住院证（均居中），登记号（右上角小字号） */}
         <div style={{ position: 'relative', textAlign: 'center', marginBottom: 4 }}>
           {/* 医院名称 */}
           <div
@@ -53,19 +53,24 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               color: '#000',
               letterSpacing: '0.1em',
               lineHeight: 1.3,
+              textAlign: 'center',
+              paddingRight: 120,
+              paddingLeft: 120,
             }}
           >
             奶龙国第一人民医院
           </div>
-          {/* 住院证 + 登记号行：flex布局，标题居中，登记号右对齐 */}
+          {/* 住院证标题行：包含居中的住院证 + 右侧登记号 */}
           <div
             style={{
+              position: 'relative',
+              marginTop: 8,
               display: 'flex',
               alignItems: 'flex-end',
-              marginTop: 4,
+              justifyContent: 'center',
             }}
           >
-            <div style={{ flex: 1 }} />
+            {/* 住院证：绝对居中，不参与flex挤压 */}
             <div
               style={{
                 fontFamily: FONT,
@@ -76,22 +81,42 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 lineHeight: 1.5,
                 paddingLeft: '0.8em',
                 textAlign: 'center',
-                flex: '0 0 auto',
+                position: 'absolute',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                bottom: 0,
+                whiteSpace: 'nowrap',
               }}
             >
               住&nbsp;院&nbsp;证
             </div>
+            {/* 占位用不可见元素，撑开行高 */}
             <div
               style={{
-                flex: 1,
-                textAlign: 'right',
-                fontSize: FONT_SIZE,
-                fontWeight: 'normal',
-                letterSpacing: 'normal',
                 fontFamily: FONT,
+                fontSize: 34,
+                fontWeight: 'bold',
+                letterSpacing: '0.8em',
+                lineHeight: 1.5,
+                paddingLeft: '0.8em',
+                visibility: 'hidden',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              住&nbsp;院&nbsp;证
+            </div>
+            {/* 登记号：右侧小字号，不影响标题居中 */}
+            <div
+              style={{
+                position: 'absolute',
+                right: 0,
+                bottom: 6,
+                fontFamily: FONT,
+                fontSize: 14,
+                fontWeight: 'normal',
                 color: '#000',
                 whiteSpace: 'nowrap',
-                paddingBottom: 4,
+                textAlign: 'right',
               }}
             >
               登记号：{data.registrationNo || ''}
@@ -156,7 +181,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               病情：{conditionLabel(data.condition)}
             </span>
             <span style={{ marginLeft: 40, whiteSpace: 'nowrap' }}>
-              是否日间{data.isDaycare ? '是' : '否'}
+              是否日间：{data.isDaycare ? '是' : '否'}
             </span>
           </div>
 
