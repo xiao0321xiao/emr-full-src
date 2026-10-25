@@ -1,0 +1,12 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开首页心理测评分类页，滚动检查所有量表封面不重复，至少20张卡片各不相同"},
+  {"id":2,"priority":"p0","description":"打开一份SCL-90测评报告打印预览，检查签名区多位医生签名都显示、列对齐整齐"},
+  {"id":3,"priority":"p0","description":"打开测评报告打印预览，检查处方显示为'Rx:'而非'RX:'"},
+  {"id":4,"priority":"p0","description":"测评报告打印页二维码在心理测评文字下方左侧单独一行显示"},
+  {"id":5,"priority":"p1","description":"首页向下滚动到底部，不出现两个重复的心理测评区块或标题"},
+  {"id":6,"priority":"p1","description":"打开HIS医生档案管理页，检查表格列名显示'擅长'而非'专长'，且有医生介绍列"},
+  {"id":7,"priority":"p1","description":"HIS医生档案页点击导出按钮，生成CSV/Excel下载，包含姓名/性别/职称/科室/擅长/介绍/签名状态列"},
+  {"id":8,"priority":"p1","description":"进入模拟门诊页面，医生选择器下拉能看到乐可/乐海/乐安等多位医生"},
+  {"id":9,"priority":"p1","description":"模拟门诊页面选择科室后，输入框正确回显已选科室名称"},
+  {"id":10,"priority":"p1","description":"连续操作10次以上（切换tab、打开关闭弹窗、增删处方），页面不卡死不白屏"}
+]}
