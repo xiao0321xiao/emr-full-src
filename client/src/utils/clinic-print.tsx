@@ -237,8 +237,11 @@ export function printClinicRecord(
     `;
   }
 
-  // 诊疗意见区块
+  // 诊疗意见区块（二维码紧跟心理测评下方）
   const treatmentQrHtml = qrCodeHtml || auxExamQrHtml;
+  const psychWithQrHtml = psychAssessmentHtml
+    ? `${psychAssessmentHtml}${treatmentQrHtml ? `<div>${treatmentQrHtml}</div>` : ''}`
+    : '';
   const hasTreatmentContent =
     treatmentItems.length > 0 || psychAssessmentHtml || !!auxExamQrHtml;
   const treatmentHtml = hasTreatmentContent
@@ -246,8 +249,7 @@ export function printClinicRecord(
          <div class="section-label">诊 疗 意 见：</div>
          <div class="section-body indent-list">
            ${treatmentItems.join('')}
-           ${psychAssessmentHtml}
-           ${treatmentQrHtml}
+           ${psychWithQrHtml}
          </div>
        </div>`
     : '';
@@ -256,7 +258,7 @@ export function printClinicRecord(
   const prescriptionHtml =
     record.prescriptions && record.prescriptions.length > 0
       ? `<div class="section">
-           <div class="rx-label">处方</div>
+           <div class="rx-label">RX</div>
            <div class="section-body prescription-list">
              ${record.prescriptions
                .map((p: ClinicPrescriptionItem, index: number) => {
@@ -403,7 +405,6 @@ export function printClinicRecord(
              ${showSig
                ? `<span class="sig-image-box">
                    <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
-                   <span class="sig-e-label">（电子签名）</span>
                  </span>`
                : `<span class="signature-blank"></span>`
              }

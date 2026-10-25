@@ -12,7 +12,9 @@ import {
   DialogTitle,
 } from '@client/src/components/ui/dialog';
 import { scales } from '@client/src/data/scales';
+import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
 import { createAssessment, getPublicSettings, getUserProfile } from '@client/src/api/index';
+import { getClinicRecord } from '@client/src/api/clinic';
 import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
 import { InfoForm, type UserInfo, type PublicSettings } from './InfoForm';
@@ -26,7 +28,7 @@ export const AssessmentPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const clinicRecordId = searchParams.get('clinicRecordId');
 
-  const scale = scaleKey ? scales[scaleKey] : undefined;
+  const scale = scaleKey ? ensureScaleWithQuestions(scales[scaleKey]) : undefined;
 
   const [phase, setPhase] = useState<AssessmentPhase>('info');
   const [userInfo, setUserInfo] = useState<UserInfo>({
@@ -46,13 +48,54 @@ export const AssessmentPage: React.FC = () => {
   const [settings, setSettings] = useState<PublicSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [profileLoaded, setProfileLoaded] = useState(false);
+  const [clinicRecordLoaded, setClinicRecordLoaded] = useState(!clinicRecordId);
+  const [infoReadOnly, setInfoReadOnly] = useState(false);
   const userInfoRef = useRef(userInfo);
   useEffect(() => {
     userInfoRef.current = userInfo;
   }, [userInfo]);
 
-  // 加载用户资料（登录用户自动填充）
+  // 加载病历信息（扫码进入，优先级最高，填充后锁定只读）
   useEffect(() => {
+    if (!clinicRecordId) {
+      setClinicRecordLoaded(true);
+      return;
+    }
+
+    let cancelled = false;
+    getClinicRecord(clinicRecordId)
+      .then((record) => {
+        if (cancelled) return;
+        if (record) {
+          setUserInfo((prev) => ({
+            ...prev,
+            userName: record.patientName || prev.userName,
+            gender: record.gender || prev.gender,
+            age: record.age || prev.age,
+            isAnonymous: false,
+          }));
+          setInfoReadOnly(true);
+        }
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        logger.error('加载病历信息失败', err);
+        // 失败不阻塞，降级为可编辑
+      })
+      .finally(() => {
+        if (!cancelled) setClinicRecordLoaded(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [clinicRecordId]);
+
+  // 加载用户资料（登录用户自动填充）— 病历信息已填充时跳过姓名性别年龄
+  useEffect(() => {
+    // 病历加载完成后再决定是否拉用户信息
+    if (!clinicRecordLoaded) return;
+
     const token = typeof window !== 'undefined' ? localStorage.getItem('user_token') : null;
     if (!token) {
       setProfileLoaded(true);
@@ -63,13 +106,19 @@ export const AssessmentPage: React.FC = () => {
     getUserProfile()
       .then((profile) => {
         if (cancelled) return;
-        setUserInfo((prev) => ({
-          ...prev,
-          userName: profile.realName || profile.username,
-          gender: profile.gender || prev.gender,
-          age: profile.age || prev.age,
-          isAnonymous: false,
-        }));
+        setUserInfo((prev) => {
+          // 病历模式下，只补充用户信息中没有的字段，不覆盖病历数据
+          if (infoReadOnly) {
+            return { ...prev };
+          }
+          return {
+            ...prev,
+            userName: profile.realName || profile.username,
+            gender: profile.gender || prev.gender,
+            age: profile.age || prev.age,
+            isAnonymous: false,
+          };
+        });
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -83,7 +132,7 @@ export const AssessmentPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [clinicRecordLoaded, infoReadOnly]);
 
   // 加载全局设置
   useEffect(() => {
@@ -233,7 +282,7 @@ export const AssessmentPage: React.FC = () => {
     );
   }
 
-  if (settingsLoading || !profileLoaded) {
+  if (settingsLoading || !clinicRecordLoaded || !profileLoaded) {
     return (
       <div className="mx-auto max-w-[960px] px-4 py-8">
         <div className="rounded-lg bg-white p-12 text-center shadow-sm flex flex-col items-center gap-3">
@@ -253,6 +302,7 @@ export const AssessmentPage: React.FC = () => {
           onStart={handleStart}
           onBack={handleBackHome}
           settings={settings ?? undefined}
+          readOnly={infoReadOnly}
         />
       )}
 

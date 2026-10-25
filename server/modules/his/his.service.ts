@@ -1169,8 +1169,7 @@ export class HisService implements OnModuleInit {
       .leftJoin(hisInpatients, eq(hisOrders.inpatientId, hisInpatients.id))
       .leftJoin(hisBeds, eq(hisInpatients.bedId, hisBeds.id))
       .where(where)
-      .orderBy(desc(hisOrders.createdAt))
-      .limit(200);
+      .orderBy(desc(hisOrders.createdAt));
 
     return rows.map((row) => {
       const o = row.order as any;
@@ -1361,8 +1360,7 @@ export class HisService implements OnModuleInit {
       .select()
       .from(hisPharmacyDispenses)
       .where(where)
-      .orderBy(desc(hisPharmacyDispenses.createdAt))
-      .limit(200);
+      .orderBy(desc(hisPharmacyDispenses.createdAt));
     return rows.map((row) => {
       const r = row as any;
       return { ...r, dispensedAt: toDateStr(r.dispensedAt) } as HisPharmacyDispense;
@@ -1414,8 +1412,7 @@ export class HisService implements OnModuleInit {
       .from(hisExaminationRequests)
       .leftJoin(hisInpatients, eq(hisExaminationRequests.inpatientId, hisInpatients.id))
       .where(where)
-      .orderBy(desc(hisExaminationRequests.createdAt))
-      .limit(200);
+      .orderBy(desc(hisExaminationRequests.createdAt));
 
     return rows.map((row) => {
       const e = row.exam as any;
@@ -1472,8 +1469,7 @@ export class HisService implements OnModuleInit {
       .select()
       .from(hisFeeRecords)
       .where(where)
-      .orderBy(desc(hisFeeRecords.createdAt))
-      .limit(200);
+      .orderBy(desc(hisFeeRecords.createdAt));
     return rows.map((row) => {
       const r = row as any;
       return {
@@ -1721,6 +1717,7 @@ export class HisService implements OnModuleInit {
     departmentId?: string;
     doctorId?: string;
     dayOfWeek?: number;
+    pageSize?: number;
   }): Promise<HisScheduleListResponse<HisOutpatientSchedule>> {
     const conditions = [eq(hisOutpatientSchedules.isActive, true)];
     if (params.departmentId) {
@@ -1753,6 +1750,7 @@ export class HisService implements OnModuleInit {
       .leftJoin(hisDepartments, eq(hisOutpatientSchedules.departmentId, hisDepartments.id))
       .where(where);
 
+    const limit = Math.min(params.pageSize ?? 500, 1000);
     const [rows, totalResult] = await Promise.all([
       baseQuery
         .orderBy(
@@ -1760,7 +1758,7 @@ export class HisService implements OnModuleInit {
           asc(hisOutpatientSchedules.departmentId),
           asc(hisOutpatientSchedules.period),
         )
-        .limit(500),
+        .limit(limit),
       this.db
         .select({ count: count() })
         .from(hisOutpatientSchedules)
@@ -1791,6 +1789,7 @@ export class HisService implements OnModuleInit {
     doctorId?: string;
     startDate?: string;
     endDate?: string;
+    pageSize?: number;
   }): Promise<HisScheduleListResponse<HisInpatientSchedule>> {
     const conditions = [eq(hisInpatientSchedules.isActive, true)];
     if (params.departmentId) {
@@ -1824,6 +1823,7 @@ export class HisService implements OnModuleInit {
       .leftJoin(hisDepartments, eq(hisInpatientSchedules.departmentId, hisDepartments.id))
       .where(where);
 
+    const limit = Math.min(params.pageSize ?? 500, 1000);
     const [rows, totalResult] = await Promise.all([
       baseQuery
         .orderBy(
@@ -1831,7 +1831,7 @@ export class HisService implements OnModuleInit {
           asc(hisInpatientSchedules.departmentId),
           asc(hisInpatientSchedules.shiftType),
         )
-        .limit(500),
+        .limit(limit),
       this.db
         .select({ count: count() })
         .from(hisInpatientSchedules)
@@ -1860,6 +1860,7 @@ export class HisService implements OnModuleInit {
     nurseId?: string;
     startDate?: string;
     endDate?: string;
+    pageSize?: number;
   }): Promise<HisScheduleListResponse<HisNurseSchedule>> {
     const conditions = [eq(hisNurseSchedules.isActive, true)];
     if (params.departmentId) {
@@ -1892,6 +1893,7 @@ export class HisService implements OnModuleInit {
       .leftJoin(hisDepartments, eq(hisNurseSchedules.departmentId, hisDepartments.id))
       .where(where);
 
+    const limit = Math.min(params.pageSize ?? 500, 1000);
     const [rows, totalResult] = await Promise.all([
       baseQuery
         .orderBy(
@@ -1899,7 +1901,7 @@ export class HisService implements OnModuleInit {
           asc(hisNurseSchedules.departmentId),
           asc(hisNurseSchedules.shiftType),
         )
-        .limit(500),
+        .limit(limit),
       this.db
         .select({ count: count() })
         .from(hisNurseSchedules)

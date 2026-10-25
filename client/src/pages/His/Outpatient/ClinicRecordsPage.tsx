@@ -694,15 +694,56 @@ export default function ClinicRecordsPage() {
 
   const renderTreatmentPlanList = () => {
     if (!detailRecord?.treatmentPlan?.length) return '-';
+    const items = detailRecord.treatmentPlan;
+    const surgeries = items.filter((t) => (t as ClinicTreatmentItem & { type?: string }).type === 'surgery');
+    const others = items.filter(
+      (t) => (t as ClinicTreatmentItem & { type?: string }).type !== 'surgery'
+        && t.key !== 'psychological-assessment',
+    );
+    const psych = items.find((t) => t.key === 'psychological-assessment');
     return (
-      <ul className="text-sm space-y-1">
-        {detailRecord.treatmentPlan.map((t, i) => (
-          <li key={i} className="text-slate-800">
-            {t.name}
-            {t.details ? `：${t.details}` : ''}
-          </li>
-        ))}
-      </ul>
+      <div className="text-sm space-y-3">
+        {surgeries.length > 0 && (
+          <div>
+            <div className="font-medium text-slate-700 mb-1">手术项目</div>
+            <ul className="space-y-1 ml-4">
+              {surgeries.map((s, i) => {
+                const sd = s as ClinicTreatmentItem & {
+                  surgeryDate?: string;
+                  anesthesia?: string;
+                  surgeon?: string;
+                };
+                const meta = [sd.surgeryDate, sd.anesthesia, sd.surgeon ? `术者：${sd.surgeon}` : '']
+                  .filter(Boolean)
+                  .join('，');
+                return (
+                  <li key={i} className="text-slate-800">
+                    • {s.name}{meta ? `（${meta}）` : ''}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        {others.length > 0 && (
+          <div>
+            <div className="font-medium text-slate-700 mb-1">治疗计划</div>
+            <ul className="space-y-1 ml-4">
+              {others.map((t, i) => (
+                <li key={i} className="text-slate-800">
+                  • {t.name}{t.details ? `：${t.details}` : ''}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {psych && (
+          <div>
+            <div className="font-medium text-slate-700 mb-1">心理测评</div>
+            <div className="text-slate-800 ml-4">{psych.details || '-'}</div>
+          </div>
+        )}
+      </div>
     );
   };
 

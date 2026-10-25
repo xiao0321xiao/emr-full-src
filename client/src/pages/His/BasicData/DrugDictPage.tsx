@@ -216,7 +216,7 @@ export default function DrugDictPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.slice(0, 200).map((drug) => (
+                {filtered.map((drug) => (
                   <TableRow key={drug.id}>
                     <TableCell>
                       <code className="bg-slate-100 px-2 py-0.5 rounded text-xs text-blue-600">
@@ -263,11 +263,6 @@ export default function DrugDictPage() {
                 ))}
               </TableBody>
             </Table>
-            {filtered.length > 200 && (
-              <div className="text-center text-xs text-slate-400 py-3">
-                仅显示前 200 条，共 {filtered.length} 条，请使用搜索缩小范围
-              </div>
-            )}
           </div>
         </CardContent>
       </Card>

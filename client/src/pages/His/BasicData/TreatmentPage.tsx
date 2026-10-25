@@ -243,7 +243,7 @@ export default function TreatmentPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.slice(0, 200).map((item) => (
+                {filtered.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
                       <code className="bg-slate-100 px-2 py-0.5 rounded text-xs text-blue-600">
