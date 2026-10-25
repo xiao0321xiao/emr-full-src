@@ -173,10 +173,26 @@ export function SearchableSelect<T extends object>({
   const totalSelected = selectedItems.length + customMultiCount;
 
   useEffect(() => {
-    if (open && searchInputRef.current) {
-      setTimeout(() => searchInputRef.current?.focus(), 0);
-    }
-  }, [open]);
+     if (open && searchInputRef.current) {
+       setTimeout(() => searchInputRef.current?.focus(), 0);
+     }
+   }, [open]);
+
+   useEffect(() => {
+     if (!open) return;
+     const handleWheel = (e: WheelEvent) => {
+       const el = listRef.current;
+       if (!el) return;
+       if (!el.contains(e.target as Node)) return;
+       e.stopPropagation();
+       e.preventDefault();
+       el.scrollTop += e.deltaY;
+     };
+     document.addEventListener('wheel', handleWheel, { passive: false, capture: true });
+     return () => {
+       document.removeEventListener('wheel', handleWheel, { capture: true });
+     };
+   }, [open]);
 
   const showCreateOption = allowCreate && search.trim().length > 0;
 
@@ -253,14 +269,21 @@ export function SearchableSelect<T extends object>({
            <ChevronDown className="w-4 h-4 ml-2 flex-shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-         className="w-[var(--radix-popover-trigger-width)] p-2 flex flex-col overflow-hidden"
-         align={align}
-         style={{
-           width: 'var(--radix-popover-trigger-width)',
-           maxHeight: 'min(var(--radix-popover-content-available-height, 400px), 400px)',
-         }}
-       >
+       <PopoverContent
+          className="w-[var(--radix-popover-trigger-width)] p-2 flex flex-col overflow-hidden"
+          align={align}
+          style={{
+            width: 'var(--radix-popover-trigger-width)',
+            maxHeight: 'min(var(--radix-popover-content-available-height, 400px), 400px)',
+          }}
+          onWheel={(e) => {
+            const el = listRef.current;
+            if (!el) return;
+            e.stopPropagation();
+            e.preventDefault();
+            el.scrollTop += e.deltaY;
+          }}
+        >
         <div className="flex items-center border-b border-slate-200 pb-2 mb-2">
           <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
           <Input
@@ -286,13 +309,6 @@ export function SearchableSelect<T extends object>({
            ref={listRef}
            className="overflow-y-auto flex-1 min-h-0"
            style={{ maxHeight: 320 }}
-           onWheel={(e) => {
-             const el = listRef.current;
-             if (!el) return;
-             e.stopPropagation();
-             e.preventDefault();
-             el.scrollTop += e.deltaY;
-           }}
          >
           {filteredItems.length === 0 && !showCreateOption ? (
             <div className="py-6 text-center text-sm text-slate-400">

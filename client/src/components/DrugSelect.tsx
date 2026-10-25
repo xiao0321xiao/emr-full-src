@@ -67,10 +67,26 @@ export default function DrugSelect({
   };
 
   useEffect(() => {
-    if (open && inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [open]);
+     if (open && inputRef.current) {
+       inputRef.current.focus();
+     }
+   }, [open]);
+
+   useEffect(() => {
+     if (!open) return;
+     const handleWheel = (e: WheelEvent) => {
+       const el = listRef.current;
+       if (!el) return;
+       if (!el.contains(e.target as Node)) return;
+       e.stopPropagation();
+       e.preventDefault();
+       el.scrollTop += e.deltaY;
+     };
+     document.addEventListener('wheel', handleWheel, { passive: false, capture: true });
+     return () => {
+       document.removeEventListener('wheel', handleWheel, { capture: true });
+     };
+   }, [open]);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
