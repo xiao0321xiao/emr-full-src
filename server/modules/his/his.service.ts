@@ -3766,6 +3766,7 @@ export class HisService implements OnModuleInit {
           : (row as any).preliminaryImpressions
         : [],
       doctorName: row.doctorName || '',
+      signatureHidden: (row as any).signatureHidden ?? [],
       userId: row.userId || '',
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : '',
       updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : '',

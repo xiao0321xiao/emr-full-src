@@ -346,20 +346,32 @@ const ClinicConsultPage = () => {
     return names.length > 0 ? names : [profile.name || '乐可'];
   }, [record?.doctorName, profile.name]);
 
-  // 初始化签名显示状态
+  // 初始化签名显示状态（从record.signatureHidden读取持久化状态）
   useEffect(() => {
+    const hidden = new Set(record?.signatureHidden ?? []);
     const initial: Record<string, boolean> = {};
     for (const name of displayDoctors) {
-      initial[name] = hasDoctorSignature(name);
+      initial[name] = hasDoctorSignature(name) && !hidden.has(name);
     }
     setSignatureVisible(initial);
-  }, [displayDoctors]);
+  }, [displayDoctors, record?.signatureHidden]);
 
   const toggleSignature = (name: string): void => {
-     setSignatureVisible((prev) => ({
-       ...prev,
-       [name]: !prev[name],
-     }));
+     setSignatureVisible((prev) => {
+       const next = !prev[name];
+       const newState = { ...prev, [name]: next };
+       setRecord((r) => {
+         if (!r) return r;
+         const hidden = new Set(r.signatureHidden ?? []);
+         if (next) {
+           hidden.delete(name);
+         } else {
+           hidden.add(name);
+         }
+         return { ...r, signatureHidden: Array.from(hidden) };
+       });
+       return newState;
+     });
    };
 
    const [sigUploadOpen, setSigUploadOpen] = useState(false);
@@ -554,6 +566,7 @@ const ClinicConsultPage = () => {
                  })),
                  nonDrugTreatment: serverRecord.nonDrugTreatment || '',
                  healthEducation: serverRecord.healthEducation || '',
+                 signatureHidden: serverRecord.signatureHidden || [],
                  createdAt: new Date(serverRecord.createdAt).getTime(),
               };
               // 缓存到本地，方便后续离线查看
@@ -2051,7 +2064,8 @@ const ClinicConsultPage = () => {
       nonDrugTreatment: record.nonDrugTreatment,
       healthEducation: record.healthEducation,
       prescriptions: apiPrescriptions,
-      doctorName: profile.name || '未设置',
+      doctorName: displayDoctors.length > 0 ? displayDoctors.join(',') : (profile.name || '未设置'),
+      signatureHidden: record.signatureHidden ?? [],
     };
   };
 
