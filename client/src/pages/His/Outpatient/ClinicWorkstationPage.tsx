@@ -112,6 +112,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { toPng } from 'html-to-image';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import { numberToChinese } from '@client/src/utils/ward-name';
 
 interface Patient {
   id: string;
@@ -3404,8 +3405,8 @@ export default function ClinicWorkstationPage() {
                 >
                   <option value="">请选择病区</option>
                   {admissionDept && [1, 2, 3].map((i) => (
-                    <option key={i} value={`${admissionDept}${i}病区`}>
-                      {admissionDept}{i}病区（床位100张）
+                    <option key={i} value={`${admissionDept}${numberToChinese(i)}病区`}>
+                      {admissionDept}{numberToChinese(i)}病区（床位100张）
                     </option>
                   ))}
                 </select>

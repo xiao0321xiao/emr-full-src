@@ -14,6 +14,7 @@ import {
   AlertCircle,
   Printer,
   Trash2,
+  Download,
 } from 'lucide-react';
 import * as api from '@client/src/api';
 import * as hisApi from '@client/src/api/his';
@@ -54,6 +55,8 @@ import {
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { Input } from '@client/src/components/ui/input';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { numberToChinese } from '@client/src/utils/ward-name';
+import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
 
 const ADMISSION_SOURCE_OPTIONS = [
@@ -348,7 +351,7 @@ export default function AdmissionPage() {
       for (let i = 1; i <= 3; i++) {
         wards.push({
           id: `${deptName}-${i}`,
-          name: `${deptName}${i}病区`,
+          name: `${deptName}${numberToChinese(i)}病区`,
           totalBeds: 100,
           availableBeds: 90 + Math.floor(Math.random() * 10),
         });
@@ -1607,14 +1610,29 @@ export default function AdmissionPage() {
              >
                关闭
              </button>
-              <button
-                type="button"
-                onClick={handlePrintCert}
-                className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
-              >
-                <Printer size={16} />
-                打印住院证
-              </button>
+               <button
+                 type="button"
+                 onClick={handlePrintCert}
+                 className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+               >
+                 <Printer size={16} />
+                 打印住院证
+               </button>
+               <button
+                 type="button"
+                 onClick={async () => {
+                   if (!printCertData) return;
+                   try {
+                     await exportHospitalCertificateToDocx(printCertData);
+                   } catch (e) {
+                     logger.error('导出住院证DOCX失败', e);
+                   }
+                 }}
+                 className="px-4 py-2 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5"
+               >
+                 <Download size={16} />
+                 导出DOCX
+               </button>
            </DialogFooter>
          </DialogContent>
         </Dialog>

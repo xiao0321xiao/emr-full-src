@@ -1197,12 +1197,13 @@ const ClinicRecordPage = () => {
       margin: 0;
     }
     .hospital-en {
-      font-size: 11pt;
+      font-size: 10pt;
       color: #4a5568;
-      letter-spacing: 0.18em;
+      letter-spacing: 0.12em;
       font-family: Georgia, serif;
       margin-top: 4px;
       line-height: 1.2;
+      text-align: center;
     }
     .header-qr {
       position: absolute;
@@ -1367,20 +1368,20 @@ const ClinicRecordPage = () => {
        display: inline-block;
        text-align: left;
      }
-      .signatures-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 238px);
-        gap: 2px 14px;
-        align-items: center;
-        justify-content: end;
-      }
-      .signature-item {
-        display: grid;
-        grid-template-columns: 72px 48px 110px;
-        gap: 0 4px;
-        align-items: center;
-        width: 238px;
-      }
+       .signatures-grid {
+         display: grid;
+         grid-template-columns: repeat(3, 270px);
+         gap: 2px 16px;
+         align-items: center;
+         justify-content: end;
+       }
+       .signature-item {
+         display: grid;
+         grid-template-columns: 68px 46px 150px;
+         gap: 0 6px;
+         align-items: center;
+         width: 270px;
+       }
       .sig-label {
         font-size: 10.5pt;
         color: #1a202c;
@@ -1401,14 +1402,16 @@ const ClinicRecordPage = () => {
          align-items: center;
          justify-content: flex-start;
          height: 26px;
-         overflow: hidden;
+         min-width: 0;
        }
        .signature-img {
+         display: block;
          max-width: 100%;
          max-height: 100%;
          width: auto;
          height: auto;
          object-fit: contain;
+         flex-shrink: 1;
          vertical-align: middle;
          transform: none;
          border: none;
@@ -1479,6 +1482,7 @@ const ClinicRecordPage = () => {
       <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
       <div class="hospital-text">
         <div class="hospital-name">奶龙国第一人民医院</div>
+        <div class="hospital-en">NAILONG FIRST PEOPLE'S HOSPITAL</div>
       </div>
     </div>
      <div class="record-title">门（急）诊病历</div>
@@ -1720,28 +1724,99 @@ const ClinicRecordPage = () => {
          throw new Error('导出图片数据为空或过小');
        }
 
-       const fullImg = document.createElement('img');
-       await new Promise<void>((resolveImg, rejectImg) => {
-         fullImg.onload = () => resolveImg();
-         fullImg.onerror = () => rejectImg(new Error('图片加载失败，无法分页'));
-         fullImg.src = dataUrl;
-       });
+        const fullImg = document.createElement('img');
+        await new Promise<void>((resolveImg, rejectImg) => {
+          fullImg.onload = () => resolveImg();
+          fullImg.onerror = () => rejectImg(new Error('图片加载失败，无法分页'));
+          fullImg.src = dataUrl;
+        });
 
         const imgWidth = fullImg.naturalWidth;
         const imgHeight = fullImg.naturalHeight;
         const pageHeight = Math.round(imgWidth * (297 / 210));
         const paddingY = Math.round(imgWidth * (18 / 210));
+        const paddingX = Math.round(imgWidth * (15 / 210));
         const contentHeight = pageHeight - paddingY * 2;
-        const totalPages = Math.max(1, Math.ceil((imgHeight - paddingY) / contentHeight));
+        const contentWidth = imgWidth - paddingX * 2;
+
+        const workCanvas = document.createElement('canvas');
+        workCanvas.width = imgWidth;
+        workCanvas.height = imgHeight;
+        const workCtx = workCanvas.getContext('2d');
+        if (!workCtx) throw new Error('Canvas 上下文创建失败');
+        workCtx.drawImage(fullImg, 0, 0);
+
+        const isBlankRow = (y: number): boolean => {
+          if (y < 0 || y >= imgHeight) return true;
+          try {
+            const rowData = workCtx.getImageData(paddingX, y, contentWidth, 1).data;
+            for (let i = 0; i < rowData.length; i += 4) {
+              const r = rowData[i];
+              const g = rowData[i + 1];
+              const b = rowData[i + 2];
+              const a = rowData[i + 3];
+              if (a > 10 && (r < 250 || g < 250 || b < 250)) {
+                return false;
+              }
+            }
+            return true;
+          } catch {
+            return false;
+          }
+        };
+
+        const findBreakPoint = (startY: number, targetEndY: number): number => {
+          if (targetEndY >= imgHeight) return imgHeight;
+          let y = Math.min(targetEndY, imgHeight - 1);
+          const minY = startY + Math.round(contentHeight * 0.6);
+          let foundBlank = false;
+          let bestBlank = y;
+          let run = 0;
+          const minBlankRun = Math.max(3, Math.round(imgWidth * 0.003));
+          while (y >= minY) {
+            if (isBlankRow(y)) {
+              run += 1;
+              if (run >= minBlankRun && !foundBlank) {
+                bestBlank = y + 1;
+                foundBlank = true;
+                break;
+              }
+            } else {
+              run = 0;
+            }
+            y -= 1;
+          }
+          if (foundBlank) return bestBlank;
+          return targetEndY;
+        };
+
+        const pageBreaks: Array<{ start: number; end: number }> = [];
+        let currentStart = 0;
+        let safety = 0;
+        while (currentStart < imgHeight && safety < 100) {
+          safety += 1;
+          const rawEnd = currentStart + contentHeight;
+          if (rawEnd >= imgHeight) {
+            pageBreaks.push({ start: currentStart, end: imgHeight });
+            break;
+          }
+          const breakY = findBreakPoint(currentStart, rawEnd);
+          if (breakY <= currentStart) {
+            pageBreaks.push({ start: currentStart, end: Math.min(currentStart + contentHeight, imgHeight) });
+            currentStart += contentHeight;
+          } else {
+            pageBreaks.push({ start: currentStart, end: breakY });
+            currentStart = breakY;
+          }
+        }
+
+        const totalPages = pageBreaks.length;
 
         loadingText.textContent = `正在生成第 1 / ${totalPages} 页...`;
 
         for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-          const srcStartY = pageIdx === 0 ? 0 : paddingY + (pageIdx - 1) * contentHeight;
-          const actualHeight = pageIdx === 0
-            ? Math.min(contentHeight + paddingY, imgHeight)
-            : Math.min(contentHeight, imgHeight - srcStartY);
-          const destY = pageIdx === 0 ? 0 : paddingY;
+          const { start: srcStartY, end: srcEndY } = pageBreaks[pageIdx];
+          const actualHeight = srcEndY - srcStartY;
 
           const pageCanvas = document.createElement('canvas');
           pageCanvas.width = imgWidth;
@@ -1752,29 +1827,34 @@ const ClinicRecordPage = () => {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, imgWidth, pageHeight);
 
+          let destY = paddingY;
+          if (pageIdx === 0) {
+            destY = paddingY;
+          }
+
           ctx.drawImage(
             fullImg,
             0, srcStartY, imgWidth, actualHeight,
             0, destY, imgWidth, actualHeight,
           );
 
-         const pageDataUrl = pageCanvas.toDataURL('image/png');
-         const pageLink = document.createElement('a');
-         const pageNum = pageIdx + 1;
-         pageLink.download = `第${pageNum}张A4.png`;
-         pageLink.href = pageDataUrl;
-         document.body.appendChild(pageLink);
-         pageLink.click();
-         document.body.removeChild(pageLink);
+          const pageDataUrl = pageCanvas.toDataURL('image/png');
+          const pageLink = document.createElement('a');
+          const pageNum = pageIdx + 1;
+          pageLink.download = `第${pageNum}张A4.png`;
+          pageLink.href = pageDataUrl;
+          document.body.appendChild(pageLink);
+          pageLink.click();
+          document.body.removeChild(pageLink);
 
-         if (pageIdx < totalPages - 1) {
-           loadingText.textContent = `正在生成第 ${pageIdx + 2} / ${totalPages} 页...`;
-         }
+          if (pageIdx < totalPages - 1) {
+            loadingText.textContent = `正在生成第 ${pageIdx + 2} / ${totalPages} 页...`;
+          }
 
-         if (pageIdx < totalPages - 1) {
-           await new Promise<void>((r) => setTimeout(r, 300));
-         }
-       }
+          if (pageIdx < totalPages - 1) {
+            await new Promise<void>((r) => setTimeout(r, 300));
+          }
+        }
      } catch (e: unknown) {
        logger.error('导出图片失败', e);
        let errMsg = '导出图片失败，请稍后重试或使用打印功能保存';
@@ -2426,15 +2506,16 @@ const ClinicRecordPage = () => {
                 奶龙国第一人民医院
               </h1>
               <p
-                className="leading-tight mt-1"
+                className="leading-tight mt-1 whitespace-nowrap"
                 style={{
-                  fontSize: '14px',
+                  fontSize: '12px',
                   color: '#4a5568',
-                  letterSpacing: '0.3em',
-                  fontFamily: '"SimSun", "宋体", serif',
+                  letterSpacing: '0.14em',
+                  fontFamily: 'Georgia, serif',
+                  textAlign: 'center',
                 }}
               >
-                奶龙国第一人民医院
+                NAILONG FIRST PEOPLE'S HOSPITAL
               </p>
             </div>
           </div>
@@ -2665,50 +2746,50 @@ const ClinicRecordPage = () => {
                       }}
                     >
                     <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(3, 248px)',
-                        gap: '2px 14px',
-                        alignItems: 'center',
-                        justifyContent: 'end',
-                      }}
-                    >
-                      {displayDoctors.map((name: string, idx: number) => {
-                        const hasSig = resolveHasSignature(name);
-                        const visible = signatureVisible[name] !== false;
-                        const showSig = hasSig && visible;
-                         const total = displayDoctors.length;
-                         const lastRowCount = total % 3 === 0 ? 3 : total % 3;
-                         const isLastRow = idx >= total - lastRowCount;
-                         const colStart = (3 - lastRowCount + 1) + (idx - (total - lastRowCount));
-                         return (
-                            <div
-                              key={name}
-                              role="button"
-                              tabIndex={0}
-                              aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
-                              onClick={() => toggleSignature(name)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  toggleSignature(name);
-                                }
-                              }}
-                              style={{
-                                display: 'grid',
-                                gridTemplateColumns: '72px 48px 120px',
-                                gap: '0 4px',
-                                alignItems: 'center',
-                                whiteSpace: 'nowrap',
-                                height: '40px',
-                                lineHeight: 1,
-                                cursor: 'pointer',
-                                userSelect: 'none',
-                                padding: '0 2px',
-                                borderRadius: '2px',
-                                border: '1px dashed transparent',
-                                transition: 'border-color 0.15s, background-color 0.15s',
-                                width: '248px',
+                       style={{
+                         display: 'grid',
+                         gridTemplateColumns: 'repeat(3, 270px)',
+                         gap: '2px 16px',
+                         alignItems: 'center',
+                         justifyContent: 'end',
+                       }}
+                     >
+                       {displayDoctors.map((name: string, idx: number) => {
+                         const hasSig = resolveHasSignature(name);
+                         const visible = signatureVisible[name] !== false;
+                         const showSig = hasSig && visible;
+                          const total = displayDoctors.length;
+                          const lastRowCount = total % 3 === 0 ? 3 : total % 3;
+                          const isLastRow = idx >= total - lastRowCount;
+                          const colStart = (3 - lastRowCount + 1) + (idx - (total - lastRowCount));
+                          return (
+                             <div
+                               key={name}
+                               role="button"
+                               tabIndex={0}
+                               aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
+                               onClick={() => toggleSignature(name)}
+                               onKeyDown={(e) => {
+                                 if (e.key === 'Enter' || e.key === ' ') {
+                                   e.preventDefault();
+                                   toggleSignature(name);
+                                 }
+                               }}
+                               style={{
+                                 display: 'grid',
+                                 gridTemplateColumns: '68px 46px 150px',
+                                 gap: '0 6px',
+                                 alignItems: 'center',
+                                 whiteSpace: 'nowrap',
+                                 height: '40px',
+                                 lineHeight: 1,
+                                 cursor: 'pointer',
+                                 userSelect: 'none',
+                                 padding: '0 2px',
+                                 borderRadius: '2px',
+                                 border: '1px dashed transparent',
+                                 transition: 'border-color 0.15s, background-color 0.15s',
+                                 width: '270px',
                                 ...(isLastRow && total % 3 !== 0 ? { gridColumnStart: colStart } : {}),
                              }}
                                onMouseEnter={(e) => {
@@ -2741,30 +2822,34 @@ const ClinicRecordPage = () => {
                                </span>
                                {showSig ? (
                                    <span
-                                      style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'flex-start',
-                                        height: '36px',
-                                        pointerEvents: 'none',
-                                      }}
-                                    >
-                                     <Image
-                                       src={resolveSignatureUrl(name)}
-                                       alt={`${name} 签名`}
                                        style={{
-                                         maxWidth: '100%',
-                                         maxHeight: '36px',
-                                         width: 'auto',
-                                         height: 'auto',
-                                         objectFit: 'contain',
-                                         backgroundColor: 'transparent',
-                                         transform: 'none',
-                                         border: 'none',
-                                         borderBottom: 'none',
+                                         display: 'flex',
+                                         alignItems: 'center',
+                                         justifyContent: 'flex-start',
+                                         height: '36px',
                                          pointerEvents: 'none',
+                                         minWidth: 0,
+                                         flexShrink: 1,
                                        }}
-                                    />
+                                     >
+                                      <Image
+                                        src={resolveSignatureUrl(name)}
+                                        alt={`${name} 签名`}
+                                        style={{
+                                          display: 'block',
+                                          maxWidth: '100%',
+                                          maxHeight: '36px',
+                                          width: 'auto',
+                                          height: 'auto',
+                                          objectFit: 'contain',
+                                          flexShrink: 1,
+                                          backgroundColor: 'transparent',
+                                          transform: 'none',
+                                          border: 'none',
+                                          borderBottom: 'none',
+                                          pointerEvents: 'none',
+                                        }}
+                                     />
                                     <span
                                       style={{
                                         fontSize: '10px',
@@ -2855,39 +2940,39 @@ const ClinicRecordPage = () => {
                  paddingTop: '8px',
                }}
              >
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 248px)',
-                    gap: '2px 14px',
-                    alignItems: 'center',
-                    justifyContent: 'end',
-                  }}
-                >
-                   {displayDoctors.map((name: string, idx: number) => {
-                     const hasSig = resolveHasSignature(name);
-                     const visible = signatureVisible[name] !== false;
-                    const showSig = hasSig && visible;
-                    const total = displayDoctors.length;
-                    const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
-                    const secondRowCount = total - 3;
-                const colStart = idx - total + 4;
-                    return (
-                      <div
-                        key={name}
-                        style={{
-                          display: 'grid',
-                          gridTemplateColumns: '72px 48px 120px',
-                          gap: '0 4px',
-                          alignItems: 'center',
-                          whiteSpace: 'nowrap',
-                          height: '40px',
-                          lineHeight: 1,
-                          direction: 'ltr',
-                          width: '248px',
-                          ...(isSecondRow && total <= 5 ? { gridColumnStart: colStart } : {}),
-                        }}
-                      >
+                 <div
+                   style={{
+                     display: 'grid',
+                     gridTemplateColumns: 'repeat(3, 270px)',
+                     gap: '2px 16px',
+                     alignItems: 'center',
+                     justifyContent: 'end',
+                   }}
+                 >
+                    {displayDoctors.map((name: string, idx: number) => {
+                      const hasSig = resolveHasSignature(name);
+                      const visible = signatureVisible[name] !== false;
+                     const showSig = hasSig && visible;
+                     const total = displayDoctors.length;
+                     const isSecondRow = total >= 4 && total <= 5 && idx >= 3;
+                     const secondRowCount = total - 3;
+                 const colStart = idx - total + 4;
+                     return (
+                       <div
+                         key={name}
+                         style={{
+                           display: 'grid',
+                           gridTemplateColumns: '68px 46px 150px',
+                           gap: '0 6px',
+                           alignItems: 'center',
+                           whiteSpace: 'nowrap',
+                           height: '40px',
+                           lineHeight: 1,
+                           direction: 'ltr',
+                           width: '270px',
+                           ...(isSecondRow && total <= 5 ? { gridColumnStart: colStart } : {}),
+                         }}
+                       >
                         <span
                           style={{
                             fontSize: '13px',
@@ -2909,28 +2994,32 @@ const ClinicRecordPage = () => {
                         </span>
                         {showSig ? (
                          <span
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'flex-start',
-                              height: '36px',
-                            }}
-                          >
-                              <Image
-                                src={resolveSignatureUrl(name)}
-                                alt={`${name} 签名`}
-                                style={{
-                                  maxWidth: '100%',
-                                  maxHeight: '36px',
-                                  width: 'auto',
-                                  height: 'auto',
-                                  objectFit: 'contain',
-                                  backgroundColor: 'transparent',
-                                  transform: 'none',
-                                  border: 'none',
-                                  borderBottom: 'none',
-                                }}
-                              />
+                             style={{
+                               display: 'flex',
+                               alignItems: 'center',
+                               justifyContent: 'flex-start',
+                               height: '36px',
+                               minWidth: 0,
+                               flexShrink: 1,
+                             }}
+                           >
+                               <Image
+                                 src={resolveSignatureUrl(name)}
+                                 alt={`${name} 签名`}
+                                 style={{
+                                   display: 'block',
+                                   maxWidth: '100%',
+                                   maxHeight: '36px',
+                                   width: 'auto',
+                                   height: 'auto',
+                                   flexShrink: 1,
+                                   objectFit: 'contain',
+                                   backgroundColor: 'transparent',
+                                   transform: 'none',
+                                   border: 'none',
+                                   borderBottom: 'none',
+                                 }}
+                               />
                              <span
                                style={{
                                  fontSize: '10px',

@@ -3,7 +3,7 @@ import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { toPng } from 'html-to-image';
-import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate } from '@client/src/api/clinic';
+import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -15,6 +15,7 @@ import { Image } from '@client/src/components/ui/image';
    Save,
    Pencil,
    ChevronRight,
+  ChevronDown,
    Check,
    Search,
    QrCode,
@@ -155,6 +156,8 @@ import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { QRCodeSVG } from 'qrcode.react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { numberToChinese } from '@client/src/utils/ward-name';
+import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
 
 // 防抖 QR 码组件：只有 value 变化时才重算 QR 矩阵
 // （QRCodeSVG 每次渲染都会重新计算 QR 矩阵，CPU 密集，在列表中频繁重渲染会卡顿）
@@ -351,6 +354,10 @@ const ClinicConsultPage = () => {
   // 住院证打印弹窗
   const [hospitalCertPrintOpen, setHospitalCertPrintOpen] = useState(false);
   const [lastHospitalCert, setLastHospitalCert] = useState<HospitalCertificate | null>(null);
+  const [certHistory, setCertHistory] = useState<HospitalCertificate[]>([]);
+  const [certHistoryLoading, setCertHistoryLoading] = useState(false);
+  const [certHistoryOpen, setCertHistoryOpen] = useState(false);
+  const [viewingCert, setViewingCert] = useState<HospitalCertificate | null>(null);
   const [certExporting, setCertExporting] = useState(false);
   const certPrintRef = useRef<HTMLDivElement>(null);
 
@@ -503,6 +510,17 @@ const ClinicConsultPage = () => {
       toast.error('导出图片失败，请稍后重试');
     } finally {
       setCertExporting(false);
+    }
+  };
+
+  const handleExportCertDocx = async (): Promise<void> => {
+    if (!lastHospitalCert) return;
+    try {
+      await exportHospitalCertificateToDocx(lastHospitalCert);
+      toast.success('DOCX 导出成功');
+    } catch (e: unknown) {
+      logger.error('住院证导出DOCX失败', e);
+      toast.error('导出DOCX失败，请稍后重试');
     }
   };
 
@@ -2374,7 +2392,7 @@ const ClinicConsultPage = () => {
       for (let i = 1; i <= 3; i++) {
         initialWards.push({
           id: `${initDept}-${i}`,
-          name: `${initDept}${i}病区`,
+          name: `${initDept}${numberToChinese(i)}病区`,
           totalBeds: 100,
           availableBeds: 90 + Math.floor(Math.random() * 10),
         });
@@ -2382,6 +2400,21 @@ const ClinicConsultPage = () => {
     }
     setWardOptions(initialWards);
     setHospitalCertOpen(true);
+
+    if (record?.id) {
+      setCertHistoryLoading(true);
+      listHospitalCertificatesByClinic(record.id)
+        .then((res) => {
+          setCertHistory(res.items || []);
+        })
+        .catch((err) => {
+          logger.warn('加载历史住院证失败', err);
+          setCertHistory([]);
+        })
+        .finally(() => {
+          setCertHistoryLoading(false);
+        });
+    }
   };
 
   // 提交住院证
@@ -5648,6 +5681,58 @@ const ClinicConsultPage = () => {
             </DialogHeader>
 
             <div className="space-y-4 py-2">
+              {/* 历史住院证 */}
+              {certHistory.length > 0 && (
+                <div className="border border-slate-200 rounded-md overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setCertHistoryOpen(!certHistoryOpen)}
+                    className="w-full flex items-center justify-between px-3 py-2 bg-slate-50 hover:bg-slate-100 text-sm text-slate-700 transition-colors"
+                  >
+                    <span className="font-medium">历史住院证（{certHistory.length}）</span>
+                    <ChevronDown
+                      size={16}
+                      className={`transition-transform ${certHistoryOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+                  {certHistoryOpen && (
+                    <div className="divide-y divide-slate-100">
+                      {certHistory.map((cert) => (
+                        <div
+                          key={cert.id}
+                          className="px-3 py-2 flex items-center justify-between text-sm hover:bg-slate-50"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <div className="text-slate-900 font-medium truncate">
+                              登记号：{cert.registrationNo || '—'}
+                            </div>
+                            <div className="text-slate-500 text-xs mt-0.5">
+                              {cert.patientName || '—'} · {cert.appointmentDepartment || '—'}
+                              {cert.appointmentWard ? ` · ${cert.appointmentWard}` : ''}
+                              {' · '}
+                              {cert.outpatientDate
+                                ? new Date(cert.outpatientDate).toLocaleDateString('zh-CN')
+                                : '—'}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 flex-shrink-0 ml-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLastHospitalCert(cert);
+                                setHospitalCertPrintOpen(true);
+                              }}
+                              className="px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                            >
+                              查看
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               {/* 患者信息 */}
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-md text-sm">
                 <div>
@@ -5735,7 +5820,7 @@ const ClinicConsultPage = () => {
                           for (let i = 1; i <= 3; i++) {
                             wards.push({
                               id: `${deptName}-${i}`,
-                              name: `${deptName}${i}病区`,
+                              name: `${deptName}${numberToChinese(i)}病区`,
                               totalBeds: 100,
                               availableBeds: 90 + Math.floor(Math.random() * 10),
                             });
@@ -5919,14 +6004,22 @@ const ClinicConsultPage = () => {
                  关闭
                </button>
                <button
-                 type="button"
-                 onClick={handleExportCertImage}
-                 disabled={certExporting}
-                 className="px-4 py-2 text-sm bg-[#38a169] text-white rounded hover:bg-[#2f855a] transition-colors flex items-center gap-1.5 disabled:opacity-60"
-               >
-                 <Download size={16} />
-                 {certExporting ? '导出中...' : '导出图片'}
-               </button>
+                  type="button"
+                  onClick={handleExportCertImage}
+                  disabled={certExporting}
+                  className="px-4 py-2 text-sm bg-[#38a169] text-white rounded hover:bg-[#2f855a] transition-colors flex items-center gap-1.5 disabled:opacity-60"
+                >
+                  <Download size={16} />
+                  {certExporting ? '导出中...' : '导出图片'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportCertDocx}
+                  className="px-4 py-2 text-sm bg-[#dd6b20] text-white rounded hover:bg-[#c05621] transition-colors flex items-center gap-1.5"
+                >
+                  <Download size={16} />
+                  导出DOCX
+                </button>
                <button
                  type="button"
                  onClick={handlePrintCert}
