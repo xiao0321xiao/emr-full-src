@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Stethoscope, ArrowRight, X, FileText, Search, Shield, UserPlus, Check } from 'lucide-react';
+import { Stethoscope, ArrowRight, X, FileText, Search, Shield, UserPlus, Check, ChevronDown } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   savePendingRegistration,
@@ -28,6 +28,8 @@ const ClinicHomePage = () => {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [deptSearchQuery, setDeptSearchQuery] = useState('');
+  const [deptDropdownOpen, setDeptDropdownOpen] = useState(false);
+  const deptDropdownRef = useRef<HTMLDivElement>(null);
 
   // 患者搜索状态
   const [patientSearchQuery, setPatientSearchQuery] = useState('');
@@ -186,6 +188,12 @@ const ClinicHomePage = () => {
         !patientInputRef.current.contains(e.target as Node)
       ) {
         setShowPatientDropdown(false);
+      }
+      if (
+        deptDropdownRef.current &&
+        !deptDropdownRef.current.contains(e.target as Node)
+      ) {
+        setDeptDropdownOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -536,69 +544,108 @@ const ClinicHomePage = () => {
                   </div>
                 )}
 
-                {/* 科室搜索框 */}
-                <div className="relative mb-3">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a0aec0]" />
-                  <input
-                    type="text"
-                    value={deptSearchQuery}
-                    onChange={(e) => setDeptSearchQuery(e.target.value)}
-                    placeholder="搜索科室"
-                    className="w-full pl-9 pr-3 py-2 border border-[#bee3f8] rounded-[2px] text-sm focus:outline-none focus:border-[#3182ce] transition-colors bg-[#f7fafc]"
+                {/* 科室下拉表格 */}
+                <div className="relative" ref={deptDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setDeptDropdownOpen((v) => !v)}
+                    className="w-full px-3 py-2 text-left text-sm border border-[#bee3f8] rounded-[2px] bg-white hover:border-[#3182ce] focus:outline-none focus:border-[#3182ce] transition-colors flex items-center justify-between"
                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                  />
-                </div>
+                  >
+                    <span className={form.departments.length > 0 ? 'text-[#2d3748]' : 'text-[#a0aec0]'}>
+                      {form.departments.length > 0
+                        ? `已选 ${form.departments.length} 个科室`
+                        : '请选择就诊科室'}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#a0aec0] transition-transform ${
+                        deptDropdownOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
 
-                {/* 科室选择 grid */}
-                {(() => {
-                  const query = deptSearchQuery.trim().toLowerCase();
-                  const filtered = query
-                    ? DEPARTMENTS.filter(
-                        (d) =>
-                          d.name.includes(deptSearchQuery) ||
-                          d.key.includes(query),
-                      )
-                    : DEPARTMENTS;
-                  if (filtered.length === 0) {
-                    return (
-                      <div className="text-center py-6 text-[#a0aec0] text-sm" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                        未找到匹配的科室
+                  {deptDropdownOpen && (
+                    <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-[#bee3f8] rounded-[2px] shadow-lg overflow-hidden">
+                      <div className="p-2 border-b border-[#e2e8f0]">
+                        <div className="relative">
+                          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#a0aec0]" />
+                          <input
+                            type="text"
+                            value={deptSearchQuery}
+                            onChange={(e) => setDeptSearchQuery(e.target.value)}
+                            placeholder="搜索科室"
+                            className="w-full pl-8 pr-3 py-1.5 border border-[#e2e8f0] rounded-[2px] text-sm focus:outline-none focus:border-[#3182ce] bg-[#f7fafc]"
+                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                          />
+                        </div>
                       </div>
-                    );
-                  }
-                  return (
-                    <div className="grid grid-cols-3 md:grid-cols-4 gap-2">
-                      {filtered.map((dept) => {
-                    const isSelected = form.departments.includes(dept.key);
-                    const isPrimary = form.departments[0] === dept.key;
-                    const disabled = !isSelected && isMaxSelected;
-                    return (
-                       <button
-                         key={dept.key}
-                         type="button"
-                         onClick={() => toggleDepartment(dept.key)}
-                         disabled={disabled}
-                         className={`relative py-2 px-2 text-sm border rounded-[2px] transition-colors ${
-                           isSelected
-                             ? isPrimary
-                               ? 'bg-[#3182ce] text-white border-[#3182ce] font-medium'
-                               : 'bg-[#ebf8ff] text-[#3182ce] border-[#3182ce]'
-                             : disabled
-                               ? 'bg-[#f7fafc] text-[#cbd5e0] border-[#e2e8f0] cursor-not-allowed'
-                               : 'bg-white text-[#2d3748] border-[#cbd5e0] hover:border-[#3182ce] hover:text-[#3182ce]'
-                         }`}
-                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                      >
-                        {isPrimary && (
-                          <span className="absolute top-0.5 right-1 text-[9px] opacity-80">主诊</span>
-                        )}
-                        {dept.name}
-                      </button>
-                      );
-                    })}
-                  </div>
-                );
-                })()}
+
+                      <div className="max-h-72 overflow-y-auto">
+                        {(() => {
+                          const query = deptSearchQuery.trim();
+                          const filtered = query
+                            ? DEPARTMENTS.filter(
+                                (d) =>
+                                  d.name.includes(query) ||
+                                  d.key.toLowerCase().includes(query.toLowerCase()),
+                              )
+                            : DEPARTMENTS;
+                          if (filtered.length === 0) {
+                            return (
+                              <div
+                                className="text-center py-6 text-[#a0aec0] text-sm"
+                                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                              >
+                                未找到匹配的科室
+                              </div>
+                            );
+                          }
+                          return filtered.map((dept) => {
+                            const isSelected = form.departments.includes(dept.key);
+                            const isPrimary = form.departments[0] === dept.key;
+                            const disabled = !isSelected && isMaxSelected;
+                            return (
+                              <button
+                                key={dept.key}
+                                type="button"
+                                onClick={() => toggleDepartment(dept.key)}
+                                disabled={disabled}
+                                className={`w-full px-3 py-2 text-sm text-left flex items-center justify-between transition-colors ${
+                                  isSelected
+                                    ? isPrimary
+                                      ? 'bg-[#ebf8ff] text-[#3182ce] font-medium'
+                                      : 'bg-[#f0fff4] text-[#38a169]'
+                                    : disabled
+                                      ? 'bg-[#f7fafc] text-[#cbd5e0] cursor-not-allowed'
+                                      : 'text-[#2d3748] hover:bg-[#f7fafc]'
+                                }`}
+                                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                              >
+                                <span className="flex items-center gap-2">
+                                  <span
+                                    className={`w-4 h-4 border rounded-[2px] flex items-center justify-center ${
+                                      isSelected
+                                        ? 'bg-[#3182ce] border-[#3182ce] text-white'
+                                        : 'border-[#cbd5e0]'
+                                    }`}
+                                  >
+                                    {isSelected && <Check className="w-3 h-3" />}
+                                  </span>
+                                  {dept.name}
+                                </span>
+                                {isPrimary && (
+                                  <span className="text-[10px] px-1.5 py-0.5 bg-[#3182ce] text-white rounded-[2px]">
+                                    主诊
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          });
+                        })()}
+                      </div>
+                    </div>
+                  )}
+                </div>
                 {errors.departments && (
                   <p className="text-xs text-[#c53030] mt-1">
                     {errors.departments}
