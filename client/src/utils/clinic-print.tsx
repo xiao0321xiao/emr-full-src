@@ -239,7 +239,20 @@ export function printClinicRecord(
   }
 
   // 辅助检查 + 二维码（二维码放诊疗意见区，不放抬头）
-  const auxExamPrintText = dedupAuxExam(record.auxiliaryExam) || '';
+  const auxExamRaw = dedupAuxExam(record.auxiliaryExam) || '';
+  const auxExamPrintText = auxExamRaw
+    .split('\n')
+    .filter((l) => l.trim())
+    .map((line) => {
+      const idx = line.indexOf('：');
+      if (idx === -1 || !line.slice(idx + 1).trim()) {
+        const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
+        return name ? `【待查】${name}` : '';
+      }
+      return line;
+    })
+    .filter((l) => l)
+    .join('\n');
   const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
   let auxExamQrHtml = '';
   if (auxExamScaleKeys.length > 0 && !qrCodeHtml) {
@@ -384,7 +397,7 @@ export function printClinicRecord(
           .map(
             (item) => `
         <div class="neuro-item">
-          <div>${item.label}：${item.items.join('、') || '未查'}</div>
+          <div>${item.label}：${item.items.join('、') || ''}</div>
           ${
             item.notes
               ? `<div class="neuro-notes">补充说明：${item.notes}</div>`
@@ -393,7 +406,7 @@ export function printClinicRecord(
         </div>`,
           )
           .join('')
-      : '<div>未见明显异常</div>';
+      : '';
 
   const vitalSigns = physExam?.general
     ? `一般状况：${physExam.general}`
@@ -463,10 +476,13 @@ export function printClinicRecord(
   <meta charset="utf-8">
   <title>${record.recordNo}</title>
   <style>
-     @page {
-       size: A4 portrait;
-       margin: 15mm 18mm;
-     }
+      @page {
+         size: A4 portrait;
+         margin: 8mm 15mm 15mm 15mm;
+       }
+       @page :first {
+         margin: 8mm 15mm 15mm 15mm;
+       }
      * {
        box-sizing: border-box;
      }
@@ -783,7 +799,7 @@ export function printClinicRecord(
   ${textSection('个　人　史：', record.personalHistory, true)}
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
-   ${textSection('辅助检查结果：', auxExamPrintText || '', true)}
+   ${textSection('辅 助 检 查：', auxExamPrintText || '', true)}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
   ${treatmentHtml}

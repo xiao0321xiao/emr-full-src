@@ -41,7 +41,7 @@ const MM_TO_PX = 96 / 25.4;
 /** A4 纸张规格 */
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
-const PAGE_PADDING_TOP_MM = 8;
+const PAGE_PADDING_TOP_MM = 3;
 const PAGE_PADDING_BOTTOM_MM = 12;
 const PAGE_PADDING_SIDE_MM = 15;
 
@@ -54,7 +54,7 @@ const BODY_LINE_HEIGHT = 1.6;
 /** 段落块之间的间距 */
 const SECTION_GAP_PX = 4;
 /** 抬头与正文之间的间距 */
-const HEADER_GAP_PX = 6;
+const HEADER_GAP_PX = 4;
 
 const RECORD_TEXT_STYLE: CSSProperties = {
   fontFamily: '"SimSun", "宋体", "SimHei", Georgia, serif',
@@ -517,7 +517,6 @@ const ClinicRecordPage = () => {
       ),
     });
 
-    // 辅助检查结果（按行去重，同名项保留完整名称版本）
     const dedupAuxExam = (text: string): string => {
       if (!text) return text;
       const lines = text.split('\n').filter((l) => l.trim());
@@ -537,90 +536,33 @@ const ClinicRecordPage = () => {
       }
       return Array.from(seen.values()).map((v) => v.line).join('\n');
     };
-    // 辅助检查分流：无结果 → 辅助检查栏（仅项目名）；有结果 → 辅助检查结果栏（项目名+结果）
-     const auxExamDeduped = dedupAuxExam(record.auxiliaryExam) || '';
-     const auxExamAllLines = auxExamDeduped.split('\n').filter((l) => l.trim());
-     const auxExamNoResultLines = auxExamAllLines.filter((line) => {
-       const idx = line.indexOf('：');
-       return idx === -1 || !line.slice(idx + 1).trim();
-     });
-     const auxExamWithResultLines = auxExamAllLines.filter((line) => {
-       const idx = line.indexOf('：');
-       return idx !== -1 && line.slice(idx + 1).trim() !== '';
-     });
-     const auxExamNoResultNames = auxExamNoResultLines.map((line) => {
-       const idx = line.indexOf('：');
-       return idx === -1 ? line.trim() : line.slice(0, idx).trim();
-     });
-     list.push({
-       key: 'auxiliaryExamItems',
-       node: (
-         <div className="record-section">
-           <p>
-             <span className="inline-block">辅助检查：</span>
-           </p>
-           <div className="pl-10">
-             <p className="whitespace-pre-wrap indent-8">
-               {auxExamNoResultNames.length > 0 ? auxExamNoResultNames.join('、') : '无'}
-             </p>
-           </div>
-         </div>
-       ),
-     });
-
-    // 辅助检查结果：只显示有结果的项目，支持心理测评量表项显示扫码二维码
-     const auxScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
-     list.push({
-       key: 'auxiliaryExamResults',
-       node: (
-         <div className="record-section">
-           <p>
-             <span className="inline-block">辅助检查结果：</span>
-           </p>
-           <div className="pl-10 space-y-1">
-              {auxExamWithResultLines.length === 0 ? null : (
-                auxExamWithResultLines.map((line, i) => (
-                  <p key={i} className="whitespace-pre-wrap indent-8">
-                    {line}
-                  </p>
-                ))
-              )}
-               {auxScaleKeys.length > 0 && (
-                <div className="flex items-center gap-4 mt-2 ml-6">
-                  {(() => {
-                    const params = new URLSearchParams({
-                      scales: auxScaleKeys.join(','),
-                    });
-                    if (record.patientName) params.set('name', record.patientName);
-                    if (record.gender) params.set('gender', record.gender);
-                    if (record.age) params.set('age', String(record.age));
-                    if (record.department) params.set('department', record.department);
-                    const batchUrl = resolveAppUrl(
-                      `/clinic/assessment-task?${params.toString()}`,
-                    );
-                   return (
-                      <div className="text-center" style={{ width: '96px' }}>
-                        <QRCodeSVG
-                          value={batchUrl}
-                          size={96}
-                          level="M"
-                          includeMargin={false}
-                        />
-                        <p
-                          className="text-xs mt-1"
-                          style={{ fontSize: '11px', lineHeight: 1.3 }}
-                        >
-                          扫码完成全部测评
-                        </p>
-                      </div>
-                    );
-                  })()}
-                </div>
-              )}
-           </div>
-         </div>
-       ),
-     });
+    const auxExamDeduped = dedupAuxExam(record.auxiliaryExam) || '';
+    const auxExamAllLines = auxExamDeduped.split('\n').filter((l) => l.trim());
+    const auxExamDisplayLines = auxExamAllLines.map((line) => {
+      const idx = line.indexOf('：');
+      if (idx === -1 || !line.slice(idx + 1).trim()) {
+        const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
+        return name ? `【待查】${name}` : '';
+      }
+      return line;
+    }).filter((l) => l);
+    if (auxExamDisplayLines.length > 0) {
+      list.push({
+        key: 'auxiliaryExamItems',
+        node: (
+          <div className="record-section">
+            <p>
+              <span className="inline-block">辅助检查：</span>
+            </p>
+            <div className="pl-10">
+              <p className="whitespace-pre-wrap indent-8">
+                {auxExamDisplayLines.join('\n')}
+              </p>
+            </div>
+          </div>
+        ),
+      });
+    }
 
     // 初步印象
     if (record.preliminaryDiagnoses.length > 0) {
@@ -1039,10 +981,10 @@ const ClinicRecordPage = () => {
     const neuroPsychHtml = neuroPsychHtmlItems.length > 0
       ? neuroPsychHtmlItems.map((item) => `
         <div class="neuro-item">
-          <div>${item.label}：${item.items.join('、') || '未查'}</div>
+          <div>${item.label}：${item.items.join('、') || ''}</div>
           ${item.notes ? `<div class="neuro-notes">补充说明：${item.notes}</div>` : ''}
         </div>`).join('')
-      : '<div>未见明显异常</div>';
+      : '';
 
     const vitalSigns = record.physicalExam.general
       ? `一般状况：${record.physicalExam.general}`
@@ -1112,26 +1054,21 @@ const ClinicRecordPage = () => {
        return Array.from(seen.values()).map((v) => v.line).join('\n');
      };
 
-     // 辅助检查分流：无结果→辅助检查栏（项目名）；有结果→辅助检查结果栏（项目名+结果）
+      // 辅助检查：统一板块（待查项 + 有结果项）
      const auxExamPrintDeduped = dedupAuxExam(record.auxiliaryExam) || '';
      const auxExamPrintAllLines = auxExamPrintDeduped
        .split('\n')
        .filter((l) => l.trim());
-     const auxExamPrintNames = auxExamPrintAllLines
-       .filter((line) => {
-         const idx = line.indexOf('：');
-         return idx === -1 || !line.slice(idx + 1).trim();
-       })
+     const auxExamPrintDisplay = auxExamPrintAllLines
        .map((line) => {
          const idx = line.indexOf('：');
-         return idx === -1 ? line.trim() : line.slice(0, idx).trim();
+         if (idx === -1 || !line.slice(idx + 1).trim()) {
+           const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
+           return name ? `【待查】${name}` : '';
+         }
+         return line;
        })
-       .join('、');
-     const auxExamPrintResultLines = auxExamPrintAllLines
-       .filter((line) => {
-         const idx = line.indexOf('：');
-         return idx !== -1 && line.slice(idx + 1).trim() !== '';
-       })
+       .filter((l) => l)
        .join('\n');
      const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
      let auxExamQrHtml = '';
@@ -1174,10 +1111,10 @@ const ClinicRecordPage = () => {
   <style>
       @page {
         size: A4 portrait;
-        margin: 12mm 15mm;
+        margin: 5mm 15mm;
       }
       @page :first {
-        margin: 12mm 15mm;
+        margin: 5mm 15mm;
       }
      * {
        box-sizing: border-box;
@@ -1540,8 +1477,7 @@ const ClinicRecordPage = () => {
   ${textSection('个　人　史：', record.personalHistory, true)}
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
-   ${textSection('辅 助 检 查：', auxExamPrintNames || '', true)}
-   ${textSection('辅助检查结果：', auxExamPrintResultLines || '', true)}
+   ${textSection('辅 助 检 查：', auxExamPrintDisplay || '', true)}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
   ${treatmentHtml}

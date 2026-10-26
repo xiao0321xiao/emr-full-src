@@ -86,6 +86,126 @@ export interface AuxExamChecked {
   [itemKey: string]: AuxExamCheckedItem;
 }
 
+export interface ParsedAuxExamResult {
+  checked: AuxExamChecked;
+  customNames: Record<string, string>;
+  other: string;
+}
+
+const SCALE_SUFFIX = '（扫码测评）';
+
+export function parseAuxExamText(
+  text: string,
+  categories: { key: string; items: { key: string; name: string; isScale?: boolean }[] }[],
+): ParsedAuxExamResult {
+  const result: AuxExamChecked = {};
+  const customNames: Record<string, string> = {};
+  let other = '';
+
+  if (!text || !text.trim()) {
+    return { checked: result, customNames, other };
+  }
+
+  const nameToKey = new Map<string, { key: string; isScale?: boolean }>();
+  for (const cat of categories) {
+    for (const item of cat.items) {
+      nameToKey.set(item.name, { key: item.key, isScale: item.isScale });
+    }
+  }
+
+  const lines = text.split('\n');
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i].trim();
+    if (!line) {
+      i += 1;
+      continue;
+    }
+
+    if (line.startsWith('其他：')) {
+      other = line.slice('其他：'.length).trim();
+      i += 1;
+      continue;
+    }
+
+    if (line.startsWith('[')) {
+      i += 1;
+      continue;
+    }
+
+    let itemName = '';
+    let itemResult = '';
+    let isPending = false;
+    let examSite = '';
+    let clinicalPurpose = '';
+
+    if (line.startsWith('【待查】')) {
+      isPending = true;
+      let name = line.slice('【待查】'.length).trim();
+      if (name.endsWith(SCALE_SUFFIX)) {
+        name = name.slice(0, -SCALE_SUFFIX.length);
+      }
+      itemName = name;
+    } else {
+      const colonIdx = line.indexOf('：');
+      if (colonIdx !== -1) {
+        let name = line.slice(0, colonIdx).trim();
+        let res = line.slice(colonIdx + 1).trim();
+        if (res.endsWith(SCALE_SUFFIX)) {
+          res = res.slice(0, -SCALE_SUFFIX.length);
+        }
+        itemName = name;
+        itemResult = res;
+      } else {
+        let name = line.trim();
+        if (name.endsWith(SCALE_SUFFIX)) {
+          name = name.slice(0, -SCALE_SUFFIX.length);
+        }
+        itemName = name;
+        isPending = true;
+      }
+    }
+
+    if (i + 1 < lines.length && lines[i + 1].trim().startsWith('[')) {
+      const appendix = lines[i + 1].trim().slice(1, -1);
+      const parts = appendix.split('|').map((p) => p.trim());
+      for (const p of parts) {
+        if (p.startsWith('申请部位：')) {
+          examSite = p.slice('申请部位：'.length).trim();
+        } else if (p.startsWith('目的：')) {
+          clinicalPurpose = p.slice('目的：'.length).trim();
+        }
+      }
+      i += 2;
+    } else {
+      i += 1;
+    }
+
+    const matched = nameToKey.get(itemName);
+    if (matched) {
+      result[matched.key] = {
+        checked: true,
+        result: isPending ? '' : itemResult,
+        examSite,
+        clinicalPurpose,
+        clinicalDiagnosis: '',
+      };
+    } else {
+      const customKey = `custom-exam-${itemName}`;
+      result[customKey] = {
+        checked: true,
+        result: isPending ? '' : itemResult,
+        examSite,
+        clinicalPurpose,
+        clinicalDiagnosis: '',
+      };
+      customNames[customKey] = itemName;
+    }
+  }
+
+  return { checked: result, customNames, other };
+}
+
 export interface TreatmentPlanItem {
   key: string;
   name: string;

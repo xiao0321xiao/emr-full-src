@@ -258,7 +258,7 @@ export function SearchableDeptSelect({
             value={searchValue}
             onValueChange={setSearchValue}
           />
-          <CommandList ref={listRef} className="max-h-64">
+          <CommandList ref={listRef} className="max-h-[500px]">
             {loading ? (
               <div className="py-6 text-center text-sm text-slate-400">
                 加载中...
