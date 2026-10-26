@@ -359,6 +359,7 @@ const ClinicConsultPage = () => {
   const [certHistoryOpen, setCertHistoryOpen] = useState(false);
   const [viewingCert, setViewingCert] = useState<HospitalCertificate | null>(null);
   const [certExporting, setCertExporting] = useState(false);
+  const [isHistoryCertView, setIsHistoryCertView] = useState(false);
   const certPrintRef = useRef<HTMLDivElement>(null);
 
    // 住院证导出图片：基于 html-to-image 生成高清 A4 图片并下载
@@ -2478,6 +2479,7 @@ const ClinicConsultPage = () => {
 
       setLastHospitalCert(result);
       setHospitalCertOpen(false);
+      setIsHistoryCertView(false);
       setHospitalCertPrintOpen(true);
     } catch (err) {
       logger.error('开具住院证失败', err);
@@ -5716,17 +5718,51 @@ const ClinicConsultPage = () => {
                             </div>
                           </div>
                           <div className="flex items-center gap-1 flex-shrink-0 ml-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setLastHospitalCert(cert);
-                                setHospitalCertPrintOpen(true);
-                              }}
-                              className="px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                            >
-                              查看
-                            </button>
-                          </div>
+                             <button
+                               type="button"
+                               onClick={() => {
+                                 setLastHospitalCert(cert);
+                                 setIsHistoryCertView(true);
+                                 setHospitalCertPrintOpen(true);
+                               }}
+                               className="px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                             >
+                               查看详情
+                             </button>
+                             <button
+                               type="button"
+                               onClick={() => {
+                                 setLastHospitalCert(cert);
+                                 setIsHistoryCertView(true);
+                                 handlePrintCert();
+                               }}
+                               className="px-2 py-1 text-xs text-slate-600 hover:bg-slate-100 rounded transition-colors"
+                             >
+                               打印
+                             </button>
+                             <button
+                               type="button"
+                               onClick={() => {
+                                 setLastHospitalCert(cert);
+                                 setIsHistoryCertView(true);
+                                 setHospitalCertPrintOpen(true);
+                                 setTimeout(() => handleExportCertImage(), 100);
+                               }}
+                               className="px-2 py-1 text-xs text-green-600 hover:bg-green-50 rounded transition-colors"
+                             >
+                               导出图片
+                             </button>
+                             <button
+                               type="button"
+                               onClick={() => {
+                                 setLastHospitalCert(cert);
+                                 handleExportCertDocx();
+                               }}
+                               className="px-2 py-1 text-xs text-amber-600 hover:bg-amber-50 rounded transition-colors"
+                             >
+                               导出DOCX
+                             </button>
+                           </div>
                         </div>
                       ))}
                     </div>
@@ -5980,12 +6016,23 @@ const ClinicConsultPage = () => {
         </Dialog>
 
         {/* 住院证打印弹窗 */}
-        <Dialog open={hospitalCertPrintOpen} onOpenChange={setHospitalCertPrintOpen}>
+        <Dialog
+          open={hospitalCertPrintOpen}
+          onOpenChange={(open) => {
+            setHospitalCertPrintOpen(open);
+            if (!open) setIsHistoryCertView(false);
+          }}
+        >
           <DialogContent className="w-[95vw] max-w-[900px] max-h-[98vh] overflow-y-auto print-only-container">
             <DialogHeader>
               <DialogTitle className="text-lg text-center flex items-center justify-center gap-2">
                 <Printer size={18} />
-                打印住院证
+                {isHistoryCertView ? '住院证详情' : '打印住院证'}
+                {isHistoryCertView && (
+                  <span className="text-xs font-normal text-slate-500 bg-slate-100 px-2 py-0.5 rounded ml-1">
+                    历史记录 · 只读
+                  </span>
+                )}
               </DialogTitle>
             </DialogHeader>
             <div className="py-2">
