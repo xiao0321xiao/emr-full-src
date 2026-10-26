@@ -1,0 +1,6 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"进入自助机首页，点击预约挂号进入挂号页，页面正常显示无白屏"},
+  {"id":2,"priority":"p0","description":"快速往返科室/医生页面5轮，无白屏崩溃、无弹窗堆叠"},
+  {"id":3,"priority":"p0","description":"支付按钮连点10次，按钮disabled变灰，不重复提交，正常跳到完成页"},
+  {"id":4,"priority":"p1","description":"完成3次完整挂号流程，无白屏、无localStorage崩溃"}
+]}
