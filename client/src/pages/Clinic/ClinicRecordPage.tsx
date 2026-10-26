@@ -575,9 +575,9 @@ const ClinicRecordPage = () => {
               <span className="inline-block">初步印象：</span>
             </p>
             <div className="pl-10 space-y-0.5">
-              {record.preliminaryDiagnoses.map((item, index) => (
-                <p key={item.diseaseKey + index}>
-                  {index + 1}. {getDiseaseName(item)}
+              {record.preliminaryDiagnoses.map((item) => (
+                <p key={item.diseaseKey}>
+                  {getDiseaseName(item)}
                   {item.isSuspected && '（疑似）'}
                 </p>
               ))}
@@ -595,15 +595,18 @@ const ClinicRecordPage = () => {
           <div>
             <p>
               {/* eslint-disable-next-line no-irregular-whitespace */}
-              <span className="inline-block">诊　　断：</span>
-            </p>
-            <div className="pl-10 space-y-0.5">
-              {record.diagnoses.map((item, index) => (
-                <p key={item.diseaseKey + index}>
-                  {index + 1}. {getDiseaseName(item)}
-                </p>
-              ))}
-            </div>
+               <span className="inline-block">诊　　断：</span>
+             </p>
+             <div className="pl-10">
+               <p>
+                 {record.diagnoses.map((item, index) => (
+                   <span key={item.diseaseKey + index}>
+                     {index > 0 && '； '}
+                     {getDiseaseName(item)}
+                   </span>
+                 ))}
+               </p>
+             </div>
           </div>
         ),
       });
@@ -814,9 +817,9 @@ const ClinicRecordPage = () => {
       ? `<div class="section">
            <div class="section-label">初步印象：</div>
            <div class="section-body indent-list">
-             ${record.preliminaryDiagnoses.map((item, index) => `
-               <div>${index + 1}. ${getDiseaseName(item)}${item.isSuspected ? '（疑似）' : ''}</div>
-             `).join('')}
+              ${record.preliminaryDiagnoses.map((item) => `
+                <div>${getDiseaseName(item)}${item.isSuspected ? '（疑似）' : ''}</div>
+              `).join('')}
            </div>
          </div>`
       : '';
@@ -825,13 +828,11 @@ const ClinicRecordPage = () => {
     const diagnosesHtml = record.diagnoses.length > 0
       ? `<div class="section">
            <div class="section-label">诊  断：</div>
-           <div class="section-body indent-list">
-             ${record.diagnoses.map((item, index) => `
-               <div>${index + 1}. ${getDiseaseName(item)}</div>
-             `).join('')}
+           <div class="section-body">
+             ${record.diagnoses.map((item, index) => `${index > 0 ? '； ' : ''}${getDiseaseName(item)}`).join('')}
            </div>
          </div>`
-      : '';
+       : '';
 
     // 诊疗意见 HTML
     const treatmentItems: string[] = [];

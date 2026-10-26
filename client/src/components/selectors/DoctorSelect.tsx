@@ -133,7 +133,7 @@ export function DoctorSelect({
       items={displayItems}
       value={selectValue}
       onChange={handleChange}
-      searchKeys={['name', 'department', 'title', 'empNo']}
+      searchKeys={['name', 'department', 'title']}
       labelKey="name"
       valueKey="id"
       placeholder={loading ? '加载中...' : placeholder}
@@ -154,9 +154,6 @@ export function DoctorSelect({
             <div className="text-sm font-medium whitespace-normal break-words">
               {item.title} {item.name}（{item.department}）
             </div>
-            {item.empNo && (
-              <div className="text-xs text-slate-400">工号：{item.empNo}</div>
-            )}
           </div>
         </div>
       )}

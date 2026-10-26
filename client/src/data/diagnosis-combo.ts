@@ -2670,12 +2670,12 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     },
   },
   hemorrhoids: {
-    baseName: '痔疮',
+    baseName: '痔',
     icd10: 'I84.x',
     subtypes: ['内痔', '外痔', '混合痔'],
     namePattern: ({ subtype }) => {
-      if (!subtype) return '痔疮';
-      return `痔疮（${subtype}）`;
+      if (!subtype) return '痔';
+      return `痔（${subtype}）`;
     },
   },
   'anal-fissure': {

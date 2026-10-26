@@ -23,8 +23,8 @@ const conditionLabel = (condition?: string): string => {
  * 将诊断字符串拆分为逐项列表
  * 支持分隔符：；;、,，\n 以及已有编号
  */
-const formatDiagnosisList = (raw?: string): string[] => {
-  if (!raw?.trim()) return [];
+const formatDiagnosisList = (raw?: string): string => {
+  if (!raw?.trim()) return '';
   let parts = raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
   parts = parts.flatMap((p) =>
     p.split(/[；;、,，]/).map((s) => s.trim()).filter(Boolean)
@@ -37,7 +37,7 @@ const formatDiagnosisList = (raw?: string): string[] => {
     seen.add(key);
     return true;
   });
-  return unique.map((p, i) => `${i + 1}. ${p}`);
+  return unique.join('； ');
 };
 
 export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> = ({
@@ -195,16 +195,12 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             </span>
           </div>
 
-          {/* 第4行：初步诊断（逐项列出） */}
+          {/* 第4行：初步诊断（分号分隔，无序号） */}
           <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT }}>
-            {formatDiagnosisList(data.preliminaryDiagnosis).length > 0 ? (
+            {formatDiagnosisList(data.preliminaryDiagnosis) ? (
               <>
                 <span>初步诊断：</span>
-                <div style={{ display: 'inline-block', verticalAlign: 'top' }}>
-                  {formatDiagnosisList(data.preliminaryDiagnosis).map((line, idx) => (
-                    <div key={idx}>{line}</div>
-                  ))}
-                </div>
+                <span>{formatDiagnosisList(data.preliminaryDiagnosis)}</span>
               </>
             ) : (
               '初步诊断：'
@@ -219,6 +215,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           {/* 第6行：预约病区（无下划线） */}
           <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT }}>
             预约病区：{data.appointmentWard || ''}
+            {data.appointmentBed ? `  床位：${data.appointmentBed}床` : ''}
           </div>
 
           {/* 第7行：门诊日期 / 病情 / 是否日间（无下划线，三项同行，flex布局） */}

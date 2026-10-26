@@ -147,12 +147,6 @@ export default function HisLoginDialog({ open, onOpenChange }: HisLoginDialogPro
             </Button>
           </div>
 
-          <div className="text-center text-xs text-slate-400 pt-3 border-t border-slate-100">
-            <p>
-              初始工号：<span className="font-mono text-blue-600">0001</span> / 密码：
-              <span className="font-mono text-blue-600">010321</span>
-            </p>
-          </div>
         </form>
       </DialogContent>
     </Dialog>

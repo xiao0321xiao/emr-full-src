@@ -1,92 +1,136 @@
 // 床位数据（mock）
 // 用于床位选择、床位分配等场景
+// 命名规则：科室 → 科室名 + 中文数字 + 病区（如精神科 → 精神一病区、精神二病区...）
+// 每病区 100 张床位（001床-100床）
 
 export type BedStatus = 'empty' | 'occupied' | 'cleaning' | 'maintenance';
 export type BedType = 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
 
 export interface BedItem {
   id: string;
-  bedNo: string;         // 床号
-  department: string;    // 科室
-  ward: string;          // 病区
+  bedNo: string;         // 床号（001-100）
+  department: string;    // 科室（如 精神科）
+  ward: string;          // 病区（如 精神一病区）
   roomNo: string;        // 房间号
   bedType: BedType;      // 床位类型
   status: BedStatus;     // 床位状态
   price: number;         // 床位日费（元）
 }
 
-const departments = [
-  { name: '心内科一病区' },
-  { name: '呼吸内科一病区' },
-  { name: '消化内科一病区' },
-  { name: '普外科一病区' },
-  { name: '骨科一病区' },
-  { name: '神经内科一病区' },
-  { name: '妇产科一病区' },
-  { name: 'ICU' },
-  { name: '精神科一病区' },
-  { name: '儿童精神科病区' },
-  { name: '精神心理科病区' },
-  { name: '心身医学科病区' },
-  { name: '老年精神科病区' },
-  { name: '成瘾科病区' },
-  { name: '急诊科' },
-  { name: '儿科一病区' },
-  { name: '新生儿科' },
-  { name: '肿瘤科一病区' },
-  { name: '肾内科一病区' },
-  { name: '血液内科一病区' },
-  { name: '内分泌科一病区' },
-  { name: '风湿免疫科病区' },
-  { name: '感染科病区' },
-  { name: '康复医学科病区' },
-  { name: '眼科病区' },
-  { name: '耳鼻喉科病区' },
-  { name: '口腔科病区' },
-  { name: '皮肤科病区' },
-  { name: '泌尿外科一病区' },
-  { name: '肛肠外科病区' },
-  { name: '胸外科一病区' },
-  { name: '神经外科一病区' },
-  { name: '心外科病区' },
-  { name: '烧伤整形外科病区' },
+// 住院科室 → 该病区数量映射
+const INPATIENT_DEPARTMENTS: { name: string; wards: number }[] = [
+  { name: '精神科', wards: 8 },
+  { name: '神经内科', wards: 3 },
+  { name: '心血管内科', wards: 3 },
+  { name: '呼吸内科', wards: 3 },
+  { name: '消化内科', wards: 3 },
+  { name: '内分泌科', wards: 2 },
+  { name: '肾内科', wards: 2 },
+  { name: '血液科', wards: 2 },
+  { name: '风湿免疫科', wards: 2 },
+  { name: '感染科', wards: 2 },
+  { name: '肿瘤科', wards: 3 },
+  { name: '老年病科', wards: 3 },
+  { name: '普外科', wards: 3 },
+  { name: '骨科', wards: 3 },
+  { name: '神经外科', wards: 2 },
+  { name: '胸外科', wards: 2 },
+  { name: '泌尿外科', wards: 2 },
+  { name: '肝胆外科', wards: 2 },
+  { name: '妇产科', wards: 3 },
+  { name: '儿科', wards: 3 },
+  { name: '新生儿科', wards: 2 },
+  { name: '中医科', wards: 2 },
+  { name: '康复医学科', wards: 2 },
+  { name: '急诊科', wards: 2 },
+  { name: '全科医学科', wards: 2 },
+  { name: '眼科', wards: 2 },
+  { name: '耳鼻喉科', wards: 2 },
+  { name: '口腔科', wards: 2 },
+  { name: '皮肤科', wards: 2 },
+  { name: 'ICU', wards: 1 },
 ];
 
-// 每科室统一配置：3个病区 × 每病区25间房 × 每间4床 = 300张床位
-// 每个病区内床位编号 001-100
-const WARDS_PER_DEPT = 3;
-const ROOMS_PER_WARD = 25;
+// 中文数字 1-99
+const CN_NUMBERS = [
+  '', '一', '二', '三', '四', '五', '六', '七', '八', '九',
+  '十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九',
+  '二十', '二十一', '二十二', '二十三', '二十四', '二十五', '二十六', '二十七', '二十八', '二十九',
+  '三十', '三十一', '三十二', '三十三', '三十四', '三十五', '三十六', '三十七', '三十八', '三十九',
+  '四十', '四十一', '四十二', '四十三', '四十四', '四十五', '四十六', '四十七', '四十八', '四十九',
+  '五十',
+];
+
+function numberToChinese(num: number): string {
+  if (num > 0 && num < CN_NUMBERS.length) return CN_NUMBERS[num];
+  return String(num);
+}
+
+// 每病区 100 张床位
+const BEDS_PER_WARD = 100;
+// 每间房 4 床（用于生成房间号）
 const BEDS_PER_ROOM = 4;
+
+// 伪随机：基于字符串种子生成稳定的占用状态
+function seededRandom(seed: string): number {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    const char = seed.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash |= 0;
+  }
+  return Math.abs(Math.sin(hash)) * 10000 % 1;
+}
 
 function generateBeds(): BedItem[] {
   const beds: BedItem[] = [];
   let idCounter = 1;
 
-  for (const dept of departments) {
+  for (const dept of INPATIENT_DEPARTMENTS) {
     const isIcu = dept.name === 'ICU';
-    for (let wardIdx = 0; wardIdx < WARDS_PER_DEPT; wardIdx++) {
-      const wardSuffix = ['一病区', '二病区', '三病区'][wardIdx];
-      const wardName = isIcu ? dept.name : `${dept.name}${wardSuffix}`;
-      for (let roomIdx = 1; roomIdx <= ROOMS_PER_WARD; roomIdx++) {
-        const roomNo = roomIdx.toString().padStart(2, '0');
-        for (let bedIdx = 1; bedIdx <= BEDS_PER_ROOM; bedIdx++) {
-          const bedNum = (roomIdx - 1) * BEDS_PER_ROOM + bedIdx;
-          const bedNo = String(bedNum).padStart(3, '0');
-          const bedType: BedType = isIcu ? 'icu' : 'general';
-          const price = isIcu ? 800 : 80;
+    for (let wardIdx = 1; wardIdx <= dept.wards; wardIdx++) {
+      // ICU 不编号，其他用「科名去科+中文数字+病区」格式
+      // 如 精神科 → 精神一病区、精神二病区
+      let wardName: string;
+      if (isIcu) {
+        wardName = 'ICU';
+      } else {
+        const deptBase = dept.name.endsWith('科')
+          ? dept.name.slice(0, -1)
+          : dept.name;
+        wardName = `${deptBase}${numberToChinese(wardIdx)}病区`;
+      }
 
-          beds.push({
-            id: `bed_${idCounter.toString().padStart(5, '0')}`,
-            bedNo,
-            department: dept.name,
-            ward: wardName,
-            roomNo,
-            bedType,
-            status: 'empty',
-            price,
-          });
-          idCounter += 1;
+      for (let bedNum = 1; bedNum <= BEDS_PER_WARD; bedNum++) {
+        const bedNo = String(bedNum).padStart(3, '0');
+        const roomNum = Math.ceil(bedNum / BEDS_PER_ROOM);
+        const roomNo = String(roomNum).padStart(2, '0');
+        const bedType: BedType = isIcu ? 'icu' : 'general';
+        const price = isIcu ? 800 : 80;
+
+        // 基于病区+床号生成稳定占用状态
+        const seed = `${dept.name}-${wardName}-${bedNo}`;
+        const rand = seededRandom(seed);
+        let status: BedStatus = 'empty';
+        if (rand < 0.65) {
+          status = 'occupied';
+        } else if (rand < 0.72) {
+          status = 'cleaning';
+        } else if (rand < 0.75) {
+          status = 'maintenance';
         }
+
+        beds.push({
+          id: `bed_${idCounter.toString().padStart(6, '0')}`,
+          bedNo,
+          department: dept.name,
+          ward: wardName,
+          roomNo,
+          bedType,
+          status,
+          price,
+        });
+        idCounter += 1;
       }
     }
   }
@@ -96,19 +140,81 @@ function generateBeds(): BedItem[] {
 
 export const BED_LIST: BedItem[] = generateBeds();
 
-// 按科室筛选
+/**
+ * 获取某科室下的所有病区列表
+ */
+export function getWardsByDepartment(department: string): string[] {
+  const wards = new Set<string>();
+  for (const bed of BED_LIST) {
+    if (bed.department === department) {
+      wards.add(bed.ward);
+    }
+  }
+  return Array.from(wards).sort();
+}
+
+/**
+ * 获取某科室下的病区统计（病区名 + 总床数 + 空床数）
+ */
+export function getWardStatsByDepartment(department: string): {
+  id: string;
+  name: string;
+  totalBeds: number;
+  availableBeds: number;
+}[] {
+  const wardMap = new Map<string, { total: number; available: number }>();
+  for (const bed of BED_LIST) {
+    if (bed.department !== department) continue;
+    const current = wardMap.get(bed.ward) ?? { total: 0, available: 0 };
+    current.total += 1;
+    if (bed.status === 'empty') current.available += 1;
+    wardMap.set(bed.ward, current);
+  }
+  return Array.from(wardMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b, 'zh-CN'))
+    .map(([name, stats]) => ({
+      id: name,
+      name,
+      totalBeds: stats.total,
+      availableBeds: stats.available,
+    }));
+}
+
+/**
+ * 按科室筛选床位
+ */
 export function getBedsByDepartment(department: string): BedItem[] {
   return BED_LIST.filter((bed) => bed.department === department);
 }
 
-// 按状态筛选
+/**
+ * 按病区筛选床位
+ */
+export function getBedsByWard(ward: string): BedItem[] {
+  return BED_LIST.filter((bed) => bed.ward === ward);
+}
+
+/**
+ * 按状态筛选
+ */
 export function getBedsByStatus(status: BedStatus): BedItem[] {
   return BED_LIST.filter((bed) => bed.status === status);
 }
 
-// 按科室+状态筛选（默认只返回空床）
+/**
+ * 按科室+状态筛选（默认只返回空床）
+ */
 export function getAvailableBeds(department: string): BedItem[] {
   return BED_LIST.filter(
     (bed) => bed.department === department && bed.status === 'empty'
+  );
+}
+
+/**
+ * 按病区+状态筛选（默认只返回空床）
+ */
+export function getAvailableBedsByWard(ward: string): BedItem[] {
+  return BED_LIST.filter(
+    (bed) => bed.ward === ward && bed.status === 'empty'
   );
 }

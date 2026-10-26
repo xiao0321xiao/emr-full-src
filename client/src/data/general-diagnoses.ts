@@ -1409,7 +1409,7 @@ export const GENERAL_DIAGNOSES: GeneralDiagnosis[] = [
   { key: 'vesicoureteral-reflux', name: '膀胱输尿管反流', icd10: 'N13.7', department: '儿科', aliases: ['VUR'] },
   { key: 'enuresis', name: '遗尿症', icd10: 'F98.0', department: '儿科', aliases: ['尿床', '夜尿症', '小儿遗尿'] },
   { key: 'cryptorchidism', name: '隐睾症', icd10: 'Q53.9', department: '儿科', aliases: ['睾丸未降', '睾丸下降不全'] },
-  { key: 'phimosis', name: '包茎', icd10: 'N47', department: '儿科', aliases: ['小儿包茎', '包皮过长'] },
+  { key: 'phimosis', name: '包茎', icd10: 'N47', department: '儿科', aliases: ['小儿包茎'] },
   { key: 'congenital-heart-disease', name: '先天性心脏病', icd10: 'Q24.9', department: '儿科', aliases: ['先心病', '先天性心脏畸形'] },
   { key: 'ventricular-septal-defect', name: '室间隔缺损', icd10: 'Q21.0', department: '儿科', aliases: ['VSD', '室缺'] },
   { key: 'atrial-septal-defect', name: '房间隔缺损', icd10: 'Q21.1', department: '儿科', aliases: ['ASD', '房缺'] },
