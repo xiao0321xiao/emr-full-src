@@ -300,12 +300,11 @@ export default function EmrAnesthesiaNotePage() {
             <div className="print-signature-row">
               <div className="print-signature-label">麻醉医师：</div>
               <div className="print-signature-img">
-                <Image
-                  src={getDoctorSignature('乐可')}
-                  alt="麻醉医师签名"
-                  className="h-10 object-contain"
-                  style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                />
+                 <Image
+                   src={getDoctorSignature('乐可')}
+                   alt="医师签名"
+                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                 />
               </div>
             </div>
             <div className="print-signature-row">
@@ -424,6 +423,9 @@ export default function EmrAnesthesiaNotePage() {
             padding-bottom: 4px !important;
             display: flex !important;
             justify-content: flex-end !important;
+            height: 44px !important;
+            align-items: flex-end !important;
+            overflow: hidden !important;
           }
           .print-signature-value {
             min-width: 120px !important;

@@ -239,8 +239,8 @@ export default function ConsentInvoluntaryPage() {
         .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 40px; }
         .signature-col { flex: 1; }
         .signature-label-row { font-size: 14px; margin-bottom: 4px; line-height: 1.4; }
-        .signature-line { width: 100%; border-bottom: 1px solid #000; min-height: 36px; position: relative; display: block; }
-        .signature-img { position: absolute; bottom: 0; left: 0; height: 36px; object-fit: contain; transform: rotate(-6deg); }
+        .signature-line { width: 100%; border-bottom: 1px solid #000; min-height: 36px; position: relative; display: block; overflow: hidden; }
+        .signature-img { position: absolute; bottom: 0; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; transform: rotate(-6deg); }
          .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
          .seal-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 42mm; height: 42mm; z-index: 0; pointer-events: none; opacity: 1; }
          .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; padding: 18mm 0; break-inside: avoid; page-break-inside: avoid; }
@@ -652,16 +652,16 @@ export default function ConsentInvoluntaryPage() {
                     <div className="flex items-center gap-2 min-w-[200px] flex-wrap flex-1">
                       <div className="flex-1 min-w-0">
                         <div className="text-sm text-slate-600 mb-1">经治医师签名：</div>
-                        <div className="relative border-b border-slate-400 min-h-[36px]">
-                          {doctorSigned ? (
-                            <Image
-                              src={getDoctorSignature(doctorName)}
-                              alt="医师签名"
-                               className="h-9 object-contain absolute bottom-0 left-0"
-                               style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                            />
-                          ) : null}
-                        </div>
+                         <div className="relative border-b border-slate-400 min-h-[36px] overflow-hidden">
+                           {doctorSigned ? (
+                             <Image
+                               src={getDoctorSignature(doctorName)}
+                               alt="医师签名"
+                                className="object-contain absolute bottom-0 left-0"
+                                style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                             />
+                           ) : null}
+                         </div>
                       </div>
                     </div>
                    <div className="flex-shrink-0">

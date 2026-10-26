@@ -3037,14 +3037,18 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
             minHeight: '56px',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>心理咨询师：</span>
-            <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '48px', width: 'auto', display: 'block', backgroundColor: 'transparent' }} />
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>评定者：</span>
-            <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '48px', width: 'auto', display: 'block', backgroundColor: 'transparent' }} />
-          </div>
+           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+             <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>心理咨询师：</span>
+             <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
+               <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+             </div>
+           </div>
+           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+             <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>评定者：</span>
+             <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
+               <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+             </div>
+           </div>
           <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
             报告日期：{formatDate(safeCreatedAt)}
           </div>

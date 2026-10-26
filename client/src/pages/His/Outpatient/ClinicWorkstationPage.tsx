@@ -1584,9 +1584,37 @@ export default function ClinicWorkstationPage() {
     }
     setExporting(true);
 
-    // 保存原始 DOM 位置和样式
+    // 保存原始 DOM 位置和样式（保存完整 style 属性字符串，恢复时一次性还原）
     const parentNode = node.parentNode;
     const nextSibling = node.nextSibling;
+    const prevStyle = node.getAttribute('style') || '';
+
+    // 图片预加载：将 node 内所有 img 的 src 转为 data URL，避免 SVG foreignObject 中加载失败
+    const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
+      const imgs = root.querySelectorAll('img');
+      const promises: Promise<void>[] = [];
+      imgs.forEach((img: HTMLImageElement) => {
+        if (!img.src || img.src.startsWith('data:')) return;
+        promises.push(
+          fetch(img.src)
+            .then((res) => res.blob())
+            .then((blob) => new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result as string);
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            }))
+            .then((dataUrl: string) => {
+              img.src = dataUrl;
+              if (img.srcset) img.srcset = '';
+            })
+            .catch(() => {
+              // 单图失败不阻塞整体导出
+            })
+        );
+      });
+      await Promise.all(promises);
+    };
 
     // 创建遮罩层
     const overlay = document.createElement('div');
@@ -1630,24 +1658,41 @@ export default function ClinicWorkstationPage() {
         throw new Error(`容器尺寸异常: ${width}x${height}`);
       }
 
-      // 按 A4 宽度对齐分辨率
-      const pixelRatio = width > 0 ? 2480 / width : 3.125;
-      const options = {
+      // 先把所有图片预加载为 data URL，避免 SVG foreignObject 中图片加载失败
+      await preloadImagesToDataUrl(node);
+
+      // 按 A4 宽度对齐分辨率，上限 2 避免 canvas 过大
+      const pixelRatio = Math.min(2, width > 0 ? 2480 / width : 2);
+      const baseOptions = {
         backgroundColor: '#ffffff',
-        cacheBust: true,
+        cacheBust: false,
         pixelRatio,
+        imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+        onImageErrorHandler: (_event: Event) => {
+          // 图片加载失败时的兜底回调，不让错误抛出
+        },
       };
 
       let dataUrl = '';
       try {
-        dataUrl = await toPng(node, options);
+        dataUrl = await toPng(node, baseOptions);
       } catch (firstErr: unknown) {
-        logger.warn('导出图片首次失败，用 pixelRatio=2 降级重试', firstErr);
+        logger.warn('导出图片首次失败，用 pixelRatio=1.5 降级重试', firstErr);
         try {
-          dataUrl = await toPng(node, { ...options, pixelRatio: 2 });
+          dataUrl = await toPng(node, { ...baseOptions, pixelRatio: 1.5 });
         } catch (secondErr: unknown) {
-          logger.error('导出图片降级重试也失败', secondErr);
-          throw secondErr;
+          logger.warn('导出图片二次失败，用 skipAutoScale+skipFonts+pixelRatio:1 三级降级重试', secondErr);
+          try {
+            dataUrl = await toPng(node, {
+              ...baseOptions,
+              pixelRatio: 1,
+              skipAutoScale: true,
+              skipFonts: true,
+            });
+          } catch (thirdErr: unknown) {
+            logger.error('导出图片三级降级均失败', thirdErr);
+            throw thirdErr;
+          }
         }
       }
 
@@ -1715,29 +1760,21 @@ export default function ClinicWorkstationPage() {
       logger.error('导出图片失败', e);
       toast.error('导出图片失败，请稍后重试或使用打印功能保存');
     } finally {
-      // 移除遮罩
-      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-      if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
-      // 恢复原始 style
-      node.style.removeProperty('position');
-      node.style.removeProperty('left');
-      node.style.removeProperty('top');
-      node.style.removeProperty('visibility');
-      node.style.removeProperty('width');
-      node.style.removeProperty('padding');
-      node.style.removeProperty('background-color');
-      node.style.removeProperty('box-sizing');
-      node.style.removeProperty('color');
-      // 移回原始 DOM 位置
-      if (parentNode) {
-        if (nextSibling) {
-          parentNode.insertBefore(node, nextSibling);
-        } else {
-          parentNode.appendChild(node);
-        }
-      }
-      setExporting(false);
-    }
+       // 移除遮罩
+       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+       if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
+       // 一次性恢复原始内联样式（避免 removeProperty 把原本 display:none 等样式清掉导致重复渲染）
+       node.setAttribute('style', prevStyle);
+       // 移回原始 DOM 位置
+       if (parentNode) {
+         if (nextSibling) {
+           parentNode.insertBefore(node, nextSibling);
+         } else {
+           parentNode.appendChild(node);
+         }
+       }
+       setExporting(false);
+     }
   };
 
   // ========== 暂存 ==========
@@ -3420,8 +3457,8 @@ export default function ClinicWorkstationPage() {
                        <Image
                          src={getDoctorSignature(currentDoctorName)}
                          alt={`${currentDoctorName}签名`}
-                         className="h-8 opacity-85 absolute right-0 -bottom-1"
-                         style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                         className="opacity-85 absolute right-0 bottom-0"
+                         style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                        />
                      </span>
                      <Button
@@ -5519,8 +5556,8 @@ export default function ClinicWorkstationPage() {
                        <Image
                          src={getDoctorSignature(currentDoctorName)}
                          alt={`${currentDoctorName}签名`}
-                         className="h-8 opacity-85 absolute right-0 -bottom-1"
-                         style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                         className="opacity-85 absolute right-0 bottom-0"
+                         style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                        />
                      </span>
                      <Button

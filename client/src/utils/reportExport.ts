@@ -5,6 +5,36 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { formatAge } from './format-age';
 
 /**
+ * 将节点内所有 img 的 src 预加载为 data URL
+ * 避免 html-to-image 在 SVG foreignObject 中加载图片时抛出 ErrorEvent 导致 toPng 失败
+ */
+export async function preloadImagesToDataUrl(root: HTMLElement): Promise<void> {
+  const imgs = root.querySelectorAll('img');
+  const promises: Promise<void>[] = [];
+  imgs.forEach((img: HTMLImageElement) => {
+    if (!img.src || img.src.startsWith('data:')) return;
+    promises.push(
+      fetch(img.src)
+        .then((res) => res.blob())
+        .then((blob) => new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        }))
+        .then((dataUrl: string) => {
+          img.src = dataUrl;
+          if (img.srcset) img.srcset = '';
+        })
+        .catch(() => {
+          // 单图失败不阻塞整体导出
+        })
+    );
+  });
+  await Promise.all(promises);
+}
+
+/**
  * 生成报告编号：6位随机字母数字串 + 年月日时分秒
  * 格式示例：A3X9K2-20261020143025
  */
@@ -549,19 +579,43 @@ export async function exportTaskReportImage(
     }
 
     const { toPng } = await import('html-to-image');
-    // 显式传入宽高，避免 html-to-image 内部计算时因定位/溢出问题导致尺寸不准
-    const dataUrl = await toPng(cloned, {
-      pixelRatio: 1,
-      cacheBust: true,
+    // 先把所有图片预加载为 data URL，避免 SVG foreignObject 中图片加载失败
+    await preloadImagesToDataUrl(cloned);
+
+    const baseOptions = {
+      pixelRatio: 2,
+      cacheBust: false,
       backgroundColor: '#ffffff',
       quality: 0.95,
       width: 794,
       height: fullHeight,
+      imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+      onImageErrorHandler: (_event: Event) => {
+        // 图片加载失败时的兜底回调，不让错误抛出
+      },
       style: {
         transform: 'none',
         margin: '0',
       },
-    });
+    };
+
+    let dataUrl = '';
+    try {
+      dataUrl = await toPng(cloned, baseOptions);
+    } catch (firstErr: unknown) {
+      logger.warn('综合报告导出图片首次失败，pixelRatio 降级重试', firstErr);
+      try {
+        dataUrl = await toPng(cloned, { ...baseOptions, pixelRatio: 1.5 });
+      } catch (secondErr: unknown) {
+        logger.warn('综合报告导出图片二次失败，三级降级重试', secondErr);
+        dataUrl = await toPng(cloned, {
+          ...baseOptions,
+          pixelRatio: 1,
+          skipAutoScale: true,
+          skipFonts: true,
+        });
+      }
+    }
 
     if (!dataUrl || dataUrl === 'data:,') {
       throw new Error('图片生成失败，画布为空，请稍后重试');
@@ -796,20 +850,44 @@ export async function exportImage(
     }
 
     const { toPng } = await import('html-to-image');
+    // 先把所有图片预加载为 data URL，避免 SVG foreignObject 中图片加载失败
+    await preloadImagesToDataUrl(cloned);
     // 显式传入 width / height，避免 html-to-image 内部基于 boundingClientRect
     // 计算时因 absolute 定位或溢出属性导致尺寸偏差（顶部空白、底部截断的常见原因）
-    const dataUrl = await toPng(cloned, {
-      pixelRatio: 1,
-      cacheBust: true,
+    const baseOptions = {
+      pixelRatio: 2,
+      cacheBust: false,
       backgroundColor: '#ffffff',
       quality: 0.95,
       width: 794,
       height: fullHeight,
+      imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+      onImageErrorHandler: (_event: Event) => {
+        // 图片加载失败时的兜底回调，不让错误抛出
+      },
       style: {
         transform: 'none',
         margin: '0',
       },
-    });
+    };
+
+    let dataUrl = '';
+    try {
+      dataUrl = await toPng(cloned, baseOptions);
+    } catch (firstErr: unknown) {
+      logger.warn('报告导出图片首次失败，pixelRatio 降级重试', firstErr);
+      try {
+        dataUrl = await toPng(cloned, { ...baseOptions, pixelRatio: 1.5 });
+      } catch (secondErr: unknown) {
+        logger.warn('报告导出图片二次失败，三级降级重试', secondErr);
+        dataUrl = await toPng(cloned, {
+          ...baseOptions,
+          pixelRatio: 1,
+          skipAutoScale: true,
+          skipFonts: true,
+        });
+      }
+    }
 
     if (!dataUrl || dataUrl === 'data:,') {
       throw new Error('图片生成失败，画布为空，请稍后重试');

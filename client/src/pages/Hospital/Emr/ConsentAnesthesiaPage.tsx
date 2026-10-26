@@ -223,8 +223,8 @@ export default function ConsentAnesthesiaPage() {
          .signature-col { flex: 1; }
          .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
          .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-         .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 32px; position: relative; }
-         .signature-img { position: absolute; bottom: 2px; left: 0; height: 36px; object-fit: contain; transform: rotate(-6deg); }
+         .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 32px; position: relative; overflow: hidden; }
+         .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; transform: rotate(-6deg); }
       </style></head><body>
        <div class="print-header">
          <div style="display:inline-flex;align-items:center;gap:12px;">
@@ -585,16 +585,16 @@ export default function ConsentAnesthesiaPage() {
                  <div className="flex items-center gap-2 flex-wrap">
                    <div className="flex items-baseline gap-2 flex-1 min-w-0">
                      <span className="text-sm text-slate-600 whitespace-nowrap flex-shrink-0">麻醉医师签名：</span>
-                      <span className="flex-1 relative border-b border-slate-400 min-w-[80px] pb-0.5 inline-block h-9">
-                        {form.doctorSigned ? (
-                          <Image
-                            src={getDoctorSignature(form.doctorName)}
-                            alt="医师签名"
-                            className="h-9 object-contain absolute bottom-0 left-0"
-                             style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                          />
-                        ) : null}
-                      </span>
+                       <span className="flex-1 relative border-b border-slate-400 min-w-[80px] pb-0.5 inline-block h-9 overflow-hidden">
+                         {form.doctorSigned ? (
+                           <Image
+                             src={getDoctorSignature(form.doctorName)}
+                             alt="医师签名"
+                             className="object-contain absolute bottom-0 left-0"
+                             style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                           />
+                         ) : null}
+                       </span>
                    </div>
                  </div>
                  <div className="flex-shrink-0">

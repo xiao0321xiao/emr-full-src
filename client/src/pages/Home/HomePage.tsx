@@ -134,7 +134,7 @@ const HomePage = () => {
             </div>
           </Link>
           <Link
-            to="/his/dashboard"
+            to="/hospital"
             className="block rounded-xl p-4 bg-gradient-to-br from-[#1a365d] to-[#2c5282] text-white shadow-md hover:shadow-lg transition-shadow"
           >
             <div className="flex items-center gap-3">
@@ -142,8 +142,8 @@ const HomePage = () => {
                 <Building2 size={20} />
               </div>
               <div>
-                <div className="font-bold text-base">奶龙国第一人民医院 HIS</div>
-                <div className="text-xs text-white/80">HIS/EMR/LIS/PACS 全系统</div>
+                <div className="font-bold text-base">医院系统</div>
+                <div className="text-xs text-white/80">HIS/EMR/LIS/PACS 全系统导航</div>
               </div>
             </div>
           </Link>

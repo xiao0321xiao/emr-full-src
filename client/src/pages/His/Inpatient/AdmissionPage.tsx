@@ -13,6 +13,7 @@ import {
   Search,
   AlertCircle,
   Printer,
+  Trash2,
 } from 'lucide-react';
 import * as api from '@client/src/api';
 import * as hisApi from '@client/src/api/his';
@@ -159,11 +160,63 @@ export default function AdmissionPage() {
   // 住院证打印弹窗
   const [certPrintOpen, setCertPrintOpen] = useState(false);
   const [printCertData, setPrintCertData] = useState<HospitalCertificate | null>(null);
+  // 住院证删除确认弹窗
+  const [certDeleteOpen, setCertDeleteOpen] = useState(false);
+  const [deletingCert, setDeletingCert] = useState<AdmissionCertificate | null>(null);
+  const [certDeleting, setCertDeleting] = useState(false);
 
   // ========== 转住院待入院列表 ==========
   const [pendingTransfers, setPendingTransfers] = useState<PendingAdmissionRecord[]>([]);
   // 当前办理入院的转住院记录标识（patientId）
   const [activeTransferPatientId, setActiveTransferPatientId] = useState<string | null>(null);
+
+  /**
+   * 删除本地住院证
+   * 1. 若 id 为 UUID 格式，先尝试调用后端删除接口（失败不阻塞）
+   * 2. 从 localStorage 移除对应记录
+   * 3. 更新 pendingCerts 状态
+   */
+  const handleDeleteCertificate = async (cert: AdmissionCertificate) => {
+    setDeletingCert(cert);
+    setCertDeleteOpen(true);
+  };
+
+  const handleDeleteCertConfirm = async () => {
+    if (!deletingCert) return;
+    const certId = deletingCert.id;
+    setCertDeleting(true);
+    try {
+      // UUID 格式才尝试后端删除（失败不阻塞本地删除）
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(certId);
+      if (isUuid) {
+        try {
+          await hisApi.deleteHospitalCertificate(certId);
+        } catch (e: unknown) {
+          logger.warn('后端删除住院证失败，继续本地删除', e);
+        }
+      }
+      // 从 localStorage 移除
+      try {
+        const all: AdmissionCertificate[] = JSON.parse(
+          localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
+        );
+        const remaining = all.filter((c) => c.id !== certId);
+        localStorage.setItem(ADMISSION_CERT_STORAGE_KEY, JSON.stringify(remaining));
+      } catch (e: unknown) {
+        logger.error('更新 localStorage 住院证失败', e);
+      }
+      // 更新状态
+      setPendingCerts((prev) => prev.filter((c) => c.id !== certId));
+      toast.success('住院证已删除');
+      setCertDeleteOpen(false);
+      setDeletingCert(null);
+    } catch (e: unknown) {
+      logger.error('删除住院证失败', e);
+      toast.error('删除失败，请稍后重试');
+    } finally {
+      setCertDeleting(false);
+    }
+  };
 
   /**
    * 从 localStorage 加载待入院住院证列表
@@ -1136,19 +1189,28 @@ export default function AdmissionPage() {
                              >
                                办理入院
                              </button>
-                             <button
-                               type="button"
-                               className="px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors flex items-center gap-1"
-                               onClick={() => handlePrintCertificate(cert)}
-                             >
-                               <Printer size={12} />
-                               打印
-                             </button>
-                           </div>
-                         </td>
-                      </tr>
-                    ))}
-                    {/* 转住院待入院记录（来自门诊转住院医嘱） */}
+                              <button
+                                type="button"
+                                className="px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors flex items-center gap-1"
+                                onClick={() => handlePrintCertificate(cert)}
+                              >
+                                <Printer size={12} />
+                                打印
+                              </button>
+                              <button
+                                type="button"
+                                className="px-3 py-1 bg-white border border-red-300 text-red-600 text-xs font-medium rounded hover:bg-red-50 transition-colors flex items-center gap-1"
+                                onClick={() => handleDeleteCertificate(cert)}
+                                aria-label="删除住院证"
+                              >
+                                <Trash2 size={12} />
+                                删除
+                              </button>
+                            </div>
+                          </td>
+                       </tr>
+                     ))}
+                     {/* 转住院待入院记录（来自门诊转住院医嘱） */}
                     {pendingTransfers.map((record) => (
                       <tr
                         key={`transfer_${record.patientId}`}
@@ -1555,7 +1617,53 @@ export default function AdmissionPage() {
               </button>
            </DialogFooter>
          </DialogContent>
-       </Dialog>
-     </div>
-   );
- }
+        </Dialog>
+
+        {/* 住院证删除确认弹窗 */}
+        <Dialog open={certDeleteOpen} onOpenChange={setCertDeleteOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-red-500" />
+                确认删除
+              </DialogTitle>
+            </DialogHeader>
+            <div className="py-2">
+              <p className="text-sm text-slate-600">
+                确认删除患者{' '}
+                <span className="font-medium text-slate-900">
+                  {deletingCert?.patientName}
+                </span>{' '}
+                的住院证？
+              </p>
+              <p className="text-xs text-slate-400 mt-2">
+                拟收科室：{deletingCert?.targetDepartment}
+              </p>
+              <p className="text-xs text-red-500 mt-3">
+                删除后无法恢复。
+              </p>
+            </div>
+            <DialogFooter>
+              <button
+                type="button"
+                onClick={() => setCertDeleteOpen(false)}
+                disabled={certDeleting}
+                className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors disabled:opacity-50"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDeleteCertConfirm()}
+                disabled={certDeleting}
+                className="px-4 py-2 text-sm bg-red-600 text-white rounded hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-1.5"
+              >
+                <Trash2 size={14} />
+                {certDeleting ? '删除中...' : '确认删除'}
+              </button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  }

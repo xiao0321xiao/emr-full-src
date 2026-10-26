@@ -495,12 +495,13 @@ export default function EmrLongTermOrdersPage() {
           <div className="hidden print:flex justify-end mt-6">
             <div className="text-right">
               <div className="text-sm text-slate-600 mb-1">医师签名：</div>
-              <Image
-                src={getDoctorSignature('乐可')}
-                alt="医师签名"
-                className="h-10 object-contain inline-block"
-                style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-              />
+               <div style={{ height: '40px', display: 'flex', justifyContent: 'center', alignItems: 'flex-end', overflow: 'hidden' }}>
+                 <Image
+                   src={getDoctorSignature('乐可')}
+                   alt="医师签名"
+                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                 />
+               </div>
               <div className="text-xs text-slate-500 mt-1">
                 {new Date().toLocaleDateString('zh-CN')}
               </div>

@@ -678,10 +678,12 @@ const SmartReportPage: React.FC = () => {
             }}>
               <span style={{ lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>心理咨询师：</span>
               <span style={{ flex: 1, minHeight: '40px' }} />
-              <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '44px', width: 'auto', display: 'block', backgroundColor: 'transparent' }} />
-            </span>
-          </p>
-          <p style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', margin: '16px 0 0 0' }}>
+               <div style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
+                 <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+               </div>
+             </span>
+           </p>
+           <p style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'flex-end', margin: '16px 0 0 0' }}>
             <span style={{
               display: 'inline-flex',
               alignItems: 'flex-end',
@@ -693,10 +695,12 @@ const SmartReportPage: React.FC = () => {
             }}>
               <span style={{ lineHeight: 1.2, marginBottom: '4px', whiteSpace: 'nowrap' }}>评定者：</span>
               <span style={{ flex: 1, minHeight: '40px' }} />
-              <Image src={getDoctorSignature('乐可')} alt="签名" style={{ height: '44px', width: 'auto', display: 'block', backgroundColor: 'transparent' }} />
-            </span>
-          </p>
-          <p style={{ marginTop: '12px' }}>报告日期：{reportDate}</p>
+               <div style={{ height: '44px', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' }}>
+                 <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
+               </div>
+             </span>
+           </p>
+           <p style={{ marginTop: '12px' }}>报告日期：{reportDate}</p>
         </div>
 
         {/* 免责声明 */}

@@ -379,14 +379,13 @@ export default function EmrDiscussionPage() {
                     <pre className="print-pre">{record.conclusion}</pre>
                   </div>
                   {record.signed && (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
-                      <Image
-                        src={getDoctorSignature(record.chairman)}
-                        alt="主持人签名"
-                        className="h-8 object-contain"
-                         style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                      />
-                    </div>
+                       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px', height: '32px', overflow: 'hidden', alignItems: 'flex-end' }}>
+                       <Image
+                         src={getDoctorSignature(record.chairman)}
+                         alt="主持人签名"
+                         style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                       />
+                     </div>
                   )}
                 </div>
               ))
@@ -396,12 +395,11 @@ export default function EmrDiscussionPage() {
             <div className="print-signature-row">
               <div className="print-signature-label">医师签名：</div>
               <div className="print-signature-img">
-                <Image
-                  src={getDoctorSignature('乐可')}
-                  alt="医师签名"
-                  className="h-10 object-contain"
-                  style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                />
+                 <Image
+                   src={getDoctorSignature('乐可')}
+                   alt="医师签名"
+                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                 />
               </div>
             </div>
             <div className="print-signature-row">
@@ -460,6 +458,7 @@ export default function EmrDiscussionPage() {
           .print-signature-img {
             min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
             padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
+            height: 44px !important; align-items: flex-end !important; overflow: hidden !important;
           }
           .print-signature-value {
             min-width: 120px !important; border-bottom: 1px solid #94a3b8 !important;
