@@ -31,6 +31,7 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
@@ -39,31 +40,13 @@ import { AnesthesiologistSelect } from '@client/src/components/selectors/Anesthe
 import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
 import { exportToCsv } from '@client/src/utils/csv-export';
 import type { Patient } from '@client/src/data/patients';
-import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
-import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { User } from 'lucide-react';
+import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 
 interface DiagnosisItem {
   key: string;
   name: string;
   code: string;
-}
-
-interface SurgeryRequestSource {
-  id: string;
-  patient: string;
-  gender: string;
-  age: number;
-  dept: string;
-  bedNo: string;
-  patientNo: string;
-  surgery: string;
-  level: string;
-  diagnosis: DiagnosisItem[];
-  anesthesiaType: string;
-  doctor: string;
-  status: string;
 }
 
 interface PreopVisit {
@@ -139,96 +122,22 @@ export default function PreopVisitPage() {
   const [viewItem, setViewItem] = useState<PreopVisit | null>(null);
   const [editItem, setEditItem] = useState<PreopVisit | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
-  const [apiPatients, setApiPatients] = useState<Patient[]>([]);
-  const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
-  const [patientSearch, setPatientSearch] = useState('');
+  const [selectedPatientId, setSelectedPatientId] = useState('');
   const [diagnosisSearch, setDiagnosisSearch] = useState('');
   const [diagnosisCandidates, setDiagnosisCandidates] = useState<IcdEntry[]>([]);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
 
-  useEffect(() => {
-    const loadPatients = async () => {
-      try {
-        const res = await axiosForBackend.get('/api/his/patients/search?keyword=&page=1&pageSize=50');
-        const data = res.data as { items?: Array<Record<string, unknown>> };
-        if (data && Array.isArray(data.items)) {
-          const mapped: Patient[] = data.items.map((item: Record<string, unknown>) => ({
-            id: String(item.patientNo ?? ''),
-            name: String(item.name ?? ''),
-            gender: (String(item.gender ?? '男') as '男' | '女' | '其他'),
-            age: Number(item.age) || 0,
-            patientNo: String(item.patientNo ?? ''),
-            phone: '',
-            idCard: '',
-            address: '',
-            department: '',
-            bedNo: '',
-            patientType: '门诊',
-            diagnosis: '',
-          }));
-          setApiPatients(mapped);
-        }
-      } catch {
-        // 静默失败，不影响使用
-      }
-    };
-    void loadPatients();
-  }, []);
-
-  // 读取已批准的手术申请作为患者来源
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem('or_surgery_requests');
-      if (raw) {
-        const all = JSON.parse(raw) as SurgeryRequestSource[];
-        const approved = all.filter((r) => r.status === 'approved');
-        setApprovedRequests(approved);
-      }
-    } catch {
-      // 忽略解析错误
-    }
-  }, [showAddDialog]);
-
-  const patientOptions: (Patient & { surgery?: string; level?: string; anesthesiaType?: string; doctor?: string; diagnosisList?: DiagnosisItem[] })[] = approvedRequests.map((r) => ({
-    id: r.id,
-    patientNo: r.patientNo || '',
-    name: r.patient,
-    gender: (r.gender as '男' | '女' | '其他') || '男',
-    age: r.age,
-    phone: '',
-    idCard: '',
-    address: '',
-    department: r.dept,
-    bedNo: r.bedNo || '',
-    patientType: '住院' as const,
-    diagnosis: Array.isArray(r.diagnosis) ? r.diagnosis.map((d) => d.name).join('、') : '',
-    diagnosisList: Array.isArray(r.diagnosis) ? r.diagnosis : [],
-    surgery: r.surgery,
-    level: r.level,
-    anesthesiaType: r.anesthesiaType,
-    doctor: r.doctor,
-  }));
-
-  const handleSelectRequestPatient = (item: Patient & { surgery?: string; level?: string; anesthesiaType?: string; doctor?: string; diagnosisList?: DiagnosisItem[] }) => {
-    // 选中手术申请患者时，自动带出信息
+  const handleSelectPatient = (p: Patient) => {
+    setSelectedPatientId(p.id);
     setFormData({
       ...formData,
-      patient: item.name,
-      gender: item.gender || formData.gender,
-      age: item.age ? String(item.age) : formData.age,
-      dept: item.department || formData.dept,
-      bedNo: item.bedNo || '',
-      patientNo: item.patientNo || '',
-      surgery: item.surgery || formData.surgery,
-      surgeryLevel: item.level || '',
-      diagnosis: item.diagnosisList && item.diagnosisList.length > 0 ? [...item.diagnosisList] : [],
-      anesthesiaType: item.anesthesiaType || formData.anesthesiaType,
+      patient: p.name,
+      gender: p.gender || formData.gender,
+      age: p.age ? String(p.age) : formData.age,
+      dept: p.department || formData.dept,
+      bedNo: p.bedNo || '',
+      patientNo: p.patientNo || '',
     });
-  };
-
-  const handleCreateCustomPatient = (keyword: string) => {
-    setFormData({ ...formData, patient: keyword });
-    setPatientSearch('');
   };
 
   const handleDiagnosisSearch = (kw: string) => {
@@ -294,7 +203,10 @@ export default function PreopVisitPage() {
     return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
-  const resetForm = () => setFormData(emptyForm);
+  const resetForm = () => {
+    setFormData(emptyForm);
+    setSelectedPatientId('');
+  };
 
   const handleAdd = () => {
     resetForm();
@@ -328,6 +240,7 @@ export default function PreopVisitPage() {
       evaluation: v.evaluation,
       advice: v.advice,
     });
+    setSelectedPatientId('');
     setShowEditDialog(true);
   };
 
@@ -439,45 +352,12 @@ export default function PreopVisitPage() {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1 col-span-2">
-          <Label className="text-xs">选择患者（从已批准手术申请中选择）</Label>
-          <SearchableSelect<Patient & { surgery?: string; level?: string; anesthesiaType?: string; doctor?: string }>
-            items={patientOptions}
-            value={formData.patient}
-            onChange={(v) => {
-              const item = Array.isArray(v) ? v[0] : v;
-              if (item) handleSelectRequestPatient(item);
-            }}
-            searchKeys={['name', 'patientNo', 'department', 'surgery']}
-            labelKey="name"
-            valueKey="id"
-            subLabelKey="patientNo"
-            placeholder="搜索患者姓名/住院号/科室/手术名称"
-            emptyText={approvedRequests.length === 0 ? '暂无已批准的手术申请' : '无匹配患者'}
+          <Label className="text-xs">选择患者（从患者库搜索）</Label>
+          <PatientSelect
+            value={selectedPatientId}
+            onChange={handleSelectPatient}
+            placeholder="搜索患者姓名/住院号..."
             allowCreate
-            onCreate={handleCreateCustomPatient}
-            createText={(kw) => `手动输入患者：${kw}`}
-            onSearch={setPatientSearch}
-            renderItem={(item) => (
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0">
-                  <User className="w-4 h-4 text-blue-600" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium">
-                    {item.name}
-                    <span className="text-xs text-slate-400 ml-2">
-                      {item.gender} · {item.age}岁
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-500 truncate">
-                    {item.department} · {item.bedNo || '-'}床 · {item.patientNo || '-'}
-                  </div>
-                  <div className="text-xs text-blue-600 truncate mt-0.5">
-                    拟施：{item.surgery || '未填写'} {item.level ? `(${item.level})` : ''}
-                  </div>
-                </div>
-              </div>
-            )}
           />
         </div>
         <div className="space-y-1">

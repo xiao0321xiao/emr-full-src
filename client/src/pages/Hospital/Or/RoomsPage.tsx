@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
+import { INITIAL_ROOMS, type OperationRoom } from './constants';
 import {
   Plus,
   Search,
@@ -48,19 +49,6 @@ import {
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
 
-
-interface OperationRoom {
-  id: string;
-  code: string;
-  name: string;
-  level: string;
-  type: string;
-  status: '空闲' | '使用中' | '清洁中' | '维护中';
-  equipment: string[];
-  remark: string;
-}
-
-const INITIAL_ROOMS: OperationRoom[] = [];
 
 const DEFAULT_EQUIPMENT = [
   '手术刀', '麻醉机', '监护仪', '腹腔镜', '显微镜', 'C臂机', '电刀',

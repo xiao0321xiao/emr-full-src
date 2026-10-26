@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -289,82 +290,138 @@ export default function SurgeryRecordPage() {
   };
 
   const handlePrint = (r: SurgeryRecord) => {
-    setViewItem(r);
-    setShowViewDialog(true);
     toast.info('正在准备打印...');
-    // 等待查看对话框渲染完成再打印
-    setTimeout(() => {
-      const printContent = document.getElementById('surgery-record-print-area');
-      if (printContent) {
-        const printWin = window.open('', '_blank', 'width=900,height=1200');
-        if (printWin) {
-          printWin.document.write(`
-            <!DOCTYPE html>
-            <html><head><meta charset="utf-8">
-            <title>手术记录 - ${r.patient}</title>
-            <style>
-              @page { size: A4; margin: 15mm; }
-              body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
-              .print-header { text-align: center; margin-bottom: 16px; border-bottom: 2px solid #000; padding-bottom: 12px; }
-              .print-title { font-size: 22px; font-weight: bold; letter-spacing: 4px; margin-bottom: 4px; }
-              .print-subtitle { font-size: 12px; color: #666; }
-              .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 12px 0; }
-              .info-row { margin: 4px 0; }
-              .info-label { font-weight: bold; }
-              .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
-              .content-box { border: 1px solid #ddd; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fafafa; }
-              .signature-block { margin-top: 40px; display: flex; justify-content: space-between; }
-              .signature-col { text-align: center; }
-              .signature-line { border-bottom: 1px solid #000; width: 120px; height: 40px; margin: 0 auto; }
-            </style></head><body>
-              <div class="print-header">
-                <div class="print-title">奶龙国第一人民医院 手术记录</div>
-                <div class="print-subtitle">SURGICAL RECORD</div>
-              </div>
-              <div class="info-grid">
-                <div class="info-row"><span class="info-label">记录编号：</span>${r.id}</div>
-                <div class="info-row"><span class="info-label">状态：</span>${r.status === 'completed' ? '已完成' : r.status === 'ongoing' ? '进行中' : r.status === 'scheduled' ? '已排程' : '草稿'}</div>
-                <div class="info-row"><span class="info-label">患者姓名：</span>${r.patient}</div>
-                <div class="info-row"><span class="info-label">科室：</span>${r.dept || '—'}</div>
-                <div class="info-row"><span class="info-label">手术名称：</span>${r.surgery || '—'}</div>
-                <div class="info-row"><span class="info-label">麻醉方式：</span>${r.anesthesiaType || '—'}</div>
-                <div class="info-row"><span class="info-label">主刀医生：</span>${r.surgeon || '—'}</div>
-                <div class="info-row"><span class="info-label">麻醉医师：</span>${r.anesthetist || '—'}</div>
-                <div class="info-row"><span class="info-label">手术间：</span>${r.room || '—'}</div>
-                <div class="info-row"><span class="info-label">手术日期：</span>${r.date || '—'}</div>
-                <div class="info-row"><span class="info-label">手术时长：</span>${r.duration || '—'}</div>
-              </div>
-              <div class="section-title">术前诊断</div>
-              <div class="content-box">${r.preDiagnosis && r.preDiagnosis.length > 0 ? r.preDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、') : '无'}</div>
-              <div class="section-title">术后诊断</div>
-              <div class="content-box">${r.postDiagnosis && r.postDiagnosis.length > 0 ? r.postDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、') : '无'}</div>
-              <div class="section-title">手术过程</div>
-              <div class="content-box">${r.process || '—'}</div>
-              <div class="signature-block">
-                <div class="signature-col">
-                  <div class="signature-line"></div>
-                  <div style="font-size: 12px; margin-top: 4px;">主刀医师签名</div>
-                </div>
-                <div class="signature-col">
-                  <div class="signature-line"></div>
-                  <div style="font-size: 12px; margin-top: 4px;">麻醉医师签名</div>
-                </div>
-                <div class="signature-col">
-                  <div class="signature-line"></div>
-                  <div style="font-size: 12px; margin-top: 4px;">巡回护士签名</div>
-                </div>
-              </div>
-              <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }<\/script>
-            </body></html>
-          `);
-          printWin.document.close();
-        } else {
-          window.print();
+    const printWin = window.open('', '_blank', 'width=900,height=1200');
+    if (!printWin) {
+      window.print();
+      return;
+    }
+
+    const htmlContent = `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>手术记录 - ${r.patient}</title>
+<style>
+  @page { size: A4; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; visibility: visible !important; display: block !important; }
+  .print-header { text-align: center; margin-bottom: 16px; border-bottom: 2px solid #000; padding-bottom: 12px; }
+  .print-title { font-size: 22px; font-weight: bold; letter-spacing: 4px; margin-bottom: 4px; }
+  .print-subtitle { font-size: 12px; color: #666; }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 12px 0; }
+  .info-row { margin: 4px 0; }
+  .info-label { font-weight: bold; }
+  .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+  .content-box { border: 1px solid #ddd; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fafafa; }
+  .signature-block { margin-top: 40px; display: flex; justify-content: space-between; }
+  .signature-col { text-align: center; }
+  .signature-line { border-bottom: 1px solid #000; width: 120px; height: 40px; margin: 0 auto; }
+</style></head><body style="visibility: visible !important; display: block !important;">
+  <div class="print-header">
+    <div class="print-title">奶龙国第一人民医院 手术记录</div>
+    <div class="print-subtitle">SURGICAL RECORD</div>
+  </div>
+  <div class="info-grid">
+    <div class="info-row"><span class="info-label">记录编号：</span>${r.id}</div>
+    <div class="info-row"><span class="info-label">状态：</span>${r.status === 'completed' ? '已完成' : r.status === 'ongoing' ? '进行中' : r.status === 'scheduled' ? '已排程' : '草稿'}</div>
+    <div class="info-row"><span class="info-label">患者姓名：</span>${r.patient}</div>
+    <div class="info-row"><span class="info-label">科室：</span>${r.dept || '—'}</div>
+    <div class="info-row"><span class="info-label">手术名称：</span>${r.surgery || '—'}</div>
+    <div class="info-row"><span class="info-label">麻醉方式：</span>${r.anesthesiaType || '—'}</div>
+    <div class="info-row"><span class="info-label">主刀医生：</span>${r.surgeon || '—'}</div>
+    <div class="info-row"><span class="info-label">麻醉医师：</span>${r.anesthetist || '—'}</div>
+    <div class="info-row"><span class="info-label">手术间：</span>${r.room || '—'}</div>
+    <div class="info-row"><span class="info-label">手术日期：</span>${r.date || '—'}</div>
+    <div class="info-row"><span class="info-label">手术时长：</span>${r.duration || '—'}</div>
+  </div>
+  <div class="section-title">术前诊断</div>
+  <div class="content-box">${r.preDiagnosis && r.preDiagnosis.length > 0 ? r.preDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、') : '无'}</div>
+  <div class="section-title">术后诊断</div>
+  <div class="content-box">${r.postDiagnosis && r.postDiagnosis.length > 0 ? r.postDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、') : '无'}</div>
+  <div class="section-title">手术过程</div>
+  <div class="content-box">${r.process || '—'}</div>
+  <div class="signature-block">
+    <div class="signature-col">
+      <div class="signature-line"></div>
+      <div style="font-size: 12px; margin-top: 4px;">主刀医师签名</div>
+    </div>
+    <div class="signature-col">
+      <div class="signature-line"></div>
+      <div style="font-size: 12px; margin-top: 4px;">麻醉医师签名</div>
+    </div>
+    <div class="signature-col">
+      <div class="signature-line"></div>
+      <div style="font-size: 12px; margin-top: 4px;">巡回护士签名</div>
+    </div>
+  </div>
+</body></html>
+`;
+
+    printWin.document.open();
+    printWin.document.write(htmlContent);
+    printWin.document.close();
+
+    const tryPrint = (): void => {
+      if (printWin.closed) return;
+      try {
+        if (!printWin.document.body || printWin.document.body.innerHTML.length < 50) {
+          return;
         }
-      } else {
-        window.print();
+      } catch (_e) {
+        return;
       }
-    }, 200);
+      try {
+        printWin.focus();
+        printWin.print();
+      } catch (e) {
+        logger.warn('手术记录打印失败', e);
+      }
+    };
+
+    let onloadTimer: ReturnType<typeof setTimeout> | null = null;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let hasPrinted = false;
+
+    const cleanupAndClose = (): void => {
+      if (onloadTimer) {
+        clearTimeout(onloadTimer);
+        onloadTimer = null;
+      }
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      try {
+        printWin.removeEventListener('afterprint', closeAfterPrint);
+      } catch (_e) {
+        // ignore
+      }
+      try {
+        printWin.close();
+      } catch (_e) {
+        // ignore
+      }
+    };
+
+    const closeAfterPrint = (): void => {
+      if (hasPrinted) return;
+      hasPrinted = true;
+      cleanupAndClose();
+    };
+
+    printWin.addEventListener('afterprint', closeAfterPrint);
+
+    // 即时尝试：document.close 后下一帧立即检查
+    setTimeout(tryPrint, 0);
+
+    printWin.onload = () => {
+      onloadTimer = setTimeout(tryPrint, 300);
+    };
+    // 兜底：onload 可能因资源问题不触发
+    fallbackTimer = setTimeout(() => {
+      if (!printWin.closed) {
+        tryPrint();
+      }
+    }, 1500);
   };
 
   const validateForm = (): boolean => {

@@ -34,24 +34,63 @@ import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * 将心理测评详情文本中每个量表名后追加对应的测评结果（分数+级别）。
- * 匹配方式：按"、"分割详情文本，对每个量表显示名，若 assessmentResults
- * 中存在 scaleName 被包含在该显示名中（或反之），则追加结果。
+ * 格式化单个量表结果显示：量表名：分数 级别（日期）
+ */
+const formatScaleResult = (
+  displayName: string,
+  result: ClinicAssessmentResult,
+): string => {
+  const dateStr = result.createdAt
+    ? new Date(result.createdAt).toISOString().slice(0, 10)
+    : '';
+  const dateSuffix = dateStr ? `（${dateStr}）` : '';
+  return `${displayName}：${result.totalScore}分 ${result.resultLevel}${dateSuffix}`;
+};
+
+/**
+ * 将心理测评详情文本中每个量表名后追加对应的测评结果（分数+级别+日期）。
+ * 匹配优先级：scaleKey 精确匹配 > scaleName 包含匹配 > 去括号后匹配
  */
 const appendResultsToScaleNames = (
   detailsText: string,
   results: ClinicAssessmentResult[],
 ): string => {
   if (!detailsText || results.length === 0) return detailsText;
+
+  const resultByKey = new Map<string, ClinicAssessmentResult>();
+  for (const r of results) {
+    if (r.scaleKey) resultByKey.set(r.scaleKey.toLowerCase(), r);
+  }
+
   const scales = detailsText.split('、');
   const appended = scales.map((scaleDisplay) => {
     const trimmed = scaleDisplay.trim();
+    const cleanName = trimmed.replace(/（扫码测评）/g, '').trim();
+
+    // 1. 优先用 scaleKey 匹配：从文本中提取 key
+    const keys = extractScaleKeysFromText(cleanName);
+    if (keys.length > 0) {
+      const matched = resultByKey.get(keys[0].toLowerCase());
+      if (matched) {
+        return formatScaleResult(trimmed, matched);
+      }
+    }
+
+    // 2. scaleName 精确/包含匹配
     const matched = results.find((r) => {
       if (!r.scaleName) return false;
-      return trimmed.includes(r.scaleName) || r.scaleName.includes(trimmed.replace(/[（(].*?[）)]/g, ''));
+      const stripped = cleanName.replace(/[（(].*?[）)]/g, '').trim();
+      return (
+        trimmed.includes(r.scaleName) ||
+        r.scaleName.includes(stripped) ||
+        stripped.includes(r.scaleName)
+      );
     });
-    if (!matched) return scaleDisplay;
-    return `${trimmed}：${matched.totalScore}分 ${matched.resultLevel}`;
+    if (matched) {
+      return formatScaleResult(trimmed, matched);
+    }
+
+    return scaleDisplay;
   });
   return appended.join('、');
 };
@@ -719,7 +758,10 @@ const ClinicRecordPage = () => {
                          const scaleKeys = extractScaleKeysFromText(details);
                          if (scaleKeys.length === 0) return null;
                          if (refused) return null;
-                         const allCompleted = assessmentResults.length >= scaleKeys.length;
+                          const completedCount = scaleKeys.filter((k) =>
+                            assessmentResults.some((r) => r.scaleKey?.toLowerCase() === k.toLowerCase()),
+                          ).length;
+                          const allCompleted = scaleKeys.length > 0 && completedCount === scaleKeys.length;
                          if (allCompleted) return null;
                          const params2 = new URLSearchParams({
                            scales: scaleKeys.join(','),
@@ -916,11 +958,14 @@ const ClinicRecordPage = () => {
                .join('');
            }
 
-         // 识别量表
-         const scaleKeys = extractScaleKeysFromText(rawDetails);
-         const allCompleted = scaleKeys.length > 0 && assessmentResults.length >= scaleKeys.length;
+          // 识别量表
+          const scaleKeys = extractScaleKeysFromText(rawDetails);
+          const completedCount = scaleKeys.filter((k) =>
+            assessmentResults.some((r) => r.scaleKey?.toLowerCase() === k.toLowerCase()),
+          ).length;
+          const allCompleted = scaleKeys.length > 0 && completedCount === scaleKeys.length;
 
-         // 生成二维码 SVG 字符串（嵌入心理测评条目内部，紧跟详情下方）——仅未完成且未拒绝时显示
+          // 生成二维码 SVG 字符串（嵌入心理测评条目内部，紧跟详情下方）——仅未完成且未拒绝时显示
           if (scaleKeys.length > 0 && !allCompleted && !psychRefused) {
             const printParams = new URLSearchParams({
                scales: scaleKeys.join(','),
@@ -1090,9 +1135,18 @@ const ClinicRecordPage = () => {
        })
        .filter((l) => l)
        .join('\n');
-     const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
-     let auxExamQrHtml = '';
-     if (auxExamScaleKeys.length > 0 && !qrCodeHtml) {
+      const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
+      const treatmentScaleKeys = psychItem?.details
+        ? extractScaleKeysFromText(convertScaleDetailsToChinese(psychItem.details))
+        : [];
+      const allScaleKeys = Array.from(new Set([...treatmentScaleKeys, ...auxExamScaleKeys]));
+      const allScalesCompleted =
+        allScaleKeys.length > 0 &&
+        allScaleKeys.filter((k) =>
+          assessmentResults.some((r) => r.scaleKey?.toLowerCase() === k.toLowerCase()),
+        ).length === allScaleKeys.length;
+      let auxExamQrHtml = '';
+      if (auxExamScaleKeys.length > 0 && !qrCodeHtml && !allScalesCompleted) {
        // 诊疗意见处没有心理测评二维码时，辅助检查的量表二维码放到诊疗意见区
        const auxBatchUrl = resolveAppUrl(
          `/clinic/assessment-task?scales=${auxExamScaleKeys.join(',')}`,
@@ -1460,10 +1514,10 @@ const ClinicRecordPage = () => {
     }
   </style>
 </head>
-<body>
-  <div class="record-header">
-    <div class="hospital-row">
-      <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
+ <body style="visibility: visible !important; display: block !important;">
+   <div class="record-header">
+     <div class="hospital-row">
+       <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
       <div class="hospital-text">
         <div class="hospital-name">奶龙国第一人民医院</div>
         <div class="hospital-en">NAILONG FIRST PEOPLE'S HOSPITAL</div>
@@ -1516,6 +1570,14 @@ const ClinicRecordPage = () => {
     // 等待内容和字体加载后打印
     const tryPrint = (): void => {
       if (printWin.closed) return;
+      // 内容未写入完成时不打印（防止空白页）
+      try {
+        if (!printWin.document.body || printWin.document.body.innerHTML.length < 50) {
+          return;
+        }
+      } catch (_e) {
+        return;
+      }
       try {
         printWin.focus();
         printWin.print();
@@ -1523,6 +1585,9 @@ const ClinicRecordPage = () => {
         logger.warn('打印窗口打印失败', e);
       }
     };
+
+    // 即时尝试：document.close 后下一帧立即检查是否可打印
+    setTimeout(tryPrint, 0);
 
     // 等一帧让 DOM 渲染，再等字体
     let onloadTimer: ReturnType<typeof setTimeout> | null = null;

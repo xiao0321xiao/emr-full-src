@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { ClipboardList, Plus, Search, Eye, Edit2, Trash2, Download, Check, X, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
-import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -43,7 +42,6 @@ import { Label } from '@client/src/components/ui/label';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
-import * as hisApi from '@client/src/api/his';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
@@ -123,72 +121,10 @@ export default function SurgeryRequestPage() {
   const [viewItem, setViewItem] = useState<SurgeryRequest | null>(null);
   const [editItem, setEditItem] = useState<SurgeryRequest | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
-  const [hisPatients, setHisPatients] = useState<Patient[] | undefined>(undefined);
+  const [selectedPatientId, setSelectedPatientId] = useState('');
   const [diagnosisSearch, setDiagnosisSearch] = useState('');
   const [diagnosisCandidates, setDiagnosisCandidates] = useState<IcdEntry[]>([]);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
-
-  useEffect(() => {
-    const loadPatients = async () => {
-      try {
-        const [searchRes, inpatientRes] = await Promise.allSettled([
-          axiosForBackend.get('/api/his/patients/search?keyword=&page=1&pageSize=50'),
-          hisApi.listInpatients({ page: 1, pageSize: 50 }),
-        ]);
-        const mapped: Patient[] = [];
-        const seen = new Set<string>();
-        const addUnique = (p: Patient) => {
-          if (!seen.has(p.id)) {
-            seen.add(p.id);
-            mapped.push(p);
-          }
-        };
-        if (searchRes.status === 'fulfilled') {
-          const data = searchRes.value.data as { items?: Array<Record<string, unknown>> };
-          if (data && Array.isArray(data.items)) {
-            data.items.forEach((item: Record<string, unknown>) => {
-              addUnique({
-                id: String(item.id ?? item.patientNo ?? ''),
-                name: String(item.name ?? ''),
-                gender: (String(item.gender ?? '男') as '男' | '女' | '其他'),
-                age: Number(item.age) || 0,
-                patientNo: String(item.patientNo ?? ''),
-                phone: '',
-                idCard: '',
-                address: '',
-                department: '',
-                bedNo: '',
-                patientType: item.patientType === 'inpatient' ? '住院' : '门诊',
-                diagnosis: '',
-              });
-            });
-          }
-        }
-        if (inpatientRes.status === 'fulfilled') {
-          inpatientRes.value.items.forEach((ip) => {
-            addUnique({
-              id: ip.id,
-              name: ip.patientName,
-              gender: (ip.gender as '男' | '女' | '其他') || '男',
-              age: ip.age ? Number(ip.age) || 0 : 0,
-              patientNo: ip.inpatientNo || '',
-              phone: ip.phone || '',
-              idCard: ip.idCard || '',
-              address: ip.address || '',
-              department: ip.currentDeptName || ip.admittingDeptName || '',
-              bedNo: ip.bedNo || '',
-              patientType: '住院',
-              diagnosis: ip.diagnosis || '',
-            });
-          });
-        }
-        setHisPatients(mapped.length > 0 ? mapped : undefined);
-      } catch {
-        setHisPatients(undefined);
-      }
-    };
-    void loadPatients();
-  }, []);
 
   const handleDiagnosisSearch = (kw: string) => {
     setDiagnosisSearch(kw);
@@ -256,6 +192,7 @@ export default function SurgeryRequestPage() {
 
   const resetForm = () => {
     setFormData(emptyForm);
+    setSelectedPatientId('');
   };
 
   const handleAdd = () => {
@@ -285,6 +222,7 @@ export default function SurgeryRequestPage() {
       anesthesiaType: r.anesthesiaType,
       diagnosis: r.diagnosis ? [...r.diagnosis] : [],
     });
+    setSelectedPatientId('');
     setShowEditDialog(true);
   };
 
@@ -422,19 +360,21 @@ export default function SurgeryRequestPage() {
         <div className="space-y-1.5">
           <Label className="text-sm font-medium text-slate-700">患者姓名</Label>
           <PatientSelect
-            value={formData.patient}
-            onChange={(p) => setFormData({
-              ...formData,
-              patient: p.name,
-              gender: p.gender || formData.gender,
-              age: String(p.age) || formData.age,
-              patientNo: p.patientNo || formData.patientNo,
-              dept: p.department || formData.dept,
-              bedNo: p.bedNo || formData.bedNo,
-            })}
-            placeholder="搜索或输入患者姓名"
+            value={selectedPatientId}
+            onChange={(p) => {
+              setSelectedPatientId(p.id);
+              setFormData({
+                ...formData,
+                patient: p.name,
+                gender: p.gender || formData.gender,
+                age: String(p.age) || formData.age,
+                patientNo: p.patientNo || formData.patientNo,
+                dept: p.department || formData.dept,
+                bedNo: p.bedNo || formData.bedNo,
+              });
+            }}
+            placeholder="搜索患者姓名/住院号..."
             allowCreate
-            items={hisPatients}
           />
         </div>
         <div className="space-y-1.5">

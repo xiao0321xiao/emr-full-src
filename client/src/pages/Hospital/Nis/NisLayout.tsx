@@ -156,7 +156,7 @@ export default function NisLayout() {
           <span className="text-sm text-slate-500">当前位置：NIS 护理信息系统</span>
           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
             <NavLink
-              to="/hospital/nav"
+              to="/hospital"
               className="flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium"
             >
               <MapPin size={14} />

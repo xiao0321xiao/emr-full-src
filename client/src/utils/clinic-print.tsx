@@ -45,6 +45,70 @@ const getDiseaseName = (item: {
   return getDiagnosisDisplayName(item.diseaseKey, item.displayName);
 };
 
+/**
+ * 格式化单个量表结果显示：量表名：分数 级别（日期）
+ */
+const formatScaleResult = (
+  displayName: string,
+  result: ClinicAssessmentResult,
+): string => {
+  const dateStr = result.createdAt
+    ? new Date(result.createdAt).toISOString().slice(0, 10)
+    : '';
+  const dateSuffix = dateStr ? `（${dateStr}）` : '';
+  return `${displayName}：${result.totalScore}分 ${result.resultLevel}${dateSuffix}`;
+};
+
+/**
+ * 将心理测评详情文本中每个量表名后追加对应的测评结果（分数+级别+日期）。
+ * 匹配优先级：scaleKey 精确匹配 > scaleName 包含匹配 > 去括号后匹配
+ */
+const appendResultsToScaleNames = (
+  detailsText: string,
+  results: ClinicAssessmentResult[],
+): string => {
+  if (!detailsText || results.length === 0) return detailsText;
+
+  // 建 key→result / name→result 的 map 便于快速查找
+  const resultByKey = new Map<string, ClinicAssessmentResult>();
+  for (const r of results) {
+    if (r.scaleKey) resultByKey.set(r.scaleKey.toLowerCase(), r);
+  }
+
+  const scales = detailsText.split('、');
+  const appended = scales.map((scaleDisplay: string) => {
+    const trimmed = scaleDisplay.trim();
+    // 去掉末尾的"（扫码测评）"等后缀再做名称匹配
+    const cleanName = trimmed.replace(/（扫码测评）/g, '').trim();
+
+    // 1. 优先用 scaleKey 匹配：从文本中提取 key
+    const keys = extractScaleKeysFromText(cleanName);
+    if (keys.length > 0) {
+      const matched = resultByKey.get(keys[0].toLowerCase());
+      if (matched) {
+        return formatScaleResult(trimmed, matched);
+      }
+    }
+
+    // 2. scaleName 精确/包含匹配
+    const matched = results.find((r: ClinicAssessmentResult) => {
+      if (!r.scaleName) return false;
+      const stripped = cleanName.replace(/[（(].*?[）)]/g, '').trim();
+      return (
+        trimmed.includes(r.scaleName) ||
+        r.scaleName.includes(stripped) ||
+        stripped.includes(r.scaleName)
+      );
+    });
+    if (matched) {
+      return formatScaleResult(trimmed, matched);
+    }
+
+    return scaleDisplay;
+  });
+  return appended.join('、');
+};
+
 const dedupAuxExam = (text: string): string => {
   if (!text) return text;
   const lines = text.split('\n').filter((l) => l.trim());
@@ -200,29 +264,23 @@ export function printClinicRecord(
   );
   let psychAssessmentHtml = '';
   let qrCodeHtml = '';
+  const safeResults = assessmentResults ?? [];
   if (psychItem?.details) {
-    const details = convertScaleDetailsToChinese(psychItem.details);
+    const rawDetails = convertScaleDetailsToChinese(psychItem.details);
+    const details = appendResultsToScaleNames(rawDetails, safeResults);
     const psychExtra = psychItem as { refused?: boolean };
     const psychRefused = Boolean(psychExtra.refused);
     const psychSuffix = psychRefused ? '（患者拒绝）' : '';
-    // 测评结果追加
-    let resultLines = '';
-    if (assessmentResults && assessmentResults.length > 0 && !psychRefused) {
-      resultLines = assessmentResults
-        .map((r: ClinicAssessmentResult) => {
-          const dateStr = r.createdAt
-            ? new Date(r.createdAt).toISOString().slice(0, 10)
-            : '';
-          return `<div class="psych-result-item">${r.scaleName}：总分${r.totalScore}，${r.resultLevel}，${dateStr}</div>`;
-        })
-        .join('');
-    }
-    // 生成二维码（嵌入心理测评条目内部，紧跟详情/结果下方）
-    const scaleKeys = extractScaleKeysFromText(details);
+    // 分数和级别已追加到量表名后，无需单独的 resultLines 区块
+    // 生成二维码（嵌入心理测评条目内部，紧跟详情下方）
+    const scaleKeys = extractScaleKeysFromText(rawDetails);
+    const completedCount = scaleKeys.filter((k: string) =>
+      safeResults.some((r: ClinicAssessmentResult) =>
+        r.scaleKey?.toLowerCase() === k.toLowerCase(),
+      ),
+    ).length;
     const allCompleted =
-      scaleKeys.length > 0 &&
-      assessmentResults &&
-      assessmentResults.length >= scaleKeys.length;
+      scaleKeys.length > 0 && completedCount === scaleKeys.length;
     if (scaleKeys.length > 0 && !allCompleted && !psychRefused) {
       const patientParams = new URLSearchParams({
         scales: scaleKeys.join(','),
@@ -250,8 +308,8 @@ export function printClinicRecord(
         </div>
       `;
     }
-    // 心理测评条目：详情 + 结果 + 二维码（二维码换行显示在文字下方左侧）
-    psychAssessmentHtml = `<div>心理测评：${details}${psychSuffix}${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}${qrCodeHtml ? `<div class="qr-line-break">${qrCodeHtml}</div>` : ''}</div>`;
+    // 心理测评条目：详情（已含结果） + 二维码（二维码换行显示在文字下方左侧）
+    psychAssessmentHtml = `<div>心理测评：${details}${psychSuffix}${qrCodeHtml ? `<div class="qr-line-break">${qrCodeHtml}</div>` : ''}</div>`;
   }
 
   // 辅助检查 + 二维码（二维码放诊疗意见区，不放抬头）
@@ -270,8 +328,19 @@ export function printClinicRecord(
     .filter((l) => l)
     .join('\n');
   const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
+  const treatmentScaleKeys = psychItem?.details
+    ? extractScaleKeysFromText(convertScaleDetailsToChinese(psychItem.details))
+    : [];
+  const allScaleKeys = Array.from(new Set([...treatmentScaleKeys, ...auxExamScaleKeys]));
+  const allScalesCompleted =
+    allScaleKeys.length > 0 &&
+    allScaleKeys.filter((k: string) =>
+      safeResults.some((r: ClinicAssessmentResult) =>
+        r.scaleKey?.toLowerCase() === k.toLowerCase(),
+      ),
+    ).length === allScaleKeys.length;
   let auxExamQrHtml = '';
-  if (auxExamScaleKeys.length > 0 && !qrCodeHtml) {
+  if (auxExamScaleKeys.length > 0 && !qrCodeHtml && !allScalesCompleted) {
     const auxPatientParams = new URLSearchParams({
       scales: auxExamScaleKeys.join(','),
       clinicRecordId: record.id,
@@ -791,8 +860,8 @@ export function printClinicRecord(
     }
   </style>
 </head>
-<body>
-  <div class="record-header">
+ <body style="visibility: visible !important; display: block !important;">
+   <div class="record-header">
     <div class="hospital-row">
       <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
       <div class="hospital-text">
@@ -839,6 +908,14 @@ export function printClinicRecord(
 
   const tryPrint = (): void => {
     if (printWin.closed) return;
+    // 内容未写入完成时不打印（防止空白页）
+    try {
+      if (!printWin.document.body || printWin.document.body.innerHTML.length < 50) {
+        return;
+      }
+    } catch (_e) {
+      return;
+    }
     try {
       printWin.focus();
       printWin.print();
@@ -846,6 +923,10 @@ export function printClinicRecord(
       logger.warn('打印窗口打印失败', e);
     }
   };
+
+  // 即时尝试：document.close 后下一帧立即检查是否可打印
+  // （不会打印空白因为 tryPrint 会检查 body 内容长度）
+  setTimeout(tryPrint, 0);
 
   let onloadTimer: ReturnType<typeof setTimeout> | null = null;
   let fallbackTimer: ReturnType<typeof setTimeout> | null = null;

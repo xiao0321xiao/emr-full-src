@@ -1,4 +1,5 @@
 import { useLocalStorage } from './utils/useLocalStorage';
+import { INITIAL_ROOMS } from './constants';
 import {
   LayoutDashboard,
   Scissors,
@@ -92,7 +93,7 @@ function StatCard({ icon, value, label, iconBg, iconColor }: StatCardProps) {
 
 export default function OrDashboardPage() {
   const [storedSurgeries] = useLocalStorage<{ id: string; room: string; startTime: string; duration: number; patient: string; surgery: string; surgeon: string; type: string; anesthesiaType: string; surgeryDate?: string }[]>('or_surgeries', []);
-  const [storedRooms] = useLocalStorage<{ id: string; code: string; name: string; status: string }[]>('or_rooms', []);
+  const [storedRooms] = useLocalStorage<{ id: string; code: string; name: string; status: string }[]>('or_rooms', INITIAL_ROOMS);
 
   const rooms = storedRooms.map(toDashboardRoom);
   const surgeries = storedSurgeries.map(toDashboardSurgery);
