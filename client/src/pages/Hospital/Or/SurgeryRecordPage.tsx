@@ -790,7 +790,7 @@ export default function SurgeryRecordPage() {
               </div>
               <div className="space-y-1">
                 <div className="text-xs text-slate-400">手术过程</div>
-                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3 whitespace-pre-wrap">{viewItem.process || '无'}</div>
+                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3 whitespace-pre-wrap">{viewItem.process || ''}</div>
               </div>
             </div>
           )}
