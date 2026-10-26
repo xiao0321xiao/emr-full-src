@@ -8,10 +8,8 @@ import { Input } from '@client/src/components/ui/input';
 import { Search, PenLine, RotateCcw } from 'lucide-react';
 import { Image } from '@client/src/components/ui/image';
 import { useDoctors } from '@client/src/hooks/useDoctors';
+import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
 import type { Doctor } from '@client/src/data/doctors';
-import { DEFAULT_NURSES, type Nurse } from '@client/src/data/nurses';
-import { DEFAULT_ANESTHESIA_DOCTORS, type AnesthesiaDoctor } from '@client/src/data/anesthesia-doctors';
-import { DEFAULT_TECHNICIANS, type Technician } from '@client/src/data/technicians';
 import { getSignatureByName, hasRealSignature, type SignatureRole } from '@client/src/utils/signature-utils';
 
 export interface SignatureSelectProps {
@@ -48,6 +46,8 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   width = 120,
 }) => {
   const { doctors } = useDoctors();
+  const { users: nurseUsers } = useRoleUsers({ role: 'nurse' });
+  const { users: medtechUsers } = useRoleUsers({ role: 'medtech' });
   const [open, setOpen] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [isSigned, setIsSigned] = useState(Boolean(value));
@@ -70,28 +70,22 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       }));
     }
     if (role === 'nurse') {
-      return DEFAULT_NURSES.map((n: Nurse) => ({
-        id: n.id,
-        name: n.name,
-        title: n.title,
-        department: n.department,
-      }));
+      return nurseUsers;
     }
     if (role === 'anesthesia') {
-      return DEFAULT_ANESTHESIA_DOCTORS.map((a: AnesthesiaDoctor) => ({
-        id: a.id,
-        name: a.name,
-        title: a.title,
-        department: a.department,
-      }));
+      return doctors
+        .filter((d: Doctor) =>
+          (d.department || '').includes('麻醉') || d.title?.includes('麻醉'),
+        )
+        .map((d: Doctor) => ({
+          id: d.id,
+          name: d.name,
+          title: d.title,
+          department: d.department,
+        }));
     }
-    return DEFAULT_TECHNICIANS.map((t: Technician) => ({
-      id: t.id,
-      name: t.name,
-      title: t.title,
-      department: t.department,
-    }));
-  }, [role, doctors]);
+    return medtechUsers;
+  }, [role, doctors, nurseUsers, medtechUsers]);
 
   const displayName = value || '';
   const showSignature = editable ? isSigned : Boolean(value);
