@@ -1727,31 +1727,36 @@ const ClinicRecordPage = () => {
          fullImg.src = dataUrl;
        });
 
-       const imgWidth = fullImg.naturalWidth;
-       const imgHeight = fullImg.naturalHeight;
-       const pageHeight = Math.round(imgWidth * (297 / 210));
-       const totalPages = Math.max(1, Math.ceil(imgHeight / pageHeight));
+        const imgWidth = fullImg.naturalWidth;
+        const imgHeight = fullImg.naturalHeight;
+        const pageHeight = Math.round(imgWidth * (297 / 210));
+        const paddingY = Math.round(imgWidth * (18 / 210));
+        const contentHeight = pageHeight - paddingY * 2;
+        const totalPages = Math.max(1, Math.ceil((imgHeight - paddingY) / contentHeight));
 
-       loadingText.textContent = `正在生成第 1 / ${totalPages} 页...`;
+        loadingText.textContent = `正在生成第 1 / ${totalPages} 页...`;
 
-       for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-         const startY = pageIdx * pageHeight;
-         const actualHeight = Math.min(pageHeight, imgHeight - startY);
+        for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+          const srcStartY = pageIdx === 0 ? 0 : paddingY + (pageIdx - 1) * contentHeight;
+          const actualHeight = pageIdx === 0
+            ? Math.min(contentHeight + paddingY, imgHeight)
+            : Math.min(contentHeight, imgHeight - srcStartY);
+          const destY = pageIdx === 0 ? 0 : paddingY;
 
-         const pageCanvas = document.createElement('canvas');
-         pageCanvas.width = imgWidth;
-         pageCanvas.height = pageHeight;
-         const ctx = pageCanvas.getContext('2d');
-         if (!ctx) throw new Error('Canvas 上下文创建失败');
+          const pageCanvas = document.createElement('canvas');
+          pageCanvas.width = imgWidth;
+          pageCanvas.height = pageHeight;
+          const ctx = pageCanvas.getContext('2d');
+          if (!ctx) throw new Error('Canvas 上下文创建失败');
 
-         ctx.fillStyle = '#ffffff';
-         ctx.fillRect(0, 0, imgWidth, pageHeight);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, imgWidth, pageHeight);
 
-         ctx.drawImage(
-           fullImg,
-           0, startY, imgWidth, actualHeight,
-           0, 0, imgWidth, actualHeight,
-         );
+          ctx.drawImage(
+            fullImg,
+            0, srcStartY, imgWidth, actualHeight,
+            0, destY, imgWidth, actualHeight,
+          );
 
          const pageDataUrl = pageCanvas.toDataURL('image/png');
          const pageLink = document.createElement('a');
@@ -2695,7 +2700,7 @@ const ClinicRecordPage = () => {
                                 gap: '0 4px',
                                 alignItems: 'center',
                                 whiteSpace: 'nowrap',
-                                height: '26px',
+                                height: '40px',
                                 lineHeight: 1,
                                 cursor: 'pointer',
                                 userSelect: 'none',
@@ -2736,30 +2741,29 @@ const ClinicRecordPage = () => {
                                </span>
                                {showSig ? (
                                    <span
-                                     style={{
-                                       display: 'flex',
-                                       alignItems: 'center',
-                                       justifyContent: 'flex-start',
-                                       height: '24px',
-                                       pointerEvents: 'none',
-                                       overflow: 'hidden',
-                                     }}
-                                   >
-                                    <Image
-                                      src={resolveSignatureUrl(name)}
-                                      alt={`${name} 签名`}
                                       style={{
-                                        maxWidth: '100%',
-                                        maxHeight: '100%',
-                                        width: 'auto',
-                                        height: 'auto',
-                                        objectFit: 'contain',
-                                        backgroundColor: 'transparent',
-                                        transform: 'none',
-                                        border: 'none',
-                                        borderBottom: 'none',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'flex-start',
+                                        height: '36px',
                                         pointerEvents: 'none',
                                       }}
+                                    >
+                                     <Image
+                                       src={resolveSignatureUrl(name)}
+                                       alt={`${name} 签名`}
+                                       style={{
+                                         maxWidth: '100%',
+                                         maxHeight: '36px',
+                                         width: 'auto',
+                                         height: 'auto',
+                                         objectFit: 'contain',
+                                         backgroundColor: 'transparent',
+                                         transform: 'none',
+                                         border: 'none',
+                                         borderBottom: 'none',
+                                         pointerEvents: 'none',
+                                       }}
                                     />
                                     <span
                                       style={{
@@ -2877,7 +2881,7 @@ const ClinicRecordPage = () => {
                           gap: '0 4px',
                           alignItems: 'center',
                           whiteSpace: 'nowrap',
-                          height: '26px',
+                          height: '40px',
                           lineHeight: 1,
                           direction: 'ltr',
                           width: '248px',
@@ -2905,29 +2909,28 @@ const ClinicRecordPage = () => {
                         </span>
                         {showSig ? (
                          <span
-                           style={{
-                             display: 'flex',
-                             alignItems: 'center',
-                             justifyContent: 'flex-start',
-                             height: '24px',
-                             overflow: 'hidden',
-                           }}
-                         >
-                             <Image
-                               src={resolveSignatureUrl(name)}
-                               alt={`${name} 签名`}
-                               style={{
-                                 maxWidth: '100%',
-                                 maxHeight: '100%',
-                                 width: 'auto',
-                                 height: 'auto',
-                                 objectFit: 'contain',
-                                 backgroundColor: 'transparent',
-                                 transform: 'none',
-                                 border: 'none',
-                                 borderBottom: 'none',
-                               }}
-                             />
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'flex-start',
+                              height: '36px',
+                            }}
+                          >
+                              <Image
+                                src={resolveSignatureUrl(name)}
+                                alt={`${name} 签名`}
+                                style={{
+                                  maxWidth: '100%',
+                                  maxHeight: '36px',
+                                  width: 'auto',
+                                  height: 'auto',
+                                  objectFit: 'contain',
+                                  backgroundColor: 'transparent',
+                                  transform: 'none',
+                                  border: 'none',
+                                  borderBottom: 'none',
+                                }}
+                              />
                              <span
                                style={{
                                  fontSize: '10px',
