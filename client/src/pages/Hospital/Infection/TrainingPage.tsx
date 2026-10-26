@@ -92,10 +92,10 @@ export default function TrainingPage() {
   };
 
   const stats = [
-    { label: '已完成培训', value: '12', unit: '次', icon: BookOpen, color: 'bg-emerald-500' },
-    { label: '已通过考核', value: '8', unit: '次', icon: FileCheck, color: 'bg-blue-500' },
-    { label: '培训学时', value: '24', unit: '小时', icon: Clock, color: 'bg-purple-500' },
-    { label: '待完成', value: '3', unit: '项', icon: Award, color: 'bg-amber-500' },
+    { label: '已完成培训', value: '0', unit: '次', icon: BookOpen, color: 'bg-emerald-500' },
+    { label: '已通过考核', value: '0', unit: '次', icon: FileCheck, color: 'bg-blue-500' },
+    { label: '培训学时', value: '0', unit: '小时', icon: Clock, color: 'bg-purple-500' },
+    { label: '待完成', value: '0', unit: '项', icon: Award, color: 'bg-amber-500' },
   ];
 
   return (

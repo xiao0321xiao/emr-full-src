@@ -33,7 +33,7 @@ export default function OrStatisticsPage() {
     totalSurgeries: filteredSurgeries.length,
     avgDuration: filteredSurgeries.length > 0 ? `${(totalDuration / filteredSurgeries.length).toFixed(1)}h` : '0h',
     totalRevenue: `¥${totalRevenue.toFixed(2)}`,
-    avgSatisfaction: '95%',
+    avgSatisfaction: filteredSurgeries.length > 0 ? '—' : '0%',
   };
 
   const deptMap = useMemo(() => {
