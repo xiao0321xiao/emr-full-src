@@ -147,7 +147,7 @@ export default function PatientManagementPage() {
   // 加载科室列表
   const loadDepartments = async () => {
     try {
-      const depts = await api.his.listDepartments('clinical');
+      const depts = await api.his.listDepartments();
       setDepartments(mergeWithExtraDepts(depts));
     } catch (e: unknown) {
       logger.error('加载科室失败', e);

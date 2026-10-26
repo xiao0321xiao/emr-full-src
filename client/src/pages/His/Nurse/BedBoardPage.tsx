@@ -40,7 +40,7 @@ export default function BedBoardPage() {
     let mounted = true;
     (async () => {
       try {
-        const list = await api.his.listDepartments('clinical');
+        const list = await api.his.listDepartments();
         if (mounted) {
           setDepartments(list);
           if (list.length > 0) setDeptId(list[0].id);

@@ -71,7 +71,7 @@ export default function BedsPage() {
     const load = async () => {
       try {
         setLoading(true);
-        const depts: HisDepartment[] = await api.his.listDepartments('clinical');
+        const depts: HisDepartment[] = await api.his.listDepartments();
         setDepartments(depts);
         if (depts.length > 0 && !selectedDeptId) {
           setSelectedDeptId(depts[0].id);

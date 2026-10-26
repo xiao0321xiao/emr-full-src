@@ -53,7 +53,7 @@ export default function TransferPage() {
             pageSize: 50,
             status: 'admitted',
           }),
-          api.his.listDepartments('clinical'),
+          api.his.listDepartments(),
         ]);
         setInpatients(inpatientRes.items);
         setDepartments(depts);

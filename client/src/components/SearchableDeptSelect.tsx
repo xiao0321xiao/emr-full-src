@@ -42,8 +42,8 @@ export interface SearchableDeptSelectProps {
   disabled?: boolean;
   /**
    * 科室数据来源：
-   * - 'clinical': 仅临床科室（默认）
-   * - 'all': 全部科室
+   * - 'all': 全部科室（默认，51个）
+   * - 'clinical': 仅临床科室
    * - 传入 HisDepartment[] 数组则直接使用
    */
   source?: 'clinical' | 'all' | HisDepartment[];
@@ -73,7 +73,7 @@ export function SearchableDeptSelect({
   placeholder = '请选择科室',
   className,
   disabled = false,
-  source = 'clinical',
+  source = 'all',
   showAllOption = false,
   allOptionLabel = '全部科室',
   allowCreate = false,
@@ -100,7 +100,7 @@ export function SearchableDeptSelect({
     const load = async () => {
       try {
         setLoading(true);
-        const deptType = source === 'all' ? undefined : 'clinical';
+        const deptType = source === 'clinical' ? 'clinical' : undefined;
         const list = await api.his.listDepartments(deptType);
         // 以 EXTRA_DEPARTMENTS 51 个为基准，merge 后端数据
         const merged = mergeWithExtraDepts(list);
