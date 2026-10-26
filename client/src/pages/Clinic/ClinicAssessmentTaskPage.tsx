@@ -131,6 +131,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
   const genderParam = searchParams.get('gender') || '';
   const ageParam = searchParams.get('age') || '';
   const departmentParam = searchParams.get('department') || '';
+  const educationParam = searchParams.get('education') || '';
   const scaleKeyList = scaleKeysParam
     .split(',')
     .map((s) => s.trim())
@@ -138,7 +139,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
 
   // 判断是否为只读模式：有病历ID或已传入个人信息时，信息表单只读
   const hasPrefilledInfo = Boolean(
-    clinicRecordId || nameParam || genderParam || ageParam || departmentParam,
+    clinicRecordId || nameParam || genderParam || ageParam || departmentParam || educationParam,
   );
 
   type TaskScaleItem = { scale: ScaleConfig; hasQuestions: boolean };
@@ -184,7 +185,7 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     gender: genderParam,
     age: ageParam,
     department: departmentParam,
-    education: '初中',
+    education: educationParam || '初中',
     maritalStatus: '未婚',
     isAnonymous: false,
     autoNext: true,

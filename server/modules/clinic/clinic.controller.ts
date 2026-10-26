@@ -65,6 +65,10 @@ class CreateClinicRecordDto implements CreateClinicRecordRequest {
 
   @IsOptional()
   @IsString()
+  education?: string;
+
+  @IsOptional()
+  @IsString()
   ethnicity?: string;
 
   @IsOptional()
@@ -183,6 +187,10 @@ class UpdateClinicRecordDto implements UpdateClinicRecordRequest {
   @IsOptional()
   @IsString()
   occupation?: string;
+
+  @IsOptional()
+  @IsString()
+  education?: string;
 
   @IsOptional()
   @IsString()

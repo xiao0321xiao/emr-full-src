@@ -841,6 +841,7 @@ export interface ClinicRecord {
   visitMethod: string;
   cooperation: string;
   occupation: string;
+  education: string;
   ethnicity: string;
   nativePlace: string;
   address: string;
@@ -1415,6 +1416,7 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
     visitMethod: '',
     cooperation: '',
     occupation: '',
+    education: '',
     ethnicity: '',
     nativePlace: '',
     address: '',

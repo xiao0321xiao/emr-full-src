@@ -49,6 +49,7 @@ export class ClinicService {
     const visitMethod = this.truncateVarchar(dto.visitMethod, 50);
     const cooperation = this.truncateVarchar(dto.cooperation, 50);
     const occupation = this.truncateVarchar(dto.occupation, 100);
+    const education = this.truncateVarchar(dto.education, 100);
     const ethnicity = this.truncateVarchar(dto.ethnicity, 50);
     const nativePlace = this.truncateVarchar(dto.nativePlace, 200);
     const address = this.truncateVarchar(dto.address, 500);
@@ -71,6 +72,7 @@ export class ClinicService {
         visitMethod,
         cooperation,
         occupation,
+        education,
         ethnicity,
         nativePlace,
         address,
@@ -361,6 +363,9 @@ export class ClinicService {
     if (dto.occupation !== undefined) {
       patch.occupation = this.truncateVarchar(dto.occupation, 100);
     }
+    if (dto.education !== undefined) {
+      patch.education = this.truncateVarchar(dto.education, 100);
+    }
     if (dto.ethnicity !== undefined) {
       patch.ethnicity = this.truncateVarchar(dto.ethnicity, 50);
     }
@@ -433,6 +438,7 @@ export class ClinicService {
       visitMethod: row.visitMethod ?? '',
       cooperation: row.cooperation ?? '',
       occupation: row.occupation ?? '',
+      education: row.education ?? '',
       ethnicity: row.ethnicity ?? '',
       nativePlace: row.nativePlace ?? '',
       address: row.address ?? '',
