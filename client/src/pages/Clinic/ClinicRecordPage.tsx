@@ -981,10 +981,10 @@ const ClinicRecordPage = () => {
     const neuroPsychHtml = neuroPsychHtmlItems.length > 0
       ? neuroPsychHtmlItems.map((item) => `
         <div class="neuro-item">
-          <div>${item.label}：${item.items.join('、') || '未查'}</div>
+          <div>${item.label}：${item.items.join('、') || ''}</div>
           ${item.notes ? `<div class="neuro-notes">补充说明：${item.notes}</div>` : ''}
         </div>`).join('')
-      : '<div>未见明显异常</div>';
+      : '';
 
     const vitalSigns = record.physicalExam.general
       ? `一般状况：${record.physicalExam.general}`
@@ -1111,10 +1111,10 @@ const ClinicRecordPage = () => {
   <style>
       @page {
         size: A4 portrait;
-        margin: 12mm 15mm;
+        margin: 5mm 15mm;
       }
       @page :first {
-        margin: 12mm 15mm;
+        margin: 5mm 15mm;
       }
      * {
        box-sizing: border-box;

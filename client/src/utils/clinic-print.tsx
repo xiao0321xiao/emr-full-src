@@ -397,7 +397,7 @@ export function printClinicRecord(
           .map(
             (item) => `
         <div class="neuro-item">
-          <div>${item.label}：${item.items.join('、') || '未查'}</div>
+          <div>${item.label}：${item.items.join('、') || ''}</div>
           ${
             item.notes
               ? `<div class="neuro-notes">补充说明：${item.notes}</div>`
@@ -406,7 +406,7 @@ export function printClinicRecord(
         </div>`,
           )
           .join('')
-      : '<div>未见明显异常</div>';
+      : '';
 
   const vitalSigns = physExam?.general
     ? `一般状况：${physExam.general}`
