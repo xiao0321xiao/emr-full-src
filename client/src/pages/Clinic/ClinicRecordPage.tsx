@@ -579,7 +579,7 @@ const ClinicRecordPage = () => {
               {record.preliminaryDiagnoses.map((item) => (
                 <p key={item.diseaseKey}>
                   {getDiseaseName(item)}
-                  {item.isSuspected && '（疑似）'}
+                  {item.isSuspected && '？'}
                 </p>
               ))}
             </div>
@@ -602,7 +602,7 @@ const ClinicRecordPage = () => {
                 {record.diagnoses.map((item, index) => (
                   <p key={item.diseaseKey + index}>
                     {index + 1}. {getDiseaseName(item)}
-                    {item.isSuspected && '（疑似）'}
+                    {item.isSuspected && '？'}
                   </p>
                 ))}
              </div>
@@ -814,7 +814,7 @@ const ClinicRecordPage = () => {
            <div class="section-label">初步印象：</div>
            <div class="section-body indent-list">
               ${record.preliminaryDiagnoses.map((item) => `
-                <div>${getDiseaseName(item)}${item.isSuspected ? '（疑似）' : ''}</div>
+                <div>${getDiseaseName(item)}${item.isSuspected ? '？' : ''}</div>
               `).join('')}
            </div>
          </div>`
