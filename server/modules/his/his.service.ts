@@ -3917,6 +3917,13 @@ export class HisService implements OnModuleInit {
     if (dto.gender !== undefined) patch.gender = dto.gender;
     if (dto.age !== undefined) patch.age = dto.age;
     if (dto.phone !== undefined) patch.phone = dto.phone;
+    if (dto.visitMethod !== undefined) patch.visitMethod = dto.visitMethod;
+    if (dto.cooperation !== undefined) patch.cooperation = dto.cooperation;
+    if (dto.occupation !== undefined) patch.occupation = dto.occupation;
+    if (dto.education !== undefined) patch.education = dto.education;
+    if (dto.ethnicity !== undefined) patch.ethnicity = dto.ethnicity;
+    if (dto.nativePlace !== undefined) patch.nativePlace = dto.nativePlace;
+    if (dto.address !== undefined) patch.address = dto.address;
     if (dto.department !== undefined || dto.departments !== undefined) {
       const deptValue = dto.departments && dto.departments.length > 0
         ? dto.departments.join(',')
@@ -3972,6 +3979,7 @@ export class HisService implements OnModuleInit {
       visitMethod: (row as any).visitMethod || '',
       cooperation: (row as any).cooperation || '',
       occupation: (row as any).occupation || '',
+      education: (row as any).education || '',
       ethnicity: (row as any).ethnicity || '',
       nativePlace: (row as any).nativePlace || '',
       address: (row as any).address || '',
@@ -4042,6 +4050,13 @@ export class HisService implements OnModuleInit {
           gender: dto.gender || '',
           age: dto.age || '',
           phone: dto.phone || '',
+          visitMethod: dto.visitMethod || '',
+          cooperation: dto.cooperation || '',
+          occupation: dto.occupation || '',
+          education: dto.education || '',
+          ethnicity: dto.ethnicity || '',
+          nativePlace: dto.nativePlace || '',
+          address: dto.address || '',
           department: deptValue,
           visitDate: dto.visitDate || '',
           chiefComplaint: dto.chiefComplaint || '',

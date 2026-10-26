@@ -290,8 +290,81 @@ export default function SurgeryRecordPage() {
 
   const handlePrint = (r: SurgeryRecord) => {
     setViewItem(r);
-    setTimeout(() => window.print(), 100);
+    setShowViewDialog(true);
     toast.info('正在准备打印...');
+    // 等待查看对话框渲染完成再打印
+    setTimeout(() => {
+      const printContent = document.getElementById('surgery-record-print-area');
+      if (printContent) {
+        const printWin = window.open('', '_blank', 'width=900,height=1200');
+        if (printWin) {
+          printWin.document.write(`
+            <!DOCTYPE html>
+            <html><head><meta charset="utf-8">
+            <title>手术记录 - ${r.patient}</title>
+            <style>
+              @page { size: A4; margin: 15mm; }
+              body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
+              .print-header { text-align: center; margin-bottom: 16px; border-bottom: 2px solid #000; padding-bottom: 12px; }
+              .print-title { font-size: 22px; font-weight: bold; letter-spacing: 4px; margin-bottom: 4px; }
+              .print-subtitle { font-size: 12px; color: #666; }
+              .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 12px 0; }
+              .info-row { margin: 4px 0; }
+              .info-label { font-weight: bold; }
+              .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+              .content-box { border: 1px solid #ddd; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fafafa; }
+              .signature-block { margin-top: 40px; display: flex; justify-content: space-between; }
+              .signature-col { text-align: center; }
+              .signature-line { border-bottom: 1px solid #000; width: 120px; height: 40px; margin: 0 auto; }
+            </style></head><body>
+              <div class="print-header">
+                <div class="print-title">奶龙国第一人民医院 手术记录</div>
+                <div class="print-subtitle">SURGICAL RECORD</div>
+              </div>
+              <div class="info-grid">
+                <div class="info-row"><span class="info-label">记录编号：</span>${r.id}</div>
+                <div class="info-row"><span class="info-label">状态：</span>${r.status === 'completed' ? '已完成' : r.status === 'ongoing' ? '进行中' : r.status === 'scheduled' ? '已排程' : '草稿'}</div>
+                <div class="info-row"><span class="info-label">患者姓名：</span>${r.patient}</div>
+                <div class="info-row"><span class="info-label">科室：</span>${r.dept || '—'}</div>
+                <div class="info-row"><span class="info-label">手术名称：</span>${r.surgery || '—'}</div>
+                <div class="info-row"><span class="info-label">麻醉方式：</span>${r.anesthesiaType || '—'}</div>
+                <div class="info-row"><span class="info-label">主刀医生：</span>${r.surgeon || '—'}</div>
+                <div class="info-row"><span class="info-label">麻醉医师：</span>${r.anesthetist || '—'}</div>
+                <div class="info-row"><span class="info-label">手术间：</span>${r.room || '—'}</div>
+                <div class="info-row"><span class="info-label">手术日期：</span>${r.date || '—'}</div>
+                <div class="info-row"><span class="info-label">手术时长：</span>${r.duration || '—'}</div>
+              </div>
+              <div class="section-title">术前诊断</div>
+              <div class="content-box">${r.preDiagnosis && r.preDiagnosis.length > 0 ? r.preDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、') : '无'}</div>
+              <div class="section-title">术后诊断</div>
+              <div class="content-box">${r.postDiagnosis && r.postDiagnosis.length > 0 ? r.postDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、') : '无'}</div>
+              <div class="section-title">手术过程</div>
+              <div class="content-box">${r.process || '—'}</div>
+              <div class="signature-block">
+                <div class="signature-col">
+                  <div class="signature-line"></div>
+                  <div style="font-size: 12px; margin-top: 4px;">主刀医师签名</div>
+                </div>
+                <div class="signature-col">
+                  <div class="signature-line"></div>
+                  <div style="font-size: 12px; margin-top: 4px;">麻醉医师签名</div>
+                </div>
+                <div class="signature-col">
+                  <div class="signature-line"></div>
+                  <div style="font-size: 12px; margin-top: 4px;">巡回护士签名</div>
+                </div>
+              </div>
+              <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }<\/script>
+            </body></html>
+          `);
+          printWin.document.close();
+        } else {
+          window.print();
+        }
+      } else {
+        window.print();
+      }
+    }, 200);
   };
 
   const validateForm = (): boolean => {
@@ -797,7 +870,7 @@ export default function SurgeryRecordPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
             {viewItem?.status === 'completed' && (
-              <Button onClick={() => window.print()}>
+              <Button onClick={() => viewItem && handlePrint(viewItem)}>
                 <Printer className="w-4 h-4 mr-1" /> 打印
               </Button>
             )}

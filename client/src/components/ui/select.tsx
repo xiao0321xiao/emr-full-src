@@ -92,8 +92,11 @@ function SelectContent({
   children,
   position = "popper",
   align = "center",
+  searchable = true,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Content>) {
+}: React.ComponentProps<typeof SelectPrimitive.Content> & {
+  searchable?: boolean;
+}) {
   const [search, setSearch] = React.useState("");
   const [visibleCount, setVisibleCount] = React.useState(0);
   const searchInputRef = React.useRef<HTMLInputElement>(null);
@@ -134,8 +137,10 @@ function SelectContent({
 
   // Focus search input each time the dropdown opens (content mounts)
   React.useLayoutEffect(() => {
-    searchInputRef.current?.focus();
-  }, []);
+    if (searchable) {
+      searchInputRef.current?.focus();
+    }
+  }, [searchable]);
 
   return (
     <SelectPrimitive.Portal>
@@ -152,21 +157,23 @@ function SelectContent({
         onCloseAutoFocus={handleCloseAutoFocus}
         {...props}
       >
-        <div className="sticky top-0 z-10 bg-popover border-b border-border">
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="搜索..."
-            className="w-full px-3 py-2 text-sm bg-popover outline-none placeholder:text-muted-foreground"
-            onMouseDown={(e) => {
-              // Prevent Radix from closing the select when clicking the input
-              e.preventDefault();
-              e.stopPropagation();
-            }}
-          />
-        </div>
+        {searchable && (
+          <div className="sticky top-0 z-10 bg-popover border-b border-border">
+            <input
+              ref={searchInputRef}
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="搜索..."
+              className="w-full px-3 py-2 text-sm bg-popover outline-none placeholder:text-muted-foreground"
+              onMouseDown={(e) => {
+                // Prevent Radix from closing the select when clicking the input
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+            />
+          </div>
+        )}
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
           className={cn(
@@ -208,6 +215,9 @@ type SelectItemProps = Omit<
   "value"
 > & {
   value: string
+  /** 搜索匹配用的文本（放在 data-search 属性上），默认使用 value。
+   * 当 value 是英文/编码而显示文本是中文时，传入 data-search="中文" 让搜索按中文匹配。 */
+  'data-search'?: string
 }
 
 function SelectItem({
@@ -220,6 +230,7 @@ function SelectItem({
   onKeyUp,
   onPointerDown,
   value,
+  'data-search': dataSearch,
   ...props
 }: SelectItemProps) {
   const { search, registerItem, unregisterItem } = React.useContext(
@@ -228,9 +239,10 @@ function SelectItem({
   const itemId = React.useId();
 
   const searchLower = search.toLowerCase();
-  const valueLower = value.toLowerCase();
+  // 优先按 data-search（显示文本/中文）匹配，其次按 value 匹配
+  const matchTarget = (dataSearch ?? value).toLowerCase();
   const matches =
-    searchLower === "" || valueLower.includes(searchLower);
+    searchLower === "" || matchTarget.includes(searchLower);
 
   React.useEffect(() => {
     registerItem(itemId, matches);
