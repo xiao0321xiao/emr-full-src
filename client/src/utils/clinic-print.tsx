@@ -106,7 +106,7 @@ export function printClinicRecord(
                       diseaseKey: item.diseaseKey,
                       displayName: itemExt.displayName,
                     });
-                  return `<div>${name}${itemExt.suspected ? '（疑似）' : ''}</div>`;
+                  return `<div>${name}${itemExt.suspected ? '？' : ''}</div>`;
                 })
                .join('')}
            </div>
@@ -125,7 +125,7 @@ export function printClinicRecord(
                     diseaseKey: item.diseaseKey,
                     displayName: item.displayName,
                   });
-                  return `<div>${idx + 1}. ${name}${item.isSuspected ? '（疑似）' : ''}</div>`;
+                  return `<div>${idx + 1}. ${name}${item.isSuspected ? '？' : ''}</div>`;
                 })
                 .join('')}
            </div>
