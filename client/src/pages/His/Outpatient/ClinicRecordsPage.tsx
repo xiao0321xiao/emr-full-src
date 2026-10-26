@@ -1633,45 +1633,37 @@ export default function ClinicRecordsPage() {
                                       >
                                         {name}
                                       </span>
-                                      {showSig ? (
-                                       <span
-                                         style={{
-                                           display: 'inline-flex',
-                                           alignItems: 'center',
-                                           gap: '2px',
-                                           height: '24px',
-                                           flexShrink: 0,
-                                           pointerEvents: 'none',
-                                           overflow: 'hidden',
-                                         }}
-                                       >
-                                          <Image
-                                            src={getDoctorSignature(name)}
-                                            alt={`${name} 签名`}
-                                            style={{
-                                              maxHeight: '24px',
-                                              maxWidth: '100px',
-                                              width: 'auto',
-                                              height: 'auto',
-                                              objectFit: 'contain',
-                                              verticalAlign: 'middle',
-                                              backgroundColor: 'transparent',
-                                              transform: 'none',
-                                              border: 'none',
-                                              borderBottom: 'none',
-                                              pointerEvents: 'none',
-                                            }}
-                                          />
-                                          <span
-                                            style={{
-                                              fontSize: '10px',
-                                              color: '#999',
-                                              flexShrink: 0,
-                                            }}
-                                          >
-                                            （电子签名）
-                                          </span>
-                                        </span>
+                                       {showSig ? (
+                                        <div
+                                          style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            height: '24px',
+                                            minWidth: '100px',
+                                            flexShrink: 0,
+                                            pointerEvents: 'none',
+                                            overflow: 'hidden',
+                                          }}
+                                        >
+                                           <Image
+                                             src={getDoctorSignature(name)}
+                                             alt={`${name} 签名`}
+                                             style={{
+                                               maxHeight: '24px',
+                                               maxWidth: '120px',
+                                               width: 'auto',
+                                               height: 'auto',
+                                               objectFit: 'contain',
+                                               verticalAlign: 'middle',
+                                               backgroundColor: 'transparent',
+                                               transform: 'none',
+                                               border: 'none',
+                                               borderBottom: 'none',
+                                               pointerEvents: 'none',
+                                             }}
+                                           />
+                                        </div>
                                       ) : (
                                         <span
                                           style={{
@@ -1738,25 +1730,16 @@ export default function ClinicRecordsPage() {
                               <span>开证医师：{cert.prescribingDoctorName || '-'}</span>
                             </div>
                           </div>
-                          <div className="flex items-center gap-2 flex-shrink-0 ml-3">
-                           <Button
-                             variant="outline"
-                             size="sm"
-                             onClick={() => handlePrintHospitalCert(cert.id)}
-                           >
-                             <Printer className="w-3.5 h-3.5 mr-1" />
-                             打印
-                           </Button>
+                           <div className="flex items-center gap-2 flex-shrink-0 ml-3">
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => handleDeleteHospitalCert(cert)}
-                              className="border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700 hover:border-red-400"
+                              onClick={() => handlePrintHospitalCert(cert.id)}
                             >
-                              <Trash2 className="w-3.5 h-3.5 mr-1" />
-                              删除
+                              <Printer className="w-3.5 h-3.5 mr-1" />
+                              打印
                             </Button>
-                          </div>
+                           </div>
                         </div>
                        ))}
                     </div>

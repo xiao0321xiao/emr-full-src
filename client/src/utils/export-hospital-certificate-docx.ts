@@ -7,10 +7,18 @@ import {
   BorderStyle,
   ImageRun,
   convertInchesToTwip,
+  Table,
+  TableRow,
+  TableCell,
+  WidthType,
+  VerticalAlign,
+  TableLayoutType,
 } from 'docx';
 import type { HospitalCertificate } from '@shared/api.interface';
 
 const FONT_SONG = 'SimSun';
+const BODY_SIZE = 24; // 12pt ≈ 16px visual
+const LINE_SPACING = { before: 100, after: 100, line: 540 };
 
 const formatDate = (dateStr?: string): string => {
   if (!dateStr) return '';
@@ -50,10 +58,18 @@ async function loadImageBase64(url: string): Promise<{ data: string; width: numb
   });
 }
 
-export async function exportHospitalCertificateToDocx(data: HospitalCertificate): Promise<void> {
-  const children: Paragraph[] = [];
+const nilBorder = {
+  top: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
+  bottom: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
+  left: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
+  right: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
+};
 
-  // 医院名
+export async function exportHospitalCertificateToDocx(data: HospitalCertificate): Promise<void> {
+  // children can be Paragraph or Table
+  const children: (Paragraph | Table)[] = [];
+
+  // ========== 医院名 ==========
   children.push(
     new Paragraph({
       alignment: AlignmentType.CENTER,
@@ -61,87 +77,118 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
         new TextRun({
           text: '奶龙国第一人民医院',
           bold: true,
-          size: 36,
+          size: 48,
           font: FONT_SONG,
         }),
       ],
-      spacing: { after: 80 },
+      spacing: { after: 60 },
     }),
   );
 
-  // 英文副标题
+  // ========== 英文副标题 ==========
   children.push(
     new Paragraph({
       alignment: AlignmentType.CENTER,
       children: [
         new TextRun({
           text: 'NAILONG FIRST PEOPLE\'S HOSPITAL',
-          size: 14,
+          size: 21,
           font: 'Georgia',
           color: '333333',
+          characterSpacing: 180,
         }),
       ],
-      spacing: { after: 360 },
+      spacing: { after: 200 },
     }),
   );
 
-  // 住院证标题
+  // ========== 住院证 + 登记号（同一行，用表格实现） ==========
   children.push(
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      children: [
-        new TextRun({
-          text: '住 院 证',
-          bold: true,
-          size: 34,
-          font: FONT_SONG,
-          characterSpacing: 500,
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      layout: TableLayoutType.FIXED,
+      borders: nilBorder,
+      rows: [
+        new TableRow({
+          children: [
+            // 左侧占位（保证住院证居中）
+            new TableCell({
+              width: { size: 15, type: WidthType.PERCENTAGE },
+              borders: nilBorder,
+              verticalAlign: VerticalAlign.BOTTOM,
+              children: [new Paragraph({ children: [] })],
+            }),
+            // 中间：住院证（居中大字）
+            new TableCell({
+              width: { size: 70, type: WidthType.PERCENTAGE },
+              borders: nilBorder,
+              verticalAlign: VerticalAlign.BOTTOM,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  children: [
+                    new TextRun({
+                      text: '住 院 证',
+                      bold: true,
+                      size: 48,
+                      font: FONT_SONG,
+                      characterSpacing: 600,
+                    }),
+                  ],
+                  spacing: { after: 0 },
+                }),
+              ],
+            }),
+            // 右侧：登记号（右对齐小字号）
+            new TableCell({
+              width: { size: 15, type: WidthType.PERCENTAGE },
+              borders: nilBorder,
+              verticalAlign: VerticalAlign.BOTTOM,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  children: [
+                    new TextRun({
+                      text: `登记号：${data.registrationNo || ''}`,
+                      size: 20,
+                      font: FONT_SONG,
+                    }),
+                  ],
+                  spacing: { after: 0 },
+                }),
+              ],
+            }),
+          ],
         }),
       ],
-      spacing: { after: 120 },
     }),
   );
 
-  // 登记号（右对齐）
-  children.push(
-    new Paragraph({
-      alignment: AlignmentType.RIGHT,
-      children: [
-        new TextRun({
-          text: `登记号：${data.registrationNo || ''}`,
-          size: 21,
-          font: FONT_SONG,
-        }),
-      ],
-      spacing: { after: 100 },
-    }),
-  );
-
-  // 顶部粗黑线
+  // ========== 顶部粗黑线 ==========
   children.push(
     new Paragraph({
       children: [],
       border: {
         bottom: { style: BorderStyle.SINGLE, size: 18, color: '000000' },
       },
-      spacing: { after: 200 },
+      spacing: { before: 120, after: 200 },
     }),
   );
 
-  const lineSpacing = { before: 120, after: 120, line: 540 };
+  // ========== 内容字段 ==========
 
   // 姓名/性别/年龄
   children.push(
     new Paragraph({
       children: [
-        new TextRun({ text: '姓名：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: data.patientName || '', size: 22, font: FONT_SONG }),
-        new TextRun({ text: '\u3000\u3000性别：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: data.patientGender || '', size: 22, font: FONT_SONG }),
-        new TextRun({ text: '\u3000\u3000年龄：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: `${data.patientAge || ''}岁`, size: 22, font: FONT_SONG }),
+        new TextRun({ text: '姓名：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.patientName || '', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: '\u3000\u3000性别：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.patientGender || '', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: '\u3000\u3000年龄：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: `${data.patientAge || ''}岁`, size: BODY_SIZE, font: FONT_SONG }),
       ],
-      spacing: lineSpacing,
+      spacing: LINE_SPACING,
     }),
   );
 
@@ -149,10 +196,10 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
   children.push(
     new Paragraph({
       children: [
-        new TextRun({ text: '联系电话：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: data.contactPhone || '', size: 22, font: FONT_SONG }),
+        new TextRun({ text: '联系电话：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.contactPhone || '', size: BODY_SIZE, font: FONT_SONG }),
       ],
-      spacing: lineSpacing,
+      spacing: LINE_SPACING,
     }),
   );
 
@@ -160,12 +207,12 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
   children.push(
     new Paragraph({
       children: [
-        new TextRun({ text: '联系人：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: data.contactPerson || '', size: 22, font: FONT_SONG }),
-        new TextRun({ text: '\u3000\u3000\u3000联系人电话：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: data.contactPersonPhone || '', size: 22, font: FONT_SONG }),
+        new TextRun({ text: '联系人：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.contactPerson || '', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: '\u3000\u3000\u3000联系人电话：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.contactPersonPhone || '', size: BODY_SIZE, font: FONT_SONG }),
       ],
-      spacing: lineSpacing,
+      spacing: LINE_SPACING,
     }),
   );
 
@@ -173,10 +220,10 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
   children.push(
     new Paragraph({
       children: [
-        new TextRun({ text: '初步诊断：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: data.preliminaryDiagnosis || '', size: 22, font: FONT_SONG }),
+        new TextRun({ text: '初步诊断：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.preliminaryDiagnosis || '', size: BODY_SIZE, font: FONT_SONG }),
       ],
-      spacing: lineSpacing,
+      spacing: LINE_SPACING,
     }),
   );
 
@@ -184,10 +231,10 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
   children.push(
     new Paragraph({
       children: [
-        new TextRun({ text: '预约科室：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: data.appointmentDepartment || '', size: 22, font: FONT_SONG }),
+        new TextRun({ text: '预约科室：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.appointmentDepartment || '', size: BODY_SIZE, font: FONT_SONG }),
       ],
-      spacing: lineSpacing,
+      spacing: LINE_SPACING,
     }),
   );
 
@@ -195,10 +242,10 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
   children.push(
     new Paragraph({
       children: [
-        new TextRun({ text: '预约病区：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: data.appointmentWard || '', size: 22, font: FONT_SONG }),
+        new TextRun({ text: '预约病区：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.appointmentWard || '', size: BODY_SIZE, font: FONT_SONG }),
       ],
-      spacing: lineSpacing,
+      spacing: LINE_SPACING,
     }),
   );
 
@@ -206,14 +253,14 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
   children.push(
     new Paragraph({
       children: [
-        new TextRun({ text: '门诊日期：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: formatDate(data.outpatientDate), size: 22, font: FONT_SONG }),
-        new TextRun({ text: '\u3000\u3000\u3000病情：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: conditionLabel(data.condition), size: 22, font: FONT_SONG }),
-        new TextRun({ text: '\u3000\u3000\u3000是否日间：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: data.isDaycare ? '是' : '否', size: 22, font: FONT_SONG }),
+        new TextRun({ text: '门诊日期：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: formatDate(data.outpatientDate), size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: '\u3000\u3000\u3000病情：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: conditionLabel(data.condition), size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: '\u3000\u3000\u3000是否日间：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.isDaycare ? '是' : '否', size: BODY_SIZE, font: FONT_SONG }),
       ],
-      spacing: lineSpacing,
+      spacing: LINE_SPACING,
     }),
   );
 
@@ -222,16 +269,16 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
   children.push(
     new Paragraph({
       children: [
-        new TextRun({ text: '住院押金：', size: 22, font: FONT_SONG }),
+        new TextRun({ text: '住院押金：', size: BODY_SIZE, font: FONT_SONG }),
         new TextRun({
           text: depositText,
-          size: 22,
+          size: BODY_SIZE,
           font: FONT_SONG,
           underline: { type: 'single', color: '000000' },
         }),
-        new TextRun({ text: ' 元', size: 22, font: FONT_SONG }),
+        new TextRun({ text: ' 元', size: BODY_SIZE, font: FONT_SONG }),
       ],
-      spacing: lineSpacing,
+      spacing: LINE_SPACING,
     }),
   );
 
@@ -239,89 +286,131 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
   children.push(
     new Paragraph({
       children: [
-        new TextRun({ text: '申请科室：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: data.applyDepartment || '', size: 22, font: FONT_SONG }),
-        new TextRun({ text: '\u3000\u3000\u3000开证医师：', size: 22, font: FONT_SONG }),
-        new TextRun({ text: data.prescribingDoctorName || '', size: 22, font: FONT_SONG }),
+        new TextRun({ text: '申请科室：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.applyDepartment || '', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: '\u3000\u3000\u3000开证医师：', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.prescribingDoctorName || '', size: BODY_SIZE, font: FONT_SONG }),
       ],
-      spacing: lineSpacing,
+      spacing: LINE_SPACING,
     }),
   );
 
-  // 医生签字（右对齐）
-  let signatureRun: TextRun | null = null;
+  // ========== 医生签字区（表格实现：一条横线 + 签名在横线上方） ==========
+  let signatureContent: Paragraph;
   if (data.doctorSignature) {
     try {
       const sig = await loadImageBase64(data.doctorSignature);
       const maxHeight = 40;
       const scale = maxHeight / sig.height;
       const finalWidth = Math.round(sig.width * scale);
-      const finalHeight = maxHeight;
-      signatureRun = new TextRun({
+      signatureContent = new Paragraph({
+        alignment: AlignmentType.CENTER,
         children: [
-          new ImageRun({
-            data: sig.data,
-            transformation: {
-              width: finalWidth,
-              height: finalHeight,
-            },
-            type: 'png',
+          new TextRun({
+            children: [
+              new ImageRun({
+                data: sig.data,
+                transformation: {
+                  width: finalWidth,
+                  height: maxHeight,
+                },
+                type: 'png',
+              }),
+            ],
           }),
         ],
+        spacing: { before: 40, after: 0, line: 400 },
       });
-    } catch (imgErr) {
-      signatureRun = new TextRun({
-        text: data.prescribingDoctorName || '',
-        size: 28,
-        font: '楷体',
+    } catch {
+      signatureContent = new Paragraph({
+        alignment: AlignmentType.CENTER,
+        children: [
+          new TextRun({
+            text: data.prescribingDoctorName || '',
+            size: 28,
+            font: '楷体',
+          }),
+        ],
+        spacing: { before: 120, after: 0, line: 400 },
       });
     }
   } else {
-    signatureRun = new TextRun({
-      text: data.prescribingDoctorName || '',
-      size: 28,
-      font: '楷体',
+    signatureContent = new Paragraph({
+      alignment: AlignmentType.CENTER,
+      children: [
+        new TextRun({
+          text: data.prescribingDoctorName || '',
+          size: 28,
+          font: '楷体',
+        }),
+      ],
+      spacing: { before: 120, after: 0, line: 400 },
     });
   }
 
   children.push(
-    new Paragraph({
-      alignment: AlignmentType.RIGHT,
-      children: [
-        new TextRun({ text: '医生签字：', size: 22, font: FONT_SONG }),
-        new TextRun({
-          text: '\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0',
-          size: 22,
-          font: FONT_SONG,
-          underline: { type: 'single', color: '000000' },
+    new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      layout: TableLayoutType.FIXED,
+      borders: nilBorder,
+      rows: [
+        new TableRow({
+          children: [
+            // 左侧占位（65%）
+            new TableCell({
+              width: { size: 65, type: WidthType.PERCENTAGE },
+              borders: nilBorder,
+              children: [new Paragraph({ children: [] })],
+            }),
+            // 医生签字：标签（右对齐，10%）
+            new TableCell({
+              width: { size: 10, type: WidthType.PERCENTAGE },
+              borders: nilBorder,
+              verticalAlign: VerticalAlign.BOTTOM,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  children: [
+                    new TextRun({
+                      text: '医生签字：',
+                      size: BODY_SIZE,
+                      font: FONT_SONG,
+                    }),
+                  ],
+                  spacing: { after: 0 },
+                }),
+              ],
+            }),
+            // 签名区（带下边框，25%）
+            new TableCell({
+              width: { size: 25, type: WidthType.PERCENTAGE },
+              borders: {
+                top: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
+                bottom: { style: BorderStyle.SINGLE, size: 6, color: '000000' },
+                left: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
+                right: { style: BorderStyle.NIL, size: 0, color: 'FFFFFF' },
+              },
+              verticalAlign: VerticalAlign.BOTTOM,
+              children: [signatureContent],
+            }),
+          ],
         }),
       ],
-      spacing: { before: 400, after: 0, line: 600 },
     }),
   );
 
-  if (signatureRun && data.doctorSignature) {
-    children.push(
-      new Paragraph({
-        alignment: AlignmentType.RIGHT,
-        indent: { right: convertInchesToTwip(0.6) },
-        children: [signatureRun],
-        spacing: { before: -600, after: 0, line: 400 },
-      }),
-    );
-  }
-
-  // 底部粗黑线
+  // ========== 底部粗黑线 ==========
   children.push(
     new Paragraph({
       children: [],
       border: {
         top: { style: BorderStyle.SINGLE, size: 18, color: '000000' },
       },
-      spacing: { before: 600 },
+      spacing: { before: 400 },
     }),
   );
 
+  // ========== 文档配置 ==========
   const doc = new Document({
     sections: [
       {
@@ -332,9 +421,9 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
               height: convertInchesToTwip(11.69),
             },
             margin: {
-              top: convertInchesToTwip(0.8),
+              top: convertInchesToTwip(0.7),
               right: convertInchesToTwip(0.8),
-              bottom: convertInchesToTwip(0.8),
+              bottom: convertInchesToTwip(0.7),
               left: convertInchesToTwip(0.8),
             },
           },

@@ -1069,8 +1069,7 @@ const ClinicRecordPage = () => {
                          </span>`
                        : ''
                      }
-                     ${hasSig ? `<span class="sig-e-label">（电子签名）</span>` : ''}
-                  </div>`;
+                   </div>`;
              })
              .join('')}
          </div>
@@ -1376,7 +1375,7 @@ const ClinicRecordPage = () => {
          align-items: center;
          gap: 4px;
          height: 40px;
-         min-width: 260px;
+         min-width: 180px;
          flex-shrink: 0;
        }
       .sig-label {
@@ -1419,12 +1418,6 @@ const ClinicRecordPage = () => {
          background: transparent;
          filter: none;
        }
-     .sig-e-label {
-       font-size: 8pt;
-       color: #999;
-       white-space: nowrap;
-       flex-shrink: 0;
-     }
      .signature-blank {
        display: none;
      }
@@ -2772,7 +2765,7 @@ const ClinicRecordPage = () => {
                                  alignItems: 'center',
                                  gap: '4px',
                                  height: '48px',
-                                 minWidth: '260px',
+                                 minWidth: '180px',
                                  cursor: 'pointer',
                                  userSelect: 'none',
                                  padding: '2px 6px',
@@ -2842,18 +2835,6 @@ const ClinicRecordPage = () => {
                                         }}
                                      />
                                    </div>
-                               ) : null}
-                               {hasSig ? (
-                                <span
-                                  style={{
-                                    fontSize: '10px',
-                                    color: '#999',
-                                    whiteSpace: 'nowrap',
-                                    flexShrink: 0,
-                                  }}
-                                >
-                                  （电子签名）
-                                </span>
                                ) : null}
                              </div>
                            );
@@ -2943,9 +2924,9 @@ const ClinicRecordPage = () => {
                            display: 'flex',
                            alignItems: 'center',
                            gap: '4px',
-                           height: '48px',
-                           minWidth: '260px',
-                           flexShrink: 0,
+                            height: '48px',
+                            minWidth: '180px',
+                            flexShrink: 0,
                          }}
                        >
                         <span
@@ -2999,18 +2980,6 @@ const ClinicRecordPage = () => {
                                />
                            </div>
                         ) : null}
-                        {hasSig ? (
-                         <span
-                           style={{
-                             fontSize: '10px',
-                             color: '#999',
-                             whiteSpace: 'nowrap',
-                             flexShrink: 0,
-                           }}
-                         >
-                           （电子签名）
-                         </span>
-                       ) : null}
                       </div>
                     );
                   })}

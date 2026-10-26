@@ -19,6 +19,27 @@ const conditionLabel = (condition?: string): string => {
   return '普通';
 };
 
+/**
+ * 将诊断字符串拆分为逐项列表
+ * 支持分隔符：；;、,，\n 以及已有编号
+ */
+const formatDiagnosisList = (raw?: string): string[] => {
+  if (!raw?.trim()) return [];
+  let parts = raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  parts = parts.flatMap((p) =>
+    p.split(/[；;、,，]/).map((s) => s.trim()).filter(Boolean)
+  );
+  parts = parts.map((p) => p.replace(/^\d+\.\s*/, '').trim()).filter(Boolean);
+  const seen = new Set<string>();
+  const unique = parts.filter((p) => {
+    const key = p.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return unique.map((p, i) => `${i + 1}. ${p}`);
+};
+
 export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> = ({
   data,
   className = '',
@@ -174,9 +195,20 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             </span>
           </div>
 
-          {/* 第4行：初步诊断（无下划线） */}
+          {/* 第4行：初步诊断（逐项列出） */}
           <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT }}>
-             初步诊断：{data.preliminaryDiagnosis || ''}
+            {formatDiagnosisList(data.preliminaryDiagnosis).length > 0 ? (
+              <>
+                <span>初步诊断：</span>
+                <div style={{ display: 'inline-block', verticalAlign: 'top' }}>
+                  {formatDiagnosisList(data.preliminaryDiagnosis).map((line, idx) => (
+                    <div key={idx}>{line}</div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              '初步诊断：'
+            )}
           </div>
 
           {/* 第5行：预约科室（无下划线） */}
@@ -231,13 +263,13 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           </div>
 
           {/* 医生签字：单独偏下区域，右对齐，带横线 */}
-          <div style={{ marginTop: 30, textAlign: 'right' }}>
+          <div style={{ marginTop: 30, textAlign: 'right', paddingLeft: 80 }}>
             <div
               style={{
                 display: 'inline-flex',
                 alignItems: 'flex-end',
                 position: 'relative',
-                minWidth: 260,
+                minWidth: 320,
               }}
             >
               <span
@@ -256,7 +288,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               <div
                 style={{
                   flex: 1,
-                  minWidth: 180,
+                  minWidth: 240,
                   borderBottom: '1px solid #000',
                   position: 'relative',
                   height: 44,

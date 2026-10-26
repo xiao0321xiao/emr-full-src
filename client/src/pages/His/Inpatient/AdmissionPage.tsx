@@ -133,6 +133,42 @@ export default function AdmissionPage() {
   const [diagnosis, setDiagnosis] = useState('');
   const [admissionReason, setAdmissionReason] = useState('');
 
+  /**
+   * 将原始诊断字符串（可能用分隔符连在一起）规范化为带编号的逐行列表
+   * 支持分隔符：； ; 、 , ， \n 以及 1. / 2. 等已有编号
+   */
+  const normalizeDiagnosisToList = (raw: string): string => {
+    if (!raw?.trim()) return '';
+    // 先按换行拆分
+    let parts = raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+    // 再按常见分隔符拆分每一行
+    parts = parts.flatMap((p) =>
+      p.split(/[；;、,，]/).map((s) => s.trim()).filter(Boolean)
+    );
+    // 去掉已有的行首编号
+    parts = parts.map((p) => p.replace(/^\d+\.\s*/, '').trim()).filter(Boolean);
+    // 去重（保持顺序）
+    const seen = new Set<string>();
+    const unique = parts.filter((p) => {
+      const key = p.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (unique.length === 0) return '';
+    if (unique.length === 1) return `1. ${unique[0]}`;
+    return unique.map((p, i) => `${i + 1}. ${p}`).join('\n');
+  };
+
+  /**
+   * 将诊断列表字符串压缩为单行（用顿号分隔），用于表格等紧凑展示
+   */
+  const formatDiagnosisCompact = (text: string): string => {
+    if (!text?.trim()) return '-';
+    const lines = text.split('\n').map((s) => s.trim()).filter(Boolean);
+    return lines.map((l) => l.replace(/^\d+\.\s*/, '')).join('、');
+  };
+
   // 性别编辑状态
   const [genderValue, setGenderValue] = useState<string>('');
   const [genderCustom, setGenderCustom] = useState<string>('');
@@ -680,7 +716,7 @@ export default function AdmissionPage() {
     };
 
     setSelectedRecord(pseudoRecord);
-    setDiagnosis(cert.diagnosis);
+    setDiagnosis(normalizeDiagnosisToList(cert.diagnosis || ''));
     setAdmissionReason(cert.admissionReason || '');
     const g = cert.gender || '男';
     if ((GENDER_OPTIONS as readonly string[]).includes(g)) {
@@ -755,7 +791,7 @@ export default function AdmissionPage() {
     };
 
     setSelectedRecord(pseudoRecord);
-    setDiagnosis(record.diagnosis);
+    setDiagnosis(normalizeDiagnosisToList(record.diagnosis || ''));
     setAdmissionSource('门诊');
     const g = record.gender || '男';
     if ((GENDER_OPTIONS as readonly string[]).includes(g)) {

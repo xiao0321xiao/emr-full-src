@@ -75,7 +75,13 @@ export function DoctorSelect({
       return [value];
     }
     return [nameToIdMap.get(value) ?? value];
-  }, [value, multiple, multiValue, nameToIdMap]);
+  }, [value, multiple, multiValue, nameToIdMap, idToNameMap]);
+
+  // 单选模式下传给 SearchableSelect 的 value：始终是字符串，确保回显匹配
+  const selectValue = useMemo(() => {
+    if (multiple) return selectedIds;
+    return selectedIds[0] ?? '';
+  }, [selectedIds, multiple]);
 
   const handleCreate = (keyword: string) => {
     if (onCreate) {
@@ -112,7 +118,7 @@ export function DoctorSelect({
   return (
     <SearchableSelect<Doctor>
       items={filteredDoctors}
-      value={selectedIds}
+      value={selectValue}
       onChange={handleChange}
       searchKeys={['name', 'department', 'title', 'empNo']}
       labelKey="name"
