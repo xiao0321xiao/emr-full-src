@@ -59,6 +59,24 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           >
             奶龙国第一人民医院
           </div>
+          {/* 医院英文副标题 */}
+          <div
+            style={{
+              fontFamily: 'Georgia, serif',
+              fontSize: 14,
+              fontWeight: 'normal',
+              color: '#333',
+              letterSpacing: '0.18em',
+              lineHeight: 1.4,
+              textAlign: 'center',
+              paddingRight: 120,
+              paddingLeft: 120,
+              marginTop: 4,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            NAILONG FIRST PEOPLE'S HOSPITAL
+          </div>
           {/* 住院证标题行：包含居中的住院证 + 右侧登记号 */}
           <div
             style={{
