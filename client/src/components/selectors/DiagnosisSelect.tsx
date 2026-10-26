@@ -72,16 +72,42 @@ export function DiagnosisSelect({
   useEffect(() => {
     if (!value) {
       setSelectedDiagnosis(null);
+      setKeyword('');
       return;
     }
     if (selectedDiagnosis?.id === value) return;
-    // 尝试从搜索结果中找
+    // 先尝试从搜索结果中找
     const found = results.find((d) => d.id === value);
     if (found) {
       setSelectedDiagnosis(found);
       setKeyword(`${found.name} (${found.code})`);
+      return;
     }
-  }, [value, results, selectedDiagnosis?.id]);
+    // 搜索结果中没有，主动从 ICD 库中查找
+    const lookup = async () => {
+      try {
+        const entries = await searchIcd(value, { limit: 50, version: icdVersion });
+        const exact = entries.find((e) => e.key === value);
+        if (exact) {
+          const diag = icdEntryToDiagnosis(exact);
+          setSelectedDiagnosis(diag);
+          setKeyword(`${diag.name} (${diag.code})`);
+          return;
+        }
+        // 精确匹配不到，试试第一条结果
+        if (entries.length > 0) {
+          const diag = icdEntryToDiagnosis(entries[0]);
+          if (diag.id === value) {
+            setSelectedDiagnosis(diag);
+            setKeyword(`${diag.name} (${diag.code})`);
+          }
+        }
+      } catch (err) {
+        logger.error('回显诊断失败', err);
+      }
+    };
+    void lookup();
+  }, [value, results, selectedDiagnosis?.id, icdVersion]);
 
   const handleSearch = (kw: string) => {
     setKeyword(kw);

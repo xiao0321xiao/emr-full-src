@@ -1026,7 +1026,7 @@ export class HisService implements OnModuleInit {
     keyword?: string;
   }): Promise<HisBedListResponse> {
     const page = Math.max(1, params.page);
-    const pageSize = Math.min(Math.max(1, params.pageSize), 100);
+    const pageSize = Math.min(Math.max(1, params.pageSize), 500);
     const offset = (page - 1) * pageSize;
 
     // 科室有床位查询时，先自动补齐床位（空科室首次访问时生成 300 张）

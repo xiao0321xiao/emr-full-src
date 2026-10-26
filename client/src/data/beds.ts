@@ -52,8 +52,10 @@ const departments = [
   { name: '烧伤整形外科病区' },
 ];
 
-// 每科室统一配置：25间房 × 每间4床 = 100张床位
-const ROOMS_PER_DEPT = 25;
+// 每科室统一配置：3个病区 × 每病区25间房 × 每间4床 = 300张床位
+// 每个病区内床位编号 001-100
+const WARDS_PER_DEPT = 3;
+const ROOMS_PER_WARD = 25;
 const BEDS_PER_ROOM = 4;
 
 function generateBeds(): BedItem[] {
@@ -62,24 +64,29 @@ function generateBeds(): BedItem[] {
 
   for (const dept of departments) {
     const isIcu = dept.name === 'ICU';
-    for (let roomIdx = 1; roomIdx <= ROOMS_PER_DEPT; roomIdx++) {
-      const roomNo = roomIdx.toString().padStart(3, '0');
-      for (let bedIdx = 1; bedIdx <= BEDS_PER_ROOM; bedIdx++) {
-        const bedNo = `${roomNo}-${bedIdx}`;
-        const bedType: BedType = isIcu ? 'icu' : 'general';
-        const price = isIcu ? 800 : 80;
+    for (let wardIdx = 0; wardIdx < WARDS_PER_DEPT; wardIdx++) {
+      const wardSuffix = ['一病区', '二病区', '三病区'][wardIdx];
+      const wardName = isIcu ? dept.name : `${dept.name}${wardSuffix}`;
+      for (let roomIdx = 1; roomIdx <= ROOMS_PER_WARD; roomIdx++) {
+        const roomNo = roomIdx.toString().padStart(2, '0');
+        for (let bedIdx = 1; bedIdx <= BEDS_PER_ROOM; bedIdx++) {
+          const bedNum = (roomIdx - 1) * BEDS_PER_ROOM + bedIdx;
+          const bedNo = String(bedNum).padStart(3, '0');
+          const bedType: BedType = isIcu ? 'icu' : 'general';
+          const price = isIcu ? 800 : 80;
 
-        beds.push({
-          id: `bed_${idCounter.toString().padStart(4, '0')}`,
-          bedNo,
-          department: dept.name,
-          ward: dept.name,
-          roomNo,
-          bedType,
-          status: 'empty',
-          price,
-        });
-        idCounter += 1;
+          beds.push({
+            id: `bed_${idCounter.toString().padStart(5, '0')}`,
+            bedNo,
+            department: dept.name,
+            ward: wardName,
+            roomNo,
+            bedType,
+            status: 'empty',
+            price,
+          });
+          idCounter += 1;
+        }
       }
     }
   }

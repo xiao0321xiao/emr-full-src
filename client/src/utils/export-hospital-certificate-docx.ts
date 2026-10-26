@@ -20,6 +20,27 @@ const FONT_SONG = 'SimSun';
 const BODY_SIZE = 24; // 12pt ≈ 16px visual
 const LINE_SPACING = { before: 100, after: 100, line: 540 };
 
+/**
+ * 将诊断字符串拆分为逐项列表
+ * 支持分隔符：；;、,，\n 以及已有编号
+ */
+const formatDiagnosisList = (raw?: string): string[] => {
+  if (!raw?.trim()) return [];
+  let parts: string[] = raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  parts = parts.flatMap((p: string) =>
+    p.split(/[；;、,，]/).map((s) => s.trim()).filter(Boolean)
+  );
+  parts = parts.map((p) => p.replace(/^\d+\.\s*/, '').trim()).filter(Boolean);
+  const seen = new Set<string>();
+  const unique = parts.filter((p) => {
+    const key = p.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return unique.map((p, i) => `${i + 1}. ${p}`);
+};
+
 const formatDate = (dateStr?: string): string => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
@@ -77,7 +98,7 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
         new TextRun({
           text: '奶龙国第一人民医院',
           bold: true,
-          size: 48,
+          size: 72,
           font: FONT_SONG,
         }),
       ],
@@ -92,7 +113,7 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
       children: [
         new TextRun({
           text: 'NAILONG FIRST PEOPLE\'S HOSPITAL',
-          size: 21,
+          size: 28,
           font: 'Georgia',
           color: '333333',
           characterSpacing: 180,
@@ -130,7 +151,7 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
                     new TextRun({
                       text: '住 院 证',
                       bold: true,
-                      size: 48,
+                      size: 68,
                       font: FONT_SONG,
                       characterSpacing: 600,
                     }),
@@ -216,16 +237,34 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
     }),
   );
 
-  // 初步诊断
-  children.push(
-    new Paragraph({
-      children: [
-        new TextRun({ text: '初步诊断：', size: BODY_SIZE, font: FONT_SONG }),
-        new TextRun({ text: data.preliminaryDiagnosis || '', size: BODY_SIZE, font: FONT_SONG }),
-      ],
-      spacing: LINE_SPACING,
-    }),
-  );
+  // 初步诊断（逐项列出）
+  const diagnosisLines = formatDiagnosisList(data.preliminaryDiagnosis);
+  if (diagnosisLines.length === 0) {
+    children.push(
+      new Paragraph({
+        children: [
+          new TextRun({ text: '初步诊断：', size: BODY_SIZE, font: FONT_SONG }),
+        ],
+        spacing: LINE_SPACING,
+      }),
+    );
+  } else {
+    diagnosisLines.forEach((line, idx) => {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: idx === 0 ? '初步诊断：' : '          ',
+              size: BODY_SIZE,
+              font: FONT_SONG,
+            }),
+            new TextRun({ text: line, size: BODY_SIZE, font: FONT_SONG }),
+          ],
+          spacing: { before: idx === 0 ? 100 : 40, after: 40, line: 480 },
+        }),
+      );
+    });
+  }
 
   // 预约科室
   children.push(
@@ -404,7 +443,7 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
     new Paragraph({
       children: [],
       border: {
-        top: { style: BorderStyle.SINGLE, size: 18, color: '000000' },
+        bottom: { style: BorderStyle.SINGLE, size: 18, color: '000000' },
       },
       spacing: { before: 400 },
     }),

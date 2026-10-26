@@ -66,6 +66,22 @@ export function NurseSelect({
     [serverNurses, customNurses]
   );
 
+  // 确保选中护士在 items 中，避免回显原始 ID
+  const displayItems = useMemo(() => {
+    if (!value) return allNurses;
+    if (allNurses.find((n) => n.id === value)) return allNurses;
+    // value 不在列表中，构造一个回显项（仅显示名称，至少不显示 UUID）
+    // 如果 value 是 name_ 前缀（旧格式），直接用姓名构造
+    if (value.startsWith('name_')) {
+      const name = value.slice(5);
+      return [
+        { id: value, name, department: '自定义', title: '护士' },
+        ...allNurses,
+      ];
+    }
+    return allNurses;
+  }, [allNurses, value]);
+
   const handleCreate = (keyword: string) => {
     const newNurse: NurseItem = {
       id: `nurse_custom_${Date.now()}`,
@@ -79,7 +95,7 @@ export function NurseSelect({
 
   return (
     <SearchableSelect<NurseItem>
-      items={allNurses}
+      items={displayItems}
       value={value}
       onChange={(v) => onChange(v as NurseItem)}
       searchKeys={['name', 'department', 'title']}

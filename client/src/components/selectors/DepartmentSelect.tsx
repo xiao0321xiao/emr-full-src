@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { EXTRA_DEPARTMENTS, mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import { listDepartments } from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { HisDepartment } from '@shared/api.interface';
@@ -63,17 +63,46 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
     };
   }, []);
 
+  const value = multiple
+    ? (props as DepartmentSelectMultiProps).value
+    : (props as DepartmentSelectSingleProps).value;
+
   const baseItems = useMemo(() => {
-    if (departments && departments.length > 0) return departments;
-    if (serverDepts && serverDepts.length > 0) return serverDepts;
+    if (departments && departments.length > 0) {
+      return mergeWithExtraDepts(departments);
+    }
+    if (serverDepts && serverDepts.length > 0) {
+      return mergeWithExtraDepts(serverDepts);
+    }
     return EXTRA_DEPARTMENTS;
   }, [departments, serverDepts]);
 
   const [customItems, setCustomItems] = useState<HisDepartment[]>([]);
-  const items = useMemo(
+  const itemsWithCustom = useMemo(
     () => [...baseItems, ...customItems],
     [baseItems, customItems]
   );
+
+  // 确保选中项始终在 items 列表中，避免回显原始 ID
+  const items = useMemo(() => {
+    const valArr = multiple
+      ? (value as string[])
+      : value ? [value as string] : [];
+    if (valArr.length === 0) return itemsWithCustom;
+    const existingIds = new Set(itemsWithCustom.map((d) => d.id));
+    const missing = valArr.filter((v) => !existingIds.has(v));
+    if (missing.length === 0) return itemsWithCustom;
+    // 从全量 base 池中找（包括 EXTRA_DEPARTMENTS）
+    const fullPool = departments && departments.length > 0
+      ? mergeWithExtraDepts(departments)
+      : serverDepts && serverDepts.length > 0
+        ? mergeWithExtraDepts(serverDepts)
+        : EXTRA_DEPARTMENTS;
+    const missingItems = missing
+      .map((v) => fullPool.find((d) => d.id === v))
+      .filter(Boolean) as HisDepartment[];
+    return [...itemsWithCustom, ...missingItems];
+  }, [itemsWithCustom, value, multiple, departments, serverDepts]);
 
   const handleCreate = (keyword: string) => {
     if (onCreate) {
@@ -106,10 +135,6 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       (props as DepartmentSelectSingleProps).onChange(v as HisDepartment);
     }
   };
-
-  const value = multiple
-    ? (props as DepartmentSelectMultiProps).value
-    : (props as DepartmentSelectSingleProps).value;
 
   return (
     <SearchableSelect<HisDepartment>

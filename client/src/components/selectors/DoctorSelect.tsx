@@ -22,6 +22,8 @@ interface DoctorSelectProps {
   onMultiChange?: (doctors: Doctor[]) => void;
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function DoctorSelect({
   value,
   onChange,
@@ -37,31 +39,44 @@ export function DoctorSelect({
 }: DoctorSelectProps) {
   const { doctors, loading, addDoctor } = useDoctors();
 
-  const filteredDoctors = useMemo(() => {
-    if (!deptFilter) return doctors;
-    return doctors.filter((d) => {
-      const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
-      return depts.includes(deptFilter);
-    });
-  }, [doctors, deptFilter]);
-
-  const nameToIdMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const d of filteredDoctors) {
-      map.set(d.name, d.id);
-    }
-    return map;
-  }, [filteredDoctors]);
-
   const idToNameMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const d of filteredDoctors) {
+    for (const d of doctors) {
       map.set(d.id, d.name);
     }
     return map;
-  }, [filteredDoctors]);
+  }, [doctors]);
 
-  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const nameToIdMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const d of doctors) {
+      map.set(d.name, d.id);
+    }
+    return map;
+  }, [doctors]);
+
+  const displayItems = useMemo(() => {
+    if (!deptFilter) return doctors;
+    const filtered = doctors.filter((d: Doctor) => {
+      const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
+      return depts.includes(deptFilter);
+    });
+    if (multiple) {
+      const selIds = multiValue
+        .map((n) => nameToIdMap.get(n) ?? n);
+      const missing = doctors.filter((d: Doctor) =>
+        selIds.includes(d.id) && !filtered.find((f) => f.id === d.id)
+      );
+      return [...filtered, ...missing];
+    }
+    if (value && UUID_REGEX.test(value)) {
+      const found = doctors.find((d: Doctor) => d.id === value);
+      if (found && !filtered.find((f) => f.id === found.id)) {
+        return [...filtered, found];
+      }
+    }
+    return filtered;
+  }, [doctors, deptFilter, value, multiple, multiValue, nameToIdMap]);
 
   const selectedIds = useMemo(() => {
     if (multiple) {
@@ -71,13 +86,11 @@ export function DoctorSelect({
     }
     if (!value) return [];
     if (UUID_REGEX.test(value)) {
-      // value 本身就是医生 ID，直接用（支持 id→name 反向查找）
       return [value];
     }
     return [nameToIdMap.get(value) ?? value];
-  }, [value, multiple, multiValue, nameToIdMap, idToNameMap]);
+  }, [value, multiple, multiValue, nameToIdMap]);
 
-  // 单选模式下传给 SearchableSelect 的 value：始终是字符串，确保回显匹配
   const selectValue = useMemo(() => {
     if (multiple) return selectedIds;
     return selectedIds[0] ?? '';
@@ -97,7 +110,7 @@ export function DoctorSelect({
     if (multiple && onMultiChange) {
       const nextDocs = [
         ...multiValue
-          .map((n) => filteredDoctors.find((d) => d.name === n))
+          .map((n) => displayItems.find((d: Doctor) => d.name === n))
           .filter(Boolean) as Doctor[],
         newDoc,
       ];
@@ -117,7 +130,7 @@ export function DoctorSelect({
 
   return (
     <SearchableSelect<Doctor>
-      items={filteredDoctors}
+      items={displayItems}
       value={selectValue}
       onChange={handleChange}
       searchKeys={['name', 'department', 'title', 'empNo']}
@@ -132,7 +145,7 @@ export function DoctorSelect({
       emptyText={deptFilter ? '该科室暂无医生' : '无匹配医生'}
       createText={(kw) => `新建医生：${kw}`}
       showChips={multiple}
-      renderItem={(item) => (
+      renderItem={(item: Doctor) => (
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
             <Stethoscope className="w-4 h-4 text-emerald-600" />

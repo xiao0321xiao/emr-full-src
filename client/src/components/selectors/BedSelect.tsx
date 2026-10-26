@@ -2,6 +2,19 @@ import { useState, useMemo } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { BED_LIST, type BedItem } from '@client/src/data/beds';
 
+/** 将床位号格式化为 XXX床（按病区相对编号 001-100） */
+function formatBedNo(bedNo: string): string {
+  if (!bedNo) return '';
+  const match = bedNo.match(/\d+/);
+  if (!match) {
+    if (bedNo.includes('床')) return bedNo;
+    return `${bedNo}床`;
+  }
+  const num = parseInt(match[0], 10);
+  const rel = ((num - 1) % 100) + 1;
+  return `${String(rel).padStart(3, '0')}床`;
+}
+
 interface BedSelectProps {
   value: string;
   onChange: (bed: BedItem) => void;
@@ -33,21 +46,35 @@ export function BedSelect({
     () => [...baseItems, ...customItems],
     [baseItems, customItems]
   );
-  let items = department
-    ? allItems.filter((bed) => bed.department === department)
-    : allItems;
-  // 完全匹配为空时尝试模糊匹配
-  if (department && items.length === 0) {
-    items = allItems.filter(
-      (bed) =>
-        bed.department.includes(department) ||
-        department.includes(bed.department)
-    );
-  }
-  // 只显示空床
-  if (onlyEmpty) {
-    items = items.filter((bed) => bed.status === 'empty');
-  }
+
+  const displayItems = useMemo(() => {
+    let items = department
+      ? allItems.filter((bed) => bed.department === department)
+      : allItems;
+    // 完全匹配为空时尝试模糊匹配
+    if (department && items.length === 0) {
+      items = allItems.filter(
+        (bed) =>
+          bed.department.includes(department) ||
+          department.includes(bed.department)
+      );
+    }
+    // 只显示空床
+    if (onlyEmpty) {
+      items = items.filter((bed) => bed.status === 'empty');
+    }
+    // 确保选中床位在列表中，避免回显原始 ID
+    if (value) {
+      const found = items.find((bed) => bed.id === value);
+      if (!found) {
+        const selected = allItems.find((bed) => bed.id === value);
+        if (selected) {
+          return [selected, ...items];
+        }
+      }
+    }
+    return items;
+  }, [allItems, department, onlyEmpty, value]);
 
   const handleCreate = (keyword: string) => {
     if (onCreate) {
@@ -77,7 +104,7 @@ export function BedSelect({
 
   return (
     <SearchableSelect<BedItem>
-      items={items}
+      items={displayItems}
       value={value}
       onChange={(v) => onChange(v as BedItem)}
       searchKeys={['bedNo', 'department', 'ward']}
@@ -90,12 +117,13 @@ export function BedSelect({
       disabled={disabled}
       emptyText="无匹配床位"
       createText={(kw) => `新建床位：${kw}`}
+      renderSelectedLabel={(item) => formatBedNo(item.bedNo)}
       renderItem={(item) => {
         const status = statusMap[item.status] || statusMap.empty;
         return (
           <div className="flex items-center justify-between">
             <div className="flex flex-col">
-              <span className="text-sm font-medium">{item.bedNo}</span>
+              <span className="text-sm font-medium">{formatBedNo(item.bedNo)}</span>
               <span className="text-xs text-slate-500">
                 {item.department} · {item.ward}
               </span>

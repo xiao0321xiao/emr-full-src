@@ -181,6 +181,7 @@ export default function AdmissionPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [bedError, setBedError] = useState('');
 
   // ========== 住院证相关状态 ==========
   // 待入院住院证列表（localStorage 降级）
@@ -413,6 +414,7 @@ export default function AdmissionPage() {
           bedList = bedList.filter((b) => b.ward === selectedWard);
         }
         setBeds(bedList);
+        setBedError('');
         if (!bedIdParam) {
           setSelectedBedId('');
         } else if (!bedList.find((b) => b.id === bedIdParam)) {
@@ -421,6 +423,8 @@ export default function AdmissionPage() {
         }
       } catch (e: unknown) {
         logger.error('加载床位列表失败', e);
+        setBedError('床位列表加载失败，请稍后重试');
+        setBeds([]);
       }
     };
     void load();
@@ -453,7 +457,10 @@ export default function AdmissionPage() {
   const handleSelectPatient = (record: ClinicRecord) => {
     setSelectedRecord(record);
     if (record.diagnoses && record.diagnoses.length > 0) {
-      setDiagnosis(record.diagnoses.map((d) => getDiagnosisDisplayName(d.diseaseKey, d.displayName)).join('、'));
+      const diagText = record.diagnoses
+        .map((d) => getDiagnosisDisplayName(d.diseaseKey, d.displayName))
+        .join('、');
+      setDiagnosis(normalizeDiagnosisToList(diagText));
     }
     setAdmissionReason(record.chiefComplaint || '');
     // 同步性别：匹配预设选项则选中对应项，否则归为"其他"并填入自定义值
@@ -607,6 +614,9 @@ export default function AdmissionPage() {
       updatedAt: new Date().toISOString(),
     };
     setSelectedRecord(pseudoRecord);
+    if (patient.diagnosis) {
+      setDiagnosis(normalizeDiagnosisToList(patient.diagnosis));
+    }
     const g = patient.gender || '男';
     if ((GENDER_OPTIONS as readonly string[]).includes(g)) {
       setGenderValue(g);
@@ -1507,17 +1517,28 @@ export default function AdmissionPage() {
               </div>
               <div>
                 <label className="block text-sm text-slate-600 mb-1">床位</label>
-                <BedSelect
-                  value={selectedBedId}
-                  onChange={handleBedChange}
-                  department={departments.find((d) => d.id === selectedDeptId)?.name}
-                  items={bedItems}
-                  onlyEmpty={true}
-                  placeholder="请选择床位"
-                  allowCreate
-                  disabled={!selectedDeptId}
-                />
-               </div>
+                 <BedSelect
+                   value={selectedBedId}
+                   onChange={handleBedChange}
+                   department={departments.find((d) => d.id === selectedDeptId)?.name}
+                   items={bedItems}
+                   onlyEmpty={true}
+                   placeholder="请选择床位"
+                   allowCreate
+                   disabled={!selectedDeptId}
+                 />
+                 {bedError && (
+                   <div className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                     <AlertCircle size={12} />
+                     {bedError}
+                   </div>
+                 )}
+                 {selectedDeptId && !bedError && bedItems.length === 0 && (
+                   <div className="text-xs text-slate-500 mt-1">
+                     该病区暂无可用空床
+                   </div>
+                 )}
+                </div>
                <div>
                  <label className="block text-sm text-slate-600 mb-1">入院途径</label>
                  <Select value={admissionSource} onValueChange={setAdmissionSource}>
