@@ -251,24 +251,25 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                     alt="医生签名"
                     style={{
                       position: 'absolute',
-                      right: 8,
+                      left: '50%',
                       bottom: 2,
                       height: 44,
                       width: 'auto',
-                      transform: 'rotate(-5deg)',
+                      transform: 'translateX(-50%) rotate(-5deg)',
                     }}
                   />
                 ) : (
-                  <span
-                    style={{
-                      position: 'absolute',
-                      right: 8,
-                      bottom: 2,
-                      fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
-                      fontSize: 26,
-                      color: '#000',
-                    }}
-                  >
+                    <span
+                      style={{
+                        position: 'absolute',
+                        left: '50%',
+                        bottom: 2,
+                        transform: 'translateX(-50%)',
+                        fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
+                        fontSize: 26,
+                        color: '#000',
+                      }}
+                    >
                     {data.prescribingDoctorName || ''}
                   </span>
                 )}

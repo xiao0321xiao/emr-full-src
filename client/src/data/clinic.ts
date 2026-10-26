@@ -180,6 +180,7 @@ export type {
 // 合并精神科诊断组合 + 全科疾病，用于问诊页诊断选择器搜索
 export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?: string; icd11?: string; aliases?: string[]; source: 'combo' | 'general'; }[] {
   const results: { key: string; name: string; icd10?: string; icd11?: string; aliases?: string[]; source: 'combo' | 'general'; }[] = [];
+  const seenKeys = new Set<string>();
   for (const [key, combo] of Object.entries(DIAGNOSIS_COMBO_OPTIONS)) {
     results.push({
       key,
@@ -189,8 +190,10 @@ export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?:
       aliases: combo.aliases,
       source: 'combo',
     });
+    seenKeys.add(key);
   }
   for (const d of GENERAL_DIAGNOSES) {
+    if (seenKeys.has(d.key)) continue;
     results.push({
       key: d.key,
       name: d.name,
@@ -199,6 +202,7 @@ export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?:
       aliases: d.aliases,
       source: 'general',
     });
+    seenKeys.add(d.key);
   }
   return results;
 }

@@ -23,7 +23,7 @@ export const ICD_DIAGNOSIS_MAP: Record<string, string> = {
   // 外科 / 全科疾病
   'pica': '异食癖',
   'redundant-prepuce': '包皮过长',
-  'hemorrhoids': '痔',
+  'hemorrhoids': '痔疮',
   'anal-fissure': '肛裂',
   'constipation': '便秘',
   // 性偏好与冲动控制
@@ -107,7 +107,7 @@ export const ICD_DIAGNOSIS_MAP: Record<string, string> = {
   'reactive-attachment': '反应性依恋障碍',
   'disinhibited-social': '脱抑制性社会参与障碍',
   // 双相谱系补充
-  'bipolar-hypomania': '轻躁狂发作',
+  'bipolar-hypomania': '双相情感障碍，目前为轻躁狂发作',
   // 人格与行为
   'antisocial-personality': '反社会人格',
   // 性功能补充

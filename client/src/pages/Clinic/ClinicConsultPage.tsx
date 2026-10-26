@@ -216,6 +216,10 @@ const ClinicConsultPage = () => {
   const [comboDraft, setComboDraft] = useState<DiagnosisItem | null>(null);
   const [comboEditIndex, setComboEditIndex] = useState<number | null>(null);
 
+  // 诊断拖拽排序：当前拖拽的条目索引与悬停目标索引
+  const [dragDiagnosisIndex, setDragDiagnosisIndex] = useState<number | null>(null);
+  const [dragOverDiagnosisIndex, setDragOverDiagnosisIndex] = useState<number | null>(null);
+
   // 辅助检查：已勾选项目 + 其他文本 + 两个弹窗（开具检查 / 查看结果）+ 弹窗内草稿
   // 采用 draft 模式是为了支持"取消"操作不污染已保存数据
   const [auxExamChecked, setAuxExamChecked] = useState<AuxExamChecked>({});
@@ -979,6 +983,46 @@ const ClinicConsultPage = () => {
       newDiagnoses[index],
     ];
     setRecord({ ...record, diagnoses: newDiagnoses });
+  };
+
+  const handleDiagnosisDragStart = (e: React.DragEvent<HTMLSpanElement>, index: number) => {
+    setDragDiagnosisIndex(index);
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(index));
+  };
+
+  const handleDiagnosisDragOver = (e: React.DragEvent<HTMLSpanElement>, index: number) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverDiagnosisIndex !== index) {
+      setDragOverDiagnosisIndex(index);
+    }
+  };
+
+  const handleDiagnosisDragLeave = () => {
+    setDragOverDiagnosisIndex(null);
+  };
+
+  const handleDiagnosisDrop = (e: React.DragEvent<HTMLSpanElement>, dropIndex: number) => {
+    e.preventDefault();
+    if (!record || dragDiagnosisIndex === null) return;
+    const dragIndex = dragDiagnosisIndex;
+    if (dragIndex === dropIndex) {
+      setDragDiagnosisIndex(null);
+      setDragOverDiagnosisIndex(null);
+      return;
+    }
+    const newDiagnoses = [...record.diagnoses];
+    const [movedItem] = newDiagnoses.splice(dragIndex, 1);
+    newDiagnoses.splice(dropIndex, 0, movedItem);
+    setRecord({ ...record, diagnoses: newDiagnoses });
+    setDragDiagnosisIndex(null);
+    setDragOverDiagnosisIndex(null);
+  };
+
+  const handleDiagnosisDragEnd = () => {
+    setDragDiagnosisIndex(null);
+    setDragOverDiagnosisIndex(null);
   };
 
   const editDiagnosis = (index: number) => {
@@ -2132,8 +2176,8 @@ const ClinicConsultPage = () => {
   const openHospitalCertDialog = (): void => {
     if (!record) return;
     const diagnosisText = record.diagnoses
-      .map((d: { displayName?: string; diseaseKey?: string; customName?: string }) =>
-        d.customName || getDiagnosisDisplayName(d.diseaseKey || '', d.displayName) || ''
+      .map((d: DiagnosisItem) =>
+        d.customName || getDiagnosisDisplay(d) || ''
       )
       .filter(Boolean)
       .join('；');
@@ -2159,22 +2203,18 @@ const ClinicConsultPage = () => {
     });
     setAppointmentDeptId('');
     setApplyDeptId('');
-    // 初始化病区选项：用所有科室名称作为病区候选项
-    const allWards: { id: string; name: string }[] = [];
-    const seen = new Set<string>();
-    if (record.department && !seen.has(record.department)) {
-      allWards.push({ id: record.department, name: record.department });
-      seen.add(record.department);
-    }
-    if (record.departments) {
-      for (const d of record.departments) {
-        if (d && !seen.has(d)) {
-          allWards.push({ id: d, name: d });
-          seen.add(d);
-        }
+    // 初始化病区选项：如果有预约科室则生成该病区列表，否则为空
+    const initialWards: { id: string; name: string }[] = [];
+    const initDept = record.department || '';
+    if (initDept) {
+      for (let i = 1; i <= 3; i++) {
+        initialWards.push({
+          id: `${initDept}-${i}`,
+          name: `${initDept}${i}病区（100张床位）`,
+        });
       }
     }
-    setWardOptions(allWards);
+    setWardOptions(initialWards);
     setHospitalCertOpen(true);
   };
 
@@ -3332,10 +3372,22 @@ const ClinicConsultPage = () => {
                     return (
                       <span
                         key={item.diseaseKey + index}
-                        className={`px-2 py-1 text-xs border rounded-[2px] inline-flex items-center gap-1 ${
+                        draggable={true}
+                        onDragStart={(e) => handleDiagnosisDragStart(e, index)}
+                        onDragOver={(e) => handleDiagnosisDragOver(e, index)}
+                        onDragLeave={handleDiagnosisDragLeave}
+                        onDrop={(e) => handleDiagnosisDrop(e, index)}
+                        onDragEnd={handleDiagnosisDragEnd}
+                        className={`px-2 py-1 text-xs border rounded-[2px] inline-flex items-center gap-1 transition-all duration-150 select-none ${
                           isPrimary
                             ? 'bg-[#3182ce] text-white border-[#3182ce]'
                             : 'bg-[#ebf8ff] text-[#3182ce] border-[#90cdf4]'
+                        } ${
+                          dragDiagnosisIndex === index ? 'opacity-40 cursor-grabbing scale-95' : 'cursor-grab'
+                        } ${
+                          dragOverDiagnosisIndex === index && dragDiagnosisIndex !== index
+                            ? 'ring-2 ring-[#3182ce] ring-offset-1 scale-105'
+                            : ''
                         }`}
                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
                       >
@@ -5415,7 +5467,7 @@ const ClinicConsultPage = () => {
 
         {/* 住院证弹窗 */}
         <Dialog open={hospitalCertOpen} onOpenChange={setHospitalCertOpen}>
-          <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="sm:max-w-4xl max-h-[95vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-lg text-center" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                 开具住院证
@@ -5500,15 +5552,27 @@ const ClinicConsultPage = () => {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <div className="text-sm font-medium text-slate-700">预约科室</div>
-                  <SearchableDeptSelect
-                    value={appointmentDeptId}
-                    onChange={(deptId, deptName) => {
-                      setAppointmentDeptId(deptId);
-                      setHospitalCertForm((p) => ({ ...p, appointmentDepartment: deptName }));
-                    }}
-                    placeholder="请选择预约科室"
-                    source="all"
-                  />
+                   <SearchableDeptSelect
+                     value={appointmentDeptId}
+                     onChange={(deptId, deptName) => {
+                       setAppointmentDeptId(deptId);
+                       setHospitalCertForm((p) => ({ ...p, appointmentDepartment: deptName, appointmentWard: '' }));
+                       if (deptName) {
+                         const wards: { id: string; name: string }[] = [];
+                         for (let i = 1; i <= 3; i++) {
+                           wards.push({
+                             id: `${deptName}-${i}`,
+                             name: `${deptName}${i}病区（100张床位）`,
+                           });
+                         }
+                         setWardOptions(wards);
+                       } else {
+                         setWardOptions([]);
+                       }
+                     }}
+                     placeholder="请选择预约科室"
+                     source="all"
+                   />
                 </div>
                 <div className="space-y-1.5">
                   <div className="text-sm font-medium text-slate-700">预约病区</div>
@@ -5595,7 +5659,7 @@ const ClinicConsultPage = () => {
                   <span className="text-sm text-slate-600 whitespace-nowrap flex-shrink-0">开证医师：</span>
                   <div className="flex-1 md:w-56 md:flex-none">
                     <DoctorSelect
-                      value={hospitalCertForm.prescribingDoctorId}
+                      value={hospitalCertForm.prescribingDoctorName}
                       onChange={(doctor) => {
                         setHospitalCertForm((p) => ({
                           ...p,
@@ -5645,7 +5709,7 @@ const ClinicConsultPage = () => {
 
         {/* 住院证打印弹窗 */}
         <Dialog open={hospitalCertPrintOpen} onOpenChange={setHospitalCertPrintOpen}>
-          <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto print-only-container">
+          <DialogContent className="sm:max-w-5xl max-h-[95vh] overflow-y-auto print-only-container">
             <DialogHeader>
               <DialogTitle className="text-lg text-center flex items-center justify-center gap-2">
                 <Printer size={18} />
