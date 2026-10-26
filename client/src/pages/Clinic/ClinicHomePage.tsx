@@ -256,15 +256,6 @@ const ClinicHomePage = () => {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Link
-                to="/admin/login"
-                className="inline-flex items-center gap-1 px-3 py-1.5 bg-white/10 hover:bg-white/20 border border-white/20 rounded-[2px] text-sm transition-colors whitespace-nowrap"
-                aria-label="管理员后台"
-                title="管理员后台"
-              >
-                <Shield className="w-4 h-4" />
-                <span className="hidden sm:inline">管理员后台</span>
-              </Link>
               <button
                 onClick={() => navigate('/clinic/my-records')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 hover:bg-white/20 border border-white/20 rounded-[2px] text-sm transition-colors whitespace-nowrap"

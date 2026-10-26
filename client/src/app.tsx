@@ -444,9 +444,9 @@ const RoutesComponent = () => {
       <SiteGuard>
         <ErrorBoundary key={location.pathname} fallback={errorFallback}>
         <Routes>
-      <Route index element={<HomePage />} />
       <Route path="portal" element={<PortalPage />} />
       <Route element={<Layout />}>
+        <Route index element={<HomePage />} />
         <Route path="assessment-home" element={<HomePage />} />
         <Route path="assessment/:scaleKey" element={<AssessmentPage />} />
         <Route path="report/:recordId" element={<ReportPage />} />

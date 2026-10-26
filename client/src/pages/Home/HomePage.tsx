@@ -81,7 +81,7 @@ const HomePage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7fafc]">
+    <div className="flex-1">
       <AnnouncementBanner />
       <CategoryTabs
         activeKey={effectiveCategory}

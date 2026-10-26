@@ -87,7 +87,7 @@ const Layout = () => {
               <span className="hidden sm:inline">百科</span>
             </Link>
             <Link
-              to="/his/dashboard"
+              to="/hospital"
               className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-colors"
             >
               <Building2 size={16} strokeWidth={2} />
