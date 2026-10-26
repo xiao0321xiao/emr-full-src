@@ -239,7 +239,7 @@ export function printClinicRecord(
   }
 
   // 辅助检查 + 二维码（二维码放诊疗意见区，不放抬头）
-  const auxExamPrintText = dedupAuxExam(record.auxiliaryExam) || '无';
+  const auxExamPrintText = dedupAuxExam(record.auxiliaryExam) || '';
   const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
   let auxExamQrHtml = '';
   if (auxExamScaleKeys.length > 0 && !qrCodeHtml) {
@@ -783,7 +783,7 @@ export function printClinicRecord(
   ${textSection('个　人　史：', record.personalHistory, true)}
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
-   ${textSection('辅助检查结果：', auxExamPrintText || '无', true)}
+   ${textSection('辅助检查结果：', auxExamPrintText || '', true)}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
   ${treatmentHtml}

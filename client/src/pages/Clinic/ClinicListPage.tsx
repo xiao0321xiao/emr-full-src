@@ -371,17 +371,17 @@ const ClinicListPage = () => {
 
   <div class="section">
      <span class="section-label">主诉：</span>
-    <span class="section-body">${record.chiefComplaint || '无'}</span>
+    <span class="section-body">${record.chiefComplaint || ''}</span>
   </div>
 
   <div class="section">
      <span class="section-label">现病史：</span>
-    <span class="section-body">${record.presentIllness || '无'}</span>
+    <span class="section-body">${record.presentIllness || ''}</span>
   </div>
 
   <div class="section">
      <span class="section-label">既往史：</span>
-    <span class="section-body">${record.pastHistory || '无'}</span>
+    <span class="section-body">${record.pastHistory || ''}</span>
   </div>
 
   <div class="section">
@@ -391,7 +391,7 @@ const ClinicListPage = () => {
 
   <div class="section">
     <span class="section-label">辅助检查：</span>
-    <span class="section-body">${record.auxiliaryExam || '无'}</span>
+    <span class="section-body">${record.auxiliaryExam || ''}</span>
   </div>
 
   <div class="section">
@@ -819,7 +819,7 @@ const ClinicListPage = () => {
           if (ph?.surgeryHistory) pastHistoryParts.push(`手术史：${ph.surgeryHistory}`);
           if (ph?.transfusionHistory) pastHistoryParts.push(`输血史：${ph.transfusionHistory}`);
           if (ph?.allergyHistory) pastHistoryParts.push(`过敏史：${ph.allergyHistory}`);
-          const pastHistoryStr = pastHistoryParts.join('；') || '无';
+          const pastHistoryStr = pastHistoryParts.join('；') || '';
 
           // prescriptions 映射
           const prescriptions = (rec.prescriptions || []).map((p) => ({

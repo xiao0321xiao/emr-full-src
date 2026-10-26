@@ -517,7 +517,7 @@ export default function PacuPage() {
               </div>
               <div className="space-y-1">
                 <div className="text-xs text-slate-400">观察记录</div>
-                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.note || '无'}</div>
+                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.note || ''}</div>
               </div>
             </div>
           )}

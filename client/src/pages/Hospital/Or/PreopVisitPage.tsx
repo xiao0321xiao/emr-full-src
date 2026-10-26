@@ -868,11 +868,11 @@ export default function PreopVisitPage() {
               </div>
               <div className="space-y-1">
                 <div className="text-xs text-slate-400">麻醉评估</div>
-                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.evaluation || '无'}</div>
+                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.evaluation || ''}</div>
               </div>
               <div className="space-y-1">
                 <div className="text-xs text-slate-400">访视建议</div>
-                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.advice || '无'}</div>
+                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.advice || ''}</div>
               </div>
             </div>
           )}

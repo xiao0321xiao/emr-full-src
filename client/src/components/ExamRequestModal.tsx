@@ -859,7 +859,7 @@ export function ExamRequestModal({
                               <label className="block text-xs text-slate-500 mb-1">影像所见</label>
                               {isReadonly ? (
                                 <div className="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded p-3">
-                                  {si.findings || '暂无描述'}
+                                  {si.findings || ''}
                                 </div>
                               ) : (
                                 <Textarea
@@ -877,7 +877,7 @@ export function ExamRequestModal({
                               <label className="block text-xs text-slate-500 mb-1">诊断结论</label>
                               {isReadonly ? (
                                 <div className="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded p-3">
-                                  {si.diagnosis || '暂无诊断'}
+                                  {si.diagnosis || ''}
                                 </div>
                               ) : (
                                 <Textarea
@@ -937,7 +937,7 @@ export function ExamRequestModal({
                               <label className="block text-xs text-slate-500 mb-1">诊断结论 / 建议</label>
                               {isReadonly ? (
                                 <div className="text-sm text-slate-700 whitespace-pre-line bg-slate-50 rounded p-3">
-                                  {si.conclusion || '暂无结论'}
+                                  {si.conclusion || ''}
                                 </div>
                               ) : (
                                 <Textarea
