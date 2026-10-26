@@ -599,15 +599,12 @@ const ClinicRecordPage = () => {
                <span className="inline-block">诊　　断：</span>
              </p>
              <div className="pl-10">
-                <p>
-                   {record.diagnoses.map((item, index) => (
-                    <span key={item.diseaseKey + index}>
-                      {index > 0 && '； '}
-                      {getDiseaseName(item)}
-                      {item.isSuspected && <span className="text-red-500">？</span>}
-                    </span>
-                  ))}
-                </p>
+                {record.diagnoses.map((item, index) => (
+                  <p key={item.diseaseKey + index}>
+                    {index + 1}. {getDiseaseName(item)}
+                    {item.isSuspected && '（疑似）'}
+                  </p>
+                ))}
              </div>
           </div>
         ),
@@ -707,13 +704,14 @@ const ClinicRecordPage = () => {
                            const scaleKeys = extractScaleKeysFromText(details);
                           if (scaleKeys.length === 0) return null;
                           const params2 = new URLSearchParams({
-                            scales: scaleKeys.join(','),
-                          });
-                           if (record.patientName) params2.set('name', record.patientName);
-                           if (record.gender) params2.set('gender', record.gender);
-                           if (record.age) params2.set('age', String(record.age));
-                           if (record.department) params2.set('department', record.department);
-                           if (record.education) params2.set('education', record.education);
+                             scales: scaleKeys.join(','),
+                           });
+                            if (record.patientName) params2.set('name', record.patientName);
+                            if (record.gender) params2.set('gender', record.gender);
+                            if (record.age) params2.set('age', String(record.age));
+                            if (record.department) params2.set('department', record.department);
+                            if (record.education) params2.set('education', record.education);
+                            if (UUID_REGEX.test(record.id)) params2.set('clinicRecordId', record.id);
                            const batchUrl2 = resolveAppUrl(`/clinic/assessment-task?${params2.toString()}`);
                           return (
                             <div className="text-center" style={{ width: '96px' }}>
@@ -832,7 +830,7 @@ const ClinicRecordPage = () => {
       ? `<div class="section">
            <div class="section-label">诊  断：</div>
            <div class="section-body">
-              ${record.diagnoses.map((item, index) => `${index > 0 ? '； ' : ''}${getDiseaseName(item)}${item.isSuspected ? '<span style="color:#ef4444">？</span>' : ''}`).join('')}
+              ${record.diagnoses.map((item, index) => `<div>${index + 1}. ${getDiseaseName(item)}${item.isSuspected ? ' ？' : ''}</div>`).join('')}
            </div>
          </div>`
        : '';
@@ -909,13 +907,14 @@ const ClinicRecordPage = () => {
          // 生成二维码 SVG 字符串（嵌入心理测评条目内部，紧跟详情下方）
           if (scaleKeys.length > 0) {
             const printParams = new URLSearchParams({
-              scales: scaleKeys.join(','),
-            });
-            if (record.patientName) printParams.set('name', record.patientName);
-            if (record.gender) printParams.set('gender', record.gender);
-            if (record.age) printParams.set('age', String(record.age));
-            if (record.department) printParams.set('department', record.department);
-            if (record.education) printParams.set('education', record.education);
+               scales: scaleKeys.join(','),
+             });
+             if (record.patientName) printParams.set('name', record.patientName);
+             if (record.gender) printParams.set('gender', record.gender);
+             if (record.age) printParams.set('age', String(record.age));
+             if (record.department) printParams.set('department', record.department);
+             if (record.education) printParams.set('education', record.education);
+             if (UUID_REGEX.test(record.id)) printParams.set('clinicRecordId', record.id);
             const batchUrl = resolveAppUrl(`/clinic/assessment-task?${printParams.toString()}`);
            const qrSvgString = renderToStaticMarkup(
              <QRCodeSVG

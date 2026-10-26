@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as api from '@client/src/api';
+import { extractWardNumber } from '@client/src/data/beds';
 import type { HisBed, HisDepartment, HisInpatient } from '@shared/api.interface';
 
 const nursingGradeBadge: Record<string, { label: string; className: string }> = {
@@ -100,7 +101,7 @@ export default function BedBoardPage() {
     for (const [, list] of groups) {
       list.sort((a, b) => a.bedNo.localeCompare(b.bedNo, undefined, { numeric: true }));
     }
-    return Array.from(groups.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+    return Array.from(groups.entries()).sort((a, b) => extractWardNumber(a[0]) - extractWardNumber(b[0]));
   }, [beds]);
 
   const occupiedCount = beds.filter((b) => b.status === 'occupied').length;
