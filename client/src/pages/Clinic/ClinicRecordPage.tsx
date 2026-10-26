@@ -568,60 +568,6 @@ const ClinicRecordPage = () => {
        ),
      });
 
-    // 辅助检查结果：只显示有结果的项目，支持心理测评量表项显示扫码二维码
-     const auxScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
-     list.push({
-       key: 'auxiliaryExamResults',
-       node: (
-         <div className="record-section">
-           <p>
-             <span className="inline-block">辅助检查结果：</span>
-           </p>
-           <div className="pl-10 space-y-1">
-              {auxExamWithResultLines.length === 0 ? null : (
-                auxExamWithResultLines.map((line, i) => (
-                  <p key={i} className="whitespace-pre-wrap indent-8">
-                    {line}
-                  </p>
-                ))
-              )}
-               {auxScaleKeys.length > 0 && (
-                <div className="flex items-center gap-4 mt-2 ml-6">
-                  {(() => {
-                    const params = new URLSearchParams({
-                      scales: auxScaleKeys.join(','),
-                    });
-                    if (record.patientName) params.set('name', record.patientName);
-                    if (record.gender) params.set('gender', record.gender);
-                    if (record.age) params.set('age', String(record.age));
-                    if (record.department) params.set('department', record.department);
-                    const batchUrl = resolveAppUrl(
-                      `/clinic/assessment-task?${params.toString()}`,
-                    );
-                   return (
-                      <div className="text-center" style={{ width: '96px' }}>
-                        <QRCodeSVG
-                          value={batchUrl}
-                          size={96}
-                          level="M"
-                          includeMargin={false}
-                        />
-                        <p
-                          className="text-xs mt-1"
-                          style={{ fontSize: '11px', lineHeight: 1.3 }}
-                        >
-                          扫码完成全部测评
-                        </p>
-                      </div>
-                    );
-                  })()}
-                </div>
-              )}
-           </div>
-         </div>
-       ),
-     });
-
     // 初步印象
     if (record.preliminaryDiagnoses.length > 0) {
       list.push({
@@ -1112,26 +1058,21 @@ const ClinicRecordPage = () => {
        return Array.from(seen.values()).map((v) => v.line).join('\n');
      };
 
-     // 辅助检查分流：无结果→辅助检查栏（项目名）；有结果→辅助检查结果栏（项目名+结果）
+      // 辅助检查：统一板块（待查项 + 有结果项）
      const auxExamPrintDeduped = dedupAuxExam(record.auxiliaryExam) || '';
      const auxExamPrintAllLines = auxExamPrintDeduped
        .split('\n')
        .filter((l) => l.trim());
-     const auxExamPrintNames = auxExamPrintAllLines
-       .filter((line) => {
-         const idx = line.indexOf('：');
-         return idx === -1 || !line.slice(idx + 1).trim();
-       })
+     const auxExamPrintDisplay = auxExamPrintAllLines
        .map((line) => {
          const idx = line.indexOf('：');
-         return idx === -1 ? line.trim() : line.slice(0, idx).trim();
+         if (idx === -1 || !line.slice(idx + 1).trim()) {
+           const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
+           return name ? `【待查】${name}` : '';
+         }
+         return line;
        })
-       .join('、');
-     const auxExamPrintResultLines = auxExamPrintAllLines
-       .filter((line) => {
-         const idx = line.indexOf('：');
-         return idx !== -1 && line.slice(idx + 1).trim() !== '';
-       })
+       .filter((l) => l)
        .join('\n');
      const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
      let auxExamQrHtml = '';
@@ -1540,8 +1481,7 @@ const ClinicRecordPage = () => {
   ${textSection('个　人　史：', record.personalHistory, true)}
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
-   ${textSection('辅 助 检 查：', auxExamPrintNames || '', true)}
-   ${textSection('辅助检查结果：', auxExamPrintResultLines || '', true)}
+   ${textSection('辅 助 检 查：', auxExamPrintDisplay || '', true)}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
   ${treatmentHtml}
