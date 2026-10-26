@@ -1396,25 +1396,26 @@ const ClinicRecordPage = () => {
         height: 26px;
         line-height: 26px;
       }
-      .sig-image-box {
-        display: flex;
-        align-items: center;
-        justify-content: flex-start;
-        height: 26px;
-      }
-      .signature-img {
-        max-height: 24px;
-        max-width: 100px;
-        width: auto;
-        height: auto;
-        object-fit: contain;
-        vertical-align: middle;
-        transform: none;
-        border: none;
-        border-bottom: none;
-        background: transparent;
-        filter: none;
-      }
+       .sig-image-box {
+         display: flex;
+         align-items: center;
+         justify-content: flex-start;
+         height: 26px;
+         overflow: hidden;
+       }
+       .signature-img {
+         max-width: 100%;
+         max-height: 100%;
+         width: auto;
+         height: auto;
+         object-fit: contain;
+         vertical-align: middle;
+         transform: none;
+         border: none;
+         border-bottom: none;
+         background: transparent;
+         filter: none;
+       }
      .sig-e-label {
        font-size: 8pt;
        color: #999;
@@ -1579,6 +1580,32 @@ const ClinicRecordPage = () => {
     }, 1500);
   };
 
+   const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
+     const imgs = root.querySelectorAll('img');
+     const promises: Promise<void>[] = [];
+     imgs.forEach((img: HTMLImageElement) => {
+       if (!img.src || img.src.startsWith('data:')) return;
+       promises.push(
+         fetch(img.src)
+           .then((res) => res.blob())
+           .then((blob) => new Promise<string>((resolve, reject) => {
+             const reader = new FileReader();
+             reader.onload = () => resolve(reader.result as string);
+             reader.onerror = reject;
+             reader.readAsDataURL(blob);
+           }))
+           .then((dataUrl: string) => {
+             img.src = dataUrl;
+             if (img.srcset) img.srcset = '';
+           })
+           .catch((err: unknown) => {
+             logger.warn('预加载图片失败，跳过该图', img.src, err);
+           })
+       );
+     });
+     await Promise.all(promises);
+   };
+
    const handleExportImage = async (): Promise<void> => {
      const node = printRef.current;
      if (!node) return;
@@ -1587,24 +1614,7 @@ const ClinicRecordPage = () => {
 
      const parentNode = node.parentNode;
      const nextSibling = node.nextSibling;
-     const prevStyle = {
-       display: node.style.display,
-       position: node.style.position,
-       left: node.style.left,
-       top: node.style.top,
-       visibility: node.style.visibility,
-       opacity: node.style.opacity,
-       zIndex: node.style.zIndex,
-       width: node.style.width,
-       height: node.style.height,
-       padding: node.style.padding,
-       margin: node.style.margin,
-       backgroundColor: node.style.backgroundColor,
-       boxSizing: node.style.boxSizing,
-       color: node.style.color,
-       clipPath: node.style.clipPath,
-       overflow: node.style.overflow,
-     };
+     const prevStyle = node.getAttribute('style') || '';
 
      const overlay = document.createElement('div');
      overlay.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:99999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;';
@@ -1647,7 +1657,7 @@ const ClinicRecordPage = () => {
 
        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-       await new Promise<void>((resolve) => setTimeout(resolve, 150));
+       await new Promise<void>((resolve) => setTimeout(resolve, 200));
 
        if (!node.innerText || node.innerText.trim().length < 5) {
          logger.warn('导出图片前检测到内容为空，再等 300ms 重试');
@@ -1660,24 +1670,49 @@ const ClinicRecordPage = () => {
          throw new Error(`容器尺寸异常: ${width}x${height}`);
        }
 
-       const pixelRatio = width > 0 ? 2480 / width : 3.125;
+       loadingText.textContent = '正在处理图片资源...';
+       try {
+         await preloadImagesToDataUrl(node);
+       } catch (imgErr: unknown) {
+         logger.warn('图片预加载部分失败，继续导出', imgErr);
+       }
+
+       const pixelRatio = Math.min(2, width > 0 ? 2480 / width : 2);
        const options = {
          backgroundColor: '#ffffff',
-         cacheBust: true,
+         cacheBust: false,
          pixelRatio,
+         imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+         onImageErrorHandler: (event: Event) => {
+           logger.warn('导出图片时图片加载失败', event);
+         },
        };
 
        let dataUrl = '';
+       let lastError: unknown = null;
        try {
          dataUrl = await toPng(node, options);
        } catch (firstErr: unknown) {
-         logger.warn('导出图片首次失败，用 pixelRatio=2 降级重试', firstErr);
+         lastError = firstErr;
+         logger.warn('导出图片首次失败，用 pixelRatio=1.5 降级重试', firstErr);
          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
          try {
-           dataUrl = await toPng(node, { ...options, pixelRatio: 2 });
+           dataUrl = await toPng(node, { ...options, pixelRatio: 1.5 });
          } catch (secondErr: unknown) {
-           logger.error('导出图片降级重试也失败', secondErr);
-           throw secondErr;
+           lastError = secondErr;
+           logger.warn('导出图片降级重试也失败，最后用 skipAutoScale 尝试', secondErr);
+           try {
+             dataUrl = await toPng(node, {
+               ...options,
+               pixelRatio: 1,
+               skipAutoScale: true,
+               skipFonts: true,
+             });
+           } catch (thirdErr: unknown) {
+             lastError = thirdErr;
+             logger.error('导出图片所有重试均失败', thirdErr);
+             throw thirdErr;
+           }
          }
        }
 
@@ -1686,7 +1721,6 @@ const ClinicRecordPage = () => {
        }
 
        const fullImg = document.createElement('img');
-       fullImg.crossOrigin = 'anonymous';
        await new Promise<void>((resolveImg, rejectImg) => {
          fullImg.onload = () => resolveImg();
          fullImg.onerror = () => rejectImg(new Error('图片加载失败，无法分页'));
@@ -1738,30 +1772,15 @@ const ClinicRecordPage = () => {
        }
      } catch (e: unknown) {
        logger.error('导出图片失败', e);
-       setExportError('导出图片失败，请稍后重试或使用打印功能保存');
+       let errMsg = '导出图片失败，请稍后重试或使用打印功能保存';
+       if (e instanceof Error && e.message) {
+         errMsg = `导出失败：${e.message}`;
+       }
+       setExportError(errMsg);
      } finally {
        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
        if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
-       node.style.removeProperty('display');
-       node.style.removeProperty('position');
-       node.style.removeProperty('left');
-       node.style.removeProperty('top');
-       node.style.removeProperty('visibility');
-       node.style.removeProperty('opacity');
-       node.style.removeProperty('z-index');
-       node.style.removeProperty('pointer-events');
-       node.style.removeProperty('clip-path');
-       node.style.removeProperty('width');
-       node.style.removeProperty('padding');
-       node.style.removeProperty('margin');
-       node.style.removeProperty('background-color');
-       node.style.removeProperty('box-sizing');
-       node.style.removeProperty('color');
-       node.style.removeProperty('max-width');
-       node.style.removeProperty('transform');
-       node.style.removeProperty('filter');
-       node.style.removeProperty('height');
-       node.style.removeProperty('overflow');
+       node.setAttribute('style', prevStyle);
        if (parentNode) {
          if (nextSibling) {
            parentNode.insertBefore(node, nextSibling);
@@ -2716,41 +2735,43 @@ const ClinicRecordPage = () => {
                                  {name}
                                </span>
                                {showSig ? (
-                                  <span
-                                    style={{
-                                      display: 'flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'flex-start',
-                                      height: '24px',
-                                      pointerEvents: 'none',
-                                    }}
-                                  >
-                                   <Image
-                                     src={resolveSignatureUrl(name)}
-                                     alt={`${name} 签名`}
-                                     style={{
-                                       maxHeight: '24px',
-                                       width: '100%',
-                                       height: 'auto',
-                                       objectFit: 'contain',
-                                       backgroundColor: 'transparent',
-                                       transform: 'none',
-                                       border: 'none',
-                                       borderBottom: 'none',
-                                       pointerEvents: 'none',
-                                     }}
-                                   />
                                    <span
                                      style={{
-                                       fontSize: '10px',
-                                       color: '#999',
-                                       marginLeft: '2px',
-                                       flexShrink: 0,
+                                       display: 'flex',
+                                       alignItems: 'center',
+                                       justifyContent: 'flex-start',
+                                       height: '24px',
+                                       pointerEvents: 'none',
+                                       overflow: 'hidden',
                                      }}
                                    >
-                                     （电子签名）
-                                   </span>
-                                 </span>
+                                    <Image
+                                      src={resolveSignatureUrl(name)}
+                                      alt={`${name} 签名`}
+                                      style={{
+                                        maxWidth: '100%',
+                                        maxHeight: '100%',
+                                        width: 'auto',
+                                        height: 'auto',
+                                        objectFit: 'contain',
+                                        backgroundColor: 'transparent',
+                                        transform: 'none',
+                                        border: 'none',
+                                        borderBottom: 'none',
+                                        pointerEvents: 'none',
+                                      }}
+                                    />
+                                    <span
+                                      style={{
+                                        fontSize: '10px',
+                                        color: '#999',
+                                        marginLeft: '2px',
+                                        flexShrink: 0,
+                                      }}
+                                    >
+                                      （电子签名）
+                                    </span>
+                                  </span>
                                ) : (
                                  <span
                                    style={{
@@ -2883,39 +2904,41 @@ const ClinicRecordPage = () => {
                           {name}
                         </span>
                         {showSig ? (
-                        <span
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'flex-start',
-                            height: '24px',
-                          }}
-                        >
-                            <Image
-                              src={resolveSignatureUrl(name)}
-                              alt={`${name} 签名`}
-                              style={{
-                                maxHeight: '24px',
-                                width: '100%',
-                                height: 'auto',
-                                objectFit: 'contain',
-                                backgroundColor: 'transparent',
-                                transform: 'none',
-                                border: 'none',
-                                borderBottom: 'none',
-                              }}
-                            />
-                            <span
-                              style={{
-                                fontSize: '10px',
-                                color: '#999',
-                                marginLeft: '2px',
-                                flexShrink: 0,
-                              }}
-                            >
-                              （电子签名）
-                            </span>
-                          </span>
+                         <span
+                           style={{
+                             display: 'flex',
+                             alignItems: 'center',
+                             justifyContent: 'flex-start',
+                             height: '24px',
+                             overflow: 'hidden',
+                           }}
+                         >
+                             <Image
+                               src={resolveSignatureUrl(name)}
+                               alt={`${name} 签名`}
+                               style={{
+                                 maxWidth: '100%',
+                                 maxHeight: '100%',
+                                 width: 'auto',
+                                 height: 'auto',
+                                 objectFit: 'contain',
+                                 backgroundColor: 'transparent',
+                                 transform: 'none',
+                                 border: 'none',
+                                 borderBottom: 'none',
+                               }}
+                             />
+                             <span
+                               style={{
+                                 fontSize: '10px',
+                                 color: '#999',
+                                 marginLeft: '2px',
+                                 flexShrink: 0,
+                               }}
+                             >
+                               （电子签名）
+                             </span>
+                           </span>
                         ) : (
                           <span
                             style={{

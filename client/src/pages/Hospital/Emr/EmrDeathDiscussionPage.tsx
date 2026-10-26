@@ -427,16 +427,15 @@ export default function EmrDeathDiscussionPage() {
                     <div className="print-section-title">总结</div>
                     <pre className="print-pre">{record.conclusion}</pre>
                   </div>
-                  {record.signed && (
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}>
-                      <Image
-                        src={getDoctorSignature(record.chairman)}
-                        alt="主持人签名"
-                        className="h-8 object-contain"
-                        style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                      />
-                    </div>
-                  )}
+                   {record.signed && (
+                     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px', height: '32px', overflow: 'hidden', alignItems: 'flex-end' }}>
+                       <Image
+                         src={getDoctorSignature(record.chairman)}
+                         alt="主持人签名"
+                         style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                       />
+                     </div>
+                   )}
                 </div>
               ))
             )}
@@ -499,6 +498,7 @@ export default function EmrDeathDiscussionPage() {
           .print-signature-img {
             min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
             padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
+            height: 44px !important; align-items: flex-end !important; overflow: hidden !important;
           }
           .print-signature-value {
             min-width: 120px !important; border-bottom: 1px solid #94a3b8 !important;

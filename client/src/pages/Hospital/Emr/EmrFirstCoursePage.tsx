@@ -251,12 +251,11 @@ export default function EmrFirstCoursePage() {
                   </div>
                   <pre className="print-pre">{note.content}</pre>
                   <div className="print-note-sign">
-                    <Image
-                      src={getDoctorSignature(note.doctor)}
-                      alt="医师签名"
-                      className="h-8 object-contain"
-                      style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                    />
+                     <Image
+                       src={getDoctorSignature(note.doctor)}
+                       alt="医师签名"
+                       style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                     />
                   </div>
                 </div>
               ))
@@ -266,12 +265,11 @@ export default function EmrFirstCoursePage() {
             <div className="print-signature-row">
               <div className="print-signature-label">医师签名：</div>
               <div className="print-signature-img">
-                <Image
-                  src={getDoctorSignature('乐可')}
-                  alt="医师签名"
-                  className="h-10 object-contain"
-                  style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                />
+                 <Image
+                   src={getDoctorSignature('乐可')}
+                   alt="医师签名"
+                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                 />
               </div>
             </div>
             <div className="print-signature-row">
@@ -320,7 +318,7 @@ export default function EmrFirstCoursePage() {
             display: flex; gap: 20px; font-size: 13px; color: #475569;
             margin-bottom: 8px; padding-bottom: 4px; border-bottom: 1px solid #e2e8f0;
           }
-          .print-note-sign { display: flex; justify-content: flex-end; margin-top: 8px; }
+          .print-note-sign { display: flex; justify-content: flex-end; margin-top: 8px; height: 32px; overflow: hidden; align-items: flex-end; }
           .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
           .print-signature-block {
             margin-top: 40px !important; padding-top: 16px !important;
@@ -334,6 +332,7 @@ export default function EmrFirstCoursePage() {
           .print-signature-img {
             min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
             padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
+            height: 44px !important; align-items: flex-end !important; overflow: hidden !important;
           }
           .print-signature-value {
             min-width: 120px !important; border-bottom: 1px solid #94a3b8 !important;

@@ -108,12 +108,14 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
     const url = withImage ? getDoctorSignature(name) : undefined;
     if (url) {
       return (
-        <Image
-          src={url}
-          alt={`${name}签名`}
-      className="max-w-full max-h-9 h-auto w-auto opacity-85 object-contain"
-           style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-        />
+        <span className="w-full h-full flex items-center justify-center overflow-hidden">
+          <Image
+            src={url}
+            alt={`${name}签名`}
+            className="max-w-full max-h-full w-auto h-auto opacity-85 object-contain"
+            style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+          />
+        </span>
       );
     }
     // 无签名图片时，显示文字签名（粗体 + 手写风格）

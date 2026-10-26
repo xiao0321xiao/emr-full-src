@@ -324,28 +324,26 @@ export default function EmrShiftPage() {
                     </div>
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
-                      <span style={{ fontSize: '14px', color: '#475569' }}>交班医师：</span>
-                      {record.signed && (
-                        <Image
-                          src={getDoctorSignature(record.outgoingDoctor)}
-                          alt="交班签名"
-                          className="h-8 object-contain"
-                          style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                        />
-                      )}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
-                      <span style={{ fontSize: '14px', color: '#475569' }}>接班医师：</span>
-                      {record.signed && (
-                        <Image
-                          src={getDoctorSignature(record.incomingDoctor)}
-                          alt="接班签名"
-                          className="h-8 object-contain"
-                          style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                        />
-                      )}
-                    </div>
+                     <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '32px', overflow: 'hidden' }}>
+                       <span style={{ fontSize: '14px', color: '#475569' }}>交班医师：</span>
+                       {record.signed && (
+                         <Image
+                           src={getDoctorSignature(record.outgoingDoctor)}
+                           alt="交班签名"
+                           style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                         />
+                       )}
+                     </div>
+                     <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '32px', overflow: 'hidden' }}>
+                       <span style={{ fontSize: '14px', color: '#475569' }}>接班医师：</span>
+                       {record.signed && (
+                         <Image
+                           src={getDoctorSignature(record.incomingDoctor)}
+                           alt="接班签名"
+                           style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                         />
+                       )}
+                     </div>
                   </div>
                 </div>
               ))
@@ -408,6 +406,7 @@ export default function EmrShiftPage() {
           .print-signature-img {
             min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
             padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
+            height: 44px !important; align-items: flex-end !important; overflow: hidden !important;
           }
           .print-signature-value {
             min-width: 120px !important; border-bottom: 1px solid #94a3b8 !important;

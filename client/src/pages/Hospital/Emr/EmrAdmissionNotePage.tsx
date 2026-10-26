@@ -291,12 +291,11 @@ export default function EmrAdmissionNotePage() {
               <div className="print-signature-label">医师签名：</div>
               <div className="print-signature-img">
                 {doctorSigned && (
-                  <Image
-                    src={getDoctorSignature('乐可')}
-                    alt="医师签名"
-                    className="h-10 object-contain"
-                    style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                  />
+                   <Image
+                     src={getDoctorSignature('乐可')}
+                     alt="医师签名"
+                     style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                   />
                 )}
               </div>
             </div>
@@ -411,11 +410,9 @@ export default function EmrAdmissionNotePage() {
             white-space: nowrap !important;
           }
           .print-signature-img {
-            min-width: 100px !important;
-            border-bottom: 1px solid #94a3b8 !important;
-            padding-bottom: 4px !important;
-            display: flex !important;
-            justify-content: flex-end !important;
+            min-width: 100px !important; border-bottom: 1px solid #94a3b8 !important;
+            padding-bottom: 4px !important; display: flex !important; justify-content: flex-end !important;
+            height: 44px !important; align-items: flex-end !important; overflow: hidden !important;
           }
           .print-signature-value {
             min-width: 120px !important;

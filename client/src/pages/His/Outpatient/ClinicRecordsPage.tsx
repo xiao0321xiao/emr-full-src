@@ -41,14 +41,15 @@ import { Label } from '@client/src/components/ui/label';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import {
-   listClinicRecords,
-   getClinicRecord,
-   updateClinicRecord,
-    deleteClinicRecord,
-    batchDeleteClinicRecords,
-    listHospitalCertificates,
-    getHospitalCertificate,
+    listClinicRecords,
+    getClinicRecord,
+    updateClinicRecord,
+     deleteClinicRecord,
+     batchDeleteClinicRecords,
+     listHospitalCertificates,
+     getHospitalCertificate,
   } from '@client/src/api/his/clinic-records';
+import { deleteHospitalCertificate } from '@client/src/api/his';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -141,6 +142,9 @@ export default function ClinicRecordsPage() {
    const [detailLoading, setDetailLoading] = useState(false);
   const [hospitalCerts, setHospitalCerts] = useState<import('@shared/api.interface').HospitalCertificate[]>([]);
   const [hospitalCertLoading, setHospitalCertLoading] = useState(false);
+  const [certDeleteOpen, setCertDeleteOpen] = useState(false);
+  const [deletingCert, setDeletingCert] = useState<import('@shared/api.interface').HospitalCertificate | null>(null);
+  const [certDeleting, setCertDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editForm, setEditForm] = useState<UpdateClinicRecordRequest>({});
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -546,6 +550,53 @@ export default function ClinicRecordsPage() {
     setDetailRecord(null);
     setEditing(false);
     setHospitalCerts([]);
+  };
+
+  // 删除住院证
+  const handleDeleteHospitalCert = (cert: import('@shared/api.interface').HospitalCertificate) => {
+    setDeletingCert(cert);
+    setCertDeleteOpen(true);
+  };
+
+  const handleDeleteCertConfirm = async () => {
+    if (!deletingCert) return;
+    const certId = deletingCert.id;
+    const prevCerts = hospitalCerts;
+    setCertDeleting(true);
+    // 乐观更新：先从列表移除
+    setHospitalCerts((prev) => prev.filter((c) => c.id !== certId));
+    setCertDeleteOpen(false);
+    try {
+      await deleteHospitalCertificate(certId);
+      // 同步清理 localStorage 中对应记录
+      try {
+        const CERT_KEY = 'his_admission_certificates';
+        const raw = localStorage.getItem(CERT_KEY);
+        if (raw) {
+          const all = JSON.parse(raw) as Array<{ id: string }>;
+          if (Array.isArray(all)) {
+            const remaining = all.filter((c) => c.id !== certId);
+            if (remaining.length !== all.length) {
+              localStorage.setItem(CERT_KEY, JSON.stringify(remaining));
+            }
+          }
+        }
+      } catch (e: unknown) {
+        logger.error('清理 localStorage 住院证失败', e);
+      }
+      toast.success('住院证已删除');
+    } catch (err: unknown) {
+      // 回滚
+      setHospitalCerts(prevCerts);
+      logger.error('删除住院证失败', err);
+      const msg =
+        (err as { response?: { data?: { error?: { message?: string } } } })
+          ?.response?.data?.error?.message || '删除失败，请稍后重试';
+      toast.error(msg);
+    } finally {
+      setCertDeleting(false);
+      setDeletingCert(null);
+    }
   };
 
   // 打印住院证
@@ -1583,16 +1634,17 @@ export default function ClinicRecordsPage() {
                                         {name}
                                       </span>
                                       {showSig ? (
-                                      <span
-                                        style={{
-                                          display: 'inline-flex',
-                                          alignItems: 'center',
-                                          gap: '2px',
-                                          height: '24px',
-                                          flexShrink: 0,
-                                          pointerEvents: 'none',
-                                        }}
-                                      >
+                                       <span
+                                         style={{
+                                           display: 'inline-flex',
+                                           alignItems: 'center',
+                                           gap: '2px',
+                                           height: '24px',
+                                           flexShrink: 0,
+                                           pointerEvents: 'none',
+                                           overflow: 'hidden',
+                                         }}
+                                       >
                                           <Image
                                             src={getDoctorSignature(name)}
                                             alt={`${name} 签名`}
@@ -1686,17 +1738,27 @@ export default function ClinicRecordsPage() {
                               <span>开证医师：{cert.prescribingDoctorName || '-'}</span>
                             </div>
                           </div>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handlePrintHospitalCert(cert.id)}
-                            className="flex-shrink-0 ml-3"
-                          >
-                            <Printer className="w-3.5 h-3.5 mr-1" />
-                            打印
-                          </Button>
+                          <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+                           <Button
+                             variant="outline"
+                             size="sm"
+                             onClick={() => handlePrintHospitalCert(cert.id)}
+                           >
+                             <Printer className="w-3.5 h-3.5 mr-1" />
+                             打印
+                           </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleDeleteHospitalCert(cert)}
+                              className="border-red-300 text-red-600 hover:bg-red-50 hover:text-red-700 hover:border-red-400"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 mr-1" />
+                              删除
+                            </Button>
+                          </div>
                         </div>
-                      ))}
+                       ))}
                     </div>
                   )}
                 </div>
@@ -1763,6 +1825,55 @@ export default function ClinicRecordsPage() {
                disabled={deleting}
              >
                {deleting ? (
+                 <>
+                   <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                   删除中...
+                 </>
+               ) : (
+                 <>
+                   <Trash2 className="w-4 h-4 mr-1" />
+                   确认删除
+                 </>
+               )}
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* 住院证删除确认弹窗 */}
+       <Dialog open={certDeleteOpen} onOpenChange={setCertDeleteOpen}>
+         <DialogContent className="max-w-md">
+           <DialogHeader>
+             <DialogTitle className="flex items-center gap-2">
+               <AlertCircle className="w-5 h-5 text-red-500" />
+               确认删除
+             </DialogTitle>
+           </DialogHeader>
+           <div className="py-2">
+             <p className="text-sm text-slate-600">
+               确认删除该住院证？
+             </p>
+             <p className="text-xs text-slate-400 mt-2">
+               住院证编号：{deletingCert?.registrationNo}
+             </p>
+             <p className="text-xs text-red-500 mt-3">
+               删除后无法恢复。
+             </p>
+           </div>
+           <DialogFooter>
+             <Button
+               variant="outline"
+               onClick={() => setCertDeleteOpen(false)}
+               disabled={certDeleting}
+             >
+               取消
+             </Button>
+             <Button
+               variant="destructive"
+               onClick={() => void handleDeleteCertConfirm()}
+               disabled={certDeleting}
+             >
+               {certDeleting ? (
                  <>
                    <Loader2 className="w-4 h-4 mr-1 animate-spin" />
                    删除中...

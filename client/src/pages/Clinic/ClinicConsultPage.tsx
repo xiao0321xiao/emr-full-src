@@ -359,6 +359,34 @@ const ClinicConsultPage = () => {
     const node = certPrintRef.current;
     if (!node) return;
     setCertExporting(true);
+
+    // 图片预加载：将 node 内所有 img 的 src 转为 data URL，避免 SVG foreignObject 中加载失败
+    const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
+      const imgs = root.querySelectorAll('img');
+      const promises: Promise<void>[] = [];
+      imgs.forEach((img: HTMLImageElement) => {
+        if (!img.src || img.src.startsWith('data:')) return;
+        promises.push(
+          fetch(img.src)
+            .then((res) => res.blob())
+            .then((blob) => new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result as string);
+              reader.onerror = reject;
+              reader.readAsDataURL(blob);
+            }))
+            .then((dataUrl: string) => {
+              img.src = dataUrl;
+              if (img.srcset) img.srcset = '';
+            })
+            .catch(() => {
+              // 单图失败不阻塞整体导出
+            })
+        );
+      });
+      await Promise.all(promises);
+    };
+
     try {
       // 等待字体加载完成，避免导出字形缺失
       if (typeof document !== 'undefined' && document.fonts) {
@@ -376,21 +404,43 @@ const ClinicConsultPage = () => {
         throw new Error(`容器尺寸异常: ${width}x${height}`);
       }
 
-      // A4 @ 300dpi 宽度 ≈ 2480px
-      const pixelRatio = width > 0 ? 2480 / width : 3.125;
-      const options = {
+      // 先把所有图片预加载为 data URL，避免 SVG foreignObject 中图片加载失败
+      await preloadImagesToDataUrl(node);
+
+      // A4 @ 300dpi 宽度 ≈ 2480px，上限 2 避免 canvas 过大
+      const pixelRatio = Math.min(2, width > 0 ? 2480 / width : 2);
+      const baseOptions = {
         backgroundColor: '#ffffff',
-        cacheBust: true,
+        cacheBust: false,
         pixelRatio,
+        imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+        onImageErrorHandler: (_event: Event) => {
+          // 图片加载失败时的兜底回调，不让错误抛出
+        },
       };
 
       let dataUrl = '';
       try {
-        dataUrl = await toPng(node, options);
+        dataUrl = await toPng(node, baseOptions);
       } catch (firstErr: unknown) {
-        logger.warn('住院证导出图片首次失败，降级重试', firstErr);
+        logger.warn('住院证导出图片首次失败，pixelRatio 降级重试', firstErr);
         await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        dataUrl = await toPng(node, { ...options, pixelRatio: 2 });
+        try {
+          dataUrl = await toPng(node, { ...baseOptions, pixelRatio: 1.5 });
+        } catch (secondErr: unknown) {
+          logger.warn('住院证导出图片二次失败，三级降级重试', secondErr);
+          try {
+            dataUrl = await toPng(node, {
+              ...baseOptions,
+              pixelRatio: 1,
+              skipAutoScale: true,
+              skipFonts: true,
+            });
+          } catch (thirdErr: unknown) {
+            logger.error('住院证导出图片三级降级均失败', thirdErr);
+            throw thirdErr;
+          }
+        }
       }
 
       if (!dataUrl || dataUrl.length < 1000) {
@@ -5807,14 +5857,15 @@ const ClinicConsultPage = () => {
                       allowCreate
                     />
                   </div>
-                  {getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
-                    <Image
-                      src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
-                      alt="签名"
-                      className="h-8 opacity-85"
-                      style={{ transform: 'rotate(-6deg)' }}
-                    />
-                  )}
+                   {getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
+                     <div style={{ height: '32px', display: 'flex', alignItems: 'flex-end', overflow: 'hidden' }}>
+                       <Image
+                         src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
+                         alt="签名"
+                         style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                       />
+                     </div>
+                   )}
                 </div>
               </div>
             </div>

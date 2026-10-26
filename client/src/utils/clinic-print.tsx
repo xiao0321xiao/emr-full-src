@@ -685,10 +685,12 @@ export function printClinicRecord(
           align-items: center;
           justify-content: flex-start;
           height: 26px;
+          overflow: hidden;
         }
         .signature-img {
-          max-height: 24px;
-          width: 100%;
+          max-width: 100%;
+          max-height: 100%;
+          width: auto;
           height: auto;
           object-fit: contain;
           vertical-align: middle;

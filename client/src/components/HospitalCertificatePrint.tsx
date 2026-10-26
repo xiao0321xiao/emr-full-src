@@ -246,19 +246,33 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 }}
               >
                 {data.doctorSignature ? (
-                  <Image
-                    src={data.doctorSignature}
-                    alt="医生签名"
+                  <div
                     style={{
                       position: 'absolute',
-                      left: '50%',
+                      left: 0,
+                      right: 0,
                       bottom: 2,
                       height: 40,
-                      width: 'auto',
-                      maxWidth: '100%',
-                      transform: 'translateX(-50%) rotate(-5deg)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      overflow: 'hidden',
                     }}
-                  />
+                  >
+                    <Image
+                      src={data.doctorSignature}
+                      alt="医生签名"
+                      style={{
+                        maxWidth: '100%',
+                        maxHeight: '100%',
+                        width: 'auto',
+                        height: 'auto',
+                        objectFit: 'contain',
+                        transform: 'rotate(-5deg)',
+                        backgroundColor: 'transparent',
+                      }}
+                    />
+                  </div>
                 ) : (
                   <span
                     style={{

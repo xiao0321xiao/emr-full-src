@@ -707,23 +707,21 @@ export default function EmrPrescriptionPage() {
             <div className="print-sig-item">
               <div className="print-sig-label">医师签名</div>
               <div className="print-sig-line">
-                <Image
-                  src={getDoctorSignature('乐可')}
-                  alt="医师签名"
-                  className="h-8 object-contain mx-auto"
-                  style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                />
+                 <Image
+                   src={getDoctorSignature('乐可')}
+                   alt="医师签名"
+                   style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                 />
               </div>
             </div>
             <div className="print-sig-item">
               <div className="print-sig-label">药师审核</div>
               <div className="print-sig-line">
-                <Image
-                  src={getDoctorSignature('张药师')}
-                  alt="药师签名"
-                  className="h-8 object-contain mx-auto"
-                  style={{ transform: 'rotate(-4deg)' }}
-                />
+                 <Image
+                   src={getDoctorSignature('张药师')}
+                   alt="药师签名"
+                   style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-4deg)', backgroundColor: 'transparent' }}
+                 />
               </div>
             </div>
             <div className="print-sig-item">
@@ -869,6 +867,7 @@ export default function EmrPrescriptionPage() {
             align-items: flex-end !important;
             justify-content: center !important;
             margin: 0 8px !important;
+            overflow: hidden !important;
           }
           body {
             overflow: visible !important;
