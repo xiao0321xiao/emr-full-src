@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Stethoscope, ArrowRight, X, FileText, Search, Shield, UserPlus, Check, ChevronDown } from 'lucide-react';
+import { Stethoscope, ArrowRight, X, FileText, Search, Shield, UserPlus, Check, ChevronDown, Plus } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   savePendingRegistration,
@@ -29,6 +29,7 @@ const ClinicHomePage = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [deptSearchQuery, setDeptSearchQuery] = useState('');
   const [deptDropdownOpen, setDeptDropdownOpen] = useState(false);
+  const [customDepartments, setCustomDepartments] = useState<{ key: string; name: string; isCustom: boolean }[]>([]);
   const deptDropdownRef = useRef<HTMLDivElement>(null);
 
   // 患者搜索状态
@@ -232,7 +233,26 @@ const ClinicHomePage = () => {
     }));
   };
 
+  const allDepartments = [...customDepartments, ...DEPARTMENTS];
   const isMaxSelected = false;
+
+  const getDeptDisplayName = (key: string): string => {
+    const custom = customDepartments.find((d) => d.key === key);
+    if (custom) return custom.name;
+    return getDepartmentName(key);
+  };
+  const addCustomDepartment = () => {
+    const name = deptSearchQuery.trim();
+    if (!name) return;
+    const key = `custom-${name}`;
+    if (customDepartments.some((d) => d.key === key)) {
+      toggleDepartment(key);
+      return;
+    }
+    const newDept = { key, name, isCustom: true };
+    setCustomDepartments((prev) => [...prev, newDept]);
+    toggleDepartment(key);
+  };
 
   return (
     <>
@@ -530,12 +550,12 @@ const ClinicHomePage = () => {
                         {idx === 0 && (
                           <span className="text-[10px] opacity-80">主</span>
                         )}
-                        <span>{getDepartmentName(key)}</span>
+                        <span>{getDeptDisplayName(key)}</span>
                         <button
                           type="button"
                           onClick={() => removeDepartment(key)}
                           className="ml-0.5 hover:opacity-70"
-                          aria-label={`删除${getDepartmentName(key)}`}
+                          aria-label={`删除${getDeptDisplayName(key)}`}
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -580,67 +600,90 @@ const ClinicHomePage = () => {
                         </div>
                       </div>
 
-                      <div className="max-h-72 overflow-y-auto">
+                      <div className="max-h-96 overflow-y-auto">
                         {(() => {
                           const query = deptSearchQuery.trim();
                           const filtered = query
-                            ? DEPARTMENTS.filter(
+                            ? allDepartments.filter(
                                 (d) =>
                                   d.name.includes(query) ||
-                                  d.key.toLowerCase().includes(query.toLowerCase()),
+                                  (d.key || '').toLowerCase().includes(query.toLowerCase()),
                               )
-                            : DEPARTMENTS;
-                          if (filtered.length === 0) {
-                            return (
-                              <div
-                                className="text-center py-6 text-[#a0aec0] text-sm"
-                                style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                              >
-                                未找到匹配的科室
-                              </div>
-                            );
-                          }
-                          return filtered.map((dept) => {
-                            const isSelected = form.departments.includes(dept.key);
-                            const isPrimary = form.departments[0] === dept.key;
-                            const disabled = !isSelected && isMaxSelected;
-                            return (
-                              <button
-                                key={dept.key}
-                                type="button"
-                                onClick={() => toggleDepartment(dept.key)}
-                                disabled={disabled}
-                                className={`w-full px-3 py-2 text-sm text-left flex items-center justify-between transition-colors ${
-                                  isSelected
-                                    ? isPrimary
-                                      ? 'bg-[#ebf8ff] text-[#3182ce] font-medium'
-                                      : 'bg-[#f0fff4] text-[#38a169]'
-                                    : disabled
-                                      ? 'bg-[#f7fafc] text-[#cbd5e0] cursor-not-allowed'
-                                      : 'text-[#2d3748] hover:bg-[#f7fafc]'
-                                }`}
-                                style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                              >
-                                <span className="flex items-center gap-2">
-                                  <span
-                                    className={`w-4 h-4 border rounded-[2px] flex items-center justify-center ${
-                                      isSelected
-                                        ? 'bg-[#3182ce] border-[#3182ce] text-white'
-                                        : 'border-[#cbd5e0]'
-                                    }`}
-                                  >
-                                    {isSelected && <Check className="w-3 h-3" />}
-                                  </span>
-                                  {dept.name}
-                                </span>
-                                {isPrimary && (
-                                  <span className="text-[10px] px-1.5 py-0.5 bg-[#3182ce] text-white rounded-[2px]">
-                                    主诊
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          });
+                            : allDepartments;
+                          const canAddCustom = query && !allDepartments.some(
+                            (d) => d.name === query,
+                          );
+                          return (
+                            <>
+                              {canAddCustom && (
+                                <button
+                                  type="button"
+                                  onClick={addCustomDepartment}
+                                  className="w-full px-3 py-2 text-sm text-left flex items-center gap-2 text-[#3182ce] hover:bg-[#ebf8ff] border-b border-[#e2e8f0] transition-colors"
+                                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                >
+                                  <Plus className="w-4 h-4" />
+                                  <span>添加自定义科室「{query}」</span>
+                                </button>
+                              )}
+                              {filtered.length === 0 && !canAddCustom ? (
+                                <div
+                                  className="text-center py-6 text-[#a0aec0] text-sm"
+                                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                >
+                                  未找到匹配的科室
+                                </div>
+                              ) : (
+                                filtered.map((dept) => {
+                                  const deptKey = dept.key;
+                                  const isSelected = form.departments.includes(deptKey);
+                                  const isPrimary = form.departments[0] === deptKey;
+                                  const disabled = !isSelected && isMaxSelected;
+                                  return (
+                                    <button
+                                      key={deptKey}
+                                      type="button"
+                                      onClick={() => toggleDepartment(deptKey)}
+                                      disabled={disabled}
+                                      className={`w-full px-3 py-2 text-sm text-left flex items-center justify-between transition-colors ${
+                                        isSelected
+                                          ? isPrimary
+                                            ? 'bg-[#ebf8ff] text-[#3182ce] font-medium'
+                                            : 'bg-[#f0fff4] text-[#38a169]'
+                                          : disabled
+                                            ? 'bg-[#f7fafc] text-[#cbd5e0] cursor-not-allowed'
+                                            : 'text-[#2d3748] hover:bg-[#f7fafc]'
+                                      }`}
+                                      style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                    >
+                                      <span className="flex items-center gap-2">
+                                        <span
+                                          className={`w-4 h-4 border rounded-[2px] flex items-center justify-center ${
+                                            isSelected
+                                              ? 'bg-[#3182ce] border-[#3182ce] text-white'
+                                              : 'border-[#cbd5e0]'
+                                          }`}
+                                        >
+                                          {isSelected && <Check className="w-3 h-3" />}
+                                        </span>
+                                        {dept.name}
+                                        {(dept as { isCustom?: boolean }).isCustom && (
+                                          <span className="text-[10px] px-1 py-0.5 bg-[#fef3c7] text-[#92400e] rounded-[2px]">
+                                            自定义
+                                          </span>
+                                        )}
+                                      </span>
+                                      {isPrimary && (
+                                        <span className="text-[10px] px-1.5 py-0.5 bg-[#3182ce] text-white rounded-[2px]">
+                                          主诊
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })
+                              )}
+                            </>
+                          );
                         })()}
                       </div>
                     </div>
