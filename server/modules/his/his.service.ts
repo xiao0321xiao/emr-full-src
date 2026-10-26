@@ -83,8 +83,9 @@ import type {
   HisDeposit,
   HisDischargeSummary,
   HisInpatientRecordHome,
-  HisStatisticsOverview,
-  HisUser,
+   HisStatisticsOverview,
+   MedicalRecordsStatisticsResponse,
+   HisUser,
   HisLoginResponse,
   HisUserRole,
   HisUserListResponse,
@@ -3843,6 +3844,49 @@ export class HisService implements OnModuleInit {
       deptRevenueRanking: deptRows
         .filter((r) => r.deptName)
         .map((r) => ({ deptName: r.deptName as string, revenue: Number(r.revenue) })),
+    };
+  }
+
+  // 病案管理统计：在架病历、本月出院、待归档、借阅中
+  async getMedicalRecordsStatistics(): Promise<MedicalRecordsStatisticsResponse> {
+    // 按 Asia/Shanghai 时区计算本月起止
+    const now = new Date();
+    const shanghaiOffset = 8 * 60; // UTC+8
+    const localMs = now.getTime() + (shanghaiOffset * 60 * 1000);
+    const localDate = new Date(localMs);
+    const year = localDate.getUTCFullYear();
+    const month = localDate.getUTCMonth();
+    const monthStart = new Date(Date.UTC(year, month, 1) - shanghaiOffset * 60 * 1000);
+    const nextMonthStart = new Date(Date.UTC(year, month + 1, 1) - shanghaiOffset * 60 * 1000);
+    const monthStartStr = monthStart.toISOString();
+    const nextMonthStartStr = nextMonthStart.toISOString();
+
+    // 在架病历：状态为 admitted（在院/已住院）
+    const [{ inShelf }] = await this.db
+      .select({ inShelf: count() })
+      .from(hisInpatients)
+      .where(eq(hisInpatients.status, 'admitted'));
+
+    // 本月出院：状态为 discharged 且出院日期在本月内
+    const [{ dischargedThisMonth }] = await this.db
+      .select({ dischargedThisMonth: count() })
+      .from(hisInpatients)
+      .where(and(
+        eq(hisInpatients.status, 'discharged'),
+        gte(hisInpatients.dischargeDate, monthStart),
+        lt(hisInpatients.dischargeDate, nextMonthStart),
+      ));
+
+    // 待归档：出院小结总数（无归档状态字段，以总数作为参考）
+    const [{ pendingArchive }] = await this.db
+      .select({ pendingArchive: count() })
+      .from(hisDischargeSummaries);
+
+    return {
+      inShelf: Number(inShelf),
+      dischargedThisMonth: Number(dischargedThisMonth),
+      pendingArchive: Number(pendingArchive),
+      borrowing: 0, // 暂无借阅表，返回 0
     };
   }
 

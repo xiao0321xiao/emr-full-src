@@ -114,10 +114,11 @@ import type {
    HisNurseSchedule,
     HisScheduleListResponse,
   HospitalCertificate,
-  HospitalCertificateListResponse,
-  CreateHospitalCertificateRequest,
-  UpdateHospitalCertificateRequest,
-} from '@shared/api.interface';
+   HospitalCertificateListResponse,
+   CreateHospitalCertificateRequest,
+   UpdateHospitalCertificateRequest,
+   MedicalRecordsStatisticsResponse,
+ } from '@shared/api.interface';
 
 // ========== DTO ==========
 
@@ -959,6 +960,13 @@ export class HisController {
   @Get('statistics/overview')
   async getStatisticsOverview() {
     return this.hisService.getStatisticsOverview();
+  }
+
+  // 病案管理统计：在架病历、本月出院、待归档、借阅中
+  @NeedLogin()
+  @Get('statistics/medical-records')
+  async getMedicalRecordsStatistics(): Promise<MedicalRecordsStatisticsResponse> {
+    return this.hisService.getMedicalRecordsStatistics();
   }
 
   // ========== HIS 登录 / 登出 ==========

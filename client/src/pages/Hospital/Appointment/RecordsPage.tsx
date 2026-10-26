@@ -186,7 +186,7 @@ export default function RecordsPage() {
                   <td className="py-2.5 px-3 text-slate-600">{r.doctorName}</td>
                   <td className="py-2.5 px-3 text-slate-600">{r.date}</td>
                   <td className="py-2.5 px-3 text-slate-600">{r.period}</td>
-                  <td className="py-2.5 px-3 text-right text-slate-700">¥{r.fee.toFixed(2)}</td>
+                  <td className="py-2.5 px-3 text-right text-slate-700">¥{Number(r.fee || 0).toFixed(2)}</td>
                   <td className="py-2.5 px-3 text-center text-slate-600 text-xs">{r.channel}</td>
                   <td className="py-2.5 px-3 text-center">
                     <span className={`text-xs px-2 py-0.5 rounded-full ${statusColors[r.status]}`}>
@@ -292,7 +292,7 @@ export default function RecordsPage() {
                     <CreditCard size={14} className="text-slate-400" />
                     <span className="text-slate-700">挂号费</span>
                   </div>
-                  <span className="text-lg font-bold text-emerald-600">¥{selected.fee.toFixed(2)}</span>
+                  <span className="text-lg font-bold text-emerald-600">¥{Number(selected.fee || 0).toFixed(2)}</span>
                 </div>
               </div>
 

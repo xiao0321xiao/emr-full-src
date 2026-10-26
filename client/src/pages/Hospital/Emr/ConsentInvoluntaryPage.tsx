@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   CheckCircle,
   Stethoscope,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -29,7 +30,7 @@ import {
   RadioGroupItem,
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -37,7 +38,7 @@ import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -205,6 +206,15 @@ export default function ConsentInvoluntaryPage() {
     setDoctorSigned(false);
   };
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content], .consent-content, .print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: '非自愿住院知情同意书' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const handlePrint = () => {
     const baseLabels = selectedBases
       .map((id: string) => INVOLUNTARY_BASE_OPTIONS.find((o) => o.id === id)?.label)
@@ -287,7 +297,7 @@ export default function ConsentInvoluntaryPage() {
            <div class="signature-col">
              <div class="signature-label-row">医师签名：</div>
              <div class="signature-line">
-               ${doctorSigned ? `<img src="${getDoctorSignature(doctorName)}" class="signature-img" alt="医师签名" />` : ''}
+                ${doctorSigned ? `<img src="${getSignatureByName(doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
              </div>
            </div>
          </div>
@@ -324,8 +334,8 @@ export default function ConsentInvoluntaryPage() {
 
   const handleSubmit = () => { toast.success('非自愿住院通知书已提交'); };
 
-  const handleDoctorSelect = (doctor: { name: string }) => {
-    setDoctorName(doctor.name);
+  const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
+    setDoctorName(person.name);
     setDoctorSigned(true);
   };
 
@@ -360,6 +370,7 @@ export default function ConsentInvoluntaryPage() {
                 打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
              </div>
              <Button variant="outline" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" />打印</Button>
+             <Button variant="outline" onClick={handleExportImage}><ImageIcon className="w-4 h-4 mr-1" />导出图片</Button>
              <Button variant="outline" onClick={handleSave}><Save className="w-4 h-4 mr-1" />保存</Button>
              <Button variant="default" onClick={handleSubmit}><Send className="w-4 h-4 mr-1" />提交</Button>
            </div>
@@ -648,33 +659,17 @@ export default function ConsentInvoluntaryPage() {
               </div>
 
                <div className="pt-3 border-t border-dashed border-slate-300">
-                    <div className="flex items-end justify-between gap-6 flex-wrap">
-                    <div className="flex items-center gap-2 min-w-[200px] flex-wrap flex-1">
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm text-slate-600 mb-1">经治医师签名：</div>
-                         <div className="relative border-b border-slate-400 min-h-[36px] overflow-hidden">
-                           {doctorSigned ? (
-                             <Image
-                               src={getDoctorSignature(doctorName)}
-                               alt="医师签名"
-                                className="object-contain absolute bottom-0 left-0"
-                                style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                             />
-                           ) : null}
-                         </div>
-                      </div>
-                    </div>
-                   <div className="flex-shrink-0">
-                     <DoctorSignature
-                       doctorName={doctorName}
-                       showImage={doctorSigned}
-                       editable
-                       buttonMode
-                       onSelect={handleDoctorSelect}
-                       onRevoke={() => setDoctorSigned(false)}
-                       label="点击签名"
-                     />
-                   </div>
+                     <div className="flex items-end justify-between gap-6 flex-wrap">
+                       <SignatureSelect
+                         role="doctor"
+                         value={doctorName}
+                         editable
+                         variant="text"
+                         onSelect={handleDoctorSelect}
+                         onRevoke={() => setDoctorSigned(false)}
+                         label="经治医师签名"
+                         width={140}
+                       />
                  </div>
                     <div 
                       className="text-right mt-2 flex items-end justify-end"

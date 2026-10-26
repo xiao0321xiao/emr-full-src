@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   Eye,
   Download,
+  Image as ImageIcon,
   Printer,
   ThumbsUp,
   XCircle,
@@ -44,6 +45,7 @@ import type { Patient } from '@client/src/data/patients';
 import type { HisDepartment } from '@shared/api.interface';
 import type { ExamItem } from '@client/src/data/exam-items';
 import type { Doctor } from '@client/src/data/doctors';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 
 type ReportStatus = 'draft' | 'pending' | 'approved' | 'rejected';
 
@@ -223,6 +225,18 @@ export default function ReportPage() {
     }, 300);
   };
 
+  const handleExportImage = () => {
+    let node = document.querySelector('[data-print-content]');
+    if (!(node instanceof HTMLElement)) {
+      node = document.querySelector('.print-content, main > div > .space-y-4 > div:nth-child(2)');
+    }
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: '检验报告' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const handleDownload = () => {
     if (!selectedReport) return;
     const lines: string[] = [];
@@ -275,6 +289,30 @@ export default function ReportPage() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     toast.success('报告已下载');
+  };
+
+  const handleInspectorSelect = (person: { id: string; name: string; title: string; department: string }) => {
+    setReports((prev) =>
+      prev.map((r) => (r.id === selectedId ? { ...r, inspector: person.name } : r))
+    );
+  };
+
+  const handleInspectorRevoke = () => {
+    setReports((prev) =>
+      prev.map((r) => (r.id === selectedId ? { ...r, inspector: '' } : r))
+    );
+  };
+
+  const handleReviewerSelect = (person: { id: string; name: string; title: string; department: string }) => {
+    setReports((prev) =>
+      prev.map((r) => (r.id === selectedId ? { ...r, reviewer: person.name } : r))
+    );
+  };
+
+  const handleReviewerRevoke = () => {
+    setReports((prev) =>
+      prev.map((r) => (r.id === selectedId ? { ...r, reviewer: '' } : r))
+    );
   };
 
   const handleDelete = () => {
@@ -505,6 +543,10 @@ export default function ReportPage() {
                   <Printer className="w-4 h-4 mr-1" />
                   打印
                 </Button>
+                <Button size="sm" variant="outline" onClick={handleExportImage}>
+                  <ImageIcon className="w-4 h-4 mr-1" />
+                  导出图片
+                </Button>
                 <Button size="sm" variant="outline" onClick={handleDownload}>
                   <Download className="w-4 h-4 mr-1" />
                   下载
@@ -705,16 +747,30 @@ export default function ReportPage() {
                 </div>
 
                 {/* 签名 */}
-                <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200 text-sm">
+                <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200 text-sm items-end">
                   <div>
-                    <span className="text-slate-400">检验医生：</span>
-                    <span className="text-slate-800 font-medium">{selectedReport.inspector}</span>
+                    <SignatureSelect
+                      role="technician"
+                      label="检验技师"
+                      value={selectedReport.inspector}
+                      editable={true}
+                      variant="text"
+                      onSelect={handleInspectorSelect}
+                      onRevoke={handleInspectorRevoke}
+                      width={120}
+                    />
                   </div>
                   <div>
-                    <span className="text-slate-400">审核医生：</span>
-                    <span className="text-slate-800 font-medium">
-                      {selectedReport.status === 'approved' ? selectedReport.reviewer : '待审核'}
-                    </span>
+                    <SignatureSelect
+                      role="doctor"
+                      label="审核医师"
+                      value={selectedReport.status === 'approved' ? selectedReport.reviewer : ''}
+                      editable={true}
+                      variant="text"
+                      onSelect={handleReviewerSelect}
+                      onRevoke={handleReviewerRevoke}
+                      width={120}
+                    />
                   </div>
                   <div className="text-right">
                     {selectedReport.status === 'approved' ? (

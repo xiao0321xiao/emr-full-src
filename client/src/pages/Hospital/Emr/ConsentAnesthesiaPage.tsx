@@ -9,6 +9,7 @@ import {
   Calendar,
   AlertTriangle,
   CheckCircle,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -27,14 +28,14 @@ import {
   RadioGroupItem,
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 
@@ -102,7 +103,7 @@ export default function ConsentAnesthesiaPage() {
      familySignature: '',
      familySigUrl: '',
     familyRelation: '',
-    doctorName: '乐可',
+    doctorName: '',
     doctorSigned: false,
     signatureDate: new Date().toLocaleString('zh-CN', { hour12: false }),
   };
@@ -193,6 +194,15 @@ export default function ConsentAnesthesiaPage() {
     }));
   };
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content], .consent-content, .print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: '麻醉知情同意书' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const handlePrint = () => {
     const riskLabels = form.selectedRisks
       .map((id: string) => ANESTHESIA_RISKS.find((o) => o.id === id)?.name)
@@ -271,13 +281,13 @@ export default function ConsentAnesthesiaPage() {
              </div>
            </div>
            <div class="signature-col">
-             <div class="signature-line-wrap">
-               <span class="signature-label">麻醉医师签名：</span>
-               <span class="signature-line">
-                 ${form.doctorSigned ? `<img src="${getDoctorSignature(form.doctorName)}" class="signature-img" alt="医师签名" />` : ''}
-               </span>
-             </div>
-           </div>
+                <div class="signature-line-wrap">
+                <span class="signature-label">麻醉医师签名：</span>
+                <span class="signature-line">
+                   ${form.doctorSigned ? `<img src="${getSignatureByName(form.doctorName, 'doctor')}" class="signature-img" alt="麻醉医师签名" />` : ''}
+                </span>
+              </div>
+            </div>
          </div>
          <div style="text-align:right;margin-top:20px;">日期：${form.signatureDate || new Date().toLocaleDateString('zh-CN')}</div>
       <script>window.onload = function() { setTimeout(function() { window.print(); }, 200); }</script>
@@ -295,10 +305,10 @@ export default function ConsentAnesthesiaPage() {
   };
   const handleSubmit = () => { toast.success('麻醉同意书已提交'); };
 
-  const handleDoctorSelect = (doctor: { name: string }) => {
+  const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
     setForm((prev) => ({
       ...prev,
-      doctorName: doctor.name,
+      doctorName: person.name,
       doctorSigned: true,
       signatureDate: new Date().toLocaleString('zh-CN', { hour12: false }),
     }));
@@ -321,6 +331,7 @@ export default function ConsentAnesthesiaPage() {
              打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
            </div>
            <Button variant="outline" onClick={handlePrint}><Printer className="w-4 h-4 mr-1" />打印</Button>
+           <Button variant="outline" onClick={handleExportImage}><ImageIcon className="w-4 h-4 mr-1" />导出图片</Button>
           <Button variant="outline" onClick={handleSave}><Save className="w-4 h-4 mr-1" />保存</Button>
           <Button variant="default" onClick={handleSubmit}><Send className="w-4 h-4 mr-1" />提交</Button>
         </div>
@@ -581,40 +592,24 @@ export default function ConsentAnesthesiaPage() {
                    </div>
                  </div>
                </div>
-               <div className="flex items-end justify-between pt-3 border-t border-dashed border-slate-300">
-                 <div className="flex items-center gap-2 flex-wrap">
-                   <div className="flex items-baseline gap-2 flex-1 min-w-0">
-                     <span className="text-sm text-slate-600 whitespace-nowrap flex-shrink-0">麻醉医师签名：</span>
-                       <span className="flex-1 relative border-b border-slate-400 min-w-[80px] pb-0.5 inline-block h-9 overflow-hidden">
-                         {form.doctorSigned ? (
-                           <Image
-                             src={getDoctorSignature(form.doctorName)}
-                             alt="医师签名"
-                             className="object-contain absolute bottom-0 left-0"
-                             style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                           />
-                         ) : null}
-                       </span>
-                   </div>
-                 </div>
-                 <div className="flex-shrink-0">
-                    <DoctorSignature
-                      doctorName={form.doctorName}
-                      showImage={form.doctorSigned}
-                      editable
-                      buttonMode
-                      onSelect={handleDoctorSelect}
-                      onRevoke={() => updateField('doctorSigned', false)}
-                      label="点击签名"
-                    />
-                 </div>
-                 <div className="text-right">
-                   <span className="text-xs text-slate-500">
-                     <Calendar className="w-3.5 h-3.5 inline mr-1" />
-                     {form.signatureDate}
-                   </span>
-                 </div>
-               </div>
+               <div className="flex items-end justify-between pt-3 border-t border-dashed border-slate-300 flex-wrap gap-2">
+                  <SignatureSelect
+                    role="doctor"
+                    value={form.doctorName}
+                    editable
+                    variant="text"
+                    onSelect={handleDoctorSelect}
+                    onRevoke={() => updateField('doctorSigned', false)}
+                    label="麻醉医师签名"
+                    width={140}
+                  />
+                  <div className="text-right">
+                    <span className="text-xs text-slate-500">
+                      <Calendar className="w-3.5 h-3.5 inline mr-1" />
+                      {form.signatureDate}
+                    </span>
+                  </div>
+                </div>
              </div>
           </CardContent>
         </Card>

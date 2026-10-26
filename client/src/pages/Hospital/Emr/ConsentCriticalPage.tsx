@@ -8,6 +8,7 @@ import {
   User,
   Heart,
   AlertTriangle,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -19,8 +20,8 @@ import {
   RadioGroupItem,
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import SignatureSelect from '@client/src/components/SignatureSelect';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
@@ -167,6 +168,15 @@ export default function ConsentCriticalPage() {
     (entry: IcdEntry) => ({ key: entry.key, name: entry.name, code: entry.code })
   );
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content], .consent-content, .print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: '病危知情同意书' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const handlePrint = () => {
     const title = form.level === 'critical' ? '病危通知书' : '病重通知书';
     const printWindow = window.open('', '_blank');
@@ -236,7 +246,7 @@ export default function ConsentCriticalPage() {
            <div class="signature-line-wrap">
              <span class="signature-label">医师签名：</span>
              <span class="signature-line">
-               ${form.doctorSigned ? `<img src="${getDoctorSignature(form.doctorName)}" class="signature-img" alt="医师签名" />` : ''}
+                ${form.doctorSigned ? `<img src="${getSignatureByName(form.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
              </span>
            </div>
          </div>
@@ -261,10 +271,10 @@ export default function ConsentCriticalPage() {
     toast.success('通知书已送达并签字');
   };
 
-  const handleDoctorSelect = (doctor: { name: string }) => {
+  const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
     setForm((prev) => ({
       ...prev,
-      doctorName: doctor.name,
+      doctorName: person.name,
       doctorSigned: true,
       noticeTime: new Date().toLocaleString('zh-CN', { hour12: false }),
     }));
@@ -289,9 +299,13 @@ export default function ConsentCriticalPage() {
             打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
           </div>
           <Button variant="outline" onClick={handlePrint}>
-            <Printer className="w-4 h-4 mr-1" />
-            打印
-          </Button>
+             <Printer className="w-4 h-4 mr-1" />
+             打印
+           </Button>
+           <Button variant="outline" onClick={handleExportImage}>
+             <ImageIcon className="w-4 h-4 mr-1" />
+             导出图片
+           </Button>
           <Button variant="outline" onClick={handleSave}>
             <Save className="w-4 h-4 mr-1" />
             保存
@@ -558,33 +572,17 @@ export default function ConsentCriticalPage() {
                    />
                  </div>
                </div>
-               <div className="flex items-end justify-between pt-3 border-t border-dashed border-slate-300">
-                 <div className="flex items-center gap-2 flex-wrap">
-                   <div className="flex items-baseline gap-2 flex-1 min-w-0">
-                     <span className="text-sm text-slate-600 whitespace-nowrap flex-shrink-0">经治医师签名：</span>
-                       <span className="flex-1 relative border-b border-slate-400 min-w-[80px] pb-0.5 inline-block h-9 overflow-hidden">
-                         {form.doctorSigned ? (
-                           <Image
-                             src={getDoctorSignature(form.doctorName)}
-                             alt="医师签名"
-                             className="object-contain absolute bottom-0 left-0"
-                             style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                           />
-                         ) : null}
-                       </span>
-                   </div>
-                 </div>
-                 <div className="flex-shrink-0">
-                   <DoctorSignature
-                     doctorName={form.doctorName}
-                     showImage={form.doctorSigned}
-                     editable
-                     buttonMode
-                     onSelect={handleDoctorSelect}
-                     onRevoke={() => updateField('doctorSigned', false)}
-                     label="点击签名"
-                   />
-                 </div>
+               <div className="flex items-end justify-between pt-3 border-t border-dashed border-slate-300 flex-wrap gap-2">
+                  <SignatureSelect
+                    role="doctor"
+                    value={form.doctorName}
+                    editable
+                    variant="text"
+                    onSelect={handleDoctorSelect}
+                    onRevoke={() => updateField('doctorSigned', false)}
+                    label="经治医师签名"
+                    width={140}
+                  />
                  <div className="text-right">
                    <Badge variant="destructive" className="print:hidden">
                      {form.level === 'critical' ? '病危' : '病重'}

@@ -68,6 +68,8 @@ import RecordHomePage from './pages/His/RecordHome/RecordHomePage';
 import ClinicWorkstationPage from './pages/His/Outpatient/ClinicWorkstationPage';
 import ClinicRecordsPage from './pages/His/Outpatient/ClinicRecordsPage';
 import DoctorManagementPage from './pages/His/DoctorManagementPage';
+import NurseManagementPage from './pages/His/NurseManagementPage';
+import TechnicianManagementPage from './pages/His/TechnicianManagementPage';
 import PatientManagementPage from './pages/His/PatientManagementPage';
 import AuditLogPage from './pages/His/Platform/AuditLogPage';
 import SystemDictPage from './pages/His/Platform/SystemDictPage';
@@ -340,6 +342,8 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/his\/integration\/operation-log$/, title: '操作日志' },
   { pattern: /^\/his\/integration\//, title: '接口集成' },
   { pattern: /^\/his\/doctors$/, title: '医生管理' },
+  { pattern: /^\/his\/nurses$/, title: '护士档案' },
+  { pattern: /^\/his\/technicians$/, title: '医技档案' },
   { pattern: /^\/his\/records$/, title: '病历首页' },
   { pattern: /^\/his\//, title: 'HIS系统' },
   { pattern: /^\/hospital\/emr$/, title: 'EMR电子病历' },
@@ -517,6 +521,8 @@ const RoutesComponent = () => {
           <Route path="exam/pathology" element={<PathologyPage />} />
           <Route path="record-home" element={<RecordHomePage />} />
           <Route path="doctors" element={<DoctorManagementPage />} />
+          <Route path="nurses" element={<NurseManagementPage />} />
+          <Route path="technicians" element={<TechnicianManagementPage />} />
           <Route path="patients" element={<PatientManagementPage />} />
           {/* 平台安全 */}
           <Route path="platform/users" element={<HisUserManagementPage />} />

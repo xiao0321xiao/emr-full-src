@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Clock,
   AlertCircle,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -112,6 +113,22 @@ export default function EmrOrderExecutionPage() {
     setTimeout(() => window.print(), 300);
   };
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content]');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '医嘱执行单' }).catch(() => {});
+      }).catch(() => {});
+      return;
+    }
+    const fallback = document.querySelector('main > div > .space-y-4 > div:nth-child(2), .print-content');
+    if (fallback instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(fallback, { fileName: '医嘱执行单' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const statusConfig = {
     '已执行': { className: 'bg-emerald-100 text-emerald-700 border-0', icon: CheckCircle2 },
     '待执行': { className: 'bg-amber-100 text-amber-700 border-0', icon: Clock },
@@ -132,9 +149,15 @@ export default function EmrOrderExecutionPage() {
             </p>
           </div>
         </div>
-        <Button variant="outline" onClick={handlePrint} className="shrink-0">
-          <Printer className="w-4 h-4 mr-1" />打印
-        </Button>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button variant="outline" onClick={handlePrint}>
+            <Printer className="w-4 h-4 mr-1" />打印
+          </Button>
+          <Button variant="outline" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" />
+            导出图片
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 print:hidden">

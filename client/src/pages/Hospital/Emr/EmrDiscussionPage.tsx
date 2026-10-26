@@ -9,19 +9,20 @@ import {
   Calendar,
   FileText,
   X,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 interface DiscussionRecord {
   id: string;
@@ -40,6 +41,7 @@ const INITIAL_RECORDS: DiscussionRecord[] = [];
 
 export default function EmrDiscussionPage() {
   const [records, setRecords] = useState<DiscussionRecord[]>([]);
+  const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useState<Patient | null>(null);
 
   const STORAGE_KEY = 'emr_discussion';
@@ -48,6 +50,7 @@ export default function EmrDiscussionPage() {
   useEffect(() => {
     if (!patient) {
       setRecords([]);
+      setSigningDoctor('');
       setShowNew(false);
       return;
     }
@@ -55,13 +58,22 @@ export default function EmrDiscussionPage() {
       const key = `${STORAGE_KEY}_${patient.id}`;
       const saved = localStorage.getItem(key);
       if (saved) {
-        setRecords(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setRecords(parsed);
+          setSigningDoctor('');
+        } else {
+          setRecords(parsed.records || []);
+          setSigningDoctor(parsed.signingDoctor || '');
+        }
       } else {
         setRecords([]);
+        setSigningDoctor('');
       }
       setShowNew(false);
     } catch {
       setRecords([]);
+      setSigningDoctor('');
     }
   }, [patient]);
 
@@ -70,11 +82,11 @@ export default function EmrDiscussionPage() {
     if (!patient) return;
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify(records));
+      localStorage.setItem(key, JSON.stringify({ records, signingDoctor }));
     } catch {
       // ignore
     }
-  }, [records, patient]);
+  }, [records, signingDoctor, patient]);
   const [showNew, setShowNew] = useState(false);
   const [topic, setTopic] = useState('');
   const [location, setLocation] = useState('');
@@ -142,6 +154,23 @@ export default function EmrDiscussionPage() {
     }, 100);
   };
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '疑难病例讨论' }).catch(() => {});
+      }).catch(() => {});
+      return;
+    }
+    // fallback：找主要内容容器
+    const card = document.querySelector('main > div > .space-y-4 > div:nth-child(2)');
+    if (card instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(card, { fileName: '疑难病例讨论' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
@@ -165,6 +194,10 @@ export default function EmrDiscussionPage() {
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
+          </Button>
+          <Button variant="outline" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" />
+            导出图片
           </Button>
           <Button variant="default" onClick={() => setShowNew(true)}>
             <Plus className="w-4 h-4 mr-1" />
@@ -326,11 +359,32 @@ export default function EmrDiscussionPage() {
               </div>
             </div>
             <div className="flex justify-end mt-4 pt-3 border-t border-slate-100">
-              <DoctorSignature doctorName={record.chairman} showImage={record.signed} />
+              <span className="text-xs text-slate-400">主持人：{record.chairman}</span>
             </div>
           </CardContent>
         </Card>
       ))}
+
+      {/* 签名区 */}
+      <Card>
+        <CardContent className="py-4 flex justify-end">
+          <SignatureSelect
+            role="doctor"
+            value={signingDoctor || undefined}
+            label="主持人签名"
+            editable
+            variant="text"
+            onSelect={(doc) => {
+              setSigningDoctor(doc.name);
+              toast.success('签名成功');
+            }}
+            onRevoke={() => {
+              setSigningDoctor('');
+              toast.info('已撤销签名');
+            }}
+          />
+        </CardContent>
+      </Card>
 
       {/* 打印专用DOM */}
       <div id="print-content" className="hidden">
@@ -378,15 +432,9 @@ export default function EmrDiscussionPage() {
                     <div style={{ fontWeight: 'bold', marginBottom: '6px' }}>总结意见</div>
                     <pre className="print-pre">{record.conclusion}</pre>
                   </div>
-                  {record.signed && (
-                       <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px', height: '32px', overflow: 'hidden', alignItems: 'flex-end' }}>
-                       <Image
-                         src={getDoctorSignature(record.chairman)}
-                         alt="主持人签名"
-                         style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                       />
-                     </div>
-                  )}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '10px' }}>
+                    <span style={{ fontSize: '13px', color: '#64748b' }}>主持人：{record.chairman}</span>
+                  </div>
                 </div>
               ))
             )}
@@ -394,13 +442,15 @@ export default function EmrDiscussionPage() {
           <div className="print-signature-block">
             <div className="print-signature-row">
               <div className="print-signature-label">医师签名：</div>
-              <div className="print-signature-img">
-                 <Image
-                   src={getDoctorSignature('乐可')}
-                   alt="医师签名"
-                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                 />
-              </div>
+               <div className="print-signature-img">
+                 {signingDoctor && (
+                    <Image
+                      src={getSignatureByName(signingDoctor, 'doctor')}
+                      alt="医师签名"
+                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                    />
+                 )}
+               </div>
             </div>
             <div className="print-signature-row">
               <div className="print-signature-label">日期：</div>

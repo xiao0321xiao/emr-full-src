@@ -10,6 +10,7 @@ import {
   Eye,
   Clock,
   MessageSquare,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -17,12 +18,12 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -40,10 +41,8 @@ export default function EmrDeathRecordPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [recordContent, setRecordContent] = useState('');
   const [discussionContent, setDiscussionContent] = useState('');
-  const [doctorName, setDoctorName] = useState('');
-  const [doctorSigned, setDoctorSigned] = useState(false);
+  const [signingDoctor, setSigningDoctor] = useState('');
   const [hostDoctorName, setHostDoctorName] = useState('');
-  const [hostDoctorSigned, setHostDoctorSigned] = useState(false);
 
   const STORAGE_KEY = 'emr_death_record';
 
@@ -52,10 +51,8 @@ export default function EmrDeathRecordPage() {
     if (!patient) {
       setRecordContent('');
       setDiscussionContent('');
-      setDoctorName('');
-      setDoctorSigned(false);
+      setSigningDoctor('');
       setHostDoctorName('');
-      setHostDoctorSigned(false);
       setDeathTime('');
       setIsEditing(false);
       return;
@@ -67,28 +64,22 @@ export default function EmrDeathRecordPage() {
         const data = JSON.parse(saved);
         setRecordContent(data.recordContent || '');
         setDiscussionContent(data.discussionContent || '');
-        setDoctorName(data.doctorName || '');
-        setDoctorSigned(!!data.doctorSigned);
+        setSigningDoctor(data.signingDoctor || '');
         setHostDoctorName(data.hostDoctorName || '');
-        setHostDoctorSigned(!!data.hostDoctorSigned);
         setDeathTime(data.deathTime || '');
       } else {
         setRecordContent('');
         setDiscussionContent('');
-        setDoctorName('');
-        setDoctorSigned(false);
+        setSigningDoctor('');
         setHostDoctorName('');
-        setHostDoctorSigned(false);
         setDeathTime('');
       }
       setIsEditing(false);
     } catch {
       setRecordContent('');
       setDiscussionContent('');
-      setDoctorName('');
-      setDoctorSigned(false);
+      setSigningDoctor('');
       setHostDoctorName('');
-      setHostDoctorSigned(false);
       setDeathTime('');
     }
   }, [patient]);
@@ -126,10 +117,8 @@ export default function EmrDeathRecordPage() {
       localStorage.setItem(key, JSON.stringify({
         recordContent,
         discussionContent,
-        doctorName,
-        doctorSigned,
+        signingDoctor,
         hostDoctorName,
-        hostDoctorSigned,
         deathTime,
       }));
       toast.success('记录已保存');
@@ -144,21 +133,28 @@ export default function EmrDeathRecordPage() {
     window.print();
   };
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '死亡记录' }).catch(() => {});
+      }).catch(() => {});
+      return;
+    }
+    // fallback：找主要内容容器
+    const card = document.querySelector('main > div > .space-y-4 > div:nth-child(2)');
+    if (card instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(card, { fileName: '死亡记录' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const handleSubmit = () => {
     toast.success('已提交审核');
   };
 
-  const handleDoctorSelect = (doctor: { name: string }) => {
-    const name = doctor.name;
-    setDoctorName(name);
-    setDoctorSigned(true);
-  };
 
-  const handleHostDoctorSelect = (doctor: { name: string }) => {
-    const name = doctor.name;
-    setHostDoctorName(name);
-    setHostDoctorSigned(true);
-  };
 
   return (
     <div className="space-y-4">
@@ -258,6 +254,10 @@ export default function EmrDeathRecordPage() {
                 <Printer className="w-4 h-4 mr-1" />
                 打印
               </Button>
+              <Button variant="outline" onClick={handleExportImage}>
+                <ImageIcon className="w-4 h-4 mr-1" />
+                导出图片
+              </Button>
               {isEditing && (
                 <Button variant="outline" onClick={handleSave}>
                   <Save className="w-4 h-4 mr-1" />
@@ -321,12 +321,21 @@ export default function EmrDeathRecordPage() {
                   {isEditing && (
                     <div className="text-xs text-blue-500 mb-1 text-right">（点击选择签名）</div>
                   )}
-                  <DoctorSignature
-                    doctorName={doctorName}
-                    showImage={doctorSigned}
-                    editable={isEditing}
-                    onSelect={handleDoctorSelect}
-                  />
+                   <SignatureSelect
+                     role="doctor"
+                     value={signingDoctor || undefined}
+                     label="医师签名"
+                     editable
+                     variant="text"
+                     onSelect={(doc) => {
+                       setSigningDoctor(doc.name);
+                       toast.success('签名成功');
+                     }}
+                     onRevoke={() => {
+                       setSigningDoctor('');
+                       toast.info('已撤销签名');
+                     }}
+                   />
                 </div>
               </div>
             </div>
@@ -358,13 +367,21 @@ export default function EmrDeathRecordPage() {
                   {isEditing && (
                     <div className="text-xs text-blue-500 mb-1 text-right">（点击选择签名）</div>
                   )}
-                  <DoctorSignature
-                    doctorName={hostDoctorName}
-                    label="主持人"
-                    showImage={hostDoctorSigned}
-                    editable={isEditing}
-                    onSelect={handleHostDoctorSelect}
-                  />
+                   <SignatureSelect
+                     role="doctor"
+                     value={hostDoctorName || undefined}
+                     label="主持人签名"
+                     editable
+                     variant="text"
+                     onSelect={(doc) => {
+                       setHostDoctorName(doc.name);
+                       toast.success('签名成功');
+                     }}
+                     onRevoke={() => {
+                       setHostDoctorName('');
+                       toast.info('已撤销签名');
+                     }}
+                   />
                 </div>
               </div>
             </div>
@@ -410,9 +427,9 @@ export default function EmrDeathRecordPage() {
             <div className="print-signature-row">
               <div className="print-signature-label">医师签名：</div>
               <div className="print-signature-img">
-                {doctorSigned && (
+                {signingDoctor && (
                    <Image
-                     src={getDoctorSignature(doctorName)}
+                     src={getSignatureByName(signingDoctor, 'doctor')}
                      alt="医师签名"
                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                    />

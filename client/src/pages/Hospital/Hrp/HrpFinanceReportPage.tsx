@@ -20,31 +20,11 @@ import {
   SelectItem,
 } from '@client/src/components/ui/select';
 
-const MONTHLY_DATA = [
-  { month: '2024-01', revenue: 1890000, expense: 1280000, profit: 610000, margin: '32.3%' },
-  { month: '2023-12', revenue: 2050000, expense: 1320000, profit: 730000, margin: '35.6%' },
-  { month: '2023-11', revenue: 1820000, expense: 1180000, profit: 640000, margin: '35.2%' },
-  { month: '2023-10', revenue: 2150000, expense: 1420000, profit: 730000, margin: '34.0%' },
-  { month: '2023-09', revenue: 1950000, expense: 1290000, profit: 660000, margin: '33.8%' },
-  { month: '2023-08', revenue: 1780000, expense: 1150000, profit: 630000, margin: '35.4%' },
-];
+const MONTHLY_DATA: Array<{ month: string; revenue: number; expense: number; profit: number; margin: string }> = [];
 
-const QUARTERLY_DATA = [
-  { quarter: 'Q1 2023', revenue: 5200000, expense: 3450000, profit: 1750000, margin: '33.7%' },
-  { quarter: 'Q2 2023', revenue: 5800000, expense: 3780000, profit: 2020000, margin: '34.8%' },
-  { quarter: 'Q3 2023', revenue: 5680000, expense: 3860000, profit: 1820000, margin: '32.0%' },
-  { quarter: 'Q4 2023', revenue: 6000000, expense: 3950000, profit: 2050000, margin: '34.2%' },
-];
+const QUARTERLY_DATA: Array<{ quarter: string; revenue: number; expense: number; profit: number; margin: string }> = [];
 
-const DEPT_REVENUE = [
-  { dept: '心血管内科', revenue: 485000, expense: 298000, profit: 187000, ratio: '25.7%' },
-  { dept: '外科', revenue: 420000, expense: 265000, profit: 155000, ratio: '22.2%' },
-  { dept: 'ICU', revenue: 156000, expense: 185000, profit: -29000, ratio: '8.3%' },
-  { dept: '儿科', revenue: 198000, expense: 156000, profit: 42000, ratio: '10.5%' },
-  { dept: '妇产科', revenue: 245000, expense: 175000, profit: 70000, ratio: '13.0%' },
-  { dept: '精神科', revenue: 178000, expense: 135000, profit: 43000, ratio: '9.4%' },
-  { dept: '急诊/检验科', revenue: 210000, expense: 168000, profit: 42000, ratio: '11.1%' },
-];
+const DEPT_REVENUE: Array<{ dept: string; revenue: number; expense: number; profit: number; ratio: string }> = [];
 
 export default function HrpFinanceReportPage() {
   const [period, setPeriod] = useState('month');

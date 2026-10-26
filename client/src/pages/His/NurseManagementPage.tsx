@@ -1,0 +1,354 @@
+import { useState, useMemo } from 'react';
+import { UserRound, Plus, Edit2, Search, Stethoscope } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '@client/src/components/ui/select';
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@client/src/components/ui/table';
+import { Badge } from '@client/src/components/ui/badge';
+import { toast } from 'sonner';
+import { DEFAULT_NURSES, type Nurse } from '@client/src/data/nurses';
+
+const NURSE_TITLE_OPTIONS = [
+  '护士',
+  '护师',
+  '主管护师',
+  '副主任护师',
+  '主任护师',
+];
+
+const NURSE_LEVEL_OPTIONS = [
+  'N0',
+  'N1',
+  'N2',
+  'N3',
+  'N4',
+];
+
+export default function NurseManagementPage() {
+  const [nurses, setNurses] = useState<Nurse[]>(DEFAULT_NURSES);
+  const [searchName, setSearchName] = useState('');
+  const [filterDept, setFilterDept] = useState<string>('all');
+  const [filterTitle, setFilterTitle] = useState<string>('all');
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const [formName, setFormName] = useState('');
+  const [formEmpNo, setFormEmpNo] = useState('');
+  const [formDepartment, setFormDepartment] = useState('');
+  const [formTitle, setFormTitle] = useState('');
+  const [formLevel, setFormLevel] = useState('');
+
+  const departmentOptions = useMemo(() => {
+    const depts = new Set<string>();
+    DEFAULT_NURSES.forEach((n) => depts.add(n.department));
+    return Array.from(depts).sort();
+  }, []);
+
+  const filteredNurses = useMemo(() => {
+    return nurses.filter((nurse) => {
+      if (searchName && !nurse.name.includes(searchName.trim())) return false;
+      if (filterDept !== 'all' && nurse.department !== filterDept) return false;
+      if (filterTitle !== 'all' && nurse.title !== filterTitle) return false;
+      return true;
+    });
+  }, [nurses, searchName, filterDept, filterTitle]);
+
+  const openCreate = () => {
+    setEditingId(null);
+    setFormName('');
+    setFormEmpNo('');
+    setFormDepartment('');
+    setFormTitle('');
+    setFormLevel('');
+    setDialogOpen(true);
+  };
+
+  const openEdit = (nurse: Nurse) => {
+    setEditingId(nurse.id);
+    setFormName(nurse.name);
+    setFormEmpNo(nurse.empNo || '');
+    setFormDepartment(nurse.department);
+    setFormTitle(nurse.title);
+    setFormLevel(nurse.level || '');
+    setDialogOpen(true);
+  };
+
+  const handleSubmit = () => {
+    if (!formName.trim()) {
+      toast.error('请输入护士姓名');
+      return;
+    }
+    if (!formDepartment) {
+      toast.error('请选择科室');
+      return;
+    }
+    if (!formTitle) {
+      toast.error('请选择职称');
+      return;
+    }
+
+    const payload: Omit<Nurse, 'id'> & { id?: string } = {
+      name: formName.trim(),
+      empNo: formEmpNo.trim() || undefined,
+      department: formDepartment,
+      title: formTitle,
+      level: formLevel || undefined,
+      hasSignature: true,
+    };
+
+    if (editingId) {
+      setNurses((prev) =>
+        prev.map((n) => (n.id === editingId ? { ...n, ...payload, id: editingId } : n))
+      );
+      toast.success('护士信息已更新');
+    } else {
+      const newId = `n${Date.now()}`;
+      setNurses((prev) => [{ ...payload, id: newId } as Nurse, ...prev]);
+      toast.success(`已添加护士：${formName.trim()}`);
+    }
+    setDialogOpen(false);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">护士档案</h1>
+          <p className="text-sm text-slate-500 mt-1">
+            管理全院护士档案，共 {nurses.length} 人
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button onClick={openCreate}>
+            <Plus className="w-4 h-4 mr-2" />
+            添加护士
+          </Button>
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-medium flex items-center gap-2">
+            <UserRound className="w-4 h-4 text-blue-600" />
+            筛选条件
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <div className="flex flex-wrap items-end gap-4">
+            <div className="space-y-2 flex-1 min-w-[200px] max-w-[280px]">
+              <Label htmlFor="nurse-search-name">姓名</Label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input
+                  id="nurse-search-name"
+                  value={searchName}
+                  onChange={(e) => setSearchName(e.target.value)}
+                  placeholder="输入姓名搜索"
+                  className="pl-9"
+                />
+              </div>
+            </div>
+            <div className="space-y-2 w-[200px]">
+              <Label htmlFor="nurse-filter-dept">科室</Label>
+              <Select value={filterDept} onValueChange={setFilterDept}>
+                <SelectTrigger id="nurse-filter-dept">
+                  <SelectValue placeholder="全部科室" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部科室</SelectItem>
+                  {departmentOptions.map((dept) => (
+                    <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2 w-[200px]">
+              <Label htmlFor="nurse-filter-title">职称</Label>
+              <Select value={filterTitle} onValueChange={setFilterTitle}>
+                <SelectTrigger id="nurse-filter-title">
+                  <SelectValue placeholder="全部职称" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部职称</SelectItem>
+                  {NURSE_TITLE_OPTIONS.map((t) => (
+                    <SelectItem key={t} value={t}>{t}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSearchName('');
+                setFilterDept('all');
+                setFilterTitle('all');
+              }}
+            >
+              重置
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-medium flex items-center gap-2">
+            <Stethoscope className="w-4 h-4 text-blue-600" />
+            护士列表
+            <Badge variant="secondary" className="ml-1 text-xs font-normal">
+              {filteredNurses.length} 人
+            </Badge>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {filteredNurses.length === 0 ? (
+            <div className="text-center py-12 text-slate-400">
+              <UserRound className="w-12 h-12 mx-auto mb-3 opacity-30" />
+              <p>暂无符合条件的护士</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[120px]">工号</TableHead>
+                    <TableHead>姓名</TableHead>
+                    <TableHead>科室</TableHead>
+                    <TableHead>职称</TableHead>
+                    <TableHead className="text-right w-40">操作</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredNurses.map((nurse) => (
+                    <TableRow key={nurse.id}>
+                      <TableCell className="text-slate-500 font-mono text-sm">
+                        {nurse.empNo || '-'}
+                      </TableCell>
+                      <TableCell className="font-medium text-slate-800">
+                        {nurse.name}
+                      </TableCell>
+                      <TableCell className="text-slate-600">
+                        {nurse.department}
+                      </TableCell>
+                      <TableCell className="text-slate-600">
+                        {nurse.title}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button variant="ghost" size="sm" onClick={() => openEdit(nurse)}>
+                          <Edit2 className="w-3.5 h-3.5 mr-1" />
+                          查看/编辑
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 添加/编辑护士对话框 */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{editingId ? '编辑护士' : '添加护士'}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="nurse-name">姓名 <span className="text-red-500">*</span></Label>
+                <Input
+                  id="nurse-name"
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  placeholder="请输入护士姓名"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="nurse-empno">工号</Label>
+                <Input
+                  id="nurse-empno"
+                  value={formEmpNo}
+                  onChange={(e) => setFormEmpNo(e.target.value)}
+                  placeholder="如 N0001"
+                />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="nurse-department">科室 <span className="text-red-500">*</span></Label>
+              <Select value={formDepartment} onValueChange={setFormDepartment}>
+                <SelectTrigger id="nurse-department">
+                  <SelectValue placeholder="请选择科室" />
+                </SelectTrigger>
+                <SelectContent>
+                  {departmentOptions.map((dept) => (
+                    <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="nurse-title">职称 <span className="text-red-500">*</span></Label>
+                <Select value={formTitle} onValueChange={setFormTitle}>
+                  <SelectTrigger id="nurse-title">
+                    <SelectValue placeholder="请选择职称" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {NURSE_TITLE_OPTIONS.map((t) => (
+                      <SelectItem key={t} value={t}>{t}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="nurse-level">层级</Label>
+                <Select value={formLevel} onValueChange={setFormLevel}>
+                  <SelectTrigger id="nurse-level">
+                    <SelectValue placeholder="请选择层级" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {NURSE_LEVEL_OPTIONS.map((l) => (
+                      <SelectItem key={l} value={l}>{l}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+              取消
+            </Button>
+            <Button onClick={handleSubmit}>
+              {editingId ? '保存修改' : '添加'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

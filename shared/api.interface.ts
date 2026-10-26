@@ -1020,6 +1020,13 @@ export interface HisStatisticsOverview {
   deptRevenueRanking: { deptName: string; revenue: number }[];
 }
 
+export interface MedicalRecordsStatisticsResponse {
+  inShelf: number;
+  dischargedThisMonth: number;
+  pendingArchive: number;
+  borrowing: number;
+}
+
 // ========== HIS 用户系统 ==========
 
 export type HisUserRole = 'admin' | 'doctor' | 'nurse' | 'pharmacist' | 'cashier' | 'therapist';

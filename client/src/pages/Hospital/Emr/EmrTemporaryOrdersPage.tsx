@@ -9,6 +9,7 @@ import {
   Search,
   Save,
   FileText,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -245,6 +246,22 @@ export default function EmrTemporaryOrdersPage() {
     setTimeout(() => window.print(), 300);
   };
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content]');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '临时医嘱单' }).catch(() => {});
+      }).catch(() => {});
+      return;
+    }
+    const fallback = document.querySelector('main > div > .space-y-4 > div:nth-child(2), .print-content');
+    if (fallback instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(fallback, { fileName: '临时医嘱单' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const handleSave = () => {
     if (!patient) {
       toast.error('请先选择患者');
@@ -279,6 +296,10 @@ export default function EmrTemporaryOrdersPage() {
           </Button>
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />打印
+          </Button>
+          <Button variant="outline" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" />
+            导出图片
           </Button>
           <Button onClick={() => setShowAdd(true)}>
             <Plus className="w-4 h-4 mr-1" />新开医嘱

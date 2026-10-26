@@ -11,6 +11,7 @@ import {
   Edit3,
   Clock,
   AlertTriangle,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@client/src/components/ui/button';
@@ -108,6 +109,18 @@ export default function StocktakePage() {
       diff: orders.reduce((acc, o) => acc + o.diffSummary.more + o.diffSummary.less, 0),
     };
   }, [orders]);
+
+  const handleExportImage = () => {
+    // 导出弹窗内的盘点单内容区域
+    const dialog = document.querySelector('[role="dialog"]');
+    if (!dialog) return;
+    const content = dialog.querySelector('.space-y-3');
+    if (content instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(content, { fileName: '盘点单' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
 
   const handleCreate = () => {
     if (!newTitle.trim()) {
@@ -523,6 +536,9 @@ export default function StocktakePage() {
             <Button variant="outline" onClick={() => setViewOrder(null)}>关闭</Button>
             <Button variant="outline" onClick={() => viewOrder && handlePrint(viewOrder)}>
               <Printer size={14} className="mr-1" /> 打印盘点单
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon size={14} className="mr-1" /> 导出图片
             </Button>
             {viewOrder?.status === 'processing' && (
               <>

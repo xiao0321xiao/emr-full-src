@@ -28,8 +28,9 @@ import type {
    HisDeposit,
    CreateDepositRequest,
    HisDischargeSummary,
-   HisInpatientRecordHome,
-   HisStatisticsOverview,
+    HisInpatientRecordHome,
+    HisStatisticsOverview,
+    MedicalRecordsStatisticsResponse,
    HisBatchDeleteResponse,
    HisLoginResponse,
    HisLoginRequest,
@@ -332,6 +333,11 @@ export async function upsertInpatientRecordHome(inpatientId: string, data: Parti
 
 export async function getStatisticsOverview(): Promise<HisStatisticsOverview> {
   const res = await axiosForBackend.get('/api/his/statistics/overview');
+  return res.data;
+}
+
+export async function getMedicalRecordsStatistics(): Promise<MedicalRecordsStatisticsResponse> {
+  const res = await axiosForBackend.get('/api/his/statistics/medical-records');
   return res.data;
 }
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   ClipboardList,
   Save,
+  Image as ImageIcon,
   Printer,
   Plus,
   Calendar,
@@ -117,6 +118,18 @@ export default function IcuHandoverPage() {
 
   const handlePrint = (record: HandoverRecord) => {
     toast.success(`正在打印 ${record.date} ${record.shift} 交班记录`);
+  };
+
+  const handleExportImage = (record: HandoverRecord) => {
+    let node = document.querySelector('[data-print-content]');
+    if (!(node instanceof HTMLElement)) {
+      node = document.querySelector('.print-content, main > div > .space-y-4 > div:nth-child(2)');
+    }
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: 'ICU交班记录' }).catch(() => {});
+      }).catch(() => {});
+    }
   };
 
   const handleDelete = (id: string) => {
@@ -334,6 +347,14 @@ export default function IcuHandoverPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={() => handleExportImage(r)}
+                      >
+                        <ImageIcon className="w-3 h-3 mr-0.5" /> 导出图片
+                      </Button>
                       <Button
                         variant="ghost"
                         size="sm"

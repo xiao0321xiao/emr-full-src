@@ -7,12 +7,13 @@ import {
   Plus,
   User,
   FileText,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
@@ -20,7 +21,7 @@ import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSel
 import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 interface TransferRecord {
   id: string;
@@ -39,6 +40,8 @@ const INITIAL_RECORDS: TransferRecord[] = [];
 
 export default function EmrTransferPage() {
   const [records, setRecords] = useState<TransferRecord[]>([]);
+  const [signingFromDoctor, setSigningFromDoctor] = useState('');
+  const [signingToDoctor, setSigningToDoctor] = useState('');
   const [patient, setPatient] = useState<Patient | null>(null);
 
   const STORAGE_KEY = 'emr_transfer';
@@ -47,6 +50,8 @@ export default function EmrTransferPage() {
   useEffect(() => {
     if (!patient) {
       setRecords([]);
+      setSigningFromDoctor('');
+      setSigningToDoctor('');
       setShowNew(false);
       return;
     }
@@ -54,13 +59,26 @@ export default function EmrTransferPage() {
       const key = `${STORAGE_KEY}_${patient.id}`;
       const saved = localStorage.getItem(key);
       if (saved) {
-        setRecords(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setRecords(parsed);
+          setSigningFromDoctor('');
+          setSigningToDoctor('');
+        } else {
+          setRecords(parsed.records || []);
+          setSigningFromDoctor(parsed.signingFromDoctor || '');
+          setSigningToDoctor(parsed.signingToDoctor || '');
+        }
       } else {
         setRecords([]);
+        setSigningFromDoctor('');
+        setSigningToDoctor('');
       }
       setShowNew(false);
     } catch {
       setRecords([]);
+      setSigningFromDoctor('');
+      setSigningToDoctor('');
     }
   }, [patient]);
 
@@ -69,11 +87,11 @@ export default function EmrTransferPage() {
     if (!patient) return;
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify(records));
+      localStorage.setItem(key, JSON.stringify({ records, signingFromDoctor, signingToDoctor }));
     } catch {
       // ignore
     }
-  }, [records, patient]);
+  }, [records, signingFromDoctor, signingToDoctor, patient]);
   const [showNew, setShowNew] = useState(false);
   const [fromDept, setFromDept] = useState('');
   const [toDept, setToDept] = useState('');
@@ -129,6 +147,23 @@ export default function EmrTransferPage() {
     }, 100);
   };
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '转科记录' }).catch(() => {});
+      }).catch(() => {});
+      return;
+    }
+    // fallback：找主要内容容器
+    const card = document.querySelector('main > div > .space-y-4 > div:nth-child(2)');
+    if (card instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(card, { fileName: '转科记录' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-4">
@@ -152,6 +187,10 @@ export default function EmrTransferPage() {
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
+          </Button>
+          <Button variant="outline" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" />
+            导出图片
           </Button>
           <Button variant="default" onClick={() => setShowNew(true)}>
             <Plus className="w-4 h-4 mr-1" />
@@ -277,19 +316,49 @@ export default function EmrTransferPage() {
                 </p>
               </div>
               <div className="flex justify-between mt-4 pt-3 border-t border-slate-100">
-                <div>
-                  <div className="text-xs text-slate-400 mb-1">转出医师签名</div>
-                  <DoctorSignature doctorName={record.fromDoctor} showImage={record.signed} label="" />
-                </div>
-                <div>
-                  <div className="text-xs text-slate-400 mb-1 text-right">转入医师签名</div>
-                  <DoctorSignature doctorName={record.toDoctor} showImage={record.signed} label="" />
-                </div>
+                <div className="text-xs text-slate-400">转出医师：{record.fromDoctor}</div>
+                <div className="text-xs text-slate-400">转入医师：{record.toDoctor}</div>
               </div>
             </div>
           </CardContent>
         </Card>
       ))}
+
+      {/* 签名区 */}
+      <Card>
+        <CardContent className="py-4 flex justify-between">
+          <SignatureSelect
+            role="doctor"
+            value={signingFromDoctor || undefined}
+            label="转出医师签名"
+            editable
+            variant="text"
+            onSelect={(doc) => {
+              setSigningFromDoctor(doc.name);
+              toast.success('转出医师签名成功');
+            }}
+            onRevoke={() => {
+              setSigningFromDoctor('');
+              toast.info('已撤销转出医师签名');
+            }}
+          />
+          <SignatureSelect
+            role="doctor"
+            value={signingToDoctor || undefined}
+            label="转入医师签名"
+            editable
+            variant="text"
+            onSelect={(doc) => {
+              setSigningToDoctor(doc.name);
+              toast.success('转入医师签名成功');
+            }}
+            onRevoke={() => {
+              setSigningToDoctor('');
+              toast.info('已撤销转入医师签名');
+            }}
+          />
+        </CardContent>
+      </Card>
 
       {/* 打印专用DOM */}
       <div id="print-content" className="hidden">
@@ -339,37 +408,43 @@ export default function EmrTransferPage() {
                     <pre className="print-pre">{record.conditionSummary}</pre>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '14px' }}>
-                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
-                      <span style={{ fontSize: '14px', color: '#475569' }}>转出医师：</span>
-                      {record.signed && (
-                         <Image
-                           src={getDoctorSignature(record.fromDoctor)}
-                           alt="转出签名"
-                           style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                         />
-                      )}
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
-                      <span style={{ fontSize: '14px', color: '#475569' }}>转入医师：</span>
-                      {record.signed && (
-                         <Image
-                           src={getDoctorSignature(record.toDoctor)}
-                           alt="转入签名"
-                           style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                         />
-                      )}
-                    </div>
+                    <div style={{ fontSize: '13px', color: '#64748b' }}>转出医师：{record.fromDoctor}</div>
+                    <div style={{ fontSize: '13px', color: '#64748b' }}>转入医师：{record.toDoctor}</div>
                   </div>
                 </div>
               ))
             )}
           </div>
-          <div className="print-signature-block">
-            <div className="print-signature-row">
-              <div className="print-signature-label">日期：</div>
-              <div className="print-signature-value">{printDate}</div>
-            </div>
-          </div>
+           <div className="print-signature-block">
+             <div className="print-signature-row">
+               <div className="print-signature-label">转出医师签名：</div>
+               <div className="print-signature-img">
+                 {signingFromDoctor && (
+                    <Image
+                      src={getSignatureByName(signingFromDoctor, 'doctor')}
+                      alt="转出医师签名"
+                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                    />
+                 )}
+               </div>
+             </div>
+             <div className="print-signature-row">
+               <div className="print-signature-label">转入医师签名：</div>
+               <div className="print-signature-img">
+                 {signingToDoctor && (
+                    <Image
+                      src={getSignatureByName(signingToDoctor, 'doctor')}
+                      alt="转入医师签名"
+                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                    />
+                 )}
+               </div>
+             </div>
+             <div className="print-signature-row">
+               <div className="print-signature-label">日期：</div>
+               <div className="print-signature-value">{printDate}</div>
+             </div>
+           </div>
         </div>
       </div>
 

@@ -15,6 +15,7 @@ import {
    CheckSquare,
    Square,
    Printer,
+   Image as ImageIcon,
  } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -636,6 +637,29 @@ export default function ClinicRecordsPage() {
     } catch (err) {
       logger.error('打印住院证失败', err);
       toast.error('打印住院证失败');
+    }
+  };
+
+  // 导出住院证图片
+  const handleExportHospitalCert = async (certId: string): Promise<void> => {
+    try {
+      const cert = await getHospitalCertificate(certId);
+      const HospitalCertificatePrint = (await import('@client/src/components/HospitalCertificatePrint')).default;
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const html = renderToStaticMarkup(<HospitalCertificatePrint data={cert} />);
+      const container = document.createElement('div');
+      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;';
+      container.innerHTML = html;
+      document.body.appendChild(container);
+      try {
+        const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+        await exportA4PagedImages(container, { fileName: '住院证' });
+      } finally {
+        if (container.parentNode) container.parentNode.removeChild(container);
+      }
+    } catch (err) {
+      logger.error('导出住院证图片失败', err);
+      toast.error('导出图片失败');
     }
   };
 
@@ -1731,15 +1755,23 @@ export default function ClinicRecordsPage() {
                             </div>
                           </div>
                            <div className="flex items-center gap-2 flex-shrink-0 ml-3">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handlePrintHospitalCert(cert.id)}
-                            >
-                              <Printer className="w-3.5 h-3.5 mr-1" />
-                              打印
-                            </Button>
-                           </div>
+                             <Button
+                               variant="outline"
+                               size="sm"
+                               onClick={() => handlePrintHospitalCert(cert.id)}
+                             >
+                               <Printer className="w-3.5 h-3.5 mr-1" />
+                               打印
+                             </Button>
+                             <Button
+                               variant="outline"
+                               size="sm"
+                               onClick={() => handleExportHospitalCert(cert.id)}
+                             >
+                               <ImageIcon className="w-3.5 h-3.5 mr-1" />
+                               导出图片
+                             </Button>
+                            </div>
                         </div>
                        ))}
                     </div>
