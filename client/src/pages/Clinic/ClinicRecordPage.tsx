@@ -1466,10 +1466,10 @@ const ClinicRecordPage = () => {
   <div class="patient-extra">
     <span>就诊方式：${record.visitMethod || '____________'}</span>
     <span>查体合作度：${record.cooperation || '____________'}</span>
-    <span>职业：${record.occupation || '____________'}</span>
     <span>文化程度：${record.education || '____________'}</span>
-    <span>民族：${record.ethnicity || '____________'}</span>
-    <span>籍贯：${record.nativePlace || '____________'}</span>
+    <span>民${'\u3000\u3000'}族：${record.ethnicity || '____________'}</span>
+    <span>籍${'\u3000\u3000\u3000'}贯：${record.nativePlace || '____________'}</span>
+    <span>职${'\u3000\u3000'}业：${record.occupation || '____________'}</span>
     <span class="full-width">住址：${record.address || '________________________________________'}</span>
   </div>
     <div class="patient-row second">
@@ -1989,14 +1989,14 @@ const ClinicRecordPage = () => {
          className="py-1.5 border-b"
          style={{ borderColor: '#2d3748' }}
        >
-         <div className="grid grid-cols-3 gap-x-4 gap-y-1 text-sm">
-           <span>就诊方式：{record.visitMethod || '____________'}</span>
-           <span>查体合作度：{record.cooperation || '____________'}</span>
-            <span>职业：{record.occupation || '____________'}</span>
-            <span>文化程度：{record.education || '____________'}</span>
-              <span>民{'\u3000\u3000'}族：{record.ethnicity || '____________'}</span>
-             <span>籍{'\u3000\u3000\u3000'}贯：{record.nativePlace || '____________'}</span>
-           <span className="col-span-2">住址：{record.address || '________________________________________'}</span>
+          <div className="grid grid-cols-3 gap-x-4 gap-y-1 text-sm">
+            <span>就诊方式：{record.visitMethod || '____________'}</span>
+            <span>查体合作度：{record.cooperation || '____________'}</span>
+             <span>文化程度：{record.education || '____________'}</span>
+               <span>民{'\u3000\u3000'}族：{record.ethnicity || '____________'}</span>
+              <span>籍{'\u3000\u3000\u3000'}贯：{record.nativePlace || '____________'}</span>
+            <span>职{'\u3000\u3000'}业：{record.occupation || '____________'}</span>
+            <span className="col-span-3">住址：{record.address || '________________________________________'}</span>
          </div>
        </div>
 
