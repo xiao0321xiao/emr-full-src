@@ -1,6 +1,6 @@
 // 床位数据（mock）
 // 用于床位选择、床位分配等场景
-// 命名规则：科室 → 科室名 + 中文数字 + 病区（如精神科 → 精神一病区、精神二病区...）
+// 命名规则：科室 → 科室全名 + 中文数字 + 病区（如精神科 → 精神科一病区、精神科二病区...）
 // 每病区 100 张床位（001床-100床）
 
 export type BedStatus = 'empty' | 'occupied' | 'cleaning' | 'maintenance';
@@ -10,7 +10,7 @@ export interface BedItem {
   id: string;
   bedNo: string;         // 床号（001-100）
   department: string;    // 科室（如 精神科）
-  ward: string;          // 病区（如 精神一病区）
+  ward: string;          // 病区（如 精神科一病区）
   roomNo: string;        // 房间号
   bedType: BedType;      // 床位类型
   status: BedStatus;     // 床位状态
@@ -106,16 +106,13 @@ function generateBeds(): BedItem[] {
   for (const dept of INPATIENT_DEPARTMENTS) {
     const isIcu = dept.name === 'ICU';
     for (let wardIdx = 1; wardIdx <= dept.wards; wardIdx++) {
-      // ICU 不编号，其他用「科名去科+中文数字+病区」格式
-      // 如 精神科 → 精神一病区、精神二病区
+      // ICU 不编号，其他用「科室全名+中文数字+病区」格式
+      // 如 精神科 → 精神科一病区、精神科二病区
       let wardName: string;
       if (isIcu) {
         wardName = 'ICU';
       } else {
-        const deptBase = dept.name.endsWith('科')
-          ? dept.name.slice(0, -1)
-          : dept.name;
-        wardName = `${deptBase}${numberToChinese(wardIdx)}病区`;
+        wardName = `${dept.name}${numberToChinese(wardIdx)}病区`;
       }
 
       for (let bedNum = 1; bedNum <= BEDS_PER_WARD; bedNum++) {

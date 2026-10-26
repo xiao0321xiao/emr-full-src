@@ -566,14 +566,26 @@ import { AUXILIARY_EXAM_CATEGORIES } from './auxiliary-exam';
 export function convertScaleDetailsToChinese(details: string): string {
   if (!details) return details;
   let result = details;
-  // 按 key 长度降序排列，避免短 key 先替换掉长 key 的一部分
   const sortedScales = [...PSYCHOLOGICAL_ASSESSMENT_SCALES]
     .filter((s) => s.key && s.name)
     .sort((a, b) => b.key.length - a.key.length);
   for (const scale of sortedScales) {
     const escaped = scale.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(escaped, 'g');
-    result = result.replace(regex, scale.name);
+    const regex = new RegExp(
+      `(^|[^（(\w])${escaped}(?=[，、；）)\s]|$)`,
+      'g',
+    );
+    result = result.replace(regex, `$1${scale.name}`);
+  }
+  for (const scale of sortedScales) {
+    const pattern = new RegExp(
+      `${scale.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[（(]${scale.name}[）)]`,
+      'g',
+    );
+    result = result.replace(
+      pattern,
+      `${scale.name}(${scale.englishAbbr || scale.key})`,
+    );
   }
   return result;
 }

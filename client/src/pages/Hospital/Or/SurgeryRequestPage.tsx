@@ -43,6 +43,7 @@ import { Label } from '@client/src/components/ui/label';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
+import * as hisApi from '@client/src/api/his';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
@@ -130,25 +131,58 @@ export default function SurgeryRequestPage() {
   useEffect(() => {
     const loadPatients = async () => {
       try {
-        const res = await axiosForBackend.get('/api/his/patients/search?keyword=&page=1&pageSize=50');
-        const data = res.data as { items?: Array<Record<string, unknown>> };
-        if (data && Array.isArray(data.items)) {
-          const mapped: Patient[] = data.items.map((item: Record<string, unknown>) => ({
-            id: String(item.patientNo ?? ''),
-            name: String(item.name ?? ''),
-            gender: (String(item.gender ?? '男') as '男' | '女' | '其他'),
-            age: Number(item.age) || 0,
-            patientNo: String(item.patientNo ?? ''),
-            phone: '',
-            idCard: '',
-            address: '',
-            department: '',
-            bedNo: '',
-            patientType: '门诊',
-            diagnosis: '',
-          }));
-          setHisPatients(mapped);
+        const [searchRes, inpatientRes] = await Promise.allSettled([
+          axiosForBackend.get('/api/his/patients/search?keyword=&page=1&pageSize=50'),
+          hisApi.listInpatients({ page: 1, pageSize: 50 }),
+        ]);
+        const mapped: Patient[] = [];
+        const seen = new Set<string>();
+        const addUnique = (p: Patient) => {
+          if (!seen.has(p.id)) {
+            seen.add(p.id);
+            mapped.push(p);
+          }
+        };
+        if (searchRes.status === 'fulfilled') {
+          const data = searchRes.value.data as { items?: Array<Record<string, unknown>> };
+          if (data && Array.isArray(data.items)) {
+            data.items.forEach((item: Record<string, unknown>) => {
+              addUnique({
+                id: String(item.id ?? item.patientNo ?? ''),
+                name: String(item.name ?? ''),
+                gender: (String(item.gender ?? '男') as '男' | '女' | '其他'),
+                age: Number(item.age) || 0,
+                patientNo: String(item.patientNo ?? ''),
+                phone: '',
+                idCard: '',
+                address: '',
+                department: '',
+                bedNo: '',
+                patientType: item.patientType === 'inpatient' ? '住院' : '门诊',
+                diagnosis: '',
+              });
+            });
+          }
         }
+        if (inpatientRes.status === 'fulfilled') {
+          inpatientRes.value.items.forEach((ip) => {
+            addUnique({
+              id: ip.id,
+              name: ip.patientName,
+              gender: (ip.gender as '男' | '女' | '其他') || '男',
+              age: ip.age ? Number(ip.age) || 0 : 0,
+              patientNo: ip.inpatientNo || '',
+              phone: ip.phone || '',
+              idCard: ip.idCard || '',
+              address: ip.address || '',
+              department: ip.currentDeptName || ip.admittingDeptName || '',
+              bedNo: ip.bedNo || '',
+              patientType: '住院',
+              diagnosis: ip.diagnosis || '',
+            });
+          });
+        }
+        setHisPatients(mapped.length > 0 ? mapped : undefined);
       } catch {
         setHisPatients(undefined);
       }

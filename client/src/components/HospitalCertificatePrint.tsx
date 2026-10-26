@@ -21,13 +21,15 @@ const conditionLabel = (condition?: string): string => {
 
 /**
  * 将诊断字符串拆分为逐项列表
- * 支持分隔符：；;、,，\n 以及已有编号
+ * 支持分隔符：；;、\n 以及已有编号
+ * 注意：不按逗号（, ，）拆分，避免带逗号的完整诊断名被误拆
+ * 例如："双相情感障碍，目前为混合发作" 作为整体保留
  */
 const formatDiagnosisList = (raw?: string): string => {
   if (!raw?.trim()) return '';
   let parts = raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
   parts = parts.flatMap((p) =>
-    p.split(/[；;、,，]/).map((s) => s.trim()).filter(Boolean)
+    p.split(/[；;、]/).map((s) => s.trim()).filter(Boolean)
   );
   parts = parts.map((p) => p.replace(/^\d+\.\s*/, '').trim()).filter(Boolean);
   const seen = new Set<string>();

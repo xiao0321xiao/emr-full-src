@@ -100,23 +100,31 @@ export default function PatientSelect({
     }
     setLoading(true);
     debounceRef.current = setTimeout(async () => {
+      const results: Patient[] = [];
       try {
-        const results: Patient[] = [];
         if (patientType === 'all' || patientType === 'outpatient') {
-          const res = await api.searchPatients({
-            keyword: kw,
-            page: 1,
-            pageSize: 20,
-          });
-          results.push(...res.items.map(searchItemToPatient));
+          try {
+            const res = await api.searchPatients({
+              keyword: kw,
+              page: 1,
+              pageSize: 20,
+            });
+            results.push(...res.items.map(searchItemToPatient));
+          } catch (err) {
+            logger.warn('搜索门诊患者失败', err);
+          }
         }
         if (patientType === 'all' || patientType === 'inpatient') {
-          const res = await api.listInpatients({
-            page: 1,
-            pageSize: 20,
-            patientName: kw,
-          });
-          results.push(...res.items.map(inpatientToPatient));
+          try {
+            const res = await api.listInpatients({
+              page: 1,
+              pageSize: 20,
+              keyword: kw,
+            });
+            results.push(...res.items.map(inpatientToPatient));
+          } catch (err) {
+            logger.warn('搜索住院患者失败', err);
+          }
         }
         setSearchResults(results);
         hasSearchedRef.current = true;

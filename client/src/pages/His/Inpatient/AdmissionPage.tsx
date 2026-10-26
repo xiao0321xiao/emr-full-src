@@ -55,7 +55,7 @@ import {
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { Input } from '@client/src/components/ui/input';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
-import { numberToChinese } from '@client/src/utils/ward-name';
+import { generateWardName } from '@client/src/utils/ward-name';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
 
@@ -141,9 +141,9 @@ export default function AdmissionPage() {
     if (!raw?.trim()) return '';
     // 先按换行拆分
     let parts = raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
-    // 再按常见分隔符拆分每一行
+    // 再按常见分隔符拆分每一行（注意：不按逗号拆分，避免带逗号的完整诊断名被误拆）
     parts = parts.flatMap((p) =>
-      p.split(/[；;、,，]/).map((s) => s.trim()).filter(Boolean)
+      p.split(/[；;、]/).map((s) => s.trim()).filter(Boolean)
     );
     // 去掉已有的行首编号
     parts = parts.map((p) => p.replace(/^\d+\.\s*/, '').trim()).filter(Boolean);
@@ -377,8 +377,68 @@ export default function AdmissionPage() {
         setLoading(false);
       }
     };
-    void load();
-  }, [deptIdParam]);
+     void load();
+   }, [deptIdParam]);
+
+  // 从 URL 参数读取患者信息并预填（从床位管理「安排入院」跳转过来时）
+  useEffect(() => {
+     const patientNameParam = searchParams.get('patientName');
+     const genderParam = searchParams.get('gender');
+     const ageParam = searchParams.get('age');
+     const patientIdParam = searchParams.get('patientId');
+     const patientNoParam = searchParams.get('patientNo');
+     if (!patientNameParam) return;
+     // 构造一个伪 ClinicRecord 用于患者信息展示
+     const pseudoRecord: ClinicRecord = {
+       id: patientIdParam || `url_patient_${Date.now()}`,
+       recordNo: patientNoParam || '',
+       patientName: patientNameParam,
+       gender: genderParam || '男',
+       age: ageParam || '',
+       phone: '',
+       department: '',
+       departments: [],
+       visitDate: new Date().toISOString(),
+       chiefComplaint: '',
+       presentIllness: '',
+       pastHistory: '',
+       personalHistory: '',
+       familyHistory: '',
+       physicalExam: {
+         consciousness: [],
+         orientation: [],
+         perception: [],
+         thinking: [],
+         emotion: [],
+         cognition: [],
+         behavior: [],
+         general: '',
+         notes: '',
+       },
+       auxiliaryExam: '',
+       diagnoses: [],
+       treatmentPlan: [],
+       nonDrugTreatment: '',
+       healthEducation: '',
+       prescriptions: [],
+       doctorName: '',
+       signatureHidden: [],
+       userId: '',
+       createdAt: new Date().toISOString(),
+       updatedAt: new Date().toISOString(),
+     };
+     setSelectedRecord(pseudoRecord);
+     const g = genderParam || '男';
+     if ((GENDER_OPTIONS as readonly string[]).includes(g)) {
+       setGenderValue(g);
+       setGenderCustom('');
+     } else {
+       setGenderValue('其他');
+       setGenderCustom(g);
+     }
+     setPatientSearchValue(patientIdParam || patientNameParam);
+     setActiveCertId(null);
+   }, [searchParams]);
 
   // 科室变化时生成对应病区列表
   useEffect(() => {
@@ -386,9 +446,10 @@ export default function AdmissionPage() {
     if (deptName) {
       const wards: { id: string; name: string; totalBeds: number; availableBeds: number }[] = [];
       for (let i = 1; i <= 3; i++) {
+        const wardName = generateWardName(deptName, i);
         wards.push({
           id: `${deptName}-${i}`,
-          name: `${deptName}${numberToChinese(i)}病区`,
+          name: wardName,
           totalBeds: 100,
           availableBeds: 90 + Math.floor(Math.random() * 10),
         });
@@ -658,6 +719,10 @@ export default function AdmissionPage() {
   const handleBedChange = (bed: BedItem) => {
     setSelectedBed(bed);
     setSelectedBedId(bed.id);
+    // 选择床位后自动同步病区
+    if (bed.ward) {
+      setSelectedWard(bed.ward);
+    }
   };
 
   /**

@@ -120,12 +120,12 @@ export function printClinicRecord(
            <div class="section-label">诊  断：</div>
            <div class="section-body indent-list">
               ${record.diagnoses
-                .map((item: ClinicDiagnosisItem) => {
+                .map((item: ClinicDiagnosisItem, idx: number) => {
                   const name = getDiseaseName({
                     diseaseKey: item.diseaseKey,
                     displayName: item.displayName,
                   });
-                  return `<div>${name}${item.isSuspected ? '（疑似）' : ''}</div>`;
+                  return `<div>${idx + 1}. ${name}${item.isSuspected ? '（疑似）' : ''}</div>`;
                 })
                 .join('')}
            </div>
@@ -148,7 +148,13 @@ export function printClinicRecord(
   );
   if (nonSurgical.length > 0) {
     treatmentItems.push(
-      `<div>治疗计划：${nonSurgical.map((t: ClinicTreatmentItem) => t.name).join('、')}</div>`,
+      `<div>治疗计划：${nonSurgical
+        .map((t: ClinicTreatmentItem) => {
+          const extra = t as { refused?: boolean };
+          const suffix = extra.refused ? '（患者拒绝）' : '';
+          return `${t.name}${suffix}`;
+        })
+        .join('、')}</div>`,
     );
   }
   const surgeries = treatmentPlan.filter(
@@ -163,13 +169,16 @@ export function printClinicRecord(
             surgeryDate?: string;
             anesthesia?: string;
             surgeon?: string;
+            refused?: boolean;
           };
           if (sd.surgeryDate) parts.push(sd.surgeryDate);
           if (sd.anesthesia) parts.push(sd.anesthesia);
           if (sd.surgeon) parts.push(`术者：${resolveSurgeonName(sd.surgeon)}`);
-          return parts.length > 0
+          const base = parts.length > 0
             ? `${s.name}（${parts.join('，')}）`
             : s.name;
+          const suffix = sd.refused ? '（患者拒绝）' : '';
+          return `${base}${suffix}`;
         })
         .join('、')}</div>`,
     );
@@ -193,9 +202,12 @@ export function printClinicRecord(
   let qrCodeHtml = '';
   if (psychItem?.details) {
     const details = convertScaleDetailsToChinese(psychItem.details);
+    const psychExtra = psychItem as { refused?: boolean };
+    const psychRefused = Boolean(psychExtra.refused);
+    const psychSuffix = psychRefused ? '（患者拒绝）' : '';
     // 测评结果追加
     let resultLines = '';
-    if (assessmentResults && assessmentResults.length > 0) {
+    if (assessmentResults && assessmentResults.length > 0 && !psychRefused) {
       resultLines = assessmentResults
         .map((r: ClinicAssessmentResult) => {
           const dateStr = r.createdAt
@@ -207,7 +219,11 @@ export function printClinicRecord(
     }
     // 生成二维码（嵌入心理测评条目内部，紧跟详情/结果下方）
     const scaleKeys = extractScaleKeysFromText(details);
-    if (scaleKeys.length > 0) {
+    const allCompleted =
+      scaleKeys.length > 0 &&
+      assessmentResults &&
+      assessmentResults.length >= scaleKeys.length;
+    if (scaleKeys.length > 0 && !allCompleted && !psychRefused) {
       const patientParams = new URLSearchParams({
         scales: scaleKeys.join(','),
         clinicRecordId: record.id,
@@ -222,8 +238,8 @@ export function printClinicRecord(
       const qrSvgString = renderToStaticMarkup(
         <QRCodeSVG
           value={batchUrl}
-          size={80}
-          level="M"
+          size={200}
+          level="Q"
           includeMargin={false}
         />,
       );
@@ -235,7 +251,7 @@ export function printClinicRecord(
       `;
     }
     // 心理测评条目：详情 + 结果 + 二维码（二维码换行显示在文字下方左侧）
-    psychAssessmentHtml = `<div>心理测评：${details}${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}<div class="qr-line-break">${qrCodeHtml}</div></div>`;
+    psychAssessmentHtml = `<div>心理测评：${details}${psychSuffix}${resultLines ? `<div class="psych-results">${resultLines}</div>` : ''}${qrCodeHtml ? `<div class="qr-line-break">${qrCodeHtml}</div>` : ''}</div>`;
   }
 
   // 辅助检查 + 二维码（二维码放诊疗意见区，不放抬头）
@@ -270,8 +286,8 @@ export function printClinicRecord(
     const auxQrSvg = renderToStaticMarkup(
       <QRCodeSVG
         value={auxBatchUrl}
-        size={80}
-        level="M"
+        size={200}
+        level="Q"
         includeMargin={false}
       />,
     );
@@ -758,11 +774,16 @@ export function printClinicRecord(
       margin-top: 4px;
       margin-bottom: 2px;
     }
-    .treatment-qr svg {
-      width: 64px;
-      height: 64px;
-      display: block;
-    }
+     .treatment-qr svg {
+       width: 100px;
+       height: 100px;
+       display: block;
+     }
+     /* 患者拒绝项目 — 普通文字显示，不加红不加删除线 */
+     .refused-item {
+       color: inherit;
+       text-decoration: none;
+     }
     .treatment-qr-text {
       font-size: 9pt;
       color: #4a5568;

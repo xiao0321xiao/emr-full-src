@@ -112,23 +112,31 @@ export function PatientSelect({
     }
     setLoading(true);
     debounceRef.current = setTimeout(async () => {
+      const results: Patient[] = [];
       try {
-        const results: Patient[] = [];
         if (patientType === 'all' || patientType === 'outpatient') {
-          const res = await api.searchPatients({
-            keyword: kw,
-            page: 1,
-            pageSize: 20,
-          });
-          results.push(...res.items.map(searchItemToPatient));
+          try {
+            const res = await api.searchPatients({
+              keyword: kw,
+              page: 1,
+              pageSize: 20,
+            });
+            results.push(...res.items.map(searchItemToPatient));
+          } catch (err) {
+            logger.warn('搜索门诊患者失败', err);
+          }
         }
         if (patientType === 'all' || patientType === 'inpatient') {
-          const res = await api.listInpatients({
-            page: 1,
-            pageSize: 20,
-            patientName: kw,
-          });
-          results.push(...res.items.map(inpatientToPatient));
+          try {
+            const res = await api.listInpatients({
+              page: 1,
+              pageSize: 20,
+              keyword: kw,
+            });
+            results.push(...res.items.map(inpatientToPatient));
+          } catch (err) {
+            logger.warn('搜索住院患者失败', err);
+          }
         }
         setSearchResults(results);
         hasSearchedRef.current = true;
@@ -213,12 +221,12 @@ export function PatientSelect({
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">
               {item.name}
-              <span className="text-xs text-slate-400 ml-2">
-                {item.gender} · {item.age != null && item.age !== undefined ? `${item.age}岁` : '—'}
+              <span className="text-xs text-slate-500 ml-2 font-normal">
+                （{item.gender || '—'}，{item.age != null && item.age !== undefined ? `${item.age}岁` : '年龄不详'}）
               </span>
             </div>
             <div className="text-xs text-slate-500 truncate">
-              {item.department} · {item.bedNo} · {item.patientNo}
+              {item.department} · {item.bedNo || '—'}床 · {item.patientNo || '—'}
             </div>
           </div>
         </div>
