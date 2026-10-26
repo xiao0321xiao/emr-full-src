@@ -28,7 +28,7 @@ import {
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
@@ -248,6 +248,18 @@ const ClinicRecordPage = () => {
       cancelled = true;
     };
   }, [record?.id]);
+
+  // 解析术者/医生姓名：如果存的是ID/编号，则从医生列表反查姓名
+  const resolveSurgeonName = (surgeon: string | undefined): string => {
+    if (!surgeon) return '';
+    // 如果是中文名（两到三个字），直接返回
+    if (/^[\u4e00-\u9fa5]{2,4}$/.test(surgeon)) return surgeon;
+    // 否则尝试按ID查找医生
+    const doc = doctorList.find((d) => d.id === surgeon || d.empNo === surgeon);
+    if (doc) return doc.name;
+    // 都找不到时原样返回
+    return surgeon;
+  };
 
   // 医生签名列表（支持多医生 MDT）
   const displayDoctors = useMemo<string[]>(() => {
@@ -678,7 +690,7 @@ const ClinicRecordPage = () => {
                           const detailParts: string[] = [];
                           if (s.surgeryDate) detailParts.push(s.surgeryDate);
                           if (s.anesthesia) detailParts.push(s.anesthesia);
-                          if (s.surgeon) detailParts.push(`术者：${s.surgeon}`);
+                          if (s.surgeon) detailParts.push(`术者：${resolveSurgeonName(s.surgeon)}`);
                           const baseText = detailParts.length > 0
                             ? `${s.name}（${detailParts.join('，')}）`
                             : s.name;
@@ -709,11 +721,11 @@ const ClinicRecordPage = () => {
                       <>
                         <p className={refused ? 'text-[#c53030] line-through' : ''}>
                           心理测评：
-                          {psychItem.details}
+                          {psychItem.details ? convertScaleDetailsToChinese(psychItem.details) : ''}
                           {refused ? '（患者拒绝）' : ''}
                         </p>
                       {assessmentResults.length > 0 ? (
-                        <div className="ml-10 mt-1 text-[#2b6cb0] text-sm space-y-0.5">
+                        <div className="ml-10 mt-1 text-[#1a202c] text-sm space-y-0.5">
                           {assessmentResults.map((r) => {
                             const dateStr = r.createdAt
                               ? new Date(r.createdAt).toISOString().slice(0, 10)
@@ -725,9 +737,7 @@ const ClinicRecordPage = () => {
                             );
                           })}
                         </div>
-                      ) : (
-                        <div className="ml-10 mt-1 text-[#718096] text-sm">待测评</div>
-                      )}
+                      ) : null}
                       <div className="flex items-center gap-4 mt-2 ml-10">
                         {(() => {
                           const details = record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details || '';
@@ -743,6 +753,9 @@ const ClinicRecordPage = () => {
                           const batchUrl2 = resolveAppUrl(`/clinic/assessment-task?${params2.toString()}`);
                           return (
                             <div className="text-center" style={{ width: '96px' }}>
+                              {assessmentResults.length === 0 && (
+                                <p className="text-[#718096] text-sm mb-1">待测评</p>
+                              )}
                               <QRCodeSVG
                                 value={batchUrl2}
                                 size={96}
@@ -884,7 +897,7 @@ const ClinicRecordPage = () => {
             const parts: string[] = [];
             if (s.surgeryDate) parts.push(s.surgeryDate);
             if (s.anesthesia) parts.push(s.anesthesia);
-            if (s.surgeon) parts.push(`术者：${s.surgeon}`);
+            if (s.surgeon) parts.push(`术者：${resolveSurgeonName(s.surgeon)}`);
             const base = parts.length > 0 ? `${s.name}（${parts.join('，')}）` : s.name;
             const display = s.refused ? `（患者拒绝）${base}` : base;
             const cls = s.refused ? ' class="refused-item"' : '';
@@ -911,7 +924,7 @@ const ClinicRecordPage = () => {
        let psychAssessmentHtml = '';
         let qrCodeHtml = '';
         if (psychItem?.details) {
-          const details = psychItem.details;
+          const details = convertScaleDetailsToChinese(psychItem.details);
           const psychRefused = psychItem.refused;
           const psychCls = psychRefused ? ' class="refused-item"' : '';
           const psychSuffix = psychRefused ? '（患者拒绝）' : '';
@@ -1419,10 +1432,10 @@ const ClinicRecordPage = () => {
        padding-left: 2em;
        margin-top: 2px;
      }
-     .psych-result-item {
-       padding: 1px 0;
-       color: #2b6cb0;
-     }
+      .psych-result-item {
+        padding: 1px 0;
+        color: #1a202c;
+      }
     /* 避免孤行 */
     p {
       orphans: 2;
@@ -1566,37 +1579,33 @@ const ClinicRecordPage = () => {
     }, 1500);
   };
 
-   // 导出病历长图：使用流式打印容器，避免分页间隙和空白页，生成一张完整连续的图片
    const handleExportImage = async (): Promise<void> => {
      const node = printRef.current;
      if (!node) return;
      setExporting(true);
      setExportError(null);
 
-     // 记录原始位置，导出结束后移回
      const parentNode = node.parentNode;
      const nextSibling = node.nextSibling;
-     // 保存原始 style（用于恢复 hidden 状态）
-      const prevStyle = {
-        display: node.style.display,
-        position: node.style.position,
-        left: node.style.left,
-        top: node.style.top,
-        visibility: node.style.visibility,
-        opacity: node.style.opacity,
-        zIndex: node.style.zIndex,
-        width: node.style.width,
-        height: node.style.height,
-        padding: node.style.padding,
-        margin: node.style.margin,
-        backgroundColor: node.style.backgroundColor,
-        boxSizing: node.style.boxSizing,
-        color: node.style.color,
-        clipPath: node.style.clipPath,
-        overflow: node.style.overflow,
-      };
+     const prevStyle = {
+       display: node.style.display,
+       position: node.style.position,
+       left: node.style.left,
+       top: node.style.top,
+       visibility: node.style.visibility,
+       opacity: node.style.opacity,
+       zIndex: node.style.zIndex,
+       width: node.style.width,
+       height: node.style.height,
+       padding: node.style.padding,
+       margin: node.style.margin,
+       backgroundColor: node.style.backgroundColor,
+       boxSizing: node.style.boxSizing,
+       color: node.style.color,
+       clipPath: node.style.clipPath,
+       overflow: node.style.overflow,
+     };
 
-     // 创建遮罩层：盖住整个视口，防止导出过程中用户看到闪烁
      const overlay = document.createElement('div');
      overlay.style.cssText = 'position:fixed;inset:0;background:#fff;z-index:99999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;';
      const loadingText = document.createElement('div');
@@ -1606,9 +1615,6 @@ const ClinicRecordPage = () => {
      document.body.appendChild(loadingText);
 
      try {
-       // 将流式容器移到遮罩层内，保持在视口内可见，确保 html-to-image 正确渲染
-       // （放在视口外或 visibility:hidden 可能导致部分浏览器渲染失败）
-       // 注意：必须用 setProperty + 'important' 覆盖 CSS 中 @media not print 的 display:none !important
        overlay.appendChild(node);
        node.style.setProperty('display', 'block', 'important');
        node.style.setProperty('position', 'relative', 'important');
@@ -1619,12 +1625,11 @@ const ClinicRecordPage = () => {
        node.style.setProperty('z-index', '1', 'important');
        node.style.setProperty('pointer-events', 'none', 'important');
        node.style.setProperty('clip-path', 'none', 'important');
-        node.style.setProperty('max-width', 'none', 'important');
-        node.style.setProperty('transform', 'none', 'important');
-        node.style.setProperty('filter', 'none', 'important');
-        node.style.setProperty('height', 'auto', 'important');
-        node.style.setProperty('overflow', 'visible', 'important');
-       // 保持 A4 宽度和内边距（与打印一致的内容尺寸）
+       node.style.setProperty('max-width', 'none', 'important');
+       node.style.setProperty('transform', 'none', 'important');
+       node.style.setProperty('filter', 'none', 'important');
+       node.style.setProperty('height', 'auto', 'important');
+       node.style.setProperty('overflow', 'visible', 'important');
        node.style.setProperty('width', '210mm', 'important');
        node.style.setProperty('padding', '18mm 18mm', 'important');
        node.style.setProperty('margin', '0', 'important');
@@ -1632,7 +1637,6 @@ const ClinicRecordPage = () => {
        node.style.setProperty('box-sizing', 'border-box', 'important');
        node.style.setProperty('color', '#1a202c', 'important');
 
-       // 等待字体加载完成，避免导出字形缺失
        if (typeof document !== 'undefined' && document.fonts) {
          try {
            await document.fonts.ready;
@@ -1641,12 +1645,10 @@ const ClinicRecordPage = () => {
          }
        }
 
-       // 等待布局稳定：两帧 + 短延迟，确保移到 body 后重新布局完成
        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
        await new Promise<void>((resolve) => setTimeout(resolve, 150));
 
-       // 内容非空校验：避免导出空白图
        if (!node.innerText || node.innerText.trim().length < 5) {
          logger.warn('导出图片前检测到内容为空，再等 300ms 重试');
          await new Promise<void>((resolve) => setTimeout(resolve, 300));
@@ -1658,7 +1660,6 @@ const ClinicRecordPage = () => {
          throw new Error(`容器尺寸异常: ${width}x${height}`);
        }
 
-       // 图片宽度对齐 A4 打印分辨率（2480px ≈ 300dpi × 210mm）
        const pixelRatio = width > 0 ? 2480 / width : 3.125;
        const options = {
          backgroundColor: '#ffffff',
@@ -1671,7 +1672,6 @@ const ClinicRecordPage = () => {
          dataUrl = await toPng(node, options);
        } catch (firstErr: unknown) {
          logger.warn('导出图片首次失败，用 pixelRatio=2 降级重试', firstErr);
-         // 降级方案：降低 pixelRatio 再试一次
          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
          try {
            dataUrl = await toPng(node, { ...options, pixelRatio: 2 });
@@ -1681,108 +1681,95 @@ const ClinicRecordPage = () => {
          }
        }
 
-       // 再次校验：空白图通常尺寸极小或全透明
-        if (!dataUrl || dataUrl.length < 1000) {
-          throw new Error('导出图片数据为空或过小');
-        }
+       if (!dataUrl || dataUrl.length < 1000) {
+         throw new Error('导出图片数据为空或过小');
+       }
 
-        // ====== A4 分页切割：按 A4 比例将长图切成多张，逐张下载 ======
-        const fullImg = document.createElement('img');
-        fullImg.crossOrigin = 'anonymous';
-        await new Promise<void>((resolveImg, rejectImg) => {
-          fullImg.onload = () => resolveImg();
-          fullImg.onerror = () => rejectImg(new Error('图片加载失败，无法分页'));
-          fullImg.src = dataUrl;
-        });
+       const fullImg = document.createElement('img');
+       fullImg.crossOrigin = 'anonymous';
+       await new Promise<void>((resolveImg, rejectImg) => {
+         fullImg.onload = () => resolveImg();
+         fullImg.onerror = () => rejectImg(new Error('图片加载失败，无法分页'));
+         fullImg.src = dataUrl;
+       });
 
-        const imgWidth = fullImg.naturalWidth;
-        const imgHeight = fullImg.naturalHeight;
-        // A4 宽高比 210:297，按当前图片宽度计算单页高度
-        const pageHeight = Math.round(imgWidth * (297 / 210));
-        const totalPages = Math.max(1, Math.ceil(imgHeight / pageHeight));
+       const imgWidth = fullImg.naturalWidth;
+       const imgHeight = fullImg.naturalHeight;
+       const pageHeight = Math.round(imgWidth * (297 / 210));
+       const totalPages = Math.max(1, Math.ceil(imgHeight / pageHeight));
 
-         const recordNo = record?.recordNo || '';
-         const baseName = recordNo ? `病历记录_${recordNo}` : '病历记录';
+       loadingText.textContent = `正在生成第 1 / ${totalPages} 页...`;
 
-        loadingText.textContent = `正在生成第 1 / ${totalPages} 页...`;
+       for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+         const startY = pageIdx * pageHeight;
+         const actualHeight = Math.min(pageHeight, imgHeight - startY);
 
-        for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-          const startY = pageIdx * pageHeight;
-          const actualHeight = Math.min(pageHeight, imgHeight - startY);
+         const pageCanvas = document.createElement('canvas');
+         pageCanvas.width = imgWidth;
+         pageCanvas.height = pageHeight;
+         const ctx = pageCanvas.getContext('2d');
+         if (!ctx) throw new Error('Canvas 上下文创建失败');
 
-          const pageCanvas = document.createElement('canvas');
-          pageCanvas.width = imgWidth;
-          pageCanvas.height = pageHeight;
-          const ctx = pageCanvas.getContext('2d');
-          if (!ctx) throw new Error('Canvas 上下文创建失败');
+         ctx.fillStyle = '#ffffff';
+         ctx.fillRect(0, 0, imgWidth, pageHeight);
 
-          // 白底填充（避免最后一页不足时底部透明）
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(0, 0, imgWidth, pageHeight);
+         ctx.drawImage(
+           fullImg,
+           0, startY, imgWidth, actualHeight,
+           0, 0, imgWidth, actualHeight,
+         );
 
-          // 将对应区域绘制到 canvas
-          ctx.drawImage(
-            fullImg,
-            0, startY, imgWidth, actualHeight,  // 源区域
-            0, 0, imgWidth, actualHeight,       // 目标区域
-          );
+         const pageDataUrl = pageCanvas.toDataURL('image/png');
+         const pageLink = document.createElement('a');
+         const pageNum = pageIdx + 1;
+         pageLink.download = `第${pageNum}张A4.png`;
+         pageLink.href = pageDataUrl;
+         document.body.appendChild(pageLink);
+         pageLink.click();
+         document.body.removeChild(pageLink);
 
-          const pageDataUrl = pageCanvas.toDataURL('image/png');
-          const pageLink = document.createElement('a');
-          const pageNum = pageIdx + 1;
-           pageLink.download = `${baseName}-第${pageNum}页.png`;
-          pageLink.href = pageDataUrl;
-          document.body.appendChild(pageLink);
-          pageLink.click();
-          document.body.removeChild(pageLink);
+         if (pageIdx < totalPages - 1) {
+           loadingText.textContent = `正在生成第 ${pageIdx + 2} / ${totalPages} 页...`;
+         }
 
-          // 更新加载提示
-          if (pageIdx < totalPages - 1) {
-            loadingText.textContent = `正在生成第 ${pageIdx + 2} / ${totalPages} 页...`;
-          }
-
-          // 翻页间稍作停顿，避免浏览器阻止连续下载
-          if (pageIdx < totalPages - 1) {
-            await new Promise<void>((r) => setTimeout(r, 300));
-          }
-        }
-      } catch (e: unknown) {
-        logger.error('导出图片失败', e);
-        setExportError('导出图片失败，请稍后重试或使用打印功能保存');
-      } finally {
-        // 移除遮罩层
-        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-        if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
-        // 恢复原始 style：移除所有 !important 内联样式，回到 CSS 类控制的状态
-        node.style.removeProperty('display');
-        node.style.removeProperty('position');
-        node.style.removeProperty('left');
-        node.style.removeProperty('top');
-        node.style.removeProperty('visibility');
-        node.style.removeProperty('opacity');
-        node.style.removeProperty('z-index');
-        node.style.removeProperty('pointer-events');
-        node.style.removeProperty('clip-path');
-        node.style.removeProperty('width');
-        node.style.removeProperty('padding');
-        node.style.removeProperty('margin');
-        node.style.removeProperty('background-color');
-        node.style.removeProperty('box-sizing');
-        node.style.removeProperty('color');
-        node.style.removeProperty('max-width');
-        node.style.removeProperty('transform');
-        node.style.removeProperty('filter');
-        node.style.removeProperty('height');
-        node.style.removeProperty('overflow');
-        // 移回原始 DOM 位置
-        if (parentNode) {
+         if (pageIdx < totalPages - 1) {
+           await new Promise<void>((r) => setTimeout(r, 300));
+         }
+       }
+     } catch (e: unknown) {
+       logger.error('导出图片失败', e);
+       setExportError('导出图片失败，请稍后重试或使用打印功能保存');
+     } finally {
+       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+       if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
+       node.style.removeProperty('display');
+       node.style.removeProperty('position');
+       node.style.removeProperty('left');
+       node.style.removeProperty('top');
+       node.style.removeProperty('visibility');
+       node.style.removeProperty('opacity');
+       node.style.removeProperty('z-index');
+       node.style.removeProperty('pointer-events');
+       node.style.removeProperty('clip-path');
+       node.style.removeProperty('width');
+       node.style.removeProperty('padding');
+       node.style.removeProperty('margin');
+       node.style.removeProperty('background-color');
+       node.style.removeProperty('box-sizing');
+       node.style.removeProperty('color');
+       node.style.removeProperty('max-width');
+       node.style.removeProperty('transform');
+       node.style.removeProperty('filter');
+       node.style.removeProperty('height');
+       node.style.removeProperty('overflow');
+       if (parentNode) {
          if (nextSibling) {
            parentNode.insertBefore(node, nextSibling);
          } else {
            parentNode.appendChild(node);
          }
        }
-   setExporting(false);
+       setExporting(false);
      }
    };
 
@@ -2193,7 +2180,7 @@ const ClinicRecordPage = () => {
                  const parts: string[] = [];
                  if (s.surgeryDate) parts.push(s.surgeryDate);
                  if (s.anesthesia) parts.push(s.anesthesia);
-                 if (s.surgeon) parts.push(`术者：${s.surgeon}`);
+                 if (s.surgeon) parts.push(`术者：${resolveSurgeonName(s.surgeon)}`);
                  const base = parts.length > 0 ? `${s.name}（${parts.join('，')}）` : s.name;
                  const display = s.refused ? `（患者拒绝）${base}` : base;
                  runs.push(new TextRun({ text: display }));
@@ -2379,7 +2366,7 @@ const ClinicRecordPage = () => {
             ) : (
               <button
                 onClick={() => navigate('/clinic/my-records')}
-                className="mt-4 text-[#3182ce] text-sm hover:underline"
+                className="mt-4 text-black text-sm hover:underline"
               >
               {actionLabel}
             </button>
@@ -2790,7 +2777,7 @@ const ClinicRecordPage = () => {
               本病历由「模拟门诊」生成。
               <Link
                 to="/clinic"
-                 className="text-[#3182ce] hover:underline ml-1"
+                 className="text-black hover:underline ml-1"
               >
                 再体验一次 →
               </Link>
@@ -2799,25 +2786,26 @@ const ClinicRecordPage = () => {
         </main>
 
        {/* 打印/导出专用流式容器：屏幕端隐藏，供 html-to-image 导出长图使用 */}
-        <div
-          ref={printRef}
-          aria-hidden="true"
-          style={{
-            ...RECORD_TEXT_STYLE,
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '210mm',
-            padding: '18mm 18mm',
-            boxSizing: 'border-box',
-            backgroundColor: '#ffffff',
-            visibility: 'hidden',
-            pointerEvents: 'none',
-            zIndex: -1,
-            height: 0,
-            overflow: 'hidden',
-          }}
-        >
+         <div
+           ref={printRef}
+           aria-hidden="true"
+           style={{
+             ...RECORD_TEXT_STYLE,
+             display: 'none',
+             position: 'absolute',
+             top: 0,
+             left: 0,
+             width: '210mm',
+             padding: '18mm 18mm',
+             boxSizing: 'border-box',
+             backgroundColor: '#ffffff',
+             visibility: 'hidden',
+             pointerEvents: 'none',
+             zIndex: -1,
+             height: 0,
+             overflow: 'hidden',
+           }}
+         >
           {headerNode}
           <div
             style={{

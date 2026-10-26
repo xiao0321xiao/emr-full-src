@@ -23,7 +23,7 @@ export const ICD_DIAGNOSIS_MAP: Record<string, string> = {
   // 外科 / 全科疾病
   'pica': '异食癖',
   'redundant-prepuce': '包皮过长',
-  'hemorrhoids': '痔疮',
+  'hemorrhoids': '痔',
   'anal-fissure': '肛裂',
   'constipation': '便秘',
   // 性偏好与冲动控制
@@ -191,6 +191,11 @@ export const n = getDiagnosisDisplayName;
  * 支持分号、逗号、顿号分隔的多个诊断
  * 例如："pica; redundant-prepuce; hemorrhoids" → "异食癖；包皮过长；痔"
  */
+/** 判断字符串是否看起来像英文 slug（小写字母+连字符，含 custom- 前缀） */
+function isEnglishSlug(s: string): boolean {
+  return /^[a-z][a-z0-9-]*$/.test(s);
+}
+
 export function translateDiagnosisString(diagnosisStr: string): string {
   if (!diagnosisStr) return '';
   // 按分隔符拆分，保留原分隔符
@@ -200,6 +205,8 @@ export function translateDiagnosisString(diagnosisStr: string): string {
     if (/^[；;，,、\n]$/.test(part)) return part;
     const trimmed = part.trim();
     if (!trimmed) return part;
+    // 如果已经是中文（非 slug 格式），直接返回原文，不做翻译尝试
+    if (!isEnglishSlug(trimmed)) return part;
     // 尝试翻译
     const translated = getDiagnosisDisplayName(trimmed);
     // 如果翻译结果和原key不同（说明找到了中文名），替换

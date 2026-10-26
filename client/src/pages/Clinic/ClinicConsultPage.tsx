@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
+import { toPng } from 'html-to-image';
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
@@ -20,8 +21,10 @@ import { Image } from '@client/src/components/ui/image';
     FileText,
     Upload,
     Settings,
-    Printer,
-  } from 'lucide-react';
+     Printer,
+     Download,
+     GripVertical,
+   } from 'lucide-react';
 import { medications, medicationCategories, type MedicationInfo } from '@client/src/data/medications';
 import {
   GENERAL_MEDICATIONS,
@@ -308,7 +311,7 @@ const ClinicConsultPage = () => {
   const [hospitalCertOpen, setHospitalCertOpen] = useState(false);
   const [hospitalCertSubmitting, setHospitalCertSubmitting] = useState(false);
   // 病区选项：从科室列表派生
-  const [wardOptions, setWardOptions] = useState<{ id: string; name: string }[]>([]);
+  const [wardOptions, setWardOptions] = useState<{ id: string; name: string; totalBeds: number; availableBeds: number }[]>([]);
   const [hospitalCertForm, setHospitalCertForm] = useState<{
     patientName: string;
     patientGender: string;
@@ -348,6 +351,110 @@ const ClinicConsultPage = () => {
   // 住院证打印弹窗
   const [hospitalCertPrintOpen, setHospitalCertPrintOpen] = useState(false);
   const [lastHospitalCert, setLastHospitalCert] = useState<HospitalCertificate | null>(null);
+  const [certExporting, setCertExporting] = useState(false);
+  const certPrintRef = useRef<HTMLDivElement>(null);
+
+   // 住院证导出图片：基于 html-to-image 生成高清 A4 图片并下载
+  const handleExportCertImage = async (): Promise<void> => {
+    const node = certPrintRef.current;
+    if (!node) return;
+    setCertExporting(true);
+    try {
+      // 等待字体加载完成，避免导出字形缺失
+      if (typeof document !== 'undefined' && document.fonts) {
+        try { await document.fonts.ready; } catch (_) { /* ignore */ }
+      }
+
+      // 等待布局稳定
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await new Promise<void>((resolve) => setTimeout(resolve, 200));
+
+      const width = node.offsetWidth;
+      const height = node.offsetHeight;
+      if (width < 100 || height < 100) {
+        throw new Error(`容器尺寸异常: ${width}x${height}`);
+      }
+
+      // A4 @ 300dpi 宽度 ≈ 2480px
+      const pixelRatio = width > 0 ? 2480 / width : 3.125;
+      const options = {
+        backgroundColor: '#ffffff',
+        cacheBust: true,
+        pixelRatio,
+      };
+
+      let dataUrl = '';
+      try {
+        dataUrl = await toPng(node, options);
+      } catch (firstErr: unknown) {
+        logger.warn('住院证导出图片首次失败，降级重试', firstErr);
+        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+        dataUrl = await toPng(node, { ...options, pixelRatio: 2 });
+      }
+
+      if (!dataUrl || dataUrl.length < 1000) {
+        throw new Error('导出图片数据为空');
+      }
+
+      // ====== A4 分页切割（按 A4 比例将长图切成多张，逐张下载）======
+      const fullImg = document.createElement('img');
+      fullImg.crossOrigin = 'anonymous';
+      await new Promise<void>((resolveImg, rejectImg) => {
+        fullImg.onload = () => resolveImg();
+        fullImg.onerror = () => rejectImg(new Error('图片加载失败，无法分页'));
+        fullImg.src = dataUrl;
+      });
+
+      const imgWidth = fullImg.naturalWidth;
+      const imgHeight = fullImg.naturalHeight;
+      // A4 宽高比 210:297
+      const pageHeight = Math.round(imgWidth * (297 / 210));
+      const totalPages = Math.max(1, Math.ceil(imgHeight / pageHeight));
+
+      const regNo = lastHospitalCert?.registrationNo || '';
+      const baseName = regNo ? `住院证_${regNo}` : '住院证';
+
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+        const startY = pageIdx * pageHeight;
+        const actualHeight = Math.min(pageHeight, imgHeight - startY);
+
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.width = imgWidth;
+        pageCanvas.height = pageHeight;
+        const ctx = pageCanvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas 上下文创建失败');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, imgWidth, pageHeight);
+        ctx.drawImage(
+          fullImg,
+          0, startY, imgWidth, actualHeight,
+          0, 0, imgWidth, actualHeight,
+        );
+
+        const pageDataUrl = pageCanvas.toDataURL('image/png');
+        const pageLink = document.createElement('a');
+        const pageNum = pageIdx + 1;
+        pageLink.download = `${baseName}-第${pageNum}张A4.png`;
+        pageLink.href = pageDataUrl;
+        document.body.appendChild(pageLink);
+        pageLink.click();
+        document.body.removeChild(pageLink);
+
+        if (pageIdx < totalPages - 1) {
+          await new Promise<void>((r) => setTimeout(r, 300));
+        }
+      }
+
+      toast.success(`已导出 ${totalPages} 张 A4 图片`);
+    } catch (e: unknown) {
+      logger.error('住院证导出图片失败', e);
+      toast.error('导出图片失败，请稍后重试');
+    } finally {
+      setCertExporting(false);
+    }
+  };
 
   // 新窗口打印住院证
   const handlePrintCert = async (): Promise<void> => {
@@ -568,9 +675,11 @@ const ClinicConsultPage = () => {
                 auxiliaryExam: serverRecord.auxiliaryExam || '',
                 diagnoses: (serverRecord.diagnoses || []).map((d) => ({
                   diseaseKey: d.diseaseKey,
+                  episodeType: d.episodeType,
                   severity: d.severity,
                   subtype: d.subtype,
                   course: d.course,
+                  specifiers: d.specifiers,
                   customName: d.displayName,
                   isSuspected: d.isSuspected,
                 })),
@@ -1015,7 +1124,10 @@ const ClinicConsultPage = () => {
     const newDiagnoses = [...record.diagnoses];
     const [movedItem] = newDiagnoses.splice(dragIndex, 1);
     newDiagnoses.splice(dropIndex, 0, movedItem);
-    setRecord({ ...record, diagnoses: newDiagnoses });
+    const updatedRecord = { ...record, diagnoses: newDiagnoses };
+    setRecord(updatedRecord);
+    // 拖拽排序后持久化到本地存储
+    saveRecord(updatedRecord);
     setDragDiagnosisIndex(null);
     setDragOverDiagnosisIndex(null);
   };
@@ -2090,9 +2202,11 @@ const ClinicConsultPage = () => {
         return {
           diseaseKey: di.diseaseKey,
           displayName,
+          episodeType: di.episodeType,
           severity: di.severity,
           subtype: di.subtype,
           course: di.course,
+          specifiers: di.specifiers,
           icd10,
           icd11,
           isSuspected: di.isSuspected,
@@ -2204,13 +2318,15 @@ const ClinicConsultPage = () => {
     setAppointmentDeptId('');
     setApplyDeptId('');
     // 初始化病区选项：如果有预约科室则生成该病区列表，否则为空
-    const initialWards: { id: string; name: string }[] = [];
+    const initialWards: { id: string; name: string; totalBeds: number; availableBeds: number }[] = [];
     const initDept = record.department || '';
     if (initDept) {
       for (let i = 1; i <= 3; i++) {
         initialWards.push({
           id: `${initDept}-${i}`,
-          name: `${initDept}${i}病区（100张床位）`,
+          name: `${initDept}${i}病区`,
+          totalBeds: 100,
+          availableBeds: 90 + Math.floor(Math.random() * 10),
         });
       }
     }
@@ -3359,9 +3475,15 @@ const ClinicConsultPage = () => {
                 添加诊断
               </button>
 
-              {/* 已选诊断 chip 列表 */}
+                      {/* 已选诊断 chip 列表 */}
               {record.diagnoses.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
+                  {record.diagnoses.length > 1 && (
+                    <span className="text-[10px] text-slate-400 w-full flex items-center gap-1">
+                      <GripVertical className="w-3 h-3" />
+                      拖拽调整诊断顺序
+                    </span>
+                  )}
                   {record.diagnoses.map((item, index) => {
                     const combo = DIAGNOSIS_COMBO_OPTIONS[item.diseaseKey];
                     const displayName = getDiagnosisDisplay(item);
@@ -3370,28 +3492,29 @@ const ClinicConsultPage = () => {
                     const icd11 = isIcd11 ? (item.subtype || item.diseaseKey.slice(6)) : getDiagnosisIcd11(item.diseaseKey);
                     const isPrimary = index === 0;
                     return (
-                      <span
-                        key={item.diseaseKey + index}
-                        draggable={true}
-                        onDragStart={(e) => handleDiagnosisDragStart(e, index)}
-                        onDragOver={(e) => handleDiagnosisDragOver(e, index)}
-                        onDragLeave={handleDiagnosisDragLeave}
-                        onDrop={(e) => handleDiagnosisDrop(e, index)}
-                        onDragEnd={handleDiagnosisDragEnd}
-                        className={`px-2 py-1 text-xs border rounded-[2px] inline-flex items-center gap-1 transition-all duration-150 select-none ${
-                          isPrimary
-                            ? 'bg-[#3182ce] text-white border-[#3182ce]'
-                            : 'bg-[#ebf8ff] text-[#3182ce] border-[#90cdf4]'
-                        } ${
-                          dragDiagnosisIndex === index ? 'opacity-40 cursor-grabbing scale-95' : 'cursor-grab'
-                        } ${
-                          dragOverDiagnosisIndex === index && dragDiagnosisIndex !== index
-                            ? 'ring-2 ring-[#3182ce] ring-offset-1 scale-105'
-                            : ''
-                        }`}
-                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                      >
-                        <span className="font-medium">{index + 1}.</span>
+                        <span
+                          key={item.diseaseKey + index}
+                          draggable={true}
+                          onDragStart={(e) => handleDiagnosisDragStart(e, index)}
+                          onDragOver={(e) => handleDiagnosisDragOver(e, index)}
+                          onDragLeave={handleDiagnosisDragLeave}
+                          onDrop={(e) => handleDiagnosisDrop(e, index)}
+                          onDragEnd={handleDiagnosisDragEnd}
+                          className={`px-2 py-1 text-xs border rounded-[2px] inline-flex items-center gap-1 transition-all duration-150 select-none ${
+                            isPrimary
+                              ? 'bg-[#3182ce] text-white border-[#3182ce]'
+                              : 'bg-[#ebf8ff] text-[#3182ce] border-[#90cdf4]'
+                          } ${
+                            dragDiagnosisIndex === index ? 'opacity-40 cursor-grabbing scale-95' : 'cursor-grab'
+                          } ${
+                            dragOverDiagnosisIndex === index && dragDiagnosisIndex !== index
+                              ? 'ring-2 ring-[#3182ce] ring-offset-1 scale-105'
+                              : ''
+                          }`}
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        >
+                          <GripVertical className={`w-3 h-3 flex-shrink-0 ${isPrimary ? 'text-blue-200' : 'text-blue-300'}`} />
+                          <span className="font-medium">{index + 1}.</span>
                         <span className="max-w-[180px] truncate" title={displayName}>
                           {displayName}
                         </span>
@@ -5557,16 +5680,18 @@ const ClinicConsultPage = () => {
                      onChange={(deptId, deptName) => {
                        setAppointmentDeptId(deptId);
                        setHospitalCertForm((p) => ({ ...p, appointmentDepartment: deptName, appointmentWard: '' }));
-                       if (deptName) {
-                         const wards: { id: string; name: string }[] = [];
-                         for (let i = 1; i <= 3; i++) {
-                           wards.push({
-                             id: `${deptName}-${i}`,
-                             name: `${deptName}${i}病区（100张床位）`,
-                           });
-                         }
-                         setWardOptions(wards);
-                       } else {
+                        if (deptName) {
+                          const wards: { id: string; name: string; totalBeds: number; availableBeds: number }[] = [];
+                          for (let i = 1; i <= 3; i++) {
+                            wards.push({
+                              id: `${deptName}-${i}`,
+                              name: `${deptName}${i}病区`,
+                              totalBeds: 100,
+                              availableBeds: 90 + Math.floor(Math.random() * 10),
+                            });
+                          }
+                          setWardOptions(wards);
+                        } else {
                          setWardOptions([]);
                        }
                      }}
@@ -5576,22 +5701,33 @@ const ClinicConsultPage = () => {
                 </div>
                 <div className="space-y-1.5">
                   <div className="text-sm font-medium text-slate-700">预约病区</div>
-                  <SearchableSelect
-                    items={wardOptions}
-                    value={hospitalCertForm.appointmentWard}
-                    onChange={(item) => {
-                      const ward = item as { id: string; name: string };
-                      setHospitalCertForm((p) => ({ ...p, appointmentWard: ward?.name || '' }));
-                    }}
-                    searchKeys={['name']}
-                    labelKey="name"
-                    valueKey="id"
-                    placeholder="可选"
-                    allowCreate
-                    onCreate={(kw) => {
-                      setHospitalCertForm((p) => ({ ...p, appointmentWard: kw }));
-                    }}
-                  />
+                   <SearchableSelect
+                     items={wardOptions}
+                     value={hospitalCertForm.appointmentWard}
+                     onChange={(item) => {
+                       const ward = item as { id: string; name: string; totalBeds: number; availableBeds: number };
+                       setHospitalCertForm((p) => ({ ...p, appointmentWard: ward?.name || '' }));
+                     }}
+                     searchKeys={['name']}
+                     labelKey="name"
+                     valueKey="name"
+                     placeholder="可选"
+                     allowCreate
+                     onCreate={(kw) => {
+                       setHospitalCertForm((p) => ({ ...p, appointmentWard: kw }));
+                     }}
+                     renderItem={(item) => {
+                       const ward = item as { id: string; name: string; totalBeds: number; availableBeds: number };
+                       return (
+                         <div className="flex items-center justify-between w-full">
+                           <span>{ward.name}</span>
+                           <span className="text-xs text-slate-400">
+                             床位：{ward.availableBeds}/{ward.totalBeds}
+                           </span>
+                         </div>
+                       );
+                     }}
+                   />
                 </div>
                 <div className="space-y-1.5">
                   <div className="text-sm font-medium text-slate-700">门诊日期</div>
@@ -5709,7 +5845,7 @@ const ClinicConsultPage = () => {
 
         {/* 住院证打印弹窗 */}
         <Dialog open={hospitalCertPrintOpen} onOpenChange={setHospitalCertPrintOpen}>
-          <DialogContent className="sm:max-w-5xl max-h-[95vh] overflow-y-auto print-only-container">
+          <DialogContent className="w-[95vw] max-w-[900px] max-h-[98vh] overflow-y-auto print-only-container">
             <DialogHeader>
               <DialogTitle className="text-lg text-center flex items-center justify-center gap-2">
                 <Printer size={18} />
@@ -5718,28 +5854,37 @@ const ClinicConsultPage = () => {
             </DialogHeader>
             <div className="py-2">
               {lastHospitalCert && (
-                <div id="hospital-cert-print-area">
+                <div id="hospital-cert-print-area" ref={certPrintRef}>
                   <HospitalCertificatePrint data={lastHospitalCert} />
                 </div>
               )}
             </div>
-            <DialogFooter>
-              <button
-                type="button"
-                onClick={() => setHospitalCertPrintOpen(false)}
-                className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
-              >
-                关闭
-              </button>
-              <button
-                type="button"
-                onClick={handlePrintCert}
-                className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
-              >
-                <Printer size={16} />
-                打印住院证
-              </button>
-            </DialogFooter>
+             <DialogFooter>
+               <button
+                 type="button"
+                 onClick={() => setHospitalCertPrintOpen(false)}
+                 className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
+               >
+                 关闭
+               </button>
+               <button
+                 type="button"
+                 onClick={handleExportCertImage}
+                 disabled={certExporting}
+                 className="px-4 py-2 text-sm bg-[#38a169] text-white rounded hover:bg-[#2f855a] transition-colors flex items-center gap-1.5 disabled:opacity-60"
+               >
+                 <Download size={16} />
+                 {certExporting ? '导出中...' : '导出图片'}
+               </button>
+               <button
+                 type="button"
+                 onClick={handlePrintCert}
+                 className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+               >
+                 <Printer size={16} />
+                 打印住院证
+               </button>
+             </DialogFooter>
           </DialogContent>
         </Dialog>
 

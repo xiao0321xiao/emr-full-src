@@ -28,6 +28,7 @@ import type { BedItem } from '@client/src/data/beds';
 import { GENDER_OPTIONS, type Patient } from '@client/src/data/patients';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
+import SearchableSelect from '@client/src/components/SearchableSelect';
 import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import {
   Select,
@@ -77,6 +78,7 @@ interface AdmissionCertificate {
   diagnosis: string;
   targetDepartment: string;
   targetDeptId?: string;
+  targetWard?: string;
   admissionDate: string;
   doctorName: string;
   doctorId?: string;
@@ -115,6 +117,8 @@ export default function AdmissionPage() {
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
 
   const [selectedDeptId, setSelectedDeptId] = useState(deptIdParam || '');
+  const [selectedWard, setSelectedWard] = useState('');
+  const [wardOptions, setWardOptions] = useState<{ id: string; name: string; totalBeds: number; availableBeds: number }[]>([]);
   const [selectedBedId, setSelectedBedId] = useState(bedIdParam || '');
   const [selectedBed, setSelectedBed] = useState<BedItem | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<ClinicRecord | null>(null);
@@ -283,6 +287,26 @@ export default function AdmissionPage() {
     void load();
   }, [deptIdParam]);
 
+  // 科室变化时生成对应病区列表
+  useEffect(() => {
+    const deptName = departments.find((d) => d.id === selectedDeptId)?.name;
+    if (deptName) {
+      const wards: { id: string; name: string; totalBeds: number; availableBeds: number }[] = [];
+      for (let i = 1; i <= 3; i++) {
+        wards.push({
+          id: `${deptName}-${i}`,
+          name: `${deptName}${i}病区`,
+          totalBeds: 100,
+          availableBeds: 90 + Math.floor(Math.random() * 10),
+        });
+      }
+      setWardOptions(wards);
+    } else {
+      setWardOptions([]);
+      setSelectedWard('');
+    }
+  }, [selectedDeptId, departments]);
+
   useEffect(() => {
     if (!selectedDeptId) {
       setBeds([]);
@@ -291,7 +315,11 @@ export default function AdmissionPage() {
     const load = async () => {
       try {
         const bedRes = await api.his.listBeds({ deptId: selectedDeptId, status: 'empty', pageSize: 500 });
-        const bedList: HisBed[] = bedRes.items;
+        let bedList: HisBed[] = bedRes.items;
+        // 按所选病区过滤床位
+        if (selectedWard) {
+          bedList = bedList.filter((b) => b.ward === selectedWard);
+        }
         setBeds(bedList);
         if (!bedIdParam) {
           setSelectedBedId('');
@@ -304,7 +332,7 @@ export default function AdmissionPage() {
       }
     };
     void load();
-  }, [selectedDeptId, bedIdParam]);
+  }, [selectedDeptId, bedIdParam, selectedWard]);
 
   useEffect(() => {
     if (!outpatientDeptId) {
@@ -549,6 +577,8 @@ export default function AdmissionPage() {
     } else {
       setSelectedDeptId('');
     }
+    // 同步住院证的预约病区
+    setSelectedWard(cert.targetWard || '');
 
     // 构造一个伪 ClinicRecord 用于患者信息展示
     // 住院证数据来源为门诊，部分字段缺失时用默认值填充
@@ -1337,6 +1367,41 @@ export default function AdmissionPage() {
                   placeholder="请选择科室"
                   source={departments}
                   allowCreate
+                />
+              </div>
+              <div>
+                <label className="block text-sm text-slate-600 mb-1">病区</label>
+                <SearchableSelect
+                  items={wardOptions}
+                  value={selectedWard}
+                  onChange={(item) => {
+                    const ward = item as { id: string; name: string; totalBeds: number; availableBeds: number };
+                    setSelectedWard(ward?.name || '');
+                    setSelectedBedId('');
+                    setSelectedBed(null);
+                  }}
+                  searchKeys={['name']}
+                  labelKey="name"
+                  valueKey="name"
+                  placeholder="请选择病区"
+                  allowCreate
+                  onCreate={(kw) => {
+                    setSelectedWard(kw);
+                    setSelectedBedId('');
+                    setSelectedBed(null);
+                  }}
+                  renderItem={(item) => {
+                    const ward = item as { id: string; name: string; totalBeds: number; availableBeds: number };
+                    return (
+                      <div className="flex items-center justify-between w-full">
+                        <span>{ward.name}</span>
+                        <span className="text-xs text-slate-400">
+                          床位：{ward.availableBeds}/{ward.totalBeds}
+                        </span>
+                      </div>
+                    );
+                  }}
+                  disabled={!selectedDeptId}
                 />
               </div>
               <div>
