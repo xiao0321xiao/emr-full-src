@@ -233,10 +233,12 @@ const ClinicConsultPage = () => {
   const [dragDiagnosisIndex, setDragDiagnosisIndex] = useState<number | null>(null);
   const [dragOverDiagnosisIndex, setDragOverDiagnosisIndex] = useState<number | null>(null);
 
-  // 辅助检查：已勾选项目 + 其他文本 + 两个弹窗（开具检查 / 查看结果）+ 弹窗内草稿
+  // 辅助检查：已勾选项目 + 其他文本 + 开具检查弹窗 + 弹窗内草稿
   // 采用 draft 模式是为了支持"取消"操作不污染已保存数据
   const [auxExamChecked, setAuxExamChecked] = useState<AuxExamChecked>({});
   const [auxExamOther, setAuxExamOther] = useState('');
+  // 自定义检查项名称映射（必须在回显 useEffect 之前声明）
+  const [customExamNames, setCustomExamNames] = useState<Record<string, string>>({});
   const auxExamRestoredRef = useRef(false);
 
   useEffect(() => {
@@ -255,14 +257,10 @@ const ClinicConsultPage = () => {
     auxExamRestoredRef.current = true;
   }, [record]);
   const [auxPrescribeDialogOpen, setAuxPrescribeDialogOpen] = useState(false);
-  const [auxResultDialogOpen, setAuxResultDialogOpen] = useState(false);
   // 开具检查弹窗草稿：勾选的项目 + 自定义名称
   const [auxExamDraft, setAuxExamDraft] = useState<AuxExamChecked>({});
   const [auxExamDraftCustomNames, setAuxExamDraftCustomNames] = useState<Record<string, string>>({});
   const [auxExamSearch, setAuxExamSearch] = useState('');
-  // 查看结果弹窗草稿：结果值 + 其他文本
-  const [auxResultDraft, setAuxResultDraft] = useState<AuxExamChecked>({});
-  const [auxResultDraftOther, setAuxResultDraftOther] = useState('');
 
   // 药物选择弹窗：控制显隐、当前 Tab（精神科/全科）、搜索关键词、展开的分类
   const [drugDialogOpen, setDrugDialogOpen] = useState(false);
@@ -1295,13 +1293,6 @@ const ClinicConsultPage = () => {
     setAuxPrescribeDialogOpen(true);
   };
 
-  // 辅助检查 —— 查看结果弹窗
-  const openAuxResultDialog = () => {
-    setAuxResultDraft({ ...auxExamChecked });
-    setAuxResultDraftOther(auxExamOther);
-    setAuxResultDialogOpen(true);
-  };
-
   const toggleDraftAuxExamItem = (itemKey: string) => {
     setAuxExamDraft((prev) => {
       const existing = prev[itemKey];
@@ -1392,43 +1383,6 @@ const ClinicConsultPage = () => {
     // 开具后同步：新勾选项 result 为空 → 显示为【待查】
     syncAuxExamToRecordWithCustom(auxExamDraft, auxExamOther, auxExamDraftCustomNames);
     setAuxPrescribeDialogOpen(false);
-  };
-
-  const confirmAuxResultDialog = () => {
-    setAuxExamChecked(auxResultDraft);
-    setAuxExamOther(auxResultDraftOther);
-    syncAuxExamToRecordWithCustom(auxResultDraft, auxResultDraftOther, customExamNames);
-    setAuxResultDialogOpen(false);
-  };
-
-  const updateResultDraftResult = (itemKey: string, result: string) => {
-    setAuxResultDraft((prev) => {
-      const next = { ...prev };
-      const existing = prev[itemKey];
-      next[itemKey] = {
-        checked: existing?.checked ?? true,
-        result,
-        examSite: existing?.examSite ?? '',
-        clinicalPurpose: existing?.clinicalPurpose ?? '',
-        clinicalDiagnosis: existing?.clinicalDiagnosis ?? '',
-      };
-      return next;
-    });
-  };
-
-  const updateResultDraftPreset = (itemKey: string, preset: string) => {
-    setAuxResultDraft((prev) => {
-      const next = { ...prev };
-      const existing = prev[itemKey];
-      next[itemKey] = {
-        checked: existing?.checked ?? true,
-        result: preset,
-        examSite: existing?.examSite ?? '',
-        clinicalPurpose: existing?.clinicalPurpose ?? '',
-        clinicalDiagnosis: existing?.clinicalDiagnosis ?? '',
-      };
-      return next;
-    });
   };
 
   const removeAuxExamItem = (key: string) => {
@@ -2008,9 +1962,6 @@ const ClinicConsultPage = () => {
     saveCustomExamItem({ key: customKey, name: customName });
     setAuxExamCustomName('');
   };
-
-  // 自定义检查项名称映射
-  const [customExamNames, setCustomExamNames] = useState<Record<string, string>>({});
 
   // 防抖定时器：辅助检查字段编辑时，避免每次按键都同步到 record
   // （每次同步都触发 setRecord → 整页重渲染 + QR 码重算）
@@ -3071,14 +3022,6 @@ const ClinicConsultPage = () => {
                  >
                    开具检查
                  </button>
-                 <button
-                   type="button"
-                   onClick={openAuxResultDialog}
-                   className="px-3 py-1.5 text-sm border border-[#3182ce] text-[#3182ce] bg-white rounded-[2px] hover:bg-[#ebf4ff] transition-colors"
-                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                 >
-                   查看结果
-                 </button>
                </div>
                {(selectedAuxExamItemsWithCustom.length > 0 || auxExamOther.trim()) && (
                  <div className="space-y-1.5">
@@ -3493,121 +3436,6 @@ const ClinicConsultPage = () => {
                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
                 >
                   确认开具
-                </button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
-          {/* 查看结果弹窗 */}
-           <Dialog open={auxResultDialogOpen} onOpenChange={setAuxResultDialogOpen}>
-             <DialogContent
-               className="max-w-3xl max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
-               showCloseButton={false}
-             >
-                <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white">
-                  <DialogTitle
-                    className="text-base text-white"
-                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                  >
-                    辅助检查结果
-                  </DialogTitle>
-                </DialogHeader>
-                <div className="flex-1 overflow-y-auto px-5 py-3 flex flex-col">
-                  {selectedAuxExamItemsWithCustom.length === 0 && !auxExamOther.trim() ? (
-                    <p className="text-center text-[#718096] text-xs py-8" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                      暂无已开具的检查项目
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {selectedAuxExamItemsWithCustom.map((item) => {
-                        const state = auxResultDraft[item.key];
-                        const result = state?.result ?? '';
-                        const pending = !result.trim();
-                        // 查找预设结果用于快速填充
-                        const presets: string[] = (() => {
-                          for (const cat of AUXILIARY_EXAM_CATEGORIES) {
-                            const found = cat.items.find((it) => it.key === item.key);
-                            if (found) return found.presetResults;
-                          }
-                          return [];
-                        })();
-                        return (
-                          <div
-                            key={item.key}
-                            className="px-3 py-2 border border-[#edf2f7] rounded-[2px] bg-white"
-                          >
-                            <div className="flex items-center gap-2 mb-1.5">
-                              <span
-                                className={`text-xs font-medium ${pending ? 'text-[#dd6b20]' : 'text-[#1a202c]'}`}
-                                style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                              >
-                                {pending ? '【待查】' : ''}{item.name}
-                              </span>
-                            </div>
-                            {presets.length > 0 && (
-                              <div className="mb-1.5">
-                                <ComboboxSelect
-                                  value={result}
-                                  onChange={(val) =>
-                                    updateResultDraftPreset(item.key, val)
-                                  }
-                                  options={presets.map((pr) => ({
-                                    value: pr,
-                                    label: pr || '-- 选择预设结果 --',
-                                  }))}
-                                  placeholder="-- 选择预设结果 --"
-                                  searchPlaceholder="搜索结果..."
-                                  allowCustom={true}
-                                  size="sm"
-                                  className="w-full"
-                                />
-                              </div>
-                            )}
-                            <input
-                              type="text"
-                              value={result}
-                              onChange={(e) =>
-                                updateResultDraftResult(item.key, e.target.value)
-                              }
-                              placeholder="待查"
-                              className={`${inputClass} text-xs`}
-                              style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                            />
-                          </div>
-                        );
-                      })}
-                      <div className="mt-3">
-                        <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                          其他：
-                        </label>
-                        <textarea
-                          value={auxResultDraftOther}
-                          onChange={(e) => setAuxResultDraftOther(e.target.value)}
-                          rows={2}
-                          className={textareaClass}
-                          placeholder="其他辅助检查结果..."
-                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              <DialogFooter className="px-5 py-3 border-t border-[#bee3f8] bg-[#f7fafc]">
-                <button
-                  type="button"
-                  onClick={() => setAuxResultDialogOpen(false)}
-                  className="px-4 py-1.5 text-sm border border-[#cbd5e0] text-[#4a5568] bg-white rounded-[2px] hover:bg-[#f7fafc] transition-colors"
-                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                >
-                  取消
-                </button>
-                <button
-                  type="button"
-                  onClick={confirmAuxResultDialog}
-                  className="px-4 py-1.5 text-sm bg-[#3182ce] text-white rounded-[2px] hover:bg-[#2c5282] transition-colors"
-                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                >
-                  保存
                 </button>
               </DialogFooter>
             </DialogContent>
