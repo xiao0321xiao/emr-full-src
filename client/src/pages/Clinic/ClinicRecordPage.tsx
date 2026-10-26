@@ -56,8 +56,8 @@ const MM_TO_PX = 96 / 25.4;
 /** A4 纸张规格 */
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
-const PAGE_PADDING_TOP_MM = 18;
-const PAGE_PADDING_BOTTOM_MM = 20;
+const PAGE_PADDING_TOP_MM = 17;
+const PAGE_PADDING_BOTTOM_MM = 17;
 const PAGE_PADDING_SIDE_MM = 18;
 
 /** 正文内容区尺寸（仅用于宽度参考，高度由内容自适应） */
@@ -552,23 +552,54 @@ const ClinicRecordPage = () => {
       }
       return Array.from(seen.values()).map((v) => v.line).join('\n');
     };
+    // 辅助检查：列出检查项目名称
+     const auxExamDeduped = dedupAuxExam(record.auxiliaryExam) || '';
+     const auxExamItemLines = auxExamDeduped.split('\n').filter((l) => l.trim());
+     const auxExamItemNames = auxExamItemLines.map((line) => {
+       const idx = line.indexOf('：');
+       return idx === -1 ? line.trim() : line.slice(0, idx).trim();
+     });
+     list.push({
+       key: 'auxiliaryExamItems',
+       node: (
+         <div className="record-section">
+           <p>
+             <span className="inline-block">辅助检查：</span>
+           </p>
+           <div className="pl-10">
+             <p className="whitespace-pre-wrap indent-8">
+               {auxExamItemNames.length > 0 ? auxExamItemNames.join('、') : '无'}
+             </p>
+           </div>
+         </div>
+       ),
+     });
+
     // 辅助检查结果：支持心理测评量表项显示扫码二维码
-     const auxExamText = dedupAuxExam(record.auxiliaryExam) || '无';
-     const auxExamLines = auxExamText.split('\n').filter((l) => l.trim());
      const auxScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
      list.push({
-       key: 'auxiliaryExam',
+       key: 'auxiliaryExamResults',
        node: (
          <div className="record-section">
            <p>
              <span className="inline-block">辅助检查结果：</span>
            </p>
            <div className="pl-10 space-y-1">
-             {auxExamLines.map((line, i) => (
-               <p key={i} className="whitespace-pre-wrap indent-8">
-                 {line}
-               </p>
-             ))}
+             {auxExamItemLines.length === 0 ? (
+               <p className="indent-8 text-gray-400">无</p>
+             ) : (
+               auxExamItemLines.map((line, i) => {
+                 const idx = line.indexOf('：');
+                 const hasResult = idx !== -1 && line.slice(idx + 1).trim() !== '';
+                 return (
+                   <p key={i} className="whitespace-pre-wrap indent-8">
+                     {hasResult
+                       ? line
+                       : `${idx === -1 ? line : line.slice(0, idx)}【待查】`}
+                   </p>
+                 );
+               })
+             )}
               {auxScaleKeys.length > 0 && (
                 <div className="flex items-center gap-4 mt-2 ml-6">
                   {(() => {
@@ -583,24 +614,24 @@ const ClinicRecordPage = () => {
                       `/clinic/assessment-task?${params.toString()}`,
                     );
                    return (
-                     <div className="text-center" style={{ width: '96px' }}>
-                       <QRCodeSVG
-                         value={batchUrl}
-                         size={96}
-                         level="M"
-                         includeMargin={false}
-                       />
-                       <p
-                         className="text-xs mt-1"
-                         style={{ fontSize: '11px', lineHeight: 1.3 }}
-                       >
-                         扫码完成全部测评
-                       </p>
-                     </div>
-                   );
-                 })()}
-               </div>
-             )}
+                      <div className="text-center" style={{ width: '96px' }}>
+                        <QRCodeSVG
+                          value={batchUrl}
+                          size={96}
+                          level="M"
+                          includeMargin={false}
+                        />
+                        <p
+                          className="text-xs mt-1"
+                          style={{ fontSize: '11px', lineHeight: 1.3 }}
+                        >
+                          扫码完成全部测评
+                        </p>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
            </div>
          </div>
        ),
@@ -1069,8 +1100,7 @@ const ClinicRecordPage = () => {
                          </span>`
                        : ''
                      }
-                     ${hasSig ? `<span class="sig-e-label">（电子签名）</span>` : ''}
-                  </div>`;
+                   </div>`;
              })
              .join('')}
          </div>
@@ -1097,8 +1127,27 @@ const ClinicRecordPage = () => {
        return Array.from(seen.values()).map((v) => v.line).join('\n');
      };
 
-     // 辅助检查量表二维码：统一放到诊疗意见区域，不放抬头
-     const auxExamPrintText = dedupAuxExam(record.auxiliaryExam) || '无';
+     // 辅助检查（项目名列表）和辅助检查结果（带【待查】）
+     const auxExamPrintDeduped = dedupAuxExam(record.auxiliaryExam) || '';
+     const auxExamPrintLines = auxExamPrintDeduped
+       .split('\n')
+       .filter((l) => l.trim());
+     const auxExamPrintNames = auxExamPrintLines
+       .map((line) => {
+         const idx = line.indexOf('：');
+         return idx === -1 ? line.trim() : line.slice(0, idx).trim();
+       })
+       .join('、');
+     const auxExamPrintResultLines = auxExamPrintLines
+       .map((line) => {
+         const idx = line.indexOf('：');
+         if (idx === -1 || !line.slice(idx + 1).trim()) {
+           const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
+           return `${name}【待查】`;
+         }
+         return line;
+       })
+       .join('\n');
      const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
      let auxExamQrHtml = '';
      if (auxExamScaleKeys.length > 0 && !qrCodeHtml) {
@@ -1138,10 +1187,10 @@ const ClinicRecordPage = () => {
   <meta charset="utf-8">
   <title>${record.recordNo}</title>
   <style>
-     @page {
-       size: A4 portrait;
-       margin: 15mm 18mm;
-     }
+      @page {
+        size: A4 portrait;
+        margin: 16mm 18mm;
+      }
      * {
        box-sizing: border-box;
      }
@@ -1376,7 +1425,7 @@ const ClinicRecordPage = () => {
          align-items: center;
          gap: 4px;
          height: 40px;
-         min-width: 260px;
+         min-width: 180px;
          flex-shrink: 0;
        }
       .sig-label {
@@ -1419,12 +1468,6 @@ const ClinicRecordPage = () => {
          background: transparent;
          filter: none;
        }
-     .sig-e-label {
-       font-size: 8pt;
-       color: #999;
-       white-space: nowrap;
-       flex-shrink: 0;
-     }
      .signature-blank {
        display: none;
      }
@@ -1509,7 +1552,8 @@ const ClinicRecordPage = () => {
   ${textSection('个　人　史：', record.personalHistory, true)}
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
-   ${textSection('辅助检查结果：', auxExamPrintText || '无', true)}
+   ${textSection('辅 助 检 查：', auxExamPrintNames || '无', true)}
+   ${textSection('辅助检查结果：', auxExamPrintResultLines || '无', true)}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
   ${treatmentHtml}
@@ -2185,18 +2229,45 @@ const ClinicRecordPage = () => {
           );
         }
 
-       // ========== 辅助检查 ==========
-       if (record.auxiliaryExam) {
+       // ========== 辅助检查（项目） ==========
+       const auxExamLines = record.auxiliaryExam
+         ? record.auxiliaryExam.split('\n').filter((l) => l.trim())
+         : [];
+       if (auxExamLines.length > 0) {
          children.push(
            new Paragraph({
              children: [new TextRun({ text: '辅 助 检 查：' })],
              spacing: { after: 40 },
            }),
          );
-         record.auxiliaryExam.split('\n').filter((l) => l.trim()).forEach((line) => {
+         const auxNames = auxExamLines.map((line) => {
+           const idx = line.indexOf('：');
+           return idx === -1 ? line.trim() : line.slice(0, idx).trim();
+         }).join('、');
+         children.push(
+           new Paragraph({
+             children: [new TextRun({ text: auxNames })],
+             spacing: { after: 40, line: 360 },
+             indent: { firstLine: convertInchesToTwip(0.3) },
+           }),
+         );
+
+         // ========== 辅助检查结果 ==========
+         children.push(
+           new Paragraph({
+             children: [new TextRun({ text: '辅助检查结果：' })],
+             spacing: { after: 40 },
+           }),
+         );
+         auxExamLines.forEach((line) => {
+           const idx = line.indexOf('：');
+           const hasResult = idx !== -1 && line.slice(idx + 1).trim() !== '';
+           const displayText = hasResult
+             ? line
+             : `${idx === -1 ? line.trim() : line.slice(0, idx).trim()}【待查】`;
            children.push(
              new Paragraph({
-               children: [new TextRun({ text: line })],
+               children: [new TextRun({ text: displayText })],
                spacing: { after: 40, line: 360 },
                indent: { firstLine: convertInchesToTwip(0.3) },
              }),
@@ -2666,7 +2737,7 @@ const ClinicRecordPage = () => {
                 >
                   {displayDoctors.every((n: string) => signatureVisible[n])
                     ? '取消全部签名'
-                    : '全部电子签名'}
+                    : '全部签名'}
                 </button>
                 <button
                   onClick={handlePrint}
@@ -2772,7 +2843,7 @@ const ClinicRecordPage = () => {
                                  alignItems: 'center',
                                  gap: '4px',
                                  height: '48px',
-                                 minWidth: '260px',
+                                 minWidth: '180px',
                                  cursor: 'pointer',
                                  userSelect: 'none',
                                  padding: '2px 6px',
@@ -2843,18 +2914,6 @@ const ClinicRecordPage = () => {
                                      />
                                    </div>
                                ) : null}
-                               {hasSig ? (
-                                <span
-                                  style={{
-                                    fontSize: '10px',
-                                    color: '#999',
-                                    whiteSpace: 'nowrap',
-                                    flexShrink: 0,
-                                  }}
-                                >
-                                  （电子签名）
-                                </span>
-                               ) : null}
                              </div>
                            );
                          })}
@@ -2889,7 +2948,7 @@ const ClinicRecordPage = () => {
              top: 0,
              left: 0,
              width: '210mm',
-             padding: '18mm 18mm',
+              padding: '17mm 18mm',
              boxSizing: 'border-box',
              backgroundColor: '#ffffff',
              visibility: 'hidden',
@@ -2943,9 +3002,9 @@ const ClinicRecordPage = () => {
                            display: 'flex',
                            alignItems: 'center',
                            gap: '4px',
-                           height: '48px',
-                           minWidth: '260px',
-                           flexShrink: 0,
+                            height: '48px',
+                            minWidth: '180px',
+                            flexShrink: 0,
                          }}
                        >
                         <span
@@ -2999,18 +3058,6 @@ const ClinicRecordPage = () => {
                                />
                            </div>
                         ) : null}
-                        {hasSig ? (
-                         <span
-                           style={{
-                             fontSize: '10px',
-                             color: '#999',
-                             whiteSpace: 'nowrap',
-                             flexShrink: 0,
-                           }}
-                         >
-                           （电子签名）
-                         </span>
-                       ) : null}
                       </div>
                     );
                   })}

@@ -7,19 +7,23 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DepartmentSelect } from '@client/src/components/selectors';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 
-// 将床位号统一格式化为「X号床位」
+/**
+ * 将床位号统一格式化为「XXX床」（三位数字 + 床）
+ * 按病区相对编号：每个病区从 001床 到 100床
+ * 若能解析为纯数字且 > 100，则按 100 取模得到病区内相对编号
+ */
 function formatBedNo(bedNo: string): string {
   if (!bedNo) return '';
-  // 提取数字部分
   const match = bedNo.match(/\d+/);
   if (!match) {
-    // 没有数字，若已有「床」或「床位」字样则调整为标准格式
-    if (bedNo.includes('床位')) return bedNo;
-    if (bedNo.includes('床')) return bedNo.replace(/床$/, '号床位');
-    return bedNo;
+    // 没有纯数字：若已有「床」字则原样返回，否则加「床」
+    if (bedNo.includes('床')) return bedNo;
+    return `${bedNo}床`;
   }
   const num = parseInt(match[0], 10);
-  return `${num}号床位`;
+  // 按病区相对编号（每病区100床）：取模后展示
+  const rel = ((num - 1) % 100) + 1;
+  return `${String(rel).padStart(3, '0')}床`;
 }
 
 // 将病区名称统一格式化为「XX一病区、XX二病区...」
@@ -208,8 +212,13 @@ export default function BedsPage() {
 
       {/* Bed grid by ward */}
       {Object.keys(bedsByWard).length === 0 ? (
-        <div className="bg-white rounded-lg shadow-sm p-12 text-center text-slate-400">
-          暂无床位数据
+        <div className="bg-white rounded-lg shadow-sm p-12 text-center">
+          <div className="text-slate-400 text-lg mb-2">
+            {selectedDeptId ? '该病区暂无床位数据' : '请选择科室查看床位'}
+          </div>
+          {selectedDeptId && statusFilter !== 'all' && (
+            <div className="text-sm text-slate-400">当前筛选条件下无匹配床位，可尝试调整状态筛选</div>
+          )}
         </div>
       ) : (
         Object.entries(bedsByWard).map(([ward, wardBeds]) => (

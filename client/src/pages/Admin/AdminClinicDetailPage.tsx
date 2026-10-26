@@ -640,7 +640,7 @@ const AdminClinicDetailPage: React.FC = () => {
                             <div className="text-[14px] font-medium text-gray-800">
                               {doc.name}
                               <span className="ml-2 text-[12px] text-[#3182ce]">
-                                电子签名
+                                 签名
                               </span>
                             </div>
                             <div className="text-[12px] text-gray-500">
@@ -913,29 +913,88 @@ const AdminClinicDetailPage: React.FC = () => {
             </div>
 
             {/* 辅助检查 */}
-            <div className="p-5 border-b border-gray-100">
-              <h3 className="text-[16px] font-bold text-gray-800 mb-4 flex items-center gap-2">
-                <span
-                  className="w-1 h-4 rounded-full"
-                  style={{ backgroundColor: '#3182ce' }}
-                ></span>
-                辅助检查
-              </h3>
-              {isEditing ? (
-                <textarea
-                  rows={4}
-                  value={editForm.auxiliaryExam || ''}
-                  onChange={(e) =>
-                    updateField('auxiliaryExam', e.target.value)
-                  }
-                  className={textareaClass}
-                />
-              ) : (
-                <p className="text-[14px] text-gray-800 whitespace-pre-wrap">
-                  {record.auxiliaryExam || '-'}
-                </p>
-              )}
-            </div>
+             <div className="p-5 border-b border-gray-100">
+               <h3 className="text-[16px] font-bold text-gray-800 mb-3 flex items-center gap-2">
+                 <span
+                   className="w-1 h-4 rounded-full"
+                   style={{ backgroundColor: '#3182ce' }}
+                 ></span>
+                 辅助检查
+               </h3>
+               {isEditing ? (
+                 <textarea
+                   rows={4}
+                   value={editForm.auxiliaryExam || ''}
+                   onChange={(e) =>
+                     updateField('auxiliaryExam', e.target.value)
+                   }
+                   className={textareaClass}
+                 />
+               ) : (
+                 <p className="text-[14px] text-gray-800 leading-relaxed">
+                   {(() => {
+                     const text = record.auxiliaryExam || '';
+                     if (!text.trim()) return '-';
+                      const items = text
+                        .replace(/；/g, '\n')
+                        .replace(/;/g, '\n')
+                        .split('\n')
+                        .map((l) => l.trim())
+                        .filter(Boolean);
+                      const names = items.map((item) => {
+                        const idx = item.indexOf('：');
+                        if (idx === -1) return item;
+                        return item.slice(0, idx).trim();
+                      });
+                      return names.join('、');
+                   })()}
+                 </p>
+               )}
+             </div>
+
+             {/* 辅助检查结果 */}
+             <div className="p-5 border-b border-gray-100">
+               <h3 className="text-[16px] font-bold text-gray-800 mb-3 flex items-center gap-2">
+                 <span
+                   className="w-1 h-4 rounded-full"
+                   style={{ backgroundColor: '#3182ce' }}
+                 ></span>
+                 辅助检查结果
+               </h3>
+               {isEditing ? null : (
+                 <div className="space-y-1">
+                   {(() => {
+                     const text = record.auxiliaryExam || '';
+                     if (!text.trim()) {
+                       return <p className="text-[14px] text-gray-800">-</p>;
+                     }
+                      const items = text
+                        .replace(/；/g, '\n')
+                        .replace(/;/g, '\n')
+                        .split('\n')
+                        .map((l) => l.trim())
+                        .filter(Boolean);
+                      return items.map((item, i) => {
+                       const idx = item.indexOf('：');
+                       let name: string;
+                       let result: string;
+                       if (idx === -1) {
+                         name = item;
+                         result = '';
+                       } else {
+                         name = item.slice(0, idx).trim();
+                         result = item.slice(idx + 1).trim();
+                       }
+                       return (
+                         <p key={i} className="text-[14px] text-gray-800 leading-relaxed">
+                           {name}：{result ? result : <span className="text-gray-400">【待查】</span>}
+                         </p>
+                       );
+                     });
+                   })()}
+                 </div>
+               )}
+             </div>
 
             {/* 体格检查（只读） */}
             <div className="p-5 border-b border-gray-100">
@@ -1241,7 +1300,7 @@ const AdminClinicDetailPage: React.FC = () => {
                          {editForm.doctorName ? (
                            <span className="flex items-center justify-between">
                              <span className="text-gray-800">{editForm.doctorName}</span>
-                             <span className="text-[12px] text-[#3182ce] ml-2">电子签名</span>
+                              <span className="text-[12px] text-[#3182ce] ml-2">签名</span>
                            </span>
                          ) : (
                            <span className="text-gray-400">未设置（点击选择医师）</span>

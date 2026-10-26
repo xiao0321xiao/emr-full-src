@@ -1633,7 +1633,7 @@ export default function ClinicWorkstationPage() {
       node.style.setProperty('top', '0', 'important');
       node.style.setProperty('visibility', 'visible', 'important');
       node.style.setProperty('width', '794px', 'important');
-      node.style.setProperty('padding', '24px', 'important');
+      node.style.setProperty('padding', '17mm 18mm', 'important');
       node.style.setProperty('background-color', '#ffffff', 'important');
       node.style.setProperty('box-sizing', 'border-box', 'important');
       node.style.setProperty('color', '#1a202c', 'important');
@@ -3777,9 +3777,9 @@ export default function ClinicWorkstationPage() {
             </div>
 
                {/* ===== 7. 辅助检查 ===== */}
-              <div>
+              <div className="print:hidden">
                 <div className="flex items-center justify-between mb-2">
-                  <SectionTitle icon={<FileText size={14} />} title="辅助检查" />
+                  <SectionTitle icon={<FileText size={14} />} title="辅助检查 / 辅助检查结果" />
                   <Button
                     type="button"
                     variant="outline"
@@ -3931,6 +3931,41 @@ export default function ClinicWorkstationPage() {
                      <Plus size={14} className="mr-1" />
                      添加
                    </Button>
+                 </div>
+               </div>
+             </div>
+
+             {/* ===== 打印展示：辅助检查（仅项目名）+ 辅助检查结果 ===== */}
+             <div className="hidden print:block space-y-2 mt-1">
+               <div>
+                 <SectionTitle icon={<FileText size={14} />} title="辅助检查" />
+                 <div className="mt-1.5">
+                   {auxChecks.filter((c) => c.checked).length === 0 ? (
+                     <span className="text-sm text-slate-400">—</span>
+                   ) : (
+                     <span className="text-sm text-slate-800 leading-relaxed">
+                       {auxChecks
+                         .filter((c) => c.checked)
+                         .map((c) => c.name)
+                         .join('、')}
+                     </span>
+                   )}
+                 </div>
+               </div>
+               <div>
+                 <SectionTitle icon={<FileText size={14} />} title="辅助检查结果" />
+                 <div className="mt-1.5 space-y-0.5">
+                   {auxChecks.filter((c) => c.checked).length === 0 ? (
+                     <span className="text-sm text-slate-400">—</span>
+                   ) : (
+                     auxChecks
+                       .filter((c) => c.checked)
+                       .map((check) => (
+                         <div key={'print-' + check.name + check.category} className="text-sm text-slate-800 leading-relaxed">
+                           {check.name}：{check.result ? `${check.result}${check.unit || ''}` : '【待查】'}
+                         </div>
+                       ))
+                   )}
                  </div>
                </div>
              </div>

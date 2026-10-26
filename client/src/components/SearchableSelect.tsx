@@ -27,6 +27,7 @@ export interface SearchableSelectProps<T> {
   emptyText?: string;
   createText?: (keyword: string) => string;
   renderItem?: (item: T, selected: boolean) => React.ReactNode;
+  renderSelectedLabel?: (item: T) => React.ReactNode;
   align?: 'start' | 'center' | 'end';
   onSearch?: (keyword: string) => void;
   showChips?: boolean;
@@ -50,6 +51,7 @@ export function SearchableSelect<T extends object>({
   emptyText = '无匹配结果',
   createText = (kw: string) => `新建：${kw}`,
   renderItem,
+  renderSelectedLabel,
    align = 'start',
    onSearch,
    showChips = false,
@@ -166,9 +168,12 @@ export function SearchableSelect<T extends object>({
       }
       return `${allLabels.slice(0, 2).join('、')} 等${allLabels.length}项`;
     }
-    if (selectedItems[0]) return String(getVal(selectedItems[0], labelKey));
+    if (selectedItems[0]) {
+      if (renderSelectedLabel) return renderSelectedLabel(selectedItems[0]);
+      return String(getVal(selectedItems[0], labelKey));
+    }
     return customSingleLabel;
-  }, [selectedItems, customMultiCount, customMultiItems, customSingleLabel, multiple, labelKey]);
+  }, [selectedItems, customMultiCount, customMultiItems, customSingleLabel, multiple, labelKey, renderSelectedLabel]);
 
   const totalSelected = selectedItems.length + customMultiCount;
 

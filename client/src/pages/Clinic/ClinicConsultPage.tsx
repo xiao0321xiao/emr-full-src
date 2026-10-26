@@ -6085,7 +6085,7 @@ const ClinicConsultPage = () => {
            {/* 签名预览/切换区 */}
            <div className="flex items-center gap-3 overflow-x-auto flex-1 min-w-0">
              <span className="text-white/60 text-xs flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-               电子签名：
+                签名：
              </span>
               {displayDoctors.map((name: string) => {
                 const doctor = doctors.find((d) => d.name === name);
@@ -6110,7 +6110,7 @@ const ClinicConsultPage = () => {
                         }
                       }}
                       className="flex items-center gap-1.5 cursor-pointer"
-                      title={`点击${showSig ? '隐藏' : '显示'} ${name} 的电子签名`}
+                       title={`点击${showSig ? '隐藏' : '显示'} ${name} 的签名`}
                     >
                       <span className="text-white/80 text-xs" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                         {name}
@@ -6137,8 +6137,8 @@ const ClinicConsultPage = () => {
                        type="button"
                        onClick={(e) => openSigUpload(name, e)}
                        className="ml-0.5 w-5 h-5 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white/70 hover:text-white transition-all"
-                       title={`设置 ${name} 的电子签名`}
-                       aria-label={`设置 ${name} 的电子签名`}
+                        title={`设置 ${name} 的签名`}
+                        aria-label={`设置 ${name} 的签名`}
                      >
                        <Settings className="w-3.5 h-3.5" />
                      </button>
@@ -6174,7 +6174,7 @@ const ClinicConsultPage = () => {
         <Dialog open={sigUploadOpen} onOpenChange={setSigUploadOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>设置 {sigUploadName} 的电子签名</DialogTitle>
+               <DialogTitle>设置 {sigUploadName} 的签名</DialogTitle>
             </DialogHeader>
             <div className="py-4 space-y-4">
               <div className="border-2 border-dashed border-slate-200 rounded-lg p-6 flex flex-col items-center justify-center min-h-[180px] bg-slate-50">

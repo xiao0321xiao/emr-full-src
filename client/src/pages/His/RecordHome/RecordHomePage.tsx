@@ -798,11 +798,11 @@ export default function RecordHomePage() {
                       onChange={(e) => setShowSignature(e.target.checked)}
                       className="rounded"
                     />
-                    显示电子签名
+                     显示签名
                   </label>
                 </div>
                 {showSignature && (
-                  <div className="mt-3 flex flex-wrap gap-6">
+                  <div className="mt-3 flex justify-end flex-wrap gap-8">
                     {signatures.attendingDoctor && (
                       <DoctorSignature doctorName={signatures.attendingDoctor} showImage label="主治医师" />
                     )}

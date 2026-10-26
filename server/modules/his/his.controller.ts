@@ -667,6 +667,7 @@ export class HisController {
     @Query('page') page: string = '1',
     @Query('pageSize') pageSize: string = '20',
     @Query('deptId') deptId?: string,
+    @Query('ward') ward?: string,
     @Query('status') status?: string,
     @Query('keyword') keyword?: string,
   ) {
@@ -674,6 +675,7 @@ export class HisController {
       page: parseInt(page, 10),
       pageSize: parseInt(pageSize, 10),
       deptId,
+      ward,
       status,
       keyword,
     });

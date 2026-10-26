@@ -346,6 +346,8 @@ export class HisService implements OnModuleInit {
       this.logger.warn('HIS 医生签名初始化失败，跳过: ' + (err as Error).message);
     }
 
+    // 预置科室数据（30+临床科室 + 医技/职能科室）
+    void this.seedDepartments();
     // 预置系统字典
     this.seedDictItems();
     // 预置检查检验项目
@@ -803,6 +805,209 @@ export class HisService implements OnModuleInit {
     return rows as unknown as HisCampus[];
   }
 
+  // 预置科室数据：30+临床科室 + 医技/职能科室，按 code 去重
+  private async seedDepartments(): Promise<void> {
+    try {
+      const deptSeeds: { code: string; name: string; deptType: 'clinical' | 'medical_tech' | 'functional'; description: string }[] = [
+        // 精神心理相关临床科室
+        { code: 'PSY', name: '精神科', deptType: 'clinical', description: '重型精神障碍诊疗' },
+        { code: 'PSY-CL', name: '临床心理科', deptType: 'clinical', description: '心理评估与心理治疗' },
+        { code: 'PSY-AS', name: '情感障碍科', deptType: 'clinical', description: '抑郁/双相情感障碍专病' },
+        { code: 'PSY-SZ', name: '精神分裂症科', deptType: 'clinical', description: '精神分裂症谱系障碍' },
+        { code: 'PSY-ANX', name: '焦虑障碍科', deptType: 'clinical', description: '焦虑/强迫/恐惧相关障碍' },
+        { code: 'PSY-OLD', name: '老年精神科', deptType: 'clinical', description: '老年期精神障碍' },
+        { code: 'PSY-CHD', name: '儿童精神科', deptType: 'clinical', description: '儿童青少年精神心理' },
+        { code: 'PSY-ADD', name: '成瘾医学科', deptType: 'clinical', description: '物质依赖与成瘾行为' },
+        { code: 'PSY-SLP', name: '睡眠医学科', deptType: 'clinical', description: '睡眠障碍诊疗中心' },
+        { code: 'PSY-RHB', name: '精神康复科', deptType: 'clinical', description: '社会功能康复训练' },
+        { code: 'PSY-PSM', name: '心身医学科', deptType: 'clinical', description: '心身疾病综合诊疗' },
+        { code: 'PSY-CNS', name: '心理咨询科', deptType: 'clinical', description: '心理咨询与心理治疗门诊' },
+        { code: 'PSY-EAT', name: '进食障碍科', deptType: 'clinical', description: '厌食/贪食等进食障碍' },
+        { code: 'PSY-PERP', name: '精神围产期科', deptType: 'clinical', description: '孕产期精神心理健康' },
+        // 综合临床科室
+        { code: 'NEU', name: '神经内科', deptType: 'clinical', description: '神经系统疾病诊疗' },
+        { code: 'IM', name: '内科', deptType: 'clinical', description: '综合内科常见病' },
+        { code: 'CARD', name: '心血管内科', deptType: 'clinical', description: '心血管疾病诊疗' },
+        { code: 'RESP', name: '呼吸内科', deptType: 'clinical', description: '呼吸系统疾病诊疗' },
+        { code: 'GAST', name: '消化内科', deptType: 'clinical', description: '消化系统疾病诊疗' },
+        { code: 'ENDO', name: '内分泌科', deptType: 'clinical', description: '内分泌代谢疾病' },
+        { code: 'SURG', name: '外科', deptType: 'clinical', description: '普外科基础手术' },
+        { code: 'GS', name: '普外科', deptType: 'clinical', description: '胃肠肝胆胰外科' },
+        { code: 'ORT', name: '骨科', deptType: 'clinical', description: '骨关节脊柱疾病' },
+        { code: 'OBG', name: '妇产科', deptType: 'clinical', description: '妇产科疾病诊疗' },
+        { code: 'PED', name: '儿科', deptType: 'clinical', description: '儿科常见疾病' },
+        { code: 'DERM', name: '皮肤科', deptType: 'clinical', description: '皮肤病诊疗' },
+        { code: 'OPH', name: '眼科', deptType: 'clinical', description: '眼科疾病诊疗' },
+        { code: 'ENT', name: '耳鼻喉科', deptType: 'clinical', description: '耳鼻喉疾病诊疗' },
+        { code: 'STOM', name: '口腔科', deptType: 'clinical', description: '口腔疾病诊疗' },
+        { code: 'TCM', name: '中医科', deptType: 'clinical', description: '中医中药针灸' },
+        { code: 'REHAB', name: '康复医学科', deptType: 'clinical', description: '综合康复治疗' },
+        { code: 'GERI', name: '老年医学科', deptType: 'clinical', description: '老年综合医学' },
+        // 医技科室
+        { code: 'LAB', name: '检验科', deptType: 'medical_tech', description: '临床检验中心' },
+        { code: 'RAD', name: '放射科', deptType: 'medical_tech', description: '影像诊断中心' },
+        { code: 'US', name: '超声科', deptType: 'medical_tech', description: '超声医学诊断' },
+        { code: 'ECG', name: '心电图室', deptType: 'medical_tech', description: '心电图及动态心电' },
+        { code: 'PHARM', name: '药剂科', deptType: 'medical_tech', description: '临床药学服务' },
+        // 职能科室
+        { code: 'ADM', name: '医务科', deptType: 'functional', description: '医疗质量管理' },
+        { code: 'NUR', name: '护理部', deptType: 'functional', description: '护理管理部门' },
+        { code: 'IQC', name: '院感科', deptType: 'functional', description: '院内感染控制' },
+      ];
+
+      // 用 onConflictDoNothing 按 code 去重，安全幂等
+      for (const dept of deptSeeds) {
+        try {
+          await this.db
+            .insert(hisDepartments)
+            .values(dept)
+            .onConflictDoNothing({
+              target: [hisDepartments.code],
+            });
+        } catch {
+          // 单条失败不影响整体
+        }
+      }
+
+      const [{ cnt }] = await this.db
+        .select({ cnt: count() })
+        .from(hisDepartments);
+      this.logger.log(`HIS 科室数据初始化完成，当前共 ${cnt} 个科室`);
+    } catch (err) {
+      this.logger.warn('HIS 科室初始化失败，跳过: ' + (err as Error).message);
+    }
+  }
+
+  // 为指定科室自动补齐床位：3 个病区，每病区 100 张床，共 300 张
+  // 床号按 001-300 顺序编号（每病区 100 张），保证 (deptId, bedNo) 唯一
+  private async ensureBedsForDepartment(deptId: string): Promise<void> {
+    try {
+      // 先查科室名，用于构造病区名
+      const [deptRow] = await this.db
+        .select({ name: hisDepartments.name })
+        .from(hisDepartments)
+        .where(eq(hisDepartments.id, deptId))
+        .limit(1);
+      if (!deptRow) return;
+
+      const deptName = deptRow.name;
+
+      // 检查现有床位格式：如果 ward 是旧格式（无科室名前缀）或 bedNo 含中文，先迁移
+      const oldBeds = await this.db
+        .select({ id: hisBeds.id, bedNo: hisBeds.bedNo, ward: hisBeds.ward, status: hisBeds.status })
+        .from(hisBeds)
+        .where(eq(hisBeds.deptId, deptId))
+        .limit(10);
+      const hasOldFormat = oldBeds.some((b) => !b.ward.startsWith(deptName) || /[室床]/.test(b.bedNo));
+
+      // 旧格式床位：统一迁移为新格式（保留占用状态），然后删除旧的
+      if (hasOldFormat) {
+        const allOld = await this.db
+          .select({ id: hisBeds.id, bedNo: hisBeds.bedNo, ward: hisBeds.ward, status: hisBeds.status })
+          .from(hisBeds)
+          .where(eq(hisBeds.deptId, deptId));
+
+        const occupiedSet = new Set<string>();
+        for (const b of allOld) {
+          if (b.status === 'occupied') {
+            const wardIdx = b.ward.includes('二') ? 1 : b.ward.includes('三') ? 2 : 0;
+            const match = b.bedNo.match(/(\d+)床/);
+            const bedNum = match ? parseInt(match[1], 10) : 0;
+            const newBedNo = String(wardIdx * 100 + bedNum).padStart(3, '0');
+            if (bedNum > 0 && bedNum <= 100) occupiedSet.add(newBedNo);
+          }
+        }
+
+        // 删除旧格式床位
+        const idsToDelete = allOld.map((b) => b.id);
+        if (idsToDelete.length > 0) {
+          await this.db.delete(hisBeds).where(inArray(hisBeds.id, idsToDelete));
+        }
+
+        // 生成 300 张新格式床位，占用状态从旧数据迁移
+        const wards = [`${deptName}一病区`, `${deptName}二病区`, `${deptName}三病区`];
+        const bedValues: typeof hisBeds.$inferInsert[] = [];
+        for (let w = 0; w < wards.length; w++) {
+          const ward = wards[w];
+          for (let b = 1; b <= 100; b++) {
+            const bedNo = String(w * 100 + b).padStart(3, '0');
+            const roomNo = String(Math.floor((b - 1) / 4) + 1).padStart(2, '0');
+            bedValues.push({
+              deptId,
+              bedNo,
+              ward,
+              roomNo,
+              bedType: 'general' as const,
+              status: occupiedSet.has(bedNo) ? ('occupied' as const) : ('empty' as const),
+            });
+          }
+        }
+
+        const batchSize = 100;
+        for (let i = 0; i < bedValues.length; i += batchSize) {
+          const batch = bedValues.slice(i, i + batchSize);
+          await this.db.insert(hisBeds).values(batch);
+        }
+
+        const [{ finalCnt }] = await this.db
+          .select({ finalCnt: count() })
+          .from(hisBeds)
+          .where(eq(hisBeds.deptId, deptId));
+        this.logger.log(`HIS 科室 ${deptName} 床位格式迁移完成，当前 ${finalCnt} 张`);
+        return;
+      }
+
+      // 新格式但床位不足 300：补齐
+      const [{ cnt }] = await this.db
+        .select({ cnt: count() })
+        .from(hisBeds)
+        .where(eq(hisBeds.deptId, deptId));
+      const existingCount = Number(cnt);
+      if (existingCount >= 300) return; // 已齐
+
+      const wards = [`${deptName}一病区`, `${deptName}二病区`, `${deptName}三病区`];
+      const bedValues: typeof hisBeds.$inferInsert[] = [];
+      for (let w = 0; w < wards.length; w++) {
+        const ward = wards[w];
+        for (let b = 1; b <= 100; b++) {
+          const bedNo = String(w * 100 + b).padStart(3, '0');
+          const roomNo = String(Math.floor((b - 1) / 4) + 1).padStart(2, '0');
+          bedValues.push({
+            deptId,
+            bedNo,
+            ward,
+            roomNo,
+            bedType: 'general' as const,
+            status: 'empty' as const,
+          });
+        }
+      }
+
+      const batchSize = 100;
+      for (let i = 0; i < bedValues.length; i += batchSize) {
+        const batch = bedValues.slice(i, i + batchSize);
+        try {
+          await this.db
+            .insert(hisBeds)
+            .values(batch)
+            .onConflictDoNothing({
+              target: [hisBeds.deptId, hisBeds.bedNo],
+            });
+        } catch {
+          // 单批失败继续下一批
+        }
+      }
+
+      const [{ finalCnt }] = await this.db
+        .select({ finalCnt: count() })
+        .from(hisBeds)
+        .where(eq(hisBeds.deptId, deptId));
+      this.logger.log(`HIS 科室 ${deptName} 床位补齐完成，当前 ${finalCnt} 张`);
+    } catch (err) {
+      this.logger.warn('HIS 床位初始化失败: ' + (err as Error).message);
+    }
+  }
+
   // 获取科室列表，deptType 可按类型过滤
   async listDepartments(deptType?: string): Promise<HisDepartment[]> {
     const rows = deptType
@@ -816,15 +1021,31 @@ export class HisService implements OnModuleInit {
     page: number;
     pageSize: number;
     deptId?: string;
+    ward?: string;
     status?: string;
     keyword?: string;
   }): Promise<HisBedListResponse> {
     const page = Math.max(1, params.page);
-    const pageSize = Math.min(Math.max(1, params.pageSize), 100);
+    const pageSize = Math.min(Math.max(1, params.pageSize), 500);
     const offset = (page - 1) * pageSize;
+
+    // 科室有床位查询时，先自动补齐床位（空科室首次访问时生成 300 张）
+    if (params.deptId) {
+      const safeDeptId = safeUuid(params.deptId);
+      if (safeDeptId) {
+        const [{ cnt }] = await this.db
+          .select({ cnt: count() })
+          .from(hisBeds)
+          .where(eq(hisBeds.deptId, safeDeptId));
+        if (Number(cnt) < 300) {
+          await this.ensureBedsForDepartment(safeDeptId);
+        }
+      }
+    }
 
     const conditions = [];
     if (params.deptId) conditions.push(eq(hisBeds.deptId, params.deptId));
+    if (params.ward) conditions.push(eq(hisBeds.ward, params.ward));
     if (params.status) conditions.push(eq(hisBeds.status, params.status));
     if (params.keyword) {
       const kw = `%${params.keyword}%`;
@@ -1059,11 +1280,42 @@ export class HisService implements OnModuleInit {
   async admitInpatient(dto: CreateHisInpatientRequest): Promise<{ id: string; inpatientNo: string }> {
     const inpatientNo = `ZY${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 100).toString().padStart(2, '0')}`;
     const safeClinicRecordId = safeUuid(dto.clinicRecordId);
-    const safeAdmittingDeptId = safeUuid(dto.admittingDeptId ?? (dto as any).deptId);
-    const safeBedId = safeUuid(dto.bedId);
 
+    // 科室 ID：优先用 UUID，否则按科室名称查找（兼容前端传名称的情况）
+    const rawDeptId = dto.admittingDeptId ?? (dto as any).deptId;
+    let safeAdmittingDeptId: string | undefined = safeUuid(rawDeptId);
+    if (!safeAdmittingDeptId && rawDeptId && typeof rawDeptId === 'string' && rawDeptId.trim()) {
+      const [deptByName] = await this.db
+        .select({ id: hisDepartments.id })
+        .from(hisDepartments)
+        .where(ilike(hisDepartments.name, rawDeptId.trim()))
+        .limit(1);
+      if (deptByName) {
+        safeAdmittingDeptId = deptByName.id;
+      }
+    }
     if (!safeAdmittingDeptId) {
-      throw new BadRequestException('入院科室ID无效');
+      throw new BadRequestException('入院科室无效，请提供有效的科室ID或科室名称');
+    }
+
+    // 床位 ID：优先用 UUID，否则按床号 + 科室查找（兼容前端传床号的情况）
+    const rawBedId = dto.bedId;
+    let safeBedId: string | undefined = safeUuid(rawBedId);
+    if (!safeBedId && rawBedId && typeof rawBedId === 'string' && rawBedId.trim()) {
+      // 先确保该病区/科室有床位数据
+      await this.ensureBedsForDepartment(safeAdmittingDeptId);
+      const bedNo = rawBedId.trim();
+      const [bedByNo] = await this.db
+        .select({ id: hisBeds.id })
+        .from(hisBeds)
+        .where(and(
+          eq(hisBeds.deptId, safeAdmittingDeptId),
+          eq(hisBeds.bedNo, bedNo),
+        ))
+        .limit(1);
+      if (bedByNo) {
+        safeBedId = bedByNo.id;
+      }
     }
 
     const [result] = await this.db

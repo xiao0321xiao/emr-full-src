@@ -696,7 +696,7 @@ export default function ProgressPage() {
                                    onChange={(e) => setShowSignature(e.target.checked)}
                                    className="rounded"
                                  />
-                                 显示电子签名
+                                 显示签名
                                </label>
                              </div>
                            </div>
@@ -775,7 +775,7 @@ export default function ProgressPage() {
                                   onChange={(e) => setShowSignature(e.target.checked)}
                                   className="rounded"
                                 />
-                                显示电子签名
+                                显示签名
                               </label>
                             </div>
                           </div>
