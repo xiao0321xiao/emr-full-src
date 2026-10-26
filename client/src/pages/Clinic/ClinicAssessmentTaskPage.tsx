@@ -1,11 +1,12 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Home, ChevronRight, CheckCircle2, Loader2 } from 'lucide-react';
+import { Home, ChevronRight, CheckCircle2, Loader2, AlertTriangle } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import { scales, type ScaleConfig, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
 import { PSYCHOLOGICAL_ASSESSMENT_SCALES } from '@client/src/data/clinic';
 import { createAssessment } from '@client/src/api/index';
+import { getClinicRecord } from '@client/src/api/clinic';
 import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
 import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
@@ -137,6 +138,51 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const [exclusiveUsed, setExclusiveUsed] = useState<boolean>(false);
+
+  // 专属码一次性检查 + 后台扫码自动带出患者信息
+  useEffect(() => {
+    if (!clinicRecordId) return;
+
+    // 先检查 localStorage 是否已使用
+    try {
+      const raw = localStorage.getItem('clinic_exclusive_used');
+      if (raw) {
+        const usedMap = JSON.parse(raw) as Record<string, { used: boolean; scaleKey: string; submittedAt: string }>;
+        if (usedMap[clinicRecordId]?.used) {
+          setExclusiveUsed(true);
+          return;
+        }
+      }
+    } catch (_e) {
+      // ignore parse error
+    }
+
+    // 后台扫码：根据病历记录自动填充患者信息
+    let cancelled = false;
+    (async () => {
+      try {
+        const rec = await getClinicRecord(clinicRecordId);
+        if (cancelled) return;
+        if (rec) {
+          setUserInfo((prev) => ({
+            ...prev,
+            userName: prev.userName || rec.patientName || '',
+            gender: prev.gender || rec.gender || '',
+            age: prev.age || (rec.age ? String(rec.age) : ''),
+            department: prev.department || rec.department || '',
+            education: prev.education || rec.education || '初中',
+          }));
+        }
+      } catch (err: unknown) {
+        logger.warn('获取病历信息失败', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [clinicRecordId]);
+
   // 判断是否为只读模式：有病历ID或已传入个人信息时，信息表单只读
   const hasPrefilledInfo = Boolean(
     clinicRecordId || nameParam || genderParam || ageParam || departmentParam || educationParam,
@@ -258,17 +304,33 @@ const ClinicAssessmentTaskPage: React.FC = () => {
       if (!currentScale) return;
       setPhase('submitting');
       setSubmitError(null);
-      try {
-        const id = await submitOne(currentScale, finalAnswers, timestamps);
-        const newIds = [...completedIds, id];
-        setCompletedIds(newIds);
-        if (isLast) {
-          setPhase('all-done');
-          const idsQuery = newIds.join(',');
-          navigate(`/task/clinic-composite/report?ids=${idsQuery}`);
-        } else {
-          setPhase('scale-complete');
-        }
+       try {
+         const id = await submitOne(currentScale, finalAnswers, timestamps);
+         const newIds = [...completedIds, id];
+         setCompletedIds(newIds);
+         // 专属码：最后一个量表提交成功后标记为已使用
+         if (isLast && clinicRecordId) {
+           try {
+             const raw = localStorage.getItem('clinic_exclusive_used');
+             const usedMap: Record<string, { used: boolean; scaleKey: string; submittedAt: string }> =
+               raw ? JSON.parse(raw) : {};
+             usedMap[clinicRecordId] = {
+               used: true,
+               scaleKey: currentScale.key,
+               submittedAt: new Date().toISOString(),
+             };
+             localStorage.setItem('clinic_exclusive_used', JSON.stringify(usedMap));
+           } catch (_e) {
+             // ignore
+           }
+         }
+         if (isLast) {
+           setPhase('all-done');
+           const idsQuery = newIds.join(',');
+           navigate(`/task/clinic-composite/report?ids=${idsQuery}`);
+         } else {
+           setPhase('scale-complete');
+         }
       } catch (err) {
         logger.error('提交失败', err);
         setSubmitError('提交失败，请稍后重试');
@@ -285,6 +347,25 @@ const ClinicAssessmentTaskPage: React.FC = () => {
     setAnswerTimestamps([]);
     setPhase('quiz');
   }, []);
+
+  // 专属码已使用
+  if (exclusiveUsed) {
+    return (
+      <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
+        <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">
+          <AlertTriangle className="w-12 h-12 text-amber-500 mx-auto mb-3" />
+          <h2 className="text-lg font-bold text-[#1a202c] mb-2">该专属测评码已使用</h2>
+          <p className="text-sm text-[#4a5568] mb-6">
+            每份病历的专属测评码只能使用一次。如需重新测评，请联系医生开具新的测评单。
+          </p>
+          <Button onClick={() => navigate('/')}>
+            <Home className="w-4 h-4 mr-2" />
+            返回首页
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (scaleItems.length === 0) {
     return (

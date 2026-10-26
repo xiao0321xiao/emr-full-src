@@ -36,7 +36,7 @@ import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
-import hospitalSeal from '@client/src/assets/hospital/hospital-seal.gif';
+import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 const SURGERY_RISKS = [
@@ -260,8 +260,9 @@ export default function ConsentSurgeryPage() {
       <style>
          @page { size: A4; margin: 15mm; }
          body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
-         .print-header { text-align: center; margin-bottom: 20px; }
-         .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
+          .print-header { text-align: center; margin-bottom: 20px; }
+          .print-header-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 4px; }
+          .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
          .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 4px; }
          .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; }
          .print-divider { border-bottom: 2px solid #000; margin: 10px 0 20px; }
@@ -272,20 +273,24 @@ export default function ConsentSurgeryPage() {
          .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
          .risk-list { margin: 8px 0; padding-left: 20px; }
          .risk-list li { margin: 4px 0; }
-          .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
-          .signature-col { flex: 1; }
-          .signature-label-row { font-size: 14px; margin-bottom: 4px; line-height: 1.4; }
-          .signature-line { width: 100%; border-bottom: 1px solid #000; min-height: 36px; position: relative; display: block; overflow: hidden; }
-           .signature-img { position: absolute; bottom: 0; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; transform: rotate(-6deg); }
-           .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
+           .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 40px; }
+           .signature-col { flex: 1; display: flex; flex-direction: column; }
+           .signature-row { display: flex; align-items: flex-end; gap: 8px; }
+           .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; padding-bottom: 2px; line-height: 1; }
+           .signature-line { flex: 1; border-bottom: 1px solid #000; min-height: 36px; position: relative; overflow: hidden; }
+            .signature-img { position: absolute; bottom: 0; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; transform: rotate(-6deg); }
+            .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; margin-left: 72px; }
+            .signature-label-row { font-size: 14px; margin-bottom: 4px; line-height: 1.4; }
            .seal-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 42mm; height: 42mm; z-index: 0; pointer-events: none; opacity: 1; }
            .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; padding: 18mm 0; break-inside: avoid; page-break-inside: avoid; }
           .seal-date-text { position: relative; z-index: 1; }
       </style></head><body>
-      <div class="print-header">
-        <img src="${nailongEmblem}" class="print-emblem" alt="院徽" />
-        <div style="font-size:26px;font-weight:bold;margin-top:8px;letter-spacing:2px;">奶龙国第一人民医院</div>
-        <div class="print-title">手术知情同意书</div>
+       <div class="print-header">
+         <div class="print-header-row">
+           <img src="${nailongEmblem}" class="print-emblem" alt="院徽" />
+           <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">奶龙国第一人民医院</div>
+         </div>
+         <div class="print-title">手术知情同意书</div>
         <div class="print-divider"></div>
       </div>
       <div class="patient-info">
@@ -302,7 +307,8 @@ export default function ConsentSurgeryPage() {
       <div class="info-row"><span class="info-label">术前诊断：</span></div>
       <div style="white-space:pre-wrap;margin-bottom:12px;">${diagnosisStr || customDiagnoses || '—'}</div>
       <div class="info-row"><span class="info-label">拟行手术：</span>${surgeryName || '—'}</div>
-      <div class="info-row"><span class="info-label">手术分级：</span>${surgeryGrade || '—'}</div>
+       <div class="info-row"><span class="info-label">手术分级：</span>${surgeryGrade || '—'}</div>
+
       <div class="info-row"><span class="info-label">麻醉方式：</span>${anesthesia || '—'}</div>
       <div class="section-title">手术风险及可能发生的并发症</div>
       <ul class="risk-list">
@@ -315,12 +321,20 @@ export default function ConsentSurgeryPage() {
       <div>${consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : '我已详细阅读并理解以上内容，不同意手术。'}</div>
        <div class="signature-block">
            <div class="signature-col">
-             <div class="signature-label-row">患者签名：</div>
-             <div class="signature-line"></div>
+             <div class="signature-row">
+               <div class="signature-label">患者签名：</div>
+               <div class="signature-line">
+                 ${patientSigUrl ? `<img src="${patientSigUrl}" class="signature-img" alt="患者签名" />` : (patientSignature ? `<span style="position:absolute;bottom:2px;left:8px;font-family:&quot;Ma Shan Zheng&quot;,&quot;KaiTi&quot;,&quot;楷体&quot;,cursive;font-size:20px;color:#000;">${patientSignature}</span>` : '')}
+               </div>
+             </div>
            </div>
            <div class="signature-col">
-             <div class="signature-label-row">家属签名：</div>
-             <div class="signature-line"></div>
+             <div class="signature-row">
+               <div class="signature-label">家属签名：</div>
+               <div class="signature-line">
+                 ${familySigUrl ? `<img src="${familySigUrl}" class="signature-img" alt="家属签名" />` : (familySignature ? `<span style="position:absolute;bottom:2px;left:8px;font-family:&quot;Ma Shan Zheng&quot;,&quot;KaiTi&quot;,&quot;楷体&quot;,cursive;font-size:20px;color:#000;">${familySignature}</span>` : '')}
+               </div>
+             </div>
              <div class="signature-sub">与患者关系：${familyRelation || '______'}</div>
            </div>
          </div>
@@ -684,10 +698,25 @@ export default function ConsentSurgeryPage() {
                   {surgeryIcd9 && (
                     <span>ICD-9 编码：<span className="font-mono text-slate-700">{surgeryIcd9}</span></span>
                   )}
-                  {surgeryGrade && (
-                    <span>手术分级：<span className="text-slate-700">{surgeryGrade}</span></span>
-                  )}
                 </div>
+              </div>
+
+              {/* 手术分级 */}
+              <div className="mb-5">
+                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                  手术分级
+                </label>
+                <Select value={surgeryGrade} onValueChange={setSurgeryGrade}>
+                  <SelectTrigger className="text-sm">
+                    <SelectValue placeholder="请选择手术分级" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="一级手术">一级手术</SelectItem>
+                    <SelectItem value="二级手术">二级手术</SelectItem>
+                    <SelectItem value="三级手术">三级手术</SelectItem>
+                    <SelectItem value="四级手术">四级手术</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* 麻醉方式 */}
@@ -805,33 +834,47 @@ export default function ConsentSurgeryPage() {
                  <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">
                    签 字 区
                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* 患者签字 */}
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0">患者签名：</span>
-                      <span className="flex-1 border-b border-slate-400 min-w-[120px] h-5 inline-block" />
-                    </div>
-                    {/* 家属签字 */}
-                    <div>
-                      <div className="text-sm text-slate-700 mb-1">家属签名：</div>
-                      <div className="border-b border-slate-400 min-h-[28px]" />
-                      <div className="flex items-center gap-2 flex-wrap mt-1">
-                        <div className="w-28">
-                         <Select value={familyRelation} onValueChange={setFamilyRelation}>
-                           <SelectTrigger className="h-8 text-sm">
-                             <SelectValue placeholder="关系" />
-                           </SelectTrigger>
-                           <SelectContent>
-                             {SIGNATURE_RELATIONS.map((rel) => (
-                               <SelectItem key={rel} value={rel}>{rel}</SelectItem>
-                             ))}
-                           </SelectContent>
-                          </Select>
-                        </div>
-                        <span className="text-xs text-slate-600">与患者关系</span>
-                      </div>
-                    </div>
-                  </div>
+                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                     {/* 患者签字 */}
+                     <div className="flex flex-col">
+                       <div className="flex items-end gap-2">
+                         <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 w-20 text-right pb-0.5">患者签名：</span>
+                         <Input
+                           value={patientSignature}
+                           onChange={(e) => setPatientSignature(e.target.value)}
+                           className="flex-1 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                           placeholder="请输入患者签名"
+                         />
+                       </div>
+                     </div>
+                     {/* 家属签字 */}
+                     <div className="flex flex-col">
+                       <div className="flex items-end gap-2">
+                         <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 w-20 text-right pb-0.5">家属签名：</span>
+                         <Input
+                           value={familySignature}
+                           onChange={(e) => setFamilySignature(e.target.value)}
+                           className="flex-1 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                           placeholder="请输入家属签名"
+                         />
+                       </div>
+                       <div className="flex items-center gap-2 flex-wrap ml-24 mt-1">
+                         <div className="w-28">
+                          <Select value={familyRelation} onValueChange={setFamilyRelation}>
+                            <SelectTrigger className="h-8 text-sm">
+                              <SelectValue placeholder="关系" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {SIGNATURE_RELATIONS.map((rel) => (
+                                <SelectItem key={rel} value={rel}>{rel}</SelectItem>
+                              ))}
+                            </SelectContent>
+                           </Select>
+                         </div>
+                         <span className="text-xs text-slate-600">与患者关系</span>
+                       </div>
+                     </div>
+                   </div>
 
                  {/* 医师签名 */}
                  <div className="mt-4 pt-3 border-t border-dashed border-slate-300">

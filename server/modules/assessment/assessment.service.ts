@@ -1,6 +1,6 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException, ConflictException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, and } from 'drizzle-orm';
 import { assessments, assessmentTasks, assessmentTaskRecords, userSessions } from '@server/database/schema';
 import type {
   CreateAssessmentRequest,
@@ -61,6 +61,19 @@ export class AssessmentService {
     const safeClinicRecordId = this.safeUuid(dto.clinicRecordId);
     if (safeClinicRecordId) {
       values.clinicRecordId = safeClinicRecordId;
+      const existing = await this.db
+        .select({ id: assessments.id })
+        .from(assessments)
+        .where(
+          and(
+            eq(assessments.clinicRecordId, safeClinicRecordId),
+            eq(assessments.scaleKey, dto.scaleKey),
+          ),
+        )
+        .limit(1);
+      if (existing.length > 0) {
+        throw new ConflictException('该病历已完成此测评，请勿重复提交');
+      }
     }
 
     const [row] = await this.db

@@ -8,6 +8,7 @@
 
 import icd11Raw from './icd11.min.json';
 import { icd11Extra } from './icd11-extra';
+import { icd10Extra } from './icd10-extra';
 
 export interface IcdEntry {
   code: string;
@@ -52,21 +53,38 @@ export function loadIcd10(): Promise<IcdEntry[]> {
       return res.json();
     })
     .then((data: Array<{ code: string; name: string; chapter: string; level: number }>) => {
-      cachedIcd10 = data.map((item) => ({
+      const baseEntries: IcdEntry[] = data.map((item) => ({
         code: item.code,
         name: item.name,
         version: 'ICD-10' as const,
         key: `icd10:${item.code}`,
         chapter: item.chapter,
       }));
+      // 合并补充编码，去重（以编码为准）
+      const codeSet = new Set(baseEntries.map((e) => e.code));
+      const extraEntries: IcdEntry[] = icd10Extra
+        .filter(([code]) => !codeSet.has(code))
+        .map(([code, name]) => ({
+          code,
+          name,
+          version: 'ICD-10' as const,
+          key: `icd10:${code}`,
+        }));
+      cachedIcd10 = [...baseEntries, ...extraEntries];
       icd10LoadingPromise = null;
       return cachedIcd10;
     })
     .catch((err) => {
       icd10LoadError = err;
       icd10LoadingPromise = null;
-      cachedIcd10 = [];
-      return [];
+      // 主数据加载失败时，仍保留 extra 补充数据作为兜底
+      cachedIcd10 = icd10Extra.map(([code, name]) => ({
+        code,
+        name,
+        version: 'ICD-10' as const,
+        key: `icd10:${code}`,
+      }));
+      return cachedIcd10;
     });
 
   return icd10LoadingPromise;
@@ -97,10 +115,7 @@ function mergeData(base: [string, string][], extra: [string, string][]): [string
 const searchAliases: Record<string, string[]> = {
   '小阴茎': ['N48.5'],
   '阴茎发育不全': ['N48.5'],
-  '阴茎短小': ['N48.5'],
   '阳萎': ['F52.2', 'N48.4'],
-  '阳痿': ['F52.2', 'N48.4'],
-  '勃起功能障碍': ['F52.2', 'N48.4'],
   '勃起障碍': ['F52.2', 'N48.4'],
   'ED': ['F52.2', 'N48.4'],
   '高血压': ['I10', 'I11', 'I12', 'I13', 'I15'],
@@ -186,7 +201,6 @@ const searchAliases: Record<string, string[]> = {
   '双相躁狂': ['F31.0', 'F31.1', 'F31.2'],
   '伴精神病性症状': ['F31.2', 'F31.5'],
   '不伴精神病性症状': ['F31.1', 'F31.4'],
-  '神经性呕吐': ['F50.5'],
   '心因性呕吐': ['F50.5', 'F45.3'],
   '功能性呕吐': ['F50.5'],
   '进食障碍': ['F50'],
@@ -227,8 +241,40 @@ const searchAliases: Record<string, string[]> = {
   '酒精依赖': ['F10'],
   '人格障碍': ['F60'],
   '边缘型人格': ['F60.3'],
-  '反社会人格': ['F60.2'],
   '性心理障碍': ['F65'],
+  '性别烦躁': ['F64.0', 'F64.1', 'F64.2', 'F64.8', 'F64.9'],
+  '性别焦虑': ['F64.0', 'F64.9'],
+  '易性症': ['F64.0'],
+  '易性癖': ['F64.0'],
+  '性别认同障碍': ['F64.0', 'F64.9'],
+  '儿童性别烦躁': ['F64.2'],
+  '轻躁狂发作': ['F30.0', 'F31.0'],
+  '轻躁狂': ['F30.0', 'F31.0'],
+  '神经性呕吐': ['F50.5'],
+  '阴茎短小': ['N48.5'],
+  '勃起功能障碍': ['F52.2', 'N48.4'],
+  '阳痿': ['F52.2', 'N48.4'],
+  '早泄': ['F52.4', 'N48.8'],
+  '过早射精': ['F52.4'],
+  '男性性欲低下': ['F52.0'],
+  '男性性欲减退': ['F52.0'],
+  '恋童障碍（男性指向）': ['F65.4'],
+  '恋童障碍': ['F65.4'],
+  '恋童癖': ['F65.4'],
+  '性受虐障碍': ['F65.5'],
+  '性受虐癖': ['F65.5'],
+  '包皮过长': ['N47.1'],
+  '包茎': ['N47.0'],
+  '龟头包皮炎': ['N47.6', 'N48.2'],
+  '产后出血': ['O72', 'O72.0', 'O72.1', 'O72.2'],
+  '痔': ['I84', 'I84.0', 'I84.1', 'I84.2', 'I84.3', 'I84.4', 'I84.5', 'K64'],
+  '痔疮': ['I84', 'K64'],
+  '肛裂': ['K60.0', 'K60.2'],
+  '近视': ['H52.0', 'H52.1'],
+  '近视眼': ['H52.1'],
+  '散光': ['H52.2'],
+  '性早熟': ['E30.1'],
+  '中枢性性早熟': ['E30.1'],
   '精神发育迟滞': ['F70', 'F71', 'F72', 'F73', 'F78', 'F79'],
   '智力障碍': ['F70', 'F71', 'F72', 'F73', 'F78', 'F79'],
   '头痛': ['G44', 'R51'],
@@ -246,7 +292,6 @@ const searchAliases: Record<string, string[]> = {
   '青春痘': ['L70'],
   '脱发': ['L63', 'L64', 'L65'],
   '斑秃': ['L63'],
-  '近视': ['H33.0'],
   '老花': ['H33.4'],
   '白内障': ['H25', 'H26', 'H28'],
   '青光眼': ['H40'],
@@ -265,8 +310,6 @@ const searchAliases: Record<string, string[]> = {
   '不孕': ['N97'],
   '前列腺炎': ['N41'],
   '前列腺增生': ['N40'],
-  '包皮过长': ['N47.1'],
-  '包茎': ['N47.0'],
   '月经不调': ['N91', 'N92', 'N93', 'N94'],
   '痛经': ['N94.4', 'N94.5'],
   '闭经': ['N91.0', 'N91.1'],

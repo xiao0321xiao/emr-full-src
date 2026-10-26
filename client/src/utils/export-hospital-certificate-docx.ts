@@ -28,7 +28,7 @@ const formatDiagnosisList = (raw?: string): string[] => {
   if (!raw?.trim()) return [];
   let parts: string[] = raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
   parts = parts.flatMap((p: string) =>
-    p.split(/[；;、,，]/).map((s) => s.trim()).filter(Boolean)
+    p.split(/[；;、]/).map((s) => s.trim()).filter(Boolean)
   );
   parts = parts.map((p) => p.replace(/^\d+\.\s*/, '').trim()).filter(Boolean);
   const seen = new Set<string>();

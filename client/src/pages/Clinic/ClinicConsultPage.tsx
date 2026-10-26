@@ -3105,29 +3105,36 @@ const ClinicConsultPage = () => {
                           </button>
                         </div>
                         {/* 心理测评量表：显示扫码测评二维码 */}
-                        {(() => {
-                          const scaleKey = getScaleKeyFromAuxExamKey(item.key);
-                          if (!scaleKey) return null;
-                          const scaleUrl = resolveAppUrl(`/assessment/${scaleKey}`);
-                          return (
-                            <div className="mt-2 pt-2 border-t border-[#bee3f8]/60 flex items-center gap-2">
-                              <MemoizedQRCode value={scaleUrl} size={48} />
-                              <div className="flex-1 min-w-0">
-                                <div className="text-[11px] text-[#2c5282] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                  扫码测评
-                                </div>
-                                <UniversalLink
-                                  to={scaleUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-[10px] text-[#3182ce] hover:underline block truncate"
-                                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                                >
-                                  点击进入测评页
-                                </UniversalLink>
-                              </div>
-                              <QrCode className="w-4 h-4 text-[#3182ce]/40 flex-shrink-0" />
-                            </div>
+                         {(() => {
+                           const scaleKey = getScaleKeyFromAuxExamKey(item.key);
+                           if (!scaleKey) return null;
+                           const scaleParams = new URLSearchParams();
+                           scaleParams.set('scales', scaleKey);
+                           if (editId && UUID_REGEX.test(editId)) scaleParams.set('clinicRecordId', editId);
+                           if (record.patientName) scaleParams.set('name', record.patientName);
+                           if (record.gender) scaleParams.set('gender', record.gender);
+                           if (record.age) scaleParams.set('age', String(record.age));
+                           if (record.department) scaleParams.set('department', record.department);
+                           const scaleUrl = resolveAppUrl(`/clinic/assessment-task?${scaleParams.toString()}`);
+                           return (
+                             <div className="mt-2 pt-2 border-t border-[#bee3f8]/60 flex items-center gap-2">
+                               <MemoizedQRCode value={scaleUrl} size={56} />
+                               <div className="flex-1 min-w-0">
+                                 <div className="text-[11px] text-[#2c5282] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                   扫码测评
+                                 </div>
+                                 <UniversalLink
+                                   to={scaleUrl}
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   className="text-[10px] text-[#3182ce] hover:underline block truncate"
+                                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                 >
+                                   点击进入测评页
+                                 </UniversalLink>
+                               </div>
+                               <QrCode className="w-4 h-4 text-[#3182ce]/40 flex-shrink-0" />
+                             </div>
                           );
                         })()}
                         <div className="mt-1.5 pt-1.5 border-t border-[#bee3f8]/60 grid grid-cols-3 gap-1.5">
@@ -4206,14 +4213,10 @@ const ClinicConsultPage = () => {
                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
                          >
                             <div className="flex items-center gap-1">
-                              <span
-                                className={`text-xs font-medium ${
-                                  item.refused ? 'text-[#c53030] line-through' : ''
-                                }`}
-                              >
-                                🔪 {item.name}
-                                {item.refused && '（拒绝）'}
-                              </span>
+                               <span className="text-xs font-medium">
+                                 🔪 {item.name}
+                                 {item.refused && '（患者拒绝）'}
+                               </span>
                               <button
                                 type="button"
                                 onClick={() => toggleRefuseTreatment(item.key)}
@@ -4286,16 +4289,16 @@ const ClinicConsultPage = () => {
                             </div>
                           </div>
                        ) : (
-                        <span
-                          key={item.key}
-                          className={`px-2 py-0.5 text-xs border rounded-[2px] inline-flex items-center gap-1 w-fit ${
-                            item.refused
-                              ? 'bg-[#fff5f5] text-[#c53030] border-[#fc8181] line-through'
-                              : 'bg-[#ebf4ff] text-[#3182ce] border-[#bee3f8]'
-                          }`}
-                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                          title={item.details || item.name}
-                        >
+                         <span
+                           key={item.key}
+                           className={`px-2 py-0.5 text-xs border rounded-[2px] inline-flex items-center gap-1 w-fit ${
+                             item.refused
+                               ? 'bg-slate-100 text-slate-600 border-slate-200'
+                               : 'bg-[#ebf4ff] text-[#3182ce] border-[#bee3f8]'
+                           }`}
+                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                           title={item.details || item.name}
+                         >
                            <span>
                              {item.key === 'psychological-assessment' && item.details
                                ? `心理测评：${item.details}`

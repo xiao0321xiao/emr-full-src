@@ -105,10 +105,28 @@ const DEPT_WARD_MAP: Record<string, number> = {
 };
 
 /**
- * 获取科室对应的病区名称
+ * 生成带科室名的完整病区名称（如「精神科一病区」「普通外科二病区」）
+ *
+ * 规则：
+ * - 科室名以「科」结尾 → 直接加数字 + 病区（如「普通外科」→「普通外科二病区」）
+ * - 科室名不以「科」结尾 → 补「科」再加数字 + 病区（如「精神」→「精神科一病区」）
+ *
+ * @param deptName 科室名称
+ * @param wardIndex 病区序号（从 1 开始）
+ * @returns 完整病区名称
+ */
+export function generateWardName(deptName: string, wardIndex: number): string {
+  if (!deptName) return '';
+  const cnNum = numberToChinese(wardIndex);
+  const prefix = deptName.endsWith('科') ? deptName : `${deptName}科`;
+  return `${prefix}${cnNum}病区`;
+}
+
+/**
+ * 获取科室对应的病区序号名称（不含科室名前缀，如「一病区」「二病区」）
  * @param deptName 科室名称
  * @param isInpatient 是否为住院科室（住院才加病区后缀）
- * @returns 格式化后的病区名称
+ * @returns 格式化后的病区序号名称
  */
 export function getWardName(deptName: string, isInpatient = true): string {
   if (!deptName) return '';

@@ -1,11 +1,21 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BedDouble, Filter, UserCheck } from 'lucide-react';
+import { BedDouble, Filter, UserCheck, UserPlus } from 'lucide-react';
 import * as api from '@client/src/api';
 import type { HisDepartment, HisBed, HisInpatient } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { DepartmentSelect } from '@client/src/components/selectors';
+import { DepartmentSelect, PatientSelect } from '@client/src/components/selectors';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { generateWardName } from '@client/src/utils/ward-name';
+import { Button } from '@client/src/components/ui/button';
+import type { Patient } from '@client/src/data/patients';
 
 /**
  * 将床位号统一格式化为「XXX床」（三位数字 + 床）
@@ -26,7 +36,7 @@ function formatBedNo(bedNo: string): string {
   return `${String(rel).padStart(3, '0')}床`;
 }
 
-// 将病区名称统一格式化为「XX一病区、XX二病区...」
+// 将病区名称统一格式化为「XX科一病区、XX科二病区...」
 function formatWardName(ward: string): string {
   if (!ward) return '未分区';
   if (ward.includes('病区')) return ward;
@@ -34,17 +44,11 @@ function formatWardName(ward: string): string {
   const match = ward.match(/\d+/);
   if (match) {
     const num = parseInt(match[0], 10);
-    const numMap: Record<number, string> = {
-      1: '一', 2: '二', 3: '三', 4: '四', 5: '五',
-      6: '六', 7: '七', 8: '八', 9: '九', 10: '十',
-    };
-    const chineseNum = num >= 1 && num <= 10 ? numMap[num] : String(num);
-    // 将数字部分替换为中文序号，保留前缀（科室名）
     const prefix = ward.slice(0, match.index);
-    return `${prefix}${chineseNum}病区`;
+    return generateWardName(prefix, num);
   }
-  // 没有数字的科室名，加「一病区」后缀
-  return `${ward}一病区`;
+  // 没有数字的科室名，默认一病区
+  return generateWardName(ward, 1);
 }
 
 const statusMap: Record<string, { label: string; color: string; bg: string }> = {
@@ -63,6 +67,10 @@ export default function BedsPage() {
 
   const [selectedDeptId, setSelectedDeptId] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+
+  const [patientSelectOpen, setPatientSelectOpen] = useState(false);
+  const [admitBed, setAdmitBed] = useState<HisBed | null>(null);
+  const [admitPatient, setAdmitPatient] = useState<Patient | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -131,7 +139,25 @@ export default function BedsPage() {
   };
 
   const handleAdmit = (bed: HisBed) => {
-    navigate(`/his/inpatient/admission?bedId=${bed.id}&deptId=${bed.deptId}`);
+    setAdmitBed(bed);
+    setAdmitPatient(null);
+    setPatientSelectOpen(true);
+  };
+
+  const handleConfirmAdmit = () => {
+    if (!admitBed) return;
+    const params = new URLSearchParams();
+    params.set('bedId', admitBed.id);
+    params.set('deptId', admitBed.deptId || '');
+    if (admitPatient) {
+      params.set('patientName', admitPatient.name);
+      params.set('gender', admitPatient.gender);
+      params.set('age', String(admitPatient.age));
+      params.set('patientId', admitPatient.id);
+      params.set('patientNo', admitPatient.patientNo || '');
+    }
+    navigate(`/his/inpatient/admission?${params.toString()}`);
+    setPatientSelectOpen(false);
   };
 
   const stats = useMemo(() => {
@@ -319,7 +345,58 @@ export default function BedsPage() {
             </div>
           </div>
         ))
-      )}
+       )}
+
+      {/* 选择患者弹窗 */}
+      <Dialog open={patientSelectOpen} onOpenChange={setPatientSelectOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserPlus className="w-5 h-5 text-blue-600" />
+              选择入院患者
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <div className="text-sm text-slate-600">
+              床位：<span className="font-medium text-slate-800">
+                {admitBed?.bedNo}
+              </span>
+              <span className="ml-3 text-slate-400">
+                {formatWardName(admitBed?.ward || '')}
+              </span>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-2">
+                搜索患者
+              </label>
+              <PatientSelect
+                value={admitPatient?.id || ''}
+                onChange={(p) => setAdmitPatient(p)}
+                placeholder="输入姓名、病案号搜索患者"
+                patientType="all"
+                width="100%"
+              />
+            </div>
+            <p className="text-xs text-slate-400">
+              选定患者后将跳转入院登记页并自动带入患者信息
+            </p>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setPatientSelectOpen(false)}
+            >
+              取消
+            </Button>
+            <Button
+              onClick={handleConfirmAdmit}
+              disabled={!admitPatient}
+            >
+              确认并办理入院
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

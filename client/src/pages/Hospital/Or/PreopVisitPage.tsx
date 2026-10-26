@@ -123,7 +123,7 @@ const emptyForm: FormData = {
   risk: 'low',
   date: new Date().toISOString().split('T')[0],
   anesthetist: '',
-  status: 'pending',
+  status: 'unvisited',
   anesthesiaType: '全身麻醉（气管插管全麻）',
   evaluation: '',
   advice: '',
@@ -276,10 +276,11 @@ export default function PreopVisitPage() {
 
   const getStatusBadge = (status: string) => {
     const map: Record<string, { label: string; className: string }> = {
+      unvisited: { label: '未访视', className: 'bg-slate-100 text-slate-600' },
       pending: { label: '待访视', className: 'bg-amber-100 text-amber-700' },
-      completed: { label: '已完成', className: 'bg-emerald-100 text-emerald-700' },
+      completed: { label: '已访视', className: 'bg-emerald-100 text-emerald-700' },
     };
-    const cfg = map[status] || map.pending;
+    const cfg = map[status] || map.unvisited;
     return <Badge className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>;
   };
 
@@ -428,6 +429,7 @@ export default function PreopVisitPage() {
 
   const stats = {
     total: visits.length,
+    unvisited: visits.filter((v) => v.status === 'unvisited').length,
     pending: visits.filter((v) => v.status === 'pending').length,
     completed: visits.filter((v) => v.status === 'completed').length,
     highRisk: visits.filter((v) => v.risk === 'high').length,
@@ -649,6 +651,17 @@ export default function PreopVisitPage() {
             allowCreate
           />
         </div>
+        <div className="space-y-1">
+          <Label className="text-xs">访视状态</Label>
+          <Select value={formData.status} onValueChange={(v) => setFormData({ ...formData, status: v })}>
+            <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="unvisited">未访视</SelectItem>
+              <SelectItem value="pending">待访视</SelectItem>
+              <SelectItem value="completed">已访视</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <div className="space-y-1">
@@ -694,10 +707,11 @@ export default function PreopVisitPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <Card><CardContent className="p-4"><div className="text-2xl font-bold text-slate-800">{stats.total}</div><div className="text-xs text-slate-500 mt-1">访视总数</div></CardContent></Card>
+        <Card><CardContent className="p-4"><div className="text-2xl font-bold text-slate-500">{stats.unvisited}</div><div className="text-xs text-slate-500 mt-1">未访视</div></CardContent></Card>
         <Card><CardContent className="p-4"><div className="text-2xl font-bold text-amber-600">{stats.pending}</div><div className="text-xs text-slate-500 mt-1">待访视</div></CardContent></Card>
-        <Card><CardContent className="p-4"><div className="text-2xl font-bold text-emerald-600">{stats.completed}</div><div className="text-xs text-slate-500 mt-1">已完成</div></CardContent></Card>
+        <Card><CardContent className="p-4"><div className="text-2xl font-bold text-emerald-600">{stats.completed}</div><div className="text-xs text-slate-500 mt-1">已访视</div></CardContent></Card>
         <Card><CardContent className="p-4"><div className="text-2xl font-bold text-red-600">{stats.highRisk}</div><div className="text-xs text-slate-500 mt-1">高风险</div></CardContent></Card>
       </div>
 
@@ -711,8 +725,9 @@ export default function PreopVisitPage() {
             <SelectTrigger className="w-28 h-9 text-sm"><SelectValue placeholder="状态" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">全部状态</SelectItem>
+              <SelectItem value="unvisited">未访视</SelectItem>
               <SelectItem value="pending">待访视</SelectItem>
-              <SelectItem value="completed">已完成</SelectItem>
+              <SelectItem value="completed">已访视</SelectItem>
             </SelectContent>
           </Select>
         </CardContent>
