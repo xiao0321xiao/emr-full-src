@@ -228,6 +228,17 @@ interface AuxCheckItem {
   unit: string;
 }
 
+// 签名医生
+interface SignDoctor {
+  name: string;
+  signed: boolean;
+}
+
+// 精神心理科医生库（乐姓医生）
+const PSYCHOLOGY_DOCTORS = [
+  '乐可', '乐清', '乐意', '乐怡', '乐康', '乐宁', '乐安', '乐梵',
+];
+
 interface PrescriptionItem {
   id: string;
   drugId: string;
@@ -461,12 +472,12 @@ const LEIQIYUAN_RECORD: OutpatientRecord = {
       '神经系统生理反射存在，病理反射未引出。',
   },
   auxChecks: [
-    { name: '血常规', category: '检验', checked: false, result: '待查', unit: '' },
-    { name: '肝肾功能', category: '检验', checked: false, result: '待查', unit: '' },
-    { name: '电解质', category: '检验', checked: false, result: '待查', unit: '' },
-    { name: '甲状腺功能', category: '检验', checked: false, result: '待查', unit: '' },
-    { name: '心电图', category: '检查', checked: false, result: '待查', unit: '' },
-    { name: '血药浓度基线', category: '检验', checked: false, result: '待查', unit: '' },
+    { name: '血常规', category: '检验科', checked: true, result: '', unit: '' },
+    { name: '肝肾功能', category: '检验科', checked: true, result: '', unit: '' },
+    { name: '电解质', category: '检验科', checked: true, result: '', unit: '' },
+    { name: '甲状腺功能（甲功）', category: '检验科', checked: true, result: '', unit: 'mIU/L' },
+    { name: '常规心电图', category: '功能科', checked: true, result: '窦性心律，大致正常心电图', unit: '' },
+    { name: '血药浓度基线', category: '检验科', checked: true, result: '', unit: 'mmol/L' },
   ],
   diagnosis:
     '1. 双相情感障碍，目前为混合发作\n2. 恋童障碍（性偏好障碍，女性指向）',
@@ -869,8 +880,9 @@ export default function ClinicWorkstationPage() {
   // 右侧展示完整病历
   const [detailRecord, setDetailRecord] = useState<OutpatientRecord | null>(null);
 
-  // 医师签名状态：默认不显示，点击签名按钮后显示
-  const [consultSigned, setConsultSigned] = useState(false);
+  // 医师签名状态：多位医生，每位独立签名状态
+  const [signDoctors, setSignDoctors] = useState<SignDoctor[]>([]);
+  const [addDoctorDropdownOpen, setAddDoctorDropdownOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   // ========== Bug修复：表单脏状态 & 编辑中记录ID ==========
@@ -902,6 +914,46 @@ export default function ClinicWorkstationPage() {
     }
     return '乐可';
   }, [user, profile.name]);
+
+  // ========== 签名医生管理 ==========
+  const addSignDoctor = (name: string) => {
+    setSignDoctors((prev) => {
+      if (prev.some((d) => d.name === name)) return prev;
+      return [...prev, { name, signed: false }];
+    });
+    setAddDoctorDropdownOpen(false);
+  };
+
+  const removeSignDoctor = (name: string) => {
+    setSignDoctors((prev) => {
+      if (prev.length <= 1) return prev; // 至少保留一位医生
+      return prev.filter((d) => d.name !== name);
+    });
+  };
+
+  const toggleDoctorSign = (name: string) => {
+    setSignDoctors((prev) =>
+      prev.map((d) => (d.name === name ? { ...d, signed: !d.signed } : d))
+    );
+  };
+
+  const signAllDoctors = () => {
+    setSignDoctors((prev) => prev.map((d) => ({ ...d, signed: true })));
+    toast.success('全部医生签名成功');
+  };
+
+  // 从 doctorName 字符串解析医生列表
+  const parseSignDoctors = (doctorNameStr: string | undefined): SignDoctor[] => {
+    if (!doctorNameStr) return [{ name: currentDoctorName, signed: false }];
+    const names = doctorNameStr.split(/[、,，\s]+/).filter(Boolean);
+    if (names.length === 0) return [{ name: currentDoctorName, signed: false }];
+    return names.map((n) => ({ name: n, signed: false }));
+  };
+
+  // 医生列表拼接为字符串（用于保存）
+  const joinSignDoctors = (doctors: SignDoctor[]): string => {
+    return doctors.map((d) => d.name).join('、');
+  };
 
   // 量表任务弹窗
   const [scaleModalOpen, setScaleModalOpen] = useState(false);
@@ -1160,8 +1212,8 @@ export default function ClinicWorkstationPage() {
             : treatOther,
        },
       prescriptions,
-      doctorName: currentDoctorName,
-    };
+      doctorName: joinSignDoctors(signDoctors),
+     };
 
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -1559,7 +1611,7 @@ export default function ClinicWorkstationPage() {
    setNewOrderFrequency('每日1次(QD)');
     setPrescriptions([]);
     setExpandedHistoryId(null);
-    setConsultSigned(false);
+    setSignDoctors([{ name: currentDoctorName, signed: false }]);
     // 重置编辑状态
     setEditingRecordId(null);
     setIsFormDirty(false);
@@ -1896,7 +1948,7 @@ export default function ClinicWorkstationPage() {
         nonDrugTreatment: treatmentOpinion,
         healthEducation: '',
         prescriptions: mappedPrescriptions,
-        doctorName: currentDoctorName,
+        doctorName: joinSignDoctors(signDoctors),
       };
       let result: { id: string; recordNo: string; updated: boolean };
       if (isBackendRecord) {
@@ -2078,8 +2130,8 @@ export default function ClinicWorkstationPage() {
     setTempOrders([]);
     // 处方
     setPrescriptions(record.prescriptions || []);
-    // 签名状态重置
-    setConsultSigned(false);
+    // 签名医生：从 doctorName 解析，默认未签名
+    setSignDoctors(parseSignDoctors(record.doctorName));
     // 记录当前编辑的病历ID，保存时更新而非新增
     setEditingRecordId(record.id);
     // 刚加载完，设为未修改，更新快照
@@ -2205,13 +2257,13 @@ export default function ClinicWorkstationPage() {
       nonDrugTreatment: record.treatmentOpinion,
       healthEducation: '',
       prescriptions: mappedPrescriptions,
-      doctorName: record.doctorName || currentDoctorName,
-    });
+       doctorName: record.doctorName || currentDoctorName,
+     });
 
-    return result;
-  };
+     return result;
+   };
 
-  // 上传某条历史病历（从列表点上传按钮）
+   // 上传某条历史病历（从列表点上传按钮）
   const handleUploadHistoryRecord = async (recordId: string) => {
     const record = getOutpatientRecordById(recordId);
     if (!record) {
@@ -3935,40 +3987,25 @@ export default function ClinicWorkstationPage() {
                </div>
              </div>
 
-              {/* ===== 打印展示：辅助检查（未填结果）+ 辅助检查结果（已填结果） ===== */}
-              <div className="hidden print:block space-y-2 mt-1">
-                <div>
-                  <SectionTitle icon={<FileText size={14} />} title="辅助检查" />
-                  <div className="mt-1.5">
-                    {auxChecks.filter((c) => c.checked && !c.result).length === 0 ? (
-                      <span className="text-sm text-slate-400">—</span>
-                    ) : (
-                      <span className="text-sm text-slate-800 leading-relaxed">
-                        {auxChecks
-                          .filter((c) => c.checked && !c.result)
-                          .map((c) => c.name)
-                          .join('、')}
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div>
-                  <SectionTitle icon={<FileText size={14} />} title="辅助检查结果" />
-                  <div className="mt-1.5 space-y-0.5">
-                    {auxChecks.filter((c) => c.checked && c.result).length === 0 ? (
-                      <span className="text-sm text-slate-400">—</span>
-                    ) : (
-                      auxChecks
-                        .filter((c) => c.checked && c.result)
-                        .map((check) => (
-                          <div key={'print-' + check.name + check.category} className="text-sm text-slate-800 leading-relaxed">
-                            {check.name}：{check.result}{check.unit || ''}
-                          </div>
-                        ))
-                    )}
-                  </div>
-                </div>
-              </div>
+               {/* ===== 打印展示：辅助检查（合并展示，待查+已出结果） ===== */}
+               <div className="hidden print:block mt-1">
+                 <SectionTitle icon={<FileText size={14} />} title="辅助检查" />
+                 <div className="mt-1.5 space-y-0.5">
+                   {auxChecks.filter((c) => c.checked).length === 0 ? (
+                     <span className="text-sm text-slate-400">—</span>
+                   ) : (
+                     auxChecks
+                       .filter((c) => c.checked)
+                       .map((check) => (
+                         <div key={'print-' + check.name + check.category} className="text-sm text-slate-800 leading-relaxed">
+                           {check.result
+                             ? `${check.name}：${check.result}${check.unit || ''}`
+                             : `【待查】${check.name}`}
+                         </div>
+                       ))
+                   )}
+                 </div>
+               </div>
 
             {/* ===== 8. 诊断（ICD搜索 + 自动编号） ===== */}
             <div>
@@ -5133,52 +5170,152 @@ export default function ClinicWorkstationPage() {
 
              {/* ===== 打印页脚 ===== */}
              {/* ===== 14. 医师签名 + 打印时间（同一行，避免重叠） ===== */}
-              <div className="pt-3 flex justify-between items-end border-t border-slate-200 min-h-[60px] print:min-h-[50px] print:pt-2">
-                <div className="text-xs text-slate-400">
-                  打印时间：{new Date().toLocaleString('zh-CN')}
-                </div>
-               {consultSigned ? (
-                 <div className="flex items-baseline gap-2" role="group" aria-label="已签名，可取消">
-                    <span className="text-sm text-slate-600 whitespace-nowrap">医师签名：</span>
-                     <span className="relative flex-1 min-w-[160px] border-b border-slate-400 pb-0.5 inline-block">
-                       <span
-                         className="font-bold text-slate-800 text-base absolute bottom-1 left-0"
-                         style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+               <div className="pt-3 border-t border-slate-200 min-h-[60px] print:min-h-[50px] print:pt-2">
+                 <div className="flex justify-between items-start mb-3 print:hidden">
+                   <div className="flex items-center gap-2 flex-wrap">
+                     <span className="text-sm font-medium text-slate-700">签署医生：</span>
+                     {signDoctors.map((doc) => (
+                       <div
+                         key={doc.name}
+                         className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs border ${
+                           doc.signed
+                             ? 'bg-green-50 border-green-200 text-green-700'
+                             : 'bg-slate-50 border-slate-200 text-slate-500'
+                         }`}
                        >
-                         {currentDoctorName}
-                       </span>
-                        <Image
-                          src={getDoctorSignature(currentDoctorName)}
-                          alt={`${currentDoctorName}签名`}
-                          className="h-8 opacity-85 absolute right-0 -bottom-1"
-                          style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                        />
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-7 text-xs text-slate-500 hover:text-red-500 print:hidden"
-                        onClick={() => setConsultSigned(false)}
-                     >
-                       取消签名
-                     </Button>
-                    </div>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setConsultSigned(true);
-                      toast.success('签名成功');
-                    }}
-                    className="h-8"
-                  >
-                    签署（当前医生：{currentDoctorName}）
-                  </Button>
-                )}
-             </div>
+                         <span>{doc.name}</span>
+                         <span className="text-[10px]">
+                           {doc.signed ? '已签' : '未签'}
+                         </span>
+                         {signDoctors.length > 1 && (
+                           <button
+                             type="button"
+                             onClick={() => removeSignDoctor(doc.name)}
+                             className="ml-0.5 text-slate-400 hover:text-red-500 leading-none"
+                             aria-label={`删除医生${doc.name}`}
+                           >
+                             ×
+                           </button>
+                         )}
+                       </div>
+                     ))}
+                     {/* 添加医生下拉 */}
+                     <div className="relative">
+                       <Button
+                         type="button"
+                         variant="outline"
+                         size="sm"
+                         className="h-7 text-xs"
+                         onClick={() => setAddDoctorDropdownOpen((v) => !v)}
+                       >
+                         <Plus size={12} className="mr-1" />
+                         添加医生
+                       </Button>
+                       {addDoctorDropdownOpen && (
+                         <div className="absolute top-full left-0 mt-1 bg-white border border-slate-200 rounded-md shadow-lg z-20 min-w-[120px] max-h-48 overflow-y-auto">
+                           {PSYCHOLOGY_DOCTORS.filter(
+                             (name) => !signDoctors.some((d) => d.name === name)
+                           ).length === 0 ? (
+                             <div className="px-3 py-2 text-xs text-slate-400">
+                               全部已添加
+                             </div>
+                           ) : (
+                             PSYCHOLOGY_DOCTORS.filter(
+                               (name) => !signDoctors.some((d) => d.name === name)
+                             ).map((name) => (
+                               <button
+                                 key={name}
+                                 type="button"
+                                 onClick={() => addSignDoctor(name)}
+                                 className="w-full text-left px-3 py-1.5 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-600"
+                               >
+                                 {name}
+                               </button>
+                             ))
+                           )}
+                         </div>
+                       )}
+                     </div>
+                   </div>
+                 </div>
+                 {/* 签名操作行 */}
+                 <div className="flex justify-between items-end">
+                   <div className="text-xs text-slate-400">
+                     打印时间：{new Date().toLocaleString('zh-CN')}
+                   </div>
+                   <div className="flex items-center gap-3 flex-wrap justify-end">
+                     {signDoctors.filter((d) => d.signed).length > 0 ? (
+                       <div className="flex items-center gap-2 flex-wrap justify-end" role="group" aria-label="已签名医生列表">
+                         <span className="text-sm text-slate-600 whitespace-nowrap">医师签名：</span>
+                         {signDoctors
+                           .filter((d) => d.signed)
+                           .map((doc) => (
+                             <span
+                               key={doc.name}
+                               className="relative inline-block min-w-[100px] border-b border-slate-400 pb-0.5"
+                             >
+                               <span
+                                 className="font-bold text-slate-800 text-base absolute bottom-1 left-0"
+                                 style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                               >
+                                 {doc.name}
+                               </span>
+                               <Image
+                                 src={getDoctorSignature(doc.name)}
+                                 alt={`${doc.name}签名`}
+                                 className="h-8 opacity-85 absolute right-0 -bottom-1"
+                                 style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                               />
+                             </span>
+                           ))}
+                         <Button
+                           type="button"
+                           variant="ghost"
+                           size="sm"
+                           className="h-7 text-xs text-slate-500 hover:text-red-500 print:hidden"
+                           onClick={() =>
+                             setSignDoctors((prev) =>
+                               prev.map((d) => ({ ...d, signed: false }))
+                             )
+                           }
+                         >
+                           取消全部签名
+                         </Button>
+                       </div>
+                     ) : null}
+                     <div className="flex items-center gap-2 print:hidden">
+                       {signDoctors.some((d) => !d.signed) && (
+                         <Button
+                           type="button"
+                           variant="outline"
+                           size="sm"
+                           className="h-8"
+                           onClick={signAllDoctors}
+                         >
+                           全部签署
+                         </Button>
+                       )}
+                       {signDoctors.filter((d) => !d.signed).length === 1 && (
+                         <Button
+                           type="button"
+                           variant="outline"
+                           size="sm"
+                           className="h-8"
+                           onClick={() => {
+                             const unsigned = signDoctors.find((d) => !d.signed);
+                             if (unsigned) {
+                               toggleDoctorSign(unsigned.name);
+                               toast.success(`${unsigned.name} 签名成功`);
+                             }
+                           }}
+                         >
+                           签署（{signDoctors.find((d) => !d.signed)?.name}）
+                         </Button>
+                       )}
+                     </div>
+                   </div>
+                 </div>
+               </div>
            </div>
 
            {/* ===== 底部操作按钮 ===== */}
