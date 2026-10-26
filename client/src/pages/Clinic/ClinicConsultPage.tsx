@@ -803,6 +803,7 @@ const ClinicConsultPage = () => {
                 cooperation: serverRecord.cooperation || '',
                 doctorName: (serverRecord as { doctorName?: string }).doctorName || '乐可',
                 occupation: serverRecord.occupation || '',
+                education: serverRecord.education || '',
                 ethnicity: serverRecord.ethnicity || '',
                 nativePlace: serverRecord.nativePlace || '',
                 address: serverRecord.address || '',
@@ -943,6 +944,7 @@ const ClinicConsultPage = () => {
       | 'visitMethod'
       | 'cooperation'
       | 'occupation'
+      | 'education'
       | 'ethnicity'
       | 'nativePlace'
       | 'address',
@@ -2373,6 +2375,7 @@ const ClinicConsultPage = () => {
       visitMethod: record.visitMethod,
       cooperation: record.cooperation,
       occupation: record.occupation,
+      education: record.education,
       ethnicity: record.ethnicity,
       nativePlace: record.nativePlace,
       address: record.address,
@@ -2684,30 +2687,54 @@ const ClinicConsultPage = () => {
                    <option value="无法查">无法查</option>
                  </select>
                </div>
-               <div>
-                 <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>职业</label>
-                 <ComboboxSelect
-                   value={record.occupation}
-                   onChange={(val) => updatePatientField('occupation', val)}
-                   options={[
-                     { value: '医生', label: '医生' },
-                     { value: '教师', label: '教师' },
-                     { value: '学生', label: '学生' },
-                     { value: '工人', label: '工人' },
-                     { value: '农民', label: '农民' },
-                     { value: '公务员', label: '公务员' },
-                     { value: '职员', label: '职员' },
-                     { value: '自由职业', label: '自由职业' },
-                     { value: '退休', label: '退休' },
-                     { value: '无业', label: '无业' },
-                   ]}
-                   placeholder="请选择"
-                   searchPlaceholder="搜索或输入..."
-                   allowCustom={true}
-                   size="sm"
-                   className="w-full"
-                 />
-               </div>
+                <div>
+                  <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>职业</label>
+                  <ComboboxSelect
+                    value={record.occupation}
+                    onChange={(val) => updatePatientField('occupation', val)}
+                    options={[
+                      { value: '医生', label: '医生' },
+                      { value: '教师', label: '教师' },
+                      { value: '学生', label: '学生' },
+                      { value: '工人', label: '工人' },
+                      { value: '农民', label: '农民' },
+                      { value: '公务员', label: '公务员' },
+                      { value: '职员', label: '职员' },
+                      { value: '自由职业', label: '自由职业' },
+                      { value: '退休', label: '退休' },
+                      { value: '无业', label: '无业' },
+                    ]}
+                    placeholder="请选择"
+                    searchPlaceholder="搜索或输入..."
+                    allowCustom={true}
+                    size="sm"
+                    className="w-full"
+                  />
+                </div>
+                <div>
+                  <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>文化程度</label>
+                  <ComboboxSelect
+                    value={record.education}
+                    onChange={(val) => updatePatientField('education', val)}
+                    options={[
+                      { value: '小学', label: '小学' },
+                      { value: '初中', label: '初中' },
+                      { value: '高中', label: '高中' },
+                      { value: '中专', label: '中专' },
+                      { value: '大专', label: '大专' },
+                      { value: '本科', label: '本科' },
+                      { value: '硕士', label: '硕士' },
+                      { value: '博士', label: '博士' },
+                      { value: '文盲', label: '文盲' },
+                      { value: '其他', label: '其他' },
+                    ]}
+                    placeholder="请选择"
+                    searchPlaceholder="搜索或输入..."
+                    allowCustom={true}
+                    size="sm"
+                    className="w-full"
+                  />
+                </div>
                <div>
                  <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>民族</label>
                  <ComboboxSelect

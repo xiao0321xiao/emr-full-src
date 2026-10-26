@@ -611,6 +611,7 @@ const ClinicListPage = () => {
             visitMethod: rec.visitMethod || '',
             cooperation: rec.cooperation || '',
             occupation: rec.occupation || '',
+            education: rec.education || '',
             ethnicity: rec.ethnicity || '',
             nativePlace: rec.nativePlace || '',
             address: rec.address || '',

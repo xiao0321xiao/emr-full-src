@@ -297,6 +297,7 @@ const ClinicRecordPage = () => {
       visitMethod: apiRecord.visitMethod ?? '',
       cooperation: apiRecord.cooperation ?? '',
       occupation: apiRecord.occupation ?? '',
+      education: apiRecord.education ?? '',
       ethnicity: apiRecord.ethnicity ?? '',
       nativePlace: apiRecord.nativePlace ?? '',
       address: apiRecord.address ?? '',
@@ -708,11 +709,12 @@ const ClinicRecordPage = () => {
                           const params2 = new URLSearchParams({
                             scales: scaleKeys.join(','),
                           });
-                          if (record.patientName) params2.set('name', record.patientName);
-                          if (record.gender) params2.set('gender', record.gender);
-                          if (record.age) params2.set('age', String(record.age));
-                          if (record.department) params2.set('department', record.department);
-                          const batchUrl2 = resolveAppUrl(`/clinic/assessment-task?${params2.toString()}`);
+                           if (record.patientName) params2.set('name', record.patientName);
+                           if (record.gender) params2.set('gender', record.gender);
+                           if (record.age) params2.set('age', String(record.age));
+                           if (record.department) params2.set('department', record.department);
+                           if (record.education) params2.set('education', record.education);
+                           const batchUrl2 = resolveAppUrl(`/clinic/assessment-task?${params2.toString()}`);
                           return (
                             <div className="text-center" style={{ width: '96px' }}>
                               {assessmentResults.length === 0 && (
@@ -913,6 +915,7 @@ const ClinicRecordPage = () => {
             if (record.gender) printParams.set('gender', record.gender);
             if (record.age) printParams.set('age', String(record.age));
             if (record.department) printParams.set('department', record.department);
+            if (record.education) printParams.set('education', record.education);
             const batchUrl = resolveAppUrl(`/clinic/assessment-task?${printParams.toString()}`);
            const qrSvgString = renderToStaticMarkup(
              <QRCodeSVG
@@ -1464,6 +1467,7 @@ const ClinicRecordPage = () => {
     <span>就诊方式：${record.visitMethod || '____________'}</span>
     <span>查体合作度：${record.cooperation || '____________'}</span>
     <span>职业：${record.occupation || '____________'}</span>
+    <span>文化程度：${record.education || '____________'}</span>
     <span>民族：${record.ethnicity || '____________'}</span>
     <span>籍贯：${record.nativePlace || '____________'}</span>
     <span class="full-width">住址：${record.address || '________________________________________'}</span>
@@ -1988,8 +1992,9 @@ const ClinicRecordPage = () => {
          <div className="grid grid-cols-3 gap-x-4 gap-y-1 text-sm">
            <span>就诊方式：{record.visitMethod || '____________'}</span>
            <span>查体合作度：{record.cooperation || '____________'}</span>
-           <span>职业：{record.occupation || '____________'}</span>
-             <span>民{'\u3000\u3000'}族：{record.ethnicity || '____________'}</span>
+            <span>职业：{record.occupation || '____________'}</span>
+            <span>文化程度：{record.education || '____________'}</span>
+              <span>民{'\u3000\u3000'}族：{record.ethnicity || '____________'}</span>
              <span>籍{'\u3000\u3000\u3000'}贯：{record.nativePlace || '____________'}</span>
            <span className="col-span-2">住址：{record.address || '________________________________________'}</span>
          </div>

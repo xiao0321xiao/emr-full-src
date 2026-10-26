@@ -471,6 +471,7 @@ export interface ClinicRecord {
   visitMethod?: string;
   cooperation?: string;
   occupation?: string;
+  education?: string;
   ethnicity?: string;
   nativePlace?: string;
   address?: string;
@@ -506,6 +507,7 @@ export interface CreateClinicRecordRequest {
   visitMethod?: string;
   cooperation?: string;
   occupation?: string;
+  education?: string;
   ethnicity?: string;
   nativePlace?: string;
   address?: string;
@@ -537,6 +539,7 @@ export interface UpdateClinicRecordRequest {
   visitMethod?: string;
   cooperation?: string;
   occupation?: string;
+  education?: string;
   ethnicity?: string;
   nativePlace?: string;
   address?: string;
