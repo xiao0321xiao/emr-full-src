@@ -103,6 +103,7 @@ export default function KioskRegPage() {
   const [selectedDoctor, setSelectedDoctor] = useState<HisUser | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
   const [payMethod, setPayMethod] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
 
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
   const [doctors, setDoctors] = useState<HisUser[]>([]);
@@ -169,8 +170,9 @@ export default function KioskRegPage() {
   };
 
   const handlePay = (method: string) => {
+    if (paying) return;
+    setPaying(true);
     setPayMethod(method);
-    // Save to localStorage
     if (selectedDoctor && selectedDept && selectedTime && regType) {
       const record = {
         id: `REG-${Date.now()}`,
@@ -181,23 +183,32 @@ export default function KioskRegPage() {
         deptName: selectedDept.name,
         time: selectedTime,
         regType,
-        fee: getDoctorFee(selectedDoctor.title),
+        fee: getDoctorFee(selectedDoctor.title) ?? 0,
         payMethod: method,
         createdAt: new Date().toISOString(),
         status: 'success',
       };
       try {
-        const existing = JSON.parse(localStorage.getItem('kiosk_registrations') || '[]');
-        existing.push(record);
-        localStorage.setItem('kiosk_registrations', JSON.stringify(existing));
+        const raw = localStorage.getItem('kiosk_registrations');
+        const existing = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(existing)) {
+          localStorage.setItem('kiosk_registrations', JSON.stringify([record]));
+        } else {
+          const trimmed = existing.slice(-99);
+          trimmed.push(record);
+          localStorage.setItem('kiosk_registrations', JSON.stringify(trimmed));
+        }
       } catch {
-        // ignore
+        try { localStorage.setItem('kiosk_registrations', JSON.stringify([record])); } catch { /* ignore */ }
       }
     }
-    setTimeout(() => setStep(6), 1500);
+    setTimeout(() => {
+      setPaying(false);
+      setStep(6);
+    }, 1500);
   };
 
-  const fee = selectedDoctor ? getDoctorFee(selectedDoctor.title) : 0;
+  const fee = selectedDoctor ? getDoctorFee(selectedDoctor.title) ?? 0 : 0;
 
   return (
     <div className="h-full flex flex-col bg-white">
@@ -450,7 +461,8 @@ export default function KioskRegPage() {
             <div className="space-y-3">
               <button
                 onClick={() => handlePay('wechat')}
-                className="w-full flex items-center gap-4 p-4 rounded-2xl border-2 border-green-200 bg-green-50 active:scale-98 transition-transform"
+                disabled={paying}
+                className="w-full flex items-center gap-4 p-4 rounded-2xl border-2 border-green-200 bg-green-50 active:scale-98 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <div className="w-12 h-12 rounded-xl bg-green-500 flex items-center justify-center">
                   <QrCode size={24} className="text-white" />
@@ -463,7 +475,8 @@ export default function KioskRegPage() {
 
               <button
                 onClick={() => handlePay('alipay')}
-                className="w-full flex items-center gap-4 p-4 rounded-2xl border-2 border-blue-200 bg-blue-50 active:scale-98 transition-transform"
+                disabled={paying}
+                className="w-full flex items-center gap-4 p-4 rounded-2xl border-2 border-blue-200 bg-blue-50 active:scale-98 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <div className="w-12 h-12 rounded-xl bg-blue-500 flex items-center justify-center">
                   <Smartphone size={24} className="text-white" />
@@ -476,7 +489,8 @@ export default function KioskRegPage() {
 
               <button
                 onClick={() => handlePay('medical')}
-                className="w-full flex items-center gap-4 p-4 rounded-2xl border-2 border-cyan-200 bg-cyan-50 active:scale-98 transition-transform"
+                disabled={paying}
+                className="w-full flex items-center gap-4 p-4 rounded-2xl border-2 border-cyan-200 bg-cyan-50 active:scale-98 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <div className="w-12 h-12 rounded-xl bg-cyan-500 flex items-center justify-center">
                   <CreditCard size={24} className="text-white" />
@@ -489,7 +503,8 @@ export default function KioskRegPage() {
 
               <button
                 onClick={() => handlePay('bank')}
-                className="w-full flex items-center gap-4 p-4 rounded-2xl border-2 border-purple-200 bg-purple-50 active:scale-98 transition-transform"
+                disabled={paying}
+                className="w-full flex items-center gap-4 p-4 rounded-2xl border-2 border-purple-200 bg-purple-50 active:scale-98 transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <div className="w-12 h-12 rounded-xl bg-purple-500 flex items-center justify-center">
                   <Landmark size={24} className="text-white" />
