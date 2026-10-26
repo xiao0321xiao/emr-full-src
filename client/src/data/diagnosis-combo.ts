@@ -4852,8 +4852,17 @@ export const DIAGNOSIS_CATEGORIES: DiagnosisCategoryGroup[] = [
     'delusional-disorder', 'brief-psychotic-disorder', 'delusional-disorder-induced',
     'schizoaffective-disorder', 'catatonia',
   ]},
+  { key: 'mood-affective', name: '心境情感障碍', diseaseKeys: [
+    'bipolar-i-disorder', 'bipolar-ii-disorder', 'cyclothymic-disorder', 'mixed-episode',
+    'substance-induced-bipolar-disorder',
+    'major-depressive-disorder', 'persistent-depressive-disorder',
+    'disruptive-mood-dysregulation-disorder', 'premenstrual-dysphoric-disorder',
+    'perinatal-depression', 'postpartum-depression', 'seasonal-affective-disorder',
+    'schizoaffective-disorder',
+  ]},
   { key: 'bipolar', name: '双相及相关障碍', diseaseKeys: [
     'bipolar-i-disorder', 'bipolar-ii-disorder', 'cyclothymic-disorder', 'mixed-episode',
+    'substance-induced-bipolar-disorder',
   ]},
   { key: 'depressive', name: '抑郁障碍', diseaseKeys: [
     'major-depressive-disorder', 'persistent-depressive-disorder',

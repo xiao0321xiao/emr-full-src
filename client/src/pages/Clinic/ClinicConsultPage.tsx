@@ -5772,6 +5772,7 @@ const ClinicConsultPage = () => {
                      }}
                      placeholder="请选择预约科室"
                      source="all"
+                     allowCreate
                    />
                 </div>
                 <div className="space-y-1.5">
@@ -5874,14 +5875,15 @@ const ClinicConsultPage = () => {
               <div className="space-y-1.5">
                 <div className="text-sm font-medium text-slate-700">申请科室</div>
                 <SearchableDeptSelect
-                  value={applyDeptId}
-                  onChange={(deptId, deptName) => {
-                    setApplyDeptId(deptId);
-                    setHospitalCertForm((p) => ({ ...p, applyDepartment: deptName }));
-                  }}
-                  placeholder="请选择申请科室"
-                  source="all"
-                />
+                   value={applyDeptId}
+                   onChange={(deptId, deptName) => {
+                     setApplyDeptId(deptId);
+                     setHospitalCertForm((p) => ({ ...p, applyDepartment: deptName }));
+                   }}
+                   placeholder="请选择申请科室"
+                   source="all"
+                   allowCreate
+                 />
               </div>
 
               {/* 医师信息 */}

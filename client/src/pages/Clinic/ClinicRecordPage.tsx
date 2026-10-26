@@ -598,14 +598,15 @@ const ClinicRecordPage = () => {
                <span className="inline-block">诊　　断：</span>
              </p>
              <div className="pl-10">
-               <p>
-                 {record.diagnoses.map((item, index) => (
-                   <span key={item.diseaseKey + index}>
-                     {index > 0 && '； '}
-                     {getDiseaseName(item)}
-                   </span>
-                 ))}
-               </p>
+                <p>
+                   {record.diagnoses.map((item, index) => (
+                    <span key={item.diseaseKey + index}>
+                      {index > 0 && '； '}
+                      {getDiseaseName(item)}
+                      {item.isSuspected && <span className="text-red-500">？</span>}
+                    </span>
+                  ))}
+                </p>
              </div>
           </div>
         ),
@@ -829,7 +830,7 @@ const ClinicRecordPage = () => {
       ? `<div class="section">
            <div class="section-label">诊  断：</div>
            <div class="section-body">
-             ${record.diagnoses.map((item, index) => `${index > 0 ? '； ' : ''}${getDiseaseName(item)}`).join('')}
+              ${record.diagnoses.map((item, index) => `${index > 0 ? '； ' : ''}${getDiseaseName(item)}${item.isSuspected ? '<span style="color:#ef4444">？</span>' : ''}`).join('')}
            </div>
          </div>`
        : '';

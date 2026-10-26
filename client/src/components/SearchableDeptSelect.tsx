@@ -241,7 +241,13 @@ export function SearchableDeptSelect({
        <PopoverContent
          className="w-[--radix-popover-trigger-width] p-0"
          align="start"
+         side="bottom"
          sideOffset={4}
+         avoidCollisions
+         collisionPadding={8}
+         style={{
+           maxHeight: 'min(var(--radix-popover-content-available-height, 320px), 320px)',
+         }}
          onWheel={(e) => {
            const el = listRef.current;
            if (!el) return;
@@ -252,13 +258,13 @@ export function SearchableDeptSelect({
        >
         <Command filter={searchFilter} className="h-auto">
           {/* 搜索输入框：输入关键词实时过滤科室列表 */}
-          <CommandInput
-            placeholder="搜索科室名称或编码..."
-            className="h-9"
-            value={searchValue}
-            onValueChange={setSearchValue}
-          />
-          <CommandList ref={listRef} className="max-h-[70vh]">
+           <CommandInput
+             placeholder="搜索科室名称..."
+             className="h-9 flex-shrink-0"
+             value={searchValue}
+             onValueChange={setSearchValue}
+           />
+          <CommandList ref={listRef} className="max-h-[280px] overflow-y-auto">
             {loading ? (
               <div className="py-6 text-center text-sm text-slate-400">
                 加载中...
@@ -309,14 +315,9 @@ export function SearchableDeptSelect({
                         value={dept.id}
                         onSelect={() => handleSelect(dept.id)}
                       >
-                        <Building2 className="mr-2 h-4 w-4 text-slate-400" />
-                        <span className="flex-1">{dept.name}</span>
-                        {dept.code && (
-                          <span className="text-xs text-slate-400 ml-2">
-                            {dept.code}
-                          </span>
-                        )}
-                        <Check
+                         <Building2 className="mr-2 h-4 w-4 text-slate-400" />
+                         <span className="flex-1">{dept.name}</span>
+                         <Check
                           className={cn(
                             'ml-2 h-4 w-4',
                             value === dept.id ? 'opacity-100 text-blue-600' : 'opacity-0'

@@ -277,9 +277,13 @@ export function SearchableSelect<T extends object>({
        <PopoverContent
           className="w-[var(--radix-popover-trigger-width)] p-2 overflow-hidden"
           align={align}
+          side="bottom"
+          sideOffset={4}
+          avoidCollisions
+          collisionPadding={8}
           style={{
             width: 'var(--radix-popover-trigger-width)',
-            maxHeight: 'min(var(--radix-popover-content-available-height, 80vh), 80vh)',
+            maxHeight: 'min(var(--radix-popover-content-available-height, 320px), 320px)',
           }}
           onWheel={(e) => {
             const el = listRef.current;
@@ -312,8 +316,8 @@ export function SearchableSelect<T extends object>({
 
          <div
            ref={listRef}
-           className="overflow-y-auto"
-            style={{ maxHeight: 'calc(min(var(--radix-popover-content-available-height, 80vh), 80vh) - 60px)' }}
+            className="overflow-y-auto"
+             style={{ maxHeight: 'calc(min(var(--radix-popover-content-available-height, 320px), 320px) - 60px)' }}
          >
           {filteredItems.length === 0 && !showCreateOption ? (
             <div className="py-6 text-center text-sm text-slate-400">
