@@ -556,6 +556,7 @@ interface AdmissionCertificate {
   age: number;
   diagnosis: string;          // 初步诊断
   targetDepartment: string;   // 拟收住院科室名称
+  targetWard?: string;         // 预约病区
   targetDeptId?: string;      // 拟收住院科室ID（如有）
   admissionDate: string;      // 建议住院日期
   doctorName: string;         // 开证医生
@@ -755,6 +756,7 @@ export default function ClinicWorkstationPage() {
   // 住院证表单
   const [diagnosis, setDiagnosis] = useState('');
   const [admissionDept, setAdmissionDept] = useState('');
+  const [admissionWard, setAdmissionWard] = useState('');
   const [admissionDate, setAdmissionDate] = useState('');
   const [admissionReason, setAdmissionReason] = useState('');
   const [doctorSuggestion, setDoctorSuggestion] = useState('');
@@ -1316,8 +1318,11 @@ export default function ClinicWorkstationPage() {
 
   const openAdmissionDialog = (patient: Patient) => {
     setSelectedPatient(patient);
-    setDiagnosis('');
+    // 预填诊断：使用患者已有诊断原文，不做任何别名转换或ICD映射
+    // 确保住院证诊断与病历中选择的诊断名称完全一致
+    setDiagnosis(patient.diagnosis || '');
     setAdmissionDept(patient.department);
+    setAdmissionWard('');
     setAdmissionDate(new Date().toISOString().split('T')[0]);
     setAdmissionReason('');
     setDoctorSuggestion('');
@@ -1326,7 +1331,8 @@ export default function ClinicWorkstationPage() {
 
   const openTransferDialog = (patient: Patient) => {
     setSelectedPatient(patient);
-    setAdmissionDx('');
+    // 预填诊断：使用患者已有诊断原文，不做任何别名转换或ICD映射
+    setAdmissionDx(patient.diagnosis || '');
     setTransferType('转普通病房');
     setTransferReason('');
     setReceiveDept(patient.department);
@@ -1359,6 +1365,7 @@ export default function ClinicWorkstationPage() {
       age: selectedPatient.age,
       diagnosis: diagnosis,
       targetDepartment: admissionDept,
+      targetWard: admissionWard,
       targetDeptId: toDeptId || undefined,
       admissionDate: admissionDate || new Date().toISOString().split('T')[0],
       doctorName: currentDoctorName,
@@ -1644,15 +1651,66 @@ export default function ClinicWorkstationPage() {
         }
       }
 
-      if (!dataUrl || dataUrl.length < 1000) {
-        throw new Error('导出图片数据为空或过小');
-      }
+       if (!dataUrl || dataUrl.length < 1000) {
+         throw new Error('导出图片数据为空或过小');
+       }
 
-      const link = document.createElement('a');
-      link.download = `门诊病历_${selectedPatient?.name || ''}_${new Date().toISOString().slice(0, 10)}.png`;
-      link.href = dataUrl;
-      link.click();
-      toast.success('图片导出成功');
+       // ====== A4 分页裁切：将长图按A4比例切成多张，逐张下载 ======
+       const fullImg = document.createElement('img');
+       fullImg.crossOrigin = 'anonymous';
+       await new Promise<void>((resolveImg, rejectImg) => {
+         fullImg.onload = () => resolveImg();
+         fullImg.onerror = () => rejectImg(new Error('图片加载失败，无法分页'));
+         fullImg.src = dataUrl;
+       });
+
+       const imgWidth = fullImg.naturalWidth;
+       const imgHeight = fullImg.naturalHeight;
+       // A4 宽高比 210:297，按当前图片宽度计算单页高度
+       const pageHeight = Math.round(imgWidth * (297 / 210));
+       const totalPages = Math.max(1, Math.ceil(imgHeight / pageHeight));
+
+       loadingText.textContent = `正在生成第 1 / ${totalPages} 页...`;
+
+       for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+         const startY = pageIdx * pageHeight;
+         const actualHeight = Math.min(pageHeight, imgHeight - startY);
+
+         const pageCanvas = document.createElement('canvas');
+         pageCanvas.width = imgWidth;
+         pageCanvas.height = pageHeight;
+         const ctx = pageCanvas.getContext('2d');
+         if (!ctx) throw new Error('Canvas 上下文创建失败');
+
+         // 白底填充（避免最后一页不足时底部透明）
+         ctx.fillStyle = '#ffffff';
+         ctx.fillRect(0, 0, imgWidth, pageHeight);
+
+         ctx.drawImage(
+           fullImg,
+           0, startY, imgWidth, actualHeight,
+           0, 0, imgWidth, actualHeight,
+         );
+
+         const pageDataUrl = pageCanvas.toDataURL('image/png');
+         const pageLink = document.createElement('a');
+         const pageNum = pageIdx + 1;
+         pageLink.download = `第${pageNum}张A4.png`;
+         pageLink.href = pageDataUrl;
+         document.body.appendChild(pageLink);
+         pageLink.click();
+         document.body.removeChild(pageLink);
+
+         if (pageIdx < totalPages - 1) {
+           loadingText.textContent = `正在生成第 ${pageIdx + 2} / ${totalPages} 页...`;
+         }
+
+         // 翻页间稍作停顿，避免浏览器阻止连续下载
+         if (pageIdx < totalPages - 1) {
+           await new Promise<void>((r) => setTimeout(r, 300));
+         }
+       }
+       toast.success(`已导出 ${totalPages} 页A4图片`);
     } catch (e: unknown) {
       logger.error('导出图片失败', e);
       toast.error('导出图片失败，请稍后重试或使用打印功能保存');
@@ -3288,16 +3346,32 @@ export default function ClinicWorkstationPage() {
               />
             </div>
 
-            {/* 拟收住院科室 + 建议住院日期 */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* 拟收住院科室 + 预约病区 + 建议住院日期 */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-slate-700">拟收住院科室</Label>
                 <DepartmentSelect
                   value={DEPT_ID_BY_NAME[admissionDept] || ''}
-                  onChange={(dept) => setAdmissionDept(dept.name)}
+                  onChange={(dept) => { setAdmissionDept(dept.name); setAdmissionWard(''); }}
                   departments={CLINIC_DEPARTMENTS}
                   placeholder="请选择科室"
                 />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-sm font-medium text-slate-700">预约病区</Label>
+                <select
+                  className="w-full h-9 px-3 rounded-md border border-slate-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                  value={admissionWard}
+                  onChange={(e) => setAdmissionWard(e.target.value)}
+                  disabled={!admissionDept}
+                >
+                  <option value="">请选择病区</option>
+                  {admissionDept && [1, 2, 3].map((i) => (
+                    <option key={i} value={`${admissionDept}${i}病区`}>
+                      {admissionDept}{i}病区（床位100张）
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1.5">
                 <Label className="text-sm font-medium text-slate-700">建议住院日期</Label>

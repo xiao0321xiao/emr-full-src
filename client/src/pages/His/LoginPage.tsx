@@ -322,17 +322,11 @@ export default function LoginPage() {
                 </Button>
               </div>
 
-              <div className="text-center text-xs text-slate-400 pt-3 border-t border-slate-100">
-                <p>
-                  初始工号：<span className="font-mono text-blue-600">0001</span> / 密码：
-                  <span className="font-mono text-blue-600">010321</span>
-                </p>
-              </div>
-            </form>
+             </form>
           </div>
 
           <p className="text-center text-xs text-slate-500 mt-4">
-            © 2024 奶龙国第一人民医院 HIS 系统 · 仅供内部使用
+            © 2026 奶龙国第一人民医院 HIS 系统 · 仅供内部使用
           </p>
         </div>
       </div>

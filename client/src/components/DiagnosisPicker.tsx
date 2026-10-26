@@ -20,6 +20,10 @@ import {
   type DiagnosisEntry,
 } from '@client/src/data/diagnosis-loader';
 
+function getDiagnosisItemKey(item: DiagnosisEntry): string {
+  return `${item.code}|${item.name}`;
+}
+
 export interface DiagnosisPickerProps {
   open: boolean;
   onClose: () => void;
@@ -56,7 +60,7 @@ export function DiagnosisPicker({
     setError(null);
     setRetryKey(0);
     setSelected(new Map());
-    // 同步外部已选编码
+    // 同步外部已选编码（多选模式下，按 code 匹配，同一 code 下的第一个条目作为已选）
     if (mode === 'multiple' && selectedCodes.length > 0) {
       const initial = new Map<string, DiagnosisEntry>();
       for (const code of selectedCodes) {
@@ -79,13 +83,22 @@ export function DiagnosisPicker({
         if (!cancelled) {
           setData(result);
           setActiveChapter('');
-          // 补全已选项的名称等信息
+          // 补全已选项的名称等信息（按 code 匹配，更新为完整条目，使用复合 key）
           setSelected((prev) => {
             if (prev.size === 0) return prev;
-            const next = new Map(prev);
+            const next = new Map<string, DiagnosisEntry>();
+            const prevEntries = Array.from(prev.values());
             for (const entry of result) {
-              if (next.has(entry.code)) {
-                next.set(entry.code, entry);
+              const matched = prevEntries.find((p) => p.code === entry.code);
+              if (matched) {
+                next.set(getDiagnosisItemKey(entry), entry);
+              }
+            }
+            // 保留未匹配到的条目（保持原 key）
+            for (const entry of prevEntries) {
+              const hasMatch = result.some((r) => r.code === entry.code);
+              if (!hasMatch) {
+                next.set(getDiagnosisItemKey(entry), entry);
               }
             }
             return next;
@@ -144,15 +157,16 @@ export function DiagnosisPicker({
 
   const handleToggleItem = useCallback(
     (item: DiagnosisEntry) => {
+      const key = getDiagnosisItemKey(item);
       if (mode === 'single') {
-        setSelected(new Map([[item.code, item]]));
+        setSelected(new Map([[key, item]]));
       } else {
         setSelected((prev) => {
           const next = new Map(prev);
-          if (next.has(item.code)) {
-            next.delete(item.code);
+          if (next.has(key)) {
+            next.delete(key);
           } else {
-            next.set(item.code, item);
+            next.set(key, item);
           }
           return next;
         });
@@ -186,7 +200,7 @@ export function DiagnosisPicker({
 
   return (
     <Dialog open={open} onOpenChange={(openVal) => !openVal && onClose()}>
-      <DialogContent className="max-w-4xl w-[92vw] h-[80vh] flex flex-col p-0 gap-0">
+      <DialogContent className="max-w-4xl w-[92vw] max-h-[85vh] min-h-[60vh] flex flex-col p-0 gap-0">
         <DialogHeader className="px-5 py-3 border-b border-slate-200 flex-shrink-0">
           <div className="flex items-center justify-between">
             <DialogTitle className="text-base font-semibold text-slate-800">
@@ -305,10 +319,11 @@ export function DiagnosisPicker({
               ) : (
                 <div className="py-1">
                   {displayItems.map((item) => {
-                    const isSelected = selected.has(item.code);
-                    return (
-                      <div
-                        key={item.code}
+                     const itemKey = getDiagnosisItemKey(item);
+                     const isSelected = selected.has(itemKey);
+                     return (
+                       <div
+                         key={itemKey}
                         onClick={() => handleRowClick(item)}
                         role={mode === 'single' ? 'button' : undefined}
                         tabIndex={mode === 'single' ? 0 : undefined}

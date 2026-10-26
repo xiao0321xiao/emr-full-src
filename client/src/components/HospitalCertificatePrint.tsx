@@ -1,7 +1,6 @@
 import React from 'react';
 import { Image } from '@client/src/components/ui/image';
 import type { HospitalCertificate } from '@shared/api.interface';
-import { translateDiagnosisString } from '@client/src/utils/icd-diagnosis-map';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
@@ -159,7 +158,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
 
           {/* 第4行：初步诊断（无下划线） */}
           <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT }}>
-            初步诊断：{translateDiagnosisString(data.preliminaryDiagnosis || '')}
+             初步诊断：{data.preliminaryDiagnosis || ''}
           </div>
 
           {/* 第5行：预约科室（无下划线） */}
@@ -243,6 +242,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                   borderBottom: '1px solid #000',
                   position: 'relative',
                   height: 44,
+                  textAlign: 'center',
                 }}
               >
                 {data.doctorSignature ? (
@@ -251,22 +251,25 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                     alt="医生签名"
                     style={{
                       position: 'absolute',
-                      right: 8,
+                      left: '50%',
                       bottom: 2,
-                      height: 44,
+                      height: 40,
                       width: 'auto',
-                      transform: 'rotate(-5deg)',
+                      maxWidth: '100%',
+                      transform: 'translateX(-50%) rotate(-5deg)',
                     }}
                   />
                 ) : (
                   <span
                     style={{
                       position: 'absolute',
-                      right: 8,
+                      left: '50%',
                       bottom: 2,
+                      transform: 'translateX(-50%)',
                       fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive',
                       fontSize: 26,
                       color: '#000',
+                      whiteSpace: 'nowrap',
                     }}
                   >
                     {data.prescribingDoctorName || ''}

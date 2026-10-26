@@ -53,13 +53,28 @@ export function DoctorSelect({
     return map;
   }, [filteredDoctors]);
 
+  const idToNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const d of filteredDoctors) {
+      map.set(d.id, d.name);
+    }
+    return map;
+  }, [filteredDoctors]);
+
+  const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
   const selectedIds = useMemo(() => {
     if (multiple) {
       return multiValue
         .map((n) => nameToIdMap.get(n) ?? n)
         .filter((v, i, arr) => arr.indexOf(v) === i);
     }
-    return value ? [nameToIdMap.get(value) ?? value] : [];
+    if (!value) return [];
+    if (UUID_REGEX.test(value)) {
+      // value 本身就是医生 ID，直接用（支持 id→name 反向查找）
+      return [value];
+    }
+    return [nameToIdMap.get(value) ?? value];
   }, [value, multiple, multiValue, nameToIdMap]);
 
   const handleCreate = (keyword: string) => {

@@ -22,7 +22,7 @@ import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
-import { extractScaleKeysFromText } from '@client/src/data/clinic';
+import { extractScaleKeysFromText, convertScaleDetailsToChinese } from '@client/src/data/clinic';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -68,6 +68,16 @@ const dedupAuxExam = (text: string): string => {
 /**
  * 打开病历打印预览窗口
  */
+
+// 解析术者姓名：如果存的是ID/编号，返回原名（打印层保持与数据一致，名称由上游保证）
+const resolveSurgeonName = (surgeon: string | undefined): string => {
+  if (!surgeon) return '';
+  // 中文名直接返回
+  if (/^[\u4e00-\u9fa5]{2,4}$/.test(surgeon)) return surgeon;
+  // 非中文名（可能是ID/编号）原样返回，上游应已转换
+  return surgeon;
+};
+
 export function printClinicRecord(
   record: ClinicRecord,
   assessmentResults?: ClinicAssessmentResult[],
@@ -156,7 +166,7 @@ export function printClinicRecord(
           };
           if (sd.surgeryDate) parts.push(sd.surgeryDate);
           if (sd.anesthesia) parts.push(sd.anesthesia);
-          if (sd.surgeon) parts.push(`术者：${sd.surgeon}`);
+          if (sd.surgeon) parts.push(`术者：${resolveSurgeonName(sd.surgeon)}`);
           return parts.length > 0
             ? `${s.name}（${parts.join('，')}）`
             : s.name;
@@ -182,7 +192,7 @@ export function printClinicRecord(
   let psychAssessmentHtml = '';
   let qrCodeHtml = '';
   if (psychItem?.details) {
-    const details = psychItem.details;
+    const details = convertScaleDetailsToChinese(psychItem.details);
     // 测评结果追加
     let resultLines = '';
     if (assessmentResults && assessmentResults.length > 0) {
@@ -706,9 +716,9 @@ export function printClinicRecord(
          margin-top: 2px;
        }
        .psych-result-item {
-         padding: 1px 0;
-         color: #2b6cb0;
-       }
+          padding: 1px 0;
+          color: #1a202c;
+        }
     p {
       orphans: 2;
       widows: 2;

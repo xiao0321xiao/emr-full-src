@@ -413,9 +413,11 @@ export interface ClinicPhysicalExam {
 export interface ClinicDiagnosisItem {
   diseaseKey: string;
   displayName: string;
+  episodeType?: string;
   severity?: string;
   subtype?: string;
   course?: string;
+  specifiers?: string[];
   icd10?: string;
   icd11?: string;
   isSuspected?: boolean;
