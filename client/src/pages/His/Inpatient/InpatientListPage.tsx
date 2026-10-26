@@ -117,7 +117,7 @@ export default function InpatientListPage() {
   useEffect(() => {
     const loadDepts = async () => {
       try {
-        const depts = await api.his.listDepartments('clinical');
+        const depts = await api.his.listDepartments();
         setDepartments(depts);
       } catch (e: unknown) {
         logger.error('加载科室失败', e);

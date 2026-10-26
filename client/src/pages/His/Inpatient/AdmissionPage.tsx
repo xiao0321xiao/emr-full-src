@@ -361,8 +361,8 @@ export default function AdmissionPage() {
       try {
         setLoading(true);
         const [depts, outDepts] = await Promise.all([
-          api.his.listDepartments('clinical'),
-          api.his.listDepartments('clinical'),
+          api.his.listDepartments(),
+          api.his.listDepartments(),
         ]);
         setDepartments(mergeWithExtraDepts(depts));
          setOutpatientDepts(mergeWithExtraDepts(outDepts));
