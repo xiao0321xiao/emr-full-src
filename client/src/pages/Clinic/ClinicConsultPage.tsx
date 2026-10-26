@@ -8,6 +8,12 @@ import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescription
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@client/src/components/ui/popover';
+import { Input } from '@client/src/components/ui/input';
   import {
    Stethoscope,
    Plus,
@@ -603,6 +609,52 @@ const ClinicConsultPage = () => {
     return names.length > 0 ? names : [profile.name || '乐可'];
   }, [record?.doctorName, profile.name]);
 
+  const addSignDoctor = (name: string) => {
+    if (!name.trim()) return;
+    setRecord((r) => {
+      if (!r) return r;
+      const current = (r.doctorName || '')
+        .split(/[,，、]/)
+        .filter((n) => n && n !== '未设置');
+      if (current.includes(name.trim())) return r;
+      const next = [...current, name.trim()];
+      return { ...r, doctorName: next.join(',') };
+    });
+  };
+
+  const removeSignDoctor = (name: string) => {
+    setRecord((r) => {
+      if (!r) return r;
+      const current = (r.doctorName || '')
+        .split(/[,，、]/)
+        .filter((n) => n && n !== '未设置' && n !== name);
+      if (current.length === 0) {
+        return { ...r, doctorName: profile.name || '乐可' };
+      }
+      return { ...r, doctorName: current.join(',') };
+    });
+    setSignatureVisible((prev) => {
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+  };
+
+  const moveSignDoctor = (fromIndex: number, toIndex: number) => {
+    setRecord((r) => {
+      if (!r) return r;
+      const current = (r.doctorName || '')
+        .split(/[,，、]/)
+        .filter((n) => n && n !== '未设置');
+      if (fromIndex < 0 || fromIndex >= current.length) return r;
+      if (toIndex < 0 || toIndex >= current.length) return r;
+      const next = [...current];
+      const [removed] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, removed);
+      return { ...r, doctorName: next.join(',') };
+    });
+  };
+
   // 初始化签名显示状态（从record.signatureHidden读取持久化状态）
   useEffect(() => {
     const hidden = new Set(record?.signatureHidden ?? []);
@@ -636,6 +688,8 @@ const ClinicConsultPage = () => {
    const [sigUploadPreview, setSigUploadPreview] = useState('');
    const [sigUploading, setSigUploading] = useState(false);
    const sigFileInputRef = useRef<HTMLInputElement>(null);
+   const [addDoctorOpen, setAddDoctorOpen] = useState(false);
+   const [addDoctorSearch, setAddDoctorSearch] = useState('');
 
    const openSigUpload = (name: string, e?: React.MouseEvent) => {
      if (e) {
@@ -6101,69 +6155,168 @@ const ClinicConsultPage = () => {
        <div className="fixed bottom-0 left-0 right-0 bg-[#2c5282] border-t border-[#234570] z-20">
          <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between gap-4">
            {/* 签名预览/切换区 */}
-           <div className="flex items-center gap-3 overflow-x-auto flex-1 min-w-0">
-             <span className="text-white/60 text-xs flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                签名：
-             </span>
-              {displayDoctors.map((name: string) => {
-                const doctor = doctors.find((d) => d.name === name);
-                const sigUrl = doctor?.signatureData || getDoctorSignature(name);
-                const hasSig = Boolean(sigUrl);
-                const visible = signatureVisible[name] !== false;
-                const showSig = hasSig && visible;
-                return (
-                  <div
-                    key={name}
-                    className="flex items-center gap-1 flex-shrink-0 group"
-                  >
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
-                      onClick={() => toggleSignature(name)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          toggleSignature(name);
-                        }
-                      }}
-                      className="flex items-center gap-1.5 cursor-pointer"
-                       title={`点击${showSig ? '隐藏' : '显示'} ${name} 的签名`}
-                    >
-                      <span className="text-white/80 text-xs" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                        {name}
-                      </span>
-                      {showSig ? (
-                        <div className="relative">
-                          <Image
-                            src={sigUrl}
-                            alt={`${name} 签名`}
-                            className="h-6 w-auto object-contain"
-                            style={{ filter: 'brightness(0) invert(1)' }}
-                          />
-                        </div>
-                      ) : (
-                        <span
-                          className="text-white/40 text-xs border border-dashed border-white/30 px-2 py-0.5 rounded hover:border-white/60 hover:text-white/60 transition-colors"
-                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                        >
-                          未显示
-                        </span>
-                      )}
-                    </div>
-                    <button
-                       type="button"
-                       onClick={(e) => openSigUpload(name, e)}
-                       className="ml-0.5 w-5 h-5 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white/70 hover:text-white transition-all"
-                        title={`设置 ${name} 的签名`}
-                        aria-label={`设置 ${name} 的签名`}
+            <div className="flex items-center gap-2 overflow-x-auto flex-1 min-w-0">
+              <span className="text-white/60 text-xs flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                 签名：
+              </span>
+               {displayDoctors.map((name: string, index: number) => {
+                 const doctor = doctors.find((d) => d.name === name);
+                 const sigUrl = doctor?.signatureData || getDoctorSignature(name);
+                 const hasSig = Boolean(sigUrl);
+                 const visible = signatureVisible[name] !== false;
+                 const showSig = hasSig && visible;
+                 return (
+                   <div
+                     key={name}
+                     draggable
+                     onDragStart={(e) => {
+                       e.dataTransfer.effectAllowed = 'move';
+                       e.dataTransfer.setData('text/plain', String(index));
+                     }}
+                     onDragOver={(e) => {
+                       e.preventDefault();
+                       e.dataTransfer.dropEffect = 'move';
+                     }}
+                     onDrop={(e) => {
+                       e.preventDefault();
+                       const fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
+                       if (!Number.isNaN(fromIdx) && fromIdx !== index) {
+                         moveSignDoctor(fromIdx, index);
+                       }
+                     }}
+                     className="flex items-center gap-1 flex-shrink-0 group bg-white/5 rounded px-1.5 py-1 border border-white/10 hover:border-white/20 transition-colors"
+                     style={{ cursor: 'grab' }}
+                     title="拖拽排序"
+                   >
+                     <GripVertical className="w-3 h-3 text-white/30 flex-shrink-0" />
+                     <div
+                       role="button"
+                       tabIndex={0}
+                       aria-label={`${name} 签名，点击${showSig ? '隐藏' : '显示'}`}
+                       onClick={() => toggleSignature(name)}
+                       onKeyDown={(e) => {
+                         if (e.key === 'Enter' || e.key === ' ') {
+                           e.preventDefault();
+                           toggleSignature(name);
+                         }
+                       }}
+                       className="flex items-center gap-1.5 cursor-pointer"
+                        title={`点击${showSig ? '隐藏' : '显示'} ${name} 的签名`}
                      >
-                       <Settings className="w-3.5 h-3.5" />
+                       <span className="text-white/80 text-xs" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                         {name}
+                       </span>
+                       {showSig ? (
+                         <div className="relative">
+                           <Image
+                             src={sigUrl}
+                             alt={`${name} 签名`}
+                             className="h-6 w-auto object-contain"
+                             style={{ filter: 'brightness(0) invert(1)' }}
+                           />
+                         </div>
+                       ) : (
+                         <span
+                           className="text-white/40 text-xs border border-dashed border-white/30 px-2 py-0.5 rounded hover:border-white/60 hover:text-white/60 transition-colors"
+                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                         >
+                           未显示
+                         </span>
+                       )}
+                     </div>
+                     <button
+                        type="button"
+                        onClick={(e) => openSigUpload(name, e)}
+                        className="w-5 h-5 flex items-center justify-center rounded-full bg-white/10 hover:bg-white/25 text-white/70 hover:text-white transition-all flex-shrink-0"
+                         title={`设置 ${name} 的签名`}
+                         aria-label={`设置 ${name} 的签名`}
+                      >
+                        <Settings className="w-3 h-3" />
+                      </button>
+                     <button
+                       type="button"
+                       onClick={() => removeSignDoctor(name)}
+                       className="w-5 h-5 flex items-center justify-center rounded-full bg-white/10 hover:bg-red-500/50 text-white/70 hover:text-white transition-all flex-shrink-0 opacity-0 group-hover:opacity-100"
+                       title={`移除 ${name}`}
+                       aria-label={`移除 ${name}`}
+                     >
+                       <X className="w-3 h-3" />
                      </button>
-                  </div>
-                );
-              })}
-           </div>
+                   </div>
+                 );
+               })}
+               <Popover open={addDoctorOpen} onOpenChange={setAddDoctorOpen}>
+                 <PopoverTrigger asChild>
+                   <button
+                     type="button"
+                     className="flex items-center gap-1 px-2 py-1 text-white/60 hover:text-white border border-dashed border-white/30 hover:border-white/50 rounded text-xs transition-colors flex-shrink-0"
+                     aria-label="添加签名医生"
+                   >
+                     <Plus className="w-3.5 h-3.5" />
+                     添加医生
+                   </button>
+                 </PopoverTrigger>
+                 <PopoverContent className="w-64 p-2" align="start">
+                   <div className="relative mb-2">
+                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                     <Input
+                       placeholder="搜索医生姓名/科室/职称"
+                       value={addDoctorSearch}
+                       onChange={(e) => setAddDoctorSearch(e.target.value)}
+                       className="h-8 pl-8 text-sm"
+                       autoFocus
+                     />
+                   </div>
+                   <div className="max-h-64 overflow-y-auto space-y-1 -mx-1">
+                     {doctors
+                       .filter((doc: { name: string; department: string; title: string }) => {
+                         if (!addDoctorSearch.trim()) return true;
+                         const kw = addDoctorSearch.toLowerCase();
+                         return (
+                           doc.name.toLowerCase().includes(kw) ||
+                           doc.department.toLowerCase().includes(kw) ||
+                           doc.title.toLowerCase().includes(kw)
+                         );
+                       })
+                       .filter((doc: { name: string }) => !displayDoctors.includes(doc.name))
+                       .map((doc: { id: string; name: string; department: string; title: string; hasSignature?: boolean }) => {
+                         const url = getDoctorSignature(doc.name, doc.id);
+                         return (
+                           <button
+                             key={doc.id}
+                             type="button"
+                             onClick={() => {
+                               addSignDoctor(doc.name);
+                               setAddDoctorOpen(false);
+                               setAddDoctorSearch('');
+                             }}
+                             className="w-full flex items-center gap-2 px-2 py-2 rounded-md text-sm text-left hover:bg-blue-50 transition-colors"
+                           >
+                             <div className="w-7 h-7 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                               <span className="text-emerald-600 text-xs font-medium">
+                                 {doc.name.charAt(0)}
+                               </span>
+                             </div>
+                             <div className="flex-1 min-w-0">
+                               <div className="text-slate-800 font-medium truncate text-sm">
+                                 {doc.name}
+                               </div>
+                               <div className="text-xs text-slate-400 truncate">
+                                 {doc.title} · {doc.department}
+                               </div>
+                             </div>
+                             {url ? (
+                               <span className="text-[10px] text-emerald-500 flex-shrink-0">有签名</span>
+                             ) : (
+                               <span className="text-[10px] text-slate-300 flex-shrink-0">无签名</span>
+                             )}
+                           </button>
+                         );
+                       })}
+                   </div>
+                 </PopoverContent>
+               </Popover>
+            </div>
             <button
               onClick={openHospitalCertDialog}
               className="px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 bg-[#38a169] hover:bg-[#2f855a] flex-shrink-0"
