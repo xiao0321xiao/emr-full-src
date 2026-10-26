@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { Badge } from '@client/src/components/ui/badge';
 import {
   Select,
@@ -102,14 +103,11 @@ function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardPro
   );
 }
 
-const NIS_DEPARTMENTS = [
-  { name: '心内科一病区', floor: '2F', beds: 50 },
-  { name: '呼吸内科病区', floor: '3F', beds: 45 },
-  { name: '神经内科病区', floor: '4F', beds: 48 },
-  { name: '普外科病区', floor: '5F', beds: 52 },
-  { name: '骨科病区', floor: '6F', beds: 40 },
-  { name: 'ICU', floor: '7F', beds: 20 },
-];
+const NIS_DEPARTMENTS = EXTRA_DEPARTMENTS.map((d, i) => ({
+  name: d.name,
+  floor: `${(i % 10) + 1}F`,
+  beds: 20 + ((i * 7) % 40),
+}));
 
 // 按科室生成确定性模拟数据
 function generateDeptData(deptName: string): {

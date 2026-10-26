@@ -31,6 +31,8 @@ import {
   AlertDialogTitle,
 } from '@client/src/components/ui/alert-dialog';
 
+import { DEPARTMENT_NAMES } from '@client/src/data/departments-extra';
+
 interface NisPatient {
   id: string;
   name: string;
@@ -44,17 +46,17 @@ interface NisPatient {
   admitDate: string;
 }
 
-const DEPARTMENTS = ['内一科', '内二科', '外科', '儿科', '妇产科', '精神科', '骨科', '呼吸内科'];
+const DEPARTMENTS = DEPARTMENT_NAMES;
 
 const seedByDept: Record<string, NisPatient[]> = {};
 
 export default function NisPatientListPage() {
-  const [department, setDepartment] = useState('内一科');
+  const [department, setDepartment] = useState(DEPARTMENTS[0]);
   const [search, setSearch] = useState('');
   const [levelFilter, setLevelFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [deleteTarget, setDeleteTarget] = useState<NisPatient | null>(null);
-  const [patients, setPatients] = useState<NisPatient[]>(seedByDept['内一科']);
+  const [patients, setPatients] = useState<NisPatient[]>(seedByDept[DEPARTMENTS[0]] || []);
 
   const handleDeptChange = (dept: string) => {
     setDepartment(dept);

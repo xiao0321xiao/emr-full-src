@@ -32,7 +32,7 @@ import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as hisApi from '@client/src/api/his';
 import type { HisDepartment } from '@shared/api.interface';
-import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { EXTRA_DEPARTMENTS, mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 
 interface DepartmentExtra {
@@ -123,8 +123,10 @@ export default function DepartmentPage() {
     setLoading(true);
     try {
       const data = await hisApi.listDepartments();
+      // 以 EXTRA_DEPARTMENTS 51 个为基准，merge 后端的真实 id 等字段
+      const merged = mergeWithExtraDepts(data);
       const extraMap = loadExtraMap();
-      const full: DepartmentFull[] = data.map((d) => {
+      const full: DepartmentFull[] = merged.map((d) => {
         const ext = extraMap[d.id] || { location: '', phone: '', director: '', bedCount: 0, status: 'active' as const };
         return {
           ...d,
@@ -132,11 +134,7 @@ export default function DepartmentPage() {
           ...ext,
         };
       });
-      if (full.length > 0) {
-        setList(full);
-      } else {
-        setList(FALLBACK_DEPARTMENTS);
-      }
+      setList(full);
     } catch (err) {
       logger.warn('加载科室列表失败，使用本地数据', err);
       // 从 localStorage 完整加载

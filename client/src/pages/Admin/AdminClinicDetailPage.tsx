@@ -930,29 +930,34 @@ const AdminClinicDetailPage: React.FC = () => {
                    }
                    className={textareaClass}
                  />
-               ) : (
-                 <p className="text-[14px] text-gray-800 leading-relaxed">
-                   {(() => {
-                     const text = record.auxiliaryExam || '';
-                     if (!text.trim()) return '-';
-                      const items = text
-                        .replace(/；/g, '\n')
-                        .replace(/;/g, '\n')
-                        .split('\n')
-                        .map((l) => l.trim())
-                        .filter(Boolean);
-                      const names = items.map((item) => {
-                        const idx = item.indexOf('：');
-                        if (idx === -1) return item;
-                        return item.slice(0, idx).trim();
-                      });
-                      return names.join('、');
-                   })()}
-                 </p>
-               )}
-             </div>
+                ) : (
+                  <p className="text-[14px] text-gray-800 leading-relaxed">
+                    {(() => {
+                      const text = record.auxiliaryExam || '';
+                      if (!text.trim()) return '-';
+                       const items = text
+                         .replace(/；/g, '\n')
+                         .replace(/;/g, '\n')
+                         .split('\n')
+                         .map((l) => l.trim())
+                         .filter(Boolean);
+                       const noResultNames = items
+                         .filter((item: string) => {
+                           const idx = item.indexOf('：');
+                           return idx === -1 || !item.slice(idx + 1).trim();
+                         })
+                         .map((item: string) => {
+                           const idx = item.indexOf('：');
+                           if (idx === -1) return item;
+                           return item.slice(0, idx).trim();
+                         });
+                       return noResultNames.length > 0 ? noResultNames.join('、') : '-';
+                    })()}
+                  </p>
+                )}
+              </div>
 
-             {/* 辅助检查结果 */}
+              {/* 辅助检查结果 */}
              <div className="p-5 border-b border-gray-100">
                <h3 className="text-[16px] font-bold text-gray-800 mb-3 flex items-center gap-2">
                  <span
@@ -974,23 +979,18 @@ const AdminClinicDetailPage: React.FC = () => {
                         .split('\n')
                         .map((l) => l.trim())
                         .filter(Boolean);
-                      return items.map((item, i) => {
-                       const idx = item.indexOf('：');
-                       let name: string;
-                       let result: string;
-                       if (idx === -1) {
-                         name = item;
-                         result = '';
-                       } else {
-                         name = item.slice(0, idx).trim();
-                         result = item.slice(idx + 1).trim();
+                       const withResult = items.filter((item: string) => {
+                         const idx = item.indexOf('：');
+                         return idx !== -1 && item.slice(idx + 1).trim() !== '';
+                       });
+                       if (withResult.length === 0) {
+                         return <p className="text-[14px] text-gray-800">-</p>;
                        }
-                       return (
+                       return withResult.map((item, i) => (
                          <p key={i} className="text-[14px] text-gray-800 leading-relaxed">
-                           {name}：{result ? result : <span className="text-gray-400">【待查】</span>}
+                           {item}
                          </p>
-                       );
-                     });
+                       ));
                    })()}
                  </div>
                )}

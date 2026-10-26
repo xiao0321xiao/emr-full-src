@@ -69,14 +69,28 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
 
 /**
  * 合并后端科室与前端统一科室
- * 按名称逐个去重：每个补充科室只有在后端列表中不存在同名科室时才追加
+ * 以 EXTRA_DEPARTMENTS（51个）为基准，保持顺序和数量不变；
+ * 后端同名为科室的 id/code/deptType/description 等字段会覆盖前端默认值，
+ * 确保后端真实 ID 被保留，同时科室列表永远完整。
  */
 export function mergeWithExtraDepts(depts: HisDepartment[]): HisDepartment[] {
-  const existingNames = new Set(depts.map((d) => d.name));
-  const missing = EXTRA_DEPARTMENTS.filter((d) => !existingNames.has(d.name));
-  if (missing.length === 0) return depts;
-  return [...depts, ...missing];
+  const byName = new Map<string, HisDepartment>();
+  for (const d of depts) {
+    byName.set(d.name, d);
+  }
+  return EXTRA_DEPARTMENTS.map((extraDept) => {
+    const serverDept = byName.get(extraDept.name);
+    if (serverDept) {
+      return { ...extraDept, ...serverDept };
+    }
+    return extraDept;
+  });
 }
+
+/**
+ * 所有 51 个科室的名称数组，用于仅需要科室名的筛选/下拉场景
+ */
+export const DEPARTMENT_NAMES: string[] = EXTRA_DEPARTMENTS.map((d) => d.name);
 
 export interface ClinicDepartmentOption {
   key: string;

@@ -46,8 +46,9 @@ import {
 } from '@client/src/components/ui/tabs';
 import { useHrpStorage, exportToCSV } from './storage';
 import type { HrpUser } from './storage';
+import { DEPARTMENT_NAMES } from '@client/src/data/departments-extra';
 
-const DEPARTMENTS = ['内科', '外科', '妇产科', '儿科', '骨科', '急诊科', '检验科', '放射科', '药剂科', '行政后勤'];
+const DEPARTMENTS = [...DEPARTMENT_NAMES, '行政后勤'];
 const TITLES = ['主任医师', '副主任医师', '主治医师', '住院医师', '护士', '护师', '主管护师', '技术员', '管理员'];
 
 export default function HrPage() {

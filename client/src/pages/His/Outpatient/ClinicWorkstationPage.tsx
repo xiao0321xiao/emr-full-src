@@ -3935,40 +3935,40 @@ export default function ClinicWorkstationPage() {
                </div>
              </div>
 
-             {/* ===== 打印展示：辅助检查（仅项目名）+ 辅助检查结果 ===== */}
-             <div className="hidden print:block space-y-2 mt-1">
-               <div>
-                 <SectionTitle icon={<FileText size={14} />} title="辅助检查" />
-                 <div className="mt-1.5">
-                   {auxChecks.filter((c) => c.checked).length === 0 ? (
-                     <span className="text-sm text-slate-400">—</span>
-                   ) : (
-                     <span className="text-sm text-slate-800 leading-relaxed">
-                       {auxChecks
-                         .filter((c) => c.checked)
-                         .map((c) => c.name)
-                         .join('、')}
-                     </span>
-                   )}
-                 </div>
-               </div>
-               <div>
-                 <SectionTitle icon={<FileText size={14} />} title="辅助检查结果" />
-                 <div className="mt-1.5 space-y-0.5">
-                   {auxChecks.filter((c) => c.checked).length === 0 ? (
-                     <span className="text-sm text-slate-400">—</span>
-                   ) : (
-                     auxChecks
-                       .filter((c) => c.checked)
-                       .map((check) => (
-                         <div key={'print-' + check.name + check.category} className="text-sm text-slate-800 leading-relaxed">
-                           {check.name}：{check.result ? `${check.result}${check.unit || ''}` : '【待查】'}
-                         </div>
-                       ))
-                   )}
-                 </div>
-               </div>
-             </div>
+              {/* ===== 打印展示：辅助检查（未填结果）+ 辅助检查结果（已填结果） ===== */}
+              <div className="hidden print:block space-y-2 mt-1">
+                <div>
+                  <SectionTitle icon={<FileText size={14} />} title="辅助检查" />
+                  <div className="mt-1.5">
+                    {auxChecks.filter((c) => c.checked && !c.result).length === 0 ? (
+                      <span className="text-sm text-slate-400">—</span>
+                    ) : (
+                      <span className="text-sm text-slate-800 leading-relaxed">
+                        {auxChecks
+                          .filter((c) => c.checked && !c.result)
+                          .map((c) => c.name)
+                          .join('、')}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <SectionTitle icon={<FileText size={14} />} title="辅助检查结果" />
+                  <div className="mt-1.5 space-y-0.5">
+                    {auxChecks.filter((c) => c.checked && c.result).length === 0 ? (
+                      <span className="text-sm text-slate-400">—</span>
+                    ) : (
+                      auxChecks
+                        .filter((c) => c.checked && c.result)
+                        .map((check) => (
+                          <div key={'print-' + check.name + check.category} className="text-sm text-slate-800 leading-relaxed">
+                            {check.name}：{check.result}{check.unit || ''}
+                          </div>
+                        ))
+                    )}
+                  </div>
+                </div>
+              </div>
 
             {/* ===== 8. 诊断（ICD搜索 + 自动编号） ===== */}
             <div>

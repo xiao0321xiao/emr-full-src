@@ -46,8 +46,9 @@ import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { useHrpStorage, genId, exportToCSV } from './storage';
 import type { Equipment } from './storage';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import { DEPARTMENT_NAMES } from '@client/src/data/departments-extra';
 
-const DEPARTMENTS = ['放射科', '超声科', '检验科', 'ICU', '手术室', '内科', '外科', '急诊科', '眼科', '口腔科'];
+const DEPARTMENTS = DEPARTMENT_NAMES;
 
 const statusConfig: Record<string, { label: string; className: string; icon: any }> = {
   normal: { label: '正常运行', className: 'bg-emerald-100 text-emerald-700 border-0', icon: CheckCircle },
@@ -60,7 +61,7 @@ const emptyEquipment = (): Equipment => ({
   id: '',
   name: '',
   model: '',
-  dept: '放射科',
+  dept: DEPARTMENTS[0],
   status: 'normal',
   purchaseDate: new Date().toISOString().slice(0, 10),
   value: 0,

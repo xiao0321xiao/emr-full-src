@@ -40,11 +40,12 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+import { DEPARTMENT_NAMES } from '@client/src/data/departments-extra';
 import { useInsuranceStorage, genId, exportToCSV } from './storage';
 import type { Settlement, SettlementItem } from './storage';
 
 const INSURANCE_TYPES = ['职工医保', '居民医保', '新农合', '异地医保', '商业保险'];
-const DEPARTMENTS = ['内科', '外科', '妇产科', '儿科', '骨科', '肿瘤科', '急诊科', '眼科', '口腔科', '皮肤科'];
+const DEPARTMENTS = DEPARTMENT_NAMES;
 const VISIT_TYPES = ['门诊', '住院'] as const;
 
 // 自付比例配置
