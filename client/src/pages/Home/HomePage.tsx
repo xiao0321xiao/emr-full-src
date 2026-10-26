@@ -135,7 +135,7 @@ const HomePage = () => {
             </div>
           </Link>
           <Link
-            to="/his/dashboard"
+            to="/hospital"
             className="block rounded-xl p-4 bg-gradient-to-br from-[#1a365d] to-[#2c5282] text-white shadow-md hover:shadow-lg transition-shadow"
           >
             <div className="flex items-center gap-3">
