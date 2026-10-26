@@ -2403,9 +2403,7 @@ const ClinicConsultPage = () => {
   const openHospitalCertDialog = (): void => {
     if (!record) return;
     const diagnosisText = record.diagnoses
-      .map((d: DiagnosisItem) =>
-        d.customName || getDiagnosisDisplay(d) || ''
-      )
+      .map((d: DiagnosisItem) => getDiagnosisDisplay(d) || '')
       .filter(Boolean)
       .join('；');
     const primaryDoctorName = displayDoctors[0] || profile.name || '';

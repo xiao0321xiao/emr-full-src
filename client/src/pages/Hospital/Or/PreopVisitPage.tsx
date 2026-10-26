@@ -655,10 +655,10 @@ export default function PreopVisitPage() {
           <Label className="text-xs">访视状态</Label>
           <Select value={formData.status} onValueChange={(v) => setFormData({ ...formData, status: v })}>
             <SelectTrigger className="h-9 text-sm"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="unvisited">未访视</SelectItem>
-              <SelectItem value="pending">待访视</SelectItem>
-              <SelectItem value="completed">已访视</SelectItem>
+            <SelectContent searchable={false}>
+              <SelectItem value="unvisited" data-search="未访视">未访视</SelectItem>
+              <SelectItem value="pending" data-search="待访视">待访视</SelectItem>
+              <SelectItem value="completed" data-search="已访视">已访视</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -724,10 +724,10 @@ export default function PreopVisitPage() {
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="w-28 h-9 text-sm"><SelectValue placeholder="状态" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">全部状态</SelectItem>
-              <SelectItem value="unvisited">未访视</SelectItem>
-              <SelectItem value="pending">待访视</SelectItem>
-              <SelectItem value="completed">已访视</SelectItem>
+              <SelectItem value="all" data-search="全部状态">全部状态</SelectItem>
+              <SelectItem value="unvisited" data-search="未访视">未访视</SelectItem>
+              <SelectItem value="pending" data-search="待访视">待访视</SelectItem>
+              <SelectItem value="completed" data-search="已访视">已访视</SelectItem>
             </SelectContent>
           </Select>
         </CardContent>

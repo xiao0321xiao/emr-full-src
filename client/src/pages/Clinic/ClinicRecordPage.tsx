@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Printer, Download, AlertCircle, LogIn } from 'lucide-react';
+import { ArrowLeft, Printer, Download, AlertCircle, LogIn, Edit3 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 
 import { diseases } from '@client/src/data/encyclopedia';
@@ -32,6 +32,29 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * 将心理测评详情文本中每个量表名后追加对应的测评结果（分数+级别）。
+ * 匹配方式：按"、"分割详情文本，对每个量表显示名，若 assessmentResults
+ * 中存在 scaleName 被包含在该显示名中（或反之），则追加结果。
+ */
+const appendResultsToScaleNames = (
+  detailsText: string,
+  results: ClinicAssessmentResult[],
+): string => {
+  if (!detailsText || results.length === 0) return detailsText;
+  const scales = detailsText.split('、');
+  const appended = scales.map((scaleDisplay) => {
+    const trimmed = scaleDisplay.trim();
+    const matched = results.find((r) => {
+      if (!r.scaleName) return false;
+      return trimmed.includes(r.scaleName) || r.scaleName.includes(trimmed.replace(/[（(].*?[）)]/g, ''));
+    });
+    if (!matched) return scaleDisplay;
+    return `${trimmed}：${matched.totalScore}分 ${matched.resultLevel}`;
+  });
+  return appended.join('、');
+};
 
 type ErrorType = 'notFound' | 'unauthorized' | 'serverError';
 
@@ -98,14 +121,24 @@ const formatPrintTime = (): string => {
   return `${y}-${m}-${d} ${h}:${min}:${s}`;
 };
 
-const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string }): string => {
-  if (item.customName) return item.customName;
-  if ((item as { displayName?: string }).displayName) {
-    return (item as { displayName: string }).displayName;
+const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string; isSuspected?: boolean }): string => {
+  let base = '';
+  if (item.customName) {
+    base = item.customName;
+  } else if ((item as { displayName?: string }).displayName) {
+    base = (item as { displayName: string }).displayName;
+  } else {
+    const d = diseases[item.diseaseKey];
+    const baseName = d?.icdDiagnosisName || d?.name;
+    base = getDiagnosisDisplay(item as DiagnosisItem, baseName || getDiagnosisDisplayName(item.diseaseKey));
+    // getDiagnosisDisplay already handles isSuspected, so return directly
+    return base;
   }
-  const d = diseases[item.diseaseKey];
-  const baseName = d?.icdDiagnosisName || d?.name;
-  return getDiagnosisDisplay(item as DiagnosisItem, baseName || getDiagnosisDisplayName(item.diseaseKey));
+  // For customName / displayName paths, append ？ if suspected
+  if (item.isSuspected) {
+    return base + '？';
+  }
+  return base;
 };
 
 const ClinicRecordPage = () => {
@@ -579,7 +612,6 @@ const ClinicRecordPage = () => {
               {record.preliminaryDiagnoses.map((item) => (
                 <p key={item.diseaseKey}>
                   {getDiseaseName(item)}
-                  {item.isSuspected && '？'}
                 </p>
               ))}
             </div>
@@ -599,12 +631,11 @@ const ClinicRecordPage = () => {
                <span className="inline-block">诊　　断：</span>
              </p>
              <div className="pl-10">
-                {record.diagnoses.map((item, index) => (
-                  <p key={item.diseaseKey + index}>
-                    {index + 1}. {getDiseaseName(item)}
-                    {item.isSuspected && '？'}
-                  </p>
-                ))}
+                 {record.diagnoses.map((item, index) => (
+                   <p key={item.diseaseKey + index}>
+                     {index + 1}. {getDiseaseName(item)}
+                   </p>
+                 ))}
              </div>
           </div>
         ),
@@ -675,23 +706,14 @@ const ClinicRecordPage = () => {
                       <>
                         <p>
                            心理测评：
-                           {psychItem.details ? convertScaleDetailsToChinese(psychItem.details) : ''}
+                           {psychItem.details
+                             ? appendResultsToScaleNames(
+                                 convertScaleDetailsToChinese(psychItem.details),
+                                 assessmentResults,
+                               )
+                             : ''}
                            {refused ? '（患者拒绝）' : ''}
                          </p>
-                       {assessmentResults.length > 0 && !refused ? (
-                        <div className="ml-10 mt-1 text-[#1a202c] text-sm space-y-0.5">
-                          {assessmentResults.map((r) => {
-                            const dateStr = r.createdAt
-                              ? new Date(r.createdAt).toISOString().slice(0, 10)
-                              : '';
-                            return (
-                              <div key={r.id}>
-                                {r.scaleName}：总分{r.totalScore}，{r.resultLevel}，{dateStr}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ) : null}
                        {(() => {
                          const details = record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details || '';
                          const scaleKeys = extractScaleKeysFromText(details);
@@ -813,9 +835,9 @@ const ClinicRecordPage = () => {
       ? `<div class="section">
            <div class="section-label">初步印象：</div>
            <div class="section-body indent-list">
-              ${record.preliminaryDiagnoses.map((item) => `
-                <div>${getDiseaseName(item)}${item.isSuspected ? '？' : ''}</div>
-              `).join('')}
+               ${record.preliminaryDiagnoses.map((item) => `
+                 <div>${getDiseaseName(item)}</div>
+               `).join('')}
            </div>
          </div>`
       : '';
@@ -825,7 +847,7 @@ const ClinicRecordPage = () => {
       ? `<div class="section">
            <div class="section-label">诊  断：</div>
            <div class="section-body">
-              ${record.diagnoses.map((item, index) => `<div>${index + 1}. ${getDiseaseName(item)}${item.isSuspected ? ' ？' : ''}</div>`).join('')}
+               ${record.diagnoses.map((item, index) => `<div>${index + 1}. ${getDiseaseName(item)}</div>`).join('')}
            </div>
          </div>`
        : '';
@@ -877,10 +899,11 @@ const ClinicRecordPage = () => {
        let psychAssessmentHtml = '';
         let qrCodeHtml = '';
         if (psychItem?.details) {
-           const details = convertScaleDetailsToChinese(psychItem.details);
+           const rawDetails = convertScaleDetailsToChinese(psychItem.details);
+           const details = appendResultsToScaleNames(rawDetails, assessmentResults);
            const psychRefused = psychItem.refused;
            const psychSuffix = psychRefused ? '（患者拒绝）' : '';
-           // 测评结果追加
+           // 测评日期行（仅日期，分数和级别已追加到量表名后）
            let resultLines = '';
            if (assessmentResults.length > 0 && !psychRefused) {
              resultLines = assessmentResults
@@ -888,13 +911,13 @@ const ClinicRecordPage = () => {
                  const dateStr = r.createdAt
                    ? new Date(r.createdAt).toISOString().slice(0, 10)
                    : '';
-                 return `<div class="psych-result-item">${r.scaleName}：总分${r.totalScore}，${r.resultLevel}，${dateStr}</div>`;
+                 return `<div class="psych-result-item">${r.scaleName}测评日期：${dateStr}</div>`;
                })
                .join('');
            }
 
          // 识别量表
-         const scaleKeys = extractScaleKeysFromText(details);
+         const scaleKeys = extractScaleKeysFromText(rawDetails);
          const allCompleted = scaleKeys.length > 0 && assessmentResults.length >= scaleKeys.length;
 
          // 生成二维码 SVG 字符串（嵌入心理测评条目内部，紧跟详情下方）——仅未完成且未拒绝时显示
@@ -2092,6 +2115,13 @@ const ClinicRecordPage = () => {
                   {displayDoctors.every((n: string) => signatureVisible[n])
                     ? '取消全部签名'
                     : '全部签名'}
+                </button>
+                <button
+                  onClick={() => navigate(`/clinic/consult/${record.id}`)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
+                >
+                  <Edit3 className="w-4 h-4" />
+                  编辑
                 </button>
                 <button
                   onClick={handlePrint}

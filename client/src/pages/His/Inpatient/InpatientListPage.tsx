@@ -42,6 +42,24 @@ import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { DoctorSelect, DepartmentSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
 
+const getGenderDisplay = (g: string | undefined): string => {
+  const map: Record<string, string> = {
+    '男': '男', '女': '女',
+    'male': '男', 'female': '女',
+    'Male': '男', 'Female': '女',
+    'M': '男', 'F': '女',
+  };
+  if (!g) return '-';
+  return map[g] || '-';
+};
+
+const normalizeGenderForSubmit = (g: string): string => {
+  // 统一转成英文 male/female 存后端，兼容中文/英文输入
+  if (g === '男' || g.toLowerCase() === 'male' || g.toLowerCase() === 'm') return 'male';
+  if (g === '女' || g.toLowerCase() === 'female' || g.toLowerCase() === 'f') return 'female';
+  return g;
+};
+
 export default function InpatientListPage() {
   const navigate = useNavigate();
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
@@ -192,7 +210,7 @@ export default function InpatientListPage() {
       const bed = newBeds.find((b) => b.id === newBedId);
       const result = await api.his.admitInpatient({
         patientName: newName.trim(),
-        gender: newGender === '男' ? 'male' : 'female',
+        gender: normalizeGenderForSubmit(newGender),
         age: newAge,
         deptId: newDeptId,
         admittingDeptId: newDeptId,
@@ -483,7 +501,7 @@ export default function InpatientListPage() {
                       <td className="py-3 px-3 font-mono text-blue-600">{ip.inpatientNo}</td>
                       <td className="py-3 px-3 font-medium text-slate-800">{ip.patientName}</td>
                       <td className="py-3 px-3 text-slate-600">
-                        {ip.gender === 'male' ? '男' : ip.gender === 'female' ? '女' : '-'}
+                        {getGenderDisplay(ip.gender)}
                       </td>
                        <td className="py-3 px-3 text-slate-600">
                          {ip.age && ip.age !== '0' ? `${ip.age}岁` : '-'}
@@ -608,14 +626,14 @@ export default function InpatientListPage() {
                        <div className="text-slate-500 text-xs mb-1">姓名</div>
                        <div className="font-medium text-slate-800">{detailPatient.patientName}</div>
                      </div>
-                     <div>
-                       <div className="text-slate-500 text-xs mb-1">性别 / 年龄</div>
-                       <div className="text-slate-700">
-                         {detailPatient.gender === 'male' ? '男' : detailPatient.gender === 'female' ? '女' : '-'}
-                         {' / '}
-                         {detailPatient.age && detailPatient.age !== '0' ? `${detailPatient.age}岁` : '-'}
-                       </div>
-                     </div>
+                      <div>
+                        <div className="text-slate-500 text-xs mb-1">性别 / 年龄</div>
+                        <div className="text-slate-700">
+                          {getGenderDisplay(detailPatient.gender)}
+                          {' / '}
+                          {detailPatient.age && detailPatient.age !== '0' ? `${detailPatient.age}岁` : '-'}
+                        </div>
+                      </div>
                      <div>
                        <div className="text-slate-500 text-xs mb-1">住院号</div>
                        <div className="text-slate-700 font-mono">{detailPatient.inpatientNo || '-'}</div>
