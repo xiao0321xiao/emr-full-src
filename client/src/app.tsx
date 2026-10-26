@@ -1,5 +1,5 @@
 import React from 'react';
-import { Route, Routes, useNavigate, useLocation } from 'react-router-dom';
+import { Route, Routes, useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { AlertTriangle, Home } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Button } from '@client/src/components/ui/button';
@@ -9,6 +9,7 @@ import { checkAndClearOldData } from './utils/clear-stale-data';
 checkAndClearOldData();
 
 import SiteGuard from './components/SiteGuard';
+import AdminAuthGuard from './components/AdminAuthGuard';
 import Layout from './components/Layout';
 import HomePage from './pages/Home/HomePage';
 import AssessmentPage from './pages/Assessment/AssessmentPage';
@@ -451,16 +452,18 @@ const RoutesComponent = () => {
       <Route path="user/my-records" element={<UserMyRecordsPage />} />
       <Route path="user/profile" element={<UserProfilePage />} />
       <Route path="admin/login" element={<AdminLoginPage />} />
-      <Route path="admin/records" element={<AdminRecordsPage />} />
-      <Route path="admin/records/:id" element={<AdminReportPage />} />
-      <Route path="admin/settings" element={<AdminSettingsPage />} />
-      <Route path="admin/announcements" element={<AdminAnnouncementsPage />} />
-        <Route path="admin/dashboard" element={<AdminDashboardPage />} />
-        <Route path="admin/tasks" element={<AdminTasksPage />} />
-        <Route path="admin/tasks/:taskId/records/:participantKey" element={<AdminTaskReportPage />} />
-        <Route path="admin/patients" element={<AdminPatientManagePage />} />
-        <Route path="admin/clinic/records" element={<AdminClinicRecordsPage />} />
-        <Route path="admin/clinic/records/:id" element={<AdminClinicDetailPage />} />
+      <Route path="admin" element={<AdminAuthGuard><Outlet /></AdminAuthGuard>}>
+        <Route path="records" element={<AdminRecordsPage />} />
+        <Route path="records/:id" element={<AdminReportPage />} />
+        <Route path="settings" element={<AdminSettingsPage />} />
+        <Route path="announcements" element={<AdminAnnouncementsPage />} />
+        <Route path="dashboard" element={<AdminDashboardPage />} />
+        <Route path="tasks" element={<AdminTasksPage />} />
+        <Route path="tasks/:taskId/records/:participantKey" element={<AdminTaskReportPage />} />
+        <Route path="patients" element={<AdminPatientManagePage />} />
+        <Route path="clinic/records" element={<AdminClinicRecordsPage />} />
+        <Route path="clinic/records/:id" element={<AdminClinicDetailPage />} />
+      </Route>
         <Route path="task/:taskId" element={<TaskPage />} />
         <Route path="task/:taskId/report" element={<TaskReportPage />} />
         <Route path="encyclopedia" element={<EncyclopediaPage />} />
