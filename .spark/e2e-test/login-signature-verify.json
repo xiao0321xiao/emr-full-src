@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"未登录访问/admin/dashboard，预期自动跳转到/admin/login登录页"},
+  {"id":2,"priority":"p0","description":"在登录页输入XYH/010321登录，预期成功跳转到/admin/dashboard"},
+  {"id":3,"priority":"p0","description":"打开门诊病历详情，签名区'医师签名：'标签一行显示、不折行"},
+  {"id":4,"priority":"p0","description":"签名图与姓名文字不重叠，同一水平行对齐"},
+  {"id":5,"priority":"p1","description":"签名图完整显示，上部不被裁切、下部不溢出"}
+]}
