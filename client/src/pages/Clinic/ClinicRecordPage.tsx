@@ -41,7 +41,7 @@ const MM_TO_PX = 96 / 25.4;
 /** A4 纸张规格 */
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
-const PAGE_PADDING_TOP_MM = 8;
+const PAGE_PADDING_TOP_MM = 5;
 const PAGE_PADDING_BOTTOM_MM = 12;
 const PAGE_PADDING_SIDE_MM = 15;
 
@@ -561,7 +561,7 @@ const ClinicRecordPage = () => {
            </p>
            <div className="pl-10">
              <p className="whitespace-pre-wrap indent-8">
-               {auxExamNoResultNames.length > 0 ? auxExamNoResultNames.join('、') : '无'}
+                {auxExamNoResultNames.length > 0 ? auxExamNoResultNames.join('、') : ''}
              </p>
            </div>
          </div>

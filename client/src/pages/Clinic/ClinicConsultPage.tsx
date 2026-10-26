@@ -69,6 +69,7 @@ import {
   type PrescriptionItem,
   type AuxExamChecked,
   type TreatmentPlanItem,
+  parseAuxExamText,
 } from '@client/src/data/clinic';
 import {
   getClinicDepartmentDisplay as getDepartmentDisplay,
@@ -230,6 +231,23 @@ const ClinicConsultPage = () => {
   // 采用 draft 模式是为了支持"取消"操作不污染已保存数据
   const [auxExamChecked, setAuxExamChecked] = useState<AuxExamChecked>({});
   const [auxExamOther, setAuxExamOther] = useState('');
+  const auxExamRestoredRef = useRef(false);
+
+  useEffect(() => {
+    if (!record || auxExamRestoredRef.current) return;
+    const text = record.auxiliaryExam || '';
+    if (!text.trim()) {
+      auxExamRestoredRef.current = true;
+      return;
+    }
+    const parsed = parseAuxExamText(text, AUXILIARY_EXAM_CATEGORIES);
+    if (Object.keys(parsed.checked).length > 0) {
+      setAuxExamChecked(parsed.checked);
+      setCustomExamNames(parsed.customNames);
+      setAuxExamOther(parsed.other);
+    }
+    auxExamRestoredRef.current = true;
+  }, [record]);
   const [auxPrescribeDialogOpen, setAuxPrescribeDialogOpen] = useState(false);
   const [auxResultDialogOpen, setAuxResultDialogOpen] = useState(false);
   // 开具检查弹窗草稿：勾选的项目 + 自定义名称
