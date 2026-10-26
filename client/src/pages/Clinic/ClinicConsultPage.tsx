@@ -164,6 +164,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { numberToChinese } from '@client/src/utils/ward-name';
+import { getWardStatsByDepartment, getBedsByWard, type BedItem } from '@client/src/data/beds';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
 
 // 防抖 QR 码组件：只有 value 变化时才重算 QR 矩阵
@@ -199,6 +200,17 @@ const chipClassBase =
 
 const chipActive = 'bg-[#3182ce] text-white border-[#3182ce]';
 const chipInactive = 'bg-white text-[#1a202c] border-[#cbd5e0] hover:border-[#3182ce]';
+
+// 辅助检查结果预设值（下拉选项，支持自定义输入）
+const AUX_EXAM_RESULT_PRESETS = [
+  { value: '正常', label: '正常' },
+  { value: '未见明显异常', label: '未见明显异常' },
+  { value: '轻度异常', label: '轻度异常' },
+  { value: '异常', label: '异常' },
+  { value: '明显异常', label: '明显异常' },
+  { value: '未见异常', label: '未见异常' },
+  { value: '符合XX表现', label: '符合XX表现' },
+];
 
 type FieldKey =
   | 'chiefComplaint'
@@ -337,6 +349,8 @@ const ClinicConsultPage = () => {
   const [hospitalCertSubmitting, setHospitalCertSubmitting] = useState(false);
   // 病区选项：从科室列表派生
   const [wardOptions, setWardOptions] = useState<{ id: string; name: string; totalBeds: number; availableBeds: number }[]>([]);
+  // 床位选择弹窗
+  const [bedPickerOpen, setBedPickerOpen] = useState(false);
   const [hospitalCertForm, setHospitalCertForm] = useState<{
     patientName: string;
     patientGender: string;
@@ -347,6 +361,7 @@ const ClinicConsultPage = () => {
     preliminaryDiagnosis: string;
     appointmentDepartment: string;
     appointmentWard: string;
+    appointmentBed: string;
     outpatientDate: string;
     condition: 'normal' | 'urgent';
     isDaycare: boolean;
@@ -363,15 +378,16 @@ const ClinicConsultPage = () => {
     contactPersonPhone: '',
     preliminaryDiagnosis: '',
     appointmentDepartment: '',
-    appointmentWard: '',
-    outpatientDate: '',
-    condition: 'normal',
-    isDaycare: false,
-    depositAmount: '0',
-    applyDepartment: '',
-    prescribingDoctorName: '',
-    prescribingDoctorId: '',
-  });
+      appointmentWard: '',
+      appointmentBed: '',
+      outpatientDate: '',
+      condition: 'normal',
+      isDaycare: false,
+      depositAmount: '0',
+      applyDepartment: '',
+      prescribingDoctorName: '',
+      prescribingDoctorId: '',
+    });
 
   // 住院证打印弹窗
   const [hospitalCertPrintOpen, setHospitalCertPrintOpen] = useState(false);
@@ -2401,6 +2417,7 @@ const ClinicConsultPage = () => {
       preliminaryDiagnosis: diagnosisText || record.chiefComplaint || '',
       appointmentDepartment: record.department || '',
       appointmentWard: '',
+      appointmentBed: '',
       outpatientDate: record.visitDate ? record.visitDate.split(' ')[0] : new Date().toISOString().split('T')[0],
       condition: 'normal',
       isDaycare: false,
@@ -2411,19 +2428,9 @@ const ClinicConsultPage = () => {
     });
     setAppointmentDeptId('');
     setApplyDeptId('');
-    // 初始化病区选项：如果有预约科室则生成该病区列表，否则为空
-    const initialWards: { id: string; name: string; totalBeds: number; availableBeds: number }[] = [];
+    // 初始化病区选项：从 beds.ts 获取该病室列表
     const initDept = record.department || '';
-    if (initDept) {
-      for (let i = 1; i <= 3; i++) {
-        initialWards.push({
-          id: `${initDept}-${i}`,
-          name: `${initDept}${numberToChinese(i)}病区`,
-          totalBeds: 100,
-          availableBeds: 90 + Math.floor(Math.random() * 10),
-        });
-      }
-    }
+    const initialWards = initDept ? getWardStatsByDepartment(initDept) : [];
     setWardOptions(initialWards);
     setHospitalCertOpen(true);
 
@@ -2464,7 +2471,8 @@ const ClinicConsultPage = () => {
         contactPersonPhone: hospitalCertForm.contactPersonPhone || undefined,
         preliminaryDiagnosis: hospitalCertForm.preliminaryDiagnosis || undefined,
         appointmentDepartment: hospitalCertForm.appointmentDepartment || undefined,
-        appointmentWard: hospitalCertForm.appointmentWard || undefined,
+         appointmentWard: hospitalCertForm.appointmentWard || undefined,
+        appointmentBed: hospitalCertForm.appointmentBed || undefined,
         outpatientDate: hospitalCertForm.outpatientDate || undefined,
         condition: hospitalCertForm.condition,
         isDaycare: hospitalCertForm.isDaycare,
@@ -3039,14 +3047,17 @@ const ClinicConsultPage = () => {
                                 {item.name}
                               </span>
                             </div>
-                            <input
-                              type="text"
-                              value={auxExamChecked[item.key]?.result || item.result}
-                              onChange={(e) => updateExamResult(item.key, e.target.value)}
-                              placeholder="待查"
-                              className="w-full mt-1 px-2 py-1 text-xs border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] focus:ring-1 focus:ring-[#3182ce]/30 bg-white"
-                              style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                            />
+                             <ComboboxSelect
+                               value={auxExamChecked[item.key]?.result ?? ''}
+                               onChange={(val) => updateExamResult(item.key, val)}
+                               options={AUX_EXAM_RESULT_PRESETS}
+                               placeholder="待查"
+                               searchPlaceholder="搜索或输入结果..."
+                               allowCustom={true}
+                               size="sm"
+                               className="w-full mt-1"
+                               ariaLabel={`${item.name}检查结果`}
+                             />
                             {hasAppInfo && (
                               <div className="mt-1 text-[10px] text-[#4a5568]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                 申请：
@@ -3164,7 +3175,7 @@ const ClinicConsultPage = () => {
           {/* 开具检查弹窗 */}
            <Dialog open={auxPrescribeDialogOpen} onOpenChange={setAuxPrescribeDialogOpen}>
              <DialogContent
-               className="max-w-3xl max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
+               className="max-w-3xl max-h-[88vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
                showCloseButton={false}
              >
                 <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white">
@@ -3480,7 +3491,7 @@ const ClinicConsultPage = () => {
                     const isPrimary = index === 0;
                     return (
                         <span
-                          key={item.diseaseKey + index}
+                          key={item.diseaseKey}
                           draggable={true}
                           onDragStart={(e) => handleDiagnosisDragStart(e, index)}
                           onDragOver={(e) => handleDiagnosisDragOver(e, index)}
@@ -3501,7 +3512,6 @@ const ClinicConsultPage = () => {
                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
                         >
                           <GripVertical className={`w-3 h-3 flex-shrink-0 ${isPrimary ? 'text-blue-200' : 'text-blue-300'}`} />
-                          <span className="font-medium">{index + 1}.</span>
                         <span className="max-w-[180px] truncate" title={displayName}>
                           {displayName}
                         </span>
@@ -3562,7 +3572,7 @@ const ClinicConsultPage = () => {
           {/* 诊断选择弹窗 */}
           <Dialog open={diagnosisDialogOpen} onOpenChange={setDiagnosisDialogOpen}>
             <DialogContent
-              className="max-w-2xl max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
+              className="max-w-2xl max-h-[88vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
               showCloseButton={false}
             >
               <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white">
@@ -3584,7 +3594,7 @@ const ClinicConsultPage = () => {
                 />
 
                 {diagnosisQuery.trim() && diseaseResults.length > 0 ? (
-                  <div className="space-y-1 max-h-[50vh] overflow-y-auto border border-[#e2e8f0] rounded-[2px]">
+                   <div className="space-y-1 max-h-[58vh] overflow-y-auto border border-[#e2e8f0] rounded-[2px]">
                     {diseaseResults.map((d) => {
                       const isIcd = d.source === 'icd10' || d.source === 'icd11';
                       const isCustom = d.source === 'custom';
@@ -3679,7 +3689,7 @@ const ClinicConsultPage = () => {
                       </TabsTrigger>
                     </TabsList>
 
-                    <TabsContent value="psych" className="mt-0 max-h-[50vh] overflow-y-auto">
+                    <TabsContent value="psych" className="mt-0 max-h-[58vh] overflow-y-auto">
                       <div className="space-y-0.5">
                         {DIAGNOSIS_CATEGORIES.map((cat) => {
                           const isExpanded = expandedDiagnosisCatKey === cat.key;
@@ -3741,7 +3751,7 @@ const ClinicConsultPage = () => {
                       </div>
                     </TabsContent>
 
-                    <TabsContent value="general" className="mt-0 max-h-[50vh] overflow-y-auto">
+                    <TabsContent value="general" className="mt-0 max-h-[58vh] overflow-y-auto">
                       <div className="space-y-0.5">
                         {generalDepartments.map((dept) => {
                           const isExpanded = expandedDiagnosisCatKey === dept.key;
@@ -3892,7 +3902,7 @@ const ClinicConsultPage = () => {
           {/* 药物选择弹窗 */}
           <Dialog open={drugDialogOpen} onOpenChange={setDrugDialogOpen}>
             <DialogContent
-              className="max-w-2xl max-h-[80vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
+              className="max-w-2xl max-h-[88vh] flex flex-col p-0 overflow-hidden overflow-x-hidden"
               showCloseButton={false}
             >
               <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white">
@@ -3914,7 +3924,7 @@ const ClinicConsultPage = () => {
                 />
 
                 {drugQuery.trim() && drugResults.length > 0 ? (
-                  <div className="space-y-1 max-h-[50vh] overflow-y-auto border border-[#e2e8f0] rounded-[2px]">
+                  <div className="space-y-1 max-h-[58vh] overflow-y-auto border border-[#e2e8f0] rounded-[2px]">
                     {drugResults.map((m) => (
                       <button
                         key={m.key}
@@ -3977,7 +3987,7 @@ const ClinicConsultPage = () => {
                       </TabsTrigger>
                     </TabsList>
 
-                    <TabsContent value="psych" className="mt-0 max-h-[50vh] overflow-y-auto">
+                    <TabsContent value="psych" className="mt-0 max-h-[58vh] overflow-y-auto">
                       <div className="space-y-0.5">
                         {medicationCategories.map((cat) => {
                           const isExpanded = expandedPsychDrugCatKey === cat.key;
@@ -4036,7 +4046,7 @@ const ClinicConsultPage = () => {
                       </div>
                     </TabsContent>
 
-                    <TabsContent value="general" className="mt-0 max-h-[50vh] overflow-y-auto">
+                    <TabsContent value="general" className="mt-0 max-h-[58vh] overflow-y-auto">
                       <div className="space-y-0.5">
                         {GENERAL_MED_CATEGORIES.map((catName) => {
                           const catMeds = GENERAL_MEDS_BY_CATEGORY[catName] ?? [];
@@ -5744,8 +5754,8 @@ const ClinicConsultPage = () => {
                 />
               </div>
 
-              {/* 预约科室/病区 + 门诊日期 */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* 预约科室/病区/床位 + 门诊日期 */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="space-y-1.5">
                   <div className="text-sm font-medium text-slate-700">预约科室</div>
                    <SearchableDeptSelect
@@ -5753,20 +5763,12 @@ const ClinicConsultPage = () => {
                      onChange={(deptId, deptName) => {
                        setAppointmentDeptId(deptId);
                        setHospitalCertForm((p) => ({ ...p, appointmentDepartment: deptName, appointmentWard: '' }));
-                        if (deptName) {
-                          const wards: { id: string; name: string; totalBeds: number; availableBeds: number }[] = [];
-                          for (let i = 1; i <= 3; i++) {
-                            wards.push({
-                              id: `${deptName}-${i}`,
-                              name: `${deptName}${numberToChinese(i)}病区`,
-                              totalBeds: 100,
-                              availableBeds: 90 + Math.floor(Math.random() * 10),
-                            });
-                          }
-                          setWardOptions(wards);
-                        } else {
-                         setWardOptions([]);
-                       }
+                         if (deptName) {
+                           setWardOptions(getWardStatsByDepartment(deptName));
+                         } else {
+                           setWardOptions([]);
+                         }
+                         setHospitalCertForm((p) => ({ ...p, appointmentBed: '' }));
                      }}
                      placeholder="请选择预约科室"
                      source="all"
@@ -5777,10 +5779,10 @@ const ClinicConsultPage = () => {
                    <SearchableSelect
                      items={wardOptions}
                      value={hospitalCertForm.appointmentWard}
-                     onChange={(item) => {
-                       const ward = item as { id: string; name: string; totalBeds: number; availableBeds: number };
-                       setHospitalCertForm((p) => ({ ...p, appointmentWard: ward?.name || '' }));
-                     }}
+                      onChange={(item) => {
+                        const ward = item as { id: string; name: string; totalBeds: number; availableBeds: number };
+                        setHospitalCertForm((p) => ({ ...p, appointmentWard: ward?.name || '', appointmentBed: '' }));
+                      }}
                      searchKeys={['name']}
                      labelKey="name"
                      valueKey="name"
@@ -5802,8 +5804,28 @@ const ClinicConsultPage = () => {
                      }}
                    />
                 </div>
-                <div className="space-y-1.5">
-                  <div className="text-sm font-medium text-slate-700">门诊日期</div>
+                 <div className="space-y-1.5">
+                   <div className="text-sm font-medium text-slate-700">预约床位</div>
+                   <button
+                     type="button"
+                     onClick={() => {
+                       if (hospitalCertForm.appointmentWard) {
+                         setBedPickerOpen(true);
+                       } else {
+                         toast.info('请先选择预约病区');
+                       }
+                     }}
+                     className="w-full px-2 py-1.5 border border-slate-300 rounded text-sm text-left focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/30 bg-white hover:bg-slate-50 transition-colors"
+                   >
+                     {hospitalCertForm.appointmentBed ? (
+                       <span className="text-slate-800">{hospitalCertForm.appointmentBed} 床</span>
+                     ) : (
+                       <span className="text-slate-400">选择床位（可选）</span>
+                     )}
+                   </button>
+                 </div>
+                 <div className="space-y-1.5">
+                   <div className="text-sm font-medium text-slate-700">门诊日期</div>
                   <input
                     type="date"
                     value={hospitalCertForm.outpatientDate}
@@ -5912,6 +5934,99 @@ const ClinicConsultPage = () => {
                 }`}
               >
                 {hospitalCertSubmitting ? '提交中...' : '开具住院证'}
+              </button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 床位选择弹窗 */}
+        <Dialog open={bedPickerOpen} onOpenChange={setBedPickerOpen}>
+          <DialogContent className="w-[95vw] max-w-[640px] max-h-[85vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-lg">
+                选择床位 - {hospitalCertForm.appointmentWard}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="py-2">
+              <div className="flex items-center gap-4 mb-3 text-xs">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-4 h-4 rounded bg-green-100 border border-green-300 inline-block" />
+                  <span className="text-slate-600">空闲</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-4 h-4 rounded bg-red-100 border border-red-300 inline-block" />
+                  <span className="text-slate-600">已占用</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-4 h-4 rounded bg-yellow-100 border border-yellow-300 inline-block" />
+                  <span className="text-slate-600">清扫中</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-4 h-4 rounded bg-slate-200 border border-slate-300 inline-block" />
+                  <span className="text-slate-600">维修</span>
+                </div>
+                <div className="ml-auto text-slate-500">
+                  共 {getBedsByWard(hospitalCertForm.appointmentWard).length} 床，空闲 {getBedsByWard(hospitalCertForm.appointmentWard).filter((b) => b.status === 'empty').length}
+                </div>
+              </div>
+              <div className="grid grid-cols-10 gap-1.5">
+                {getBedsByWard(hospitalCertForm.appointmentWard).map((bed: BedItem) => {
+                  const isOccupied = bed.status === 'occupied';
+                  const isCleaning = bed.status === 'cleaning';
+                  const isMaintenance = bed.status === 'maintenance';
+                  const isSelected = hospitalCertForm.appointmentBed === bed.bedNo;
+                  const isDisabled = isOccupied || isMaintenance;
+                  return (
+                    <button
+                      key={bed.id}
+                      type="button"
+                      disabled={isDisabled}
+                      onClick={() => {
+                        setHospitalCertForm((p) => ({
+                          ...p,
+                          appointmentBed: bed.bedNo,
+                        }));
+                        setBedPickerOpen(false);
+                      }}
+                      className={
+                        'h-10 text-xs rounded border transition-all ' +
+                        (isMaintenance
+                          ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed'
+                          : isOccupied
+                          ? 'bg-red-50 border-red-200 text-red-400 cursor-not-allowed'
+                          : isCleaning
+                          ? 'bg-yellow-50 border-yellow-300 text-yellow-700 hover:bg-yellow-100 cursor-pointer'
+                          : isSelected
+                          ? 'bg-blue-600 border-blue-600 text-white cursor-pointer shadow-md'
+                          : 'bg-green-50 border-green-300 text-green-700 hover:bg-green-100 cursor-pointer')
+                      }
+                      title={`${bed.bedNo}床 · ${bed.status === 'empty' ? '空闲' : bed.status === 'occupied' ? '已占用' : bed.status === 'cleaning' ? '清扫中' : '维修中'} · ${bed.price}元/天`}
+                    >
+                      {bed.bedNo}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <DialogFooter>
+              {hospitalCertForm.appointmentBed && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHospitalCertForm((p) => ({ ...p, appointmentBed: '' }));
+                    setBedPickerOpen(false);
+                  }}
+                  className="px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors"
+                >
+                  清空选择
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setBedPickerOpen(false)}
+                className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
+              >
+                关闭
               </button>
             </DialogFooter>
           </DialogContent>

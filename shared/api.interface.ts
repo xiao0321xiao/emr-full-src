@@ -1700,6 +1700,7 @@ export interface HospitalCertificate {
   preliminaryDiagnosis?: string;
   appointmentDepartment?: string;
   appointmentWard?: string;
+  appointmentBed?: string;
   outpatientDate?: string;
   condition?: 'normal' | 'urgent';
   isDaycare?: boolean;
@@ -1724,6 +1725,7 @@ export interface CreateHospitalCertificateRequest {
   preliminaryDiagnosis?: string;
   appointmentDepartment?: string;
   appointmentWard?: string;
+  appointmentBed?: string;
   outpatientDate?: string;
   condition?: 'normal' | 'urgent';
   isDaycare?: boolean;
@@ -1744,6 +1746,7 @@ export interface UpdateHospitalCertificateRequest {
   preliminaryDiagnosis?: string;
   appointmentDepartment?: string;
   appointmentWard?: string;
+  appointmentBed?: string;
   outpatientDate?: string;
   condition?: 'normal' | 'urgent';
   isDaycare?: boolean;

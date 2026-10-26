@@ -99,14 +99,14 @@ export function printClinicRecord(
            <div class="section-label">初步印象：</div>
            <div class="section-body indent-list">
               ${record.preliminaryImpressions
-                .map((item: ClinicPreliminaryImpressionItem, index: number) => {
+                .map((item: ClinicPreliminaryImpressionItem) => {
                   const itemExt = item as ClinicPreliminaryImpressionItem & { diseaseName?: string; suspected?: boolean; displayName?: string };
                   const name = itemExt.diseaseName ||
                     getDiseaseName({
                       diseaseKey: item.diseaseKey,
                       displayName: itemExt.displayName,
                     });
-                  return `<div>${index + 1}. ${name}${itemExt.suspected ? '（疑似）' : ''}</div>`;
+                  return `<div>${name}${itemExt.suspected ? '（疑似）' : ''}</div>`;
                 })
                .join('')}
            </div>
@@ -119,15 +119,15 @@ export function printClinicRecord(
       ? `<div class="section">
            <div class="section-label">诊  断：</div>
            <div class="section-body indent-list">
-             ${record.diagnoses
-               .map((item: ClinicDiagnosisItem, index: number) => {
-                 const name = getDiseaseName({
-                   diseaseKey: item.diseaseKey,
-                   displayName: item.displayName,
-                 });
-                 return `<div>${index + 1}. ${name}${item.isSuspected ? '（疑似）' : ''}</div>`;
-               })
-               .join('')}
+              ${record.diagnoses
+                .map((item: ClinicDiagnosisItem) => {
+                  const name = getDiseaseName({
+                    diseaseKey: item.diseaseKey,
+                    displayName: item.displayName,
+                  });
+                  return `<div>${name}${item.isSuspected ? '（疑似）' : ''}</div>`;
+                })
+                .join('')}
            </div>
          </div>`
       : '';

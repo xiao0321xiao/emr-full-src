@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, BookOpen, Building2, Pill, QrCode } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { SCALE_CATEGORIES, scales } from '@client/src/data/scales';
@@ -9,7 +9,6 @@ import ScaleCard from '@client/src/components/ScaleCard';
 import AnnouncementBanner from '@client/src/components/AnnouncementBanner';
 import { Button } from '@client/src/components/ui/button';
 import { Checkbox } from '@client/src/components/ui/checkbox';
-import HisLoginDialog from '@client/src/components/HisLoginDialog';
 import {
   Dialog,
   DialogContent,
@@ -18,11 +17,11 @@ import {
 } from '@client/src/components/ui/dialog';
 
 const HomePage = () => {
+  const navigate = useNavigate();
   const [activeCategory, setActiveCategory] = useState<string>('mood');
   const [showQrDialog, setShowQrDialog] = useState(false);
   const [selectedScales, setSelectedScales] = useState<string[]>([]);
   const [qrCategory, setQrCategory] = useState<string>('all');
-  const [showHisLogin, setShowHisLogin] = useState(false);
 
   const allScales = Object.values(scales);
 
@@ -135,12 +134,9 @@ const HomePage = () => {
               </div>
             </div>
           </Link>
-          <div
-            onClick={() => setShowHisLogin(true)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowHisLogin(true); } }}
-            className="block rounded-xl p-4 bg-gradient-to-br from-[#1a365d] to-[#2c5282] text-white shadow-md hover:shadow-lg transition-shadow cursor-pointer"
+          <Link
+            to="/hospital"
+            className="block rounded-xl p-4 bg-gradient-to-br from-[#1a365d] to-[#2c5282] text-white shadow-md hover:shadow-lg transition-shadow"
           >
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-white/20 flex items-center justify-center">
@@ -151,7 +147,7 @@ const HomePage = () => {
                 <div className="text-xs text-white/80">HIS/EMR/LIS/PACS 全系统导航</div>
               </div>
             </div>
-          </div>
+          </Link>
         </div>
 
         <div className="flex items-center justify-between mb-4">
@@ -314,8 +310,6 @@ const HomePage = () => {
           </div>
         </DialogContent>
         </Dialog>
-
-        <HisLoginDialog open={showHisLogin} onOpenChange={setShowHisLogin} />
       </div>
     );
 };

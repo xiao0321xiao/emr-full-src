@@ -249,9 +249,11 @@ import { HisAuthProvider, HisAuthGuard } from './contexts/HisAuthContext';
 import HisLoginPage from './pages/His/LoginPage';
 import HisUserManagementPage from './pages/His/Platform/UserManagementPage';
 import UnderConstructionPage from './pages/His/UnderConstructionPage';
+import PortalPage from './pages/Portal/PortalPage';
 
 const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
-  { pattern: /^\/$/, title: '首页' },
+  { pattern: /^\/$/, title: '板块选择' },
+  { pattern: /^\/assessment-home$/, title: '心理测评' },
   { pattern: /^\/assessment\/[^/]+$/, title: '心理测评' },
   { pattern: /^\/report\/[^/]+$/, title: '测评报告' },
   { pattern: /^\/admin\/login$/, title: '管理员登录' },
@@ -442,8 +444,10 @@ const RoutesComponent = () => {
       <SiteGuard>
         <ErrorBoundary key={location.pathname} fallback={errorFallback}>
         <Routes>
+      <Route index element={<HomePage />} />
+      <Route path="portal" element={<PortalPage />} />
       <Route element={<Layout />}>
-        <Route index element={<HomePage />} />
+        <Route path="assessment-home" element={<HomePage />} />
         <Route path="assessment/:scaleKey" element={<AssessmentPage />} />
         <Route path="report/:recordId" element={<ReportPage />} />
       </Route>
@@ -480,7 +484,7 @@ const RoutesComponent = () => {
         <Route path="clinic/my-records" element={<ClinicListPage />} />
         <Route path="clinic/assessment-task" element={<ClinicAssessmentTaskPage />} />
         <Route path="his/login" element={<HisLoginPage />} />
-        <Route path="his" element={<HisAuthGuard><HisLayout /></HisAuthGuard>}>
+        <Route path="his" element={<HisLayout />}>
           <Route index element={<HisDashboardPage />} />
           <Route path="dashboard" element={<HisDashboardPage />} />
           <Route path="inpatient" element={<InpatientListPage />} />

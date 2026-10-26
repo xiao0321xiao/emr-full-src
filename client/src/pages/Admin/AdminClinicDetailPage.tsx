@@ -1083,14 +1083,14 @@ const AdminClinicDetailPage: React.FC = () => {
                  </div>
                ) : record.diagnoses && record.diagnoses.length > 0 ? (
                  <div className="space-y-2">
-                   {record.diagnoses.map((d, idx) => (
-                     <div
-                       key={idx}
-                       className="bg-gray-50 rounded-md p-3 text-[14px]"
-                     >
-                       <span className="text-gray-800 font-medium">
-                          {idx + 1}. {getDiagnosisDisplayName(d.diseaseKey, d.displayName)}
-                       </span>
+                   {record.diagnoses.map((d) => (
+                      <div
+                        key={d.diseaseKey}
+                        className="bg-gray-50 rounded-md p-3 text-[14px]"
+                      >
+                        <span className="text-gray-800 font-medium">
+                          {getDiagnosisDisplayName(d.diseaseKey, d.displayName)}
+                        </span>
                        {d.icd10 && (
                          <span className="text-gray-500 text-[12px] ml-2">
                            ICD-10: {d.icd10}
