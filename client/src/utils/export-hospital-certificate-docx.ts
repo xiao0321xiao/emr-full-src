@@ -38,7 +38,7 @@ const formatDiagnosisList = (raw?: string): string[] => {
     seen.add(key);
     return true;
   });
-  return unique.map((p, i) => `${i + 1}. ${p}`);
+  return unique;
 };
 
 const formatDate = (dateStr?: string): string => {

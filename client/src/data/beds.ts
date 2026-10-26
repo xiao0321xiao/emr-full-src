@@ -99,17 +99,6 @@ const BEDS_PER_WARD = 100;
 // 每间房 4 床（用于生成房间号）
 const BEDS_PER_ROOM = 4;
 
-// 伪随机：基于字符串种子生成稳定的占用状态
-function seededRandom(seed: string): number {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    const char = seed.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash |= 0;
-  }
-  return Math.abs(Math.sin(hash)) * 10000 % 1;
-}
-
 function generateBeds(): BedItem[] {
   const beds: BedItem[] = [];
   let idCounter = 1;
@@ -136,18 +125,6 @@ function generateBeds(): BedItem[] {
         const bedType: BedType = isIcu ? 'icu' : 'general';
         const price = isIcu ? 800 : 80;
 
-        // 基于病区+床号生成稳定占用状态
-        const seed = `${dept.name}-${wardName}-${bedNo}`;
-        const rand = seededRandom(seed);
-        let status: BedStatus = 'empty';
-        if (rand < 0.65) {
-          status = 'occupied';
-        } else if (rand < 0.72) {
-          status = 'cleaning';
-        } else if (rand < 0.75) {
-          status = 'maintenance';
-        }
-
         beds.push({
           id: `bed_${idCounter.toString().padStart(6, '0')}`,
           bedNo,
@@ -155,7 +132,7 @@ function generateBeds(): BedItem[] {
           ward: wardName,
           roomNo,
           bedType,
-          status,
+          status: 'empty' as BedStatus,
           price,
         });
         idCounter += 1;
@@ -178,7 +155,43 @@ export function getWardsByDepartment(department: string): string[] {
       wards.add(bed.ward);
     }
   }
-  return Array.from(wards).sort();
+  return sortByWardNumber(Array.from(wards));
+}
+
+/**
+ * 中文数字（一~九十九）转阿拉伯数字
+ */
+function chineseToNumber(cn: string): number {
+  if (!cn) return 0;
+  const digits: Record<string, number> = {
+    '一': 1, '二': 2, '三': 3, '四': 4, '五': 5,
+    '六': 6, '七': 7, '八': 8, '九': 9,
+  };
+  if (cn === '十') return 10;
+  if (cn.startsWith('十')) return 10 + (digits[cn[1]] || 0);
+  if (cn.endsWith('十')) return (digits[cn[0]] || 0) * 10;
+  const shiIdx = cn.indexOf('十');
+  if (shiIdx > 0) {
+    return (digits[cn[0]] || 0) * 10 + (digits[cn[shiIdx + 1]] || 0);
+  }
+  return digits[cn] || 0;
+}
+
+/**
+ * 从病区名中提取中文数字并转阿拉伯数字（用于排序）
+ * 如「精神一病区」→ 1，「精神十病区」→ 10，「ICU」→ 0（排最前）
+ */
+export function extractWardNumber(wardName: string): number {
+  const match = wardName.match(/([一二三四五六七八九十]+)病区/);
+  if (match) return chineseToNumber(match[1]);
+  return 0;
+}
+
+/**
+ * 按病区中文数字从小到大排序
+ */
+function sortByWardNumber(wards: string[]): string[] {
+  return [...wards].sort((a, b) => extractWardNumber(a) - extractWardNumber(b));
 }
 
 /**
@@ -199,7 +212,7 @@ export function getWardStatsByDepartment(department: string): {
     wardMap.set(bed.ward, current);
   }
   return Array.from(wardMap.entries())
-    .sort(([a], [b]) => a.localeCompare(b, 'zh-CN'))
+    .sort(([a], [b]) => extractWardNumber(a) - extractWardNumber(b))
     .map(([name, stats]) => ({
       id: name,
       name,
