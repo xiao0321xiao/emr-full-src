@@ -125,11 +125,16 @@ export default function SpecialPage() {
     return true;
   });
 
+  const anesCount = drugs.filter((d) => d.category === '麻醉药品').length;
+  const psychCount = drugs.filter((d) => d.category === '精神药品').length;
+  const toxicCount = drugs.filter((d) => d.category === '毒性药品').length;
+  const todayUsedTotal = drugs.reduce((sum, d) => sum + (d.todayUsed || 0), 0);
+
   const stats = [
-    { label: '麻醉药品', count: 3, color: 'bg-red-500' },
-    { label: '精神药品', count: 3, color: 'bg-amber-500' },
-    { label: '毒性药品', count: 1, color: 'bg-purple-500' },
-    { label: '今日使用', count: 40, color: 'bg-blue-500', unit: '次' },
+    { label: '麻醉药品', count: anesCount, color: 'bg-red-500' },
+    { label: '精神药品', count: psychCount, color: 'bg-amber-500' },
+    { label: '毒性药品', count: toxicCount, color: 'bg-purple-500' },
+    { label: '今日使用', count: todayUsedTotal, color: 'bg-blue-500', unit: '次' },
   ];
 
   return (

@@ -32,10 +32,10 @@ interface FeatureCard {
 }
 
 const stats: StatCard[] = [
-  { label: '在架病历', value: '2,856', unit: '份', icon: FileArchive, color: 'bg-indigo-500' },
-  { label: '本月出院', value: '642', unit: '份', icon: Users, color: 'bg-blue-500' },
-  { label: '待归档', value: '38', unit: '份', icon: Clock, color: 'bg-amber-500' },
-  { label: '借阅中', value: '15', unit: '份', icon: Layers, color: 'bg-slate-500' },
+  { label: '在架病历', value: '0', unit: '份', icon: FileArchive, color: 'bg-indigo-500' },
+  { label: '本月出院', value: '0', unit: '份', icon: Users, color: 'bg-blue-500' },
+  { label: '待归档', value: '0', unit: '份', icon: Clock, color: 'bg-amber-500' },
+  { label: '借阅中', value: '0', unit: '份', icon: Layers, color: 'bg-slate-500' },
 ];
 
 const features: FeatureCard[] = [
@@ -62,7 +62,6 @@ export default function MedicalRecordsPage() {
           </div>
           <div>
             <h1 className="text-2xl font-bold">病案管理系统</h1>
-            <p className="text-sm text-white/70 mt-0.5">Medical Records Management System</p>
           </div>
         </div>
       </div>

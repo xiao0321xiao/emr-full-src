@@ -33,10 +33,10 @@ interface FeatureCard {
 }
 
 const stats: StatCard[] = [
-  { label: '质控指标达标率', value: '96.8', unit: '%', trend: '↑ 1.2%', trendUp: true, icon: Target, color: 'bg-purple-500' },
-  { label: '病历合格率', value: '94.2', unit: '%', trend: '↑ 0.5%', trendUp: true, icon: ClipboardCheck, color: 'bg-blue-500' },
-  { label: '不良事件数', value: '8', unit: '件', trend: '↓ 2件', trendUp: false, icon: AlertTriangle, color: 'bg-amber-500' },
-  { label: '本月质控检查', value: '46', unit: '次', trend: '↑ 5次', trendUp: true, icon: FileCheck, color: 'bg-indigo-500' },
+  { label: '质控指标达标率', value: '0', unit: '%', icon: Target, color: 'bg-purple-500' },
+  { label: '病历合格率', value: '0', unit: '%', icon: ClipboardCheck, color: 'bg-blue-500' },
+  { label: '不良事件数', value: '0', unit: '件', icon: AlertTriangle, color: 'bg-amber-500' },
+  { label: '本月质控检查', value: '0', unit: '次', icon: FileCheck, color: 'bg-indigo-500' },
 ];
 
 const features: FeatureCard[] = [
@@ -63,7 +63,6 @@ export default function QualityControlPage() {
           </div>
           <div>
             <h1 className="text-2xl font-bold">医疗质量管理系统</h1>
-            <p className="text-sm text-white/70 mt-0.5">Medical Quality Management System</p>
           </div>
         </div>
       </div>
