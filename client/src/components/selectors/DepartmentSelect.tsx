@@ -141,10 +141,9 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       items={items}
       value={value}
       onChange={handleChange}
-      searchKeys={['name', 'code']}
+      searchKeys={['name']}
       labelKey="name"
       valueKey="id"
-      subLabelKey="code"
       placeholder={loading ? '加载中...' : placeholder}
       allowCreate={allowCreate}
       onCreate={handleCreate}
@@ -156,7 +155,6 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       renderItem={(item) => (
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium">{item.name}</span>
-          <span className="text-xs text-slate-400">{item.code}</span>
         </div>
       )}
     />
