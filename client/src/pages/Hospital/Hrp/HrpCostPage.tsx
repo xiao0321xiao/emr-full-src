@@ -48,9 +48,10 @@ import {
 } from '@client/src/components/ui/tabs';
 import { useHrpStorage, genId, exportToCSV } from './storage';
 import type { CostItem } from './storage';
+import { DEPARTMENT_NAMES } from '@client/src/data/departments-extra';
 
 const CATEGORIES = ['人员成本', '药品成本', '耗材成本', '设备折旧', '后勤成本', '行政成本', '其他'];
-const DEPARTMENTS = ['内科', '外科', '妇产科', '儿科', '骨科', '急诊科', '检验科', '放射科', '药剂科', '全院'];
+const DEPARTMENTS = [...DEPARTMENT_NAMES, '全院'];
 
 export default function HrpCostPage() {
   const [costs, setCosts] = useHrpStorage<CostItem[]>('costs', []);

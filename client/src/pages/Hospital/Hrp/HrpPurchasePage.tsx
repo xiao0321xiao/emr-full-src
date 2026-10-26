@@ -43,8 +43,9 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { useHrpStorage, genId } from './storage';
 import type { PurchaseOrder } from './storage';
+import { DEPARTMENT_NAMES } from '@client/src/data/departments-extra';
 
-const DEPARTMENTS = ['内科', '外科', '妇产科', '儿科', '骨科', '急诊科', '检验科', '放射科', '药剂科', '行政后勤'];
+const DEPARTMENTS = [...DEPARTMENT_NAMES, '行政后勤'];
 const CATEGORIES = ['药品类', '耗材类', '试剂类', '器械类', '办公用品', '后勤物资'];
 
 const statusConfig: Record<string, { label: string; className: string; icon: any }> = {

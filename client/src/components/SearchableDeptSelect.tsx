@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 import * as api from '@client/src/api';
 import type { HisDepartment } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
+import { EXTRA_DEPARTMENTS, mergeWithExtraDepts } from '@client/src/data/departments-extra';
 
 /**
  * 科室类型分组映射
@@ -94,15 +94,22 @@ export function SearchableDeptSelect({
    */
   useEffect(() => {
     if (Array.isArray(source)) {
-      setDepartments(source);
+      setDepartments(mergeWithExtraDepts(source));
       return;
     }
     const load = async () => {
       try {
         setLoading(true);
         const deptType = source === 'all' ? undefined : 'clinical';
-         const list = await api.his.listDepartments(deptType);
-          setDepartments(mergeWithExtraDepts(list));
+        const list = await api.his.listDepartments(deptType);
+        // 以 EXTRA_DEPARTMENTS 51 个为基准，merge 后端数据
+        const merged = mergeWithExtraDepts(list);
+        // 临床模式时仅保留临床科室
+        if (deptType === 'clinical') {
+          setDepartments(merged.filter((d) => d.deptType === 'clinical'));
+        } else {
+          setDepartments(merged);
+        }
         } catch (e: unknown) {
           logger.error('加载科室列表失败', e);
         } finally {
