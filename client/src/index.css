@@ -558,7 +558,7 @@
 
   @page {
     size: A4 portrait;
-    margin: 15mm 14mm;
+    margin: 8mm 15mm 12mm 15mm;
     counter-increment: page;
     @bottom-center {
       content: "第 " counter(page) " 页 / 共 " counter(pages) " 页";
@@ -568,7 +568,7 @@
   }
 
   @page :first {
-    margin-top: 15mm;
+    margin-top: 8mm;
   }
 
   /* ========== 住院证打印专用 ========== */

@@ -41,7 +41,7 @@ const MM_TO_PX = 96 / 25.4;
 /** A4 纸张规格 */
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
-const PAGE_PADDING_TOP_MM = 12;
+const PAGE_PADDING_TOP_MM = 8;
 const PAGE_PADDING_BOTTOM_MM = 12;
 const PAGE_PADDING_SIDE_MM = 15;
 
@@ -578,9 +578,7 @@ const ClinicRecordPage = () => {
              <span className="inline-block">辅助检查结果：</span>
            </p>
            <div className="pl-10 space-y-1">
-              {auxExamWithResultLines.length === 0 ? (
-                <p className="indent-8 text-gray-400">无</p>
-              ) : (
+              {auxExamWithResultLines.length === 0 ? null : (
                 auxExamWithResultLines.map((line, i) => (
                   <p key={i} className="whitespace-pre-wrap indent-8">
                     {line}
@@ -1542,8 +1540,8 @@ const ClinicRecordPage = () => {
   ${textSection('个　人　史：', record.personalHistory, true)}
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
-   ${textSection('辅 助 检 查：', auxExamPrintNames || '无', true)}
-   ${textSection('辅助检查结果：', auxExamPrintResultLines || '无', true)}
+   ${textSection('辅 助 检 查：', auxExamPrintNames || '', true)}
+   ${textSection('辅助检查结果：', auxExamPrintResultLines || '', true)}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
   ${treatmentHtml}
@@ -1764,9 +1762,10 @@ const ClinicRecordPage = () => {
         const imgWidth = fullImg.naturalWidth;
         const imgHeight = fullImg.naturalHeight;
         const pageHeight = Math.round(imgWidth * (297 / 210));
-        const paddingY = Math.round(imgWidth * (PAGE_PADDING_TOP_MM / PAGE_WIDTH_MM));
-        const paddingX = Math.round(imgWidth * (PAGE_PADDING_SIDE_MM / PAGE_WIDTH_MM));
-        const contentHeight = pageHeight - paddingY * 2;
+         const paddingTop = Math.round(imgWidth * (PAGE_PADDING_TOP_MM / PAGE_WIDTH_MM));
+         const paddingBottom = Math.round(imgWidth * (PAGE_PADDING_BOTTOM_MM / PAGE_WIDTH_MM));
+         const paddingX = Math.round(imgWidth * (PAGE_PADDING_SIDE_MM / PAGE_WIDTH_MM));
+         const contentHeight = pageHeight - paddingTop - paddingBottom;
         const contentWidth = imgWidth - paddingX * 2;
 
         const workCanvas = document.createElement('canvas');
@@ -1779,7 +1778,7 @@ const ClinicRecordPage = () => {
         const isBlankRow = (y: number): boolean => {
           if (y < 0 || y >= imgHeight) return true;
           try {
-            const rowData = workCtx.getImageData(paddingX, y, contentWidth, 1).data;
+             const rowData = workCtx.getImageData(paddingX, y, contentWidth, 1).data;
             for (let i = 0; i < rowData.length; i += 4) {
               const r = rowData[i];
               const g = rowData[i + 1];
@@ -1857,10 +1856,10 @@ const ClinicRecordPage = () => {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, imgWidth, pageHeight);
 
-          let destY = paddingY;
-          if (pageIdx === 0) {
-            destY = paddingY;
-          }
+           let destY = paddingTop;
+           if (pageIdx === 0) {
+             destY = paddingTop;
+           }
 
           ctx.drawImage(
             fullImg,
