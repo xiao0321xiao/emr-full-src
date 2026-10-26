@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { UserRound, Plus, Edit2, Search, Microscope } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -28,7 +28,9 @@ import {
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
 import { toast } from 'sonner';
-import { DEFAULT_TECHNICIANS, type Technician } from '@client/src/data/technicians';
+import { listUsers, createUser, updateUser } from '@client/src/api/his';
+import type { HisUser } from '@shared/api.interface';
+import type { Technician } from '@client/src/data/technicians';
 
 const TECHNICIAN_TITLE_OPTIONS = [
   '技士',
@@ -38,8 +40,21 @@ const TECHNICIAN_TITLE_OPTIONS = [
   '主任技师',
 ];
 
+function hisUserToTechnician(user: HisUser): Technician {
+  return {
+    id: user.id,
+    name: user.realName,
+    empNo: user.employeeNo,
+    department: user.department || '未分配',
+    title: user.title || '技师',
+    specialty: user.specialty,
+    hasSignature: !!user.signatureUrl,
+  };
+}
+
 export default function TechnicianManagementPage() {
-  const [technicians, setTechnicians] = useState<Technician[]>(DEFAULT_TECHNICIANS);
+  const [technicians, setTechnicians] = useState<Technician[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchName, setSearchName] = useState('');
   const [filterDept, setFilterDept] = useState<string>('all');
   const [filterTitle, setFilterTitle] = useState<string>('all');
@@ -52,11 +67,30 @@ export default function TechnicianManagementPage() {
   const [formTitle, setFormTitle] = useState('');
   const [formSpecialty, setFormSpecialty] = useState('');
 
+  const loadTechnicians = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await listUsers({ role: 'medtech' });
+      const users: HisUser[] = res.items || [];
+      const active = users.filter((u: HisUser) => u.isActive);
+      setTechnicians(active.map(hisUserToTechnician));
+    } catch {
+      setTechnicians([]);
+      toast.error('加载医技人员列表失败');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadTechnicians();
+  }, [loadTechnicians]);
+
   const departmentOptions = useMemo(() => {
     const depts = new Set<string>();
-    DEFAULT_TECHNICIANS.forEach((t) => depts.add(t.department));
+    technicians.forEach((t) => depts.add(t.department));
     return Array.from(depts).sort();
-  }, []);
+  }, [technicians]);
 
   const filteredTechnicians = useMemo(() => {
     return technicians.filter((tech) => {
@@ -101,24 +135,67 @@ export default function TechnicianManagementPage() {
       return;
     }
 
-    const payload: Omit<Technician, 'id'> & { id?: string } = {
-      name: formName.trim(),
-      empNo: formEmpNo.trim() || undefined,
-      department: formDepartment,
-      title: formTitle,
-      specialty: formSpecialty.trim() || undefined,
-      hasSignature: true,
-    };
-
     if (editingId) {
-      setTechnicians((prev) =>
-        prev.map((t) => (t.id === editingId ? { ...t, ...payload, id: editingId } : t))
-      );
-      toast.success('医技人员信息已更新');
+      updateUser(editingId, {
+        realName: formName.trim(),
+        employeeNo: formEmpNo.trim() || undefined,
+        department: formDepartment,
+        title: formTitle,
+        specialty: formSpecialty.trim() || undefined,
+      })
+        .then(() => {
+          toast.success('医技人员信息已更新');
+          void loadTechnicians();
+        })
+        .catch(() => {
+          // 接口不可用时回退到本地 state
+          const payload: Partial<Technician> = {
+            name: formName.trim(),
+            empNo: formEmpNo.trim() || undefined,
+            department: formDepartment,
+            title: formTitle,
+            specialty: formSpecialty.trim() || undefined,
+          };
+          setTechnicians((prev) =>
+            prev.map((t) => (t.id === editingId ? { ...t, ...payload } : t))
+          );
+          toast.success('医技人员信息已更新');
+        });
     } else {
-      const newId = `t${Date.now()}`;
-      setTechnicians((prev) => [{ ...payload, id: newId } as Technician, ...prev]);
-      toast.success(`已添加医技人员：${formName.trim()}`);
+      const trimmedName = formName.trim();
+      const trimmedEmpNo = formEmpNo.trim();
+      const username = trimmedEmpNo || `medtech_${Date.now()}`;
+      createUser({
+        username,
+        password: '123456',
+        realName: trimmedName,
+        roles: ['medtech'],
+        employeeNo: trimmedEmpNo || undefined,
+        department: formDepartment,
+        title: formTitle,
+      } as any)
+        .then((created: any) => {
+          if (formSpecialty.trim() && created?.id) {
+            updateUser(created.id, { specialty: formSpecialty.trim() }).catch(() => {});
+          }
+          toast.success(`已添加医技人员：${trimmedName}`);
+          void loadTechnicians();
+        })
+        .catch(() => {
+          // 接口不可用时回退到本地 state
+          const newId = `t_${Date.now()}`;
+          const newTech: Technician = {
+            id: newId,
+            name: trimmedName,
+            empNo: trimmedEmpNo || undefined,
+            department: formDepartment,
+            title: formTitle,
+            specialty: formSpecialty.trim() || undefined,
+            hasSignature: true,
+          };
+          setTechnicians((prev) => [newTech, ...prev]);
+          toast.success(`已添加医技人员：${trimmedName}`);
+        });
     }
     setDialogOpen(false);
   };

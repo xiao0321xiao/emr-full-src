@@ -1029,7 +1029,7 @@ export interface MedicalRecordsStatisticsResponse {
 
 // ========== HIS 用户系统 ==========
 
-export type HisUserRole = 'admin' | 'doctor' | 'nurse' | 'pharmacist' | 'cashier' | 'therapist';
+export type HisUserRole = 'admin' | 'doctor' | 'nurse' | 'pharmacist' | 'cashier' | 'therapist' | 'medtech';
 
 export interface HisUser {
   id: string;
@@ -1105,6 +1105,7 @@ export interface HisUserListResponse {
 
 export interface HisBatchGenerateUsersRequest {
   count?: number;
+  role?: HisUserRole;
 }
 
 export interface HisBatchGenerateUsersResponse {

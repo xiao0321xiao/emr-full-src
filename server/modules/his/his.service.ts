@@ -2300,7 +2300,7 @@ export class HisService implements OnModuleInit {
 
   // ========== 批量生成乐姓医务人员 ==========
 
-  async batchGenerateUsers(userCount: number): Promise<{ generated: number; total: number; message: string }> {
+  async batchGenerateUsers(userCount: number, targetRole?: HisUserRole): Promise<{ generated: number; total: number; message: string }> {
     let genCount = userCount;
     if (!genCount || genCount <= 0) genCount = 1000;
     if (genCount > 5000) genCount = 5000;
@@ -2332,18 +2332,22 @@ export class HisService implements OnModuleInit {
       // emp_no 列不存在或格式不一致，从 1 开始
     }
 
-    // 3. 获取科室列表（精神/心理相关权重加倍）
+    // 3. 获取科室列表
     let departments: { id: string; name: string; weight: number }[] = [];
     try {
       const deptRows = await this.db
         .select({ id: hisDepartments.id, name: hisDepartments.name })
         .from(hisDepartments);
       if (deptRows.length > 0) {
-        departments = deptRows.map((d) => ({
-          id: d.id,
-          name: d.name,
-          weight: /精神|心理|心身|睡眠/.test(d.name) ? 2 : 1,
-        }));
+        departments = deptRows.map((d) => {
+          let weight = 1;
+          if (targetRole === 'medtech') {
+            weight = /检验|放射|影像|超声|病理|功能检查/.test(d.name) ? 5 : 1;
+          } else {
+            weight = /精神|心理|心身|睡眠/.test(d.name) ? 2 : 1;
+          }
+          return { id: d.id, name: d.name, weight };
+        });
       }
     } catch {
       // 科室表不存在，使用 fallback
@@ -2351,32 +2355,47 @@ export class HisService implements OnModuleInit {
 
     // fallback 科室列表
     if (departments.length === 0) {
-      const fallbackDepts = [
-        { name: '精神科', weight: 2 },
-        { name: '心理科', weight: 2 },
-        { name: '精神心理科', weight: 2 },
-        { name: '心身医学科', weight: 2 },
-        { name: '睡眠医学科', weight: 2 },
-        { name: '神经内科', weight: 1 },
-        { name: '内科', weight: 1 },
-        { name: '心血管内科', weight: 1 },
-        { name: '呼吸内科', weight: 1 },
-        { name: '消化内科', weight: 1 },
-        { name: '内分泌科', weight: 1 },
-        { name: '外科', weight: 1 },
-        { name: '普外科', weight: 1 },
-        { name: '骨科', weight: 1 },
-        { name: '妇产科', weight: 1 },
-        { name: '儿科', weight: 1 },
-        { name: '皮肤科', weight: 1 },
-        { name: '眼科', weight: 1 },
-        { name: '耳鼻喉科', weight: 1 },
-        { name: '口腔科', weight: 1 },
-        { name: '康复医学科', weight: 1 },
-        { name: '中医科', weight: 1 },
-        { name: '老年医学科', weight: 1 },
-        { name: '临床心理科', weight: 2 },
-      ];
+      let fallbackDepts: { name: string; weight: number }[];
+      if (targetRole === 'medtech') {
+        fallbackDepts = [
+          { name: '检验科', weight: 5 },
+          { name: '放射科', weight: 5 },
+          { name: '医学影像科', weight: 5 },
+          { name: '超声科', weight: 5 },
+          { name: '病理科', weight: 4 },
+          { name: '功能检查科', weight: 4 },
+          { name: '核医学科', weight: 2 },
+          { name: '输血科', weight: 2 },
+          { name: '营养科', weight: 1 },
+        ];
+      } else {
+        fallbackDepts = [
+          { name: '精神科', weight: 2 },
+          { name: '心理科', weight: 2 },
+          { name: '精神心理科', weight: 2 },
+          { name: '心身医学科', weight: 2 },
+          { name: '睡眠医学科', weight: 2 },
+          { name: '神经内科', weight: 1 },
+          { name: '内科', weight: 1 },
+          { name: '心血管内科', weight: 1 },
+          { name: '呼吸内科', weight: 1 },
+          { name: '消化内科', weight: 1 },
+          { name: '内分泌科', weight: 1 },
+          { name: '外科', weight: 1 },
+          { name: '普外科', weight: 1 },
+          { name: '骨科', weight: 1 },
+          { name: '妇产科', weight: 1 },
+          { name: '儿科', weight: 1 },
+          { name: '皮肤科', weight: 1 },
+          { name: '眼科', weight: 1 },
+          { name: '耳鼻喉科', weight: 1 },
+          { name: '口腔科', weight: 1 },
+          { name: '康复医学科', weight: 1 },
+          { name: '中医科', weight: 1 },
+          { name: '老年医学科', weight: 1 },
+          { name: '临床心理科', weight: 2 },
+        ];
+      }
       // fallback 时没有 department_id，用空字符串
       departments = fallbackDepts.map((d) => ({ id: '', name: d.name, weight: d.weight }));
     }
@@ -2404,7 +2423,9 @@ export class HisService implements OnModuleInit {
 
     // 5. 构造用户数据
     const passwordHash = hashPassword('123456');
-    const roleDist = this.buildRoleDistribution(actualCount);
+    const roleDist = targetRole
+      ? Array(actualCount).fill(targetRole) as HisUserRole[]
+      : this.buildRoleDistribution(actualCount);
     const values: typeof appUsers.$inferInsert[] = [];
 
     for (let i = 0; i < actualCount; i++) {
@@ -2570,6 +2591,13 @@ export class HisService implements OnModuleInit {
       if (r < 0.80) return '药师';
       return '药士';
     }
+    if (role === 'medtech') {
+      if (r < 0.05) return '主任技师';
+      if (r < 0.15) return '副主任技师';
+      if (r < 0.45) return '主管技师';
+      if (r < 0.80) return '技师';
+      return '技士';
+    }
     return '';
   }
 
@@ -2584,6 +2612,7 @@ export class HisService implements OnModuleInit {
     if (role === 'nurse' && (title === '护师' || title === '护士')) return '初级';
     if (role === 'therapist' && (title === '治疗师' || title === '助理治疗师')) return '初级';
     if (role === 'pharmacist' && (title === '药师' || title === '药士')) return '初级';
+    if (role === 'medtech' && (title === '技师' || title === '技士')) return '初级';
     return '';
   }
 

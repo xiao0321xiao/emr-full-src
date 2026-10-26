@@ -644,6 +644,11 @@ class BatchGenerateUsersDto {
   @Max(5000)
   @Type(() => Number)
   count?: number;
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['admin', 'doctor', 'nurse', 'pharmacist', 'cashier', 'therapist', 'medtech'])
+  role?: 'admin' | 'doctor' | 'nurse' | 'pharmacist' | 'cashier' | 'therapist' | 'medtech';
 }
 
 @Controller('api/his')
@@ -1039,7 +1044,7 @@ export class HisController {
   async batchGenerateUsers(
     @Body() dto: BatchGenerateUsersDto,
   ): Promise<HisBatchGenerateUsersResponse> {
-    return this.hisService.batchGenerateUsers(dto.count ?? 1000);
+    return this.hisService.batchGenerateUsers(dto.count ?? 1000, dto.role);
   }
 
   // 更新用户信息（基本信息 + 角色/科室/职称等扩展字段）

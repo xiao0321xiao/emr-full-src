@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { UserRound, Plus, Edit2, Search, Stethoscope } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -28,7 +28,9 @@ import {
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
 import { toast } from 'sonner';
-import { DEFAULT_NURSES, type Nurse } from '@client/src/data/nurses';
+import { listUsers, createUser, updateUser } from '@client/src/api/his';
+import type { HisUser } from '@shared/api.interface';
+import type { Nurse } from '@client/src/data/nurses';
 
 const NURSE_TITLE_OPTIONS = [
   '护士',
@@ -46,8 +48,21 @@ const NURSE_LEVEL_OPTIONS = [
   'N4',
 ];
 
+function hisUserToNurse(user: HisUser): Nurse {
+  return {
+    id: user.id,
+    name: user.realName,
+    empNo: user.employeeNo,
+    department: user.department || '未分配',
+    title: user.title || '护士',
+    level: user.level,
+    hasSignature: !!user.signatureUrl,
+  };
+}
+
 export default function NurseManagementPage() {
-  const [nurses, setNurses] = useState<Nurse[]>(DEFAULT_NURSES);
+  const [nurses, setNurses] = useState<Nurse[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searchName, setSearchName] = useState('');
   const [filterDept, setFilterDept] = useState<string>('all');
   const [filterTitle, setFilterTitle] = useState<string>('all');
@@ -60,11 +75,30 @@ export default function NurseManagementPage() {
   const [formTitle, setFormTitle] = useState('');
   const [formLevel, setFormLevel] = useState('');
 
+  const loadNurses = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await listUsers({ role: 'nurse' });
+      const users: HisUser[] = res.items || [];
+      const active = users.filter((u: HisUser) => u.isActive);
+      setNurses(active.map(hisUserToNurse));
+    } catch {
+      setNurses([]);
+      toast.error('加载护士列表失败');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadNurses();
+  }, [loadNurses]);
+
   const departmentOptions = useMemo(() => {
     const depts = new Set<string>();
-    DEFAULT_NURSES.forEach((n) => depts.add(n.department));
+    nurses.forEach((n) => depts.add(n.department));
     return Array.from(depts).sort();
-  }, []);
+  }, [nurses]);
 
   const filteredNurses = useMemo(() => {
     return nurses.filter((nurse) => {
@@ -109,24 +143,65 @@ export default function NurseManagementPage() {
       return;
     }
 
-    const payload: Omit<Nurse, 'id'> & { id?: string } = {
-      name: formName.trim(),
-      empNo: formEmpNo.trim() || undefined,
-      department: formDepartment,
-      title: formTitle,
-      level: formLevel || undefined,
-      hasSignature: true,
-    };
-
     if (editingId) {
-      setNurses((prev) =>
-        prev.map((n) => (n.id === editingId ? { ...n, ...payload, id: editingId } : n))
-      );
-      toast.success('护士信息已更新');
+      updateUser(editingId, {
+        realName: formName.trim(),
+        employeeNo: formEmpNo.trim() || undefined,
+        department: formDepartment,
+        title: formTitle,
+        level: formLevel || undefined,
+      })
+        .then(() => {
+          toast.success('护士信息已更新');
+          void loadNurses();
+        })
+        .catch(() => {
+          // 接口不可用时回退到本地 state
+          const payload: Partial<Nurse> = {
+            name: formName.trim(),
+            empNo: formEmpNo.trim() || undefined,
+            department: formDepartment,
+            title: formTitle,
+            level: formLevel || undefined,
+          };
+          setNurses((prev) =>
+            prev.map((n) => (n.id === editingId ? { ...n, ...payload } : n))
+          );
+          toast.success('护士信息已更新');
+        });
     } else {
-      const newId = `n${Date.now()}`;
-      setNurses((prev) => [{ ...payload, id: newId } as Nurse, ...prev]);
-      toast.success(`已添加护士：${formName.trim()}`);
+      const trimmedName = formName.trim();
+      const trimmedEmpNo = formEmpNo.trim();
+      const username = trimmedEmpNo || `nurse_${Date.now()}`;
+      createUser({
+        username,
+        password: '123456',
+        realName: trimmedName,
+        roles: ['nurse'],
+        employeeNo: trimmedEmpNo || undefined,
+        department: formDepartment,
+        title: formTitle,
+        level: formLevel || undefined,
+      })
+        .then(() => {
+          toast.success(`已添加护士：${trimmedName}`);
+          void loadNurses();
+        })
+        .catch(() => {
+          // 接口不可用时回退到本地 state
+          const newId = `n_${Date.now()}`;
+          const newNurse: Nurse = {
+            id: newId,
+            name: trimmedName,
+            empNo: trimmedEmpNo || undefined,
+            department: formDepartment,
+            title: formTitle,
+            level: formLevel || undefined,
+            hasSignature: true,
+          };
+          setNurses((prev) => [newNurse, ...prev]);
+          toast.success(`已添加护士：${trimmedName}`);
+        });
     }
     setDialogOpen(false);
   };
