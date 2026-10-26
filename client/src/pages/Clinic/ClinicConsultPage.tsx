@@ -596,6 +596,8 @@ const ClinicConsultPage = () => {
 
   // 医生签名显示状态（默认有签名则显示）
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
+  const [draggingDoctorIndex, setDraggingDoctorIndex] = useState<number | null>(null);
+  const [dragOverDoctorIndex, setDragOverDoctorIndex] = useState<number | null>(null);
 
   const { editId } = useParams<{ editId: string }>();
   const isEditMode = !!editId;
@@ -6166,27 +6168,42 @@ const ClinicConsultPage = () => {
                  const visible = signatureVisible[name] !== false;
                  const showSig = hasSig && visible;
                  return (
-                   <div
-                     key={name}
-                     draggable
-                     onDragStart={(e) => {
-                       e.dataTransfer.effectAllowed = 'move';
-                       e.dataTransfer.setData('text/plain', String(index));
-                     }}
-                     onDragOver={(e) => {
-                       e.preventDefault();
-                       e.dataTransfer.dropEffect = 'move';
-                     }}
-                     onDrop={(e) => {
-                       e.preventDefault();
-                       const fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
-                       if (!Number.isNaN(fromIdx) && fromIdx !== index) {
-                         moveSignDoctor(fromIdx, index);
-                       }
-                     }}
-                     className="flex items-center gap-1 flex-shrink-0 group bg-white/5 rounded px-1.5 py-1 border border-white/10 hover:border-white/20 transition-colors"
-                     style={{ cursor: 'grab' }}
-                     title="拖拽排序"
+                    <div
+                      key={name}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/plain', String(index));
+                        setDraggingDoctorIndex(index);
+                      }}
+                      onDragEnd={() => {
+                        setDraggingDoctorIndex(null);
+                        setDragOverDoctorIndex(null);
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        if (dragOverDoctorIndex !== index) {
+                          setDragOverDoctorIndex(index);
+                        }
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverDoctorIndex === index) {
+                          setDragOverDoctorIndex(null);
+                        }
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const fromIdx = parseInt(e.dataTransfer.getData('text/plain'), 10);
+                        if (!Number.isNaN(fromIdx) && fromIdx !== index) {
+                          moveSignDoctor(fromIdx, index);
+                        }
+                        setDraggingDoctorIndex(null);
+                        setDragOverDoctorIndex(null);
+                      }}
+                      className={`flex items-center gap-1 flex-shrink-0 group bg-white/5 rounded px-1.5 py-1 border transition-all ${draggingDoctorIndex === index ? 'opacity-40 border-white/40 scale-95' : 'border-white/10 hover:border-white/20'} ${dragOverDoctorIndex === index && draggingDoctorIndex !== index ? 'border-[#38a169] bg-[#38a169]/20 shadow-[0_0_8px_rgba(56_161_105_0.4)]' : ''}`}
+                      style={{ cursor: 'grab' }}
+                      title="拖拽排序"
                    >
                      <GripVertical className="w-3 h-3 text-white/30 flex-shrink-0" />
                      <div

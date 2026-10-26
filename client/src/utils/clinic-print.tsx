@@ -476,10 +476,13 @@ export function printClinicRecord(
   <meta charset="utf-8">
   <title>${record.recordNo}</title>
   <style>
-     @page {
-       size: A4 portrait;
-       margin: 15mm 18mm;
-     }
+      @page {
+         size: A4 portrait;
+         margin: 8mm 15mm 15mm 15mm;
+       }
+       @page :first {
+         margin: 8mm 15mm 15mm 15mm;
+       }
      * {
        box-sizing: border-box;
      }

@@ -41,7 +41,7 @@ const MM_TO_PX = 96 / 25.4;
 /** A4 纸张规格 */
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
-const PAGE_PADDING_TOP_MM = 5;
+const PAGE_PADDING_TOP_MM = 3;
 const PAGE_PADDING_BOTTOM_MM = 12;
 const PAGE_PADDING_SIDE_MM = 15;
 
@@ -54,7 +54,7 @@ const BODY_LINE_HEIGHT = 1.6;
 /** 段落块之间的间距 */
 const SECTION_GAP_PX = 4;
 /** 抬头与正文之间的间距 */
-const HEADER_GAP_PX = 6;
+const HEADER_GAP_PX = 4;
 
 const RECORD_TEXT_STYLE: CSSProperties = {
   fontFamily: '"SimSun", "宋体", "SimHei", Georgia, serif',
@@ -517,7 +517,6 @@ const ClinicRecordPage = () => {
       ),
     });
 
-    // 辅助检查结果（按行去重，同名项保留完整名称版本）
     const dedupAuxExam = (text: string): string => {
       if (!text) return text;
       const lines = text.split('\n').filter((l) => l.trim());
@@ -537,36 +536,33 @@ const ClinicRecordPage = () => {
       }
       return Array.from(seen.values()).map((v) => v.line).join('\n');
     };
-    // 辅助检查分流：无结果 → 辅助检查栏（仅项目名）；有结果 → 辅助检查结果栏（项目名+结果）
-     const auxExamDeduped = dedupAuxExam(record.auxiliaryExam) || '';
-     const auxExamAllLines = auxExamDeduped.split('\n').filter((l) => l.trim());
-     const auxExamNoResultLines = auxExamAllLines.filter((line) => {
-       const idx = line.indexOf('：');
-       return idx === -1 || !line.slice(idx + 1).trim();
-     });
-     const auxExamWithResultLines = auxExamAllLines.filter((line) => {
-       const idx = line.indexOf('：');
-       return idx !== -1 && line.slice(idx + 1).trim() !== '';
-     });
-     const auxExamNoResultNames = auxExamNoResultLines.map((line) => {
-       const idx = line.indexOf('：');
-       return idx === -1 ? line.trim() : line.slice(0, idx).trim();
-     });
-     list.push({
-       key: 'auxiliaryExamItems',
-       node: (
-         <div className="record-section">
-           <p>
-             <span className="inline-block">辅助检查：</span>
-           </p>
-           <div className="pl-10">
-             <p className="whitespace-pre-wrap indent-8">
-                {auxExamNoResultNames.length > 0 ? auxExamNoResultNames.join('、') : ''}
-             </p>
-           </div>
-         </div>
-       ),
-     });
+    const auxExamDeduped = dedupAuxExam(record.auxiliaryExam) || '';
+    const auxExamAllLines = auxExamDeduped.split('\n').filter((l) => l.trim());
+    const auxExamDisplayLines = auxExamAllLines.map((line) => {
+      const idx = line.indexOf('：');
+      if (idx === -1 || !line.slice(idx + 1).trim()) {
+        const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
+        return name ? `【待查】${name}` : '';
+      }
+      return line;
+    }).filter((l) => l);
+    if (auxExamDisplayLines.length > 0) {
+      list.push({
+        key: 'auxiliaryExamItems',
+        node: (
+          <div className="record-section">
+            <p>
+              <span className="inline-block">辅助检查：</span>
+            </p>
+            <div className="pl-10">
+              <p className="whitespace-pre-wrap indent-8">
+                {auxExamDisplayLines.join('\n')}
+              </p>
+            </div>
+          </div>
+        ),
+      });
+    }
 
     // 初步印象
     if (record.preliminaryDiagnoses.length > 0) {
