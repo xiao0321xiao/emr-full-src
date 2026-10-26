@@ -34,13 +34,13 @@ const menuItems: MenuItem[] = [
     key: 'outpatient',
     label: '门诊药房',
     icon: <Store size={18} />,
-    path: '/hospital/pis/outpatient-pharmacy',
+    path: '/hospital/pis/outpatient',
   },
   {
     key: 'inpatient',
     label: '住院药房',
     icon: <Pill size={18} />,
-    path: '/hospital/pis/inpatient-pharmacy',
+    path: '/hospital/pis/inpatient',
   },
   { key: 'review', label: '处方审核', icon: <ClipboardCheck size={18} />, path: '/hospital/pis/review' },
   { key: 'dispense', label: '发药核对', icon: <PackageCheck size={18} />, path: '/hospital/pis/dispense' },
@@ -125,7 +125,7 @@ export default function PisLayout() {
           <span className="text-sm text-slate-500">当前位置：PIS 药房信息系统</span>
           <div className="ml-auto flex items-center gap-4 text-sm text-slate-600">
             <NavLink
-              to="/hospital/nav"
+              to="/hospital"
               className="flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium"
             >
               <MapPin size={14} />

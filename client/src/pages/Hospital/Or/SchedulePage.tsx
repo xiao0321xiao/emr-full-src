@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
+import { INITIAL_ROOMS, normalizeRooms, type OperationRoom } from './constants';
 import {
   CalendarDays,
   Plus,
@@ -41,8 +42,6 @@ import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSel
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 
-const ROOMS = ['OR-01', 'OR-02', 'OR-03', 'OR-04', 'OR-05', 'OR-06', 'OR-07', 'OR-08'];
-
 const TIME_SLOTS = [
   '08:00', '09:00', '10:00', '11:00', '12:00',
   '13:00', '14:00', '15:00', '16:00', '17:00',
@@ -62,6 +61,11 @@ interface Surgery {
 }
 
 export default function SchedulePage() {
+  const [rawRooms] = useLocalStorage<OperationRoom[]>('or_rooms', INITIAL_ROOMS);
+  const ROOMS = useMemo(
+    () => normalizeRooms(rawRooms).map((r) => r.code).filter(Boolean),
+    [rawRooms]
+  );
   const [surgeries, setSurgeries] = useLocalStorage<Surgery[]>('or_surgeries', []);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);

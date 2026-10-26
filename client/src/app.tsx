@@ -218,6 +218,9 @@ import InfectionOutbreakPage from './pages/Hospital/Infection/InfectionOutbreakP
 import InfectionHandHygienePage from './pages/Hospital/Infection/InfectionHandHygienePage';
 import TargetedSurveillancePage from './pages/Hospital/Infection/TargetedSurveillancePage';
 import EnvironmentMonitorPage from './pages/Hospital/Infection/EnvironmentMonitorPage';
+import TrainingPage from './pages/Hospital/Infection/TrainingPage';
+import MedicalRecordsPage from './pages/Hospital/MedicalRecords/MedicalRecordsPage';
+import QualityControlPage from './pages/Hospital/QualityControl/QualityControlPage';
 import OaLayout from './pages/Hospital/Oa/OaLayout';
 import OaDashboardPage from './pages/Hospital/Oa/OaDashboardPage';
 import DocumentPage from './pages/Hospital/Oa/DocumentPage';
@@ -692,6 +695,8 @@ const RoutesComponent = () => {
             <Route path="report" element={<InsuranceReportPage />} />
             <Route path="policy" element={<InsurancePolicyPage />} />
           </Route>
+          <Route path="records" element={<MedicalRecordsPage />} />
+          <Route path="quality" element={<QualityControlPage />} />
           <Route path="infection" element={<InfectionLayout />}>
             <Route index element={<InfectionDashboardPage />} />
             <Route path="dashboard" element={<InfectionDashboardPage />} />
@@ -702,6 +707,7 @@ const RoutesComponent = () => {
             <Route path="hand-hygiene" element={<InfectionHandHygienePage />} />
             <Route path="targeted" element={<TargetedSurveillancePage />} />
             <Route path="environment" element={<EnvironmentMonitorPage />} />
+            <Route path="training" element={<TrainingPage />} />
           </Route>
           <Route path="oa" element={<OaLayout />}>
             <Route index element={<OaDashboardPage />} />
