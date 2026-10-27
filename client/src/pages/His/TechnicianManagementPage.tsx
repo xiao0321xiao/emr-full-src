@@ -27,10 +27,12 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
+import { Image } from '@client/src/components/ui/image';
 import { toast } from 'sonner';
 import { listUsers, createUser, updateUser } from '@client/src/api/his';
 import type { HisUser } from '@shared/api.interface';
 import type { Technician } from '@client/src/data/technicians';
+import { getSignatureByName, hasRealSignature } from '@client/src/utils/signature-utils';
 
 const TECHNICIAN_TITLE_OPTIONS = [
   '技士',
@@ -307,6 +309,7 @@ export default function TechnicianManagementPage() {
                     <TableHead>科室</TableHead>
                     <TableHead>职称</TableHead>
                     <TableHead>专业方向</TableHead>
+                    <TableHead>电子签名</TableHead>
                     <TableHead className="text-right w-40">操作</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -327,6 +330,18 @@ export default function TechnicianManagementPage() {
                       </TableCell>
                       <TableCell className="text-slate-600">
                         {tech.specialty || '-'}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Image
+                            src={getSignatureByName(tech.name, 'technician')}
+                            alt={`${tech.name} 签名`}
+                            className="h-7 w-auto object-contain"
+                          />
+                          <Badge className={hasRealSignature(tech.name, 'technician') ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}>
+                            {hasRealSignature(tech.name, 'technician') ? '真迹' : '生成'}
+                          </Badge>
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <Button variant="ghost" size="sm" onClick={() => openEdit(tech)}>
@@ -405,6 +420,25 @@ export default function TechnicianManagementPage() {
                   onChange={(e) => setFormSpecialty(e.target.value)}
                   placeholder="如 生化检验"
                 />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>电子签名</Label>
+              <div className="border border-dashed border-slate-200 rounded-lg p-4 flex flex-col items-center justify-center bg-slate-50 min-h-[80px]">
+                {formName ? (
+                  <>
+                    <Image
+                      src={getSignatureByName(formName, 'technician')}
+                      alt="签名预览"
+                      className="h-12 w-auto object-contain"
+                    />
+                    <p className="text-xs text-slate-500 mt-2">
+                      {hasRealSignature(formName, 'technician') ? '手写真迹签名' : '连笔风格生成签名'}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-400">输入姓名后预览签名</p>
+                )}
               </div>
             </div>
           </div>

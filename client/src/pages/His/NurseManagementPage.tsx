@@ -27,10 +27,12 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
+import { Image } from '@client/src/components/ui/image';
 import { toast } from 'sonner';
 import { listUsers, createUser, updateUser } from '@client/src/api/his';
 import type { HisUser } from '@shared/api.interface';
 import type { Nurse } from '@client/src/data/nurses';
+import { getSignatureByName, hasRealSignature } from '@client/src/utils/signature-utils';
 
 const NURSE_TITLE_OPTIONS = [
   '护士',
@@ -312,6 +314,7 @@ export default function NurseManagementPage() {
                     <TableHead>姓名</TableHead>
                     <TableHead>科室</TableHead>
                     <TableHead>职称</TableHead>
+                    <TableHead>电子签名</TableHead>
                     <TableHead className="text-right w-40">操作</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -329,6 +332,18 @@ export default function NurseManagementPage() {
                       </TableCell>
                       <TableCell className="text-slate-600">
                         {nurse.title}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Image
+                            src={getSignatureByName(nurse.name, 'nurse')}
+                            alt={`${nurse.name} 签名`}
+                            className="h-7 w-auto object-contain"
+                          />
+                          <Badge className={hasRealSignature(nurse.name, 'nurse') ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-500'}>
+                            {hasRealSignature(nurse.name, 'nurse') ? '真迹' : '生成'}
+                          </Badge>
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <Button variant="ghost" size="sm" onClick={() => openEdit(nurse)}>
@@ -411,6 +426,25 @@ export default function NurseManagementPage() {
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>电子签名</Label>
+              <div className="border border-dashed border-slate-200 rounded-lg p-4 flex flex-col items-center justify-center bg-slate-50 min-h-[80px]">
+                {formName ? (
+                  <>
+                    <Image
+                      src={getSignatureByName(formName, 'nurse')}
+                      alt="签名预览"
+                      className="h-12 w-auto object-contain"
+                    />
+                    <p className="text-xs text-slate-500 mt-2">
+                      {hasRealSignature(formName, 'nurse') ? '手写真迹签名' : '连笔风格生成签名'}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-xs text-slate-400">输入姓名后预览签名</p>
+                )}
               </div>
             </div>
           </div>

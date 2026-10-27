@@ -84,7 +84,7 @@ export function getSignatureByName(name: string, role: SignatureRole = 'doctor')
   const trimmed = name?.trim();
   if (!trimmed) return '';
 
-  if (role === 'doctor') {
+  if (role === 'doctor' || role === 'nurse' || role === 'technician') {
     const docSig = getDoctorSignature(trimmed);
     if (docSig) return docSig;
   }
@@ -98,7 +98,6 @@ export function getSignatureByName(name: string, role: SignatureRole = 'doctor')
 export function hasRealSignature(name: string, role: SignatureRole = 'doctor'): boolean {
   const trimmed = name?.trim();
   if (!trimmed) return false;
-  if (role === 'doctor') return hasDoctorSignature(trimmed);
-  if (role === 'technician') return false;
+  if (role === 'doctor' || role === 'nurse' || role === 'technician') return hasDoctorSignature(trimmed);
   return false;
 }
