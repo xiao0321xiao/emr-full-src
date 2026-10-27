@@ -8,6 +8,7 @@ import {
   Calendar,
   Plus,
   Download,
+  Image as ImageIcon,
   Printer,
   FileText,
   X,
@@ -195,6 +196,18 @@ export default function SurveillancePage() {
     window.print();
   };
 
+  const handleExportImage = () => {
+    let node = document.querySelector('[data-print-content]');
+    if (!(node instanceof HTMLElement)) {
+      node = document.querySelector('.print-content, main > div > .space-y-4 > div:nth-child(2)');
+    }
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: '感染监测报告' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* 页面标题 */}
@@ -216,6 +229,10 @@ export default function SurveillancePage() {
           <Button variant="outline" size="sm" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" />
+            导出图片
           </Button>
           <Button onClick={() => setShowAdd(true)}>
             <Plus className="w-4 h-4 mr-1" />

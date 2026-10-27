@@ -7,17 +7,18 @@ import {
   CheckCircle,
   Printer,
   Clock,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 interface CourseNote {
   id: string;
@@ -31,6 +32,7 @@ const INITIAL_NOTES: CourseNote[] = [];
 
 export default function EmrFirstCoursePage() {
   const [notes, setNotes] = useState<CourseNote[]>([]);
+  const [signingDoctor, setSigningDoctor] = useState('');
   const [showNew, setShowNew] = useState(false);
   const [newContent, setNewContent] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
@@ -42,6 +44,7 @@ export default function EmrFirstCoursePage() {
   useEffect(() => {
     if (!patient) {
       setNotes([]);
+      setSigningDoctor('');
       setShowNew(false);
       setNewContent('');
       return;
@@ -50,17 +53,25 @@ export default function EmrFirstCoursePage() {
       const key = `${STORAGE_KEY}_${patient.id}`;
       const saved = localStorage.getItem(key);
       if (saved) {
-        const data = JSON.parse(saved);
-        setNotes(data.notes || []);
-        setStatus(data.status || 'draft');
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setNotes(parsed);
+          setSigningDoctor('');
+        } else {
+          setNotes(parsed.notes || []);
+          setSigningDoctor(parsed.signingDoctor || '');
+          setStatus(parsed.status || 'draft');
+        }
       } else {
         setNotes([]);
+        setSigningDoctor('');
         setStatus('draft');
       }
       setShowNew(false);
       setNewContent('');
     } catch {
       setNotes([]);
+      setSigningDoctor('');
     }
   }, [patient]);
 
@@ -69,11 +80,11 @@ export default function EmrFirstCoursePage() {
     if (!patient) return;
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ notes, status }));
+      localStorage.setItem(key, JSON.stringify({ notes, signingDoctor, status }));
     } catch {
       // ignore
     }
-  }, [notes, status, patient]);
+  }, [notes, signingDoctor, status, patient]);
 
   const handleAddNote = () => {
     if (!newContent.trim()) {
@@ -109,6 +120,23 @@ export default function EmrFirstCoursePage() {
     }, 100);
   };
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '首次病程记录' }).catch(() => {});
+      }).catch(() => {});
+      return;
+    }
+    // fallback：找主要内容容器
+    const card = document.querySelector('main > div > .space-y-4 > div:nth-child(2)');
+    if (card instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(card, { fileName: '首次病程记录' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const printDate = new Date().toLocaleDateString('zh-CN');
 
   return (
@@ -136,6 +164,10 @@ export default function EmrFirstCoursePage() {
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
+          </Button>
+          <Button variant="outline" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" />
+            导出图片
           </Button>
           {status === 'draft' && (
             <Button variant="outline" onClick={() => setShowNew(!showNew)}>
@@ -210,7 +242,7 @@ export default function EmrFirstCoursePage() {
                         {note.content}
                       </p>
                       <div className="flex justify-end mt-4 pt-3 border-t border-slate-100">
-                        <DoctorSignature doctorName={note.doctor} showImage />
+                        <span className="text-xs text-slate-400">记录医师：{note.doctor}</span>
                       </div>
                     </CardContent>
                   </Card>
@@ -220,6 +252,28 @@ export default function EmrFirstCoursePage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* 签名区 */}
+      <Card>
+        <CardContent className="py-4 flex justify-end">
+          <SignatureSelect
+            role="doctor"
+            value={signingDoctor || undefined}
+            label="医师签名"
+            editable
+            variant="text"
+            onSelect={(doc) => {
+              setSigningDoctor(doc.name);
+              toast.success('签名成功');
+            }}
+            onRevoke={() => {
+              setSigningDoctor('');
+              toast.info('已撤销签名');
+            }}
+          />
+        </CardContent>
+      </Card>
+
       {/* 打印专用DOM */}
       <div id="print-content" className="hidden">
         <div className="print-page">
@@ -250,12 +304,8 @@ export default function EmrFirstCoursePage() {
                     <span>医师：{note.doctor}</span>
                   </div>
                   <pre className="print-pre">{note.content}</pre>
-                  <div className="print-note-sign">
-                     <Image
-                       src={getDoctorSignature(note.doctor)}
-                       alt="医师签名"
-                       style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                     />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
+                    <span style={{ fontSize: '13px', color: '#64748b' }}>记录医师：{note.doctor}</span>
                   </div>
                 </div>
               ))
@@ -264,13 +314,15 @@ export default function EmrFirstCoursePage() {
           <div className="print-signature-block">
             <div className="print-signature-row">
               <div className="print-signature-label">医师签名：</div>
-              <div className="print-signature-img">
-                 <Image
-                   src={getDoctorSignature('乐可')}
-                   alt="医师签名"
-                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                 />
-              </div>
+               <div className="print-signature-img">
+                 {signingDoctor && (
+                    <Image
+                      src={getSignatureByName(signingDoctor, 'doctor')}
+                      alt="医师签名"
+                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                    />
+                 )}
+               </div>
             </div>
             <div className="print-signature-row">
               <div className="print-signature-label">日期：</div>

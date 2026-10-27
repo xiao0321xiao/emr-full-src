@@ -15,6 +15,7 @@ import {
   Printer,
   Trash2,
   Download,
+  Image as ImageIcon,
 } from 'lucide-react';
 import * as api from '@client/src/api';
 import * as hisApi from '@client/src/api/his';
@@ -997,6 +998,55 @@ export default function AdmissionPage() {
     }
   };
 
+  const handleExportCertImage = () => {
+    const node = document.getElementById('hospital-cert-print-area');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '住院证' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
+  const handleExportCertFromList = async (cert: AdmissionCertificate): Promise<void> => {
+    try {
+      const printData: HospitalCertificate = {
+        id: cert.id,
+        patientName: cert.patientName,
+        patientGender: cert.gender,
+        patientAge: String(cert.age),
+        preliminaryDiagnosis: cert.diagnosis,
+        appointmentDepartment: cert.targetDepartment,
+        appointmentWard: '',
+        outpatientDate: cert.admissionDate,
+        applyDepartment: cert.targetDepartment,
+        prescribingDoctorName: cert.doctorName,
+        prescribingDoctorId: cert.doctorId,
+        registrationNo: `ZZ${cert.id.slice(-8).toUpperCase()}`,
+        createdAt: cert.createdAt,
+        updatedAt: cert.createdAt,
+        condition: 'normal',
+        isDaycare: false,
+        depositAmount: 0,
+      };
+      const HospitalCertificatePrintMod = await import('@client/src/components/HospitalCertificatePrint');
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const html = renderToStaticMarkup(<HospitalCertificatePrintMod.default data={printData} />);
+      const container = document.createElement('div');
+      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;';
+      container.innerHTML = html;
+      document.body.appendChild(container);
+      try {
+        const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+        await exportA4PagedImages(container, { fileName: '住院证' });
+      } finally {
+        if (container.parentNode) container.parentNode.removeChild(container);
+      }
+    } catch (err: unknown) {
+      logger.error('导出住院证图片失败', err);
+      toast.error('导出图片失败');
+    }
+  };
+
   /**
    * 更新指定住院证的状态（写入 localStorage）
    * 入院登记成功后调用，将状态从 pending 改为 admitted
@@ -1303,14 +1353,22 @@ export default function AdmissionPage() {
                              >
                                办理入院
                              </button>
-                              <button
-                                type="button"
-                                className="px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors flex items-center gap-1"
-                                onClick={() => handlePrintCertificate(cert)}
-                              >
-                                <Printer size={12} />
-                                打印
-                              </button>
+                               <button
+                                 type="button"
+                                 className="px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors flex items-center gap-1"
+                                 onClick={() => handlePrintCertificate(cert)}
+                               >
+                                 <Printer size={12} />
+                                 打印
+                               </button>
+                               <button
+                                 type="button"
+                                 className="px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors flex items-center gap-1"
+                                 onClick={() => handleExportCertFromList(cert)}
+                               >
+                                 <ImageIcon size={12} />
+                                 导出图片
+                               </button>
                               <button
                                 type="button"
                                 className="px-3 py-1 bg-white border border-red-300 text-red-600 text-xs font-medium rounded hover:bg-red-50 transition-colors flex items-center gap-1"
@@ -1732,14 +1790,22 @@ export default function AdmissionPage() {
              >
                关闭
              </button>
-               <button
-                 type="button"
-                 onClick={handlePrintCert}
-                 className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
-               >
-                 <Printer size={16} />
-                 打印住院证
-               </button>
+                <button
+                  type="button"
+                  onClick={handlePrintCert}
+                  className="px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+                >
+                  <Printer size={16} />
+                  打印住院证
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportCertImage}
+                  className="px-4 py-2 text-sm bg-white border border-slate-300 text-slate-600 rounded hover:bg-slate-50 transition-colors flex items-center gap-1.5"
+                >
+                  <ImageIcon size={16} />
+                  导出图片
+                </button>
                <button
                  type="button"
                  onClick={async () => {

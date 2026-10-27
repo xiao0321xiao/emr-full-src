@@ -7,6 +7,7 @@ import {
   Star,
   Printer,
   Eye,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -104,6 +105,22 @@ export default function QualityFinalPage() {
     window.print();
   };
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content]');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '终末质控' }).catch(() => {});
+      }).catch(() => {});
+      return;
+    }
+    const fallback = document.querySelector('main > div > .space-y-4 > div:nth-child(2), .print-content');
+    if (fallback instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(fallback, { fileName: '终末质控' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -118,10 +135,16 @@ export default function QualityFinalPage() {
             </p>
           </div>
         </div>
-        <Button variant="outline" onClick={handlePrint}>
-          <Printer className="w-4 h-4 mr-1" />
-          打印质控报告
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handlePrint}>
+            <Printer className="w-4 h-4 mr-1" />
+            打印质控报告
+          </Button>
+          <Button variant="outline" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" />
+            导出图片
+          </Button>
+        </div>
       </div>
 
       {/* 统计 */}

@@ -9,6 +9,7 @@ import {
   CheckCircle,
   Plus,
   Trash2,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -19,8 +20,8 @@ import {
   RadioGroupItem,
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import SignatureSelect from '@client/src/components/SignatureSelect';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
@@ -155,6 +156,15 @@ export default function ConsentSelfPayPage() {
     return sum + (parseFloat(it.amount) || 0);
   }, 0);
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content], .consent-content, .print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: '自费知情同意书' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const handlePrint = () => {
     const itemsHtml = form.items.map((it: SelfPayItem) =>
       `<tr><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.name}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.spec || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.unitPrice || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.quantity || '—'}</td><td style="border:1px solid #ccc;padding:6px;text-align:center;">${it.amount || '—'}</td></tr>`
@@ -229,9 +239,9 @@ export default function ConsentSelfPayPage() {
          <div class="signature-col">
            <div class="signature-line-wrap">
              <span class="signature-label">经治医师签名：</span>
-             <span class="signature-line">
-               ${form.doctorSigned ? `<img src="${getDoctorSignature(form.doctorName)}" class="signature-img" alt="医师签名" />` : ''}
-             </span>
+              <span class="signature-line">
+                ${form.doctorSigned ? `<img src="${getSignatureByName(form.doctorName, 'doctor')}" class="signature-img" alt="医师签名" />` : ''}
+              </span>
            </div>
          </div>
        </div>
@@ -253,10 +263,10 @@ export default function ConsentSelfPayPage() {
 
   const handleSubmit = () => { toast.success('同意书已提交'); };
 
-  const handleDoctorSelect = (doctor: { name: string }) => {
+  const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
     setForm((prev) => ({
       ...prev,
-      doctorName: doctor.name,
+      doctorName: person.name,
       doctorSigned: true,
       signatureDate: new Date().toLocaleDateString('zh-CN'),
     }));
@@ -279,8 +289,11 @@ export default function ConsentSelfPayPage() {
             打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
           </div>
           <Button variant="outline" onClick={handlePrint}>
-            <Printer className="w-4 h-4 mr-1" />打印
-          </Button>
+             <Printer className="w-4 h-4 mr-1" />打印
+           </Button>
+           <Button variant="outline" onClick={handleExportImage}>
+             <ImageIcon className="w-4 h-4 mr-1" />导出图片
+           </Button>
           <Button variant="outline" onClick={handleSave}>
             <Save className="w-4 h-4 mr-1" />保存
           </Button>
@@ -524,32 +537,17 @@ export default function ConsentSelfPayPage() {
                     </span>
                   </div>
                  <div>
-                   <label className="text-sm text-slate-600 mb-1 block">
-                     经治医师签名
-                     <span className="text-xs text-blue-500 ml-2">（点击选择签名）</span>
-                   </label>
-                   <div className="flex items-center gap-2 flex-wrap">
-                     <div className="flex items-baseline gap-2 flex-1 min-w-0">
-                         <span className="flex-1 relative border-b border-slate-400 min-w-[80px] pb-0.5 inline-block h-9 overflow-hidden">
-                           {form.doctorSigned ? (
-                             <Image
-                               src={getDoctorSignature(form.doctorName)}
-                               alt="医师签名"
-                               className="object-contain absolute bottom-0 left-0"
-                               style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                             />
-                           ) : null}
-                         </span>
-                     </div>
-                     <div className="flex-shrink-0">
-                      <DoctorSignature
-                        doctorName={form.doctorName}
-                        showImage={form.doctorSigned}
-                        editable
-                        onSelect={handleDoctorSelect}
-                      />
-                    </div>
-                   </div>
+                   <label className="text-sm text-slate-600 mb-1 block">经治医师签名</label>
+                   <SignatureSelect
+                     role="doctor"
+                     value={form.doctorName}
+                     editable
+                     variant="text"
+                     onSelect={handleDoctorSelect}
+                     onRevoke={() => updateField('doctorSigned', false)}
+                     label="经治医师签名"
+                     width={140}
+                   />
                  </div>
                </div>
                <div className="text-right text-xs text-slate-500 mt-3">

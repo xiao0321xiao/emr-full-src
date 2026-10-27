@@ -114,10 +114,11 @@ import type {
    HisNurseSchedule,
     HisScheduleListResponse,
   HospitalCertificate,
-  HospitalCertificateListResponse,
-  CreateHospitalCertificateRequest,
-  UpdateHospitalCertificateRequest,
-} from '@shared/api.interface';
+   HospitalCertificateListResponse,
+   CreateHospitalCertificateRequest,
+   UpdateHospitalCertificateRequest,
+   MedicalRecordsStatisticsResponse,
+ } from '@shared/api.interface';
 
 // ========== DTO ==========
 
@@ -643,6 +644,11 @@ class BatchGenerateUsersDto {
   @Max(5000)
   @Type(() => Number)
   count?: number;
+
+  @IsString()
+  @IsOptional()
+  @IsIn(['admin', 'doctor', 'nurse', 'pharmacist', 'cashier', 'therapist', 'medtech'])
+  role?: 'admin' | 'doctor' | 'nurse' | 'pharmacist' | 'cashier' | 'therapist' | 'medtech';
 }
 
 @Controller('api/his')
@@ -961,6 +967,13 @@ export class HisController {
     return this.hisService.getStatisticsOverview();
   }
 
+  // 病案管理统计：在架病历、本月出院、待归档、借阅中
+  @NeedLogin()
+  @Get('statistics/medical-records')
+  async getMedicalRecordsStatistics(): Promise<MedicalRecordsStatisticsResponse> {
+    return this.hisService.getMedicalRecordsStatistics();
+  }
+
   // ========== HIS 登录 / 登出 ==========
 
   // HIS 系统登录，验证用户名密码，返回 token 和用户信息
@@ -1031,7 +1044,7 @@ export class HisController {
   async batchGenerateUsers(
     @Body() dto: BatchGenerateUsersDto,
   ): Promise<HisBatchGenerateUsersResponse> {
-    return this.hisService.batchGenerateUsers(dto.count ?? 1000);
+    return this.hisService.batchGenerateUsers(dto.count ?? 1000, dto.role);
   }
 
   // 更新用户信息（基本信息 + 角色/科室/职称等扩展字段）

@@ -164,6 +164,8 @@ const menuItems: MenuItem[] = [
     children: [
       { key: 'basic-departments', label: '科室管理', path: '/his/basic/departments' },
       { key: 'basic-doctors', label: '医生档案', path: '/his/doctors' },
+      { key: 'basic-nurses', label: '护士档案', path: '/his/nurses' },
+      { key: 'basic-technicians', label: '医技档案', path: '/his/technicians' },
       { key: 'basic-patients', label: '患者档案', path: '/his/patients' },
       { key: 'basic-drug', label: '药品字典', path: '/his/basic/drug-dict' },
       { key: 'basic-treatment', label: '诊疗项目字典', path: '/his/basic/treatment' },

@@ -13,6 +13,7 @@ import {
   Package,
   Building2,
   Pill as PillIcon,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -32,7 +33,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
@@ -40,6 +41,8 @@ import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { PatientSelect } from '@client/src/components/selectors';
 import { type Patient } from '@client/src/data/patients';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import DoctorSignature from '@client/src/components/DoctorSignature';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 interface PrescriptionDrug {
@@ -65,6 +68,7 @@ export default function EmrPrescriptionPage() {
   const [search, setSearch] = useState('');
   const [drugs, setDrugs] = useState<PrescriptionDrug[]>([]);
   const [showResults, setShowResults] = useState(false);
+  const [signingDoctor, setSigningDoctor] = useState('');
   const [doctorSigned, setDoctorSigned] = useState(false);
   const [patient, setPatient] = useState<Patient | null>(null);
 
@@ -192,6 +196,23 @@ export default function EmrPrescriptionPage() {
     }, 100);
   };
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '处方' }).catch(() => {});
+      }).catch(() => {});
+      return;
+    }
+    // fallback：找主要内容容器
+    const card = document.querySelector('main > div > .space-y-4 > div:nth-child(2)');
+    if (card instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(card, { fileName: '处方' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const handleDoctorSign = async () => {
     if (await showConfirm('确认签署处方吗？')) {
       setDoctorSigned(true);
@@ -231,6 +252,10 @@ export default function EmrPrescriptionPage() {
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印处方
+          </Button>
+          <Button variant="outline" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" />
+            导出图片
           </Button>
           <Button variant="default" onClick={handleSubmit}>
             <Send className="w-4 h-4 mr-1" />

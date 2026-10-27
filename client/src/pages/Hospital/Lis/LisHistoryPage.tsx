@@ -7,6 +7,7 @@ import {
   Download,
   Calendar,
   Eye,
+  Image as ImageIcon,
   Printer,
   ChevronLeft,
   ChevronRight,
@@ -38,6 +39,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 
 interface HistoryRecord {
   id: string;
@@ -179,6 +181,19 @@ export default function LisHistoryPage() {
   const handlePrint = () => {
     if (!selectedRecord) return;
     window.print();
+  };
+
+  const handleExportImage = () => {
+    if (!selectedRecord) return;
+    let node = document.querySelector('[data-print-content]');
+    if (!(node instanceof HTMLElement)) {
+      node = document.querySelector('.print-content, main > div > .space-y-4 > div:nth-child(2)');
+    }
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: '检验历史' }).catch(() => {});
+      }).catch(() => {});
+    }
   };
 
   const handleDownload = (record: HistoryRecord) => {
@@ -494,9 +509,23 @@ export default function LisHistoryPage() {
                 </div>
               </div>
 
-              <div className="text-right text-sm text-slate-500 pt-2 border-t border-slate-200">
-                检验医生：{selectedRecord.inspector || '李检验'} &nbsp;|&nbsp;
-                审核医生：{selectedRecord.reviewer || '乐康'}
+              <div className="text-right text-sm text-slate-500 pt-2 border-t border-slate-200 flex items-center justify-end gap-4 flex-wrap">
+                <SignatureSelect
+                  role="technician"
+                  label="检验技师"
+                  value={selectedRecord.inspector || '李检验'}
+                  editable={false}
+                  variant="text"
+                  width={100}
+                />
+                <SignatureSelect
+                  role="doctor"
+                  label="审核医师"
+                  value={selectedRecord.reviewer || '乐康'}
+                  editable={false}
+                  variant="text"
+                  width={100}
+                />
               </div>
             </div>
           )}
@@ -504,6 +533,10 @@ export default function LisHistoryPage() {
             <Button variant="outline" onClick={handlePrint}>
               <Printer className="w-4 h-4 mr-1" />
               打印
+            </Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1" />
+              导出图片
             </Button>
             <Button variant="outline" onClick={() => { if (selectedRecord) handleDownload(selectedRecord); }}>
               <Download className="w-4 h-4 mr-1" />

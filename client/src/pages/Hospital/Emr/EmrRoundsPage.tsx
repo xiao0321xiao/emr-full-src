@@ -8,17 +8,18 @@ import {
   Printer,
   CheckCircle,
   Clock,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 interface RoundsRecord {
   id: string;
@@ -33,6 +34,7 @@ const INITIAL_RECORDS: RoundsRecord[] = [];
 
 export default function EmrRoundsPage() {
   const [records, setRecords] = useState<RoundsRecord[]>([]);
+  const [signingDoctor, setSigningDoctor] = useState('');
   const [showNew, setShowNew] = useState(false);
   const [newContent, setNewContent] = useState('');
   const [level, setLevel] = useState<RoundsRecord['level']>('主治医师');
@@ -44,6 +46,7 @@ export default function EmrRoundsPage() {
   useEffect(() => {
     if (!patient) {
       setRecords([]);
+      setSigningDoctor('');
       setShowNew(false);
       setNewContent('');
       return;
@@ -52,14 +55,23 @@ export default function EmrRoundsPage() {
       const key = `${STORAGE_KEY}_${patient.id}`;
       const saved = localStorage.getItem(key);
       if (saved) {
-        setRecords(JSON.parse(saved));
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setRecords(parsed);
+          setSigningDoctor('');
+        } else {
+          setRecords(parsed.records || []);
+          setSigningDoctor(parsed.signingDoctor || '');
+        }
       } else {
         setRecords([]);
+        setSigningDoctor('');
       }
       setShowNew(false);
       setNewContent('');
     } catch {
       setRecords([]);
+      setSigningDoctor('');
     }
   }, [patient]);
 
@@ -68,11 +80,11 @@ export default function EmrRoundsPage() {
     if (!patient) return;
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify(records));
+      localStorage.setItem(key, JSON.stringify({ records, signingDoctor }));
     } catch {
       // ignore
     }
-  }, [records, patient]);
+  }, [records, signingDoctor, patient]);
 
   const handleAdd = () => {
     if (!newContent.trim()) {
@@ -102,6 +114,23 @@ export default function EmrRoundsPage() {
     setTimeout(() => {
       window.print();
     }, 100);
+  };
+
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '查房记录' }).catch(() => {});
+      }).catch(() => {});
+      return;
+    }
+    // fallback：找主要内容容器
+    const card = document.querySelector('main > div > .space-y-4 > div:nth-child(2)');
+    if (card instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(card, { fileName: '查房记录' }).catch(() => {});
+      }).catch(() => {});
+    }
   };
 
   const handleSubmit = () => {
@@ -139,6 +168,10 @@ export default function EmrRoundsPage() {
           <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
+          </Button>
+          <Button variant="outline" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" />
+            导出图片
           </Button>
           <Button variant="outline" onClick={handleSubmit}>
             <CheckCircle className="w-4 h-4 mr-1" />
@@ -218,7 +251,7 @@ export default function EmrRoundsPage() {
                         {record.content}
                       </p>
                       <div className="flex justify-end mt-3 pt-2 border-t border-slate-100">
-                        <DoctorSignature doctorName={record.doctor} showImage={record.signed} />
+                        <span className="text-xs text-slate-400">查房医师：{record.doctor}</span>
                       </div>
                     </CardContent>
                   </Card>
@@ -226,6 +259,27 @@ export default function EmrRoundsPage() {
               ))}
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* 签名区 */}
+      <Card>
+        <CardContent className="py-4 flex justify-end">
+          <SignatureSelect
+            role="doctor"
+            value={signingDoctor || undefined}
+            label="医师签名"
+            editable
+            variant="text"
+            onSelect={(doc) => {
+              setSigningDoctor(doc.name);
+              toast.success('签名成功');
+            }}
+            onRevoke={() => {
+              setSigningDoctor('');
+              toast.info('已撤销签名');
+            }}
+          />
         </CardContent>
       </Card>
 
@@ -259,15 +313,9 @@ export default function EmrRoundsPage() {
                     <span>医师：{record.doctor}</span>
                   </div>
                   <pre className="print-pre">{record.content}</pre>
-                  {record.signed && (
-                    <div className="print-note-sign">
-                       <Image
-                         src={getDoctorSignature(record.doctor)}
-                         alt="医师签名"
-                         style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                       />
-                    </div>
-                  )}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
+                    <span style={{ fontSize: '13px', color: '#64748b' }}>查房医师：{record.doctor}</span>
+                  </div>
                 </div>
               ))
             )}
@@ -275,13 +323,15 @@ export default function EmrRoundsPage() {
           <div className="print-signature-block">
             <div className="print-signature-row">
               <div className="print-signature-label">医师签名：</div>
-              <div className="print-signature-img">
-                 <Image
-                   src={getDoctorSignature('乐可')}
-                   alt="医师签名"
-                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                 />
-              </div>
+               <div className="print-signature-img">
+                 {signingDoctor && (
+                    <Image
+                      src={getSignatureByName(signingDoctor, 'doctor')}
+                      alt="医师签名"
+                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                    />
+                 )}
+               </div>
             </div>
             <div className="print-signature-row">
               <div className="print-signature-label">日期：</div>

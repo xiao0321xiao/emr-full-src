@@ -20,6 +20,7 @@ import {
   Bone,
   Activity,
   Printer,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -275,6 +276,15 @@ export default function ProgressPage() {
     setViewMode('list');
   };
 
+  const handleExportImage = () => {
+    const node = document.getElementById('print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '病程记录' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const formatPatientInfo = (patient: HisInpatient) => {
     const admissionDate = patient.admissionDate
       ? new Date(patient.admissionDate).toLocaleDateString('zh-CN')
@@ -408,7 +418,7 @@ export default function ProgressPage() {
             {viewMode === 'write' && (
               <div className="bg-white rounded-lg shadow-sm overflow-hidden flex-1 flex flex-col">
                 {/* 打印按钮栏 */}
-                <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex justify-end print:hidden">
+                <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex justify-end gap-2 print:hidden">
                   <button
                     type="button"
                     onClick={() => window.print()}
@@ -417,6 +427,15 @@ export default function ProgressPage() {
                   >
                     <Printer size={14} />
                     打印
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportImage}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-600 text-sm rounded-md hover:bg-white transition-colors"
+                    aria-label="导出病程记录图片"
+                  >
+                    <ImageIcon size={14} />
+                    导出图片
                   </button>
                 </div>
                 <div id="print-content" className="p-4 flex-1 overflow-y-auto">

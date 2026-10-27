@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer, X } from 'lucide-react';
+import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer, X, Image as ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -39,6 +39,8 @@ import { exportToCsv } from '@client/src/utils/csv-export';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 import { User } from 'lucide-react';
+import SignatureSelect from '@client/src/components/SignatureSelect';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 interface DiagnosisItem {
   key: string;
@@ -77,6 +79,9 @@ interface SurgeryRecord {
   process: string;
   preDiagnosis: DiagnosisItem[];
   postDiagnosis: DiagnosisItem[];
+  surgeonSign: string;
+  anesthetistSign: string;
+  scrubNurseSign: string;
 }
 
 const MOCK_RECORDS: SurgeryRecord[] = [];
@@ -95,6 +100,9 @@ interface FormData {
   process: string;
   preDiagnosis: DiagnosisItem[];
   postDiagnosis: DiagnosisItem[];
+  surgeonSign: string;
+  anesthetistSign: string;
+  scrubNurseSign: string;
 }
 
 const emptyForm: FormData = {
@@ -111,6 +119,9 @@ const emptyForm: FormData = {
   process: '',
   preDiagnosis: [],
   postDiagnosis: [],
+  surgeonSign: '',
+  anesthetistSign: '',
+  scrubNurseSign: '',
 };
 
 const ROOMS = ['OR-01', 'OR-02', 'OR-03', 'OR-04', 'OR-05', 'OR-06', 'OR-07', 'OR-08'];
@@ -260,6 +271,30 @@ export default function SurgeryRecordPage() {
 
   const resetForm = () => setFormData(emptyForm);
 
+  // ===== 查看态签名选择 =====
+  const handleViewSignSelect = (
+    field: 'surgeonSign' | 'anesthetistSign' | 'scrubNurseSign',
+    name: string,
+  ) => {
+    if (!viewItem) return;
+    const updated: SurgeryRecord = { ...viewItem, [field]: name };
+    setViewItem(updated);
+    setRecords((prev) =>
+      prev.map((item) => (item.id === viewItem.id ? updated : item)),
+    );
+  };
+
+  const handleViewSignRevoke = (
+    field: 'surgeonSign' | 'anesthetistSign' | 'scrubNurseSign',
+  ) => {
+    if (!viewItem) return;
+    const updated: SurgeryRecord = { ...viewItem, [field]: '' };
+    setViewItem(updated);
+    setRecords((prev) =>
+      prev.map((item) => (item.id === viewItem.id ? updated : item)),
+    );
+  };
+
   const handleAdd = () => { resetForm(); setShowAddDialog(true); };
   const handleView = (r: SurgeryRecord) => { setViewItem(r); setShowViewDialog(true); };
   const handleEdit = (r: SurgeryRecord) => {
@@ -278,6 +313,9 @@ export default function SurgeryRecordPage() {
       process: r.process,
       preDiagnosis: r.preDiagnosis ? [...r.preDiagnosis] : [],
       postDiagnosis: r.postDiagnosis ? [...r.postDiagnosis] : [],
+      surgeonSign: r.surgeonSign || '',
+      anesthetistSign: r.anesthetistSign || '',
+      scrubNurseSign: r.scrubNurseSign || '',
     });
     setShowEditDialog(true);
   };
@@ -312,9 +350,12 @@ export default function SurgeryRecordPage() {
   .info-label { font-weight: bold; }
   .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
   .content-box { border: 1px solid #ddd; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fafafa; }
-  .signature-block { margin-top: 40px; display: flex; justify-content: space-between; }
-  .signature-col { text-align: center; }
-  .signature-line { border-bottom: 1px solid #000; width: 120px; height: 40px; margin: 0 auto; }
+   .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
+   .signature-col { flex: 1; }
+   .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+   .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 32px; position: relative; overflow: hidden; }
+   .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; transform: rotate(-6deg); opacity: 0.85; }
 </style></head><body style="visibility: visible !important; display: block !important;">
   <div class="print-header">
     <div class="print-title">奶龙国第一人民医院 手术记录</div>
@@ -339,20 +380,32 @@ export default function SurgeryRecordPage() {
   <div class="content-box">${r.postDiagnosis && r.postDiagnosis.length > 0 ? r.postDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、') : '无'}</div>
   <div class="section-title">手术过程</div>
   <div class="content-box">${r.process || '—'}</div>
-  <div class="signature-block">
-    <div class="signature-col">
-      <div class="signature-line"></div>
-      <div style="font-size: 12px; margin-top: 4px;">主刀医师签名</div>
-    </div>
-    <div class="signature-col">
-      <div class="signature-line"></div>
-      <div style="font-size: 12px; margin-top: 4px;">麻醉医师签名</div>
-    </div>
-    <div class="signature-col">
-      <div class="signature-line"></div>
-      <div style="font-size: 12px; margin-top: 4px;">巡回护士签名</div>
-    </div>
-  </div>
+   <div class="signature-block">
+     <div class="signature-col">
+       <div class="signature-line-wrap">
+         <span class="signature-label">主刀医生签名：</span>
+         <span class="signature-line">
+           ${r.surgeonSign ? `<img src="${getSignatureByName(r.surgeonSign, 'doctor')}" class="signature-img" alt="主刀医生签名" />` : ''}
+         </span>
+       </div>
+     </div>
+     <div class="signature-col">
+       <div class="signature-line-wrap">
+         <span class="signature-label">麻醉医师签名：</span>
+         <span class="signature-line">
+            ${r.anesthetistSign ? `<img src="${getSignatureByName(r.anesthetistSign, 'doctor')}" class="signature-img" alt="麻醉医师签名" />` : ''}
+         </span>
+       </div>
+     </div>
+     <div class="signature-col">
+       <div class="signature-line-wrap">
+         <span class="signature-label">巡回护士签名：</span>
+         <span class="signature-line">
+           ${r.scrubNurseSign ? `<img src="${getSignatureByName(r.scrubNurseSign, 'nurse')}" class="signature-img" alt="巡回护士签名" />` : ''}
+         </span>
+       </div>
+     </div>
+   </div>
 </body></html>
 `;
 
@@ -422,6 +475,18 @@ export default function SurgeryRecordPage() {
         tryPrint();
       }
     }, 1500);
+  };
+
+  const handleExportImage = () => {
+    let node = document.querySelector('[data-print-content]');
+    if (!(node instanceof HTMLElement)) {
+      node = document.querySelector('.print-content, main > div > .space-y-4 > div:nth-child(2)');
+    }
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: '手术记录' }).catch(() => {});
+      }).catch(() => {});
+    }
   };
 
   const validateForm = (): boolean => {
@@ -710,17 +775,53 @@ export default function SurgeryRecordPage() {
           )}
         />
       </div>
-      <div className="space-y-1">
-        <Label className="text-xs">手术过程</Label>
-        <Textarea
-          className="min-h-[120px] text-sm"
-          value={formData.process}
-          onChange={(e) => setFormData({ ...formData, process: e.target.value })}
-          placeholder="请描述手术过程..."
-        />
-      </div>
-    </div>
-  );
+       <div className="space-y-1">
+         <Label className="text-xs">手术过程</Label>
+         <Textarea
+           className="min-h-[120px] text-sm"
+           value={formData.process}
+           onChange={(e) => setFormData({ ...formData, process: e.target.value })}
+           placeholder="请描述手术过程..."
+         />
+       </div>
+
+       <div className="pt-2 border-t border-slate-200">
+         <Label className="text-xs mb-2 block">签名</Label>
+         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+           <SignatureSelect
+             role="doctor"
+             label="主刀医生签名"
+             value={formData.surgeonSign}
+             editable
+             variant="text"
+             onSelect={(p) => setFormData({ ...formData, surgeonSign: p.name })}
+             onRevoke={() => setFormData({ ...formData, surgeonSign: '' })}
+             width={110}
+           />
+            <SignatureSelect
+              role="doctor"
+              label="麻醉医师签名"
+              value={formData.anesthetistSign}
+              editable
+              variant="text"
+              onSelect={(p) => setFormData({ ...formData, anesthetistSign: p.name })}
+              onRevoke={() => setFormData({ ...formData, anesthetistSign: '' })}
+              width={110}
+            />
+           <SignatureSelect
+             role="nurse"
+             label="巡回护士签名"
+             value={formData.scrubNurseSign}
+             editable
+             variant="text"
+             onSelect={(p) => setFormData({ ...formData, scrubNurseSign: p.name })}
+             onRevoke={() => setFormData({ ...formData, scrubNurseSign: '' })}
+             width={110}
+           />
+         </div>
+       </div>
+     </div>
+   );
 
   return (
     <div className="space-y-4">
@@ -922,10 +1023,50 @@ export default function SurgeryRecordPage() {
                 <div className="text-xs text-slate-400">手术过程</div>
                 <div className="text-sm text-slate-700 bg-slate-50 rounded p-3 whitespace-pre-wrap">{viewItem.process || ''}</div>
               </div>
+              <div className="space-y-1 pt-2 border-t border-slate-200">
+                <div className="text-xs text-slate-400 mb-2">签名</div>
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                  <SignatureSelect
+                    role="doctor"
+                    label="主刀医生签名"
+                    value={viewItem.surgeonSign}
+                    editable
+                    variant="text"
+                    onSelect={(p) => handleViewSignSelect('surgeonSign', p.name)}
+                    onRevoke={() => handleViewSignRevoke('surgeonSign')}
+                    width={110}
+                  />
+                  <SignatureSelect
+                    role="doctor"
+                    label="麻醉医师签名"
+                    value={viewItem.anesthetistSign}
+                    editable
+                    variant="text"
+                    onSelect={(p) => handleViewSignSelect('anesthetistSign', p.name)}
+                    onRevoke={() => handleViewSignRevoke('anesthetistSign')}
+                    width={110}
+                  />
+                  <SignatureSelect
+                    role="nurse"
+                    label="巡回护士签名"
+                    value={viewItem.scrubNurseSign}
+                    editable
+                    variant="text"
+                    onSelect={(p) => handleViewSignSelect('scrubNurseSign', p.name)}
+                    onRevoke={() => handleViewSignRevoke('scrubNurseSign')}
+                    width={110}
+                  />
+                </div>
+              </div>
             </div>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
+            {viewItem?.status === 'completed' && (
+              <Button variant="outline" onClick={handleExportImage}>
+                <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
+              </Button>
+            )}
             {viewItem?.status === 'completed' && (
               <Button onClick={() => viewItem && handlePrint(viewItem)}>
                 <Printer className="w-4 h-4 mr-1" /> 打印

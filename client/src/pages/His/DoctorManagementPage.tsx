@@ -160,7 +160,16 @@ export default function DoctorManagementPage() {
     };
 
     if (editingId) {
-      apiUpdateUser(editingId, { introduction: bio.trim() })
+      apiUpdateUser(editingId, {
+        realName: name.trim(),
+        title: title.trim(),
+        level: level || undefined,
+        department: trimmedNames[0] || undefined,
+        departmentId: departmentIds[0] || undefined,
+        specialty: specialty.trim() || undefined,
+        introduction: bio.trim() || undefined,
+        signatureUrl: signaturePreview || undefined,
+      })
         .then(() => {
           toast.success('医生信息已更新');
           void loadDoctors();

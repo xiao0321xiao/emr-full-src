@@ -6,9 +6,7 @@ import {
   BarChart3,
   TrendingUp,
   ShieldCheck,
-  Target,
   Lightbulb,
-  BookOpen,
   FileText,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -33,7 +31,7 @@ interface FeatureCard {
 }
 
 const stats: StatCard[] = [
-  { label: '质控指标达标率', value: '0', unit: '%', icon: Target, color: 'bg-purple-500' },
+  { label: '质控指标达标率', value: '0', unit: '%', icon: Gauge, color: 'bg-purple-500' },
   { label: '病历合格率', value: '0', unit: '%', icon: ClipboardCheck, color: 'bg-blue-500' },
   { label: '不良事件数', value: '0', unit: '件', icon: AlertTriangle, color: 'bg-amber-500' },
   { label: '本月质控检查', value: '0', unit: '次', icon: FileCheck, color: 'bg-indigo-500' },
@@ -46,6 +44,21 @@ const features: FeatureCard[] = [
   { name: '质量考核', description: '科室与个人医疗质量考核管理', icon: ShieldCheck, color: 'text-indigo-600', iconBg: 'bg-indigo-50' },
   { name: '持续改进', description: 'PDCA 质量持续改进项目管理', icon: TrendingUp, color: 'text-emerald-600', iconBg: 'bg-emerald-50' },
   { name: '质控报表', description: '质量统计报表、分析报告导出', icon: BarChart3, color: 'text-rose-600', iconBg: 'bg-rose-50' },
+];
+
+interface QualityGoal {
+  name: string;
+  current: number;
+  target: number;
+  unit: string;
+  reverse?: boolean;
+}
+
+const qualityGoals: QualityGoal[] = [
+  { name: '病历甲级率', current: 0, target: 95, unit: '%' },
+  { name: '三日确诊率', current: 0, target: 95, unit: '%' },
+  { name: '院内感染率', current: 0, target: 8, unit: '%', reverse: true },
+  { name: '不良事件上报率', current: 0, target: 100, unit: '%' },
 ];
 
 export default function QualityControlPage() {
@@ -68,7 +81,7 @@ export default function QualityControlPage() {
       </div>
 
       {/* 统计卡片 */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-4 gap-4" data-ai-section-type="card-stat">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
@@ -100,7 +113,7 @@ export default function QualityControlPage() {
       {/* 功能入口卡片 */}
       <div>
         <h2 className="text-base font-semibold text-slate-800 mb-3">功能入口</h2>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-3 gap-4" data-ai-section-type="card-menu">
           {features.map((feature) => {
             const Icon = feature.icon;
             return (
@@ -147,12 +160,7 @@ export default function QualityControlPage() {
             <span className="text-sm text-slate-500">2024 年度</span>
           </div>
           <div className="space-y-3">
-            {[
-              { name: '病历甲级率', current: 94.2, target: 95, unit: '%' },
-              { name: '三日确诊率', current: 97.8, target: 95, unit: '%' },
-              { name: '院内感染率', current: 3.2, target: 8, unit: '%', reverse: true },
-              { name: '不良事件上报率', current: 98.5, target: 100, unit: '%' },
-            ].map((item) => {
+            {qualityGoals.map((item) => {
               const pct = item.reverse
                 ? Math.max(0, ((item.target - item.current) / item.target) * 100 + 50)
                 : (item.current / item.target) * 100;

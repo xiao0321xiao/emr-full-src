@@ -61,7 +61,11 @@ export function useSchedules() {
   const [schedules, setSchedules] = useState<ScheduleItem[]>(() => loadSchedules());
 
   useEffect(() => {
-    saveSchedules(schedules);
+    try {
+      saveSchedules(schedules);
+    } catch {
+      // localStorage 写入失败（配额超限/隐私模式等），静默降级，不阻塞渲染
+    }
   }, [schedules]);
 
   const addSchedule = useCallback((item: Omit<ScheduleItem, 'id' | 'booked' | 'status' | 'createdAt'>) => {
@@ -155,7 +159,11 @@ export function useAppointments() {
   const [appointments, setAppointments] = useState<AppointmentRecord[]>(() => loadAppointments());
 
   useEffect(() => {
-    saveAppointments(appointments);
+    try {
+      saveAppointments(appointments);
+    } catch {
+      // localStorage 写入失败（配额超限/隐私模式等），静默降级，不阻塞渲染
+    }
   }, [appointments]);
 
   const addAppointment = useCallback((item: Omit<AppointmentRecord, 'id' | 'status' | 'createdAt'>) => {

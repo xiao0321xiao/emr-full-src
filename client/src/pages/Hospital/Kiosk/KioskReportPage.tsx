@@ -10,6 +10,7 @@ import {
   Clock,
   AlertCircle,
   User,
+  Image as ImageIcon,
 } from 'lucide-react';
 import * as api from '@client/src/api/his';
 import type { HisDepartment, HisUser } from '@shared/api.interface';
@@ -114,6 +115,23 @@ export default function KioskReportPage() {
       setPrinting(false);
       setPrintSuccess(true);
     }, 2000);
+  };
+
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '检验报告' }).catch(() => {});
+      }).catch(() => {});
+      return;
+    }
+    // fallback：报告预览卡片
+    const card = document.querySelector('.bg-white.border-2.border-slate-200.rounded-2xl');
+    if (card instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(card, { fileName: '检验报告' }).catch(() => {});
+      }).catch(() => {});
+    }
   };
 
   return (
@@ -352,6 +370,13 @@ export default function KioskReportPage() {
                 >
                   <Printer size={20} />
                   打印报告
+                </button>
+                <button
+                  onClick={handleExportImage}
+                  className="w-full bg-slate-50 text-slate-700 font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2 border border-slate-200 active:scale-98"
+                >
+                  <ImageIcon size={18} />
+                  导出图片
                 </button>
                 <button
                   className="w-full bg-emerald-50 text-emerald-700 font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2 border border-emerald-200 active:scale-98"

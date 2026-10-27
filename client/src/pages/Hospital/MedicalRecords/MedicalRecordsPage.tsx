@@ -12,12 +12,14 @@ import {
   Users,
   Layers,
 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@client/src/components/ui/card';
+import { getMedicalRecordsStatistics } from '@client/src/api/his';
 
 interface StatCard {
   label: string;
-  value: string;
+  value: number;
   unit: string;
   icon: React.ComponentType<{ size?: number; className?: string }>;
   color: string;
@@ -31,13 +33,6 @@ interface FeatureCard {
   iconBg: string;
 }
 
-const stats: StatCard[] = [
-  { label: '在架病历', value: '0', unit: '份', icon: FileArchive, color: 'bg-indigo-500' },
-  { label: '本月出院', value: '0', unit: '份', icon: Users, color: 'bg-blue-500' },
-  { label: '待归档', value: '0', unit: '份', icon: Clock, color: 'bg-amber-500' },
-  { label: '借阅中', value: '0', unit: '份', icon: Layers, color: 'bg-slate-500' },
-];
-
 const features: FeatureCard[] = [
   { name: '病案归档', description: '出院病历回收、整理、归档管理', icon: Archive, color: 'text-indigo-600', iconBg: 'bg-indigo-50' },
   { name: '病案借阅', description: '病历借阅申请、审批、归还登记', icon: BookMarked, color: 'text-blue-600', iconBg: 'bg-blue-50' },
@@ -48,6 +43,47 @@ const features: FeatureCard[] = [
 ];
 
 export default function MedicalRecordsPage() {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['medical-records-statistics'],
+    queryFn: getMedicalRecordsStatistics,
+    retry: false,
+  });
+
+  if (error) {
+    // 接口报错时静默，展示 0
+  }
+
+  const stats: StatCard[] = [
+    {
+      label: '在架病历',
+      value: isLoading || error || !data ? 0 : data.inShelf,
+      unit: '份',
+      icon: FileArchive,
+      color: 'bg-indigo-500',
+    },
+    {
+      label: '本月出院',
+      value: isLoading || error || !data ? 0 : data.dischargedThisMonth,
+      unit: '份',
+      icon: Users,
+      color: 'bg-blue-500',
+    },
+    {
+      label: '待归档',
+      value: isLoading || error || !data ? 0 : data.pendingArchive,
+      unit: '份',
+      icon: Clock,
+      color: 'bg-amber-500',
+    },
+    {
+      label: '借阅中',
+      value: isLoading || error || !data ? 0 : data.borrowing,
+      unit: '份',
+      icon: Layers,
+      color: 'bg-slate-500',
+    },
+  ];
+
   const handleFeatureClick = (name: string) => {
     toast.info(`${name}功能开发中，敬请期待`);
   };
@@ -67,7 +103,7 @@ export default function MedicalRecordsPage() {
       </div>
 
       {/* 统计卡片 */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-4 gap-4" data-ai-section-type="card-stat">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
@@ -94,7 +130,7 @@ export default function MedicalRecordsPage() {
       {/* 功能入口卡片 */}
       <div>
         <h2 className="text-base font-semibold text-slate-800 mb-3">功能入口</h2>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-3 gap-4" data-ai-section-type="card-menu">
           {features.map((feature) => {
             const Icon = feature.icon;
             return (

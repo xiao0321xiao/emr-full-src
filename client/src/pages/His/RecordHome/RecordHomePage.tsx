@@ -13,6 +13,7 @@ import {
   Scissors,
   DollarSign,
   PenTool,
+  Image as ImageIcon,
 } from 'lucide-react';
 import * as api from '@client/src/api';
 import type { HisInpatient, HisInpatientRecordHome } from '@shared/api.interface';
@@ -324,6 +325,15 @@ export default function RecordHomePage() {
     window.print();
   };
 
+  const handleExportImage = () => {
+    const node = document.getElementById('print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '病历首页' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const totalFee =
     Number(feeDetail.bedFee) +
     Number(feeDetail.drugFee) +
@@ -423,6 +433,10 @@ export default function RecordHomePage() {
               <Button variant="outline" onClick={handlePrint}>
                 <Printer className="w-4 h-4" />
                 打印
+              </Button>
+              <Button variant="outline" onClick={handleExportImage}>
+                <ImageIcon className="w-4 h-4" />
+                导出图片
               </Button>
               <Button
                 onClick={handleSave}

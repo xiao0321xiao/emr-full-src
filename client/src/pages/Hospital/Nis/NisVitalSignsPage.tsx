@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Thermometer, Plus, Search, Download, Save, Printer, Edit, X, CheckCircle } from 'lucide-react';
+import { Thermometer, Plus, Search, Download, Save, Printer, Edit, X, CheckCircle, Image as ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -115,6 +115,18 @@ export default function NisVitalSignsPage() {
     window.print();
   };
 
+  const handleExportImage = () => {
+    let node = document.querySelector('[data-print-content]');
+    if (!(node instanceof HTMLElement)) {
+      node = document.querySelector('.print-content, main > div > .space-y-4 > div:nth-child(2)');
+    }
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: '体温单' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const handleExport = () => {
     const headers = ['患者', '床号', '测量时间', '体温(℃)', '脉搏(次/分)', '呼吸(次/分)', '血压(mmHg)', '血氧饱和度 SpO₂(%)', '护士'];
     const rows = filtered.map((r) => [
@@ -194,6 +206,9 @@ export default function NisVitalSignsPage() {
           </Button>
           <Button variant="outline" size="sm" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" /> 打印体温单
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportImage}>
+            <ImageIcon className="w-4 h-4 mr-1" /> 导出图片
           </Button>
         </div>
       </div>

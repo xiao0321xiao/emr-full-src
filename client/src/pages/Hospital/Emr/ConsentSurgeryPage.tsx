@@ -9,6 +9,7 @@ import {
   Calendar,
   AlertTriangle,
   CheckCircle,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -27,7 +28,7 @@ import {
   RadioGroupItem,
 } from '@client/src/components/ui/radio-group';
 import { Label } from '@client/src/components/ui/label';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import SignatureSelect from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
@@ -37,7 +38,7 @@ import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, type IcdEntry } from '@client/src/data/icd-search';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 const SURGERY_RISKS = [
   { id: 'r1', name: '麻醉意外（药物过敏、呼吸心跳骤停等）' },
@@ -243,6 +244,15 @@ export default function ConsentSurgeryPage() {
     toast.success('手术同意书已提交');
   };
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content], .consent-content, .print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: '手术知情同意书' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const handlePrint = () => {
     const riskLabels = selectedRisks
       .map((id: string) => SURGERY_RISKS.find((o) => o.id === id)?.name)
@@ -342,13 +352,13 @@ export default function ConsentSurgeryPage() {
            <div class="signature-col">
              <div class="signature-label-row">经治医师签名：</div>
              <div class="signature-line">
-               ${doctorSigned ? `<img src="${getDoctorSignature(surgeonName)}" class="signature-img" alt="经治医师签名" />` : ''}
+               ${doctorSigned ? `<img src="${getSignatureByName(surgeonName, 'doctor')}" class="signature-img" alt="经治医师签名" />` : ''}
              </div>
            </div>
            <div class="signature-col">
              <div class="signature-label-row">上级医师签名：</div>
              <div class="signature-line">
-               ${seniorDoctorSigned ? `<img src="${getDoctorSignature(seniorDoctorName)}" class="signature-img" alt="上级医师签名" />` : ''}
+                ${seniorDoctorSigned ? `<img src="${getSignatureByName(seniorDoctorName, 'doctor')}" class="signature-img" alt="上级医师签名" />` : ''}
              </div>
            </div>
          </div>
@@ -364,13 +374,13 @@ export default function ConsentSurgeryPage() {
     printWindow.document.close();
   };
 
-  const handleDoctorSelect = (doctor: { name: string }) => {
-    setSurgeonName(doctor.name);
+  const handleDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
+    setSurgeonName(person.name);
     setDoctorSigned(true);
   };
 
-  const handleSeniorDoctorSelect = (doctor: { name: string }) => {
-    setSeniorDoctorName(doctor.name);
+  const handleSeniorDoctorSelect = (person: { id: string; name: string; title: string; department: string }) => {
+    setSeniorDoctorName(person.name);
     setSeniorDoctorSigned(true);
   };
 
@@ -497,8 +507,12 @@ export default function ConsentSurgeryPage() {
               打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
            </div>
            <Button variant="outline" onClick={handlePrint}>
-             <Printer className="w-4 h-4 mr-1" />
-             打印
+              <Printer className="w-4 h-4 mr-1" />
+              打印
+            </Button>
+           <Button variant="outline" onClick={handleExportImage}>
+             <ImageIcon className="w-4 h-4 mr-1" />
+             导出图片
            </Button>
           <Button variant="outline" onClick={handleSave}>
             <Save className="w-4 h-4 mr-1" />
@@ -876,62 +890,34 @@ export default function ConsentSurgeryPage() {
                      </div>
                    </div>
 
-                 {/* 医师签名 */}
-                 <div className="mt-4 pt-3 border-t border-dashed border-slate-300">
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="flex items-end justify-between gap-2 flex-wrap">
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm text-slate-600 mb-1">经治医师签名：</div>
-                           <div className="relative border-b border-slate-400 min-h-[36px] overflow-hidden">
-                             {doctorSigned ? (
-                               <Image
-                                 src={getDoctorSignature(surgeonName)}
-                                 alt="医师签名"
-                                  className="object-contain absolute bottom-0 left-0"
-                                  style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                               />
-                             ) : null}
-                           </div>
-                        </div>
-                       <div className="flex-shrink-0">
-                         <DoctorSignature
-                           doctorName={surgeonName}
-                           showImage={doctorSigned}
+                  {/* 医师签名 */}
+                  <div className="mt-4 pt-3 border-t border-dashed border-slate-300">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                       <div>
+                         <SignatureSelect
+                           role="doctor"
+                           value={surgeonName}
                            editable
-                           buttonMode
+                           variant="text"
                            onSelect={handleDoctorSelect}
                            onRevoke={() => setDoctorSigned(false)}
-                           label="点击签名"
+                           label="经治医师签名"
+                           width={140}
                          />
                        </div>
-                     </div>
-                      <div className="flex items-end justify-between gap-2 flex-wrap">
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm text-slate-600 mb-1">上级医师签名：</div>
-                           <div className="relative border-b border-slate-400 min-h-[36px] overflow-hidden">
-                             {seniorDoctorSigned ? (
-                               <Image
-                                 src={getDoctorSignature(seniorDoctorName)}
-                                 alt="上级医师签名"
-                                  className="object-contain absolute bottom-0 left-0"
-                                  style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
-                               />
-                             ) : null}
-                           </div>
-                        </div>
-                       <div className="flex-shrink-0">
-                         <DoctorSignature
-                           doctorName={seniorDoctorName}
-                           showImage={seniorDoctorSigned}
+                       <div>
+                         <SignatureSelect
+                           role="doctor"
+                           value={seniorDoctorName}
                            editable
-                           buttonMode
+                           variant="text"
                            onSelect={handleSeniorDoctorSelect}
                            onRevoke={() => setSeniorDoctorSigned(false)}
-                           label="点击签名"
+                           label="上级医师签名"
+                           width={140}
                          />
                        </div>
-                     </div>
-                   </div>
+                    </div>
                       <div 
                         className="text-right mt-3 flex items-end justify-end"
                         style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}

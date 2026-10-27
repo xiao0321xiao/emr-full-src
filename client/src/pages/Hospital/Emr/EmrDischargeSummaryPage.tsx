@@ -10,18 +10,19 @@ import {
   User,
   Calendar,
   FileText,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
-import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 const MOCK_DISCHARGE_SUMMARY = `患者李仁杰，男，58岁，因"反复胸痛3年，加重3天"于2024年01月10日入院，于2024年01月20日出院，住院10天。
 
@@ -83,7 +84,7 @@ export default function EmrDischargeSummaryPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [content, setContent] = useState('');
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
-  const [doctorSigned, setDoctorSigned] = useState(false);
+  const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useState<Patient | null>(null);
 
   const STORAGE_KEY = 'emr_discharge_summary';
@@ -92,7 +93,7 @@ export default function EmrDischargeSummaryPage() {
   useEffect(() => {
     if (!patient) {
       setContent('');
-      setDoctorSigned(false);
+      setSigningDoctor('');
       setStatus('draft');
       setIsEditing(false);
       return;
@@ -103,17 +104,17 @@ export default function EmrDischargeSummaryPage() {
       if (saved) {
         const data = JSON.parse(saved);
         setContent(data.content || '');
-        setDoctorSigned(!!data.doctorSigned);
+        setSigningDoctor(data.signingDoctor || '');
         setStatus(data.status || 'draft');
       } else {
         setContent('');
-        setDoctorSigned(false);
+        setSigningDoctor('');
         setStatus('draft');
       }
       setIsEditing(false);
     } catch {
       setContent('');
-      setDoctorSigned(false);
+      setSigningDoctor('');
       setStatus('draft');
     }
   }, [patient]);
@@ -125,7 +126,7 @@ export default function EmrDischargeSummaryPage() {
     }
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ content, doctorSigned, status }));
+      localStorage.setItem(key, JSON.stringify({ content, signingDoctor, status }));
       setIsEditing(false);
       toast.success('出院小结已保存');
     } catch {
@@ -146,21 +147,26 @@ export default function EmrDischargeSummaryPage() {
     }, 100);
   };
 
+  const handleExportImage = () => {
+    const node = document.querySelector('[data-print-content]') || document.querySelector('.print-content');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '出院小结' }).catch(() => {});
+      }).catch(() => {});
+      return;
+    }
+    // fallback：找主要内容容器
+    const card = document.querySelector('main > div > .space-y-4 > div:nth-child(2)');
+    if (card instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(card, { fileName: '出院小结' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const printDate = new Date().toLocaleDateString('zh-CN');
 
-  const handleDoctorSign = async () => {
-    if (await showConfirm('确认签署出院小结吗？')) {
-      setDoctorSigned(true);
-      toast.success('签名成功');
-    }
-  };
 
-  const handleDoctorRevoke = async () => {
-    if (await showConfirm('确认撤销签名吗？')) {
-      setDoctorSigned(false);
-      toast.info('已撤销签名');
-    }
-  };
 
   return (
     <div className="space-y-4">
@@ -203,6 +209,10 @@ export default function EmrDischargeSummaryPage() {
               <Button variant="outline" onClick={handlePrint}>
                 <Printer className="w-4 h-4 mr-1" />
                 打印
+              </Button>
+              <Button variant="outline" onClick={handleExportImage}>
+                <ImageIcon className="w-4 h-4 mr-1" />
+                导出图片
               </Button>
               {isEditing && (
                 <Button variant="outline" onClick={handleSave}>
@@ -268,26 +278,21 @@ export default function EmrDischargeSummaryPage() {
             )}
             <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
               <div className="text-right">
-                {doctorSigned ? (
-                  <div className="inline-flex flex-col items-end">
-                    <DoctorSignature doctorName="乐可" showImage />
-                    <button
-                      type="button"
-                      onClick={handleDoctorRevoke}
-                      className="text-xs text-slate-500 hover:text-red-500 mt-1 print:hidden"
-                    >
-                      取消签名
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleDoctorSign}
-                    className="text-sm text-blue-600 hover:text-blue-700 underline underline-offset-2"
-                  >
-                    点击签名
-                  </button>
-                )}
+                <SignatureSelect
+                  role="doctor"
+                  value={signingDoctor || undefined}
+                  label="医师签名"
+                  editable
+                  variant="text"
+                  onSelect={(doc) => {
+                    setSigningDoctor(doc.name);
+                    toast.success('签名成功');
+                  }}
+                  onRevoke={() => {
+                    setSigningDoctor('');
+                    toast.info('已撤销签名');
+                  }}
+                />
                 <div className="text-sm text-slate-600 mt-2">2024-01-20 10:00</div>
               </div>
             </div>
@@ -319,11 +324,13 @@ export default function EmrDischargeSummaryPage() {
             <div className="print-signature-row">
               <div className="print-signature-label">医师签名：</div>
               <div className="print-signature-img">
+               {signingDoctor && (
                  <Image
-                   src={getDoctorSignature('乐可')}
+                    src={getSignatureByName(signingDoctor, 'doctor')}
                    alt="医师签名"
                    style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
                  />
+               )}
               </div>
             </div>
             <div className="print-signature-row">

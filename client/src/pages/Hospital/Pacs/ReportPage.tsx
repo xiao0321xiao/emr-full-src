@@ -8,6 +8,7 @@ import {
   Clock,
   Edit,
   Download,
+  Image as ImageIcon,
   Printer,
   ThumbsUp,
   XCircle,
@@ -58,6 +59,7 @@ import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import type { Patient } from '@client/src/data/patients';
 import type { HisDepartment } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 interface BodyPartItem {
   id: string;
   name: string;
@@ -277,6 +279,34 @@ export default function ReportPage() {
     toast.success('审核通过');
   };
 
+  const handleReporterSelect = (person: { id: string; name: string; title: string; department: string }) => {
+    if (!selectedReportId) return;
+    setReports((prev) =>
+      prev.map((r) => (r.id === selectedReportId ? { ...r, reporter: person.name } : r))
+    );
+  };
+
+  const handleReporterRevoke = () => {
+    if (!selectedReportId) return;
+    setReports((prev) =>
+      prev.map((r) => (r.id === selectedReportId ? { ...r, reporter: '' } : r))
+    );
+  };
+
+  const handleReviewerSelect = (person: { id: string; name: string; title: string; department: string }) => {
+    if (!selectedReportId) return;
+    setReports((prev) =>
+      prev.map((r) => (r.id === selectedReportId ? { ...r, reviewer: person.name } : r))
+    );
+  };
+
+  const handleReviewerRevoke = () => {
+    if (!selectedReportId) return;
+    setReports((prev) =>
+      prev.map((r) => (r.id === selectedReportId ? { ...r, reviewer: '' } : r))
+    );
+  };
+
   const handleApprove = () => {
     if (!selectedReport) return;
     setShowApproveDialog(true);
@@ -368,6 +398,18 @@ export default function ReportPage() {
     setTimeout(() => {
       window.print();
     }, 300);
+  };
+
+  const handleExportImage = () => {
+    let node = document.querySelector('[data-print-content]');
+    if (!(node instanceof HTMLElement)) {
+      node = document.querySelector('.print-content, main > div > .space-y-4 > div:nth-child(2)');
+    }
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: '影像报告' }).catch(() => {});
+      }).catch(() => {});
+    }
   };
 
   const handleBatchExport = () => {
@@ -744,16 +786,30 @@ export default function ReportPage() {
               </div>
 
               {/* 签名 */}
-              <div className="grid grid-cols-3 gap-4 pt-3 border-t border-slate-200 text-sm">
+              <div className="grid grid-cols-3 gap-4 pt-3 border-t border-slate-200 text-sm items-end">
                 <div>
-                  <span className="text-slate-400">报告医师：</span>
-                  <span className="text-slate-800 font-medium">{selectedReport.reporter}</span>
+                  <SignatureSelect
+                    role="technician"
+                    label="报告技师"
+                    value={selectedReport.reporter}
+                    editable={true}
+                    variant="text"
+                    onSelect={handleReporterSelect}
+                    onRevoke={handleReporterRevoke}
+                    width={120}
+                  />
                 </div>
                 <div>
-                  <span className="text-slate-400">审核医师：</span>
-                  <span className="text-slate-800 font-medium">
-                    {selectedReport.status === 'approved' ? selectedReport.reviewer : '待审核'}
-                  </span>
+                  <SignatureSelect
+                    role="doctor"
+                    label="审核医师"
+                    value={selectedReport.status === 'approved' ? selectedReport.reviewer : ''}
+                    editable={true}
+                    variant="text"
+                    onSelect={handleReviewerSelect}
+                    onRevoke={handleReviewerRevoke}
+                    width={120}
+                  />
                 </div>
                 <div className="text-right">{getStatusBadge(selectedReport.status)}</div>
               </div>
@@ -764,6 +820,10 @@ export default function ReportPage() {
                <Button variant="outline" onClick={handlePrint}>
                  <Printer className="w-4 h-4 mr-1" />
                  打印
+               </Button>
+               <Button variant="outline" onClick={handleExportImage}>
+                 <ImageIcon className="w-4 h-4 mr-1" />
+                 导出图片
                </Button>
                <Button variant="outline" onClick={handleDownload}>
                  <Download className="w-4 h-4 mr-1" />

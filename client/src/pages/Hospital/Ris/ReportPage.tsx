@@ -12,6 +12,7 @@ import {
   XCircle,
   Copy,
   FileText,
+  Image as ImageIcon,
   Printer,
   Download,
   AlertCircle,
@@ -48,6 +49,7 @@ import { EXAM_ITEMS, type ExamItem } from '@client/src/data/exam-items';
 import type { Patient } from '@client/src/data/patients';
 import type { HisDepartment } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 
 // 影像检查项目选择器（本地封装以避免 JSX 泛型类型问题）
 function ImagingItemSelectForReport({
@@ -381,6 +383,18 @@ export default function RisReportPage() {
     }, 300);
   };
 
+  const handleExportImage = () => {
+    let node = document.querySelector('[data-print-content]');
+    if (!(node instanceof HTMLElement)) {
+      node = document.querySelector('.print-content, main > div > .space-y-4 > div:nth-child(2)');
+    }
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node as HTMLElement, { fileName: '放射报告' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
+
   const handleDownload = () => {
     if (!currentTask) return;
     const lines: string[] = [];
@@ -425,6 +439,34 @@ export default function RisReportPage() {
 
   const canEdit = currentTask && ['draft', 'writing', 'rejected'].includes(currentTask.status);
   const canApprove = currentTask && currentTask.status === 'pending';
+
+  const handleReporterSelect = (person: { id: string; name: string; title: string; department: string }) => {
+    if (!currentTask) return;
+    setTasks((prev) =>
+      prev.map((t) => (t.id === currentTask.id ? { ...t, reporter: person.name } : t))
+    );
+  };
+
+  const handleReporterRevoke = () => {
+    if (!currentTask) return;
+    setTasks((prev) =>
+      prev.map((t) => (t.id === currentTask.id ? { ...t, reporter: '' } : t))
+    );
+  };
+
+  const handleReviewerSelect = (person: { id: string; name: string; title: string; department: string }) => {
+    if (!currentTask) return;
+    setTasks((prev) =>
+      prev.map((t) => (t.id === currentTask.id ? { ...t, reviewer: person.name } : t))
+    );
+  };
+
+  const handleReviewerRevoke = () => {
+    if (!currentTask) return;
+    setTasks((prev) =>
+      prev.map((t) => (t.id === currentTask.id ? { ...t, reviewer: '' } : t))
+    );
+  };
 
   return (
     <div className="h-[calc(100vh-6rem)] flex gap-4 print:block">
@@ -529,6 +571,10 @@ export default function RisReportPage() {
               <Button variant="outline" size="sm" onClick={handlePrint}>
                 <Printer className="w-4 h-4 mr-1" />
                 打印
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleExportImage}>
+                <ImageIcon className="w-4 h-4 mr-1" />
+                导出图片
               </Button>
               <Button variant="outline" size="sm" onClick={handleDownload}>
                 <Download className="w-4 h-4 mr-1" />
@@ -668,16 +714,30 @@ export default function RisReportPage() {
               </div>
 
               {/* 签名 */}
-              <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200 text-sm">
+              <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200 text-sm items-end">
                 <div>
-                  <span className="text-slate-400">报告医生：</span>
-                  <span className="text-slate-800 font-medium">{currentTask.reporter}</span>
+                  <SignatureSelect
+                    role="technician"
+                    label="报告技师"
+                    value={currentTask.reporter}
+                    editable={true}
+                    variant="text"
+                    onSelect={handleReporterSelect}
+                    onRevoke={handleReporterRevoke}
+                    width={120}
+                  />
                 </div>
                 <div>
-                  <span className="text-slate-400">审核医生：</span>
-                  <span className="text-slate-800 font-medium">
-                    {currentTask.status === 'approved' ? currentTask.reviewer : '待审核'}
-                  </span>
+                  <SignatureSelect
+                    role="doctor"
+                    label="审核医师"
+                    value={currentTask.status === 'approved' ? currentTask.reviewer : ''}
+                    editable={true}
+                    variant="text"
+                    onSelect={handleReviewerSelect}
+                    onRevoke={handleReviewerRevoke}
+                    width={120}
+                  />
                 </div>
                 <div className="text-right">
                   {currentTask.status === 'approved' ? (
