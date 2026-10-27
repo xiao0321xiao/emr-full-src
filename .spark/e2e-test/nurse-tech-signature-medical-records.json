@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"护士档案列表显示电子签名列，每行有签名图和真迹/生成标签"},
+  {"id":2,"priority":"p0","description":"护士档案查看/编辑弹窗显示签名预览区"},
+  {"id":3,"priority":"p0","description":"医技档案列表显示电子签名列，每行有签名图和真迹/生成标签"},
+  {"id":4,"priority":"p0","description":"医技档案查看/编辑弹窗显示签名预览区"},
+  {"id":5,"priority":"p0","description":"模拟门诊我的病历列表显示至少3份病历（含雷琪媛/李仁杰/学习哥）"}
+]}
