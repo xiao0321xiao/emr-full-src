@@ -5052,6 +5052,109 @@ export class HisService implements OnModuleInit {
         prescriptions: JSON.stringify(prescriptions) as any,
         doctorName,
       });
+
+      // 雷琪媛 - 妇科门诊常见病例（月经不调、面部痤疮）
+      const leiRecordNo = 'MZ20261025018';
+      const leiDepartment = '妇科';
+      const leiDoctorName = '乐怡';
+
+      const leiPhysicalExam = {
+        consciousness: ['清晰'],
+        consciousnessNotes: '',
+        orientation: ['时间', '地点', '人物'],
+        orientationNotes: '定向力完整',
+        perception: [],
+        perceptionNotes: '',
+        thinking: [],
+        thinkingNotes: '',
+        emotion: ['焦虑'],
+        emotionNotes: '因月经紊乱及面部痤疮略感焦虑，情绪整体平稳',
+        cognition: [],
+        cognitionNotes: '自知力完整',
+        behavior: [],
+        behaviorNotes: '',
+        general: 'T 36.4℃，P 78次/分，R 16次/分，BP 108/68mmHg。发育正常，营养中等，神志清楚，查体合作。面部散在炎性丘疹及粉刺，以双颊、额部为主，部分丘疹顶端有脓点，下颌部可见少量结节及色素沉着。心肺听诊未见异常，腹软，无压痛、反跳痛，肝脾肋下未触及。妇科检查：外阴发育正常，阴道通畅，分泌物量中、色白、无异味；宫颈光滑，无举痛；子宫前位，大小正常，质中，活动可，无压痛；双侧附件区未触及明显包块，无压痛。',
+        notes: '青年女性，神志清楚，精神可，自主体位，查体合作。面部痤疮明显，心肺腹未见明显异常，妇科检查基本正常。',
+      };
+
+      const leiDiagnoses = [
+        { diseaseKey: 'custom-pcos-suspected', displayName: '多囊卵巢综合征待排查', icd10: 'E28.2' },
+        { diseaseKey: 'custom-acne-vulgaris', displayName: '寻常痤疮（中度）', icd10: 'L70.0' },
+        { diseaseKey: 'custom-dysmenorrhea', displayName: '月经失调（月经稀发）', icd10: 'N91.2' },
+        { diseaseKey: 'custom-melasma', displayName: '炎症后色素沉着（面部）', icd10: 'L81.0' },
+      ];
+
+      const leiTreatmentPlan = [
+        { key: 'medication', name: '药物治疗', type: 'general' },
+        { key: 'acne-topical', name: '外用药物治疗', type: 'general' },
+        { key: 'hormone-regulation', name: '内分泌调节治疗', type: 'general' },
+        { key: 'laboratory', name: '实验室检查', type: 'assessment', details: '性激素六项、甲状腺功能、妇科B超、血糖、胰岛素' },
+        { key: 'skin-care-guidance', name: '皮肤护理指导', type: 'general' },
+      ];
+
+      const leiPrescriptions = [
+        { drugKey: 'custom-adapalene-gel', drugName: '阿达帕林凝胶', specLabel: '0.1% 30g', dosage: '适量', frequency: '每晚1次', route: '外用', timeOfDay: '睡前点涂患处', remark: '初期可能出现干燥、发红，先小面积试用，建立耐受后逐渐扩大范围；避免阳光暴晒' },
+        { drugKey: 'custom-clindamycin-gel', drugName: '克林霉素磷酸酯凝胶', specLabel: '1% 20g', dosage: '适量', frequency: '每日2次', route: '外用', timeOfDay: '早晚外涂炎性丘疹处', remark: '用于炎性丘疹及脓疱，与阿达帕林联合使用效果更佳' },
+        { drugKey: 'custom-diane-35', drugName: '炔雌醇环丙孕酮片（达英-35）', specLabel: '21片/盒', dosage: '1片', frequency: '每日1次', route: '口服', timeOfDay: '每日固定时间服用', remark: '月经第1天开始服用，连服21天，停药7天后开始下一盒；用于调节月经及改善痤疮；服药前需排除禁忌症' },
+        { drugKey: 'custom-vitamin-b6', drugName: '维生素B6片', specLabel: '10mg/片', dosage: '20mg', frequency: '每日3次', route: '口服', remark: '辅助调节皮脂腺分泌，改善脂溢状态' },
+      ];
+
+      const leiAuxiliaryExam = [
+        '血常规：未见明显异常',
+        '尿常规：未见明显异常',
+        '肝肾功能：基本正常',
+        '【待查】性激素六项（月经第2-4天）',
+        '【待查】甲状腺功能',
+        '【待查】妇科B超（子宫+双附件）',
+        '【待查】空腹血糖 + 胰岛素释放试验',
+        '【待查】血脂四项',
+      ].join('\n');
+
+      const leiNonDrugTreatment = [
+        '生活方式调整：规律作息，避免熬夜；适度运动，控制体重；减少高糖、高脂、辛辣刺激食物摄入；戒烟限酒。',
+        '皮肤护理指导：温和洁面，每日洗脸不超过2次；避免过度清洁及频繁去角质；注意防晒，选择清爽不致痘防晒产品；禁止用手挤压痘痘，以免加重炎症及留疤。',
+        '心理疏导：因外观问题可能存在社交焦虑，给予心理支持，告知痤疮治疗需坚持用药2-3个月方能见到明显效果，避免频繁换药。',
+      ].join('\n');
+
+      const leiHealthEducation = [
+        '1. 遵医嘱规律用药，切勿自行停药或增减剂量；达英-35需每天固定时间服用，漏服需及时补服',
+        '2. 外用药物初期可能出现干燥、脱屑、发红等刺激反应，属正常现象，可从小面积、低频率开始建立耐受',
+        '3. 饮食清淡，减少甜食、奶制品（尤其脱脂牛奶）、油炸辛辣食物摄入；多吃蔬菜水果，保持大便通畅',
+        '4. 规律作息，避免熬夜，保证充足睡眠；注意缓解压力，保持心情舒畅',
+        '5. 选择温和、不致痘的护肤产品，注意防晒，紫外线会加重痤疮及炎症后色素沉着',
+        '6. 切勿用手挤压或搔抓痘痘，以免引起感染、加重炎症，甚至留下痘印痘坑',
+        '7. 建议月经第2-4天复查性激素六项及妇科B超，明确诊断后调整治疗方案',
+        '8. 痤疮治疗一般需8-12周方能见到明显效果，坚持用药，定期复诊，不要因短期内效果不明显而放弃',
+      ].join('\n');
+
+      await insertIfMissing(leiRecordNo, {
+        recordNo: leiRecordNo,
+        patientName: '雷琪媛',
+        gender: '女',
+        age: '28岁',
+        phone: '',
+        department: leiDepartment,
+        visitDate: '2026-10-25',
+        occupation: '公司职员',
+        ethnicity: '汉族',
+        nativePlace: '',
+        address: '',
+        visitMethod: '自行就诊',
+        cooperation: '良好',
+        chiefComplaint: '月经紊乱半年余，面部痤疮反复发作3年，加重2个月',
+        presentIllness: '患者半年前无明显诱因出现月经紊乱，表现为月经周期延长，由原来的30天左右延长至45-60天，经量较前减少，经期持续5-7天，无痛经。同时伴有面部痤疮反复发作3年余，时轻时重，近2个月明显加重，以双颊、额部、下颌部为主，可见大量炎性丘疹及粉刺，部分脓疱，遗留痘印及少量痘坑，影响外观及心情，遂来我院就诊。发病以来，患者精神、食欲、睡眠可，大小便正常，体重近半年增加约5kg。',
+        pastHistory: '既往体健，否认高血压、糖尿病等慢性病史。否认肝炎、结核等传染病史。否认手术、外伤史。否认药物过敏史。',
+        personalHistory: '足月顺产，出生体重正常。无吸烟饮酒史。作息尚规律，偶尔熬夜。饮食偏嗜甜食、辛辣。G0P0，未婚，有性生活史。末次月经：2026年9月10日。',
+        familyHistory: '母亲有糖尿病史，父亲体健。家族中否认类似疾病史。',
+        physicalExam: JSON.stringify(leiPhysicalExam) as any,
+        auxiliaryExam: leiAuxiliaryExam,
+        diagnoses: JSON.stringify(leiDiagnoses) as any,
+        treatmentPlan: JSON.stringify(leiTreatmentPlan) as any,
+        nonDrugTreatment: leiNonDrugTreatment,
+        healthEducation: leiHealthEducation,
+        prescriptions: JSON.stringify(leiPrescriptions) as any,
+        doctorName: leiDoctorName,
+      });
     } catch (err) {
       this.logger.warn('HIS 初始门诊病历数据初始化失败，可能表结构不兼容，跳过: ' + (err as Error).message);
     }
