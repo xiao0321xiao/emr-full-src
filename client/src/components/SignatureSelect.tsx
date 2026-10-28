@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   Popover,
   PopoverContent,
@@ -50,7 +50,11 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   const { users: medtechUsers } = useRoleUsers({ role: 'medtech' });
   const [open, setOpen] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
+  const [visibleCount, setVisibleCount] = useState(50);
   const [isSigned, setIsSigned] = useState(Boolean(value));
+  const listRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
   const defaultLabel = useMemo(() => {
     if (label) return label;
@@ -91,14 +95,44 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   const showSignature = editable ? isSigned : Boolean(value);
 
   const filteredList = useMemo(() => {
-    if (!searchKeyword.trim()) return personList;
-    const kw = searchKeyword.toLowerCase();
+    if (!debouncedKeyword.trim()) return personList;
+    const kw = debouncedKeyword.toLowerCase();
     return personList.filter((p) =>
       p.name.toLowerCase().includes(kw) ||
       p.department.toLowerCase().includes(kw) ||
       p.title.toLowerCase().includes(kw)
     );
-  }, [personList, searchKeyword]);
+  }, [personList, debouncedKeyword]);
+
+  const visibleList = useMemo(() => {
+    return filteredList.slice(0, visibleCount);
+  }, [filteredList, visibleCount]);
+
+  const hasMore = visibleCount < filteredList.length;
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedKeyword(searchKeyword);
+      setVisibleCount(50);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [searchKeyword]);
+
+  useEffect(() => {
+    if (!open) {
+      setVisibleCount(50);
+      setSearchKeyword('');
+      setDebouncedKeyword('');
+    }
+  }, [open]);
+
+  const handleScroll = useCallback(() => {
+    if (!listRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = listRef.current;
+    if (scrollTop + clientHeight >= scrollHeight - 40 && hasMore) {
+      setVisibleCount((prev) => Math.min(prev + 50, filteredList.length));
+    }
+  }, [hasMore, filteredList.length]);
 
   const signatureUrl = displayName ? getSignatureByName(displayName, role) : '';
   const hasRealSig = displayName ? hasRealSignature(displayName, role) : false;
@@ -114,6 +148,58 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     setIsSigned(false);
     onRevoke?.();
   };
+
+  const SignatureThumbnail = React.memo(({ name, role: r }: { name: string; role: SignatureRole }) => {
+    const [visible, setVisible] = useState(false);
+    const ref = useRef<HTMLSpanElement>(null);
+
+    useEffect(() => {
+      if (!ref.current) return;
+      const el = ref.current;
+      if (typeof IntersectionObserver !== 'undefined') {
+        const io = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                setVisible(true);
+                io.disconnect();
+              }
+            });
+          },
+          { root: listRef.current, threshold: 0.1 }
+        );
+        io.observe(el);
+        return () => io.disconnect();
+      }
+      setVisible(true);
+      return undefined;
+    }, []);
+
+    if (!visible) {
+      return <span ref={ref} className="text-[10px] text-slate-300 flex-shrink-0 w-14" />;
+    }
+
+    const url = getSignatureByName(name, r);
+    const real = hasRealSignature(name, r);
+
+    return (
+      <span ref={ref} className="flex-shrink-0 flex items-center justify-end w-14">
+        {url ? (
+          <Image
+            src={url}
+            alt={`${name}签名`}
+            className="h-5 w-14 object-contain opacity-80"
+            style={{ transform: 'rotate(-4deg)', backgroundColor: 'transparent' }}
+          />
+        ) : (
+          <span className="text-[10px] text-slate-300">
+            {real ? '电子签名' : '文字签名'}
+          </span>
+        )}
+      </span>
+    );
+  });
+  SignatureThumbnail.displayName = 'SignatureThumbnail';
 
   const SignatureImg = () => {
     if (!showSignature || !displayName) {
@@ -211,52 +297,46 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
             autoFocus
           />
         </div>
-        <div className="max-h-56 overflow-y-auto space-y-1 -mx-1">
+        <div
+          ref={listRef}
+          className="max-h-56 overflow-y-auto space-y-1 -mx-1"
+          onScroll={handleScroll}
+        >
           {filteredList.length === 0 ? (
             <div className="text-center py-4 text-xs text-slate-400">无匹配结果</div>
           ) : (
-            filteredList.map((person) => {
-              const url = getSignatureByName(person.name, role);
-              const real = hasRealSignature(person.name, role);
-              return (
-                <button
-                  key={person.id}
-                  type="button"
-                  onClick={() => handleSelect(person)}
-                  className={`w-full flex items-center gap-2 px-2 py-2 rounded-md text-sm text-left hover:bg-blue-50 transition-colors ${
-                    displayName === person.name ? 'bg-blue-50' : ''
-                  }`}
-                >
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
-                     role === 'nurse' ? 'bg-pink-100' : role === 'anesthesia' ? 'bg-purple-100' : role === 'technician' ? 'bg-amber-100' : 'bg-emerald-100'
+            visibleList.map((person) => (
+              <button
+                key={person.id}
+                type="button"
+                onClick={() => handleSelect(person)}
+                className={`w-full flex items-center gap-2 px-2 py-2 rounded-md text-sm text-left hover:bg-blue-50 transition-colors ${
+                  displayName === person.name ? 'bg-blue-50' : ''
+                }`}
+              >
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+                   role === 'nurse' ? 'bg-pink-100' : role === 'anesthesia' ? 'bg-purple-100' : role === 'technician' ? 'bg-amber-100' : 'bg-emerald-100'
+                }`}>
+                  <span className={`text-xs font-medium ${
+                     role === 'nurse' ? 'text-pink-600' : role === 'anesthesia' ? 'text-purple-600' : role === 'technician' ? 'text-amber-600' : 'text-emerald-600'
                   }`}>
-                    <span className={`text-xs font-medium ${
-                       role === 'nurse' ? 'text-pink-600' : role === 'anesthesia' ? 'text-purple-600' : role === 'technician' ? 'text-amber-600' : 'text-emerald-600'
-                    }`}>
-                      {person.name.charAt(0)}
-                    </span>
+                    {person.name.charAt(0)}
+                  </span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-slate-800 font-medium truncate">{person.name}</div>
+                  <div className="text-xs text-slate-400 truncate">
+                    {person.title} · {person.department}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-slate-800 font-medium truncate">{person.name}</div>
-                    <div className="text-xs text-slate-400 truncate">
-                      {person.title} · {person.department}
-                    </div>
-                  </div>
-                  {url ? (
-                    <Image
-                      src={url}
-                      alt={`${person.name}签名`}
-                      className="h-5 w-14 object-contain opacity-80 flex-shrink-0"
-                      style={{ transform: 'rotate(-4deg)', backgroundColor: 'transparent' }}
-                    />
-                  ) : (
-                    <span className="text-[10px] text-slate-300 flex-shrink-0">
-                      {real ? '电子签名' : '文字签名'}
-                    </span>
-                  )}
-                </button>
-              );
-            })
+                </div>
+                <SignatureThumbnail name={person.name} role={role} />
+              </button>
+            ))
+          )}
+          {hasMore && (
+            <div ref={sentinelRef} className="text-center py-2 text-xs text-slate-400">
+              加载中...
+            </div>
           )}
         </div>
         {showSignature && editable && (
