@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { UserRound, Plus, Edit2, Search, Microscope } from 'lucide-react';
+import { UserRound, Plus, Edit2, Search, Stethoscope, Download } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -68,6 +68,37 @@ export default function TechnicianManagementPage() {
   const [formDepartment, setFormDepartment] = useState('');
   const [formTitle, setFormTitle] = useState('');
   const [formSpecialty, setFormSpecialty] = useState('');
+
+  const handleExport = () => {
+    const data = filteredTechnicians;
+    if (data.length === 0) {
+      toast.warning('当前没有可导出的医技数据');
+      return;
+    }
+    const headers = ['工号', '姓名', '科室', '职称', '专业方向', '电子签名'];
+    const rows = data.map((t) => [
+      t.empNo || '',
+      t.name,
+      t.department,
+      t.title,
+      t.specialty || '',
+      hasRealSignature(t.name, 'technician') ? '手写真迹' : '生成签名',
+    ]);
+    const csvContent = [headers, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const BOM = '\uFEFF';
+    const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `医技档案_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${data.length} 条医技数据`);
+  };
 
   const loadTechnicians = useCallback(async () => {
     try {
@@ -212,6 +243,10 @@ export default function TechnicianManagementPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleExport}>
+            <Download className="w-4 h-4 mr-2" />
+            导出医技列表
+          </Button>
           <Button onClick={openCreate}>
             <Plus className="w-4 h-4 mr-2" />
             添加医技人员
@@ -286,7 +321,7 @@ export default function TechnicianManagementPage() {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-medium flex items-center gap-2">
-            <Microscope className="w-4 h-4 text-blue-600" />
+            <Stethoscope className="w-4 h-4 text-blue-600" />
             医技人员列表
             <Badge variant="secondary" className="ml-1 text-xs font-normal">
               {filteredTechnicians.length} 人
