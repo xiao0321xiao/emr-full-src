@@ -249,8 +249,8 @@ export default function ConsentInvoluntaryPage() {
         .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 40px; }
         .signature-col { flex: 1; }
         .signature-label-row { font-size: 14px; margin-bottom: 4px; line-height: 1.4; }
-        .signature-line { width: 100%; border-bottom: 1px solid #000; min-height: 36px; position: relative; display: block; overflow: hidden; }
-        .signature-img { position: absolute; bottom: 0; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; transform: rotate(-6deg); }
+        .signature-line { width: 100%; border-bottom: 1px solid #000; min-height: 44px; position: relative; display: block; overflow: visible; }
+        .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
          .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
          .seal-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 42mm; height: 42mm; z-index: 0; pointer-events: none; opacity: 1; }
          .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; padding: 18mm 0; break-inside: avoid; page-break-inside: avoid; }

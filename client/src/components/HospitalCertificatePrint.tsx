@@ -305,7 +305,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      overflow: 'hidden',
+                      overflow: 'visible',
                     }}
                   >
                     <Image
@@ -317,7 +317,6 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                         width: 'auto',
                         height: 'auto',
                         objectFit: 'contain',
-                        transform: 'rotate(-5deg)',
                         backgroundColor: 'transparent',
                       }}
                     />

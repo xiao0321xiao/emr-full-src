@@ -3329,7 +3329,7 @@ export default function ClinicWorkstationPage() {
                          src={getDoctorSignature(currentDoctorName)}
                          alt={`${currentDoctorName}签名`}
                          className="opacity-85 absolute right-0 bottom-0"
-                         style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                         style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
                        />
                      </span>
                      <Button
@@ -5081,13 +5081,13 @@ export default function ClinicWorkstationPage() {
                                <Image
                                  src={getDoctorSignature(doc.name)}
                                  alt={`${doc.name}签名`}
-                                 className="h-8 opacity-85 absolute right-0 -bottom-1"
-                                 style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+className="opacity-85 absolute right-0 -bottom-1"
+                                 style={{ maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
                                />
                              </span>
                            ))}
                          <Button
-                           type="button"
+                            type="button"
                            variant="ghost"
                            size="sm"
                            className="h-7 text-xs text-slate-500 hover:text-red-500 print:hidden"
@@ -5548,7 +5548,7 @@ export default function ClinicWorkstationPage() {
                          src={getDoctorSignature(currentDoctorName)}
                          alt={`${currentDoctorName}签名`}
                          className="opacity-85 absolute right-0 bottom-0"
-                         style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                         style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
                        />
                      </span>
                      <Button

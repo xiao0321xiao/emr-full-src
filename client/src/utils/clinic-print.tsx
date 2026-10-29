@@ -182,14 +182,14 @@ export function printClinicRecord(
     record.diagnoses && record.diagnoses.length > 0
       ? `<div class="section">
            <div class="section-label">诊  断：</div>
-           <div class="section-body indent-list">
+           <div class="section-body indent-list number-list">
               ${record.diagnoses
                 .map((item: ClinicDiagnosisItem, idx: number) => {
                   const name = getDiseaseName({
                     diseaseKey: item.diseaseKey,
                     displayName: item.displayName,
                   });
-                  return `<div>${idx + 1}. ${name}${item.isSuspected ? '？' : ''}</div>`;
+                  return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${name}${item.isSuspected ? '？' : ''}</span></div>`;
                 })
                 .join('')}
            </div>
@@ -701,6 +701,25 @@ export function printClinicRecord(
       break-inside: avoid;
       page-break-inside: avoid;
     }
+    .number-list {
+      padding-left: 0;
+    }
+    .number-list > div {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      padding: 1px 0;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .number-list .diag-num {
+      flex-shrink: 0;
+      min-width: 1.5em;
+      text-align: right;
+    }
+    .number-list .diag-name {
+      flex: 1;
+    }
     .rx-label {
       font-weight: bold;
       font-size: 12pt;
@@ -761,7 +780,7 @@ export function printClinicRecord(
            grid-template-columns: 72px 48px 110px;
            gap: 0 4px;
            align-items: center;
-           height: 26px;
+           min-height: 36px;
            line-height: 1;
            white-space: nowrap;
            width: 238px;
@@ -770,23 +789,23 @@ export function printClinicRecord(
           font-size: 10.5pt;
           color: #1a202c;
           text-align: right;
-          height: 26px;
-          line-height: 26px;
+          min-height: 36px;
+          line-height: 36px;
         }
         .sig-name {
           font-size: 10.5pt;
           color: #1a202c;
           font-weight: 600;
           text-align: center;
-          height: 26px;
-          line-height: 26px;
+          min-height: 36px;
+          line-height: 36px;
         }
         .sig-image-box {
           display: flex;
           align-items: center;
           justify-content: flex-start;
-          height: 26px;
-          overflow: hidden;
+          min-height: 36px;
+          overflow: visible;
         }
         .signature-img {
           max-width: 100%;

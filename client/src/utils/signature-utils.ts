@@ -87,7 +87,7 @@ function generateHandwrittenSigSvg(name: string, seed: number): string {
       opacity: 0.85;
     }
   </style>
-  <g class="sig-path" transform="rotate(-6 ${width / 2} ${height / 2})">
+  <g class="sig-path">
     <path d="${paths.trim()}" />
   </g>
 </svg>`;

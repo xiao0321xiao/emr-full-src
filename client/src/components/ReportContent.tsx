@@ -3039,13 +3039,13 @@ const ReportContent: React.FC<ReportContentProps> = ({ scale, record, showReliab
         >
            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
              <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>心理咨询师：</span>
-             <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
+             <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
              </div>
            </div>
            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
              <span style={{ fontSize: '13px', lineHeight: 1.2, whiteSpace: 'nowrap' }}>评定者：</span>
-             <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
+             <div style={{ height: '48px', display: 'flex', alignItems: 'center', overflow: 'visible' }}>
                <Image src={getDoctorSignature('乐可')} alt="签名" style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }} />
              </div>
            </div>

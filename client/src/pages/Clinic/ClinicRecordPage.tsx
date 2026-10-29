@@ -888,8 +888,8 @@ const ClinicRecordPage = () => {
     const diagnosesHtml = record.diagnoses.length > 0
       ? `<div class="section">
            <div class="section-label">诊  断：</div>
-           <div class="section-body">
-               ${record.diagnoses.map((item, index) => `<div>${index + 1}. ${getDiseaseName(item)}</div>`).join('')}
+           <div class="section-body number-list">
+               ${record.diagnoses.map((item, index) => `<div><span class="diag-num">${index + 1}.</span><span class="diag-name">${getDiseaseName(item)}</span></div>`).join('')}
            </div>
          </div>`
        : '';
@@ -1357,6 +1357,25 @@ const ClinicRecordPage = () => {
       break-inside: avoid;
       page-break-inside: avoid;
     }
+    .number-list {
+      padding-left: 0;
+    }
+    .number-list > div {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      padding: 1px 0;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .number-list .diag-num {
+      flex-shrink: 0;
+      min-width: 1.5em;
+      text-align: right;
+    }
+    .number-list .diag-name {
+      flex: 1;
+    }
     /* 处方 */
     .rx-label {
       font-weight: bold;
@@ -1432,8 +1451,8 @@ const ClinicRecordPage = () => {
         color: #1a202c;
         white-space: nowrap;
         flex-shrink: 0;
-        height: 26px;
-        line-height: 26px;
+        min-height: 36px;
+        line-height: 36px;
       }
       .sig-name {
         font-size: 10.5pt;
@@ -1441,23 +1460,23 @@ const ClinicRecordPage = () => {
         font-weight: 600;
         white-space: nowrap;
         flex-shrink: 0;
-        height: 26px;
-        line-height: 26px;
+        min-height: 36px;
+        line-height: 36px;
       }
        .sig-image-box {
          display: flex;
          align-items: center;
          justify-content: center;
-         height: 36px;
+         min-height: 36px;
          min-width: 80px;
          flex-shrink: 0;
          padding: 2px 0;
-         overflow: hidden;
+         overflow: visible;
        }
        .signature-img {
          display: block;
          max-width: 140px;
-         max-height: 32px;
+         max-height: 36px;
          width: auto;
          height: auto;
          object-fit: contain;
@@ -2083,7 +2102,7 @@ const ClinicRecordPage = () => {
                                          pointerEvents: 'none',
                                          flexShrink: 0,
                                          padding: '2px 0',
-                                         overflow: 'hidden',
+                                         overflow: 'visible',
                                        }}
                                      >
                                       <Image
@@ -2228,7 +2247,7 @@ const ClinicRecordPage = () => {
                                minWidth: '100px',
                                flexShrink: 0,
                                padding: '2px 0',
-                               overflow: 'hidden',
+                               overflow: 'visible',
                              }}
                            >
                                <Image

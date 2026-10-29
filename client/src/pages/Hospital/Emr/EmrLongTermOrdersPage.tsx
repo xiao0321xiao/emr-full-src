@@ -520,7 +520,7 @@ export default function EmrLongTermOrdersPage() {
                  <Image
                    src={getDoctorSignature('乐可')}
                    alt="医师签名"
-                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
                  />
                </div>
               <div className="text-xs text-slate-500 mt-1">
