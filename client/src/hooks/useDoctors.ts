@@ -167,6 +167,7 @@ function hisUserToDoctor(user: HisUser): Doctor {
   return {
     id: user.id,
     name: user.realName,
+    gender: user.gender,
     department: dept,
     departments: depts,
     deptId: user.departmentId,

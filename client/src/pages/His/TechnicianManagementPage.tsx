@@ -46,6 +46,7 @@ function hisUserToTechnician(user: HisUser): Technician {
   return {
     id: user.id,
     name: user.realName,
+    gender: user.gender,
     empNo: user.employeeNo,
     department: user.department || '未分配',
     title: user.title || '技师',
@@ -60,11 +61,13 @@ export default function TechnicianManagementPage() {
   const [searchName, setSearchName] = useState('');
   const [filterDept, setFilterDept] = useState<string>('all');
   const [filterTitle, setFilterTitle] = useState<string>('all');
+  const [filterGender, setFilterGender] = useState<string>('all');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [formName, setFormName] = useState('');
   const [formEmpNo, setFormEmpNo] = useState('');
+  const [formGender, setFormGender] = useState('');
   const [formDepartment, setFormDepartment] = useState('');
   const [formTitle, setFormTitle] = useState('');
   const [formSpecialty, setFormSpecialty] = useState('');
@@ -75,10 +78,11 @@ export default function TechnicianManagementPage() {
       toast.warning('当前没有可导出的医技数据');
       return;
     }
-    const headers = ['工号', '姓名', '科室', '职称', '专业方向', '电子签名'];
+    const headers = ['工号', '姓名', '性别', '科室', '职称', '专业方向', '电子签名'];
     const rows = data.map((t) => [
       t.empNo || '',
       t.name,
+      t.gender || '',
       t.department,
       t.title,
       t.specialty || '',
@@ -130,14 +134,16 @@ export default function TechnicianManagementPage() {
       if (searchName && !tech.name.includes(searchName.trim())) return false;
       if (filterDept !== 'all' && tech.department !== filterDept) return false;
       if (filterTitle !== 'all' && tech.title !== filterTitle) return false;
+      if (filterGender !== 'all' && tech.gender !== filterGender) return false;
       return true;
     });
-  }, [technicians, searchName, filterDept, filterTitle]);
+  }, [technicians, searchName, filterDept, filterTitle, filterGender]);
 
   const openCreate = () => {
     setEditingId(null);
     setFormName('');
     setFormEmpNo('');
+    setFormGender('');
     setFormDepartment('');
     setFormTitle('');
     setFormSpecialty('');
@@ -148,6 +154,7 @@ export default function TechnicianManagementPage() {
     setEditingId(tech.id);
     setFormName(tech.name);
     setFormEmpNo(tech.empNo || '');
+    setFormGender(tech.gender || '');
     setFormDepartment(tech.department);
     setFormTitle(tech.title);
     setFormSpecialty(tech.specialty || '');
@@ -171,6 +178,7 @@ export default function TechnicianManagementPage() {
     if (editingId) {
       updateUser(editingId, {
         realName: formName.trim(),
+        gender: formGender || undefined,
         employeeNo: formEmpNo.trim() || undefined,
         department: formDepartment,
         title: formTitle,
@@ -184,6 +192,7 @@ export default function TechnicianManagementPage() {
           // 接口不可用时回退到本地 state
           const payload: Partial<Technician> = {
             name: formName.trim(),
+            gender: formGender || undefined,
             empNo: formEmpNo.trim() || undefined,
             department: formDepartment,
             title: formTitle,
@@ -202,6 +211,7 @@ export default function TechnicianManagementPage() {
         username,
         password: '123456',
         realName: trimmedName,
+        gender: formGender || undefined,
         roles: ['medtech'],
         employeeNo: trimmedEmpNo || undefined,
         department: formDepartment,
@@ -220,6 +230,7 @@ export default function TechnicianManagementPage() {
           const newTech: Technician = {
             id: newId,
             name: trimmedName,
+            gender: formGender || undefined,
             empNo: trimmedEmpNo || undefined,
             department: formDepartment,
             title: formTitle,
@@ -304,12 +315,26 @@ export default function TechnicianManagementPage() {
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-2 w-[140px]">
+              <Label htmlFor="tech-filter-gender">性别</Label>
+              <Select value={filterGender} onValueChange={setFilterGender}>
+                <SelectTrigger id="tech-filter-gender">
+                  <SelectValue placeholder="全部" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部</SelectItem>
+                  <SelectItem value="男">男</SelectItem>
+                  <SelectItem value="女">女</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <Button
               variant="outline"
               onClick={() => {
                 setSearchName('');
                 setFilterDept('all');
                 setFilterTitle('all');
+                setFilterGender('all');
               }}
             >
               重置
@@ -341,6 +366,7 @@ export default function TechnicianManagementPage() {
                   <TableRow>
                     <TableHead className="w-[120px]">工号</TableHead>
                     <TableHead>姓名</TableHead>
+                    <TableHead>性别</TableHead>
                     <TableHead>科室</TableHead>
                     <TableHead>职称</TableHead>
                     <TableHead>专业方向</TableHead>
@@ -356,6 +382,9 @@ export default function TechnicianManagementPage() {
                       </TableCell>
                       <TableCell className="font-medium text-slate-800">
                         {tech.name}
+                      </TableCell>
+                      <TableCell className="text-slate-600">
+                        {tech.gender || '-'}
                       </TableCell>
                       <TableCell className="text-slate-600">
                         {tech.department}
@@ -411,6 +440,20 @@ export default function TechnicianManagementPage() {
                 />
               </div>
               <div className="space-y-2">
+                <Label htmlFor="tech-gender">性别</Label>
+                <Select value={formGender} onValueChange={setFormGender}>
+                  <SelectTrigger id="tech-gender">
+                    <SelectValue placeholder="请选择性别" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="男">男</SelectItem>
+                    <SelectItem value="女">女</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
                 <Label htmlFor="tech-empno">工号</Label>
                 <Input
                   id="tech-empno"
@@ -419,19 +462,19 @@ export default function TechnicianManagementPage() {
                   placeholder="如 T0001"
                 />
               </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="tech-department">科室 <span className="text-red-500">*</span></Label>
-              <Select value={formDepartment} onValueChange={setFormDepartment}>
-                <SelectTrigger id="tech-department">
-                  <SelectValue placeholder="请选择科室" />
-                </SelectTrigger>
-                <SelectContent>
-                  {departmentOptions.map((dept) => (
-                    <SelectItem key={dept} value={dept}>{dept}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="space-y-2">
+                <Label htmlFor="tech-department">科室 <span className="text-red-500">*</span></Label>
+                <Select value={formDepartment} onValueChange={setFormDepartment}>
+                  <SelectTrigger id="tech-department">
+                    <SelectValue placeholder="请选择科室" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {departmentOptions.map((dept) => (
+                      <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">

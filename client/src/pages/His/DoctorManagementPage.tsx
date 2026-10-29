@@ -44,6 +44,7 @@ export default function DoctorManagementPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [name, setName] = useState('');
+  const [gender, setGender] = useState('');
   const [departmentIds, setDepartmentIds] = useState<string[]>([]);
   const [departmentNames, setDepartmentNames] = useState<string[]>([]);
   const [title, setTitle] = useState('');
@@ -79,6 +80,7 @@ export default function DoctorManagementPage() {
     void fetchDepartments();
     setEditingId(null);
     setName('');
+    setGender('');
     setDepartmentIds([]);
     setDepartmentNames([]);
     setTitle('');
@@ -90,10 +92,11 @@ export default function DoctorManagementPage() {
     setDialogOpen(true);
   };
 
-  const openEdit = (doctor: { id: string; name: string; department: string; departments?: string[]; title: string; level?: string; specialty?: string; bio?: string; clinicHours?: string; signatureData?: string }) => {
+  const openEdit = (doctor: { id: string; name: string; gender?: string; department: string; departments?: string[]; title: string; level?: string; specialty?: string; bio?: string; clinicHours?: string; signatureData?: string }) => {
     void fetchDepartments();
     setEditingId(doctor.id);
     setName(doctor.name);
+    setGender(doctor.gender || '');
     const deptNames = doctor.departments && doctor.departments.length > 0
       ? doctor.departments
       : [doctor.department];
@@ -146,6 +149,7 @@ export default function DoctorManagementPage() {
     const trimmedNames = departmentNames.map((n) => n.trim()).filter((n) => n.length > 0);
     const payload = {
       name: name.trim(),
+      gender: gender || undefined,
       department: trimmedNames[0] || '',
       departments: trimmedNames,
       deptId: departmentIds[0] || undefined,
@@ -162,6 +166,7 @@ export default function DoctorManagementPage() {
     if (editingId) {
       apiUpdateUser(editingId, {
         realName: name.trim(),
+        gender: gender || undefined,
         title: title.trim(),
         level: level || undefined,
         department: trimmedNames[0] || undefined,
@@ -212,11 +217,9 @@ export default function DoctorManagementPage() {
         ? doctor.departments.join('、')
         : doctor.department;
       const hasSignature = !!doctor.signatureData;
-      // Doctor 类型无 gender 字段，留空
-      const gender = '';
       return [
         doctor.name,
-        gender,
+        doctor.gender || '',
         doctor.title,
         deptName,
         doctor.specialty || '',
@@ -295,9 +298,10 @@ export default function DoctorManagementPage() {
                 <TableHeader>
                    <TableRow>
                      <TableHead>姓名</TableHead>
+                     <TableHead>性别</TableHead>
                      <TableHead>科室</TableHead>
                      <TableHead>职称</TableHead>
-                      <TableHead>擅长</TableHead>
+                       <TableHead>擅长</TableHead>
                       <TableHead>医生介绍</TableHead>
                       <TableHead>坐诊时间</TableHead>
                      <TableHead>电子签名</TableHead>
@@ -309,6 +313,9 @@ export default function DoctorManagementPage() {
                     <TableRow key={doctor.id}>
                       <TableCell className="font-medium text-slate-800">
                         {doctor.name}
+                      </TableCell>
+                      <TableCell className="text-slate-600">
+                        {doctor.gender || '-'}
                       </TableCell>
                        <TableCell className="text-slate-600">
                          {doctor.departments && doctor.departments.length > 1
@@ -415,19 +422,31 @@ export default function DoctorManagementPage() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="doctor-level">级别</Label>
-                <Select value={level} onValueChange={setLevel}>
-                  <SelectTrigger id="doctor-level">
-                    <SelectValue placeholder="请选择级别" />
+                <Label htmlFor="doctor-gender">性别</Label>
+                <Select value={gender} onValueChange={setGender}>
+                  <SelectTrigger id="doctor-gender">
+                    <SelectValue placeholder="请选择性别" />
                   </SelectTrigger>
                   <SelectContent>
-                    {DOCTOR_LEVEL_OPTIONS.map((l) => (
-                      <SelectItem key={l} value={l}>{l}</SelectItem>
-                    ))}
+                    <SelectItem value="男">男</SelectItem>
+                    <SelectItem value="女">女</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-             </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="doctor-level">级别</Label>
+              <Select value={level} onValueChange={setLevel}>
+                <SelectTrigger id="doctor-level">
+                  <SelectValue placeholder="请选择级别" />
+                </SelectTrigger>
+                <SelectContent>
+                  {DOCTOR_LEVEL_OPTIONS.map((l) => (
+                    <SelectItem key={l} value={l}>{l}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
              <div className="space-y-2">
                 <Label htmlFor="doctor-specialty">擅长</Label>
                <Textarea

@@ -54,6 +54,7 @@ function hisUserToNurse(user: HisUser): Nurse {
   return {
     id: user.id,
     name: user.realName,
+    gender: user.gender,
     empNo: user.employeeNo,
     department: user.department || '未分配',
     title: user.title || '护士',
@@ -68,11 +69,13 @@ export default function NurseManagementPage() {
   const [searchName, setSearchName] = useState('');
   const [filterDept, setFilterDept] = useState<string>('all');
   const [filterTitle, setFilterTitle] = useState<string>('all');
+  const [filterGender, setFilterGender] = useState<string>('all');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [formName, setFormName] = useState('');
   const [formEmpNo, setFormEmpNo] = useState('');
+  const [formGender, setFormGender] = useState('');
   const [formDepartment, setFormDepartment] = useState('');
   const [formTitle, setFormTitle] = useState('');
   const [formLevel, setFormLevel] = useState('');
@@ -83,10 +86,11 @@ export default function NurseManagementPage() {
       toast.warning('当前没有可导出的护士数据');
       return;
     }
-    const headers = ['工号', '姓名', '科室', '职称', '层级', '电子签名'];
+    const headers = ['工号', '姓名', '性别', '科室', '职称', '层级', '电子签名'];
     const rows = data.map((n) => [
       n.empNo || '',
       n.name,
+      n.gender || '',
       n.department,
       n.title,
       n.level || '',
@@ -138,14 +142,16 @@ export default function NurseManagementPage() {
       if (searchName && !nurse.name.includes(searchName.trim())) return false;
       if (filterDept !== 'all' && nurse.department !== filterDept) return false;
       if (filterTitle !== 'all' && nurse.title !== filterTitle) return false;
+      if (filterGender !== 'all' && nurse.gender !== filterGender) return false;
       return true;
     });
-  }, [nurses, searchName, filterDept, filterTitle]);
+  }, [nurses, searchName, filterDept, filterTitle, filterGender]);
 
   const openCreate = () => {
     setEditingId(null);
     setFormName('');
     setFormEmpNo('');
+    setFormGender('');
     setFormDepartment('');
     setFormTitle('');
     setFormLevel('');
@@ -156,6 +162,7 @@ export default function NurseManagementPage() {
     setEditingId(nurse.id);
     setFormName(nurse.name);
     setFormEmpNo(nurse.empNo || '');
+    setFormGender(nurse.gender || '');
     setFormDepartment(nurse.department);
     setFormTitle(nurse.title);
     setFormLevel(nurse.level || '');
@@ -179,6 +186,7 @@ export default function NurseManagementPage() {
     if (editingId) {
       updateUser(editingId, {
         realName: formName.trim(),
+        gender: formGender || undefined,
         employeeNo: formEmpNo.trim() || undefined,
         department: formDepartment,
         title: formTitle,
@@ -192,6 +200,7 @@ export default function NurseManagementPage() {
           // 接口不可用时回退到本地 state
           const payload: Partial<Nurse> = {
             name: formName.trim(),
+            gender: formGender || undefined,
             empNo: formEmpNo.trim() || undefined,
             department: formDepartment,
             title: formTitle,
@@ -210,6 +219,7 @@ export default function NurseManagementPage() {
         username,
         password: '123456',
         realName: trimmedName,
+        gender: formGender || undefined,
         roles: ['nurse'],
         employeeNo: trimmedEmpNo || undefined,
         department: formDepartment,
@@ -226,6 +236,7 @@ export default function NurseManagementPage() {
           const newNurse: Nurse = {
             id: newId,
             name: trimmedName,
+            gender: formGender || undefined,
             empNo: trimmedEmpNo || undefined,
             department: formDepartment,
             title: formTitle,
@@ -310,12 +321,26 @@ export default function NurseManagementPage() {
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-2 w-[140px]">
+              <Label htmlFor="nurse-filter-gender">性别</Label>
+              <Select value={filterGender} onValueChange={setFilterGender}>
+                <SelectTrigger id="nurse-filter-gender">
+                  <SelectValue placeholder="全部" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">全部</SelectItem>
+                  <SelectItem value="男">男</SelectItem>
+                  <SelectItem value="女">女</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <Button
               variant="outline"
               onClick={() => {
                 setSearchName('');
                 setFilterDept('all');
                 setFilterTitle('all');
+                setFilterGender('all');
               }}
             >
               重置
@@ -347,6 +372,7 @@ export default function NurseManagementPage() {
                   <TableRow>
                     <TableHead className="w-[120px]">工号</TableHead>
                     <TableHead>姓名</TableHead>
+                    <TableHead>性别</TableHead>
                     <TableHead>科室</TableHead>
                     <TableHead>职称</TableHead>
                     <TableHead>电子签名</TableHead>
@@ -361,6 +387,9 @@ export default function NurseManagementPage() {
                       </TableCell>
                       <TableCell className="font-medium text-slate-800">
                         {nurse.name}
+                      </TableCell>
+                      <TableCell className="text-slate-600">
+                        {nurse.gender || '-'}
                       </TableCell>
                       <TableCell className="text-slate-600">
                         {nurse.department}
@@ -413,6 +442,20 @@ export default function NurseManagementPage() {
                 />
               </div>
               <div className="space-y-2">
+                <Label htmlFor="nurse-gender">性别</Label>
+                <Select value={formGender} onValueChange={setFormGender}>
+                  <SelectTrigger id="nurse-gender">
+                    <SelectValue placeholder="请选择性别" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="男">男</SelectItem>
+                    <SelectItem value="女">女</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
                 <Label htmlFor="nurse-empno">工号</Label>
                 <Input
                   id="nurse-empno"
@@ -421,19 +464,19 @@ export default function NurseManagementPage() {
                   placeholder="如 N0001"
                 />
               </div>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="nurse-department">科室 <span className="text-red-500">*</span></Label>
-              <Select value={formDepartment} onValueChange={setFormDepartment}>
-                <SelectTrigger id="nurse-department">
-                  <SelectValue placeholder="请选择科室" />
-                </SelectTrigger>
-                <SelectContent>
-                  {departmentOptions.map((dept) => (
-                    <SelectItem key={dept} value={dept}>{dept}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="space-y-2">
+                <Label htmlFor="nurse-department">科室 <span className="text-red-500">*</span></Label>
+                <Select value={formDepartment} onValueChange={setFormDepartment}>
+                  <SelectTrigger id="nurse-department">
+                    <SelectValue placeholder="请选择科室" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {departmentOptions.map((dept) => (
+                      <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">

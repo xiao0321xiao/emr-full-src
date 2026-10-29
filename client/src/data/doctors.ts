@@ -1,6 +1,7 @@
 export interface Doctor {
   id: string;
   name: string;
+  gender?: string;
   /** 工号 */
   empNo?: string;
   /** 主科室（兼容字段，等价于 departments[0]；新代码优先使用 departments） */
@@ -24,6 +25,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '1',
     name: '乐可',
+    gender: '男',
     empNo: '0001',
     department: '全科医学科',
     departments: ['全科医学科', '精神科'],
@@ -35,6 +37,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '2',
     name: '乐康',
+    gender: '男',
     empNo: '0002',
     department: '精神科',
     title: '主任医师',
@@ -44,6 +47,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '3',
     name: '乐安',
+    gender: '女',
     empNo: '0003',
     department: '精神科',
     title: '副主任医师',
@@ -53,6 +57,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '4',
     name: '乐平',
+    gender: '男',
     empNo: '0004',
     department: '泌尿外科',
     title: '主任医师',
@@ -62,6 +67,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '5',
     name: '乐清',
+    gender: '男',
     empNo: '0005',
     department: '泌尿外科',
     title: '主治医师',
@@ -71,6 +77,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '6',
     name: '乐山',
+    gender: '女',
     empNo: '0006',
     department: '内科',
     title: '主任医师',
@@ -80,6 +87,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '7',
     name: '乐天',
+    gender: '男',
     empNo: '0007',
     department: '内科',
     title: '副主任医师',
@@ -89,6 +97,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '8',
     name: '乐意',
+    gender: '男',
     empNo: '0008',
     department: '外科',
     title: '副主任医师',
@@ -98,6 +107,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '9',
     name: '乐欣',
+    gender: '女',
     empNo: '0009',
     department: '外科',
     title: '主治医师',
@@ -107,6 +117,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '10',
     name: '乐怡',
+    gender: '男',
     empNo: '0010',
     department: '妇科',
     title: '主任医师',
@@ -116,6 +127,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '11',
     name: '乐悦',
+    gender: '女',
     empNo: '0011',
     department: '妇科',
     title: '主治医师',
@@ -125,6 +137,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '12',
     name: '乐华',
+    gender: '男',
     empNo: '0012',
     department: '儿科',
     title: '副主任医师',
@@ -134,6 +147,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '13',
     name: '乐荣',
+    gender: '男',
     empNo: '0013',
     department: '儿科',
     title: '住院医师',
@@ -143,6 +157,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '14',
     name: '乐富',
+    gender: '女',
     empNo: '0014',
     department: '中医科',
     title: '主任医师',
@@ -152,6 +167,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '15',
     name: '乐贵',
+    gender: '男',
     empNo: '0015',
     department: '中医科',
     title: '副主任医师',
@@ -161,6 +177,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '16',
     name: '乐福',
+    gender: '男',
     empNo: '0016',
     department: '皮肤科',
     title: '副主任医师',
@@ -170,6 +187,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '17',
     name: '乐寿',
+    gender: '女',
     empNo: '0017',
     department: '皮肤科',
     title: '主治医师',
@@ -179,6 +197,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '18',
     name: '乐乐',
+    gender: '男',
     empNo: '0018',
     department: '影像科',
     title: '副主任医师',
@@ -188,6 +207,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '19',
     name: '乐笑',
+    gender: '男',
     empNo: '0019',
     department: '检验科',
     title: '副主任医师',
@@ -197,6 +217,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '20',
     name: '乐欢',
+    gender: '男',
     empNo: '0101',
     department: '护理部',
     title: '主任护师',
@@ -206,6 +227,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '21',
     name: '乐念',
+    gender: '男',
     empNo: '0102',
     department: '内科',
     title: '主管护师',
@@ -215,6 +237,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '22',
     name: '乐思',
+    gender: '女',
     empNo: '0103',
     department: '外科',
     title: '护师',
@@ -224,6 +247,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '23',
     name: '乐梦',
+    gender: '男',
     empNo: '0201',
     department: '康复医学科',
     title: '物理治疗师',
@@ -233,6 +257,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '24',
     name: '乐灵',
+    gender: '男',
     empNo: '0202',
     department: '康复医学科',
     title: '作业治疗师',
@@ -242,6 +267,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '25',
     name: '乐明',
+    gender: '女',
     empNo: '0203',
     department: '精神科',
     title: '心理治疗师',
@@ -251,6 +277,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '26',
     name: '乐亮',
+    gender: '男',
     empNo: '0301',
     department: '药剂科',
     title: '主任药师',
@@ -260,6 +287,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
   {
     id: '27',
     name: '乐辉',
+    gender: '男',
     empNo: '0302',
     department: '药剂科',
     title: '主管药师',
