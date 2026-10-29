@@ -86,7 +86,7 @@ const VITAL_RECORDS: VitalRecord[] = [];
 const DRUG_RECORDS: DrugRecord[] = [];
 
 export default function AnesthesiaPage() {
-  const [rawPatient] = useLocalStorage<(PatientInfo & { surgery?: string }) | null>('or_anesthesia_patient', PATIENT_INFO);
+  const [rawPatient, setRawPatient] = useLocalStorage<(PatientInfo & { surgery?: string }) | null>('or_anesthesia_patient', PATIENT_INFO);
   const patient: PatientInfo | null = rawPatient
     ? {
         ...rawPatient,
@@ -94,12 +94,16 @@ export default function AnesthesiaPage() {
       }
     : null;
   const setPatient = (value: PatientInfo | null | ((prev: PatientInfo | null) => PatientInfo | null)) => {
-    const rawKey = 'or_anesthesia_patient';
-    const rawItem = window.localStorage.getItem(rawKey);
-    const current: PatientInfo | null = rawItem ? JSON.parse(rawItem) : PATIENT_INFO;
-    const next = typeof value === 'function' ? value(current) : value;
-    try { window.localStorage.setItem(rawKey, JSON.stringify(next)); } catch { /* ignore */ }
-    window.dispatchEvent(new Event('storage'));
+    setRawPatient((prevRaw) => {
+      const prevMapped: PatientInfo | null = prevRaw
+        ? {
+            ...prevRaw,
+            surgeries: prevRaw.surgeries ?? (typeof prevRaw.surgery === 'string' && prevRaw.surgery ? [prevRaw.surgery] : []),
+          }
+        : null;
+      const next = typeof value === 'function' ? value(prevMapped) : value;
+      return next as (PatientInfo & { surgery?: string }) | null;
+    });
   };
   const [vitalRecords, setVitalRecords] = useLocalStorage<VitalRecord[]>('or_anesthesia_vitals', VITAL_RECORDS);
   const [drugRecords, setDrugRecords] = useLocalStorage<DrugRecord[]>('or_anesthesia_drugs', DRUG_RECORDS);

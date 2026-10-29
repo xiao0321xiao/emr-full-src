@@ -2,7 +2,7 @@ import { toPng } from 'html-to-image';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 const PAGE_WIDTH_MM = 210;
-const PAGE_PADDING_TOP_MM = 3;
+const PAGE_PADDING_TOP_MM = 15;
 const PAGE_PADDING_BOTTOM_MM = 12;
 const PAGE_PADDING_SIDE_MM = 15;
 
@@ -196,68 +196,16 @@ export async function exportA4PagedImages(
     if (!workCtx) throw new Error('Canvas 上下文创建失败');
     workCtx.drawImage(fullImg, 0, 0);
 
-    const isBlankRow = (y: number): boolean => {
-      if (y < 0 || y >= imgHeight) return true;
-      try {
-        const rowData = workCtx.getImageData(paddingX, y, contentWidth, 1).data;
-        for (let i = 0; i < rowData.length; i += 4) {
-          const r = rowData[i];
-          const g = rowData[i + 1];
-          const b = rowData[i + 2];
-          const a = rowData[i + 3];
-          if (a > 10 && (r < 250 || g < 250 || b < 250)) {
-            return false;
-          }
-        }
-        return true;
-      } catch {
-        return false;
-      }
-    };
-
-    const findBreakPoint = (startY: number, targetEndY: number): number => {
-      if (targetEndY >= imgHeight) return imgHeight;
-      let y = Math.min(targetEndY, imgHeight - 1);
-      const minY = startY + Math.round(contentHeight * 0.6);
-      let foundBlank = false;
-      let bestBlank = y;
-      let run = 0;
-      const minBlankRun = Math.max(3, Math.round(imgWidth * 0.003));
-      while (y >= minY) {
-        if (isBlankRow(y)) {
-          run += 1;
-          if (run >= minBlankRun && !foundBlank) {
-            bestBlank = y + 1;
-            foundBlank = true;
-            break;
-          }
-        } else {
-          run = 0;
-        }
-        y -= 1;
-      }
-      if (foundBlank) return bestBlank;
-      return targetEndY;
-    };
-
     const pageBreaks: Array<{ start: number; end: number }> = [];
     let currentStart = 0;
-    let safety = 0;
-    while (currentStart < imgHeight && safety < 100) {
-      safety += 1;
+    while (currentStart < imgHeight) {
       const rawEnd = currentStart + contentHeight;
       if (rawEnd >= imgHeight) {
         pageBreaks.push({ start: currentStart, end: imgHeight });
         break;
       }
-      const breakY = findBreakPoint(currentStart, rawEnd);
-      if (breakY <= currentStart) {
-        pageBreaks.push({ start: currentStart, end: Math.min(currentStart + contentHeight, imgHeight) });
-        currentStart += contentHeight;
-      } else {
-        pageBreaks.push({ start: currentStart, end: breakY });
-        currentStart = breakY;
-      }
+      pageBreaks.push({ start: currentStart, end: rawEnd });
+      currentStart = rawEnd;
     }
 
     const totalPages = pageBreaks.length;

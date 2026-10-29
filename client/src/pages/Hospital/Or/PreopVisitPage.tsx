@@ -115,18 +115,20 @@ const emptyForm: FormData = {
 export default function PreopVisitPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [rawVisits] = useLocalStorage<(PreopVisit & { surgery?: string })[]>('or_preop_visits', MOCK_VISITS);
+  const [rawVisits, setRawVisits] = useLocalStorage<(PreopVisit & { surgery?: string })[]>('or_preop_visits', MOCK_VISITS);
   const visits: PreopVisit[] = rawVisits.map((v) => ({
     ...v,
     surgeries: v.surgeries ?? (typeof v.surgery === 'string' && v.surgery ? [v.surgery] : []),
   }));
   const setVisits = (value: PreopVisit[] | ((prev: PreopVisit[]) => PreopVisit[])) => {
-    const rawKey = 'or_preop_visits';
-    const rawItem = window.localStorage.getItem(rawKey);
-    const current: PreopVisit[] = rawItem ? JSON.parse(rawItem) : MOCK_VISITS;
-    const next = typeof value === 'function' ? value(current) : value;
-    try { window.localStorage.setItem(rawKey, JSON.stringify(next)); } catch { /* ignore */ }
-    window.dispatchEvent(new Event('storage'));
+    setRawVisits((prevRaw) => {
+      const prevMapped: PreopVisit[] = prevRaw.map((v) => ({
+        ...v,
+        surgeries: v.surgeries ?? (typeof v.surgery === 'string' && v.surgery ? [v.surgery] : []),
+      }));
+      const next = typeof value === 'function' ? value(prevMapped) : value;
+      return next as (PreopVisit & { surgery?: string })[];
+    });
   };
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);
