@@ -971,7 +971,37 @@ export function printClinicRecord(
   printWin.addEventListener('afterprint', closeAfterPrint);
 
   printWin.onload = () => {
-    onloadTimer = setTimeout(tryPrint, 300);
+    // 等待所有图片（含签名图）加载完成后再打印
+    const imgs = printWin.document.querySelectorAll('img');
+    let pending = imgs.length;
+    const tryPrintWhenReady = (): void => {
+      if (pending <= 0) {
+        tryPrint();
+        return;
+      }
+      // 有未加载的图片，等它们 onload
+      imgs.forEach((img) => {
+        if (img.complete) {
+          pending -= 1;
+        } else {
+          img.onload = () => {
+            pending -= 1;
+            if (pending <= 0) tryPrint();
+          };
+          img.onerror = () => {
+            pending -= 1;
+            if (pending <= 0) tryPrint();
+          };
+        }
+      });
+      // 所有都已 complete 的情况
+      if (pending <= 0) tryPrint();
+    };
+    // 最多等 2s，避免某张图卡住
+    onloadTimer = setTimeout(() => {
+      if (!hasPrinted) tryPrint();
+    }, 2000);
+    tryPrintWhenReady();
   };
   fallbackTimer = setTimeout(() => {
     if (!printWin.closed) {

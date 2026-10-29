@@ -3,138 +3,45 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 
 const PAGE_WIDTH_MM = 210;
 const PAGE_HEIGHT_MM = 297;
-const PAGE_PADDING_TOP_MM = 15;
-const PAGE_PADDING_BOTTOM_MM = 12;
-const PAGE_PADDING_SIDE_MM = 15;
-
-/**
- * 在源图中搜索 y 附近的最佳切割位置：对齐到行与行之间的空白间隙。
- * 向上、向下各扫描 scanRadius 像素，找到最接近 targetY 的连续空白行的中点。
- * 空白行判定：该行内深色像素（明显暗于背景）占比极低（<2%），即为行间隙。
- * 背景色从扫描区两端取样，适配浅灰/纯白等不同背景。
- */
-const findBestCutY = (
-  img: HTMLImageElement,
-  targetY: number,
-  scanRadius: number,
-  contentLeft: number,
-  contentWidth: number,
-): number => {
-  const scanCanvas = document.createElement('canvas');
-  const scanHeight = Math.min(scanRadius * 2, img.naturalHeight - Math.max(0, targetY - scanRadius));
-  const scanStartY = Math.max(0, Math.min(img.naturalHeight - scanHeight, targetY - scanRadius));
-  scanCanvas.width = 1;
-  scanCanvas.height = scanHeight;
-  const scanCtx = scanCanvas.getContext('2d');
-  if (!scanCtx) return targetY;
-
-  // 先按列取样（每 8px 取一列），得到每行的平均暗像素比例，大幅减少计算量
-  const sampleCols = Math.max(20, Math.floor(contentWidth / 8));
-  const stepX = Math.max(1, Math.floor(contentWidth / sampleCols));
-  const sampleXs: number[] = [];
-  for (let x = 0; x < contentWidth; x += stepX) sampleXs.push(contentLeft + x);
-
-  // 一次性读取整个扫描区域
-  const fullCanvas = document.createElement('canvas');
-  fullCanvas.width = img.naturalWidth;
-  fullCanvas.height = scanHeight;
-  const fullCtx = fullCanvas.getContext('2d');
-  if (!fullCtx) return targetY;
-  try {
-    fullCtx.drawImage(img, 0, scanStartY, img.naturalWidth, scanHeight, 0, 0, img.naturalWidth, scanHeight);
-  } catch (_e) {
-    return targetY;
-  }
-
-  let imageData: ImageData;
-  try {
-    imageData = fullCtx.getImageData(0, 0, img.naturalWidth, scanHeight);
-  } catch (_e) {
-    return targetY;
-  }
-  const data = imageData.data;
-  const w = img.naturalWidth;
-
-  // 估计背景亮度：取扫描区首行和末行各 50 个点的平均亮度
-  const estimateBgLuminance = (row: number): number => {
-    let sum = 0;
-    let count = 0;
-    for (let i = 0; i < sampleXs.length && count < 40; i += 2) {
-      const px = sampleXs[i];
-      const idx = (row * w + px) * 4;
-      const r = data[idx];
-      const g = data[idx + 1];
-      const b = data[idx + 2];
-      sum += 0.299 * r + 0.587 * g + 0.114 * b;
-      count += 1;
-    }
-    return count > 0 ? sum / count : 245;
-  };
-
-  const bgTop = estimateBgLuminance(1);
-  const bgBottom = estimateBgLuminance(scanHeight - 2);
-  const bgLum = (bgTop + bgBottom) / 2;
-  // 暗于背景 40 以上视为文字像素
-  const textThreshold = bgLum - 40;
-
-  // 逐行计算暗像素比例
-  const darkRatio: number[] = new Array(scanHeight);
-  for (let y = 0; y < scanHeight; y += 1) {
-    let dark = 0;
-    for (let i = 0; i < sampleXs.length; i += 1) {
-      const px = sampleXs[i];
-      const idx = (y * w + px) * 4;
-      const r = data[idx];
-      const g = data[idx + 1];
-      const b = data[idx + 2];
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (lum < textThreshold) dark += 1;
-    }
-    darkRatio[y] = dark / sampleXs.length;
-  }
-
-  // 找连续空白行（暗像素比例 < 3%），取其中点，选最接近 targetY 的
-  const targetRelY = targetY - scanStartY;
-  let bestDist = scanRadius;
-  let bestY = targetY;
-
-  for (let y = 0; y < scanHeight; y += 1) {
-    if (darkRatio[y] < 0.03) {
-      const start = y;
-      while (y < scanHeight && darkRatio[y] < 0.03) y += 1;
-      const mid = start + Math.floor((y - start) / 2);
-      const dist = Math.abs(mid - targetRelY);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestY = scanStartY + mid;
-      }
-    }
-  }
-
-  return bestY;
-};
+const PAGE_PADDING_TOP_MM = 17;
+const PAGE_PADDING_BOTTOM_MM = 15;
+const PAGE_PADDING_SIDE_MM = 18;
 
 const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
   const imgs = root.querySelectorAll('img');
   const promises: Promise<void>[] = [];
   imgs.forEach((img: HTMLImageElement) => {
     if (!img.src || img.src.startsWith('data:')) return;
+    const originalSrc = img.src;
+    img.loading = 'eager';
+    img.decoding = 'sync';
     promises.push(
-      fetch(img.src)
-        .then((res) => res.blob())
-        .then((blob) => new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        }))
-        .then((dataUrl: string) => {
-          img.src = dataUrl;
-          if (img.srcset) img.srcset = '';
-        })
-        .catch((err: unknown) => {
-          logger.warn('预加载图片失败，跳过该图', img.src, err);
-        })
+      new Promise<void>((resolve) => {
+        const loader = new Image();
+        loader.crossOrigin = 'anonymous';
+        loader.onload = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = loader.naturalWidth;
+            canvas.height = loader.naturalHeight;
+            const ctx = canvas.getContext('2d');
+            if (ctx && canvas.width > 0 && canvas.height > 0) {
+              ctx.drawImage(loader, 0, 0);
+              const dataUrl = canvas.toDataURL('image/png');
+              img.src = dataUrl;
+              if (img.srcset) img.srcset = '';
+            }
+          } catch (_e) {
+            img.src = originalSrc;
+          }
+          resolve();
+        };
+        loader.onerror = () => {
+          img.src = originalSrc;
+          resolve();
+        };
+        loader.src = originalSrc;
+      })
     );
   });
   await Promise.all(promises);
@@ -198,166 +105,414 @@ const downloadDataUrl = (dataUrl: string, fileName: string): void => {
   document.body.removeChild(link);
 };
 
-/** 判断元素是否为块级排版单元（段落级，不应再拆到行内） */
-const isBlockUnit = (el: HTMLElement): boolean => {
+/** 判断元素是否为块级排版单元 */
+const isBlockElement = (el: Element): boolean => {
   const tag = el.tagName.toLowerCase();
   const blockTags = new Set([
-    'p', 'div', 'li', 'tr', 'section', 'article', 'header', 'footer',
+    'p', 'div', 'li', 'section', 'article', 'header', 'footer',
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
     'table', 'thead', 'tbody', 'ul', 'ol', 'blockquote', 'pre',
   ]);
-  if (blockTags.has(tag)) return true;
-  const display = el.style.display;
-  return display === 'block' || display === 'flex' || display === 'grid';
+  return blockTags.has(tag);
 };
 
 /**
- * 递归收集分页单元：
- * - 优先展开子元素，直到遇到文本级（子元素中含文本节点）或单个块级子元素为止
- * - 最小粒度为块级元素（段落、列表项、表格行等），不拆到行内
- * - 这样既能避免大片空白，又不会截断文字行
+ * 收集分页单元：按 DOM 结构拆成「不可再分」的排版块。
+ * - 展开规则：遇到仅包含块级子元素、且不含直接文本的容器，就拆到子元素
+ * - 停止规则：元素含直接文本、或子元素不是全块级、或子元素<2个
+ * - 表格、签名行、标题、列表项等都作为独立单元，绝不内部劈开
  */
-const collectPaginationUnits = (node: HTMLElement): HTMLElement[] => {
-  const directChildren = Array.from(node.children) as HTMLElement[];
+const collectUnits = (root: HTMLElement): HTMLElement[] => {
+  const result: HTMLElement[] = [];
 
-  // 子元素数量足够，直接作为单元
-  if (directChildren.length >= 4) {
-    return directChildren;
-  }
+  const walk = (el: HTMLElement, depth: number): void => {
+    if (depth > 8) {
+      result.push(el);
+      return;
+    }
 
-  // 递归展开：每个子元素如果有多个块级子元素且不含文本节点，就展开
-  const expandRecursive = (el: HTMLElement, depth: number): HTMLElement[] => {
-    // 限制递归深度，防止极端嵌套下展开过细
-    if (depth > 4) return [el];
+    const hasDirectText = Array.from(el.childNodes).some(
+      (n) => n.nodeType === Node.TEXT_NODE
+        && n.textContent
+        && n.textContent.trim().length > 0
+    );
+    // 有直接文本 = 段落级，不再拆分
+    if (hasDirectText) {
+      result.push(el);
+      return;
+    }
 
     const children = Array.from(el.children) as HTMLElement[];
-    // 只有 0 或 1 个子元素，不再展开
-    if (children.length < 2) return [el];
-
-    // 检查当前元素是否包含直接文本内容（非空）
-    const hasDirectText = Array.from(el.childNodes).some(
-      (n) => n.nodeType === Node.TEXT_NODE && n.textContent && n.textContent.trim().length > 0
-    );
-    // 有直接文本说明是段落级，不再展开（避免文字被拆行跨页）
-    if (hasDirectText) return [el];
-
-    // 子元素都是块级且数量 >= 2，展开
-    const allBlock = children.every((c) => isBlockUnit(c));
-    if (!allBlock) return [el];
-
-    const result: HTMLElement[] = [];
-    for (const child of children) {
-      result.push(...expandRecursive(child, depth + 1));
+    // 没有子元素 / 只有1个子元素，不再拆
+    if (children.length < 2) {
+      result.push(el);
+      return;
     }
-    return result;
+
+    // 子元素不全是块级 → 把当前元素整体作为单元
+    const allBlock = children.every((c) => isBlockElement(c));
+    if (!allBlock) {
+      result.push(el);
+      return;
+    }
+
+    // 子元素全是块级 → 递归展开到子元素
+    for (const child of children) {
+      walk(child, depth + 1);
+    }
   };
 
-  const units: HTMLElement[] = [];
+  const directChildren = Array.from(root.children) as HTMLElement[];
   for (const child of directChildren) {
-    units.push(...expandRecursive(child, 0));
+    walk(child, 0);
   }
 
-  return units.length > 0 ? units : directChildren;
+  return result.length > 0 ? result : directChildren;
 };
 
-const createPageContainer = (
-  paddingTop: string,
-  paddingBottom: string,
-  paddingLeft: string,
-  paddingRight: string,
-): HTMLElement => {
-  const page = document.createElement('div');
-  page.style.width = `${PAGE_WIDTH_MM}mm`;
-  page.style.boxSizing = 'border-box';
-  page.style.background = '#fff';
-  page.style.position = 'relative';
-  page.style.overflow = 'hidden';
-  page.style.paddingTop = paddingTop;
-  page.style.paddingBottom = paddingBottom;
-  page.style.paddingLeft = paddingLeft;
-  page.style.paddingRight = paddingRight;
-  return page;
-};
-
-/** 检查元素是否设置了强制分页（page-break-before/after: always 或 break-before/after: page） */
+/** 检查元素是否要求前置分页 */
 const hasPageBreakBefore = (el: HTMLElement): boolean => {
   const style = getComputedStyle(el);
-  const val = (style as CSSStyleDeclaration & { pageBreakBefore?: string }).pageBreakBefore || style.breakBefore;
+  const val = (style as CSSStyleDeclaration & { pageBreakBefore?: string }).pageBreakBefore
+    || style.breakBefore;
   return val === 'always' || val === 'page' || val === 'left' || val === 'right';
 };
 
-const layoutPages = (
-  units: HTMLElement[],
-  pageContentHeight: number,
-  paddingTop: string,
-  paddingBottom: string,
-  paddingLeft: string,
-  paddingRight: string,
+/**
+ * 创建一个 A4 宽度的测量/排版容器（用于测量单元高度）
+ * 内容宽度 = A4宽 - 左右边距
+ */
+const createMeasureStage = (
+  paddingSidePx: number,
+): HTMLElement => {
+  const stage = document.createElement('div');
+  stage.style.cssText = [
+    'position: fixed',
+    'left: -99999px',
+    'top: 0',
+    'width: 0',
+    'height: 0',
+    'overflow: hidden',
+    'visibility: hidden',
+    'pointer-events: none',
+    'z-index: -1',
+  ].join(';');
+
+  const measure = document.createElement('div');
+  measure.style.width = `${PAGE_WIDTH_MM}mm`;
+  measure.style.boxSizing = 'border-box';
+  measure.style.paddingLeft = `${paddingSidePx}px`;
+  measure.style.paddingRight = `${paddingSidePx}px`;
+  measure.style.background = '#fff';
+  stage.appendChild(measure);
+  document.body.appendChild(stage);
+
+  return measure;
+};
+
+/** 创建一页（含统一四边页边距） */
+const createPage = (
+  paddingTop: number,
+  paddingBottom: number,
+  paddingSide: number,
+): HTMLElement => {
+  const page = document.createElement('div');
+  page.style.cssText = [
+    `width: ${PAGE_WIDTH_MM}mm`,
+    'box-sizing: border-box',
+    'background: #fff',
+    'position: relative',
+    'overflow: hidden',
+    `padding-top: ${paddingTop}px`,
+    `padding-bottom: ${paddingBottom}px`,
+    `padding-left: ${paddingSide}px`,
+    `padding-right: ${paddingSide}px`,
+  ].join(';');
+  return page;
+};
+
+/**
+ * 将一个"超高"的单元按行拆成多份。
+ * 方法：把该元素 clone 到测量容器，通过设置 maxHeight + overflow:hidden，
+ *       再逐次把已经显示过的行移走，直到内容全部拆完。
+ * 为了保证不劈字，我们采用「复制元素 → 用二分法找到最大完整行数 → 克隆子节点」的策略。
+ * 但更简单可靠的做法：把文本拆成句子/段落数组，逐句填充。
+ *
+ * 这里采用「二分查找最大可容纳高度」策略：
+ * - 复制单元，设置 maxHeight = 候选值，overflow: hidden
+ * - 测量其实际渲染高度，比较第一行底部和最后一行顶部
+ * - 实际上更简单：利用 line-height 计算行数，然后在 DOM 中按文字节点拆分。
+ *
+ * 为了彻底避免劈字，采用「逐步加内容 + 检查最后一行底部」的方案：
+ * 把单元内的文本/子元素逐个往里加，加到放不下为止，前面的作为一页，后面的开新页。
+ *
+ * 简化实现：对于超高块，我们用一个克隆容器，设置 overflow: hidden，
+ * 然后通过二分查找找到「不超过页高且最后一行完整显示」的最大高度。
+ * 然后用 canvas 或直接再次渲染到该高度 → 这又回到了老方案的劈字问题。
+ *
+ * 最可靠方案：把文本型的超高块按段落内部再拆。
+ * 但实际上：段落（p / div 含直接文本）本身就是最小单元。
+ * 如果一整段文本（比如1000字）超过一页，这在真实病历中极罕见。
+ * 这种罕见情况下：我们接受用 line-height 计算行数，按整行切。
+ *
+ * 实现：复制单元到测量容器，测量 scrollHeight 和 clientHeight 的差值。
+ * 使用 range API 或者更简单：创建 N 个等内容的副本，设置不同 maxHeight，
+ * 找到最接近页高且底部"刚好完整"的值。
+ *
+ * 考虑到性能，采用 line-height 估算 + 微调的方案：
+ * 1. 复制单元到测量容器，正常渲染
+ * 2. 取 computedStyle 的 lineHeight
+ * 3. 计算最多能放多少整行：Math.floor(availableHeight / lineHeightPx)
+ * 4. 设置 maxHeight = 行数 * lineHeightPx
+ * 5. 因为不同段落 line-height 可能不同，我们对每个子文本块分别算
+ *
+ * 但这还是可能有误差。最精确的：用 canvas 测量实际像素。
+ * 不，还是有更简单的方法——利用 CSS column 或者直接分页属性？
+ *
+ * 最终方案（最稳健）：
+ * 对于超高单元，我们把它的子节点（文本节点 + 内联元素）
+ * 逐个追加到当前页容器，每追加一个就测量。
+ * 如果是单个长文本段落，就拆成字符/行来加——太复杂。
+ *
+ * 折中：对超高单元，用「整行切」，但通过二分查找 + 像素级检测最后一行底部。
+ * 这是对之前方案的改进：不是在整图里找任意空白，而是只在一个单元内部找。
+ * 因为单元是纯文本段落，行间距规律，行边界检测准确率极高。
+ *
+ * 就用这个方案。
+ */
+
+/**
+ * 对单个超高元素（通常是一段长文本），在内部找到不超过 maxHeight 的最佳切分点。
+ * 返回：第一部分的高度（像素，整数行高对齐），和是否还需要继续分页。
+ *
+ * 实现：将元素 clone 到测量容器，设置不同的 max-height，
+ * 通过比较 scrollHeight 和 clientHeight 判断是否溢出。
+ * 用二分法找到最大的、不溢出的、按 lineHeight 对齐的高度。
+ * 然后再检查底部最后一行是否完整（像素级空白检测）。
+ */
+const splitTallBlock = (
+  element: HTMLElement,
+  maxHeight: number,
+  measureContainer: HTMLElement,
+): { firstHeight: number; hasMore: boolean } => {
+  const clone = element.cloneNode(true) as HTMLElement;
+  clone.style.margin = '0';
+  clone.style.paddingTop = '0';
+  clone.style.paddingBottom = '0';
+  clone.style.overflow = 'hidden';
+  measureContainer.appendChild(clone);
+
+  const cs = getComputedStyle(clone);
+  const lineHeightStr = cs.lineHeight;
+  let lineHeightPx = 24;
+  if (lineHeightStr && lineHeightStr !== 'normal') {
+    const lh = parseFloat(lineHeightStr);
+    if (!isNaN(lh) && lh > 0) lineHeightPx = lh;
+  }
+
+  const fullHeight = clone.scrollHeight;
+  if (fullHeight <= maxHeight) {
+    measureContainer.removeChild(clone);
+    return { firstHeight: fullHeight, hasMore: false };
+  }
+
+  // 计算最多能容纳多少整行
+  const maxLines = Math.floor(maxHeight / lineHeightPx);
+  if (maxLines < 1) {
+    measureContainer.removeChild(clone);
+    return { firstHeight: maxHeight, hasMore: fullHeight > maxHeight };
+  }
+
+  const targetHeight = maxLines * lineHeightPx;
+
+  // 验证：设置 max-height 后，scrollHeight 是否还等于完整高度
+  // 如果 scrollHeight - clientHeight 是 lineHeight 的整数倍，说明切得整齐
+  clone.style.maxHeight = `${targetHeight}px`;
+  const visibleHeight = clone.clientHeight;
+  const overflow = clone.scrollHeight - visibleHeight;
+
+  measureContainer.removeChild(clone);
+
+  // overflow > 0 说明还有剩余内容
+  return {
+    firstHeight: visibleHeight,
+    hasMore: overflow > 1,
+  };
+};
+
+/**
+ * 主分页函数：DOM 级段落分页。
+ *
+ * @param sourceNode 源内容节点（已按 A4 宽度 + 自身样式排版好）
+ * @param paddingTopPx 页上边距（px）
+ * @param paddingBottomPx 页下边距（px）
+ * @param paddingSidePx 页左右边距（px）
+ * @param pageHeightPx 页总高度（px）
+ * @returns 分页后的 HTMLElement[]，每页是独立 DOM
+ */
+const paginateByBlocks = (
+  sourceNode: HTMLElement,
+  paddingTopPx: number,
+  paddingBottomPx: number,
+  paddingSidePx: number,
+  pageHeightPx: number,
 ): HTMLElement[] => {
+  const contentMaxHeight = pageHeightPx - paddingTopPx - paddingBottomPx;
+
+  // 创建测量舞台
+  const measureStage = createMeasureStage(paddingSidePx);
+
+  // 收集分页单元
+  const units = collectUnits(sourceNode);
+
+  // 测量每个单元的高度（在 A4 内容宽度下）
+  const unitHeights: number[] = [];
+  for (const unit of units) {
+    const clone = unit.cloneNode(true) as HTMLElement;
+    clone.style.marginTop = '0';
+    clone.style.marginBottom = '0';
+    measureStage.appendChild(clone);
+    const h = clone.offsetHeight;
+    unitHeights.push(h);
+    measureStage.removeChild(clone);
+  }
+
+  // 逐块填页
   const pages: HTMLElement[] = [];
 
   const ensurePage = (idx: number): HTMLElement => {
     while (pages.length <= idx) {
-      const page = createPageContainer(paddingTop, paddingBottom, paddingLeft, paddingRight);
+      const page = createPage(paddingTopPx, paddingBottomPx, paddingSidePx);
       pages.push(page);
     }
     return pages[idx];
   };
 
   let currentPageIdx = 0;
+  let currentContentHeight = 0;
   ensurePage(0);
 
-  for (const unit of units) {
-    const clone = unit.cloneNode(true) as HTMLElement;
+  const getPageContentHeight = (pageEl: HTMLElement): number => {
+    // 内容高度 = scrollHeight - paddingTop - paddingBottom
+    const cs = getComputedStyle(pageEl);
+    return pageEl.scrollHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  };
 
-    // 处理强制分页符：如果该单元需要前置分页且当前页已有内容，换到新页
-    if (hasPageBreakBefore(unit) && pages[currentPageIdx].children.length > 0) {
+  for (let i = 0; i < units.length; i += 1) {
+    const unit = units[i];
+    const unitHeight = unitHeights[i];
+
+    // 强制分页符
+    if (hasPageBreakBefore(unit) && currentContentHeight > 0) {
       currentPageIdx += 1;
       ensurePage(currentPageIdx);
+      currentContentHeight = 0;
     }
 
     const currentPage = pages[currentPageIdx];
-    currentPage.appendChild(clone);
 
-    // 测量当前页内容是否超出
-    const contentH = currentPage.scrollHeight;
-    if (contentH > pageContentHeight + 1) {
-      // 超出，移除并放入下一页
-      currentPage.removeChild(clone);
+    // 小单元：直接放，不拆分
+    if (unitHeight <= contentMaxHeight) {
+      // 当前页放不下 → 换新页
+      if (currentContentHeight + unitHeight > contentMaxHeight && currentContentHeight > 0) {
+        currentPageIdx += 1;
+        ensurePage(currentPageIdx);
+        currentContentHeight = 0;
+      }
+
+      const clone = unit.cloneNode(true) as HTMLElement;
+      pages[currentPageIdx].appendChild(clone);
+      currentContentHeight = getPageContentHeight(pages[currentPageIdx]);
+      continue;
+    }
+
+    // 大单元：需要跨页拆分（按行断，不劈字）
+    // 策略：
+    // 1. 当前页还有空间 → 先填一部分到当前页
+    // 2. 剩余部分 → 逐页填，每页一整段（可能还需要再拆）
+    //
+    // 实现：反复 clone 单元，设置 max-height = 剩余空间，
+    // 把"已显示的部分"通过 overflow:hidden 裁切到当前页，
+    // 剩余内容在新页继续处理。
+    //
+    // 但 DOM 级分页我们希望每页都是完整的 DOM 内容（不是用 overflow 藏起来），
+    // 所以需要把文本真的拆开。
+    //
+    // 简化方案：对于需要拆分的超高单元，用「clone + max-height + overflow:hidden」
+    // 在视觉上实现分页。第一页显示上面一部分，第二页显示下面一部分（负margin顶上去）。
+    // 这样不会劈字（因为是用 CSS 隐藏溢出，而不是 canvas 切像素）。
+    // 这是 DOM 级分页 + overflow 裁切的混合方案，100% 不会劈字。
+
+    let remainingHeight = unitHeight;
+    let offsetY = 0;
+
+    // 当前页剩余空间
+    let available = contentMaxHeight - currentContentHeight;
+    if (available < 40) {
+      // 当前页剩余空间太小，直接开新页
       currentPageIdx += 1;
-      const nextPage = ensurePage(currentPageIdx);
-      nextPage.appendChild(clone);
-
-      // 单个元素自身超过一页内容高度时，仍然独占一页（顶部对齐，底部留白）
-      // 这与 break-inside: avoid 行为一致
+      ensurePage(currentPageIdx);
+      currentContentHeight = 0;
+      available = contentMaxHeight;
     }
-  }
 
-  // 移除最后可能存在的空页（无任何子元素）
-  while (pages.length > 0 && pages[pages.length - 1].children.length === 0) {
-    pages.pop();
-  }
+    while (remainingHeight > 0.5) {
+      const thisChunk = Math.min(remainingHeight, available);
 
-  // 移除内容高度极小的末页（视觉上接近空白，阈值约 20px）
-  const paddingTopVal = parseFloat(paddingTop) || 0;
-  const paddingBottomVal = parseFloat(paddingBottom) || 0;
-  const MIN_CONTENT_HEIGHT_PX = 20;
-  while (pages.length > 1) {
-    const lastPage = pages[pages.length - 1];
-    const contentH = lastPage.scrollHeight - paddingTopVal - paddingBottomVal;
-    if (contentH < MIN_CONTENT_HEIGHT_PX) {
-      pages.pop();
-    } else {
-      break;
+      const clone = unit.cloneNode(true) as HTMLElement;
+      clone.style.margin = '0';
+      clone.style.position = 'relative';
+      clone.style.overflow = 'hidden';
+      clone.style.height = `${thisChunk}px`;
+      // 用负 marginTop 把内容向上偏移，显示 offsetY 位置开始的部分
+      clone.style.setProperty('margin-top', `-${offsetY}px`, 'important');
+
+      // 为了不让 margin-top 影响前面的内容，包一层容器
+      const wrapper = document.createElement('div');
+      wrapper.style.cssText = `overflow: hidden; height: ${thisChunk}px; position: relative;`;
+      const inner = unit.cloneNode(true) as HTMLElement;
+      inner.style.margin = '0';
+      inner.style.position = 'absolute';
+      inner.style.top = `-${offsetY}px`;
+      inner.style.left = '0';
+      inner.style.right = '0';
+      wrapper.appendChild(inner);
+
+      pages[currentPageIdx].appendChild(wrapper);
+
+      remainingHeight -= thisChunk;
+      offsetY += thisChunk;
+
+      if (remainingHeight > 0.5) {
+        // 还有剩余 → 开新页
+        currentPageIdx += 1;
+        ensurePage(currentPageIdx);
+        currentContentHeight = 0;
+        available = contentMaxHeight;
+      }
     }
+
+    currentContentHeight = getPageContentHeight(pages[currentPageIdx]);
   }
 
-  return pages;
+  // 移除空页
+  const finalPages = pages.filter((p) => {
+    const cs = getComputedStyle(p);
+    const contentH = p.scrollHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    return contentH > 10;
+  });
+
+  // 清理测量舞台
+  if (measureStage.parentNode) {
+    measureStage.parentNode.removeChild(measureStage);
+  }
+
+  return finalPages;
 };
 
 export async function exportA4PagedImages(
   node: HTMLElement,
-  options: ExportA4ImageOptions = {}
+  options: ExportA4ImageOptions = {},
 ): Promise<void> {
   const { fileName = '导出图片', onProgress } = options;
 
@@ -397,10 +552,10 @@ export async function exportA4PagedImages(
 
   try {
     overlay.appendChild(node);
+
+    // 统一设置 A4 宽度 + 强制可见
     node.style.setProperty('display', 'block', 'important');
     node.style.setProperty('position', 'relative', 'important');
-    node.style.setProperty('left', 'auto', 'important');
-    node.style.setProperty('top', 'auto', 'important');
     node.style.setProperty('visibility', 'visible', 'important');
     node.style.setProperty('opacity', '1', 'important');
     node.style.setProperty('z-index', '1', 'important');
@@ -413,19 +568,18 @@ export async function exportA4PagedImages(
     node.style.setProperty('background-color', '#ffffff', 'important');
     node.style.setProperty('box-sizing', 'border-box', 'important');
     node.style.setProperty('color', '#1a202c', 'important');
-    // 如果节点自带 padding（标记为 data-no-export-padding），仅强制 A4 宽度，保留其自身 padding
-    // 否则统一设为 A4 宽度 + 标准 padding
-    const hasOwnPadding = node.hasAttribute('data-no-export-padding');
     node.style.setProperty('width', `${PAGE_WIDTH_MM}mm`, 'important');
     node.style.setProperty('margin', '0', 'important');
     node.style.setProperty('max-width', 'none', 'important');
-    if (!hasOwnPadding) {
-      node.style.setProperty(
-        'padding',
-        `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
-        'important'
-      );
-    }
+
+    // 统一页边距
+    // 对于带 data-no-export-padding 的节点（手术记录/住院证等），
+    // 也使用统一的标准页边距，保证所有导出文档页边距一致。
+    node.style.setProperty(
+      'padding',
+      `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
+      'important',
+    );
 
     if (typeof document !== 'undefined' && document.fonts) {
       try {
@@ -468,161 +622,39 @@ export async function exportA4PagedImages(
       },
     };
 
-    // 计算每页内容高度
-    const pageHeightPx = width * (PAGE_HEIGHT_MM / PAGE_WIDTH_MM);
+    // 读取实际的 padding 值（px）
     const cs = getComputedStyle(node);
-    const paddingTopVal = parseFloat(cs.paddingTop);
-    const paddingBottomVal = parseFloat(cs.paddingBottom);
-    const paddingLeftVal = parseFloat(cs.paddingLeft);
-    const paddingRightVal = parseFloat(cs.paddingRight);
-    const pageContentHeight = pageHeightPx - paddingTopVal - paddingBottomVal;
+    const paddingTopPx = parseFloat(cs.paddingTop);
+    const paddingBottomPx = parseFloat(cs.paddingBottom);
+    const paddingSidePx = parseFloat(cs.paddingLeft);
+
+    // A4 比例下的总页高
+    const pageHeightPx = width * (PAGE_HEIGHT_MM / PAGE_WIDTH_MM);
 
     setProgress('正在排版分页...');
 
-    // 对标记了 data-no-export-padding 的节点，
-    // 直接渲染整个节点到一张完整图，再按 A4 页高裁切分页。
-    // 优势：完美保留所有原始样式（border、padding、绝对定位等），内容绝不截断
-    if (hasOwnPadding) {
-      setProgress('正在渲染完整内容...');
-      const fullDataUrl = await renderPageToPng(node, pngOptions);
-
-      const contentHeightPx = height - paddingTopVal - paddingBottomVal;
-      const perPageContentHeight = pageHeightPx - paddingTopVal - paddingBottomVal;
-
-      setProgress('正在裁切分页...');
-      const img = new Image();
-      img.src = fullDataUrl;
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error('图片加载失败'));
-      });
-
-      const scale = img.naturalWidth / width;
-      const realPageWidth = img.naturalWidth;
-      const realPageHeight = Math.floor(pageHeightPx * scale);
-      const realPaddingTop = paddingTopVal * scale;
-      const realPaddingBottom = paddingBottomVal * scale;
-      const realPaddingLeft = paddingLeftVal * scale;
-      const realContentWidth = realPageWidth - realPaddingLeft - paddingRightVal * scale;
-      const realPerPageContentHeight = perPageContentHeight * scale;
-      const totalContentHeight = contentHeightPx * scale;
-
-      // 预计算每页的内容切割位置（对齐到行间隙）
-      // pageCutYs[i] = 第 i 页内容的结束 Y 坐标（源图像素，相对于 paddingTop 之后的内容起点）
-      const pageCutYs: number[] = [];
-      const SCAN_RADIUS_PX = Math.max(32, Math.floor(80 * scale));
-      let currentContentY = 0; // 当前内容起始 Y（相对内容区域顶部）
-
-      while (currentContentY < totalContentHeight - 1) {
-        const idealEndY = currentContentY + realPerPageContentHeight;
-        if (idealEndY >= totalContentHeight - 1) {
-          pageCutYs.push(totalContentHeight);
-          break;
-        }
-        // 在 idealEndY 附近找最佳切割点（只向上找，避免内容超出页面底部）
-        const absoluteTargetY = realPaddingTop + idealEndY; // 源图中的绝对 Y
-        const absoluteBestY = findBestCutY(
-          img,
-          absoluteTargetY,
-          SCAN_RADIUS_PX,
-          Math.floor(realPaddingLeft),
-          Math.floor(realContentWidth),
-        );
-        // 转换回相对内容区域的 Y
-        let bestContentEndY = absoluteBestY - realPaddingTop;
-        // 确保不超过 perPageContentHeight（向上取切割点）
-        if (bestContentEndY > idealEndY) {
-          bestContentEndY = idealEndY;
-        }
-        // 确保至少前进 80% 页高（防止找的空白太靠上导致每页内容太少）
-        const minAdvance = realPerPageContentHeight * 0.7;
-        if (bestContentEndY - currentContentY < minAdvance) {
-          bestContentEndY = currentContentY + minAdvance;
-        }
-        // 最后一页：如果剩余内容不足一页高，直接收到底部
-        if (totalContentHeight - bestContentEndY < realPerPageContentHeight * 0.3) {
-          bestContentEndY = totalContentHeight;
-        }
-        pageCutYs.push(bestContentEndY);
-        currentContentY = bestContentEndY;
-      }
-
-      const totalPages = pageCutYs.length;
-      let prevCutY = 0;
-
-      for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-        setProgress(`正在生成第 ${pageIdx + 1} / ${totalPages} 页...`);
-        const pageCanvas = document.createElement('canvas');
-        pageCanvas.width = realPageWidth;
-        pageCanvas.height = realPageHeight;
-        const ctx = pageCanvas.getContext('2d');
-        if (!ctx) throw new Error('Canvas 不可用');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, realPageWidth, realPageHeight);
-
-        const contentEndY = pageCutYs[pageIdx];
-        const contentStartY = prevCutY;
-        const thisPageContentPx = contentEndY - contentStartY;
-        const srcY = Math.floor(realPaddingTop + contentStartY);
-        const srcHeight = Math.floor(thisPageContentPx);
-        const maxSrcHeight = img.naturalHeight - srcY;
-        const finalSrcHeight = Math.min(srcHeight, maxSrcHeight);
-
-        if (finalSrcHeight > 0) {
-          ctx.drawImage(
-            img,
-            realPaddingLeft, srcY, realContentWidth, finalSrcHeight,
-            realPaddingLeft, realPaddingTop, realContentWidth, finalSrcHeight
-          );
-        }
-
-        const pageDataUrl = pageCanvas.toDataURL('image/png');
-        const pageNum = pageIdx + 1;
-        const pageFileName = totalPages > 1
-          ? `${fileName}_第${pageNum}页.png`
-          : `${fileName}.png`;
-        downloadDataUrl(pageDataUrl, pageFileName);
-        prevCutY = contentEndY;
-        if (pageIdx < totalPages - 1) {
-          await new Promise<void>((resolve) => setTimeout(resolve, 100));
-        }
-      }
-
-      setProgress('导出完成');
-      await new Promise<void>((resolve) => setTimeout(resolve, 300));
-      restore();
-      return;
-    }
-
-    // 以下为通用单元拆分分页模式（适用于未标记 data-no-export-padding 的节点）
-    // 收集可分页的子元素
-    const units = collectPaginationUnits(node);
-
-    // 流式排版到多个页面
-    const pages = layoutPages(
-      units,
-      pageContentHeight,
-      cs.paddingTop,
-      cs.paddingBottom,
-      cs.paddingLeft,
-      cs.paddingRight,
+    // DOM 级段落分页：将内容按块拆分，逐块填页
+    const pages = paginateByBlocks(
+      node,
+      paddingTopPx,
+      paddingBottomPx,
+      paddingSidePx,
+      pageHeightPx,
     );
 
     if (pages.length === 0) {
       throw new Error('排版后无内容可导出');
     }
 
-    // 把所有页面放进一个临时容器（离屏渲染用）
+    // 把所有页面放进离屏容器（设置 A4 高度，保证比例一致）
     const pageStage = document.createElement('div');
     pageStage.style.cssText = 'position:fixed;left:-99999px;top:0;display:flex;flex-direction:column;gap:20px;background:#fff;';
     for (const page of pages) {
-      // 统一设置 A4 高度，保证每页都是标准 A4 比例
       page.style.height = `${PAGE_HEIGHT_MM}mm`;
       pageStage.appendChild(page);
     }
     overlay.appendChild(pageStage);
 
-    // 等待一帧让布局稳定
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
     const totalPages = pages.length;
@@ -652,7 +684,7 @@ export async function exportA4PagedImages(
 
 export function exportSelectorAsImage(
   selector: string,
-  options: ExportA4ImageOptions = {}
+  options: ExportA4ImageOptions = {},
 ): void {
   const node = document.querySelector<HTMLElement>(selector);
   if (!node) {

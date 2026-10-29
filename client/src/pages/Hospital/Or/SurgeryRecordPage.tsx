@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer, X, Image as ImageIcon } from 'lucide-react';
@@ -373,6 +374,8 @@ export default function SurgeryRecordPage() {
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; visibility: visible !important; display: block !important; margin: 0; padding: 0; }
   .print-page { width: 210mm; padding: 15mm 15mm 12mm 15mm; box-sizing: border-box; background: #fff; }
   .print-header { text-align: center; margin-bottom: 16px; border-bottom: 2px solid #000; padding-bottom: 12px; }
+  .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 4px; }
+  .print-emblem { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
   .print-title { font-size: 22px; font-weight: bold; letter-spacing: 4px; margin-bottom: 4px; }
   .print-subtitle { font-size: 12px; color: #666; }
   .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 12px 0; }
@@ -394,8 +397,13 @@ export default function SurgeryRecordPage() {
 </style></head><body>
   <div class="print-page" data-no-export-padding>
   <div class="print-header">
-    <div class="print-title">奶龙国第一人民医院 手术记录</div>
-    <div class="print-subtitle">SURGICAL RECORD</div>
+    <div class="print-emblem-row">
+      <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
+      <div>
+        <div class="print-title">奶龙国第一人民医院 手术记录</div>
+        <div class="print-subtitle">SURGICAL RECORD</div>
+      </div>
+    </div>
   </div>
   <div class="info-grid">
     <div class="info-row"><span class="info-label">记录编号：</span>${r.id}</div>

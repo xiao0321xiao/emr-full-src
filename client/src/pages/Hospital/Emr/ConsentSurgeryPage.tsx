@@ -335,7 +335,7 @@ export default function ConsentSurgeryPage() {
       </style></head><body>
        <div class="print-header">
          <div class="print-header-row">
-           <img src="${nailongEmblem}" class="print-emblem" alt="院徽" />
+           <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
            <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">奶龙国第一人民医院</div>
          </div>
          <div class="print-title">手术知情同意书</div>

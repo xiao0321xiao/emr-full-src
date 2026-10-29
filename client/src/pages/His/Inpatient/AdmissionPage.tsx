@@ -970,7 +970,7 @@ export default function AdmissionPage() {
             <meta charSet="UTF-8" />
             <title>住院证 - {printCertData.registrationNo}</title>
             <style>{`
-              @page { size: A4; margin: 0; }
+              @page { size: A4; margin: 15mm 18mm; }
               body { margin: 0; padding: 0; }
               * { box-sizing: border-box; }
             `}</style>
