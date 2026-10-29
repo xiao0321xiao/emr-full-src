@@ -196,16 +196,96 @@ export async function exportA4PagedImages(
     if (!workCtx) throw new Error('Canvas 上下文创建失败');
     workCtx.drawImage(fullImg, 0, 0);
 
+    const fullImgData = workCtx.getImageData(0, 0, imgWidth, imgHeight).data;
+
+    const isBlankRow = (y: number, imgData: Uint8ClampedArray): boolean => {
+        if (y < 0 || y >= imgHeight) return true;
+        const rowStart = y * imgWidth * 4;
+        for (let x = 0; x < imgWidth; x += 2) {
+          const idx = rowStart + x * 4;
+          const r = imgData[idx];
+          const g = imgData[idx + 1];
+          const b = imgData[idx + 2];
+          const a = imgData[idx + 3];
+          if (a > 20 && (r < 250 || g < 250 || b < 250)) {
+            return false;
+          }
+        }
+        return true;
+      };
+
+    const findRowBreak = (startY: number): number => {
+      const idealEnd = startY + contentHeight;
+      if (idealEnd >= imgHeight) return imgHeight;
+
+      const minAcceptableEnd = Math.max(
+        startY + Math.round(contentHeight * 0.88),
+        startY + 50
+      );
+      const searchFrom = Math.min(idealEnd, imgHeight - 1);
+
+      let inBlankGap = false;
+      let blankStartY = -1;
+      const minGapPx = Math.max(2, Math.round(pixelRatio * 1.5));
+
+      for (let y = searchFrom; y >= minAcceptableEnd; y -= 1) {
+        const blank = isBlankRow(y, fullImgData);
+        if (blank) {
+          if (!inBlankGap) {
+            inBlankGap = true;
+            blankStartY = y;
+          }
+        } else if (inBlankGap) {
+          const gapHeight = blankStartY - y;
+          if (gapHeight >= minGapPx) {
+            return blankStartY + 1;
+          }
+          inBlankGap = false;
+        }
+      }
+
+      if (inBlankGap && blankStartY >= minAcceptableEnd) {
+        return Math.min(blankStartY + 1, imgHeight);
+      }
+
+      inBlankGap = false;
+      blankStartY = -1;
+      for (let y = minAcceptableEnd - 1; y >= startY + 20; y -= 1) {
+        const blank = isBlankRow(y, fullImgData);
+        if (blank) {
+          if (!inBlankGap) {
+            inBlankGap = true;
+            blankStartY = y;
+          }
+        } else if (inBlankGap) {
+          const gapHeight = blankStartY - y;
+          if (gapHeight >= minGapPx) {
+            return blankStartY + 1;
+          }
+          inBlankGap = false;
+        }
+      }
+
+      return Math.min(idealEnd, imgHeight);
+    };
+
     const pageBreaks: Array<{ start: number; end: number }> = [];
     let currentStart = 0;
-    while (currentStart < imgHeight) {
-      const rawEnd = currentStart + contentHeight;
-      if (rawEnd >= imgHeight) {
+    let safety = 0;
+    while (currentStart < imgHeight && safety < 500) {
+      safety += 1;
+      if (imgHeight - currentStart <= contentHeight * 1.05) {
         pageBreaks.push({ start: currentStart, end: imgHeight });
         break;
       }
-      pageBreaks.push({ start: currentStart, end: rawEnd });
-      currentStart = rawEnd;
+      const breakY = findRowBreak(currentStart);
+      if (breakY <= currentStart + 20) {
+        pageBreaks.push({ start: currentStart, end: Math.min(currentStart + contentHeight, imgHeight) });
+        currentStart = Math.min(currentStart + contentHeight, imgHeight);
+      } else {
+        pageBreaks.push({ start: currentStart, end: breakY });
+        currentStart = breakY;
+      }
     }
 
     const totalPages = pageBreaks.length;
