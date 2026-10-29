@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { toPng } from 'html-to-image';
+import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
@@ -406,151 +406,18 @@ const ClinicConsultPage = () => {
     if (!node) return;
     setCertExporting(true);
 
-    // 图片预加载：将 node 内所有 img 的 src 转为 data URL，避免 SVG foreignObject 中加载失败
-    const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
-      const imgs = root.querySelectorAll('img');
-      const promises: Promise<void>[] = [];
-      imgs.forEach((img: HTMLImageElement) => {
-        if (!img.src || img.src.startsWith('data:')) return;
-        promises.push(
-          fetch(img.src)
-            .then((res) => res.blob())
-            .then((blob) => new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(reader.result as string);
-              reader.onerror = reject;
-              reader.readAsDataURL(blob);
-            }))
-            .then((dataUrl: string) => {
-              img.src = dataUrl;
-              if (img.srcset) img.srcset = '';
-            })
-            .catch(() => {
-              // 单图失败不阻塞整体导出
-            })
-        );
-      });
-      await Promise.all(promises);
-    };
-
     try {
-      // 等待字体加载完成，避免导出字形缺失
-      if (typeof document !== 'undefined' && document.fonts) {
-        try { await document.fonts.ready; } catch (_) { /* ignore */ }
-      }
-
-      // 等待布局稳定
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      await new Promise<void>((resolve) => setTimeout(resolve, 200));
-
-      const width = node.offsetWidth;
-      const height = node.offsetHeight;
-      if (width < 100 || height < 100) {
-        throw new Error(`容器尺寸异常: ${width}x${height}`);
-      }
-
-      // 先把所有图片预加载为 data URL，避免 SVG foreignObject 中图片加载失败
-      await preloadImagesToDataUrl(node);
-
-      // A4 @ 300dpi 宽度 ≈ 2480px，上限 2 避免 canvas 过大
-      const pixelRatio = Math.min(2, width > 0 ? 2480 / width : 2);
-      const baseOptions = {
-        backgroundColor: '#ffffff',
-        cacheBust: false,
-        pixelRatio,
-        imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
-        onImageErrorHandler: (_event: Event) => {
-          // 图片加载失败时的兜底回调，不让错误抛出
-        },
-      };
-
-      let dataUrl = '';
-      try {
-        dataUrl = await toPng(node, baseOptions);
-      } catch (firstErr: unknown) {
-        logger.warn('住院证导出图片首次失败，pixelRatio 降级重试', firstErr);
-        await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-        try {
-          dataUrl = await toPng(node, { ...baseOptions, pixelRatio: 1.5 });
-        } catch (secondErr: unknown) {
-          logger.warn('住院证导出图片二次失败，三级降级重试', secondErr);
-          try {
-            dataUrl = await toPng(node, {
-              ...baseOptions,
-              pixelRatio: 1,
-              skipAutoScale: true,
-              skipFonts: true,
-            });
-          } catch (thirdErr: unknown) {
-            logger.error('住院证导出图片三级降级均失败', thirdErr);
-            throw thirdErr;
-          }
-        }
-      }
-
-      if (!dataUrl || dataUrl.length < 1000) {
-        throw new Error('导出图片数据为空');
-      }
-
-      // ====== A4 分页切割（按 A4 比例将长图切成多张，逐张下载）======
-      const fullImg = document.createElement('img');
-      fullImg.crossOrigin = 'anonymous';
-      await new Promise<void>((resolveImg, rejectImg) => {
-        fullImg.onload = () => resolveImg();
-        fullImg.onerror = () => rejectImg(new Error('图片加载失败，无法分页'));
-        fullImg.src = dataUrl;
-      });
-
-      const imgWidth = fullImg.naturalWidth;
-      const imgHeight = fullImg.naturalHeight;
-      // A4 宽高比 210:297
-      const pageHeight = Math.round(imgWidth * (297 / 210));
-      const totalPages = Math.max(1, Math.ceil(imgHeight / pageHeight));
-
       const regNo = lastHospitalCert?.registrationNo || '';
       const baseName = regNo ? `住院证_${regNo}` : '住院证';
-
-      for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-        const startY = pageIdx * pageHeight;
-        const actualHeight = Math.min(pageHeight, imgHeight - startY);
-
-        const pageCanvas = document.createElement('canvas');
-        pageCanvas.width = imgWidth;
-        pageCanvas.height = pageHeight;
-        const ctx = pageCanvas.getContext('2d');
-        if (!ctx) throw new Error('Canvas 上下文创建失败');
-
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, imgWidth, pageHeight);
-        ctx.drawImage(
-          fullImg,
-          0, startY, imgWidth, actualHeight,
-          0, 0, imgWidth, actualHeight,
-        );
-
-        const pageDataUrl = pageCanvas.toDataURL('image/png');
-        const pageLink = document.createElement('a');
-        const pageNum = pageIdx + 1;
-        pageLink.download = `${baseName}-第${pageNum}张A4.png`;
-        pageLink.href = pageDataUrl;
-        document.body.appendChild(pageLink);
-        pageLink.click();
-        document.body.removeChild(pageLink);
-
-        if (pageIdx < totalPages - 1) {
-          await new Promise<void>((r) => setTimeout(r, 300));
-        }
-      }
-
-      toast.success(`已导出 ${totalPages} 张 A4 图片`);
+      await exportA4PagedImages(node, { fileName: baseName });
+      toast.success('图片已导出');
     } catch (e: unknown) {
       logger.error('住院证导出图片失败', e);
       toast.error('导出图片失败，请稍后重试');
     } finally {
       setCertExporting(false);
     }
-  };
+  };;
 
   const handleExportCertDocx = async (): Promise<void> => {
     if (!lastHospitalCert) return;

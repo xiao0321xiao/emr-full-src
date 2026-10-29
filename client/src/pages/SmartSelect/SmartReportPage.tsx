@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
+import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { scales, type ScaleConfig } from '@client/src/data/scales';
 import ReportContent from '@client/src/components/ReportContent';
 import type { GetAssessmentResponse } from '@shared/api.interface';
@@ -154,16 +155,7 @@ const SmartReportPage: React.FC = () => {
   const handleExportImage = useCallback(async () => {
     if (!reportRef.current) return;
     try {
-      const html2canvas = (await import('html2canvas')).default;
-      const canvas = await html2canvas(reportRef.current, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-      });
-      const link = document.createElement('a');
-      link.download = `智能测评报告_${reportDate}.png`;
-      link.href = canvas.toDataURL('image/png');
-      link.click();
+      await exportA4PagedImages(reportRef.current, { fileName: `智能测评报告_${reportDate}` });
     } catch (err: unknown) {
       logger.error('导出图片失败', err);
     }

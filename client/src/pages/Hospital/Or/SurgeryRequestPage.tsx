@@ -65,7 +65,7 @@ interface SurgeryRequest {
   dept: string;
   bedNo: string;
   patientNo: string;
-  surgery: string;
+  surgeries: string[];
   level: string;
   date: string;
   doctor: string;
@@ -84,7 +84,7 @@ interface FormData {
   dept: string;
   bedNo: string;
   patientNo: string;
-  surgery: string;
+  surgeries: string[];
   level: string;
   date: string;
   doctor: string;
@@ -100,7 +100,7 @@ const emptyForm: FormData = {
   dept: '普通外科',
   bedNo: '',
   patientNo: '',
-  surgery: '',
+  surgeries: [''],
   level: '二级',
   date: new Date().toISOString().split('T')[0],
   doctor: '',
@@ -113,7 +113,19 @@ export default function SurgeryRequestPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [levelFilter, setLevelFilter] = useState('all');
-  const [requests, setRequests] = useLocalStorage<SurgeryRequest[]>('or_surgery_requests', MOCK_REQUESTS);
+  const [rawRequests] = useLocalStorage<(SurgeryRequest & { surgery?: string })[]>('or_surgery_requests', MOCK_REQUESTS);
+  const requests: SurgeryRequest[] = rawRequests.map((r) => ({
+    ...r,
+    surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+  }));
+  const setRequests = (value: SurgeryRequest[] | ((prev: SurgeryRequest[]) => SurgeryRequest[])) => {
+    const rawKey = 'or_surgery_requests';
+    const rawItem = window.localStorage.getItem(rawKey);
+    const current: SurgeryRequest[] = rawItem ? JSON.parse(rawItem) : MOCK_REQUESTS;
+    const next = typeof value === 'function' ? value(current) : value;
+    try { window.localStorage.setItem(rawKey, JSON.stringify(next)); } catch { /* ignore */ }
+    window.dispatchEvent(new Event('storage'));
+  };
   const [deleteTarget, setDeleteTarget] = useState<SurgeryRequest | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);
@@ -164,7 +176,7 @@ export default function SurgeryRequestPage() {
   };
 
   const filtered = requests.filter((r: SurgeryRequest) => {
-    const matchKw = r.patient.includes(search) || r.id.includes(search) || r.surgery.includes(search);
+    const matchKw = r.patient.includes(search) || r.id.includes(search) || r.surgeries.some((s) => s.includes(search));
     const matchStatus = statusFilter === 'all' || r.status === statusFilter;
     const matchLevel = levelFilter === 'all' || r.level === levelFilter;
     return matchKw && matchStatus && matchLevel;
@@ -214,7 +226,7 @@ export default function SurgeryRequestPage() {
       dept: r.dept,
       bedNo: r.bedNo || '',
       patientNo: r.patientNo || '',
-      surgery: r.surgery,
+      surgeries: r.surgeries.length > 0 ? [...r.surgeries] : [''],
       level: r.level,
       date: r.date,
       doctor: r.doctor,
@@ -231,8 +243,9 @@ export default function SurgeryRequestPage() {
       toast.error('请输入患者姓名');
       return false;
     }
-    if (!formData.surgery.trim()) {
-      toast.error('请输入手术名称');
+    const firstSurgery = formData.surgeries[0] || '';
+    if (!firstSurgery.trim()) {
+      toast.error('请输入至少一个手术名称');
       return false;
     }
     if (!formData.doctor.trim()) {
@@ -252,7 +265,7 @@ export default function SurgeryRequestPage() {
       dept: formData.dept,
       bedNo: formData.bedNo,
       patientNo: formData.patientNo,
-      surgery: formData.surgery,
+      surgeries: formData.surgeries.filter((s) => s.trim()),
       level: formData.level,
       date: formData.date,
       doctor: formData.doctor,
@@ -264,7 +277,7 @@ export default function SurgeryRequestPage() {
     setRequests((prev) => [...prev, newRequest]);
     setShowAddDialog(false);
     resetForm();
-    toast.success(`手术申请已提交：${formData.patient} - ${formData.surgery}`);
+    toast.success(`手术申请已提交：${formData.patient} - ${formData.surgeries.filter((s) => s.trim()).join('、')}`);
   };
 
   const handleSubmitEdit = () => {
@@ -280,7 +293,7 @@ export default function SurgeryRequestPage() {
           dept: formData.dept,
           bedNo: formData.bedNo,
           patientNo: formData.patientNo,
-          surgery: formData.surgery,
+          surgeries: formData.surgeries.filter((s) => s.trim()),
           level: formData.level,
           date: formData.date,
           doctor: formData.doctor,
@@ -334,7 +347,7 @@ export default function SurgeryRequestPage() {
         { key: 'gender', label: '性别' },
         { key: 'age', label: '年龄' },
         { key: 'dept', label: '申请科室' },
-        { key: 'surgery', label: '手术名称' },
+        { key: 'surgeries', label: '手术名称' },
         { key: 'level', label: '手术级别' },
         { key: 'date', label: '拟手术日期' },
         { key: 'doctor', label: '主刀医生' },
@@ -426,13 +439,42 @@ export default function SurgeryRequestPage() {
       <div className="grid grid-cols-2 gap-3 items-start">
         <div className="space-y-1.5">
           <Label className="text-sm font-medium text-slate-700">手术名称</Label>
-          <Input
-            readOnly
-            value={formData.surgery}
-            placeholder="点击选择手术名称"
-            onClick={() => setSurgeryPickerOpen(true)}
-            className="cursor-pointer bg-white"
-          />
+          <div className="space-y-2">
+            {formData.surgeries.map((surg, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <Input
+                  readOnly
+                  value={surg}
+                  placeholder="点击选择手术名称"
+                  onClick={() => setSurgeryPickerOpen(true)}
+                  className="cursor-pointer bg-white flex-1"
+                />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 flex-shrink-0"
+                  onClick={() => {
+                    setFormData({
+                      ...formData,
+                      surgeries: formData.surgeries.filter((_, i) => i !== idx),
+                    });
+                  }}
+                  disabled={formData.surgeries.length <= 1}
+                  aria-label="删除手术"
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+            ))}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setFormData({ ...formData, surgeries: [...formData.surgeries, ''] })}
+              className="w-full"
+            >
+              <Plus className="w-4 h-4 mr-1" /> 添加手术
+            </Button>
+          </div>
         </div>
         <div className="space-y-1.5">
           <Label className="text-sm font-medium text-slate-700">主刀医生</Label>
@@ -658,7 +700,17 @@ export default function SurgeryRequestPage() {
                     <TableCell className="text-sm font-medium text-slate-800">{r.patient}</TableCell>
                     <TableCell className="text-sm text-slate-600">{r.gender} / {r.age}岁</TableCell>
                     <TableCell className="text-sm text-slate-600">{r.dept}</TableCell>
-                    <TableCell className="text-sm text-slate-700">{r.surgery}</TableCell>
+                    <TableCell className="text-sm text-slate-700">
+                      <div className="space-y-0.5">
+                        {r.surgeries.length > 0 ? (
+                          r.surgeries.map((s, i) => (
+                            <div key={i} className="leading-tight">{s}</div>
+                          ))
+                        ) : (
+                          <span className="text-slate-400">-</span>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>{getLevelBadge(r.level)}</TableCell>
                     <TableCell className="text-sm text-slate-600">{r.date}</TableCell>
                     <TableCell className="text-sm text-slate-600">{r.doctor}</TableCell>
@@ -756,9 +808,19 @@ export default function SurgeryRequestPage() {
                   <div className="text-xs text-slate-400">主刀医生</div>
                   <div className="text-slate-800">{viewItem.doctor}</div>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 col-span-1">
                   <div className="text-xs text-slate-400">手术名称</div>
-                  <div className="text-slate-800">{viewItem.surgery}</div>
+                  <div className="text-slate-800">
+                    <div className="space-y-0.5">
+                      {viewItem.surgeries.length > 0 ? (
+                        viewItem.surgeries.map((s, i) => (
+                          <div key={i} className="leading-tight">{s}</div>
+                        ))
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
                 <div className="space-y-1">
                   <div className="text-xs text-slate-400">手术级别</div>
@@ -823,7 +885,7 @@ export default function SurgeryRequestPage() {
           if (item) {
             setFormData({
               ...formData,
-              surgery: item.name,
+              surgeries: [...formData.surgeries, item.name],
               level: item.level || formData.level,
             });
           }

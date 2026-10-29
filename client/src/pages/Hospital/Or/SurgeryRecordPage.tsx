@@ -56,7 +56,7 @@ interface SurgeryRequestSource {
   dept: string;
   bedNo: string;
   patientNo: string;
-  surgery: string;
+  surgeries: string[];
   level: string;
   diagnosis: DiagnosisItem[];
   anesthesiaType: string;
@@ -68,7 +68,7 @@ interface SurgeryRecord {
   id: string;
   patient: string;
   dept: string;
-  surgery: string;
+  surgeries: string[];
   surgeon: string;
   anesthetist: string;
   room: string;
@@ -89,7 +89,7 @@ const MOCK_RECORDS: SurgeryRecord[] = [];
 interface FormData {
   patient: string;
   dept: string;
-  surgery: string;
+  surgeries: string[];
   surgeon: string;
   anesthetist: string;
   room: string;
@@ -108,7 +108,7 @@ interface FormData {
 const emptyForm: FormData = {
   patient: '',
   dept: '普通外科',
-  surgery: '',
+  surgeries: [''],
   surgeon: '',
   anesthetist: '',
   room: 'OR-01',
@@ -129,7 +129,19 @@ const ROOMS = ['OR-01', 'OR-02', 'OR-03', 'OR-04', 'OR-05', 'OR-06', 'OR-07', 'O
 export default function SurgeryRecordPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [records, setRecords] = useLocalStorage<SurgeryRecord[]>('or_surgery_records', MOCK_RECORDS);
+  const [rawRecords] = useLocalStorage<(SurgeryRecord & { surgery?: string })[]>('or_surgery_records', MOCK_RECORDS);
+  const records: SurgeryRecord[] = rawRecords.map((r) => ({
+    ...r,
+    surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+  }));
+  const setRecords = (value: SurgeryRecord[] | ((prev: SurgeryRecord[]) => SurgeryRecord[])) => {
+    const rawKey = 'or_surgery_records';
+    const rawItem = window.localStorage.getItem(rawKey);
+    const current: SurgeryRecord[] = rawItem ? JSON.parse(rawItem) : MOCK_RECORDS;
+    const next = typeof value === 'function' ? value(current) : value;
+    try { window.localStorage.setItem(rawKey, JSON.stringify(next)); } catch { /* ignore */ }
+    window.dispatchEvent(new Event('storage'));
+  };
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -149,8 +161,12 @@ export default function SurgeryRecordPage() {
     try {
       const raw = window.localStorage.getItem('or_surgery_requests');
       if (raw) {
-        const all = JSON.parse(raw) as SurgeryRequestSource[];
-        setApprovedRequests(all.filter((r) => r.status === 'approved'));
+        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string })[];
+        const migrated: SurgeryRequestSource[] = all.map((r) => ({
+          ...r,
+          surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+        }));
+        setApprovedRequests(migrated.filter((r) => r.status === 'approved'));
       } else {
         setApprovedRequests([]);
       }
@@ -164,7 +180,7 @@ export default function SurgeryRecordPage() {
       ...formData,
       patient: item.patient,
       dept: item.dept || formData.dept,
-      surgery: item.surgery || formData.surgery,
+      surgeries: item.surgeries && item.surgeries.length > 0 ? [...item.surgeries] : formData.surgeries,
       surgeon: item.doctor || formData.surgeon,
       anesthesiaType: item.anesthesiaType || formData.anesthesiaType,
       preDiagnosis: Array.isArray(item.diagnosis) ? [...item.diagnosis] : formData.preDiagnosis,
@@ -253,7 +269,7 @@ export default function SurgeryRecordPage() {
   };
 
   const filtered = records.filter((r: SurgeryRecord) => {
-    const matchKw = r.patient.includes(search) || r.id.includes(search) || r.surgery.includes(search);
+    const matchKw = r.patient.includes(search) || r.id.includes(search) || r.surgeries.some((s) => s.includes(search));
     const matchStatus = statusFilter === 'all' || r.status === statusFilter;
     return matchKw && matchStatus;
   });
@@ -302,7 +318,7 @@ export default function SurgeryRecordPage() {
     setFormData({
       patient: r.patient,
       dept: r.dept,
-      surgery: r.surgery,
+      surgeries: r.surgeries.length > 0 ? [...r.surgeries] : [''],
       surgeon: r.surgeon,
       anesthetist: r.anesthetist,
       room: r.room,
@@ -327,21 +343,30 @@ export default function SurgeryRecordPage() {
     toast.success('手术记录已保存并标记为完成');
   };
 
-  const handlePrint = (r: SurgeryRecord) => {
-    toast.info('正在准备打印...');
-    const printWin = window.open('', '_blank', 'width=900,height=1200');
-    if (!printWin) {
-      window.print();
-      return;
-    }
+  const buildPrintHtml = (r: SurgeryRecord): string => {
+    const statusText = r.status === 'completed' ? '已完成' : r.status === 'ongoing' ? '进行中' : r.status === 'scheduled' ? '已排程' : '草稿';
+    const preDx = r.preDiagnosis && r.preDiagnosis.length > 0
+      ? r.preDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、')
+      : '无';
+    const postDx = r.postDiagnosis && r.postDiagnosis.length > 0
+      ? r.postDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、')
+      : '无';
+    const surgeonSigSrc = r.surgeonSign ? getSignatureByName(r.surgeonSign, 'doctor') : '';
+    const anesthetistSigSrc = r.anesthetistSign ? getSignatureByName(r.anesthetistSign, 'doctor') : '';
+    const nurseSigSrc = r.scrubNurseSign ? getSignatureByName(r.scrubNurseSign, 'nurse') : '';
 
-    const htmlContent = `
+    const surgeriesText = r.surgeries.length > 0
+      ? r.surgeries.map((s, i) => `${i + 1}. ${s}`).join('<br/>')
+      : '—';
+
+    return `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>手术记录 - ${r.patient}</title>
 <style>
   @page { size: A4; margin: 15mm; }
-  body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; visibility: visible !important; display: block !important; }
+  body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; visibility: visible !important; display: block !important; margin: 0; padding: 0; }
+  .print-page { width: 210mm; padding: 15mm 15mm 12mm 15mm; box-sizing: border-box; background: #fff; }
   .print-header { text-align: center; margin-bottom: 16px; border-bottom: 2px solid #000; padding-bottom: 12px; }
   .print-title { font-size: 22px; font-weight: bold; letter-spacing: 4px; margin-bottom: 4px; }
   .print-subtitle { font-size: 12px; color: #666; }
@@ -350,23 +375,24 @@ export default function SurgeryRecordPage() {
   .info-label { font-weight: bold; }
   .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
   .content-box { border: 1px solid #ddd; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fafafa; }
-   .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
-   .signature-col { flex: 1; }
-   .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
-   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-   .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 32px; position: relative; overflow: hidden; }
-   .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; transform: rotate(-6deg); opacity: 0.85; }
-</style></head><body style="visibility: visible !important; display: block !important;">
+  .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
+  .signature-col { flex: 1; }
+  .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
+  .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+  .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; position: relative; overflow: visible; }
+  .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; transform: rotate(-6deg); opacity: 0.85; display: block; }
+</style></head><body>
+  <div class="print-page">
   <div class="print-header">
     <div class="print-title">奶龙国第一人民医院 手术记录</div>
     <div class="print-subtitle">SURGICAL RECORD</div>
   </div>
   <div class="info-grid">
     <div class="info-row"><span class="info-label">记录编号：</span>${r.id}</div>
-    <div class="info-row"><span class="info-label">状态：</span>${r.status === 'completed' ? '已完成' : r.status === 'ongoing' ? '进行中' : r.status === 'scheduled' ? '已排程' : '草稿'}</div>
+    <div class="info-row"><span class="info-label">状态：</span>${statusText}</div>
     <div class="info-row"><span class="info-label">患者姓名：</span>${r.patient}</div>
     <div class="info-row"><span class="info-label">科室：</span>${r.dept || '—'}</div>
-    <div class="info-row"><span class="info-label">手术名称：</span>${r.surgery || '—'}</div>
+    <div class="info-row"><span class="info-label">手术名称：</span>${surgeriesText}</div>
     <div class="info-row"><span class="info-label">麻醉方式：</span>${r.anesthesiaType || '—'}</div>
     <div class="info-row"><span class="info-label">主刀医生：</span>${r.surgeon || '—'}</div>
     <div class="info-row"><span class="info-label">麻醉医师：</span>${r.anesthetist || '—'}</div>
@@ -375,39 +401,51 @@ export default function SurgeryRecordPage() {
     <div class="info-row"><span class="info-label">手术时长：</span>${r.duration || '—'}</div>
   </div>
   <div class="section-title">术前诊断</div>
-  <div class="content-box">${r.preDiagnosis && r.preDiagnosis.length > 0 ? r.preDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、') : '无'}</div>
+  <div class="content-box">${preDx}</div>
   <div class="section-title">术后诊断</div>
-  <div class="content-box">${r.postDiagnosis && r.postDiagnosis.length > 0 ? r.postDiagnosis.map((d) => d.name + (d.code ? `（${d.code}）` : '')).join('、') : '无'}</div>
+  <div class="content-box">${postDx}</div>
   <div class="section-title">手术过程</div>
   <div class="content-box">${r.process || '—'}</div>
-   <div class="signature-block">
-     <div class="signature-col">
-       <div class="signature-line-wrap">
-         <span class="signature-label">主刀医生签名：</span>
-         <span class="signature-line">
-           ${r.surgeonSign ? `<img src="${getSignatureByName(r.surgeonSign, 'doctor')}" class="signature-img" alt="主刀医生签名" />` : ''}
-         </span>
-       </div>
-     </div>
-     <div class="signature-col">
-       <div class="signature-line-wrap">
-         <span class="signature-label">麻醉医师签名：</span>
-         <span class="signature-line">
-            ${r.anesthetistSign ? `<img src="${getSignatureByName(r.anesthetistSign, 'doctor')}" class="signature-img" alt="麻醉医师签名" />` : ''}
-         </span>
-       </div>
-     </div>
-     <div class="signature-col">
-       <div class="signature-line-wrap">
-         <span class="signature-label">巡回护士签名：</span>
-         <span class="signature-line">
-           ${r.scrubNurseSign ? `<img src="${getSignatureByName(r.scrubNurseSign, 'nurse')}" class="signature-img" alt="巡回护士签名" />` : ''}
-         </span>
-       </div>
-     </div>
-   </div>
+  <div class="signature-block">
+    <div class="signature-col">
+      <div class="signature-line-wrap">
+        <span class="signature-label">主刀医生签名：</span>
+        <span class="signature-line">
+          ${surgeonSigSrc ? `<img src="${surgeonSigSrc}" class="signature-img" alt="主刀医生签名" />` : ''}
+        </span>
+      </div>
+    </div>
+    <div class="signature-col">
+      <div class="signature-line-wrap">
+        <span class="signature-label">麻醉医师签名：</span>
+        <span class="signature-line">
+          ${anesthetistSigSrc ? `<img src="${anesthetistSigSrc}" class="signature-img" alt="麻醉医师签名" />` : ''}
+        </span>
+      </div>
+    </div>
+    <div class="signature-col">
+      <div class="signature-line-wrap">
+        <span class="signature-label">巡回护士签名：</span>
+        <span class="signature-line">
+          ${nurseSigSrc ? `<img src="${nurseSigSrc}" class="signature-img" alt="巡回护士签名" />` : ''}
+        </span>
+      </div>
+    </div>
+  </div>
+  </div>
 </body></html>
 `;
+  };
+
+  const handlePrint = (r: SurgeryRecord) => {
+    toast.info('正在准备打印...');
+    const printWin = window.open('', '_blank', 'width=900,height=1200');
+    if (!printWin) {
+      window.print();
+      return;
+    }
+
+    const htmlContent = buildPrintHtml(r);
 
     printWin.document.open();
     printWin.document.write(htmlContent);
@@ -445,14 +483,10 @@ export default function SurgeryRecordPage() {
       }
       try {
         printWin.removeEventListener('afterprint', closeAfterPrint);
-      } catch (_e) {
-        // ignore
-      }
+      } catch (_e) { /* ignore */ }
       try {
         printWin.close();
-      } catch (_e) {
-        // ignore
-      }
+      } catch (_e) { /* ignore */ }
     };
 
     const closeAfterPrint = (): void => {
@@ -463,35 +497,60 @@ export default function SurgeryRecordPage() {
 
     printWin.addEventListener('afterprint', closeAfterPrint);
 
-    // 即时尝试：document.close 后下一帧立即检查
     setTimeout(tryPrint, 0);
 
     printWin.onload = () => {
-      onloadTimer = setTimeout(tryPrint, 300);
+      onloadTimer = setTimeout(tryPrint, 500);
     };
-    // 兜底：onload 可能因资源问题不触发
     fallbackTimer = setTimeout(() => {
       if (!printWin.closed) {
         tryPrint();
       }
-    }, 1500);
+    }, 2000);
   };
 
-  const handleExportImage = () => {
-    let node = document.querySelector('[data-print-content]');
-    if (!(node instanceof HTMLElement)) {
-      node = document.querySelector('.print-content, main > div > .space-y-4 > div:nth-child(2)');
+  const handleExportImage = async () => {
+    if (!viewItem) {
+      toast.warning('没有可导出的手术记录');
+      return;
     }
-    if (node instanceof HTMLElement) {
-      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
-        exportA4PagedImages(node as HTMLElement, { fileName: '手术记录' }).catch(() => {});
-      }).catch(() => {});
+    toast.info('正在生成图片...');
+    try {
+      const html = buildPrintHtml(viewItem);
+      const container = document.createElement('div');
+      container.innerHTML = html;
+      const printNode = container.querySelector('.print-page') as HTMLElement | null;
+      if (!printNode) {
+        toast.error('导出图片失败：内容构建失败');
+        return;
+      }
+      document.body.appendChild(container);
+      container.style.position = 'fixed';
+      container.style.left = '-99999px';
+      container.style.top = '0';
+      container.style.visibility = 'hidden';
+      container.style.pointerEvents = 'none';
+      container.style.zIndex = '-1';
+
+      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+      try {
+        await exportA4PagedImages(printNode, { fileName: `手术记录_${viewItem.patient}` });
+        toast.success('导出图片成功');
+      } finally {
+        if (container.parentNode) {
+          container.parentNode.removeChild(container);
+        }
+      }
+    } catch (e) {
+      logger.error('手术记录导出图片失败', e);
+      toast.error('导出图片失败，请稍后重试');
     }
   };
 
   const validateForm = (): boolean => {
     if (!formData.patient.trim()) { toast.error('请输入患者姓名'); return false; }
-    if (!formData.surgery.trim()) { toast.error('请输入手术名称'); return false; }
+    const firstSurgery = formData.surgeries[0] || '';
+    if (!firstSurgery.trim()) { toast.error('请输入至少一个手术名称'); return false; }
     if (!formData.surgeon.trim()) { toast.error('请选择主刀医生'); return false; }
     return true;
   };
@@ -524,7 +583,7 @@ export default function SurgeryRecordPage() {
         { key: 'id', label: '记录编号' },
         { key: 'patient', label: '患者' },
         { key: 'dept', label: '科室' },
-        { key: 'surgery', label: '手术名称' },
+        { key: 'surgeries', label: '手术名称' },
         { key: 'surgeon', label: '主刀医生' },
         { key: 'anesthetist', label: '麻醉医师' },
         { key: 'room', label: '手术间' },
@@ -557,7 +616,7 @@ export default function SurgeryRecordPage() {
               const item = Array.isArray(v) ? v[0] : v;
               if (item) handleSelectRequestPatient(item);
             }}
-            searchKeys={['patient', 'patientNo', 'dept', 'surgery']}
+            searchKeys={['patient', 'patientNo', 'dept', 'surgeries']}
             labelKey="patient"
             valueKey="id"
             subLabelKey="patientNo"
@@ -583,7 +642,7 @@ export default function SurgeryRecordPage() {
                     {item.dept} · 术者：{item.doctor || '-'}
                   </div>
                   <div className="text-xs text-purple-600 truncate mt-0.5">
-                    拟施：{item.surgery || '未填写'} · {item.anesthesiaType || ''}
+                    拟施：{(item.surgeries && item.surgeries.length > 0) ? item.surgeries.join('、') : '未填写'} · {item.anesthesiaType || ''}
                   </div>
                 </div>
               </div>
@@ -599,14 +658,45 @@ export default function SurgeryRecordPage() {
             allowCreate
           />
         </div>
-        <div className="space-y-1">
+        <div className="space-y-1 col-span-2">
           <Label className="text-xs">手术名称</Label>
-          <Input
-            className="h-9 text-sm"
-            value={formData.surgery}
-            onChange={(e) => setFormData({ ...formData, surgery: e.target.value })}
-            placeholder="请输入手术名称"
-          />
+          <div className="space-y-2">
+            {formData.surgeries.map((surg, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <Input
+                  className="h-9 text-sm flex-1"
+                  value={surg}
+                  onChange={(e) => {
+                    const next = [...formData.surgeries];
+                    next[idx] = e.target.value;
+                    setFormData({ ...formData, surgeries: next });
+                  }}
+                  placeholder="请输入手术名称"
+                />
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9 flex-shrink-0"
+                  onClick={() => setFormData({
+                    ...formData,
+                    surgeries: formData.surgeries.filter((_, i) => i !== idx),
+                  })}
+                  disabled={formData.surgeries.length <= 1}
+                  aria-label="删除手术"
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+            ))}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setFormData({ ...formData, surgeries: [...formData.surgeries, ''] })}
+              className="w-full"
+            >
+              <Plus className="w-4 h-4 mr-1" /> 添加手术
+            </Button>
+          </div>
         </div>
         <div className="space-y-1">
           <Label className="text-xs">主刀医生</Label>
@@ -908,7 +998,17 @@ export default function SurgeryRecordPage() {
                     <TableCell className="font-mono text-xs text-slate-600">{r.id}</TableCell>
                     <TableCell className="text-sm font-medium text-slate-800">{r.patient}</TableCell>
                     <TableCell className="text-sm text-slate-600">{r.dept}</TableCell>
-                    <TableCell className="text-sm text-slate-700">{r.surgery}</TableCell>
+                    <TableCell className="text-sm text-slate-700">
+                      <div className="space-y-0.5">
+                        {r.surgeries.length > 0 ? (
+                          r.surgeries.map((s, i) => (
+                            <div key={i} className="leading-tight">{s}</div>
+                          ))
+                        ) : (
+                          <span className="text-slate-400">-</span>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-sm text-slate-600">{r.surgeon}</TableCell>
                     <TableCell className="text-sm text-slate-600">{r.anesthetist}</TableCell>
                     <TableCell className="text-sm text-slate-600">{r.room}</TableCell>
@@ -978,9 +1078,19 @@ export default function SurgeryRecordPage() {
                   <div className="text-xs text-slate-400">科室</div>
                   <div className="text-slate-800">{viewItem.dept}</div>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 col-span-1">
                   <div className="text-xs text-slate-400">手术名称</div>
-                  <div className="text-slate-800">{viewItem.surgery}</div>
+                  <div className="text-slate-800">
+                    <div className="space-y-0.5">
+                      {viewItem.surgeries.length > 0 ? (
+                        viewItem.surgeries.map((s, i) => (
+                          <div key={i} className="leading-tight">{s}</div>
+                        ))
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
                 <div className="space-y-1">
                   <div className="text-xs text-slate-400">麻醉方式</div>

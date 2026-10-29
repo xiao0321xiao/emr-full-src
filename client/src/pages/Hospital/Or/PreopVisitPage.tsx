@@ -57,7 +57,7 @@ interface PreopVisit {
   dept: string;
   bedNo: string;
   patientNo: string;
-  surgery: string;
+  surgeries: string[];
   surgeryLevel: string;
   diagnosis: DiagnosisItem[];
   asa: string;
@@ -79,7 +79,7 @@ interface FormData {
   dept: string;
   bedNo: string;
   patientNo: string;
-  surgery: string;
+  surgeries: string[];
   surgeryLevel: string;
   diagnosis: DiagnosisItem[];
   asa: string;
@@ -99,7 +99,7 @@ const emptyForm: FormData = {
   dept: '普通外科',
   bedNo: '',
   patientNo: '',
-  surgery: '',
+  surgeries: [''],
   surgeryLevel: '',
   diagnosis: [],
   asa: 'ASA I级',
@@ -115,7 +115,19 @@ const emptyForm: FormData = {
 export default function PreopVisitPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [visits, setVisits] = useLocalStorage<PreopVisit[]>('or_preop_visits', MOCK_VISITS);
+  const [rawVisits] = useLocalStorage<(PreopVisit & { surgery?: string })[]>('or_preop_visits', MOCK_VISITS);
+  const visits: PreopVisit[] = rawVisits.map((v) => ({
+    ...v,
+    surgeries: v.surgeries ?? (typeof v.surgery === 'string' && v.surgery ? [v.surgery] : []),
+  }));
+  const setVisits = (value: PreopVisit[] | ((prev: PreopVisit[]) => PreopVisit[])) => {
+    const rawKey = 'or_preop_visits';
+    const rawItem = window.localStorage.getItem(rawKey);
+    const current: PreopVisit[] = rawItem ? JSON.parse(rawItem) : MOCK_VISITS;
+    const next = typeof value === 'function' ? value(current) : value;
+    try { window.localStorage.setItem(rawKey, JSON.stringify(next)); } catch { /* ignore */ }
+    window.dispatchEvent(new Event('storage'));
+  };
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -178,7 +190,7 @@ export default function PreopVisitPage() {
   };
 
   const filtered = visits.filter((v: PreopVisit) => {
-    const matchKw = v.patient.includes(search) || v.id.includes(search) || v.surgery.includes(search);
+    const matchKw = v.patient.includes(search) || v.id.includes(search) || v.surgeries.some((s) => s.includes(search));
     const matchStatus = statusFilter === 'all' || v.status === statusFilter;
     return matchKw && matchStatus;
   });
@@ -227,7 +239,7 @@ export default function PreopVisitPage() {
       dept: v.dept,
       bedNo: v.bedNo || '',
       patientNo: v.patientNo || '',
-      surgery: v.surgery,
+      surgeries: v.surgeries.length > 0 ? [...v.surgeries] : [''],
       surgeryLevel: v.surgeryLevel || '',
       diagnosis: v.diagnosis && Array.isArray(v.diagnosis) ? [...v.diagnosis] : [],
 
@@ -249,8 +261,9 @@ export default function PreopVisitPage() {
       toast.error('请输入患者姓名');
       return false;
     }
-    if (!formData.surgery.trim()) {
-      toast.error('请输入手术名称');
+    const firstSurgery = formData.surgeries[0] || '';
+    if (!firstSurgery.trim()) {
+      toast.error('请输入至少一个手术名称');
       return false;
     }
     return true;
@@ -266,7 +279,7 @@ export default function PreopVisitPage() {
       dept: formData.dept,
       bedNo: formData.bedNo,
       patientNo: formData.patientNo,
-      surgery: formData.surgery,
+      surgeries: formData.surgeries.filter((s) => s.trim()),
       surgeryLevel: formData.surgeryLevel,
       diagnosis: formData.diagnosis,
       asa: formData.asa,
@@ -297,7 +310,7 @@ export default function PreopVisitPage() {
           dept: formData.dept,
           bedNo: formData.bedNo,
           patientNo: formData.patientNo,
-          surgery: formData.surgery,
+          surgeries: formData.surgeries.filter((s) => s.trim()),
           surgeryLevel: formData.surgeryLevel,
           diagnosis: formData.diagnosis,
           asa: formData.asa,
@@ -327,7 +340,7 @@ export default function PreopVisitPage() {
         { key: 'gender', label: '性别' },
         { key: 'age', label: '年龄' },
         { key: 'dept', label: '科室' },
-        { key: 'surgery', label: '手术名称' },
+        { key: 'surgeries', label: '手术名称' },
         { key: 'asa', label: 'ASA分级' },
         { key: 'risk', label: '风险等级' },
         { key: 'date', label: '访视日期' },
@@ -411,13 +424,40 @@ export default function PreopVisitPage() {
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1 col-span-2">
            <Label className="text-xs">手术名称</Label>
-           <Input
-             readOnly
-             value={formData.surgery}
-             placeholder="点击选择手术名称"
-             onClick={() => setSurgeryPickerOpen(true)}
-             className="cursor-pointer bg-white h-9 text-sm"
-           />
+           <div className="space-y-2">
+             {formData.surgeries.map((surg, idx) => (
+               <div key={idx} className="flex items-center gap-2">
+                 <Input
+                   readOnly
+                   value={surg}
+                   placeholder="点击选择手术名称"
+                   onClick={() => setSurgeryPickerOpen(true)}
+                   className="cursor-pointer bg-white h-9 text-sm flex-1"
+                 />
+                 <Button
+                   variant="ghost"
+                   size="icon"
+                   className="h-9 w-9 flex-shrink-0"
+                   onClick={() => setFormData({
+                     ...formData,
+                     surgeries: formData.surgeries.filter((_, i) => i !== idx),
+                   })}
+                   disabled={formData.surgeries.length <= 1}
+                   aria-label="删除手术"
+                 >
+                   <X className="w-4 h-4" />
+                 </Button>
+               </div>
+             ))}
+             <Button
+               variant="outline"
+               size="sm"
+               onClick={() => setFormData({ ...formData, surgeries: [...formData.surgeries, ''] })}
+               className="w-full"
+             >
+               <Plus className="w-4 h-4 mr-1" /> 添加手术
+             </Button>
+           </div>
         </div>
         <div className="space-y-1">
           <Label className="text-xs">手术级别</Label>
@@ -651,7 +691,17 @@ export default function PreopVisitPage() {
                     <TableCell className="text-sm font-medium text-slate-800">{v.patient}</TableCell>
                     <TableCell className="text-sm text-slate-600">{v.gender} / {v.age}岁</TableCell>
                     <TableCell className="text-sm text-slate-600">{v.dept}</TableCell>
-                    <TableCell className="text-sm text-slate-700">{v.surgery}</TableCell>
+                    <TableCell className="text-sm text-slate-700">
+                      <div className="space-y-0.5">
+                        {v.surgeries.length > 0 ? (
+                          v.surgeries.map((s, i) => (
+                            <div key={i} className="leading-tight">{s}</div>
+                          ))
+                        ) : (
+                          <span className="text-slate-400">-</span>
+                        )}
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="text-xs">{v.asa}</Badge>
                     </TableCell>
@@ -725,9 +775,19 @@ export default function PreopVisitPage() {
                   <div className="text-xs text-slate-400">麻醉医师</div>
                   <div className="text-slate-800">{viewItem.anesthetist}</div>
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 col-span-1">
                   <div className="text-xs text-slate-400">手术名称</div>
-                  <div className="text-slate-800">{viewItem.surgery}</div>
+                  <div className="text-slate-800">
+                    <div className="space-y-0.5">
+                      {viewItem.surgeries.length > 0 ? (
+                        viewItem.surgeries.map((s, i) => (
+                          <div key={i} className="leading-tight">{s}</div>
+                        ))
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
                 <div className="space-y-1">
                   <div className="text-xs text-slate-400">麻醉方式</div>
@@ -798,7 +858,7 @@ export default function PreopVisitPage() {
           if (item) {
             setFormData({
               ...formData,
-              surgery: item.name,
+              surgeries: [...formData.surgeries, item.name],
               surgeryLevel: item.level || formData.surgeryLevel,
             });
           }

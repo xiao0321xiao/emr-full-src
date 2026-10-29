@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { UserRound, Plus, Edit2, Search, Stethoscope } from 'lucide-react';
+import { UserRound, Plus, Edit2, Search, Stethoscope, Download } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -76,6 +76,37 @@ export default function NurseManagementPage() {
   const [formDepartment, setFormDepartment] = useState('');
   const [formTitle, setFormTitle] = useState('');
   const [formLevel, setFormLevel] = useState('');
+
+  const handleExport = () => {
+    const data = filteredNurses;
+    if (data.length === 0) {
+      toast.warning('当前没有可导出的护士数据');
+      return;
+    }
+    const headers = ['工号', '姓名', '科室', '职称', '层级', '电子签名'];
+    const rows = data.map((n) => [
+      n.empNo || '',
+      n.name,
+      n.department,
+      n.title,
+      n.level || '',
+      hasRealSignature(n.name, 'nurse') ? '手写真迹' : '生成签名',
+    ]);
+    const csvContent = [headers, ...rows]
+      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const BOM = '\uFEFF';
+    const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `护士档案_${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(`已导出 ${data.length} 条护士数据`);
+  };
 
   const loadNurses = useCallback(async () => {
     try {
@@ -218,6 +249,10 @@ export default function NurseManagementPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={handleExport}>
+            <Download className="w-4 h-4 mr-2" />
+            导出护士列表
+          </Button>
           <Button onClick={openCreate}>
             <Plus className="w-4 h-4 mr-2" />
             添加护士

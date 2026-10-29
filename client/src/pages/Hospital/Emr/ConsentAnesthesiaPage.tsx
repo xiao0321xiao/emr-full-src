@@ -10,6 +10,8 @@ import {
   AlertTriangle,
   CheckCircle,
   Image as ImageIcon,
+  X,
+  Plus,
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -66,7 +68,7 @@ interface AnesthesiaData {
   bedNo: string;
   patientNo: string;
   preDiagnosis: string;
-  surgeryName: string;
+  surgeries: string[];
   surgeryCode: string;
   anesthesia: string;
   selectedRisks: string[];
@@ -92,7 +94,7 @@ export default function ConsentAnesthesiaPage() {
     bedNo: '',
     patientNo: '',
     preDiagnosis: '',
-    surgeryName: '',
+    surgeries: [''],
     surgeryCode: '',
     anesthesia: '全身麻醉',
     selectedRisks: ['a1', 'a4', 'a5', 'a12'],
@@ -113,7 +115,12 @@ export default function ConsentAnesthesiaPage() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return { ...initialState, ...JSON.parse(saved) };
+        const parsed = JSON.parse(saved);
+        if (parsed.surgeries === undefined && parsed.surgeryName !== undefined) {
+          parsed.surgeries = parsed.surgeryName ? [parsed.surgeryName] : [''];
+          delete parsed.surgeryName;
+        }
+        return { ...initialState, ...parsed };
       }
     } catch {
       // ignore
@@ -122,6 +129,7 @@ export default function ConsentAnesthesiaPage() {
   });
 
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
+  const [surgeryPickerTargetIndex, setSurgeryPickerTargetIndex] = useState<number>(0);
 
   // 术前诊断：ICD 搜索下拉
   interface DiagnosisOption {
@@ -153,7 +161,11 @@ export default function ConsentAnesthesiaPage() {
   const handleSelectSurgery = (items: SurgeryEntry[]) => {
     if (items.length > 0) {
       const item = items[0];
-      setForm((prev) => ({ ...prev, surgeryName: item.name, surgeryCode: item.code }));
+      setForm((prev) => {
+        const next = [...prev.surgeries];
+        next[surgeryPickerTargetIndex] = item.name;
+        return { ...prev, surgeries: next, surgeryCode: item.code };
+      });
     }
   };
 
@@ -258,7 +270,7 @@ export default function ConsentAnesthesiaPage() {
         </div>
       </div>
       <div class="info-row"><span class="info-label">术前诊断：</span>${form.preDiagnosis || '—'}</div>
-      <div class="info-row"><span class="info-label">拟行手术：</span>${form.surgeryName || '—'}</div>
+      <div class="info-row"><span class="info-label">拟行手术：</span>${form.surgeries.filter((s: string) => s.trim()).join('、') || '—'}</div>
       <div class="info-row"><span class="info-label">拟施麻醉方式：</span>${form.anesthesia || '—'}</div>
       <div class="section-title">麻醉风险及可能发生的并发症</div>
       <ul class="risk-list">
@@ -457,25 +469,64 @@ export default function ConsentAnesthesiaPage() {
 
               <div className="mb-4">
                 <label className="text-sm font-bold text-slate-700 mb-2 block">拟行手术</label>
-                <div className="print:hidden">
-                  <div
-                    className="flex items-center gap-2 w-full h-9 px-3 border border-slate-300 rounded-md bg-white hover:border-blue-400 cursor-pointer transition-colors"
-                    onClick={() => setSurgeryPickerOpen(true)}
+                <div className="print:hidden space-y-2">
+                  {form.surgeries.map((surgery: string, index: number) => (
+                    <div
+                      key={index}
+                      className="flex items-center gap-2 w-full h-9 px-3 border border-slate-300 rounded-md bg-white hover:border-blue-400 cursor-pointer transition-colors"
+                      onClick={() => {
+                        setSurgeryPickerTargetIndex(index);
+                        setSurgeryPickerOpen(true);
+                      }}
+                    >
+                      {surgery ? (
+                        <>
+                          <span className="text-sm text-slate-800 flex-1 truncate">{surgery}</span>
+                          {form.surgeryCode && (
+                            <span className="text-xs text-slate-400 flex-shrink-0">{form.surgeryCode}</span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-sm text-slate-400 flex-1">点击选择手术</span>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (form.surgeries.length <= 1) return;
+                          setForm((prev) => ({
+                            ...prev,
+                            surgeries: prev.surgeries.filter((_, i: number) => i !== index),
+                          }));
+                        }}
+                        disabled={form.surgeries.length <= 1}
+                        className="h-7 w-7 flex-shrink-0 -mr-2"
+                        aria-label="删除手术"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setForm((prev) => ({
+                        ...prev,
+                        surgeries: [...prev.surgeries, ''],
+                      }));
+                    }}
+                    className="text-xs"
                   >
-                    {form.surgeryName ? (
-                      <>
-                        <span className="text-sm text-slate-800 flex-1 truncate">{form.surgeryName}</span>
-                        {form.surgeryCode && (
-                          <span className="text-xs text-slate-400 flex-shrink-0">{form.surgeryCode}</span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="text-sm text-slate-400">点击选择手术</span>
-                    )}
-                  </div>
+                    <Plus className="w-3.5 h-3.5 mr-1" />
+                    添加手术
+                  </Button>
                 </div>
                 <div className="hidden print:block text-sm text-slate-800 p-2 border-b border-slate-200">
-                  {form.surgeryName || '__________'}
+                  {form.surgeries.filter((s: string) => s.trim()).join('、') || '__________'}
                 </div>
               </div>
 

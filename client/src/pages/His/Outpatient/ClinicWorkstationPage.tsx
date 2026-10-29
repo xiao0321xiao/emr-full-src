@@ -110,7 +110,7 @@ import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLi
 // 蓝色圆形奶龙院徽
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
-import { toPng } from 'html-to-image';
+import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { numberToChinese } from '@client/src/utils/ward-name';
 
@@ -1637,198 +1637,16 @@ export default function ClinicWorkstationPage() {
     }
     setExporting(true);
 
-    // 保存原始 DOM 位置和样式（保存完整 style 属性字符串，恢复时一次性还原）
-    const parentNode = node.parentNode;
-    const nextSibling = node.nextSibling;
-    const prevStyle = node.getAttribute('style') || '';
-
-    // 图片预加载：将 node 内所有 img 的 src 转为 data URL，避免 SVG foreignObject 中加载失败
-    const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
-      const imgs = root.querySelectorAll('img');
-      const promises: Promise<void>[] = [];
-      imgs.forEach((img: HTMLImageElement) => {
-        if (!img.src || img.src.startsWith('data:')) return;
-        promises.push(
-          fetch(img.src)
-            .then((res) => res.blob())
-            .then((blob) => new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(reader.result as string);
-              reader.onerror = reject;
-              reader.readAsDataURL(blob);
-            }))
-            .then((dataUrl: string) => {
-              img.src = dataUrl;
-              if (img.srcset) img.srcset = '';
-            })
-            .catch(() => {
-              // 单图失败不阻塞整体导出
-            })
-        );
-      });
-      await Promise.all(promises);
-    };
-
-    // 创建遮罩层
-    const overlay = document.createElement('div');
-    overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(255,255,255,0.95);z-index:9999;display:flex;align-items:center;justify-content:center;';
-    const loadingText = document.createElement('div');
-    loadingText.textContent = '正在生成图片...';
-    loadingText.style.cssText = 'font-size:16px;color:#2b6cb0;';
-    overlay.appendChild(loadingText);
-    document.body.appendChild(overlay);
-
     try {
-      // 移到 body 顶层，避免父级 overflow/transform 裁剪
-      node.style.setProperty('position', 'absolute', 'important');
-      node.style.setProperty('left', '-9999px', 'important');
-      node.style.setProperty('top', '0', 'important');
-      node.style.setProperty('visibility', 'visible', 'important');
-      node.style.setProperty('width', '794px', 'important');
-      node.style.setProperty('padding', '17mm 18mm', 'important');
-      node.style.setProperty('background-color', '#ffffff', 'important');
-      node.style.setProperty('box-sizing', 'border-box', 'important');
-      node.style.setProperty('color', '#1a202c', 'important');
-      document.body.appendChild(node);
-
-      // 等待字体加载
-      if (typeof document !== 'undefined' && document.fonts) {
-        try {
-          await document.fonts.ready;
-        } catch (fontErr: unknown) {
-          logger.warn('等待字体加载失败', fontErr);
-        }
-      }
-
-      // 等待布局稳定
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      await new Promise<void>((resolve) => setTimeout(resolve, 150));
-
-      const width = node.offsetWidth;
-      const height = node.offsetHeight;
-      if (width < 100 || height < 100) {
-        throw new Error(`容器尺寸异常: ${width}x${height}`);
-      }
-
-      // 先把所有图片预加载为 data URL，避免 SVG foreignObject 中图片加载失败
-      await preloadImagesToDataUrl(node);
-
-      // 按 A4 宽度对齐分辨率，上限 2 避免 canvas 过大
-      const pixelRatio = Math.min(2, width > 0 ? 2480 / width : 2);
-      const baseOptions = {
-        backgroundColor: '#ffffff',
-        cacheBust: false,
-        pixelRatio,
-        imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
-        onImageErrorHandler: (_event: Event) => {
-          // 图片加载失败时的兜底回调，不让错误抛出
-        },
-      };
-
-      let dataUrl = '';
-      try {
-        dataUrl = await toPng(node, baseOptions);
-      } catch (firstErr: unknown) {
-        logger.warn('导出图片首次失败，用 pixelRatio=1.5 降级重试', firstErr);
-        try {
-          dataUrl = await toPng(node, { ...baseOptions, pixelRatio: 1.5 });
-        } catch (secondErr: unknown) {
-          logger.warn('导出图片二次失败，用 skipAutoScale+skipFonts+pixelRatio:1 三级降级重试', secondErr);
-          try {
-            dataUrl = await toPng(node, {
-              ...baseOptions,
-              pixelRatio: 1,
-              skipAutoScale: true,
-              skipFonts: true,
-            });
-          } catch (thirdErr: unknown) {
-            logger.error('导出图片三级降级均失败', thirdErr);
-            throw thirdErr;
-          }
-        }
-      }
-
-       if (!dataUrl || dataUrl.length < 1000) {
-         throw new Error('导出图片数据为空或过小');
-       }
-
-       // ====== A4 分页裁切：将长图按A4比例切成多张，逐张下载 ======
-       const fullImg = document.createElement('img');
-       fullImg.crossOrigin = 'anonymous';
-       await new Promise<void>((resolveImg, rejectImg) => {
-         fullImg.onload = () => resolveImg();
-         fullImg.onerror = () => rejectImg(new Error('图片加载失败，无法分页'));
-         fullImg.src = dataUrl;
-       });
-
-       const imgWidth = fullImg.naturalWidth;
-       const imgHeight = fullImg.naturalHeight;
-       // A4 宽高比 210:297，按当前图片宽度计算单页高度
-       const pageHeight = Math.round(imgWidth * (297 / 210));
-       const totalPages = Math.max(1, Math.ceil(imgHeight / pageHeight));
-
-       loadingText.textContent = `正在生成第 1 / ${totalPages} 页...`;
-
-       for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-         const startY = pageIdx * pageHeight;
-         const actualHeight = Math.min(pageHeight, imgHeight - startY);
-
-         const pageCanvas = document.createElement('canvas');
-         pageCanvas.width = imgWidth;
-         pageCanvas.height = pageHeight;
-         const ctx = pageCanvas.getContext('2d');
-         if (!ctx) throw new Error('Canvas 上下文创建失败');
-
-         // 白底填充（避免最后一页不足时底部透明）
-         ctx.fillStyle = '#ffffff';
-         ctx.fillRect(0, 0, imgWidth, pageHeight);
-
-         ctx.drawImage(
-           fullImg,
-           0, startY, imgWidth, actualHeight,
-           0, 0, imgWidth, actualHeight,
-         );
-
-         const pageDataUrl = pageCanvas.toDataURL('image/png');
-         const pageLink = document.createElement('a');
-         const pageNum = pageIdx + 1;
-         pageLink.download = `第${pageNum}张A4.png`;
-         pageLink.href = pageDataUrl;
-         document.body.appendChild(pageLink);
-         pageLink.click();
-         document.body.removeChild(pageLink);
-
-         if (pageIdx < totalPages - 1) {
-           loadingText.textContent = `正在生成第 ${pageIdx + 2} / ${totalPages} 页...`;
-         }
-
-         // 翻页间稍作停顿，避免浏览器阻止连续下载
-         if (pageIdx < totalPages - 1) {
-           await new Promise<void>((r) => setTimeout(r, 300));
-         }
-       }
-       toast.success(`已导出 ${totalPages} 页A4图片`);
+      await exportA4PagedImages(node, { fileName: '门诊病历' });
+      toast.success('图片已导出');
     } catch (e: unknown) {
       logger.error('导出图片失败', e);
       toast.error('导出图片失败，请稍后重试或使用打印功能保存');
     } finally {
-       // 移除遮罩
-       if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
-       if (loadingText.parentNode) loadingText.parentNode.removeChild(loadingText);
-       // 一次性恢复原始内联样式（避免 removeProperty 把原本 display:none 等样式清掉导致重复渲染）
-       node.setAttribute('style', prevStyle);
-       // 移回原始 DOM 位置
-       if (parentNode) {
-         if (nextSibling) {
-           parentNode.insertBefore(node, nextSibling);
-         } else {
-           parentNode.appendChild(node);
-         }
-       }
-       setExporting(false);
-     }
-  };
+      setExporting(false);
+    }
+  };;
 
   // ========== 暂存 ==========
   const handleConsultSaveDraft = () => {
