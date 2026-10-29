@@ -113,18 +113,20 @@ export default function SurgeryRequestPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [levelFilter, setLevelFilter] = useState('all');
-  const [rawRequests] = useLocalStorage<(SurgeryRequest & { surgery?: string })[]>('or_surgery_requests', MOCK_REQUESTS);
+  const [rawRequests, setRawRequests] = useLocalStorage<(SurgeryRequest & { surgery?: string })[]>('or_surgery_requests', MOCK_REQUESTS);
   const requests: SurgeryRequest[] = rawRequests.map((r) => ({
     ...r,
     surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
   }));
   const setRequests = (value: SurgeryRequest[] | ((prev: SurgeryRequest[]) => SurgeryRequest[])) => {
-    const rawKey = 'or_surgery_requests';
-    const rawItem = window.localStorage.getItem(rawKey);
-    const current: SurgeryRequest[] = rawItem ? JSON.parse(rawItem) : MOCK_REQUESTS;
-    const next = typeof value === 'function' ? value(current) : value;
-    try { window.localStorage.setItem(rawKey, JSON.stringify(next)); } catch { /* ignore */ }
-    window.dispatchEvent(new Event('storage'));
+    setRawRequests((prevRaw) => {
+      const prevMapped: SurgeryRequest[] = prevRaw.map((r) => ({
+        ...r,
+        surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+      }));
+      const next = typeof value === 'function' ? value(prevMapped) : value;
+      return next as (SurgeryRequest & { surgery?: string })[];
+    });
   };
   const [deleteTarget, setDeleteTarget] = useState<SurgeryRequest | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);

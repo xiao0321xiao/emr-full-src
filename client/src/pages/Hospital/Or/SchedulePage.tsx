@@ -67,18 +67,20 @@ export default function SchedulePage() {
     () => normalizeRooms(rawRooms).map((r) => r.code).filter(Boolean),
     [rawRooms]
   );
-  const [rawSurgeries] = useLocalStorage<(Surgery & { surgery?: string })[]>('or_surgeries', []);
+  const [rawSurgeries, setRawSurgeries] = useLocalStorage<(Surgery & { surgery?: string })[]>('or_surgeries', []);
   const surgeries: Surgery[] = rawSurgeries.map((s) => ({
     ...s,
     surgeries: s.surgeries ?? (typeof s.surgery === 'string' && s.surgery ? [s.surgery] : []),
   }));
   const setSurgeries = (value: Surgery[] | ((prev: Surgery[]) => Surgery[])) => {
-    const rawKey = 'or_surgeries';
-    const rawItem = window.localStorage.getItem(rawKey);
-    const current: Surgery[] = rawItem ? JSON.parse(rawItem) : [];
-    const next = typeof value === 'function' ? value(current) : value;
-    try { window.localStorage.setItem(rawKey, JSON.stringify(next)); } catch { /* ignore */ }
-    window.dispatchEvent(new Event('storage'));
+    setRawSurgeries((prevRaw) => {
+      const prevMapped: Surgery[] = prevRaw.map((s) => ({
+        ...s,
+        surgeries: s.surgeries ?? (typeof s.surgery === 'string' && s.surgery ? [s.surgery] : []),
+      }));
+      const next = typeof value === 'function' ? value(prevMapped) : value;
+      return next as (Surgery & { surgery?: string })[];
+    });
   };
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
