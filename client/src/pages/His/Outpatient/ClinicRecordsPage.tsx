@@ -629,7 +629,24 @@ export default function ClinicRecordsPage() {
         printWin.document.close();
         printWin.onload = () => {
           printWin.focus();
-          printWin.print();
+          const imgs = printWin.document.querySelectorAll('img');
+          let loaded = 0;
+          const total = imgs.length;
+          const tryPrint = () => {
+            if (loaded >= total) printWin.print();
+          };
+          if (total === 0) {
+            printWin.print();
+          } else {
+            imgs.forEach((img) => {
+              if (img.complete) { loaded += 1; tryPrint(); }
+              else {
+                img.onload = () => { loaded += 1; tryPrint(); };
+                img.onerror = () => { loaded += 1; tryPrint(); };
+              }
+            });
+            setTimeout(() => { if (loaded < total) printWin.print(); }, 3000);
+          }
         };
       } else {
         toast.error('请允许弹出窗口以打印住院证');
@@ -646,9 +663,10 @@ export default function ClinicRecordsPage() {
       const cert = await getHospitalCertificate(certId);
       const HospitalCertificatePrint = (await import('@client/src/components/HospitalCertificatePrint')).default;
       const { renderToStaticMarkup } = await import('react-dom/server');
-      const html = renderToStaticMarkup(<HospitalCertificatePrint data={cert} />);
+      const html = renderToStaticMarkup(<HospitalCertificatePrint data={cert} embedded />);
       const container = document.createElement('div');
-      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;';
+      container.setAttribute('data-no-export-padding', '');
+      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
       container.innerHTML = html;
       document.body.appendChild(container);
       try {

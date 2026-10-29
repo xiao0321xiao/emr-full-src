@@ -6002,8 +6002,19 @@ const ClinicConsultPage = () => {
             </DialogHeader>
             <div className="py-2">
               {lastHospitalCert && (
-                <div id="hospital-cert-print-area" ref={certPrintRef} data-no-export-padding>
-                  <HospitalCertificatePrint data={lastHospitalCert} />
+                <div
+                  id="hospital-cert-print-area"
+                  ref={certPrintRef}
+                  data-no-export-padding
+                  style={{
+                    width: '210mm',
+                    padding: '18mm 20mm',
+                    margin: '0 auto',
+                    boxSizing: 'border-box',
+                    background: '#fff',
+                  }}
+                >
+                  <HospitalCertificatePrint data={lastHospitalCert} embedded />
                 </div>
               )}
             </div>
