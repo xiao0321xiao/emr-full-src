@@ -987,7 +987,38 @@ export default function AdmissionPage() {
         printWin.document.close();
         printWin.onload = () => {
           printWin.focus();
-          printWin.print();
+          const imgs = printWin.document.querySelectorAll('img');
+          let loaded = 0;
+          const total = imgs.length;
+          const tryPrint = () => {
+            if (loaded >= total) {
+              printWin.print();
+            }
+          };
+          if (total === 0) {
+            printWin.print();
+          } else {
+            imgs.forEach((img) => {
+              if (img.complete) {
+                loaded += 1;
+                tryPrint();
+              } else {
+                img.onload = () => {
+                  loaded += 1;
+                  tryPrint();
+                };
+                img.onerror = () => {
+                  loaded += 1;
+                  tryPrint();
+                };
+              }
+            });
+            setTimeout(() => {
+              if (loaded < total) {
+                printWin.print();
+              }
+            }, 3000);
+          }
         };
       } else {
         toast.error('请允许弹出窗口以打印住院证');
