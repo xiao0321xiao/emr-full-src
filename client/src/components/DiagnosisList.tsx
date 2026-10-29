@@ -20,9 +20,12 @@ export const DiagnosisList: React.FC<DiagnosisListProps> = ({ value, className =
   }
 
   return (
-    <div className={className}>
+    <div className={`whitespace-pre-wrap ${className}`}>
       {lines.map((line, index) => (
-        <div key={index}>{index + 1}. {line}</div>
+        <div key={index} className="flex items-baseline gap-1">
+          <span className="flex-shrink-0 min-w-[20px] text-right">{index + 1}.</span>
+          <span className="flex-1">{line}</span>
+        </div>
       ))}
     </div>
   );

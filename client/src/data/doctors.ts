@@ -294,6 +294,36 @@ export const DEFAULT_DOCTORS: Doctor[] = [
     specialty: '处方审核、用药指导、药品调配',
     clinicHours: '周一至周五 全天',
   },
+  {
+    id: '28',
+    name: '乐宜',
+    gender: '男',
+    empNo: '0401',
+    department: '麻醉科',
+    title: '副主任医师',
+    specialty: '临床麻醉、椎管内麻醉、神经阻滞麻醉',
+    clinicHours: '周一至周五 全天',
+  },
+  {
+    id: '29',
+    name: '乐悦',
+    gender: '女',
+    empNo: '0402',
+    department: '麻醉科',
+    title: '主治医师',
+    specialty: '全麻管理、术后镇痛、分娩镇痛',
+    clinicHours: '周一至周五 全天',
+  },
+  {
+    id: '30',
+    name: '乐辰',
+    gender: '男',
+    empNo: '0403',
+    department: '麻醉科',
+    title: '住院医师',
+    specialty: '临床麻醉基础、麻醉恢复期监护',
+    clinicHours: '周一至周五 全天',
+  },
 ];
 
 export const DOCTOR_TITLE_OPTIONS = [

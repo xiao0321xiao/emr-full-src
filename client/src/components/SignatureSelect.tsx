@@ -78,9 +78,12 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     }
     if (role === 'anesthesia') {
       return doctors
-        .filter((d: Doctor) =>
-          (d.department || '').includes('麻醉') || d.title?.includes('麻醉'),
-        )
+        .filter((d: Doctor) => {
+          const depts = d.departments?.length ? d.departments : [d.department];
+          return depts.some((dept: string) =>
+            dept === '麻醉科' || dept.includes('麻醉') && dept.includes('科'),
+          );
+        })
         .map((d: Doctor) => ({
           id: d.id,
           name: d.name,
@@ -189,7 +192,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
             src={url}
             alt={`${name}签名`}
             className="h-5 w-14 object-contain opacity-80"
-            style={{ transform: 'rotate(-4deg)', backgroundColor: 'transparent' }}
+            style={{ backgroundColor: 'transparent' }}
           />
         ) : (
           <span className="text-[10px] text-slate-300">
@@ -211,7 +214,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
           src={signatureUrl}
           alt={`${displayName}签名`}
           className="max-w-full max-h-full w-auto h-auto object-contain"
-          style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent', opacity: 0.85 }}
+          style={{ backgroundColor: 'transparent', opacity: 0.85 }}
         />
       );
     }
@@ -230,8 +233,8 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       <span className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`}>
         {defaultLabel}：
         <span
-          className="inline-flex items-center justify-center border-b border-slate-400 h-9 pb-0.5 overflow-hidden"
-          style={{ width }}
+          className="inline-flex items-center justify-center border-b border-slate-400 min-h-9 pb-0.5 overflow-visible"
+          style={{ width: width || 'auto', minWidth: 120 }}
         >
           <SignatureImg />
         </span>
@@ -248,8 +251,8 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
             aria-label={`更换${defaultLabel}，当前为${displayName}`}
           >
             <span
-              className="inline-flex items-center justify-center border-b border-slate-400 h-9 pb-0.5 overflow-hidden"
-              style={{ width }}
+              className="inline-flex items-center justify-center border-b border-slate-400 min-h-9 pb-0.5 overflow-visible"
+              style={{ width: width || 'auto', minWidth: 120 }}
             >
               <SignatureImg />
             </span>
@@ -283,7 +286,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       <PopoverTrigger asChild>
         {triggerContent}
       </PopoverTrigger>
-      <PopoverContent className="w-72 p-3" align="end">
+      <PopoverContent className="w-72 p-3 max-h-80 flex flex-col" align="end">
         <div className="text-xs text-slate-500 mb-2 font-medium">
           选择{defaultLabel.replace('签名', '')}
         </div>
@@ -299,7 +302,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         </div>
         <div
           ref={listRef}
-          className="max-h-56 overflow-y-auto space-y-1 -mx-1"
+          className="flex-1 overflow-y-auto overflow-x-hidden space-y-1 min-h-0"
           onScroll={handleScroll}
         >
           {filteredList.length === 0 ? (

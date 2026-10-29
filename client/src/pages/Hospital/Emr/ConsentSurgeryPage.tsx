@@ -325,8 +325,8 @@ export default function ConsentSurgeryPage() {
            .signature-col { flex: 1; display: flex; flex-direction: column; }
            .signature-row { display: flex; align-items: flex-end; gap: 8px; }
            .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; padding-bottom: 2px; line-height: 1; }
-           .signature-line { flex: 1; border-bottom: 1px solid #000; min-height: 36px; position: relative; overflow: hidden; }
-            .signature-img { position: absolute; bottom: 0; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; transform: rotate(-6deg); }
+           .signature-line { flex: 1; border-bottom: 1px solid #000; min-height: 44px; position: relative; overflow: visible; }
+            .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
             .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; margin-left: 72px; }
             .signature-label-row { font-size: 14px; margin-bottom: 4px; line-height: 1.4; }
            .seal-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 42mm; height: 42mm; z-index: 0; pointer-events: none; opacity: 1; }

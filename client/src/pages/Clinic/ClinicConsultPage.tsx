@@ -5800,11 +5800,11 @@ const ClinicConsultPage = () => {
                     />
                   </div>
                    {getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '') && (
-                     <div style={{ height: '32px', display: 'flex', alignItems: 'flex-end', overflow: 'hidden' }}>
+                     <div style={{ minHeight: '36px', display: 'flex', alignItems: 'flex-end', overflow: 'visible' }}>
                        <Image
                          src={getDoctorSignature(hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '')}
                          alt="签名"
-                         style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                         style={{ maxWidth: '100%', maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', opacity: 0.85, backgroundColor: 'transparent' }}
                        />
                      </div>
                    )}

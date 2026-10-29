@@ -423,7 +423,7 @@ export default function EmrTransferPage() {
                     <Image
                       src={getSignatureByName(signingFromDoctor, 'doctor')}
                       alt="转出医师签名"
-                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
                     />
                  )}
                </div>
@@ -435,7 +435,7 @@ export default function EmrTransferPage() {
                     <Image
                       src={getSignatureByName(signingToDoctor, 'doctor')}
                       alt="转入医师签名"
-                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                      style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
                     />
                  )}
                </div>

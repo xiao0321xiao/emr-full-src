@@ -108,12 +108,12 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
     const url = withImage ? getDoctorSignature(name) : undefined;
     if (url) {
       return (
-        <span className="w-full h-full flex items-center justify-center overflow-hidden">
+        <span className="w-full h-full flex items-center justify-center overflow-visible">
           <Image
             src={url}
             alt={`${name}签名`}
             className="max-w-full max-h-full w-auto h-auto opacity-85 object-contain"
-            style={{ transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+            style={{ backgroundColor: 'transparent' }}
           />
         </span>
       );
@@ -137,7 +137,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
       } ${className}`}
     >
        {label}：
-       <span className="inline-flex items-center justify-center border-b border-slate-400 w-[120px] h-9 pb-0.5 overflow-hidden">
+        <span className="inline-flex items-center justify-center border-b border-slate-400 min-w-[120px] w-auto min-h-9 pb-0.5 overflow-visible">
          {showSignature ? (
            <SignatureContent name={displayName} withImage={hasSignatureImg} />
          ) : (
@@ -158,7 +158,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
       <div className={`inline-flex items-center gap-2 ${className}`}>
         {showSignature ? (
           <>
-            <span className="inline-flex items-center justify-center border-b border-slate-400 w-[120px] h-9 pb-0.5 overflow-hidden">
+             <span className="inline-flex items-center justify-center border-b border-slate-400 min-w-[120px] w-auto min-h-9 pb-0.5 overflow-visible">
                <SignatureContent name={displayName} withImage={hasSignatureImg} />
              </span>
              <button
@@ -197,7 +197,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
               className="inline-flex items-center gap-2 text-sm text-slate-700 hover:text-blue-600"
               aria-label={`更换签名医生，当前为${displayName}`}
             >
-               <span className="inline-flex items-center justify-center border-b border-slate-400 w-[120px] h-9 pb-0.5 overflow-hidden">
+                <span className="inline-flex items-center justify-center border-b border-slate-400 min-w-[120px] w-auto min-h-9 pb-0.5 overflow-visible">
                  <SignatureContent name={displayName} withImage={hasSignatureImg} />
                </span>
              </button>
@@ -212,9 +212,9 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
              </button>
           )}
         </PopoverTrigger>
-        <PopoverContent className="w-72 p-3" align="end">
-          <div className="text-xs text-slate-500 mb-2 font-medium">选择签名医生</div>
-          <div className="relative mb-2">
+        <PopoverContent className="w-72 p-3 max-h-80 flex flex-col" align="end">
+          <div className="text-xs text-slate-500 mb-2 font-medium flex-shrink-0">选择签名医生</div>
+          <div className="relative mb-2 flex-shrink-0">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
             <Input
               placeholder="搜索医生姓名/科室/职称"
@@ -224,7 +224,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
               autoFocus
             />
           </div>
-          <div className="max-h-56 overflow-y-auto space-y-1 -mx-1">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-1 min-h-0">
             {filteredDoctors.length === 0 ? (
               <div className="text-center py-4 text-xs text-slate-400">
                 无匹配医生
@@ -259,7 +259,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                         src={url}
                         alt={`${doc.name}签名`}
                         className="h-5 w-14 object-contain opacity-80 flex-shrink-0"
-                        style={{ transform: 'rotate(-4deg)', backgroundColor: 'transparent' }}
+                        style={{ backgroundColor: 'transparent' }}
                       />
                     ) : (
                       <span className="text-[10px] text-slate-300 flex-shrink-0">
@@ -283,7 +283,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
         className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`}
       >
          {label}：
-         <span className="inline-flex items-center justify-center border-b border-slate-400 w-[120px] h-9 pb-0.5 overflow-hidden">
+          <span className="inline-flex items-center justify-center border-b border-slate-400 min-w-[120px] w-auto min-h-9 pb-0.5 overflow-visible">
            {showSignature ? (
              <SignatureContent name={displayName} withImage={hasSignatureImg} />
            ) : (
@@ -319,9 +319,9 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
       <PopoverTrigger asChild>
         <span className="inline-flex">{signatureDisplay}</span>
       </PopoverTrigger>
-      <PopoverContent className="w-64 p-2" align="start">
-        <div className="text-xs text-slate-500 mb-2 px-1">选择医生签名</div>
-        <div className="max-h-60 overflow-y-auto space-y-1">
+      <PopoverContent className="w-64 p-2 max-h-80 flex flex-col" align="start">
+        <div className="text-xs text-slate-500 mb-2 px-1 flex-shrink-0">选择医生签名</div>
+        <div className="flex-1 overflow-y-auto overflow-x-hidden space-y-1 min-h-0">
           {doctors.map((doctor) => {
             const url = getDoctorSignature(doctor.name, doctor.id);
             return (
@@ -350,7 +350,7 @@ export const DoctorSignature: React.FC<DoctorSignatureProps> = ({
                   src={url}
                   alt={`${doctor.name}签名`}
                   className="h-6 w-16 object-contain opacity-80 flex-shrink-0"
-                  style={{ transform: 'rotate(-4deg)', backgroundColor: 'transparent' }}
+                  style={{ backgroundColor: 'transparent' }}
                 />
                 ) : (
                   <span className="text-xs text-slate-300 flex-shrink-0">

@@ -194,8 +194,8 @@ export default function ConsentSelfPayPage() {
          .signature-col { flex: 1; }
          .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
          .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
-         .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 32px; position: relative; overflow: hidden; }
-         .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; transform: rotate(-6deg); }
+         .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 44px; position: relative; overflow: visible; }
+         .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; }
         .notice-box { border: 1px solid #ccc; padding: 12px; background: #fafafa; margin: 12px 0; white-space: pre-wrap; }
       </style></head><body>
        <div class="print-header">

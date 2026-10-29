@@ -735,7 +735,7 @@ export default function EmrPrescriptionPage() {
                  <Image
                    src={getDoctorSignature('乐可')}
                    alt="医师签名"
-                   style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                   style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
                  />
               </div>
             </div>
@@ -745,7 +745,7 @@ export default function EmrPrescriptionPage() {
                  <Image
                    src={getDoctorSignature('张药师')}
                    alt="药师签名"
-                   style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-4deg)', backgroundColor: 'transparent' }}
+                   style={{ maxWidth: '100%', maxHeight: '32px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
                  />
               </div>
             </div>

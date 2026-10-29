@@ -359,7 +359,9 @@ export default function SurgeryRecordPage() {
     const nurseSigSrc = r.scrubNurseSign ? getSignatureByName(r.scrubNurseSign, 'nurse') : '';
 
     const surgeriesText = r.surgeries.length > 0
-      ? r.surgeries.map((s, i) => `${i + 1}. ${s}`).join('<br/>')
+      ? r.surgeries.map((s, i) =>
+          `<div class="surgery-item"><span class="surgery-num">${i + 1}.</span><span class="surgery-name">${s}</span></div>`
+        ).join('')
       : '—';
 
     return `
@@ -375,7 +377,11 @@ export default function SurgeryRecordPage() {
   .print-subtitle { font-size: 12px; color: #666; }
   .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 12px 0; }
   .info-row { margin: 4px 0; }
-  .info-label { font-weight: bold; }
+  .info-label { font-weight: bold; display: inline-block; vertical-align: top; }
+  .surgery-list { display: inline-block; vertical-align: top; }
+  .surgery-item { display: flex; align-items: baseline; gap: 4px; line-height: 1.6; }
+  .surgery-num { flex-shrink: 0; min-width: 20px; text-align: right; display: inline-block; }
+  .surgery-name { flex: 1; }
   .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
   .content-box { border: 1px solid #ddd; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fafafa; }
   .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; }
@@ -383,7 +389,7 @@ export default function SurgeryRecordPage() {
   .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
   .signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
   .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; position: relative; overflow: visible; }
-  .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; transform: rotate(-6deg); opacity: 0.85; display: block; }
+  .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; display: block; }
 </style></head><body>
   <div class="print-page">
   <div class="print-header">
@@ -395,7 +401,7 @@ export default function SurgeryRecordPage() {
     <div class="info-row"><span class="info-label">状态：</span>${statusText}</div>
     <div class="info-row"><span class="info-label">患者姓名：</span>${r.patient}</div>
     <div class="info-row"><span class="info-label">科室：</span>${r.dept || '—'}</div>
-    <div class="info-row"><span class="info-label">手术名称：</span>${surgeriesText}</div>
+    <div class="info-row"><span class="info-label">手术名称：</span><span class="surgery-list">${surgeriesText}</span></div>
     <div class="info-row"><span class="info-label">麻醉方式：</span>${r.anesthesiaType || '—'}</div>
     <div class="info-row"><span class="info-label">主刀医生：</span>${r.surgeon || '—'}</div>
     <div class="info-row"><span class="info-label">麻醉医师：</span>${r.anesthetist || '—'}</div>

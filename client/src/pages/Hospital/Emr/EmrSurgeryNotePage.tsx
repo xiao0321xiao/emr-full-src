@@ -403,7 +403,7 @@ export default function EmrSurgeryNotePage() {
                  <Image
                     src={getSignatureByName(signingDoctor, 'doctor')}
                    alt="术者签名"
-                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', transform: 'rotate(-6deg)', backgroundColor: 'transparent' }}
+                   style={{ maxWidth: '100%', maxHeight: '100%', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
                  />
                )}
               </div>
