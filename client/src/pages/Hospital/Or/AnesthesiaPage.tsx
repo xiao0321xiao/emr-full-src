@@ -135,13 +135,13 @@ export default function AnesthesiaPage() {
     try {
       const raw = window.localStorage.getItem('or_surgery_requests');
       if (raw) {
-        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string })[];
+        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string; patientName?: string })[];
         const migrated: SurgeryRequestSource[] = all.map((r) => ({
           ...r,
+          patient: r.patient || r.patientName || '',
           surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
-          diagnosis: Array.isArray(r.diagnosis) ? r.diagnosis : [],
         }));
-        setApprovedRequests(migrated.filter((r) => r.status === 'approved'));
+        setApprovedRequests(migrated);
       } else {
         setApprovedRequests([]);
       }

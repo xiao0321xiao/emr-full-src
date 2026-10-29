@@ -163,12 +163,13 @@ export default function SurgeryRecordPage() {
     try {
       const raw = window.localStorage.getItem('or_surgery_requests');
       if (raw) {
-        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string })[];
+        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string; patientName?: string })[];
         const migrated: SurgeryRequestSource[] = all.map((r) => ({
           ...r,
+          patient: r.patient || r.patientName || '',
           surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
         }));
-        setApprovedRequests(migrated.filter((r) => r.status === 'approved'));
+        setApprovedRequests(migrated);
       } else {
         setApprovedRequests([]);
       }
@@ -610,7 +611,7 @@ export default function SurgeryRecordPage() {
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1 col-span-2">
-          <Label className="text-xs">选择患者（从已批准手术申请中选择）</Label>
+          <Label className="text-xs">选择患者（从手术申请中选择）</Label>
           <SearchableSelect<SurgeryRequestSource>
             items={approvedRequests}
             value={formData.patient}
@@ -623,7 +624,7 @@ export default function SurgeryRecordPage() {
             valueKey="id"
             subLabelKey="patientNo"
             placeholder="搜索患者姓名/住院号/科室/手术名称"
-            emptyText={approvedRequests.length === 0 ? '暂无已批准的手术申请' : '无匹配患者'}
+            emptyText={approvedRequests.length === 0 ? '暂无手术申请记录' : '无匹配患者'}
             allowCreate
             onCreate={handleCreateCustomPatient}
             createText={(kw) => `手动输入患者：${kw}`}
