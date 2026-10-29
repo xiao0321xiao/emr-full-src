@@ -436,6 +436,11 @@ const ClinicConsultPage = () => {
     try {
       const HospitalCertificatePrintMod = await import('@client/src/components/HospitalCertificatePrint');
       const { renderToStaticMarkup } = await import('react-dom/server');
+      // 将签名 URL 转为绝对路径（about:blank 新窗口中相对路径无法加载）
+      const printData: HospitalCertificate = { ...lastHospitalCert };
+      if (printData.doctorSignature && !printData.doctorSignature.startsWith('data:') && !printData.doctorSignature.startsWith('http')) {
+        printData.doctorSignature = new URL(printData.doctorSignature, window.location.href).href;
+      }
       const html = renderToStaticMarkup(
         <html>
           <head>
@@ -448,7 +453,7 @@ const ClinicConsultPage = () => {
             `}</style>
           </head>
           <body>
-            <HospitalCertificatePrintMod.default data={lastHospitalCert} />
+            <HospitalCertificatePrintMod.default data={printData} />
           </body>
         </html>
       );
@@ -457,10 +462,56 @@ const ClinicConsultPage = () => {
         printWin.document.open();
         printWin.document.write(`<!DOCTYPE html>${html}`);
         printWin.document.close();
-        printWin.onload = () => {
-          printWin.focus();
-          printWin.print();
+
+        let hasPrinted = false;
+        const tryPrint = (): void => {
+          if (printWin.closed || hasPrinted) return;
+          try {
+            if (!printWin.document.body) return;
+          } catch (_e) {
+            return;
+          }
+          try {
+            printWin.focus();
+            printWin.print();
+            hasPrinted = true;
+          } catch (e) {
+            logger.warn('住院证打印窗口打印失败', e);
+          }
         };
+
+        // 等所有图片加载完成再打印，避免签名图未加载就打印
+        const waitForImagesAndPrint = (): void => {
+          try {
+            const imgs = printWin.document.querySelectorAll('img');
+            let pending = imgs.length;
+            if (pending === 0) {
+              tryPrint();
+              return;
+            }
+            const done = (): void => {
+              pending -= 1;
+              if (pending <= 0) tryPrint();
+            };
+            imgs.forEach((img: HTMLImageElement) => {
+              if (img.complete) {
+                done();
+              } else {
+                img.addEventListener('load', done);
+                img.addEventListener('error', done);
+              }
+            });
+          } catch (_e) {
+            tryPrint();
+          }
+        };
+
+        printWin.onload = () => {
+          // 先等 100ms 让 CSS 排版稳定，再等图片
+          setTimeout(waitForImagesAndPrint, 100);
+        };
+        // 兜底：2 秒后强制打印
+        setTimeout(tryPrint, 2000);
       } else {
         toast.error('请允许弹出窗口以打印住院证');
       }
@@ -5951,7 +6002,7 @@ const ClinicConsultPage = () => {
             </DialogHeader>
             <div className="py-2">
               {lastHospitalCert && (
-                <div id="hospital-cert-print-area" ref={certPrintRef}>
+                <div id="hospital-cert-print-area" ref={certPrintRef} data-no-export-padding>
                   <HospitalCertificatePrint data={lastHospitalCert} />
                 </div>
               )}
