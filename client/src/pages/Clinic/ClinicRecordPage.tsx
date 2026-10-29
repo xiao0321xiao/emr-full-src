@@ -1084,12 +1084,11 @@ const ClinicRecordPage = () => {
                 return `
                   <div class="signature-item">
                     <span class="sig-label">医师签名：</span>
-                    <span class="sig-name">${name}</span>
                      ${showSig
                         ? `<span class="sig-image-box">
-                           <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
+                               <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
                          </span>`
-                       : ''
+                        : `<span class="sig-name">${name}</span>`
                      }
                    </div>`;
              })
@@ -1438,8 +1437,8 @@ const ClinicRecordPage = () => {
          display: flex;
          align-items: center;
          gap: 4px;
-         height: 40px;
-         min-width: 180px;
+         height: 36px;
+         min-width: 140px;
          flex-shrink: 0;
          box-sizing: border-box;
          overflow: visible;

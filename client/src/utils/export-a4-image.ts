@@ -299,25 +299,26 @@ export async function exportA4PagedImages(
     node.style.setProperty('z-index', '1', 'important');
     node.style.setProperty('pointer-events', 'none', 'important');
     node.style.setProperty('clip-path', 'none', 'important');
-    node.style.setProperty('max-width', 'none', 'important');
     node.style.setProperty('transform', 'none', 'important');
     node.style.setProperty('filter', 'none', 'important');
     node.style.setProperty('height', 'auto', 'important');
     node.style.setProperty('overflow', 'visible', 'important');
-    node.style.setProperty('width', `${PAGE_WIDTH_MM}mm`, 'important');
-    // 如果节点自带 padding（标记为 data-no-export-padding），不再额外加 padding
-    const hasOwnPadding = node.hasAttribute('data-no-export-padding');
-    node.style.setProperty(
-      'padding',
-      hasOwnPadding
-        ? '0'
-        : `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
-      'important'
-    );
-    node.style.setProperty('margin', '0', 'important');
     node.style.setProperty('background-color', '#ffffff', 'important');
     node.style.setProperty('box-sizing', 'border-box', 'important');
     node.style.setProperty('color', '#1a202c', 'important');
+    // 如果节点自带 padding（标记为 data-no-export-padding），保留其自身样式，不加额外 padding，也不强制宽度
+    // 否则统一设为 A4 宽度 + 标准 padding
+    const hasOwnPadding = node.hasAttribute('data-no-export-padding');
+    if (!hasOwnPadding) {
+      node.style.setProperty('width', `${PAGE_WIDTH_MM}mm`, 'important');
+      node.style.setProperty(
+        'padding',
+        `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
+        'important'
+      );
+      node.style.setProperty('margin', '0', 'important');
+      node.style.setProperty('max-width', 'none', 'important');
+    }
 
     if (typeof document !== 'undefined' && document.fonts) {
       try {
@@ -349,7 +350,7 @@ export async function exportA4PagedImages(
       logger.warn('图片预加载部分失败，继续导出', imgErr);
     }
 
-    const pixelRatio = Math.min(2, width > 0 ? 2480 / width : 2);
+    const pixelRatio = Math.min(3, width > 0 ? 2480 / width : 3);
     const pngOptions = {
       backgroundColor: '#ffffff',
       cacheBust: false,
@@ -369,50 +370,85 @@ export async function exportA4PagedImages(
 
     setProgress('正在排版分页...');
 
-    let pages: HTMLElement[];
+    // 对标记了 data-no-export-padding 的节点，
+    // 直接渲染整个节点到一张完整图，再按 A4 页高裁切分页。
+    // 优势：完美保留所有原始样式（border、padding、绝对定位等），内容绝不截断
+    if (hasOwnPadding) {
+      setProgress('正在渲染完整内容...');
+      const fullDataUrl = await renderPageToPng(node, pngOptions);
+      const totalHeightPx = height;
+      const perPagePx = pageHeightPx;
+      const totalPages = Math.ceil(totalHeightPx / perPagePx);
 
-    // 当节点标记为 data-no-export-padding 且内容高度不超过一页时，
-    // 直接把整个节点作为单页渲染，不走单元拆分/重组逻辑，
-    // 避免拆分后再重组导致的位置偏移（组件自身 padding 是设计好的）
-    if (hasOwnPadding && height <= pageHeightPx + 1) {
-      const singlePage = createPageContainer('0px', '0px', '0px', '0px');
-      singlePage.style.height = `${PAGE_HEIGHT_MM}mm`;
-      const clone = node.cloneNode(true) as HTMLElement;
-      clone.style.removeProperty('position');
-      clone.style.removeProperty('left');
-      clone.style.removeProperty('top');
-      clone.style.removeProperty('visibility');
-      clone.style.removeProperty('opacity');
-      clone.style.removeProperty('z-index');
-      clone.style.removeProperty('pointer-events');
-      clone.style.removeProperty('clip-path');
-      clone.style.removeProperty('max-width');
-      clone.style.removeProperty('transform');
-      clone.style.removeProperty('filter');
-      clone.style.removeProperty('height');
-      clone.style.removeProperty('overflow');
-      clone.style.removeProperty('display');
-      clone.style.removeProperty('background-color');
-      clone.style.removeProperty('color');
-      clone.style.margin = '0';
-      clone.style.width = `${PAGE_WIDTH_MM}mm`;
-      clone.style.boxSizing = 'border-box';
-      singlePage.appendChild(clone);
-      pages = [singlePage];
-    } else {
-      // 收集可分页的子元素
-      const units = collectPaginationUnits(node);
+      setProgress('正在裁切分页...');
+      const img = new Image();
+      img.src = fullDataUrl;
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error('图片加载失败'));
+      });
 
-      // 流式排版到多个页面
-      pages = layoutPages(
-        units,
-        pageContentHeight,
-        cs.paddingTop,
-        cs.paddingBottom,
-        cs.paddingLeft,
-        cs.paddingRight,
-      );
+      const fullCanvas = document.createElement('canvas');
+      fullCanvas.width = img.naturalWidth;
+      fullCanvas.height = img.naturalHeight;
+      const fullCtx = fullCanvas.getContext('2d');
+      if (!fullCtx) throw new Error('Canvas 不可用');
+      fullCtx.drawImage(img, 0, 0);
+
+      const pxPerPage = img.naturalHeight / totalHeightPx * perPagePx;
+      const realPageWidth = img.naturalWidth;
+      const realPageHeight = Math.floor(pxPerPage);
+
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+        setProgress(`正在生成第 ${pageIdx + 1} / ${totalPages} 页...`);
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.width = realPageWidth;
+        pageCanvas.height = realPageHeight;
+        const ctx = pageCanvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas 不可用');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, realPageWidth, realPageHeight);
+        const srcY = Math.floor(pageIdx * pxPerPage);
+        const srcHeight = Math.min(
+          Math.floor((pageIdx + 1) * pxPerPage) - srcY,
+          img.naturalHeight - srcY
+        );
+        if (srcHeight <= 0) continue;
+        ctx.drawImage(
+          img,
+          0, srcY, realPageWidth, srcHeight,
+          0, 0, realPageWidth, srcHeight
+        );
+        const pageDataUrl = pageCanvas.toDataURL('image/png');
+        const pageNum = pageIdx + 1;
+        const pageFileName = totalPages > 1
+          ? `${fileName}_第${pageNum}页.png`
+          : `${fileName}.png`;
+        downloadDataUrl(pageDataUrl, pageFileName);
+        if (pageIdx < totalPages - 1) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 100));
+        }
+      }
+
+      setProgress('导出完成');
+      await new Promise<void>((resolve) => setTimeout(resolve, 300));
+      restore();
+      return;
     }
+
+    // 以下为通用单元拆分分页模式（适用于未标记 data-no-export-padding 的节点）
+    // 收集可分页的子元素
+    const units = collectPaginationUnits(node);
+
+    // 流式排版到多个页面
+    const pages = layoutPages(
+      units,
+      pageContentHeight,
+      cs.paddingTop,
+      cs.paddingBottom,
+      cs.paddingLeft,
+      cs.paddingRight,
+    );
 
     if (pages.length === 0) {
       throw new Error('排版后无内容可导出');

@@ -384,7 +384,7 @@ export default function SurgeryRecordPage() {
   .surgery-name { flex: 1; }
   .section-group { page-break-inside: avoid; break-inside: avoid; }
   .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
-  .content-box { border: 1px solid #ddd; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fafafa; page-break-inside: auto; break-inside: auto; }
+  .content-box { border: 1px solid #ddd; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fafafa; page-break-inside: auto; break-inside: auto; line-height: 1.8; }
   .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; break-inside: avoid; }
   .signature-col { flex: 1; }
   .signature-line-wrap { display: flex; align-items: baseline; gap: 6px; }
@@ -392,7 +392,7 @@ export default function SurgeryRecordPage() {
   .signature-line { flex: 1; border-bottom: 1px solid #000; display: inline-block; min-height: 36px; position: relative; overflow: visible; }
   .signature-img { position: absolute; bottom: 2px; left: 0; max-width: 100%; max-height: 36px; width: auto; height: auto; object-fit: contain; opacity: 0.85; display: block; }
 </style></head><body>
-  <div class="print-page">
+  <div class="print-page" data-no-export-padding>
   <div class="print-header">
     <div class="print-title">奶龙国第一人民医院 手术记录</div>
     <div class="print-subtitle">SURGICAL RECORD</div>
