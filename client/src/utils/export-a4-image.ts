@@ -7,6 +7,76 @@ const PAGE_PADDING_TOP_MM = 15;
 const PAGE_PADDING_BOTTOM_MM = 12;
 const PAGE_PADDING_SIDE_MM = 15;
 
+/**
+ * 在源图中搜索 y 附近的最佳切割位置：对齐到行与行之间的空白间隙。
+ * 向上、向下各搜索 scanRadius 像素，找到最接近 targetY 的连续空白行的中点。
+ * 空白行判定：该行内 95% 以上像素为白色（或接近白色）。
+ */
+const findBestCutY = (
+  img: HTMLImageElement,
+  targetY: number,
+  scanRadius: number,
+  contentLeft: number,
+  contentWidth: number,
+): number => {
+  const scanCanvas = document.createElement('canvas');
+  const scanHeight = Math.min(scanRadius * 2, img.naturalHeight - Math.max(0, targetY - scanRadius));
+  const scanStartY = Math.max(0, Math.min(img.naturalHeight - scanHeight, targetY - scanRadius));
+  scanCanvas.width = img.naturalWidth;
+  scanCanvas.height = scanHeight;
+  const scanCtx = scanCanvas.getContext('2d');
+  if (!scanCtx) return targetY;
+  try {
+    scanCtx.drawImage(img, 0, scanStartY, img.naturalWidth, scanHeight, 0, 0, img.naturalWidth, scanHeight);
+  } catch (_e) {
+    return targetY;
+  }
+
+  let imageData: ImageData;
+  try {
+    imageData = scanCtx.getImageData(contentLeft, 0, contentWidth, scanHeight);
+  } catch (_e) {
+    return targetY;
+  }
+  const data = imageData.data;
+
+  const isBlankRow = (row: number): boolean => {
+    let nonWhite = 0;
+    const total = contentWidth;
+    const threshold = Math.floor(total * 0.05);
+    for (let x = 0; x < contentWidth; x += 1) {
+      const i = (row * contentWidth + x) * 4;
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      if (r < 245 || g < 245 || b < 245) {
+        nonWhite += 1;
+        if (nonWhite > threshold) return false;
+      }
+    }
+    return true;
+  };
+
+  let bestDist = scanRadius;
+  let bestY = targetY;
+  const targetRelY = targetY - scanStartY;
+
+  for (let y = 0; y < scanHeight; y += 1) {
+    if (isBlankRow(y)) {
+      const start = y;
+      while (y < scanHeight && isBlankRow(y)) y += 1;
+      const mid = start + Math.floor((y - start) / 2);
+      const dist = Math.abs(mid - targetRelY);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestY = scanStartY + mid;
+      }
+    }
+  }
+
+  return bestY;
+};
+
 const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> => {
   const imgs = root.querySelectorAll('img');
   const promises: Promise<void>[] = [];
@@ -381,7 +451,6 @@ export async function exportA4PagedImages(
 
       const contentHeightPx = height - paddingTopVal - paddingBottomVal;
       const perPageContentHeight = pageHeightPx - paddingTopVal - paddingBottomVal;
-      const totalPages = Math.max(1, Math.ceil(contentHeightPx / perPageContentHeight));
 
       setProgress('正在裁切分页...');
       const img = new Image();
@@ -399,6 +468,50 @@ export async function exportA4PagedImages(
       const realPaddingLeft = paddingLeftVal * scale;
       const realContentWidth = realPageWidth - realPaddingLeft - paddingRightVal * scale;
       const realPerPageContentHeight = perPageContentHeight * scale;
+      const totalContentHeight = contentHeightPx * scale;
+
+      // 预计算每页的内容切割位置（对齐到行间隙）
+      // pageCutYs[i] = 第 i 页内容的结束 Y 坐标（源图像素，相对于 paddingTop 之后的内容起点）
+      const pageCutYs: number[] = [];
+      const SCAN_RADIUS_PX = Math.max(16, Math.floor(48 * scale)); // 上下各扫描约 48 CSS 像素
+      let currentContentY = 0; // 当前内容起始 Y（相对内容区域顶部）
+
+      while (currentContentY < totalContentHeight - 1) {
+        const idealEndY = currentContentY + realPerPageContentHeight;
+        if (idealEndY >= totalContentHeight - 1) {
+          pageCutYs.push(totalContentHeight);
+          break;
+        }
+        // 在 idealEndY 附近找最佳切割点（只向上找，避免内容超出页面底部）
+        const absoluteTargetY = realPaddingTop + idealEndY; // 源图中的绝对 Y
+        const absoluteBestY = findBestCutY(
+          img,
+          absoluteTargetY,
+          SCAN_RADIUS_PX,
+          Math.floor(realPaddingLeft),
+          Math.floor(realContentWidth),
+        );
+        // 转换回相对内容区域的 Y
+        let bestContentEndY = absoluteBestY - realPaddingTop;
+        // 确保不超过 perPageContentHeight（向上取切割点）
+        if (bestContentEndY > idealEndY) {
+          bestContentEndY = idealEndY;
+        }
+        // 确保至少前进 80% 页高（防止找的空白太靠上导致每页内容太少）
+        const minAdvance = realPerPageContentHeight * 0.7;
+        if (bestContentEndY - currentContentY < minAdvance) {
+          bestContentEndY = currentContentY + minAdvance;
+        }
+        // 最后一页：如果剩余内容不足一页高，直接收到底部
+        if (totalContentHeight - bestContentEndY < realPerPageContentHeight * 0.3) {
+          bestContentEndY = totalContentHeight;
+        }
+        pageCutYs.push(bestContentEndY);
+        currentContentY = bestContentEndY;
+      }
+
+      const totalPages = pageCutYs.length;
+      let prevCutY = 0;
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
         setProgress(`正在生成第 ${pageIdx + 1} / ${totalPages} 页...`);
@@ -410,11 +523,11 @@ export async function exportA4PagedImages(
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, realPageWidth, realPageHeight);
 
-        const contentStartY = pageIdx * perPageContentHeight;
-        const srcY = Math.floor((paddingTopVal + contentStartY) * scale);
-        const remainingContentPx = contentHeightPx - contentStartY;
-        const thisPageContentPx = Math.min(perPageContentHeight, remainingContentPx);
-        const srcHeight = Math.floor(thisPageContentPx * scale);
+        const contentEndY = pageCutYs[pageIdx];
+        const contentStartY = prevCutY;
+        const thisPageContentPx = contentEndY - contentStartY;
+        const srcY = Math.floor(realPaddingTop + contentStartY);
+        const srcHeight = Math.floor(thisPageContentPx);
         const maxSrcHeight = img.naturalHeight - srcY;
         const finalSrcHeight = Math.min(srcHeight, maxSrcHeight);
 
@@ -432,6 +545,7 @@ export async function exportA4PagedImages(
           ? `${fileName}_第${pageNum}页.png`
           : `${fileName}.png`;
         downloadDataUrl(pageDataUrl, pageFileName);
+        prevCutY = contentEndY;
         if (pageIdx < totalPages - 1) {
           await new Promise<void>((resolve) => setTimeout(resolve, 100));
         }
