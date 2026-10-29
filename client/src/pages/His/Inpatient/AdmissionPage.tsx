@@ -1777,7 +1777,7 @@ export default function AdmissionPage() {
            </DialogHeader>
            <div className="py-2">
              {printCertData && (
-               <div id="hospital-cert-print-area">
+               <div id="hospital-cert-print-area" data-no-export-padding>
                  <HospitalCertificatePrint data={printCertData} />
                </div>
              )}

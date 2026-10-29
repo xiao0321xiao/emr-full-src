@@ -306,18 +306,18 @@ export async function exportA4PagedImages(
     node.style.setProperty('background-color', '#ffffff', 'important');
     node.style.setProperty('box-sizing', 'border-box', 'important');
     node.style.setProperty('color', '#1a202c', 'important');
-    // 如果节点自带 padding（标记为 data-no-export-padding），保留其自身样式，不加额外 padding，也不强制宽度
+    // 如果节点自带 padding（标记为 data-no-export-padding），仅强制 A4 宽度，保留其自身 padding
     // 否则统一设为 A4 宽度 + 标准 padding
     const hasOwnPadding = node.hasAttribute('data-no-export-padding');
+    node.style.setProperty('width', `${PAGE_WIDTH_MM}mm`, 'important');
+    node.style.setProperty('margin', '0', 'important');
+    node.style.setProperty('max-width', 'none', 'important');
     if (!hasOwnPadding) {
-      node.style.setProperty('width', `${PAGE_WIDTH_MM}mm`, 'important');
       node.style.setProperty(
         'padding',
         `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
         'important'
       );
-      node.style.setProperty('margin', '0', 'important');
-      node.style.setProperty('max-width', 'none', 'important');
     }
 
     if (typeof document !== 'undefined' && document.fonts) {
@@ -366,6 +366,8 @@ export async function exportA4PagedImages(
     const cs = getComputedStyle(node);
     const paddingTopVal = parseFloat(cs.paddingTop);
     const paddingBottomVal = parseFloat(cs.paddingBottom);
+    const paddingLeftVal = parseFloat(cs.paddingLeft);
+    const paddingRightVal = parseFloat(cs.paddingRight);
     const pageContentHeight = pageHeightPx - paddingTopVal - paddingBottomVal;
 
     setProgress('正在排版分页...');
@@ -376,9 +378,10 @@ export async function exportA4PagedImages(
     if (hasOwnPadding) {
       setProgress('正在渲染完整内容...');
       const fullDataUrl = await renderPageToPng(node, pngOptions);
-      const totalHeightPx = height;
-      const perPagePx = pageHeightPx;
-      const totalPages = Math.ceil(totalHeightPx / perPagePx);
+
+      const contentHeightPx = height - paddingTopVal - paddingBottomVal;
+      const perPageContentHeight = pageHeightPx - paddingTopVal - paddingBottomVal;
+      const totalPages = Math.max(1, Math.ceil(contentHeightPx / perPageContentHeight));
 
       setProgress('正在裁切分页...');
       const img = new Image();
@@ -388,16 +391,14 @@ export async function exportA4PagedImages(
         img.onerror = () => reject(new Error('图片加载失败'));
       });
 
-      const fullCanvas = document.createElement('canvas');
-      fullCanvas.width = img.naturalWidth;
-      fullCanvas.height = img.naturalHeight;
-      const fullCtx = fullCanvas.getContext('2d');
-      if (!fullCtx) throw new Error('Canvas 不可用');
-      fullCtx.drawImage(img, 0, 0);
-
-      const pxPerPage = img.naturalHeight / totalHeightPx * perPagePx;
+      const scale = img.naturalWidth / width;
       const realPageWidth = img.naturalWidth;
-      const realPageHeight = Math.floor(pxPerPage);
+      const realPageHeight = Math.floor(pageHeightPx * scale);
+      const realPaddingTop = paddingTopVal * scale;
+      const realPaddingBottom = paddingBottomVal * scale;
+      const realPaddingLeft = paddingLeftVal * scale;
+      const realContentWidth = realPageWidth - realPaddingLeft - paddingRightVal * scale;
+      const realPerPageContentHeight = perPageContentHeight * scale;
 
       for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
         setProgress(`正在生成第 ${pageIdx + 1} / ${totalPages} 页...`);
@@ -408,17 +409,23 @@ export async function exportA4PagedImages(
         if (!ctx) throw new Error('Canvas 不可用');
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, realPageWidth, realPageHeight);
-        const srcY = Math.floor(pageIdx * pxPerPage);
-        const srcHeight = Math.min(
-          Math.floor((pageIdx + 1) * pxPerPage) - srcY,
-          img.naturalHeight - srcY
-        );
-        if (srcHeight <= 0) continue;
-        ctx.drawImage(
-          img,
-          0, srcY, realPageWidth, srcHeight,
-          0, 0, realPageWidth, srcHeight
-        );
+
+        const contentStartY = pageIdx * perPageContentHeight;
+        const srcY = Math.floor((paddingTopVal + contentStartY) * scale);
+        const remainingContentPx = contentHeightPx - contentStartY;
+        const thisPageContentPx = Math.min(perPageContentHeight, remainingContentPx);
+        const srcHeight = Math.floor(thisPageContentPx * scale);
+        const maxSrcHeight = img.naturalHeight - srcY;
+        const finalSrcHeight = Math.min(srcHeight, maxSrcHeight);
+
+        if (finalSrcHeight > 0) {
+          ctx.drawImage(
+            img,
+            realPaddingLeft, srcY, realContentWidth, finalSrcHeight,
+            realPaddingLeft, realPaddingTop, realContentWidth, finalSrcHeight
+          );
+        }
+
         const pageDataUrl = pageCanvas.toDataURL('image/png');
         const pageNum = pageIdx + 1;
         const pageFileName = totalPages > 1
