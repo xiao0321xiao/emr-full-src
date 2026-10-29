@@ -46,7 +46,23 @@ import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 interface DiagnosisItem {
   key: string;
   name: string;
-  code: string;
+  code?: string;
+}
+
+interface SurgeryRequestSource {
+  id: string;
+  patient: string;
+  gender: string;
+  age: number;
+  dept: string;
+  bedNo: string;
+  patientNo: string;
+  surgeries: string[];
+  level: string;
+  diagnosis: DiagnosisItem[];
+  anesthesiaType: string;
+  doctor: string;
+  status: string;
 }
 
 interface PreopVisit {
@@ -140,9 +156,34 @@ export default function PreopVisitPage() {
   const [diagnosisSearch, setDiagnosisSearch] = useState('');
   const [diagnosisCandidates, setDiagnosisCandidates] = useState<IcdEntry[]>([]);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
+  const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
+
+  useEffect(() => {
+    if (!showAddDialog && !showEditDialog) return;
+    try {
+      const raw = window.localStorage.getItem('or_surgery_requests');
+      if (raw) {
+        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string })[];
+        const migrated: SurgeryRequestSource[] = all.map((r) => ({
+          ...r,
+          surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+          diagnosis: Array.isArray(r.diagnosis) ? r.diagnosis : [],
+        }));
+        setApprovedRequests(migrated.filter((r) => r.status === 'approved'));
+      } else {
+        setApprovedRequests([]);
+      }
+    } catch {
+      setApprovedRequests([]);
+    }
+  }, [showAddDialog, showEditDialog]);
 
   const handleSelectPatient = (p: Patient) => {
     setSelectedPatientId(p.id);
+    const matching = approvedRequests
+      .filter((r) => r.patient === p.name)
+      .sort((a, b) => (b.id > a.id ? 1 : -1));
+    const latest = matching[0];
     setFormData({
       ...formData,
       patient: p.name,
@@ -151,7 +192,20 @@ export default function PreopVisitPage() {
       dept: p.department || formData.dept,
       bedNo: p.bedNo || '',
       patientNo: p.patientNo || '',
+      surgeries: latest?.surgeries && latest.surgeries.length > 0
+        ? [...latest.surgeries]
+        : formData.surgeries,
+      surgeryLevel: latest?.level || formData.surgeryLevel,
+      diagnosis: latest?.diagnosis && latest.diagnosis.length > 0
+        ? [...latest.diagnosis]
+        : formData.diagnosis,
+      anesthesiaType: latest?.anesthesiaType || formData.anesthesiaType,
+      anesthetist: formData.anesthetist,
+      date: new Date().toISOString().split('T')[0],
     });
+    if (latest) {
+      toast.success('已自动带入该患者的手术申请信息');
+    }
   };
 
   const handleDiagnosisSearch = (kw: string) => {
