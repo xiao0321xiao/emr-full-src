@@ -9,8 +9,9 @@ const PAGE_PADDING_SIDE_MM = 15;
 
 /**
  * 在源图中搜索 y 附近的最佳切割位置：对齐到行与行之间的空白间隙。
- * 向上、向下各搜索 scanRadius 像素，找到最接近 targetY 的连续空白行的中点。
- * 空白行判定：该行内 95% 以上像素为白色（或接近白色）。
+ * 向上、向下各扫描 scanRadius 像素，找到最接近 targetY 的连续空白行的中点。
+ * 空白行判定：该行内深色像素（明显暗于背景）占比极低（<2%），即为行间隙。
+ * 背景色从扫描区两端取样，适配浅灰/纯白等不同背景。
  */
 const findBestCutY = (
   img: HTMLImageElement,
@@ -22,49 +23,85 @@ const findBestCutY = (
   const scanCanvas = document.createElement('canvas');
   const scanHeight = Math.min(scanRadius * 2, img.naturalHeight - Math.max(0, targetY - scanRadius));
   const scanStartY = Math.max(0, Math.min(img.naturalHeight - scanHeight, targetY - scanRadius));
-  scanCanvas.width = img.naturalWidth;
+  scanCanvas.width = 1;
   scanCanvas.height = scanHeight;
   const scanCtx = scanCanvas.getContext('2d');
   if (!scanCtx) return targetY;
+
+  // 先按列取样（每 8px 取一列），得到每行的平均暗像素比例，大幅减少计算量
+  const sampleCols = Math.max(20, Math.floor(contentWidth / 8));
+  const stepX = Math.max(1, Math.floor(contentWidth / sampleCols));
+  const sampleXs: number[] = [];
+  for (let x = 0; x < contentWidth; x += stepX) sampleXs.push(contentLeft + x);
+
+  // 一次性读取整个扫描区域
+  const fullCanvas = document.createElement('canvas');
+  fullCanvas.width = img.naturalWidth;
+  fullCanvas.height = scanHeight;
+  const fullCtx = fullCanvas.getContext('2d');
+  if (!fullCtx) return targetY;
   try {
-    scanCtx.drawImage(img, 0, scanStartY, img.naturalWidth, scanHeight, 0, 0, img.naturalWidth, scanHeight);
+    fullCtx.drawImage(img, 0, scanStartY, img.naturalWidth, scanHeight, 0, 0, img.naturalWidth, scanHeight);
   } catch (_e) {
     return targetY;
   }
 
   let imageData: ImageData;
   try {
-    imageData = scanCtx.getImageData(contentLeft, 0, contentWidth, scanHeight);
+    imageData = fullCtx.getImageData(0, 0, img.naturalWidth, scanHeight);
   } catch (_e) {
     return targetY;
   }
   const data = imageData.data;
+  const w = img.naturalWidth;
 
-  const isBlankRow = (row: number): boolean => {
-    let nonWhite = 0;
-    const total = contentWidth;
-    const threshold = Math.floor(total * 0.05);
-    for (let x = 0; x < contentWidth; x += 1) {
-      const i = (row * contentWidth + x) * 4;
-      const r = data[i];
-      const g = data[i + 1];
-      const b = data[i + 2];
-      if (r < 245 || g < 245 || b < 245) {
-        nonWhite += 1;
-        if (nonWhite > threshold) return false;
-      }
+  // 估计背景亮度：取扫描区首行和末行各 50 个点的平均亮度
+  const estimateBgLuminance = (row: number): number => {
+    let sum = 0;
+    let count = 0;
+    for (let i = 0; i < sampleXs.length && count < 40; i += 2) {
+      const px = sampleXs[i];
+      const idx = (row * w + px) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      sum += 0.299 * r + 0.587 * g + 0.114 * b;
+      count += 1;
     }
-    return true;
+    return count > 0 ? sum / count : 245;
   };
 
+  const bgTop = estimateBgLuminance(1);
+  const bgBottom = estimateBgLuminance(scanHeight - 2);
+  const bgLum = (bgTop + bgBottom) / 2;
+  // 暗于背景 40 以上视为文字像素
+  const textThreshold = bgLum - 40;
+
+  // 逐行计算暗像素比例
+  const darkRatio: number[] = new Array(scanHeight);
+  for (let y = 0; y < scanHeight; y += 1) {
+    let dark = 0;
+    for (let i = 0; i < sampleXs.length; i += 1) {
+      const px = sampleXs[i];
+      const idx = (y * w + px) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (lum < textThreshold) dark += 1;
+    }
+    darkRatio[y] = dark / sampleXs.length;
+  }
+
+  // 找连续空白行（暗像素比例 < 3%），取其中点，选最接近 targetY 的
+  const targetRelY = targetY - scanStartY;
   let bestDist = scanRadius;
   let bestY = targetY;
-  const targetRelY = targetY - scanStartY;
 
   for (let y = 0; y < scanHeight; y += 1) {
-    if (isBlankRow(y)) {
+    if (darkRatio[y] < 0.03) {
       const start = y;
-      while (y < scanHeight && isBlankRow(y)) y += 1;
+      while (y < scanHeight && darkRatio[y] < 0.03) y += 1;
       const mid = start + Math.floor((y - start) / 2);
       const dist = Math.abs(mid - targetRelY);
       if (dist < bestDist) {
@@ -473,7 +510,7 @@ export async function exportA4PagedImages(
       // 预计算每页的内容切割位置（对齐到行间隙）
       // pageCutYs[i] = 第 i 页内容的结束 Y 坐标（源图像素，相对于 paddingTop 之后的内容起点）
       const pageCutYs: number[] = [];
-      const SCAN_RADIUS_PX = Math.max(16, Math.floor(48 * scale)); // 上下各扫描约 48 CSS 像素
+      const SCAN_RADIUS_PX = Math.max(32, Math.floor(80 * scale));
       let currentContentY = 0; // 当前内容起始 Y（相对内容区域顶部）
 
       while (currentContentY < totalContentHeight - 1) {

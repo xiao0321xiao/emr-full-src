@@ -537,12 +537,13 @@ export function printClinicRecord(
            const colStart = (3 - lastRowCount + 1) + (idx - (total - lastRowCount));
            return `<div class="signature-item" ${isLastRow && total % 3 !== 0 ? `style="grid-column-start: ${colStart};"` : ''}>
             <span class="sig-label">医师签名：</span>
-            <span class="sig-line">
-              ${showSig
-                ? `<img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>`
-                : ''
-              }
-            </span>
+            <span class="sig-name">${name}</span>
+            ${showSig
+              ? `<span class="sig-image-box">
+                   <img src="${sigAbsUrl}" class="signature-img" alt="${name} 签名"/>
+                 </span>`
+              : `<span class="signature-blank"></span>`
+            }
           </div>`;
         })
         .join('')}
@@ -776,9 +777,9 @@ export function printClinicRecord(
          }
          .signature-item {
            display: grid;
-           grid-template-columns: 72px 1fr;
+           grid-template-columns: 72px 48px 110px;
            gap: 0 4px;
-           align-items: end;
+           align-items: center;
            height: 36px;
            line-height: 1;
            white-space: nowrap;
@@ -792,24 +793,35 @@ export function printClinicRecord(
           line-height: 36px;
           flex-shrink: 0;
         }
-        .sig-line {
-          display: flex;
-          align-items: flex-end;
-          justify-content: center;
+        .sig-name {
+          font-size: 10.5pt;
+          color: #1a202c;
+          font-weight: 600;
+          text-align: center;
           height: 36px;
-          border-bottom: 1px solid #1a202c;
-          position: relative;
+          line-height: 36px;
+        }
+        .sig-image-box {
+          display: flex;
+          align-items: center;
+          justify-content: flex-start;
+          height: 36px;
           overflow: hidden;
         }
         .signature-img {
-          max-width: 100%;
           height: 28px;
           width: auto;
+          max-width: 100%;
           object-fit: contain;
-          vertical-align: bottom;
-          margin-bottom: 2px;
+          vertical-align: middle;
           background: transparent;
           filter: none;
+        }
+        .signature-blank {
+          display: inline-block;
+          width: 100%;
+          height: 36px;
+          border-bottom: 1px solid #2d3748;
         }
        .psych-results {
          padding-left: 2em;
