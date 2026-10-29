@@ -9,11 +9,14 @@ import {
   Eye,
   Heart,
   Image as ImageIcon,
+  X,
+  Plus,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { Input } from '@client/src/components/ui/input';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -67,11 +70,38 @@ const MOCK_ANESTHESIA_NOTE = `患者李仁杰，男，58岁，诊断"冠心病 �
 export default function EmrAnesthesiaNotePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [content, setContent] = useState('');
+  const [surgeries, setSurgeries] = useState<string[]>(['']);
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useState<Patient | null>(null);
 
   const STORAGE_KEY = 'emr_anesthesia_note';
+
+  const parseSurgeriesFromContent = (text: string): string[] => {
+    const match = text.match(/拟行[「""]([^」""]+)[「""]/);
+    if (!match || !match[1].trim()) return [''];
+    const parts = match[1].trim().split(/[、+，,\+]/).map((s: string) => s.trim()).filter(Boolean);
+    return parts.length > 0 ? parts : [''];
+  };
+
+  const surgeryDisplayText = surgeries.filter((s: string) => s.trim()).join('、');
+
+  const handleSurgeryChange = (index: number, value: string) => {
+    setSurgeries((prev) => {
+      const next = [...prev];
+      next[index] = value;
+      return next;
+    });
+  };
+
+  const handleAddSurgery = () => {
+    setSurgeries((prev) => [...prev, '']);
+  };
+
+  const handleRemoveSurgery = (index: number) => {
+    if (surgeries.length <= 1) return;
+    setSurgeries((prev) => prev.filter((_, i: number) => i !== index));
+  };
 
   // 切换患者时加载对应数据
   useEffect(() => {
@@ -90,16 +120,27 @@ export default function EmrAnesthesiaNotePage() {
         setContent(data.content || '');
         setSigningDoctor(data.signingDoctor || '');
         setStatus(data.status || 'draft');
+        if (data.surgeries && Array.isArray(data.surgeries)) {
+          setSurgeries(data.surgeries.length > 0 ? data.surgeries : ['']);
+        } else if (data.surgeryName) {
+          setSurgeries([data.surgeryName]);
+        } else if (data.content) {
+          setSurgeries(parseSurgeriesFromContent(data.content));
+        } else {
+          setSurgeries(['']);
+        }
       } else {
         setContent('');
         setSigningDoctor('');
         setStatus('draft');
+        setSurgeries(['']);
       }
       setIsEditing(false);
     } catch {
       setContent('');
       setSigningDoctor('');
       setStatus('draft');
+      setSurgeries(['']);
     }
   }, [patient]);
 
@@ -110,7 +151,7 @@ export default function EmrAnesthesiaNotePage() {
     }
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
-      localStorage.setItem(key, JSON.stringify({ content, signingDoctor, status }));
+      localStorage.setItem(key, JSON.stringify({ content, surgeries, signingDoctor, status }));
       setIsEditing(false);
       toast.success('麻醉记录已保存');
     } catch {
@@ -167,7 +208,7 @@ export default function EmrAnesthesiaNotePage() {
                   <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {patient?.age || '-'}岁 · {patient?.department || '-'}</span>
                 </div>
                 <div className="text-sm text-slate-500">
-                  手术：冠脉造影+PCI术 · 麻醉方式：局部麻醉 · 2024-01-16
+                  手术：{surgeryDisplayText || '未填写'} · 麻醉方式：局部麻醉 · 2024-01-16
                 </div>
               </div>
             </div>
@@ -242,16 +283,54 @@ export default function EmrAnesthesiaNotePage() {
               </div>
               <div className="text-right text-xs text-slate-600">
                 <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{patient?.age || ''}岁</div>
-                <div>科室：{patient?.department || ''} &nbsp; 麻醉方式：局部麻醉 &nbsp; 住院号：{patient?.patientNo || ''}</div>
+                <div>科室：{patient?.department || ''} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; 住院号：{patient?.patientNo || ''}</div>
               </div>
             </div>
             <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">麻 醉 记 录</h2>
             {isEditing ? (
-              <Textarea
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
-              />
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-bold text-slate-700 mb-2 block">手术名称</label>
+                  <div className="space-y-2">
+                    {surgeries.map((surgery: string, index: number) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <Input
+                          value={surgery}
+                          onChange={(e) => handleSurgeryChange(index, e.target.value)}
+                          className="text-sm flex-1"
+                          placeholder="手术名称"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleRemoveSurgery(index)}
+                          disabled={surgeries.length <= 1}
+                          className="h-9 w-9 flex-shrink-0"
+                          aria-label="删除手术"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddSurgery}
+                    className="mt-2 text-xs"
+                  >
+                    <Plus className="w-3.5 h-3.5 mr-1" />
+                    添加手术
+                  </Button>
+                </div>
+                <Textarea
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  className="min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
+                />
+              </div>
             ) : (
               <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
                 {content}
@@ -294,7 +373,7 @@ export default function EmrAnesthesiaNotePage() {
             </div>
             <div className="print-patient-info">
               <div>姓名：{patient?.name || '未选择'} &nbsp; 性别：{patient?.gender || '-'} &nbsp; 年龄：{patient?.age || '-'}岁</div>
-              <div>科室：{patient?.department || '-'} &nbsp; 麻醉方式：局部麻醉 &nbsp; 住院号：{patient?.patientNo || '-'}</div>
+              <div>科室：{patient?.department || '-'} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; 住院号：{patient?.patientNo || '-'}</div>
             </div>
           </div>
           <h1 className="print-title">麻 醉 记 录</h1>

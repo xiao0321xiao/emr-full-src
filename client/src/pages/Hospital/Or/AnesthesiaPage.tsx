@@ -49,7 +49,7 @@ interface PatientInfo {
   gender: string;
   age: number;
   dept: string;
-  surgery: string;
+  surgeries: string[];
   surgeon: string;
   anesthetist: string;
   anesthesiaType: string;
@@ -86,7 +86,21 @@ const VITAL_RECORDS: VitalRecord[] = [];
 const DRUG_RECORDS: DrugRecord[] = [];
 
 export default function AnesthesiaPage() {
-  const [patient, setPatient] = useLocalStorage<PatientInfo | null>('or_anesthesia_patient', PATIENT_INFO);
+  const [rawPatient] = useLocalStorage<(PatientInfo & { surgery?: string }) | null>('or_anesthesia_patient', PATIENT_INFO);
+  const patient: PatientInfo | null = rawPatient
+    ? {
+        ...rawPatient,
+        surgeries: rawPatient.surgeries ?? (typeof rawPatient.surgery === 'string' && rawPatient.surgery ? [rawPatient.surgery] : []),
+      }
+    : null;
+  const setPatient = (value: PatientInfo | null | ((prev: PatientInfo | null) => PatientInfo | null)) => {
+    const rawKey = 'or_anesthesia_patient';
+    const rawItem = window.localStorage.getItem(rawKey);
+    const current: PatientInfo | null = rawItem ? JSON.parse(rawItem) : PATIENT_INFO;
+    const next = typeof value === 'function' ? value(current) : value;
+    try { window.localStorage.setItem(rawKey, JSON.stringify(next)); } catch { /* ignore */ }
+    window.dispatchEvent(new Event('storage'));
+  };
   const [vitalRecords, setVitalRecords] = useLocalStorage<VitalRecord[]>('or_anesthesia_vitals', VITAL_RECORDS);
   const [drugRecords, setDrugRecords] = useLocalStorage<DrugRecord[]>('or_anesthesia_drugs', DRUG_RECORDS);
   const [showAddVitalDialog, setShowAddVitalDialog] = useState(false);
@@ -132,7 +146,7 @@ export default function AnesthesiaPage() {
       gender: p?.gender || '男',
       age: p?.age ? Number(p.age) || 0 : 0,
       dept: p?.department || '普通外科',
-      surgery: '',
+      surgeries: [],
       surgeon: '',
       anesthetist: '',
       anesthesiaType: '全身麻醉（气管插管全麻）',
@@ -234,7 +248,17 @@ export default function AnesthesiaPage() {
               </div>
               <div>
                 <div className="text-xs text-slate-400">手术名称</div>
-                <div className="text-sm text-slate-800 mt-1">{patient.surgery || '未填写'}</div>
+                <div className="text-sm text-slate-800 mt-1">
+                  {patient.surgeries.length > 0 ? (
+                    <div className="space-y-0.5">
+                      {patient.surgeries.map((s, i) => (
+                        <div key={i} className="leading-tight">{s}</div>
+                      ))}
+                    </div>
+                  ) : (
+                    '未填写'
+                  )}
+                </div>
               </div>
               <div>
                 <div className="text-xs text-slate-400">麻醉方式</div>

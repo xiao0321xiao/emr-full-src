@@ -10,6 +10,8 @@ import {
   AlertTriangle,
   CheckCircle,
   Image as ImageIcon,
+  X,
+  Plus,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -107,10 +109,11 @@ export default function ConsentSurgeryPage() {
     }
     return Array.from(customMap.values());
   }, [customDiagnoses]);
-  const [surgeryName, setSurgeryName] = useState('');
+  const [surgeries, setSurgeries] = useState<string[]>(['']);
   const [surgeryGrade, setSurgeryGrade] = useState('');
   const [surgeryIcd9, setSurgeryIcd9] = useState('');
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
+  const [surgeryPickerTargetIndex, setSurgeryPickerTargetIndex] = useState<number>(0);
   const [anesthesia, setAnesthesia] = useState('局部麻醉');
   const [selectedRisks, setSelectedRisks] = useState<string[]>(['r1', 'r2', 'r5', 'r7', 'r12']);
   const [otherRisks, setOtherRisks] = useState('');
@@ -129,6 +132,20 @@ export default function ConsentSurgeryPage() {
 
   const SIGNATURE_RELATIONS = ['本人', '配偶', '父母', '子女', '兄弟姐妹', '监护人', '其他'];
 
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('consent_surgery_data');
+      if (saved) {
+        const data = JSON.parse(saved);
+        if (data.surgeries === undefined && data.surgeryName !== undefined) {
+          setSurgeries(data.surgeryName ? [data.surgeryName] : ['']);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
   // localStorage 持久化
   useEffect(() => {
     const data = {
@@ -139,7 +156,7 @@ export default function ConsentSurgeryPage() {
       department,
       bedNo,
       patientNo,
-      surgeryName,
+      surgeries,
       surgeryGrade,
       surgeryIcd9,
       anesthesia,
@@ -147,12 +164,12 @@ export default function ConsentSurgeryPage() {
       otherRisks,
       alternative,
        consentOpinion,
-       patientSignature,
-       patientSigUrl,
-       familySignature,
-       familySigUrl,
-       familyRelation,
-       consentDate,
+        patientSignature,
+        patientSigUrl,
+        familySignature,
+        familySigUrl,
+        familyRelation,
+        consentDate,
       surgeonName,
       doctorSigned,
       seniorDoctorName,
@@ -167,11 +184,32 @@ export default function ConsentSurgeryPage() {
     }
   }, [
     selectedPatientId, patientName, patientGender, patientAge, department, bedNo, patientNo,
-    surgeryName, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
+    surgeries, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
     alternative, consentOpinion, patientSignature, familySignature, familyRelation,
     consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
     preDiagnosisItems, customDiagnoses,
   ]);
+
+  const surgeryDisplayText = surgeries.filter((s: string) => s.trim()).length > 0
+    ? surgeries.filter((s: string) => s.trim()).join('、')
+    : '';
+
+  const handleSurgeryChange = (index: number, value: string) => {
+    setSurgeries((prev) => {
+      const next = [...prev];
+      next[index] = value;
+      return next;
+    });
+  };
+
+  const handleAddSurgery = () => {
+    setSurgeries((prev) => [...prev, '']);
+  };
+
+  const handleRemoveSurgery = (index: number) => {
+    if (surgeries.length <= 1) return;
+    setSurgeries((prev) => prev.filter((_, i: number) => i !== index));
+  };
 
   const handlePatientChange = (patient: Patient | null) => {
     if (!patient) {
@@ -196,7 +234,7 @@ export default function ConsentSurgeryPage() {
     const parsed = parseDiagnosisString(patient.diagnosis);
     setPreDiagnosisItems(parsed);
     setCustomDiagnoses(parsed);
-    setSurgeryName('');
+    setSurgeries(['']);
     setSurgeryGrade('');
     setSurgeryIcd9('');
     setAnesthesia('局部麻醉');
@@ -316,7 +354,7 @@ export default function ConsentSurgeryPage() {
       </div>
       <div class="info-row"><span class="info-label">术前诊断：</span></div>
       <div style="white-space:pre-wrap;margin-bottom:12px;">${diagnosisStr || customDiagnoses || '—'}</div>
-      <div class="info-row"><span class="info-label">拟行手术：</span>${surgeryName || '—'}</div>
+      <div class="info-row"><span class="info-label">拟行手术：</span>${surgeryDisplayText || '—'}</div>
        <div class="info-row"><span class="info-label">手术分级：</span>${surgeryGrade || '—'}</div>
 
       <div class="info-row"><span class="info-label">麻醉方式：</span>${anesthesia || '—'}</div>
@@ -388,7 +426,7 @@ export default function ConsentSurgeryPage() {
     try {
       const data = {
         selectedPatientId, patientName, patientGender, patientAge, department, bedNo, patientNo,
-        surgeryName, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
+        surgeries, surgeryGrade, surgeryIcd9, anesthesia, selectedRisks, otherRisks,
         alternative, consentOpinion, patientSignature, patientSigUrl, familySignature, familySigUrl, familyRelation,
         consentDate, surgeonName, doctorSigned, seniorDoctorName, seniorDoctorSigned,
         preDiagnosisItems, customDiagnoses,
@@ -699,20 +737,56 @@ export default function ConsentSurgeryPage() {
                 <label className="text-sm font-bold text-slate-700 mb-2 block">
                   拟施手术名称
                 </label>
-                <Input
-                  value={surgeryName}
-                  onChange={(e) => setSurgeryName(e.target.value)}
-                  onFocus={() => setSurgeryPickerOpen(true)}
-                  onClick={() => setSurgeryPickerOpen(true)}
-                  className="text-sm cursor-pointer"
-                  placeholder="点击选择手术名称"
-                  readOnly
-                />
+                <div className="space-y-2">
+                  {surgeries.map((surgery: string, index: number) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <Input
+                        value={surgery}
+                        onChange={(e) => handleSurgeryChange(index, e.target.value)}
+                        onFocus={() => {
+                          setSurgeryPickerTargetIndex(index);
+                          setSurgeryPickerOpen(true);
+                        }}
+                        onClick={() => {
+                          setSurgeryPickerTargetIndex(index);
+                          setSurgeryPickerOpen(true);
+                        }}
+                        className="text-sm cursor-pointer flex-1"
+                        placeholder="点击选择手术名称"
+                        readOnly
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleRemoveSurgery(index)}
+                        disabled={surgeries.length <= 1}
+                        className="h-9 w-9 flex-shrink-0"
+                        aria-label="删除手术"
+                      >
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAddSurgery}
+                  className="mt-2 text-xs"
+                >
+                  <Plus className="w-3.5 h-3.5 mr-1" />
+                  添加手术
+                </Button>
                 <div className="flex items-center gap-4 mt-2 text-xs text-slate-500">
                   {surgeryIcd9 && (
                     <span>ICD-9 编码：<span className="font-mono text-slate-700">{surgeryIcd9}</span></span>
                   )}
                 </div>
+              </div>
+              <div className="hidden print:block text-sm text-slate-800 p-2 border-b border-slate-200 mb-5">
+                {surgeryDisplayText || '__________'}
               </div>
 
               {/* 手术分级 */}
@@ -961,7 +1035,11 @@ export default function ConsentSurgeryPage() {
         onSelect={(items: SurgeryEntry[]) => {
           if (items.length > 0) {
             const item = items[0];
-            setSurgeryName(item.name);
+            setSurgeries((prev) => {
+              const next = [...prev];
+              next[surgeryPickerTargetIndex] = item.name;
+              return next;
+            });
             setSurgeryIcd9(item.code);
             setSurgeryGrade('');
           }
