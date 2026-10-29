@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { HeartPulse, Search, Eye, Edit, Download, Activity, Clock, AlertTriangle, CheckCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -50,6 +50,22 @@ interface PacuRecord {
   note: string;
 }
 
+interface SurgeryRequestSource {
+  id: string;
+  patient: string;
+  gender: string;
+  age: number;
+  dept: string;
+  bedNo: string;
+  patientNo: string;
+  surgeries: string[];
+  level: string;
+  diagnosis: { key: string; name: string; code?: string }[];
+  anesthesiaType: string;
+  doctor: string;
+  status: string;
+}
+
 const MOCK_RECORDS: PacuRecord[] = [];
 
 interface FormData {
@@ -93,6 +109,27 @@ export default function PacuPage() {
   const [viewItem, setViewItem] = useState<PacuRecord | null>(null);
   const [editItem, setEditItem] = useState<PacuRecord | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
+  const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
+
+  useEffect(() => {
+    if (!showEditDialog) return;
+    try {
+      const raw = window.localStorage.getItem('or_surgery_requests');
+      if (raw) {
+        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string; patientName?: string })[];
+        const migrated: SurgeryRequestSource[] = all.map((r) => ({
+          ...r,
+          patient: r.patient || r.patientName || '',
+          surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+        }));
+        setApprovedRequests(migrated);
+      } else {
+        setApprovedRequests([]);
+      }
+    } catch {
+      setApprovedRequests([]);
+    }
+  }, [showEditDialog]);
 
   const filtered = records.filter((r: PacuRecord) => {
     const matchKw = r.patient.includes(search) || r.id.includes(search);
@@ -208,6 +245,24 @@ export default function PacuPage() {
     discharged: records.filter((r) => r.status === 'discharged').length,
   };
 
+  const handleSelectPatient = (p: { name: string; gender?: string; age?: string | number; department?: string }) => {
+    const matching = approvedRequests
+      .filter((r) => r.patient === p.name)
+      .sort((a, b) => (b.id > a.id ? 1 : -1));
+    const latest = matching[0];
+    setFormData({
+      ...formData,
+      patient: p.name,
+      gender: p.gender || formData.gender,
+      age: p.age ? String(p.age) : formData.age,
+      surgery: latest?.surgeries && latest.surgeries.length > 0 ? latest.surgeries[0] : formData.surgery,
+      anesthetist: formData.anesthetist,
+    });
+    if (latest) {
+      toast.success('已自动带入该患者的手术申请信息');
+    }
+  };
+
   const renderForm = () => (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
@@ -215,7 +270,7 @@ export default function PacuPage() {
           <Label className="text-xs">患者姓名</Label>
           <PatientSelect
             value={formData.patient}
-            onChange={(p) => setFormData({ ...formData, patient: p.name })}
+            onChange={(p) => handleSelectPatient({ name: p.name, gender: p.gender, age: p.age, department: p.department })}
             placeholder="搜索或输入患者姓名"
             allowCreate
           />

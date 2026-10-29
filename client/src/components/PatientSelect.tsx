@@ -92,12 +92,6 @@ export default function PatientSelect({
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const kw = search.trim();
-    if (!kw) {
-      setSearchResults([]);
-      setLoading(false);
-      hasSearchedRef.current = false;
-      return;
-    }
     setLoading(true);
     debounceRef.current = setTimeout(async () => {
       const results: Patient[] = [];
@@ -141,11 +135,8 @@ export default function PatientSelect({
   }, [search, patientType]);
 
   const displayPatients = useMemo(() => {
-    if (!search.trim() && searchResults.length === 0) {
-      return [];
-    }
     return searchResults;
-  }, [search, searchResults]);
+  }, [searchResults]);
 
   const handleSelect = (patient: Patient) => {
     setSelectedPatient(patient);
@@ -184,10 +175,10 @@ export default function PatientSelect({
    }, [open]);
 
   const emptyText = loading
-    ? '搜索中...'
-    : hasSearchedRef.current
+    ? '加载中...'
+    : searchResults.length === 0
     ? '未找到匹配的患者'
-    : '输入关键词搜索患者';
+    : '';
 
   return (
     <Popover open={open} onOpenChange={(o) => !disabled && setOpen(o)}>

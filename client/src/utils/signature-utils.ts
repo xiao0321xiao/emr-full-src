@@ -1,6 +1,30 @@
 import { getDoctorSignature, hasDoctorSignature } from './doctor-signature';
+import { NURSE_SIGNATURE_MAP } from './nurse-signature-map';
+import { TECH_SIGNATURE_MAP } from './tech-signature-map';
 
 export type SignatureRole = 'doctor' | 'nurse' | 'anesthesia' | 'technician';
+
+const BASE_URL = import.meta.env.BASE_URL || '/';
+
+function getNurseSignature(name: string): string | null {
+  const filename = NURSE_SIGNATURE_MAP[name];
+  if (!filename) return null;
+  return `${BASE_URL}signatures/nurse/${filename}`;
+}
+
+function getTechSignature(name: string): string | null {
+  const filename = TECH_SIGNATURE_MAP[name];
+  if (!filename) return null;
+  return `${BASE_URL}signatures/tech/${filename}`;
+}
+
+function hasNurseSignature(name: string): boolean {
+  return name in NURSE_SIGNATURE_MAP;
+}
+
+function hasTechSignature(name: string): boolean {
+  return name in TECH_SIGNATURE_MAP;
+}
 
 function generateHandwrittenSigSvg(name: string, seed: number): string {
   const chars = name.split('');
@@ -84,9 +108,17 @@ export function getSignatureByName(name: string, role: SignatureRole = 'doctor')
   const trimmed = name?.trim();
   if (!trimmed) return '';
 
-  if (role === 'doctor' || role === 'nurse' || role === 'technician') {
+  if (role === 'doctor') {
     const docSig = getDoctorSignature(trimmed);
     if (docSig) return docSig;
+  }
+  if (role === 'nurse') {
+    const nurseSig = getNurseSignature(trimmed);
+    if (nurseSig) return nurseSig;
+  }
+  if (role === 'technician') {
+    const techSig = getTechSignature(trimmed);
+    if (techSig) return techSig;
   }
 
   const seedOffset =
@@ -98,6 +130,8 @@ export function getSignatureByName(name: string, role: SignatureRole = 'doctor')
 export function hasRealSignature(name: string, role: SignatureRole = 'doctor'): boolean {
   const trimmed = name?.trim();
   if (!trimmed) return false;
-  if (role === 'doctor' || role === 'nurse' || role === 'technician') return hasDoctorSignature(trimmed);
+  if (role === 'doctor') return hasDoctorSignature(trimmed);
+  if (role === 'nurse') return hasNurseSignature(trimmed);
+  if (role === 'technician') return hasTechSignature(trimmed);
   return false;
 }

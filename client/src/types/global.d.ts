@@ -46,6 +46,16 @@ declare module '*.csv' {
   export default value;
 }
 
+interface ImportMetaEnv {
+  readonly BASE_URL: string;
+  readonly DEV: boolean;
+  readonly PROD: boolean;
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
+}
+
 declare namespace React {
   export interface CSSProperties {
     [key: `--${string}`]: string | number | undefined;

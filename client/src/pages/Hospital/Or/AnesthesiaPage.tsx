@@ -41,7 +41,23 @@ import type { Patient } from '@client/src/data/patients';
 interface DiagnosisItem {
   key: string;
   name: string;
-  code: string;
+  code?: string;
+}
+
+interface SurgeryRequestSource {
+  id: string;
+  patient: string;
+  gender: string;
+  age: number;
+  dept: string;
+  bedNo: string;
+  patientNo: string;
+  surgeries: string[];
+  level: string;
+  diagnosis: DiagnosisItem[];
+  anesthesiaType: string;
+  doctor: string;
+  status: string;
 }
 
 interface PatientInfo {
@@ -112,6 +128,27 @@ export default function AnesthesiaPage() {
   const [showSelectPatientDialog, setShowSelectPatientDialog] = useState(false);
   const [selectedPatientId, setSelectedPatientId] = useState('');
   const [selectedPatientInfo, setSelectedPatientInfo] = useState<Patient | null>(null);
+  const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
+
+  useEffect(() => {
+    if (!showSelectPatientDialog) return;
+    try {
+      const raw = window.localStorage.getItem('or_surgery_requests');
+      if (raw) {
+        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string; patientName?: string })[];
+        const migrated: SurgeryRequestSource[] = all.map((r) => ({
+          ...r,
+          patient: r.patient || r.patientName || '',
+          surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+        }));
+        setApprovedRequests(migrated);
+      } else {
+        setApprovedRequests([]);
+      }
+    } catch {
+      setApprovedRequests([]);
+    }
+  }, [showSelectPatientDialog]);
 
   const [vitalForm, setVitalForm] = useState({
     time: '12:00',
@@ -145,21 +182,31 @@ export default function AnesthesiaPage() {
       return;
     }
     const p = selectedPatientInfo;
+    const matching = approvedRequests
+      .filter((r) => r.patient === p?.name)
+      .sort((a, b) => (b.id > a.id ? 1 : -1));
+    const latest = matching[0];
     setPatient({
       name: p?.name || '未命名患者',
       gender: p?.gender || '男',
       age: p?.age ? Number(p.age) || 0 : 0,
       dept: p?.department || '普通外科',
-      surgeries: [],
-      surgeon: '',
+      surgeries: latest?.surgeries && latest.surgeries.length > 0
+        ? [...latest.surgeries]
+        : [],
+      surgeon: latest?.doctor || '',
       anesthetist: '',
-      anesthesiaType: '全身麻醉（气管插管全麻）',
+      anesthesiaType: latest?.anesthesiaType || '全身麻醉（气管插管全麻）',
       room: 'OR-01',
     });
     setShowSelectPatientDialog(false);
     setSelectedPatientId('');
     setSelectedPatientInfo(null);
-    toast.success(`已选择患者：${p?.name || '未命名患者'}`);
+    if (latest) {
+      toast.success(`已选择患者并带入手术申请信息：${p?.name || '未命名患者'}`);
+    } else {
+      toast.success(`已选择患者：${p?.name || '未命名患者'}`);
+    }
   };
 
   const handleAddVital = () => {

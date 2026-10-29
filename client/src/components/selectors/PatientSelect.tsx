@@ -104,12 +104,6 @@ export function PatientSelect({
     if (useStaticItems) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const kw = keyword.trim();
-    if (!kw) {
-      setSearchResults([]);
-      setLoading(false);
-      hasSearchedRef.current = false;
-      return;
-    }
     setLoading(true);
     debounceRef.current = setTimeout(async () => {
       const results: Patient[] = [];
@@ -192,10 +186,10 @@ export function PatientSelect({
   const emptyText = useStaticItems
     ? '无匹配患者'
     : loading
-    ? '搜索中...'
-    : hasSearchedRef.current
+    ? '加载中...'
+    : searchResults.length === 0
     ? '无匹配患者'
-    : '输入关键词搜索患者';
+    : '';
 
   return (
     <SearchableSelect<Patient>
