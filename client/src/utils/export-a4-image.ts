@@ -350,7 +350,7 @@ export async function exportA4PagedImages(
       logger.warn('图片预加载部分失败，继续导出', imgErr);
     }
 
-    const pixelRatio = Math.min(2, width > 0 ? 2480 / width : 2);
+    const pixelRatio = Math.min(3, width > 0 ? 2480 / width : 3);
     const pngOptions = {
       backgroundColor: '#ffffff',
       cacheBust: false,
