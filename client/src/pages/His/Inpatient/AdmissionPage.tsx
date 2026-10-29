@@ -1061,9 +1061,10 @@ export default function AdmissionPage() {
       };
       const HospitalCertificatePrintMod = await import('@client/src/components/HospitalCertificatePrint');
       const { renderToStaticMarkup } = await import('react-dom/server');
-      const html = renderToStaticMarkup(<HospitalCertificatePrintMod.default data={printData} />);
+      const html = renderToStaticMarkup(<HospitalCertificatePrintMod.default data={printData} embedded />);
       const container = document.createElement('div');
-      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;';
+      container.setAttribute('data-no-export-padding', '');
+      container.style.cssText = 'position:absolute;left:-9999px;top:0;width:210mm;padding:18mm 20mm;box-sizing:border-box;background:#fff;';
       container.innerHTML = html;
       document.body.appendChild(container);
       try {
@@ -1807,9 +1808,19 @@ export default function AdmissionPage() {
              </DialogTitle>
            </DialogHeader>
            <div className="py-2">
-             {printCertData && (
-               <div id="hospital-cert-print-area" data-no-export-padding>
-                 <HospitalCertificatePrint data={printCertData} />
+              {printCertData && (
+               <div
+                 id="hospital-cert-print-area"
+                 data-no-export-padding
+                 style={{
+                   width: '210mm',
+                   padding: '18mm 20mm',
+                   margin: '0 auto',
+                   boxSizing: 'border-box',
+                   background: '#fff',
+                 }}
+               >
+                 <HospitalCertificatePrint data={printCertData} embedded />
                </div>
              )}
            </div>

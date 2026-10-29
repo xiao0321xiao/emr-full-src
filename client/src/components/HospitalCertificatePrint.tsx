@@ -5,6 +5,7 @@ import { Image } from '@client/src/components/ui/image';
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
   className?: string;
+  embedded?: boolean;
 }
 
 const formatDate = (dateStr?: string): string => {
@@ -45,25 +46,35 @@ const formatDiagnosisList = (raw?: string): string => {
 export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> = ({
   data,
   className = '',
+  embedded = false,
 }) => {
   const FONT = '"SimSun", "宋体", serif';
   const FONT_SIZE = 22;
   const LINE_HEIGHT = 1.8;
 
+  const outerStyle: React.CSSProperties = embedded
+    ? {
+        width: '100%',
+        minHeight: '100%',
+        background: '#fff',
+        color: '#000',
+        boxSizing: 'border-box',
+        position: 'relative',
+      }
+    : {
+        width: '210mm',
+        minHeight: '297mm',
+        padding: '18mm 20mm',
+        background: '#fff',
+        color: '#000',
+        margin: '0 auto',
+        boxSizing: 'border-box',
+        position: 'relative',
+      };
+
   return (
     <div className={className} style={{ fontFamily: FONT }}>
-      <div
-        style={{
-          width: '210mm',
-          minHeight: '297mm',
-          padding: '18mm 20mm',
-          background: '#fff',
-          color: '#000',
-          margin: '0 auto',
-          boxSizing: 'border-box',
-          position: 'relative',
-        }}
-      >
+      <div style={outerStyle}>
         {/* 顶部区域：医院名 + 住院证（均居中），登记号（右上角小字号） */}
         <div style={{ position: 'relative', textAlign: 'center', marginBottom: 4 }}>
           {/* 医院名称 */}
@@ -261,14 +272,13 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             </span>
           </div>
 
-          {/* 医生签字：单独偏下区域，右对齐，带横线 */}
-          <div style={{ marginTop: 30, textAlign: 'right', paddingLeft: 80 }}>
+          {/* 医生签字：横线居右，签名居中在横线内 */}
+          <div style={{ marginTop: 30, display: 'flex', justifyContent: 'flex-end' }}>
             <div
               style={{
-                display: 'inline-flex',
+                display: 'flex',
                 alignItems: 'flex-end',
-                position: 'relative',
-                minWidth: 320,
+                width: 380,
               }}
             >
               <span
@@ -287,11 +297,9 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               <div
                 style={{
                   flex: 1,
-                  minWidth: 240,
                   borderBottom: '1px solid #000',
                   position: 'relative',
                   height: 44,
-                  textAlign: 'center',
                 }}
               >
                 {data.doctorSignature ? (
@@ -305,7 +313,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      overflow: 'visible',
+                      overflow: 'hidden',
                     }}
                   >
                     <Image
