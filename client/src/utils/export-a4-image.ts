@@ -2,6 +2,7 @@ import { toPng } from 'html-to-image';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
 const PAGE_WIDTH_MM = 210;
+const PAGE_HEIGHT_MM = 297;
 const PAGE_PADDING_TOP_MM = 15;
 const PAGE_PADDING_BOTTOM_MM = 12;
 const PAGE_PADDING_SIDE_MM = 15;
@@ -36,6 +37,216 @@ export interface ExportA4ImageOptions {
   fileName?: string;
   onProgress?: (text: string) => void;
 }
+
+const renderPageToPng = async (
+  page: HTMLElement,
+  baseOptions: {
+    backgroundColor: string;
+    cacheBust: boolean;
+    pixelRatio: number;
+    imagePlaceholder: string;
+    onImageErrorHandler: (event: Event) => void;
+  },
+): Promise<string> => {
+  let dataUrl = '';
+  let lastError: unknown = null;
+  try {
+    dataUrl = await toPng(page, baseOptions);
+  } catch (firstErr: unknown) {
+    lastError = firstErr;
+    logger.warn('导出图片首次失败，用 pixelRatio=1.5 降级重试', firstErr);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    try {
+      dataUrl = await toPng(page, { ...baseOptions, pixelRatio: 1.5 });
+    } catch (secondErr: unknown) {
+      lastError = secondErr;
+      logger.warn('导出图片降级重试也失败，最后用 skipAutoScale 尝试', secondErr);
+      try {
+        dataUrl = await toPng(page, {
+          ...baseOptions,
+          pixelRatio: 1,
+          skipAutoScale: true,
+          skipFonts: true,
+        });
+      } catch (thirdErr: unknown) {
+        lastError = thirdErr;
+        logger.error('导出图片所有重试均失败', thirdErr);
+        throw lastError;
+      }
+    }
+  }
+
+  if (!dataUrl || dataUrl.length < 1000) {
+    throw new Error('导出图片数据为空或过小');
+  }
+  return dataUrl;
+};
+
+const downloadDataUrl = (dataUrl: string, fileName: string): void => {
+  const link = document.createElement('a');
+  link.download = fileName;
+  link.href = dataUrl;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
+/** 判断元素是否为块级排版单元（段落级，不应再拆到行内） */
+const isBlockUnit = (el: HTMLElement): boolean => {
+  const tag = el.tagName.toLowerCase();
+  const blockTags = new Set([
+    'p', 'div', 'li', 'tr', 'section', 'article', 'header', 'footer',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    'table', 'thead', 'tbody', 'ul', 'ol', 'blockquote', 'pre',
+  ]);
+  if (blockTags.has(tag)) return true;
+  const display = el.style.display;
+  return display === 'block' || display === 'flex' || display === 'grid';
+};
+
+/**
+ * 递归收集分页单元：
+ * - 优先展开子元素，直到遇到文本级（子元素中含文本节点）或单个块级子元素为止
+ * - 最小粒度为块级元素（段落、列表项、表格行等），不拆到行内
+ * - 这样既能避免大片空白，又不会截断文字行
+ */
+const collectPaginationUnits = (node: HTMLElement): HTMLElement[] => {
+  const directChildren = Array.from(node.children) as HTMLElement[];
+
+  // 子元素数量足够，直接作为单元
+  if (directChildren.length >= 4) {
+    return directChildren;
+  }
+
+  // 递归展开：每个子元素如果有多个块级子元素且不含文本节点，就展开
+  const expandRecursive = (el: HTMLElement, depth: number): HTMLElement[] => {
+    // 限制递归深度，防止极端嵌套下展开过细
+    if (depth > 4) return [el];
+
+    const children = Array.from(el.children) as HTMLElement[];
+    // 只有 0 或 1 个子元素，不再展开
+    if (children.length < 2) return [el];
+
+    // 检查当前元素是否包含直接文本内容（非空）
+    const hasDirectText = Array.from(el.childNodes).some(
+      (n) => n.nodeType === Node.TEXT_NODE && n.textContent && n.textContent.trim().length > 0
+    );
+    // 有直接文本说明是段落级，不再展开（避免文字被拆行跨页）
+    if (hasDirectText) return [el];
+
+    // 子元素都是块级且数量 >= 2，展开
+    const allBlock = children.every((c) => isBlockUnit(c));
+    if (!allBlock) return [el];
+
+    const result: HTMLElement[] = [];
+    for (const child of children) {
+      result.push(...expandRecursive(child, depth + 1));
+    }
+    return result;
+  };
+
+  const units: HTMLElement[] = [];
+  for (const child of directChildren) {
+    units.push(...expandRecursive(child, 0));
+  }
+
+  return units.length > 0 ? units : directChildren;
+};
+
+const createPageContainer = (
+  paddingTop: string,
+  paddingBottom: string,
+  paddingLeft: string,
+  paddingRight: string,
+): HTMLElement => {
+  const page = document.createElement('div');
+  page.style.width = `${PAGE_WIDTH_MM}mm`;
+  page.style.boxSizing = 'border-box';
+  page.style.background = '#fff';
+  page.style.position = 'relative';
+  page.style.overflow = 'hidden';
+  page.style.paddingTop = paddingTop;
+  page.style.paddingBottom = paddingBottom;
+  page.style.paddingLeft = paddingLeft;
+  page.style.paddingRight = paddingRight;
+  return page;
+};
+
+/** 检查元素是否设置了强制分页（page-break-before/after: always 或 break-before/after: page） */
+const hasPageBreakBefore = (el: HTMLElement): boolean => {
+  const style = getComputedStyle(el);
+  const val = (style as CSSStyleDeclaration & { pageBreakBefore?: string }).pageBreakBefore || style.breakBefore;
+  return val === 'always' || val === 'page' || val === 'left' || val === 'right';
+};
+
+const layoutPages = (
+  units: HTMLElement[],
+  pageContentHeight: number,
+  paddingTop: string,
+  paddingBottom: string,
+  paddingLeft: string,
+  paddingRight: string,
+): HTMLElement[] => {
+  const pages: HTMLElement[] = [];
+
+  const ensurePage = (idx: number): HTMLElement => {
+    while (pages.length <= idx) {
+      const page = createPageContainer(paddingTop, paddingBottom, paddingLeft, paddingRight);
+      pages.push(page);
+    }
+    return pages[idx];
+  };
+
+  let currentPageIdx = 0;
+  ensurePage(0);
+
+  for (const unit of units) {
+    const clone = unit.cloneNode(true) as HTMLElement;
+
+    // 处理强制分页符：如果该单元需要前置分页且当前页已有内容，换到新页
+    if (hasPageBreakBefore(unit) && pages[currentPageIdx].children.length > 0) {
+      currentPageIdx += 1;
+      ensurePage(currentPageIdx);
+    }
+
+    const currentPage = pages[currentPageIdx];
+    currentPage.appendChild(clone);
+
+    // 测量当前页内容是否超出
+    const contentH = currentPage.scrollHeight;
+    if (contentH > pageContentHeight + 1) {
+      // 超出，移除并放入下一页
+      currentPage.removeChild(clone);
+      currentPageIdx += 1;
+      const nextPage = ensurePage(currentPageIdx);
+      nextPage.appendChild(clone);
+
+      // 单个元素自身超过一页内容高度时，仍然独占一页（顶部对齐，底部留白）
+      // 这与 break-inside: avoid 行为一致
+    }
+  }
+
+  // 移除最后可能存在的空页（无任何子元素）
+  while (pages.length > 0 && pages[pages.length - 1].children.length === 0) {
+    pages.pop();
+  }
+
+  // 移除内容高度极小的末页（视觉上接近空白，阈值约 20px）
+  const paddingTopVal = parseFloat(paddingTop) || 0;
+  const paddingBottomVal = parseFloat(paddingBottom) || 0;
+  const MIN_CONTENT_HEIGHT_PX = 20;
+  while (pages.length > 1) {
+    const lastPage = pages[pages.length - 1];
+    const contentH = lastPage.scrollHeight - paddingTopVal - paddingBottomVal;
+    if (contentH < MIN_CONTENT_HEIGHT_PX) {
+      pages.pop();
+    } else {
+      break;
+    }
+  }
+
+  return pages;
+};
 
 export async function exportA4PagedImages(
   node: HTMLElement,
@@ -94,7 +305,15 @@ export async function exportA4PagedImages(
     node.style.setProperty('height', 'auto', 'important');
     node.style.setProperty('overflow', 'visible', 'important');
     node.style.setProperty('width', `${PAGE_WIDTH_MM}mm`, 'important');
-    node.style.setProperty('padding', `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`, 'important');
+    // 如果节点自带 padding（标记为 data-no-export-padding），不再额外加 padding
+    const hasOwnPadding = node.hasAttribute('data-no-export-padding');
+    node.style.setProperty(
+      'padding',
+      hasOwnPadding
+        ? '0'
+        : `${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
+      'important'
+    );
     node.style.setProperty('margin', '0', 'important');
     node.style.setProperty('background-color', '#ffffff', 'important');
     node.style.setProperty('box-sizing', 'border-box', 'important');
@@ -141,194 +360,93 @@ export async function exportA4PagedImages(
       },
     };
 
-    let dataUrl = '';
-    let lastError: unknown = null;
-    try {
-      dataUrl = await toPng(node, pngOptions);
-    } catch (firstErr: unknown) {
-      lastError = firstErr;
-      logger.warn('导出图片首次失败，用 pixelRatio=1.5 降级重试', firstErr);
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      try {
-        dataUrl = await toPng(node, { ...pngOptions, pixelRatio: 1.5 });
-      } catch (secondErr: unknown) {
-        lastError = secondErr;
-        logger.warn('导出图片降级重试也失败，最后用 skipAutoScale 尝试', secondErr);
-        try {
-          dataUrl = await toPng(node, {
-            ...pngOptions,
-            pixelRatio: 1,
-            skipAutoScale: true,
-            skipFonts: true,
-          });
-        } catch (thirdErr: unknown) {
-          lastError = thirdErr;
-          logger.error('导出图片所有重试均失败', thirdErr);
-          throw thirdErr;
-        }
-      }
-    }
+    // 计算每页内容高度
+    const pageHeightPx = width * (PAGE_HEIGHT_MM / PAGE_WIDTH_MM);
+    const cs = getComputedStyle(node);
+    const paddingTopVal = parseFloat(cs.paddingTop);
+    const paddingBottomVal = parseFloat(cs.paddingBottom);
+    const pageContentHeight = pageHeightPx - paddingTopVal - paddingBottomVal;
 
-    if (!dataUrl || dataUrl.length < 1000) {
-      throw new Error('导出图片数据为空或过小');
-    }
+    setProgress('正在排版分页...');
 
-    const fullImg = document.createElement('img');
-    await new Promise<void>((resolveImg, rejectImg) => {
-      fullImg.onload = () => resolveImg();
-      fullImg.onerror = () => rejectImg(new Error('图片加载失败，无法分页'));
-      fullImg.src = dataUrl;
-    });
+    let pages: HTMLElement[];
 
-    const imgWidth = fullImg.naturalWidth;
-    const imgHeight = fullImg.naturalHeight;
-    const pageHeight = Math.round(imgWidth * (297 / 210));
-    const paddingTop = Math.round(imgWidth * (PAGE_PADDING_TOP_MM / PAGE_WIDTH_MM));
-    const paddingBottom = Math.round(imgWidth * (PAGE_PADDING_BOTTOM_MM / PAGE_WIDTH_MM));
-    const paddingX = Math.round(imgWidth * (PAGE_PADDING_SIDE_MM / PAGE_WIDTH_MM));
-    const contentHeight = pageHeight - paddingTop - paddingBottom;
-    const contentWidth = imgWidth - paddingX * 2;
+    // 当节点标记为 data-no-export-padding 且内容高度不超过一页时，
+    // 直接把整个节点作为单页渲染，不走单元拆分/重组逻辑，
+    // 避免拆分后再重组导致的位置偏移（组件自身 padding 是设计好的）
+    if (hasOwnPadding && height <= pageHeightPx + 1) {
+      const singlePage = createPageContainer('0px', '0px', '0px', '0px');
+      singlePage.style.height = `${PAGE_HEIGHT_MM}mm`;
+      const clone = node.cloneNode(true) as HTMLElement;
+      clone.style.removeProperty('position');
+      clone.style.removeProperty('left');
+      clone.style.removeProperty('top');
+      clone.style.removeProperty('visibility');
+      clone.style.removeProperty('opacity');
+      clone.style.removeProperty('z-index');
+      clone.style.removeProperty('pointer-events');
+      clone.style.removeProperty('clip-path');
+      clone.style.removeProperty('max-width');
+      clone.style.removeProperty('transform');
+      clone.style.removeProperty('filter');
+      clone.style.removeProperty('height');
+      clone.style.removeProperty('overflow');
+      clone.style.removeProperty('display');
+      clone.style.removeProperty('background-color');
+      clone.style.removeProperty('color');
+      clone.style.margin = '0';
+      clone.style.width = `${PAGE_WIDTH_MM}mm`;
+      clone.style.boxSizing = 'border-box';
+      singlePage.appendChild(clone);
+      pages = [singlePage];
+    } else {
+      // 收集可分页的子元素
+      const units = collectPaginationUnits(node);
 
-    const workCanvas = document.createElement('canvas');
-    workCanvas.width = imgWidth;
-    workCanvas.height = imgHeight;
-    const workCtx = workCanvas.getContext('2d');
-    if (!workCtx) throw new Error('Canvas 上下文创建失败');
-    workCtx.drawImage(fullImg, 0, 0);
-
-    const fullImgData = workCtx.getImageData(0, 0, imgWidth, imgHeight).data;
-
-    const isBlankRow = (y: number, imgData: Uint8ClampedArray): boolean => {
-        if (y < 0 || y >= imgHeight) return true;
-        const rowStart = y * imgWidth * 4;
-        for (let x = 0; x < imgWidth; x += 2) {
-          const idx = rowStart + x * 4;
-          const r = imgData[idx];
-          const g = imgData[idx + 1];
-          const b = imgData[idx + 2];
-          const a = imgData[idx + 3];
-          if (a > 20 && (r < 250 || g < 250 || b < 250)) {
-            return false;
-          }
-        }
-        return true;
-      };
-
-    const findRowBreak = (startY: number): number => {
-      const idealEnd = startY + contentHeight;
-      if (idealEnd >= imgHeight) return imgHeight;
-
-      const minAcceptableEnd = Math.max(
-        startY + Math.round(contentHeight * 0.88),
-        startY + 50
+      // 流式排版到多个页面
+      pages = layoutPages(
+        units,
+        pageContentHeight,
+        cs.paddingTop,
+        cs.paddingBottom,
+        cs.paddingLeft,
+        cs.paddingRight,
       );
-      const searchFrom = Math.min(idealEnd, imgHeight - 1);
-
-      let inBlankGap = false;
-      let blankStartY = -1;
-      const minGapPx = Math.max(2, Math.round(pixelRatio * 1.5));
-
-      for (let y = searchFrom; y >= minAcceptableEnd; y -= 1) {
-        const blank = isBlankRow(y, fullImgData);
-        if (blank) {
-          if (!inBlankGap) {
-            inBlankGap = true;
-            blankStartY = y;
-          }
-        } else if (inBlankGap) {
-          const gapHeight = blankStartY - y;
-          if (gapHeight >= minGapPx) {
-            return blankStartY + 1;
-          }
-          inBlankGap = false;
-        }
-      }
-
-      if (inBlankGap && blankStartY >= minAcceptableEnd) {
-        return Math.min(blankStartY + 1, imgHeight);
-      }
-
-      inBlankGap = false;
-      blankStartY = -1;
-      for (let y = minAcceptableEnd - 1; y >= startY + 20; y -= 1) {
-        const blank = isBlankRow(y, fullImgData);
-        if (blank) {
-          if (!inBlankGap) {
-            inBlankGap = true;
-            blankStartY = y;
-          }
-        } else if (inBlankGap) {
-          const gapHeight = blankStartY - y;
-          if (gapHeight >= minGapPx) {
-            return blankStartY + 1;
-          }
-          inBlankGap = false;
-        }
-      }
-
-      return Math.min(idealEnd, imgHeight);
-    };
-
-    const pageBreaks: Array<{ start: number; end: number }> = [];
-    let currentStart = 0;
-    let safety = 0;
-    while (currentStart < imgHeight && safety < 500) {
-      safety += 1;
-      if (imgHeight - currentStart <= contentHeight * 1.05) {
-        pageBreaks.push({ start: currentStart, end: imgHeight });
-        break;
-      }
-      const breakY = findRowBreak(currentStart);
-      if (breakY <= currentStart + 20) {
-        pageBreaks.push({ start: currentStart, end: Math.min(currentStart + contentHeight, imgHeight) });
-        currentStart = Math.min(currentStart + contentHeight, imgHeight);
-      } else {
-        pageBreaks.push({ start: currentStart, end: breakY });
-        currentStart = breakY;
-      }
     }
 
-    const totalPages = pageBreaks.length;
-    setProgress(`正在生成第 1 / ${totalPages} 页...`);
+    if (pages.length === 0) {
+      throw new Error('排版后无内容可导出');
+    }
+
+    // 把所有页面放进一个临时容器（离屏渲染用）
+    const pageStage = document.createElement('div');
+    pageStage.style.cssText = 'position:fixed;left:-99999px;top:0;display:flex;flex-direction:column;gap:20px;background:#fff;';
+    for (const page of pages) {
+      // 统一设置 A4 高度，保证每页都是标准 A4 比例
+      page.style.height = `${PAGE_HEIGHT_MM}mm`;
+      pageStage.appendChild(page);
+    }
+    overlay.appendChild(pageStage);
+
+    // 等待一帧让布局稳定
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+    const totalPages = pages.length;
 
     for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
-      const { start: srcStartY, end: srcEndY } = pageBreaks[pageIdx];
-      const actualHeight = srcEndY - srcStartY;
+      setProgress(`正在生成第 ${pageIdx + 1} / ${totalPages} 页...`);
 
-      const pageCanvas = document.createElement('canvas');
-      pageCanvas.width = imgWidth;
-      pageCanvas.height = pageHeight;
-      const ctx = pageCanvas.getContext('2d');
-      if (!ctx) throw new Error('Canvas 上下文创建失败');
+      const pageDataUrl = await renderPageToPng(pages[pageIdx], pngOptions);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, imgWidth, pageHeight);
-
-      let destY = paddingTop;
-      if (pageIdx === 0) {
-        destY = paddingTop;
-      }
-
-      ctx.drawImage(
-        fullImg,
-        0, srcStartY, imgWidth, actualHeight,
-        0, destY, imgWidth, actualHeight,
-      );
-
-      const pageDataUrl = pageCanvas.toDataURL('image/png');
-      const pageLink = document.createElement('a');
       const pageNum = pageIdx + 1;
-      pageLink.download = totalPages > 1 ? `${fileName}_第${pageNum}页.png` : `${fileName}.png`;
-      pageLink.href = pageDataUrl;
-      document.body.appendChild(pageLink);
-      pageLink.click();
-      document.body.removeChild(pageLink);
+      const pageFileName = totalPages > 1
+        ? `${fileName}_第${pageNum}页.png`
+        : `${fileName}.png`;
+      downloadDataUrl(pageDataUrl, pageFileName);
 
       if (pageIdx < totalPages - 1) {
-        setProgress(`正在生成第 ${pageIdx + 2} / ${totalPages} 页...`);
+        await new Promise<void>((resolve) => setTimeout(resolve, 100));
       }
-
-      await new Promise<void>((resolve) => setTimeout(resolve, 100));
     }
 
     setProgress('导出完成');

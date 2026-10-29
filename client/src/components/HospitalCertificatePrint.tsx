@@ -1,6 +1,6 @@
 import React from 'react';
-import { Image } from '@client/src/components/ui/image';
 import type { HospitalCertificate } from '@shared/api.interface';
+import { Image } from '@client/src/components/ui/image';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
@@ -313,11 +313,12 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                       alt="医生签名"
                       style={{
                         maxWidth: '100%',
-                        maxHeight: '100%',
+                        maxHeight: '30px',
+                        height: '30px',
                         width: 'auto',
-                        height: 'auto',
                         objectFit: 'contain',
                         backgroundColor: 'transparent',
+                        display: 'block',
                       }}
                     />
                   </div>
