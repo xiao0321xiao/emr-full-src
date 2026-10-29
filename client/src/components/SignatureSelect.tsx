@@ -286,7 +286,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       <PopoverTrigger asChild>
         {triggerContent}
       </PopoverTrigger>
-      <PopoverContent className="w-72 p-3 max-h-80 flex flex-col" align="end">
+      <PopoverContent className="w-72 p-3 flex flex-col" align="end" style={{ maxHeight: '320px' }}>
         <div className="text-xs text-slate-500 mb-2 font-medium">
           选择{defaultLabel.replace('签名', '')}
         </div>
@@ -302,7 +302,8 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         </div>
         <div
           ref={listRef}
-          className="flex-1 overflow-y-auto overflow-x-hidden space-y-1 min-h-0"
+          className="overflow-y-auto overflow-x-hidden space-y-1"
+          style={{ maxHeight: '220px' }}
           onScroll={handleScroll}
         >
           {filteredList.length === 0 ? (

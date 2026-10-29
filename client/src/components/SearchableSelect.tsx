@@ -183,21 +183,27 @@ export function SearchableSelect<T extends object>({
      }
    }, [open]);
 
-   useEffect(() => {
-     if (!open) return;
-     const handleWheel = (e: WheelEvent) => {
-       const el = listRef.current;
-       if (!el) return;
-       if (!el.contains(e.target as Node)) return;
-       e.stopPropagation();
-       e.preventDefault();
-       el.scrollTop += e.deltaY;
-     };
-     document.addEventListener('wheel', handleWheel, { passive: false, capture: true });
-     return () => {
-       document.removeEventListener('wheel', handleWheel, { capture: true });
-     };
-   }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const handleWheel = (e: WheelEvent) => {
+      const el = listRef.current;
+      if (!el) return;
+      if (!el.contains(e.target as Node)) return;
+      const { scrollTop, scrollHeight, clientHeight } = el;
+      const goingDown = e.deltaY > 0;
+      const goingUp = e.deltaY < 0;
+      const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
+      const atTop = scrollTop <= 0;
+      if ((goingDown && atBottom) || (goingUp && atTop)) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    };
+    document.addEventListener('wheel', handleWheel, { passive: false, capture: true });
+    return () => {
+      document.removeEventListener('wheel', handleWheel, { capture: true });
+    };
+  }, [open]);
 
   const showCreateOption = allowCreate && search.trim().length > 0;
 
@@ -284,13 +290,6 @@ export function SearchableSelect<T extends object>({
           style={{
             width: 'var(--radix-popover-trigger-width)',
             maxHeight: 'min(var(--radix-popover-content-available-height, 320px), 320px)',
-          }}
-          onWheel={(e) => {
-            const el = listRef.current;
-            if (!el) return;
-            e.stopPropagation();
-            e.preventDefault();
-            el.scrollTop += e.deltaY;
           }}
         >
          <div className="flex items-center border-b border-slate-200 pb-2 mb-2 flex-shrink-0">

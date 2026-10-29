@@ -37,6 +37,202 @@ export interface ExportA4ImageOptions {
   onProgress?: (text: string) => void;
 }
 
+interface PageChunk {
+  top: number;
+  bottom: number;
+}
+
+function findRowBreakInImage(
+  imgData: Uint8ClampedArray,
+  imgWidth: number,
+  imgHeight: number,
+  fromY: number,
+  maxY: number,
+  minGapPx: number,
+): number {
+  const isBlankRow = (y: number): boolean => {
+    if (y < 0 || y >= imgHeight) return true;
+    const rowStart = y * imgWidth * 4;
+    for (let x = 0; x < imgWidth; x += 2) {
+      const idx = rowStart + x * 4;
+      const r = imgData[idx];
+      const g = imgData[idx + 1];
+      const b = imgData[idx + 2];
+      const a = imgData[idx + 3];
+      if (a > 20 && (r < 250 || g < 250 || b < 250)) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const searchFrom = Math.min(maxY, imgHeight - 1);
+  let inBlankGap = false;
+  let blankStartY = -1;
+  const searchMin = fromY + 20;
+
+  for (let y = searchFrom; y >= searchMin; y -= 1) {
+    const blank = isBlankRow(y);
+    if (blank) {
+      if (!inBlankGap) {
+        inBlankGap = true;
+        blankStartY = y;
+      }
+    } else if (inBlankGap) {
+      const gapHeight = blankStartY - y;
+      if (gapHeight >= minGapPx) {
+        return blankStartY + 1;
+      }
+      inBlankGap = false;
+    }
+  }
+
+  if (inBlankGap && blankStartY >= searchMin) {
+    return Math.min(blankStartY + 1, imgHeight);
+  }
+
+  return maxY;
+}
+
+function collectPageChunks(
+  node: HTMLElement,
+  contentHeightPx: number,
+): PageChunk[] {
+  const chunks: PageChunk[] = [];
+
+  const avoidSelectors = [
+    '.page-break-avoid',
+    '.section-title',
+    '.content-box',
+    '.info-row',
+    '.signature-block',
+    '.signature-col',
+    '.print-header',
+    '.info-grid',
+    'h1', 'h2', 'h3', 'h4',
+    'p',
+    'tr',
+    'li',
+  ];
+
+  const nodeTop = node.offsetTop;
+  const candidates = node.querySelectorAll<HTMLElement>(avoidSelectors.join(','));
+
+  const units: Array<{ top: number; bottom: number; el: HTMLElement }> = [];
+  candidates.forEach((el) => {
+    const top = el.offsetTop - nodeTop;
+    const bottom = top + el.offsetHeight;
+    if (bottom - top < 2) return;
+    units.push({ top, bottom, el });
+  });
+
+  if (units.length === 0) {
+    const totalHeight = node.offsetHeight;
+    chunks.push({ top: 0, bottom: totalHeight });
+    return chunks;
+  }
+
+  units.sort((a, b) => a.top - b.top || a.bottom - b.bottom);
+
+  const merged: Array<{ top: number; bottom: number }> = [];
+  let lastBottom = -1;
+  let lastTop = -1;
+
+  for (const u of units) {
+    if (u.top <= lastBottom + 1 && lastBottom >= 0) {
+      if (u.bottom > lastBottom) {
+        merged[merged.length - 1].bottom = u.bottom;
+        lastBottom = u.bottom;
+      }
+    } else {
+      if (lastTop > 0 && u.top > lastBottom) {
+        merged.push({ top: lastBottom, bottom: u.top });
+      }
+      merged.push({ top: u.top, bottom: u.bottom });
+      lastTop = u.top;
+      lastBottom = u.bottom;
+    }
+  }
+
+  if (merged.length === 0) {
+    const totalHeight = node.offsetHeight;
+    chunks.push({ top: 0, bottom: totalHeight });
+    return chunks;
+  }
+
+  if (merged[0].top > 0) {
+    merged.unshift({ top: 0, bottom: merged[0].top });
+  }
+  const totalH = node.offsetHeight;
+  if (merged[merged.length - 1].bottom < totalH - 1) {
+    merged.push({ top: merged[merged.length - 1].bottom, bottom: totalH });
+  }
+
+  const minAcceptable = Math.round(contentHeightPx * 0.88);
+
+  let currentTop = 0;
+  let safety = 0;
+  while (currentTop < totalH && safety < 500) {
+    safety += 1;
+    const idealBottom = currentTop + contentHeightPx;
+
+    if (idealBottom >= totalH - 1) {
+      chunks.push({ top: currentTop, bottom: totalH });
+      break;
+    }
+
+    let bestIdx = -1;
+    let bestBottom = currentTop;
+
+    for (let i = 0; i < merged.length; i += 1) {
+      const m = merged[i];
+      if (m.top < currentTop) continue;
+      if (m.bottom > idealBottom + 1) break;
+      if (m.bottom > bestBottom) {
+        bestBottom = m.bottom;
+        bestIdx = i;
+      }
+    }
+
+    if (bestIdx >= 0 && bestBottom - currentTop >= minAcceptable) {
+      chunks.push({ top: currentTop, bottom: bestBottom });
+      currentTop = bestBottom;
+      continue;
+    }
+
+    let firstOverflowIdx = -1;
+    for (let i = 0; i < merged.length; i += 1) {
+      if (merged[i].top < currentTop) continue;
+      if (merged[i].bottom > idealBottom) {
+        firstOverflowIdx = i;
+        break;
+      }
+    }
+
+    if (firstOverflowIdx >= 0) {
+      const big = merged[firstOverflowIdx];
+      if (big.bottom - big.top > contentHeightPx * 0.5) {
+        const chunkBottom = Math.min(big.bottom, idealBottom + contentHeightPx);
+        if (chunkBottom > currentTop + 30) {
+          chunks.push({ top: currentTop, bottom: idealBottom });
+          currentTop = idealBottom;
+          continue;
+        }
+      }
+    }
+
+    if (bestIdx >= 0 && bestBottom > currentTop + 20) {
+      chunks.push({ top: currentTop, bottom: bestBottom });
+      currentTop = bestBottom;
+    } else {
+      chunks.push({ top: currentTop, bottom: idealBottom });
+      currentTop = idealBottom;
+    }
+  }
+
+  return chunks;
+}
+
 export async function exportA4PagedImages(
   node: HTMLElement,
   options: ExportA4ImageOptions = {}
@@ -186,8 +382,34 @@ export async function exportA4PagedImages(
     const paddingTop = Math.round(imgWidth * (PAGE_PADDING_TOP_MM / PAGE_WIDTH_MM));
     const paddingBottom = Math.round(imgWidth * (PAGE_PADDING_BOTTOM_MM / PAGE_WIDTH_MM));
     const paddingX = Math.round(imgWidth * (PAGE_PADDING_SIDE_MM / PAGE_WIDTH_MM));
-    const contentHeight = pageHeight - paddingTop - paddingBottom;
-    const contentWidth = imgWidth - paddingX * 2;
+    const contentHeightPx = pageHeight - paddingTop - paddingBottom;
+    const contentHeightCss = (contentHeightPx / pixelRatio);
+
+    let pageBreaks: Array<{ start: number; end: number }> = [];
+    try {
+      const chunks = collectPageChunks(node, contentHeightCss);
+      pageBreaks = chunks.map((c) => ({
+        start: Math.round(c.top * pixelRatio),
+        end: Math.round(c.bottom * pixelRatio),
+      }));
+    } catch (chunkErr: unknown) {
+      logger.warn('DOM 智能分页失败，回退到固定高度分页', chunkErr);
+      pageBreaks = [];
+      let cur = 0;
+      while (cur < imgHeight) {
+        const rawEnd = cur + contentHeightPx;
+        if (rawEnd >= imgHeight) {
+          pageBreaks.push({ start: cur, end: imgHeight });
+          break;
+        }
+        pageBreaks.push({ start: cur, end: rawEnd });
+        cur = rawEnd;
+      }
+    }
+
+    if (pageBreaks.length === 0) {
+      pageBreaks.push({ start: 0, end: imgHeight });
+    }
 
     const workCanvas = document.createElement('canvas');
     workCanvas.width = imgWidth;
@@ -195,98 +417,39 @@ export async function exportA4PagedImages(
     const workCtx = workCanvas.getContext('2d');
     if (!workCtx) throw new Error('Canvas 上下文创建失败');
     workCtx.drawImage(fullImg, 0, 0);
-
     const fullImgData = workCtx.getImageData(0, 0, imgWidth, imgHeight).data;
+    const minRowGapPx = Math.max(2, Math.round(pixelRatio * 1.5));
 
-    const isBlankRow = (y: number, imgData: Uint8ClampedArray): boolean => {
-        if (y < 0 || y >= imgHeight) return true;
-        const rowStart = y * imgWidth * 4;
-        for (let x = 0; x < imgWidth; x += 2) {
-          const idx = rowStart + x * 4;
-          const r = imgData[idx];
-          const g = imgData[idx + 1];
-          const b = imgData[idx + 2];
-          const a = imgData[idx + 3];
-          if (a > 20 && (r < 250 || g < 250 || b < 250)) {
-            return false;
+    const alignedBreaks: Array<{ start: number; end: number }> = [];
+    for (let i = 0; i < pageBreaks.length; i += 1) {
+      const pg = pageBreaks[i];
+      const chunkCssHeight = (pg.end - pg.start) / pixelRatio;
+
+      if (i < pageBreaks.length - 1 && chunkCssHeight > contentHeightCss * 0.8) {
+        const idealEndPx = pg.start + contentHeightPx;
+        const minEndPx = pg.start + Math.round(contentHeightPx * 0.85);
+        const searchMax = Math.min(idealEndPx, pg.end - 1);
+        if (searchMax > minEndPx) {
+          const breakY = findRowBreakInImage(
+            fullImgData, imgWidth, imgHeight,
+            minEndPx, searchMax, minRowGapPx,
+          );
+          if (breakY > pg.start + 30 && breakY < pg.end) {
+            alignedBreaks.push({ start: pg.start, end: breakY });
+            if (i + 1 < pageBreaks.length) {
+              pageBreaks[i + 1] = {
+                start: breakY,
+                end: pageBreaks[i + 1].end,
+              };
+            }
+            continue;
           }
         }
-        return true;
-      };
-
-    const findRowBreak = (startY: number): number => {
-      const idealEnd = startY + contentHeight;
-      if (idealEnd >= imgHeight) return imgHeight;
-
-      const minAcceptableEnd = Math.max(
-        startY + Math.round(contentHeight * 0.88),
-        startY + 50
-      );
-      const searchFrom = Math.min(idealEnd, imgHeight - 1);
-
-      let inBlankGap = false;
-      let blankStartY = -1;
-      const minGapPx = Math.max(2, Math.round(pixelRatio * 1.5));
-
-      for (let y = searchFrom; y >= minAcceptableEnd; y -= 1) {
-        const blank = isBlankRow(y, fullImgData);
-        if (blank) {
-          if (!inBlankGap) {
-            inBlankGap = true;
-            blankStartY = y;
-          }
-        } else if (inBlankGap) {
-          const gapHeight = blankStartY - y;
-          if (gapHeight >= minGapPx) {
-            return blankStartY + 1;
-          }
-          inBlankGap = false;
-        }
       }
 
-      if (inBlankGap && blankStartY >= minAcceptableEnd) {
-        return Math.min(blankStartY + 1, imgHeight);
-      }
-
-      inBlankGap = false;
-      blankStartY = -1;
-      for (let y = minAcceptableEnd - 1; y >= startY + 20; y -= 1) {
-        const blank = isBlankRow(y, fullImgData);
-        if (blank) {
-          if (!inBlankGap) {
-            inBlankGap = true;
-            blankStartY = y;
-          }
-        } else if (inBlankGap) {
-          const gapHeight = blankStartY - y;
-          if (gapHeight >= minGapPx) {
-            return blankStartY + 1;
-          }
-          inBlankGap = false;
-        }
-      }
-
-      return Math.min(idealEnd, imgHeight);
-    };
-
-    const pageBreaks: Array<{ start: number; end: number }> = [];
-    let currentStart = 0;
-    let safety = 0;
-    while (currentStart < imgHeight && safety < 500) {
-      safety += 1;
-      if (imgHeight - currentStart <= contentHeight * 1.05) {
-        pageBreaks.push({ start: currentStart, end: imgHeight });
-        break;
-      }
-      const breakY = findRowBreak(currentStart);
-      if (breakY <= currentStart + 20) {
-        pageBreaks.push({ start: currentStart, end: Math.min(currentStart + contentHeight, imgHeight) });
-        currentStart = Math.min(currentStart + contentHeight, imgHeight);
-      } else {
-        pageBreaks.push({ start: currentStart, end: breakY });
-        currentStart = breakY;
-      }
+      alignedBreaks.push(pg);
     }
+    pageBreaks = alignedBreaks;
 
     const totalPages = pageBreaks.length;
     setProgress(`正在生成第 1 / ${totalPages} 页...`);
@@ -294,6 +457,8 @@ export async function exportA4PagedImages(
     for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
       const { start: srcStartY, end: srcEndY } = pageBreaks[pageIdx];
       const actualHeight = srcEndY - srcStartY;
+
+      if (actualHeight <= 0) continue;
 
       const pageCanvas = document.createElement('canvas');
       pageCanvas.width = imgWidth;
@@ -309,10 +474,13 @@ export async function exportA4PagedImages(
         destY = paddingTop;
       }
 
+      const safeHeight = Math.min(actualHeight, pageHeight - paddingTop - paddingBottom);
+      const safeSrcHeight = Math.min(actualHeight, imgHeight - srcStartY);
+
       ctx.drawImage(
         fullImg,
-        0, srcStartY, imgWidth, actualHeight,
-        0, destY, imgWidth, actualHeight,
+        0, srcStartY, imgWidth, safeSrcHeight,
+        0, destY, imgWidth, safeHeight,
       );
 
       const pageDataUrl = pageCanvas.toDataURL('image/png');
