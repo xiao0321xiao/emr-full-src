@@ -581,9 +581,11 @@ const ClinicRecordPage = () => {
              </div>
            ))}
            {record.physicalExam.notes && (
-             <p className="pl-16 whitespace-pre-wrap">
-               补充说明：{record.physicalExam.notes}
-             </p>
+             <div className="pl-16">
+               <p className="whitespace-pre-wrap">
+                 补充说明：{record.physicalExam.notes}
+               </p>
+             </div>
            )}
         </div>
       ),
