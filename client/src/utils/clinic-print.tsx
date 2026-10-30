@@ -307,7 +307,11 @@ export function printClinicRecord(
   }
 
   // 辅助检查 + 心理测评量表 + 二维码
-  const auxExamRaw = dedupAuxExam(effectiveRecord.auxiliaryExam) || '';
+  const auxExamRawBase = dedupAuxExam(effectiveRecord.auxiliaryExam) || '';
+  const auxExamRaw = auxExamRawBase
+    .split('\n')
+    .filter((l) => l.trim() && !l.startsWith('【心理测评】'))
+    .join('\n');
   const auxExamLines = auxExamRaw
     .split('\n')
     .filter((l) => l.trim())
@@ -746,6 +750,7 @@ export function printClinicRecord(
     }
     .total-notes {
       margin-top: 4px;
+      padding-left: 1.5em;
       font-style: italic;
     }
        .signatures-row {

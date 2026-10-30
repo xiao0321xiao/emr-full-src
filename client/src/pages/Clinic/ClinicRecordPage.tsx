@@ -13,7 +13,7 @@ import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
@@ -608,7 +608,8 @@ const ClinicRecordPage = () => {
       }
       return Array.from(seen.values()).map((v) => v.line).join('\n');
     };
-    const auxExamDeduped = dedupAuxExam(record.auxiliaryExam) || '';
+    const { cleanedText: auxExamCleaned, scaleKeys: decodedScaleKeys } = decodeAuxExamScalesFromText(record.auxiliaryExam || '');
+    const auxExamDeduped = dedupAuxExam(auxExamCleaned) || '';
     const auxExamAllLines = auxExamDeduped.split('\n').filter((l) => l.trim());
     const auxExamDisplayLines = auxExamAllLines.map((line) => {
       const idx = line.indexOf('：');
@@ -627,6 +628,8 @@ const ClinicRecordPage = () => {
     let psychRefused = false;
     if (record.auxiliaryExamScales && record.auxiliaryExamScales.length > 0) {
       psychScaleKeys.push(...record.auxiliaryExamScales);
+    } else if (decodedScaleKeys.length > 0) {
+      psychScaleKeys.push(...decodedScaleKeys);
     } else {
       const psychItem = record.treatmentPlan.find((t) => t.key === 'psychological-assessment');
       if (psychItem?.details) {
@@ -1078,7 +1081,7 @@ const ClinicRecordPage = () => {
         <div>${vitalSigns}</div>
         <div class="neuro-section">神经精神检查：</div>
         <div class="neuro-list">${neuroPsychHtml}</div>
-        ${record.physicalExam.notes ? `<div class="total-notes">${record.physicalExam.notes}</div>` : ''}
+        ${record.physicalExam.notes ? `<div class="total-notes">补充说明：${record.physicalExam.notes}</div>` : ''}
       </div>
     </div>`;
 
@@ -1429,6 +1432,7 @@ const ClinicRecordPage = () => {
     }
     .total-notes {
       margin-top: 4px;
+      padding-left: 1.5em;
       font-style: italic;
     }
     /* 患者拒绝项目 — 普通文字显示，不加红不加删除线 */
