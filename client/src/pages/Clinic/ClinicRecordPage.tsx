@@ -1185,6 +1185,31 @@ const ClinicRecordPage = () => {
        .filter((l) => l.trim());
      const auxExamPrintDisplay = auxExamPrintAllLines
        .map((line) => {
+         // 心理测评量表行：去掉名称中的（自评）（他评）后缀
+         if (line.includes('（扫码测评）')) {
+           const cleanLine = line.replace('（扫码测评）', '').trim();
+           let name = '';
+           let rest = '';
+           const idx = cleanLine.indexOf('：');
+           if (idx > 0) {
+             name = cleanLine.slice(0, idx).trim();
+             rest = cleanLine.slice(idx);
+           } else {
+             name = cleanLine;
+           }
+           // 去掉【待查】前缀再处理后缀
+           let prefix = '';
+           let pureName = name;
+           if (pureName.startsWith('【待查】')) {
+             prefix = '【待查】';
+             pureName = pureName.slice(4);
+           } else if (pureName.startsWith('[待查]')) {
+             prefix = '[待查]';
+             pureName = pureName.slice(5);
+           }
+           const strippedName = stripSelfClinicianSuffix(pureName);
+           return `${prefix}${strippedName}${rest}（扫码测评）`;
+         }
          const idx = line.indexOf('：');
          if (idx === -1 || !line.slice(idx + 1).trim()) {
            const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
@@ -1226,15 +1251,14 @@ const ClinicRecordPage = () => {
      }
 
      // 诊疗意见中的二维码：心理测评二维码已嵌入 psychAssessmentHtml 内部（紧跟详情下方）
-     // 辅助检查二维码仅在没有心理测评时放在诊疗意见区底部
-     const hasTreatmentContent = treatmentItems.length > 0 || psychAssessmentHtml || !!auxExamQrHtml;
+     // 辅助检查二维码已移到辅助检查区，诊疗意见区不再显示
+     const hasTreatmentContent = treatmentItems.length > 0 || psychAssessmentHtml;
      const treatmentHtml = hasTreatmentContent
        ? `<div class="section">
             <div class="section-label">诊 疗 意 见：</div>
             <div class="section-body indent-list">
               ${treatmentItems.join('')}
               ${psychAssessmentHtml}
-              ${qrCodeHtml ? '' : auxExamQrHtml}
             </div>
           </div>`
        : '';
@@ -1632,9 +1656,12 @@ const ClinicRecordPage = () => {
   ${textSection('个　人　史：', record.personalHistory, true)}
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
-   ${auxExamPrintDisplay ? `<div class="section">
+   ${auxExamPrintDisplay || auxExamQrHtml ? `<div class="section">
          <div class="section-label">辅 助 检 查：</div>
-         <div class="section-body whitespace-pre-wrap">${auxExamPrintDisplay}</div>
+         <div class="section-body">
+           ${auxExamPrintDisplay ? `<div class="whitespace-pre-wrap">${auxExamPrintDisplay}</div>` : ''}
+           ${auxExamQrHtml || ''}
+         </div>
        </div>` : ''}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
