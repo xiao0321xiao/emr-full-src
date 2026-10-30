@@ -385,8 +385,8 @@ export default function SurgeryRecordPage() {
   .surgery-item { display: flex; align-items: baseline; gap: 4px; line-height: 1.6; }
   .surgery-num { flex-shrink: 0; min-width: 20px; text-align: right; display: inline-block; }
   .surgery-name { flex: 1; }
-  .section-group { page-break-inside: avoid; break-inside: avoid; }
-  .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+  .section-group { page-break-inside: auto; break-inside: auto; }
+  .section-title { font-weight: bold; font-size: 15px; margin: 12px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; page-break-after: avoid; break-after: avoid; }
   .content-box { border: 1px solid #ddd; padding: 12px; min-height: 80px; white-space: pre-wrap; background: #fafafa; page-break-inside: auto; break-inside: auto; line-height: 1.8; }
   .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 20px; page-break-inside: avoid; break-inside: avoid; }
   .signature-col { flex: 1; }
@@ -418,16 +418,16 @@ export default function SurgeryRecordPage() {
     <div class="info-row"><span class="info-label">手术日期：</span>${r.date || '—'}</div>
     <div class="info-row"><span class="info-label">手术时长：</span>${r.duration || '—'}</div>
   </div>
-  <div class="section-group page-break-avoid">
+  <div class="section-group">
     <div class="section-title">术前诊断</div>
     <div class="content-box">${preDx}</div>
   </div>
-  <div class="section-group page-break-avoid">
+  <div class="section-group">
     <div class="section-title">术后诊断</div>
     <div class="content-box">${postDx}</div>
   </div>
   <div class="section-group">
-    <div class="section-title page-break-avoid">手术过程</div>
+    <div class="section-title">手术过程</div>
     <div class="content-box">${r.process || '—'}</div>
   </div>
   <div class="signature-block">

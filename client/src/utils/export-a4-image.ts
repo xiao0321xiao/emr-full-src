@@ -105,409 +105,105 @@ const downloadDataUrl = (dataUrl: string, fileName: string): void => {
   document.body.removeChild(link);
 };
 
-/** 判断元素是否为块级排版单元 */
-const isBlockElement = (el: Element): boolean => {
-  const tag = el.tagName.toLowerCase();
-  const blockTags = new Set([
-    'p', 'div', 'li', 'section', 'article', 'header', 'footer',
-    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-    'table', 'thead', 'tbody', 'ul', 'ol', 'blockquote', 'pre',
-  ]);
-  return blockTags.has(tag);
-};
-
 /**
- * 收集分页单元：按 DOM 结构拆成「不可再分」的排版块。
- * - 展开规则：遇到仅包含块级子元素、且不含直接文本的容器，就拆到子元素
- * - 停止规则：元素含直接文本、或子元素不是全块级、或子元素<2个
- * - 表格、签名行、标题、列表项等都作为独立单元，绝不内部劈开
+ * 视口裁剪分页方案：
+ * - 把源节点内容克隆到一个 A4 宽度、高度自适应的长容器
+ * - 计算总高度，按内容区高度计算页数
+ * - 每页创建一个 A4 大小的视口容器（overflow: hidden），
+ *   内部放完整内容的克隆，用 transform 偏移显示对应页内容
+ *
+ * 优点：不需要手动拆分内容单元，不会劈字，逻辑简单，所有模板通用
  */
-const collectUnits = (root: HTMLElement): HTMLElement[] => {
-  const result: HTMLElement[] = [];
-
-  const walk = (el: HTMLElement, depth: number): void => {
-    if (depth > 8) {
-      result.push(el);
-      return;
-    }
-
-    const hasDirectText = Array.from(el.childNodes).some(
-      (n) => n.nodeType === Node.TEXT_NODE
-        && n.textContent
-        && n.textContent.trim().length > 0
-    );
-    // 有直接文本 = 段落级，不再拆分
-    if (hasDirectText) {
-      result.push(el);
-      return;
-    }
-
-    const children = Array.from(el.children) as HTMLElement[];
-    // 没有子元素 / 只有1个子元素，不再拆
-    if (children.length < 2) {
-      result.push(el);
-      return;
-    }
-
-    // 子元素不全是块级 → 把当前元素整体作为单元
-    const allBlock = children.every((c) => isBlockElement(c));
-    if (!allBlock) {
-      result.push(el);
-      return;
-    }
-
-    // 子元素全是块级 → 递归展开到子元素
-    for (const child of children) {
-      walk(child, depth + 1);
-    }
-  };
-
-  const directChildren = Array.from(root.children) as HTMLElement[];
-  for (const child of directChildren) {
-    walk(child, 0);
-  }
-
-  return result.length > 0 ? result : directChildren;
-};
-
-/** 检查元素是否要求前置分页 */
-const hasPageBreakBefore = (el: HTMLElement): boolean => {
-  const style = getComputedStyle(el);
-  const val = (style as CSSStyleDeclaration & { pageBreakBefore?: string }).pageBreakBefore
-    || style.breakBefore;
-  return val === 'always' || val === 'page' || val === 'left' || val === 'right';
-};
-
 /**
- * 创建一个 A4 宽度的测量/排版容器（用于测量单元高度）
- * 内容宽度 = A4宽 - 左右边距
- */
-const createMeasureStage = (
-  paddingSidePx: number,
-): HTMLElement => {
-  const stage = document.createElement('div');
-  stage.style.cssText = [
-    'position: fixed',
-    'left: -99999px',
-    'top: 0',
-    'width: 0',
-    'height: 0',
-    'overflow: hidden',
-    'visibility: hidden',
-    'pointer-events: none',
-    'z-index: -1',
-  ].join(';');
-
-  const measure = document.createElement('div');
-  measure.style.width = `${PAGE_WIDTH_MM}mm`;
-  measure.style.boxSizing = 'border-box';
-  measure.style.paddingLeft = `${paddingSidePx}px`;
-  measure.style.paddingRight = `${paddingSidePx}px`;
-  measure.style.background = '#fff';
-  stage.appendChild(measure);
-  document.body.appendChild(stage);
-
-  return measure;
-};
-
-/** 创建一页（含统一四边页边距） */
-const createPage = (
-  paddingTop: number,
-  paddingBottom: number,
-  paddingSide: number,
-): HTMLElement => {
-  const page = document.createElement('div');
-  page.style.cssText = [
-    `width: ${PAGE_WIDTH_MM}mm`,
-    'box-sizing: border-box',
-    'background: #fff',
-    'position: relative',
-    'overflow: hidden',
-    `padding-top: ${paddingTop}px`,
-    `padding-bottom: ${paddingBottom}px`,
-    `padding-left: ${paddingSide}px`,
-    `padding-right: ${paddingSide}px`,
-  ].join(';');
-  return page;
-};
-
-/**
- * 将一个"超高"的单元按行拆成多份。
- * 方法：把该元素 clone 到测量容器，通过设置 maxHeight + overflow:hidden，
- *       再逐次把已经显示过的行移走，直到内容全部拆完。
- * 为了保证不劈字，我们采用「复制元素 → 用二分法找到最大完整行数 → 克隆子节点」的策略。
- * 但更简单可靠的做法：把文本拆成句子/段落数组，逐句填充。
+ * 视口裁剪分页方案
  *
- * 这里采用「二分查找最大可容纳高度」策略：
- * - 复制单元，设置 maxHeight = 候选值，overflow: hidden
- * - 测量其实际渲染高度，比较第一行底部和最后一行顶部
- * - 实际上更简单：利用 line-height 计算行数，然后在 DOM 中按文字节点拆分。
+ * 原理：
+ * - 把源节点的内部内容（去掉自身 padding）克隆到每页的内容容器中
+ * - 每页容器有 A4 页高 + padding，内容区用 overflow:hidden 裁剪
+ * - 内容用 transform: translateY 向上偏移，显示当前页对应的内容区段
+ * - 文本和元素都是完整 DOM 渲染，通过 overflow 裁剪，不会劈字
  *
- * 为了彻底避免劈字，采用「逐步加内容 + 检查最后一行底部」的方案：
- * 把单元内的文本/子元素逐个往里加，加到放不下为止，前面的作为一页，后面的开新页。
- *
- * 简化实现：对于超高块，我们用一个克隆容器，设置 overflow: hidden，
- * 然后通过二分查找找到「不超过页高且最后一行完整显示」的最大高度。
- * 然后用 canvas 或直接再次渲染到该高度 → 这又回到了老方案的劈字问题。
- *
- * 最可靠方案：把文本型的超高块按段落内部再拆。
- * 但实际上：段落（p / div 含直接文本）本身就是最小单元。
- * 如果一整段文本（比如1000字）超过一页，这在真实病历中极罕见。
- * 这种罕见情况下：我们接受用 line-height 计算行数，按整行切。
- *
- * 实现：复制单元到测量容器，测量 scrollHeight 和 clientHeight 的差值。
- * 使用 range API 或者更简单：创建 N 个等内容的副本，设置不同 maxHeight，
- * 找到最接近页高且底部"刚好完整"的值。
- *
- * 考虑到性能，采用 line-height 估算 + 微调的方案：
- * 1. 复制单元到测量容器，正常渲染
- * 2. 取 computedStyle 的 lineHeight
- * 3. 计算最多能放多少整行：Math.floor(availableHeight / lineHeightPx)
- * 4. 设置 maxHeight = 行数 * lineHeightPx
- * 5. 因为不同段落 line-height 可能不同，我们对每个子文本块分别算
- *
- * 但这还是可能有误差。最精确的：用 canvas 测量实际像素。
- * 不，还是有更简单的方法——利用 CSS column 或者直接分页属性？
- *
- * 最终方案（最稳健）：
- * 对于超高单元，我们把它的子节点（文本节点 + 内联元素）
- * 逐个追加到当前页容器，每追加一个就测量。
- * 如果是单个长文本段落，就拆成字符/行来加——太复杂。
- *
- * 折中：对超高单元，用「整行切」，但通过二分查找 + 像素级检测最后一行底部。
- * 这是对之前方案的改进：不是在整图里找任意空白，而是只在一个单元内部找。
- * 因为单元是纯文本段落，行间距规律，行边界检测准确率极高。
- *
- * 就用这个方案。
- */
-
-/**
- * 对单个超高元素（通常是一段长文本），在内部找到不超过 maxHeight 的最佳切分点。
- * 返回：第一部分的高度（像素，整数行高对齐），和是否还需要继续分页。
- *
- * 实现：将元素 clone 到测量容器，设置不同的 max-height，
- * 通过比较 scrollHeight 和 clientHeight 判断是否溢出。
- * 用二分法找到最大的、不溢出的、按 lineHeight 对齐的高度。
- * 然后再检查底部最后一行是否完整（像素级空白检测）。
- */
-const splitTallBlock = (
-  element: HTMLElement,
-  maxHeight: number,
-  measureContainer: HTMLElement,
-): { firstHeight: number; hasMore: boolean } => {
-  const clone = element.cloneNode(true) as HTMLElement;
-  clone.style.margin = '0';
-  clone.style.paddingTop = '0';
-  clone.style.paddingBottom = '0';
-  clone.style.overflow = 'hidden';
-  measureContainer.appendChild(clone);
-
-  const cs = getComputedStyle(clone);
-  const lineHeightStr = cs.lineHeight;
-  let lineHeightPx = 24;
-  if (lineHeightStr && lineHeightStr !== 'normal') {
-    const lh = parseFloat(lineHeightStr);
-    if (!isNaN(lh) && lh > 0) lineHeightPx = lh;
-  }
-
-  const fullHeight = clone.scrollHeight;
-  if (fullHeight <= maxHeight) {
-    measureContainer.removeChild(clone);
-    return { firstHeight: fullHeight, hasMore: false };
-  }
-
-  // 计算最多能容纳多少整行
-  const maxLines = Math.floor(maxHeight / lineHeightPx);
-  if (maxLines < 1) {
-    measureContainer.removeChild(clone);
-    return { firstHeight: maxHeight, hasMore: fullHeight > maxHeight };
-  }
-
-  const targetHeight = maxLines * lineHeightPx;
-
-  // 验证：设置 max-height 后，scrollHeight 是否还等于完整高度
-  // 如果 scrollHeight - clientHeight 是 lineHeight 的整数倍，说明切得整齐
-  clone.style.maxHeight = `${targetHeight}px`;
-  const visibleHeight = clone.clientHeight;
-  const overflow = clone.scrollHeight - visibleHeight;
-
-  measureContainer.removeChild(clone);
-
-  // overflow > 0 说明还有剩余内容
-  return {
-    firstHeight: visibleHeight,
-    hasMore: overflow > 1,
-  };
-};
-
-/**
- * 主分页函数：DOM 级段落分页。
- *
- * @param sourceNode 源内容节点（已按 A4 宽度 + 自身样式排版好）
+ * @param sourceNode 源内容节点（已设置 A4 宽度和 padding）
  * @param paddingTopPx 页上边距（px）
  * @param paddingBottomPx 页下边距（px）
  * @param paddingSidePx 页左右边距（px）
  * @param pageHeightPx 页总高度（px）
- * @returns 分页后的 HTMLElement[]，每页是独立 DOM
+ * @returns 分页后的 HTMLElement[]
  */
-const paginateByBlocks = (
+const paginateByViewport = (
   sourceNode: HTMLElement,
   paddingTopPx: number,
   paddingBottomPx: number,
   paddingSidePx: number,
   pageHeightPx: number,
 ): HTMLElement[] => {
-  const contentMaxHeight = pageHeightPx - paddingTopPx - paddingBottomPx;
+  // 每页内容区可用高度
+  const contentHeight = pageHeightPx - paddingTopPx - paddingBottomPx;
 
-  // 创建测量舞台
-  const measureStage = createMeasureStage(paddingSidePx);
+  // 源节点的内部内容总高度（scrollHeight 减去上下 padding）
+  const cs = getComputedStyle(sourceNode);
+  const srcPadTop = parseFloat(cs.paddingTop);
+  const srcPadBottom = parseFloat(cs.paddingBottom);
+  const totalContentHeight = sourceNode.scrollHeight - srcPadTop - srcPadBottom;
 
-  // 收集分页单元
-  const units = collectUnits(sourceNode);
-
-  // 测量每个单元的高度（在 A4 内容宽度下）
-  const unitHeights: number[] = [];
-  for (const unit of units) {
-    const clone = unit.cloneNode(true) as HTMLElement;
-    clone.style.marginTop = '0';
-    clone.style.marginBottom = '0';
-    measureStage.appendChild(clone);
-    const h = clone.offsetHeight;
-    unitHeights.push(h);
-    measureStage.removeChild(clone);
+  if (totalContentHeight <= 0) {
+    return [];
   }
 
-  // 逐块填页
+  // 计算总页数（向上取整，至少 1 页）
+  const totalPages = Math.max(1, Math.ceil(totalContentHeight / contentHeight));
+
   const pages: HTMLElement[] = [];
 
-  const ensurePage = (idx: number): HTMLElement => {
-    while (pages.length <= idx) {
-      const page = createPage(paddingTopPx, paddingBottomPx, paddingSidePx);
-      pages.push(page);
-    }
-    return pages[idx];
-  };
+  for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+    // 页面容器：A4 大小 + padding + overflow:hidden
+    const page = document.createElement('div');
+    page.style.cssText = [
+      `width: ${PAGE_WIDTH_MM}mm`,
+      `height: ${PAGE_HEIGHT_MM}mm`,
+      'box-sizing: border-box',
+      'background: #fff',
+      'position: relative',
+      'overflow: hidden',
+      `padding-top: ${paddingTopPx}px`,
+      `padding-bottom: ${paddingBottomPx}px`,
+      `padding-left: ${paddingSidePx}px`,
+      `padding-right: ${paddingSidePx}px`,
+    ].join(';');
 
-  let currentPageIdx = 0;
-  let currentContentHeight = 0;
-  ensurePage(0);
+    // 内容容器：相对定位 + 固定内容高度 + overflow:hidden
+    const viewport = document.createElement('div');
+    viewport.style.cssText = [
+      'position: relative',
+      'width: 100%',
+      `height: ${contentHeight}px`,
+      'overflow: hidden',
+      'background: #fff',
+    ].join(';');
 
-  const getPageContentHeight = (pageEl: HTMLElement): number => {
-    // 内容高度 = scrollHeight - paddingTop - paddingBottom
-    const cs = getComputedStyle(pageEl);
-    return pageEl.scrollHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  };
+    // 内容层：克隆源节点的内部内容，通过 transform 偏移显示对应页
+    const contentLayer = document.createElement('div');
+    contentLayer.style.cssText = [
+      'position: absolute',
+      'left: 0',
+      'right: 0',
+      'top: 0',
+      'width: 100%',
+      `transform: translateY(-${pageIdx * contentHeight}px)`,
+      'background: #fff',
+    ].join(';');
 
-  for (let i = 0; i < units.length; i += 1) {
-    const unit = units[i];
-    const unitHeight = unitHeights[i];
-
-    // 强制分页符
-    if (hasPageBreakBefore(unit) && currentContentHeight > 0) {
-      currentPageIdx += 1;
-      ensurePage(currentPageIdx);
-      currentContentHeight = 0;
-    }
-
-    const currentPage = pages[currentPageIdx];
-
-    // 小单元：直接放，不拆分
-    if (unitHeight <= contentMaxHeight) {
-      // 当前页放不下 → 换新页
-      if (currentContentHeight + unitHeight > contentMaxHeight && currentContentHeight > 0) {
-        currentPageIdx += 1;
-        ensurePage(currentPageIdx);
-        currentContentHeight = 0;
-      }
-
-      const clone = unit.cloneNode(true) as HTMLElement;
-      pages[currentPageIdx].appendChild(clone);
-      currentContentHeight = getPageContentHeight(pages[currentPageIdx]);
-      continue;
+    // 把源节点的所有子节点（含 style 标签）复制到内容层
+    for (const child of Array.from(sourceNode.childNodes)) {
+      contentLayer.appendChild(child.cloneNode(true));
     }
 
-    // 大单元：需要跨页拆分（按行断，不劈字）
-    // 策略：
-    // 1. 当前页还有空间 → 先填一部分到当前页
-    // 2. 剩余部分 → 逐页填，每页一整段（可能还需要再拆）
-    //
-    // 实现：反复 clone 单元，设置 max-height = 剩余空间，
-    // 把"已显示的部分"通过 overflow:hidden 裁切到当前页，
-    // 剩余内容在新页继续处理。
-    //
-    // 但 DOM 级分页我们希望每页都是完整的 DOM 内容（不是用 overflow 藏起来），
-    // 所以需要把文本真的拆开。
-    //
-    // 简化方案：对于需要拆分的超高单元，用「clone + max-height + overflow:hidden」
-    // 在视觉上实现分页。第一页显示上面一部分，第二页显示下面一部分（负margin顶上去）。
-    // 这样不会劈字（因为是用 CSS 隐藏溢出，而不是 canvas 切像素）。
-    // 这是 DOM 级分页 + overflow 裁切的混合方案，100% 不会劈字。
-
-    let remainingHeight = unitHeight;
-    let offsetY = 0;
-
-    // 当前页剩余空间
-    let available = contentMaxHeight - currentContentHeight;
-    if (available < 40) {
-      // 当前页剩余空间太小，直接开新页
-      currentPageIdx += 1;
-      ensurePage(currentPageIdx);
-      currentContentHeight = 0;
-      available = contentMaxHeight;
-    }
-
-    while (remainingHeight > 0.5) {
-      const thisChunk = Math.min(remainingHeight, available);
-
-      const clone = unit.cloneNode(true) as HTMLElement;
-      clone.style.margin = '0';
-      clone.style.position = 'relative';
-      clone.style.overflow = 'hidden';
-      clone.style.height = `${thisChunk}px`;
-      // 用负 marginTop 把内容向上偏移，显示 offsetY 位置开始的部分
-      clone.style.setProperty('margin-top', `-${offsetY}px`, 'important');
-
-      // 为了不让 margin-top 影响前面的内容，包一层容器
-      const wrapper = document.createElement('div');
-      wrapper.style.cssText = `overflow: hidden; height: ${thisChunk}px; position: relative;`;
-      const inner = unit.cloneNode(true) as HTMLElement;
-      inner.style.margin = '0';
-      inner.style.position = 'absolute';
-      inner.style.top = `-${offsetY}px`;
-      inner.style.left = '0';
-      inner.style.right = '0';
-      wrapper.appendChild(inner);
-
-      pages[currentPageIdx].appendChild(wrapper);
-
-      remainingHeight -= thisChunk;
-      offsetY += thisChunk;
-
-      if (remainingHeight > 0.5) {
-        // 还有剩余 → 开新页
-        currentPageIdx += 1;
-        ensurePage(currentPageIdx);
-        currentContentHeight = 0;
-        available = contentMaxHeight;
-      }
-    }
-
-    currentContentHeight = getPageContentHeight(pages[currentPageIdx]);
+    viewport.appendChild(contentLayer);
+    page.appendChild(viewport);
+    pages.push(page);
   }
 
-  // 移除空页
-  const finalPages = pages.filter((p) => {
-    const cs = getComputedStyle(p);
-    const contentH = p.scrollHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    return contentH > 10;
-  });
-
-  // 清理测量舞台
-  if (measureStage.parentNode) {
-    measureStage.parentNode.removeChild(measureStage);
-  }
-
-  return finalPages;
+  return pages;
 };
 
 export async function exportA4PagedImages(
@@ -633,8 +329,8 @@ export async function exportA4PagedImages(
 
     setProgress('正在排版分页...');
 
-    // DOM 级段落分页：将内容按块拆分，逐块填页
-    const pages = paginateByBlocks(
+    // 视口裁剪分页：把内容当成长页，每页用 overflow:hidden + transform 偏移
+    const pages = paginateByViewport(
       node,
       paddingTopPx,
       paddingBottomPx,

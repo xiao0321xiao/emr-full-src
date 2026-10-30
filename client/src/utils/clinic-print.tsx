@@ -770,20 +770,19 @@ export function printClinicRecord(
         }
        .signatures-grid {
            display: grid;
-           grid-template-columns: repeat(3, 238px);
-           gap: 2px 14px;
+           grid-template-columns: repeat(3, 200px);
+           gap: 2px 10px;
            align-items: center;
            justify-content: end;
          }
          .signature-item {
            display: grid;
-           grid-template-columns: 72px 48px 110px;
+           grid-template-columns: 78px 52px 62px;
            gap: 0 4px;
            align-items: center;
            height: 36px;
            line-height: 1;
-           white-space: nowrap;
-           width: 238px;
+           width: 200px;
          }
         .sig-label {
           font-size: 10.5pt;
@@ -791,7 +790,8 @@ export function printClinicRecord(
           text-align: right;
           height: 36px;
           line-height: 36px;
-          flex-shrink: 0;
+          white-space: nowrap;
+          overflow: visible;
         }
         .sig-name {
           font-size: 10.5pt;
