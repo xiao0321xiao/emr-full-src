@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, BookOpen, Building2, Pill, QrCode } from 'lucide-react';
+import { Sparkles, BookOpen, Building2, Pill, QrCode, Search } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { SCALE_CATEGORIES, SCALE_LIST_FOR_EXAM, scales, type ScaleForExam } from '@client/src/data/scales';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -9,6 +9,7 @@ import ScaleCard from '@client/src/components/ScaleCard';
 import AnnouncementBanner from '@client/src/components/AnnouncementBanner';
 import { Button } from '@client/src/components/ui/button';
 import { Checkbox } from '@client/src/components/ui/checkbox';
+import { Input } from '@client/src/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -18,7 +19,8 @@ import {
 
 const HomePage = () => {
   const navigate = useNavigate();
-  const [activeCategory, setActiveCategory] = useState<string>('mood');
+  const [activeCategory, setActiveCategory] = useState<string>('all');
+  const [searchKeyword, setSearchKeyword] = useState<string>('');
   const [showQrDialog, setShowQrDialog] = useState(false);
   const [selectedScales, setSelectedScales] = useState<string[]>([]);
   const [qrCategory, setQrCategory] = useState<string>('all');
@@ -55,31 +57,53 @@ const HomePage = () => {
     });
   }, []);
 
-  // 展示所有在 SCALE_LIST_FOR_EXAM 中有量表的分类（覆盖 21 个全部分类）
+  // 展示所有在 SCALE_LIST_FOR_EXAM 中有量表的分类（覆盖 21 个全部分类），并在最前面加"全部"
   const validCategories = useMemo(() => {
     const scaleCategories = new Set(displayScales.map((s) => s.category));
-    return SCALE_CATEGORIES.filter((cat) => scaleCategories.has(cat.key));
+    const filtered = SCALE_CATEGORIES.filter((cat) => scaleCategories.has(cat.key));
+    return [{ key: 'all', name: '全部' }, ...filtered];
   }, [displayScales]);
 
-  // 确保当前分类有效，否则回退到第一个有量表的分类
+  // 确保当前分类有效，否则回退到"全部"
   const effectiveCategory = useMemo(() => {
     if (validCategories.some((c) => c.key === activeCategory)) {
       return activeCategory;
     }
-    return validCategories[0]?.key || 'mood';
+    return 'all';
   }, [activeCategory, validCategories]);
 
-  const categoryScales = useMemo(
-    () => displayScales.filter((s) => s.category === effectiveCategory),
-    [displayScales, effectiveCategory],
-  );
+  // 按搜索关键词过滤（搜索时忽略分类，直接在所有量表中搜索；匹配名称或别名）
+  const filteredScales = useMemo(() => {
+    const keyword = searchKeyword.trim().toLowerCase();
+    if (!keyword) {
+      return effectiveCategory === 'all'
+        ? displayScales
+        : displayScales.filter((s) => s.category === effectiveCategory);
+    }
+    return displayScales.filter((s) => {
+      if (s.name.toLowerCase().includes(keyword)) return true;
+      // 从 SCALE_LIST_FOR_EXAM 中取对应的 aliases
+      const examItem = SCALE_LIST_FOR_EXAM.find((item) => item.key === s.key);
+      if (examItem?.aliases?.some((alias: string) => alias.toLowerCase().includes(keyword))) {
+        return true;
+      }
+      return false;
+    });
+  }, [displayScales, effectiveCategory, searchKeyword]);
 
-  const qrFilteredScales = qrCategory === 'all'
+  const qrFilteredScales = qrCategory === 'all' || qrCategory === ''
     ? displayScales
     : displayScales.filter((s) => s.category === qrCategory);
 
   const activeCategoryName =
-    validCategories.find((c) => c.key === effectiveCategory)?.name ?? '';
+    validCategories.find((c) => c.key === effectiveCategory)?.name ?? '全部';
+  const isSearching = searchKeyword.trim().length > 0;
+
+  // 二维码弹窗用的纯分类列表（不含"全部"，弹窗里单独有全部按钮）
+  const qrCategories = useMemo(
+    () => validCategories.filter((c) => c.key !== 'all'),
+    [validCategories],
+  );
 
   const toggleScale = (key: string, checked: boolean) => {
     setSelectedScales((prev) =>
@@ -113,6 +137,27 @@ const HomePage = () => {
   return (
     <div className="flex-1">
       <AnnouncementBanner />
+        {/* 搜索框 */}
+      <div className="bg-white border-b border-gray-200 pt-4 pb-2">
+        <div className="max-w-[960px] mx-auto px-4 md:px-6">
+          <div className="relative max-w-xl mx-auto md:mx-0">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#718096]" />
+            <Input
+              type="text"
+              placeholder="搜索量表名称，如：抑郁、焦虑、SDS"
+              value={searchKeyword}
+              onChange={(e) => setSearchKeyword(e.target.value)}
+              className="pl-10 h-10 rounded-lg bg-[#f7fafc] border-gray-200 focus:border-[#3182ce] focus:ring-[#3182ce]/20"
+            />
+          </div>
+          <div className="max-w-xl mx-auto md:mx-0 mt-2">
+            <span className="text-sm text-[#718096]">
+              共 {filteredScales.length} 个量表
+            </span>
+          </div>
+        </div>
+      </div>
+
       <CategoryTabs
         activeKey={effectiveCategory}
         onChange={setActiveCategory}
@@ -182,17 +227,13 @@ const HomePage = () => {
 
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg md:text-xl font-bold text-[#1a202c] tracking-tight">
-            {activeCategoryName}测评
+            {isSearching ? `搜索结果（${filteredScales.length}）` : `${activeCategoryName}测评`}
           </h2>
           <div className="flex items-center gap-2">
-            <span className="text-sm text-[#718096]">
-              共 {categoryScales.length} 个量表
-            </span>
             <Button
               variant="outline"
               size="sm"
               onClick={handleOpenQr}
-              className="ml-2"
             >
               <QrCode className="w-4 h-4 mr-1" />
               批量测评二维码
@@ -200,9 +241,9 @@ const HomePage = () => {
           </div>
         </div>
 
-        {categoryScales.length > 0 ? (
+        {filteredScales.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {categoryScales.map((scale) => (
+            {filteredScales.map((scale) => (
               <ScaleCard key={scale.key} scale={scale} />
             ))}
           </div>
@@ -221,7 +262,7 @@ const HomePage = () => {
                 d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
               />
             </svg>
-            <p className="text-base">暂无测评量表</p>
+            <p className="text-base">{isSearching ? '未找到相关量表' : '暂无测评量表'}</p>
           </div>
         )}
       </main>
@@ -246,7 +287,7 @@ const HomePage = () => {
                 >
                   全部
                 </Button>
-                {validCategories.map((cat) => (
+                {qrCategories.map((cat) => (
                   <Button
                     key={cat.key}
                     size="sm"
@@ -259,7 +300,7 @@ const HomePage = () => {
               </div>
               <div className="space-y-3">
                 {qrCategory === 'all'
-                  ? validCategories.map((cat) => {
+                  ? qrCategories.map((cat) => {
                       const catScales = displayScales.filter((s) => s.category === cat.key);
                       const allChecked = catScales.every((s) => selectedScales.includes(s.key));
                       return (
