@@ -224,7 +224,7 @@ export default function ConsentSpecialPage() {
       </style></head><body>
        <div class="print-header">
          <div style="display:inline-flex;align-items:center;gap:12px;">
-           <img src="${nailongEmblem}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
+           <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
            <div style="text-align:left;">
               <div style="font-size:26px;font-weight:bold;letter-spacing:2px;">奶龙国第一人民医院</div>
            </div>

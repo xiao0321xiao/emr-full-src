@@ -1144,7 +1144,7 @@ export default function ClinicRecordsPage() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => printClinicRecord(record, assessmentResultsMap[record.id] || [])}
+                              onClick={() => printClinicRecord(record, assessmentResultsMap[record.id] || [], signatureVisible)}
                               className="h-7 px-2 text-emerald-600 hover:text-emerald-700"
                             >
                               <Printer className="w-4 h-4 mr-1" />

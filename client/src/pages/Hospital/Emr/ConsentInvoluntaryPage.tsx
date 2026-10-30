@@ -258,7 +258,7 @@ export default function ConsentInvoluntaryPage() {
       </style></head><body>
          <div class="print-header">
            <div style="display:inline-flex;align-items:center;gap:12px;">
-             <img src="${nailongEmblem}" class="print-emblem" alt="院徽" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
+             <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
              <div style="text-align:left;">
                 <div style="font-size:26px;font-weight:bold;letter-spacing:2px;color:#000;">奶龙国第一人民医院</div>
 

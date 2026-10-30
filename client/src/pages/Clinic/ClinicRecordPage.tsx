@@ -1183,10 +1183,10 @@ const ClinicRecordPage = () => {
   <style>
       @page {
         size: A4 portrait;
-        margin: 5mm 15mm;
+        margin: 15mm 18mm 15mm 18mm;
       }
       @page :first {
-        margin: 5mm 15mm;
+        margin: 15mm 18mm 15mm 18mm;
       }
      * {
        box-sizing: border-box;
@@ -1531,7 +1531,7 @@ const ClinicRecordPage = () => {
  <body style="visibility: visible !important; display: block !important;">
    <div class="record-header">
      <div class="hospital-row">
-       <img src="${nailongEmblem}" class="hospital-logo" alt="医院院徽" />
+       <img src="${new URL(nailongEmblem, window.location.href).href}" class="hospital-logo" alt="医院院徽" />
       <div class="hospital-text">
         <div class="hospital-name">奶龙国第一人民医院</div>
         <div class="hospital-en">NAILONG FIRST PEOPLE'S HOSPITAL</div>
@@ -1638,7 +1638,33 @@ const ClinicRecordPage = () => {
     printWin.addEventListener('afterprint', closeAfterPrint);
 
     printWin.onload = () => {
-      onloadTimer = setTimeout(tryPrint, 300);
+      const imgs = printWin.document.querySelectorAll('img');
+      let pending = imgs.length;
+      const tryPrintWhenReady = (): void => {
+        if (pending <= 0) {
+          tryPrint();
+          return;
+        }
+        imgs.forEach((img) => {
+          if (img.complete) {
+            pending -= 1;
+          } else {
+            img.onload = () => {
+              pending -= 1;
+              if (pending <= 0) tryPrint();
+            };
+            img.onerror = () => {
+              pending -= 1;
+              if (pending <= 0) tryPrint();
+            };
+          }
+        });
+        if (pending <= 0) tryPrint();
+      };
+      onloadTimer = setTimeout(() => {
+        if (!hasPrinted) tryPrint();
+      }, 2000);
+      tryPrintWhenReady();
     };
     // 兜底：onload 可能因资源问题不触发
     fallbackTimer = setTimeout(() => {
