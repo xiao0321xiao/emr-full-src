@@ -30,6 +30,8 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
   { id: 'dept-int-07', code: 'HEM', name: '血液内科', deptType: 'clinical', description: '血液内科' },
   { id: 'dept-int-08', code: 'INF', name: '感染科', deptType: 'clinical', description: '感染科' },
   { id: 'dept-int-09', code: 'RHEUM', name: '风湿免疫科', deptType: 'clinical', description: '风湿免疫科' },
+  { id: 'dept-int-10', code: 'GP', name: '全科医学科', deptType: 'clinical', description: '全科医学科' },
+  { id: 'dept-int-11', code: 'GER', name: '老年病科', deptType: 'clinical', description: '老年病科' },
 
   // ===== 外科系统 =====
   { id: 'dept-sur-01', code: 'GS', name: '普外科', deptType: 'clinical', description: '普外科' },
@@ -40,6 +42,15 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
   { id: 'dept-sur-06', code: 'ONC', name: '肿瘤科', deptType: 'clinical', description: '肿瘤科' },
   { id: 'dept-sur-07', code: 'COL', name: '肛肠科', deptType: 'clinical', description: '肛肠科' },
 
+  { id: 'dept-sur-08', code: 'CS', name: '心脏外科', deptType: 'clinical', description: '心脏外科' },
+  { id: 'dept-sur-09', code: 'HBP', name: '肝胆外科', deptType: 'clinical', description: '肝胆外科' },
+  { id: 'dept-sur-10', code: 'GI', name: '胃肠外科', deptType: 'clinical', description: '胃肠外科' },
+  { id: 'dept-sur-11', code: 'BR', name: '乳腺外科', deptType: 'clinical', description: '乳腺外科' },
+  { id: 'dept-sur-12', code: 'VAS', name: '血管外科', deptType: 'clinical', description: '血管外科' },
+  { id: 'dept-sur-13', code: 'BURN', name: '烧伤整形科', deptType: 'clinical', description: '烧伤整形科' },
+  { id: 'dept-sur-14', code: 'PAIN', name: '疼痛科', deptType: 'clinical', description: '疼痛科' },
+
+
   // ===== 妇儿眼耳鼻喉皮肤口腔 =====
   { id: 'dept-wch-01', code: 'OBG', name: '妇产科', deptType: 'clinical', description: '妇产科' },
   { id: 'dept-wch-02', code: 'PED', name: '儿科', deptType: 'clinical', description: '儿科' },
@@ -47,6 +58,11 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
   { id: 'dept-wch-04', code: 'ENT', name: '耳鼻喉科', deptType: 'clinical', description: '耳鼻喉科' },
   { id: 'dept-wch-05', code: 'STO', name: '口腔科', deptType: 'clinical', description: '口腔科' },
   { id: 'dept-wch-06', code: 'DER', name: '皮肤科', deptType: 'clinical', description: '皮肤科' },
+
+  { id: 'dept-wch-07', code: 'AND', name: '男科', deptType: 'clinical', description: '男科' },
+  { id: 'dept-wch-08', code: 'PERI', name: '围产医学科', deptType: 'clinical', description: '围产医学科' },
+  { id: 'dept-wch-09', code: 'NEO', name: '新生儿科', deptType: 'clinical', description: '新生儿科' },
+
 
   // ===== 急诊重症康复中医 =====
   { id: 'dept-ec-01', code: 'EM', name: '急诊科', deptType: 'clinical', description: '急诊科' },
@@ -65,6 +81,16 @@ export const EXTRA_DEPARTMENTS: HisDepartment[] = [
   { id: 'dept-tech-05', code: 'ECG', name: '心电图室', deptType: 'medical_tech', description: '心电图室' },
   { id: 'dept-tech-06', code: 'PATH', name: '病理科', deptType: 'medical_tech', description: '病理科' },
   { id: 'dept-tech-07', code: 'NUT', name: '营养科', deptType: 'medical_tech', description: '营养科' },
+  { id: 'dept-tech-09', code: 'NUC', name: '核医学科', deptType: 'medical_tech', description: '核医学科' },
+  { id: 'dept-tech-10', code: 'IR', name: '介入放射科', deptType: 'medical_tech', description: '介入放射科' },
+  { id: 'dept-tech-11', code: 'RADON', name: '放疗科', deptType: 'medical_tech', description: '放疗科' },
+  { id: 'dept-tech-12', code: 'BLOOD', name: '输血科', deptType: 'medical_tech', description: '输血科' },
+  { id: 'dept-tech-13', code: 'HBO', name: '高压氧科', deptType: 'medical_tech', description: '高压氧科' },
+  { id: 'dept-tech-14', code: 'HC', name: '健康管理科', deptType: 'medical_tech', description: '健康管理科' },
+
+
+  { id: 'dept-oth-01', code: 'OCC', name: '职业病科', deptType: 'clinical', description: '职业病科' },
+  { id: 'dept-oth-02', code: 'CPHARM', name: '临床药学科', deptType: 'clinical', description: '临床药学科' },
 ];
 
 /**
