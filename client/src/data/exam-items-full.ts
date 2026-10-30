@@ -1,8 +1,9 @@
 export type { ExamItem } from './exam-item';
 import type { ExamItem } from './exam-item';
+import { EXAM_FULL_CHUNK_4 } from './exam-full-chunk-4';
 
 /**
- * 检查检验项目完整库（~2260+ 项）
+ * 检查检验项目完整库（~2620+ 项）
  * 按 name / code / category / aliases 搜索，别名仅用于搜索匹配
  */
 
@@ -532,6 +533,7 @@ export const EXAM_ITEMS_FULL: ExamItem[] = [
   ...EXAM_FULL_CHUNK_1,
   ...EXAM_FULL_CHUNK_2,
   ...EXAM_FULL_CHUNK_3,
+  ...EXAM_FULL_CHUNK_4,
 ];
 
 /**

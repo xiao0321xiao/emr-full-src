@@ -14,6 +14,7 @@ import { ICD9_SURGERY_LIST, type Icd9SurgeryItem } from '@client/src/data/surger
 import { ICD10_PCS_LIST, type Icd10PcsItem } from '@client/src/data/surgery-icd10pcs';
 import { CHARGE_ITEMS_FULL, type ChargeItem as FullChargeItem } from '@client/src/data/charge-items-full';
 import { EXAM_ITEMS_FULL } from '@client/src/data/exam-items-full';
+import type { ExamItem as FullExamItem } from '@client/src/data/exam-item';
 import type { HisUser, HisDepartment } from '@shared/api.interface';
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -322,9 +323,9 @@ export function useChargeItemSearch() {
 
 export function useFullExamItemSearch() {
   const search = useCallback(
-    (keyword: string, category?: string, page = 1, pageSize = DEFAULT_PAGE_SIZE): { items: ExamItem[]; total: number; hasMore: boolean } => {
+    (keyword: string, category?: string, page = 1, pageSize = DEFAULT_PAGE_SIZE): { items: FullExamItem[]; total: number; hasMore: boolean } => {
       const kw = keyword.trim().toLowerCase();
-      let results: ExamItem[] = EXAM_ITEMS_FULL;
+      let results: FullExamItem[] = EXAM_ITEMS_FULL;
       if (category && category !== '全部') {
         results = results.filter((item) => item.category === category);
       }

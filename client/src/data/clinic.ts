@@ -1164,7 +1164,26 @@ export const DEPARTMENTS = [
   { key: 'art-therapy', name: '艺术治疗门诊' },
   { key: 'dance-therapy', name: '舞动治疗门诊' },
   { key: 'music-therapy', name: '音乐治疗门诊' },
-];
+
+  // ===== 2026-10-30 扩展补充 =====
+  { key: 'preventive-care', name: '预防保健科' },
+  { key: 'hyperbaric-oxygen', name: '高压氧科' },
+  { key: 'medical-imaging', name: '医学影像科' },
+  { key: 'ct-room', name: 'CT室' },
+  { key: 'mri-room', name: 'MRI室' },
+  { key: 'nuclear-medicine', name: '核医学科' },
+  { key: 'nutrition', name: '营养科' },
+  { key: 'clinical-psychology', name: '临床心理科' },
+  { key: 'day-ward', name: '日间病房' },
+  { key: 'day-surgery', name: '日间手术室' },
+  { key: 'home-bed-ward', name: '家庭病床科' },
+  { key: 'vip-clinic', name: '特需门诊' },
+  { key: 'international-medical', name: '国际医疗部' },
+  { key: 'health-management-center', name: '健康管理中心' },
+  { key: 'physical-examination-center', name: '体检中心' },
+  { key: 'fever-clinic', name: '发热门诊' },
+  { key: 'diarrhea-clinic', name: '肠道门诊' },
+  ];
 
 const DEPARTMENT_NAME_MAP: Record<string, string> = DEPARTMENTS.reduce(
   (acc, d) => ({ ...acc, [d.key]: d.name }),

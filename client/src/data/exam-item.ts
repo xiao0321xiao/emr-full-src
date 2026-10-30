@@ -3,8 +3,8 @@ export interface ExamItem {
   name: string;
   code: string;
   category: string;
-  type: 'lab' | 'imaging';
-  price: number;
+  type: 'lab' | 'imaging' | 'function' | 'pathology' | 'nuclear' | 'endoscopy';
+  price?: number;
   unit?: string;
   specimen?: string;
   description?: string;
