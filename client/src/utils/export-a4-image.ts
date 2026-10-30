@@ -938,6 +938,41 @@ const paginateByLines = (
     return [];
   }
 
+  // ---- 快速路径：内容总高度 ≤ 1 页时，整节点原样导出，不做行拆分 ----
+  // 对于住院证、知情同意书等单页表单，拆分反而会破坏 flex/grid 布局。
+  // 只有内容确实超过一页时，才走按行分页避免劈字。
+  const srcCs = getComputedStyle(sourceNode);
+  const srcPadTop = parseFloat(srcCs.paddingTop);
+  const srcPadBottom = parseFloat(srcCs.paddingBottom);
+  const totalContentHeight = sourceNode.scrollHeight - srcPadTop - srcPadBottom;
+
+  if (totalContentHeight <= contentHeight + 1) {
+    const page = document.createElement('div');
+    page.style.cssText = [
+      `width: ${PAGE_WIDTH_MM}mm`,
+      `height: ${PAGE_HEIGHT_MM}mm`,
+      'box-sizing: border-box',
+      'background: #fff',
+      'position: relative',
+      'overflow: hidden',
+      `padding: ${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
+    ].join(';');
+
+    const contentLayer = document.createElement('div');
+    contentLayer.style.cssText = [
+      'width: 100%',
+      'height: 100%',
+      'background: #fff',
+    ].join(';');
+
+    for (const child of Array.from(sourceNode.childNodes)) {
+      contentLayer.appendChild(child.cloneNode(true));
+    }
+
+    page.appendChild(contentLayer);
+    return [page];
+  }
+
   // Step 1: 从源节点提取所有分页单元（基于克隆，不修改源节点）
   const units = extractPaginationUnits(sourceNode);
   if (units.length === 0) {
