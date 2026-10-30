@@ -4813,6 +4813,7 @@ export class HisService implements OnModuleInit {
   // 预置门诊病历初始数据
   // 用 app_settings 标记控制：首次启动插入种子并写入标记，之后不再回写
   // 避免用户删除种子病历后，服务重启又被自动写回
+  // 兼容历史数据：如果标记不存在但数据库里已有种子记录，也直接写标记跳过
   private async seedClinicRecords(): Promise<void> {
     try {
       const SEED_MARKER_KEY = 'seed_clinic_records_v1';
@@ -4822,6 +4823,21 @@ export class HisService implements OnModuleInit {
         .where(eq(appSettings.settingKey, SEED_MARKER_KEY))
         .limit(1);
       if (marker) {
+        return;
+      }
+
+      const leiRecordNo = 'MZ20261025018';
+      const [existingSample] = await this.db
+        .select({ id: clinicRecords.id })
+        .from(clinicRecords)
+        .where(eq(clinicRecords.recordNo, leiRecordNo))
+        .limit(1);
+      if (existingSample) {
+        await this.db.insert(appSettings).values({
+          settingKey: SEED_MARKER_KEY,
+          settingValue: 'done',
+        }).catch(() => undefined);
+        this.logger.log('HIS 门诊病历种子数据已存在，写入标记后跳过');
         return;
       }
 
@@ -5060,7 +5076,6 @@ export class HisService implements OnModuleInit {
       });
 
       // 雷琪媛 - 妇科门诊常见病例（月经不调、面部痤疮）
-      const leiRecordNo = 'MZ20261025018';
       const leiDepartment = '妇科';
       const leiDoctorName = '乐怡';
 
