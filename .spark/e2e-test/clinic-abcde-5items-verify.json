@@ -1,7 +1,7 @@
 {"cases":[
-  {"id":1,"priority":"p0","description":"打开首页，验证量表列表中量表名称包含（自评）或（他评）后缀（如SCL-90自评量表），确认非门诊病历页面保留了后缀"},
-  {"id":2,"priority":"p0","description":"在首页搜索框输入'MMPI'或'明尼苏达'，验证量表库扩充后可搜索到明尼苏达多相人格测验"},
-  {"id":3,"priority":"p1","description":"在首页搜索'PHQ-9'或'患者健康问卷'，验证可搜到PHQ-9抑郁症筛查量表"},
-  {"id":4,"priority":"p1","description":"在首页搜索'EPQ'或'艾森克'，验证可搜到艾森克人格问卷"},
-  {"id":5,"priority":"p1","description":"点击SCL-90量表进入测评页，填写测试信息后开始答题，验证答题流程正常"}
+  {"id":1,"priority":"p0","description":"打开首页，验证量表列表中量表名称包含（自评）或（他评）后缀，确认非门诊病历页面保留了后缀"},
+  {"id":2,"priority":"p0","description":"切换到人格分类，验证人格分类下有艾森克人格问卷（EPQ）或MMPI等量表"},
+  {"id":3,"priority":"p1","description":"切换到情绪/抑郁分类，验证有PHQ-9抑郁症筛查量表和GAD-7焦虑量表"},
+  {"id":4,"priority":"p1","description":"查看首页各分类，验证量表总数明显增加（超过20个分类标签）"},
+  {"id":5,"priority":"p0","description":"点击SCL-90量表进入测评页，填写信息后开始答题，验证答题流程正常"}
 ]}
