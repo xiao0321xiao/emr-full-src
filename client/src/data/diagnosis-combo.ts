@@ -253,6 +253,20 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     icd11: '6A60.4',
     namePattern: () => '双相情感障碍，混合发作',
   },
+  'manic-state': {
+    baseName: '躁狂状态',
+    icd10: 'F30.9',
+    icd11: '8A10',
+    aliases: ['躁狂状态', '躁狂发作状态', '躁狂'],
+    namePattern: () => '躁狂状态',
+  },
+  'hypomanic-state': {
+    baseName: '轻躁狂状态',
+    icd10: 'F30.0',
+    icd11: '8A10.0',
+    aliases: ['轻躁狂', '轻躁狂发作', '轻躁状态', '轻躁狂状态', 'hypomania', '躁狂状态轻度'],
+    namePattern: () => '轻躁狂状态',
+  },
 
   // ============ 抑郁障碍 ============
   'major-depressive-disorder': {
@@ -340,6 +354,13 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     icd10: 'F33.9',
     icd11: '6A70',
     namePattern: () => '季节性情感障碍',
+  },
+  'depressive-state': {
+    baseName: '抑郁状态',
+    icd10: 'F32.9',
+    icd11: '8A20',
+    aliases: ['抑郁状态', '抑郁发作状态', '抑郁状态待排查'],
+    namePattern: () => '抑郁状态',
   },
 
   // ============ 焦虑障碍 ============
@@ -431,6 +452,13 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     icd11: '6A74',
     aliases: ['焦虑抑郁混合状态'],
     namePattern: () => '混合性焦虑抑郁障碍',
+  },
+  'anxiety-state': {
+    baseName: '焦虑状态',
+    icd10: 'F41.9',
+    icd11: '6B00',
+    aliases: ['焦虑状态', '焦虑状态待排查', '焦虑发作状态'],
+    namePattern: () => '焦虑状态',
   },
 
   // ============ 强迫及相关障碍 ============
@@ -1190,6 +1218,13 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
       return parts.join('，');
     },
   },
+  'insomnia-state': {
+    baseName: '失眠状态',
+    icd10: 'F51.0',
+    icd11: '7A00',
+    aliases: ['失眠', '失眠状态', '睡眠障碍状态'],
+    namePattern: () => '失眠状态',
+  },
   'hypersomnolence-disorder': {
     baseName: '嗜睡障碍',
     icd10: 'F51.1',
@@ -1429,6 +1464,17 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     icd11: '6C71',
     aliases: ['偷窃狂'],
     namePattern: () => '偷窃癖（病理性偷窃）',
+  },
+  'icd-unspecified-impulse-control': {
+    baseName: '冲动控制障碍',
+    icd10: 'F63.9',
+    icd11: '6C7Z',
+    aliases: ['冲动控制障碍待排查', '冲动控制问题', '冲动控制', '冲动障碍'],
+    severity: ['轻度', '中度', '重度'],
+    namePattern: ({ severity }) => {
+      if (!severity) return '冲动控制障碍';
+      return `冲动控制障碍（${severity}）`;
+    },
   },
 
   // ============ 性欲倒错障碍 ============
@@ -4855,7 +4901,8 @@ export const DIAGNOSIS_CATEGORIES: DiagnosisCategoryGroup[] = [
   { key: 'mood-affective', name: '心境情感障碍', diseaseKeys: [
     'bipolar-i-disorder', 'bipolar-ii-disorder', 'cyclothymic-disorder', 'mixed-episode',
     'substance-induced-bipolar-disorder',
-    'major-depressive-disorder', 'persistent-depressive-disorder',
+    'manic-state', 'hypomanic-state',
+    'major-depressive-disorder', 'persistent-depressive-disorder', 'depressive-state',
     'disruptive-mood-dysregulation-disorder', 'premenstrual-dysphoric-disorder',
     'perinatal-depression', 'postpartum-depression', 'seasonal-affective-disorder',
     'schizoaffective-disorder',
@@ -4863,16 +4910,17 @@ export const DIAGNOSIS_CATEGORIES: DiagnosisCategoryGroup[] = [
   { key: 'bipolar', name: '双相及相关障碍', diseaseKeys: [
     'bipolar-i-disorder', 'bipolar-ii-disorder', 'cyclothymic-disorder', 'mixed-episode',
     'substance-induced-bipolar-disorder',
+    'manic-state', 'hypomanic-state',
   ]},
   { key: 'depressive', name: '抑郁障碍', diseaseKeys: [
-    'major-depressive-disorder', 'persistent-depressive-disorder',
+    'major-depressive-disorder', 'persistent-depressive-disorder', 'depressive-state',
     'disruptive-mood-dysregulation-disorder', 'premenstrual-dysphoric-disorder',
     'perinatal-depression', 'postpartum-depression', 'seasonal-affective-disorder',
   ]},
   { key: 'anxiety', name: '焦虑障碍', diseaseKeys: [
     'generalized-anxiety-disorder', 'panic-disorder', 'agoraphobia',
     'social-anxiety-disorder', 'specific-phobia', 'separation-anxiety-disorder',
-    'selective-mutism', 'mixed-anxiety-depression',
+    'selective-mutism', 'mixed-anxiety-depression', 'anxiety-state',
   ]},
   { key: 'ocd', name: '强迫及相关障碍', diseaseKeys: [
     'obsessive-compulsive-disorder', 'body-dysmorphic-disorder', 'hoarding-disorder',
@@ -4916,7 +4964,7 @@ export const DIAGNOSIS_CATEGORIES: DiagnosisCategoryGroup[] = [
     'depersonalization-derealization',
   ]},
   { key: 'sleep', name: '睡眠-觉醒障碍', diseaseKeys: [
-    'insomnia-disorder', 'hypersomnolence-disorder', 'narcolepsy',
+    'insomnia-disorder', 'insomnia-state', 'hypersomnolence-disorder', 'narcolepsy',
     'obstructive-sleep-apnea', 'central-sleep-apnea', 'sleep-related-hypoventilation',
     'circadian-rhythm-sleep-disorder',
     'nightmare', 'sleepwalking', 'rbd-disorder', 'restless-legs-syndrome',
@@ -4929,6 +4977,7 @@ export const DIAGNOSIS_CATEGORIES: DiagnosisCategoryGroup[] = [
   { key: 'disruptive', name: '破坏性、冲动控制和品行障碍', diseaseKeys: [
     'oppositional-defiant-disorder', 'conduct-disorder',
     'intermittent-explosive-disorder', 'pyromania', 'kleptomania',
+    'icd-unspecified-impulse-control',
   ]},
   { key: 'paraphilic', name: '性欲倒错障碍', diseaseKeys: [
     'voyeuristic', 'exhibitionistic', 'frotteuristic',

@@ -116,12 +116,10 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             style={{
               position: 'relative',
               marginTop: 8,
-              display: 'flex',
-              alignItems: 'flex-end',
-              justifyContent: 'center',
+              minHeight: 51,
             }}
           >
-            {/* 住院证：绝对居中，不参与flex挤压 */}
+            {/* 住院证：绝对居中 */}
             <div
               style={{
                 fontFamily: FONT,
@@ -136,21 +134,6 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 left: '50%',
                 transform: 'translateX(-50%)',
                 bottom: 0,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              住&nbsp;院&nbsp;证
-            </div>
-            {/* 占位用不可见元素，撑开行高 */}
-            <div
-              style={{
-                fontFamily: FONT,
-                fontSize: 34,
-                fontWeight: 'bold',
-                letterSpacing: '0.8em',
-                lineHeight: 1.5,
-                paddingLeft: '0.8em',
-                visibility: 'hidden',
                 whiteSpace: 'nowrap',
               }}
             >

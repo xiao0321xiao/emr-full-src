@@ -940,8 +940,8 @@ const paginateByLines = (
 
   // ---- 快速路径：内容总高度 ≤ 1 页 或标记为单页表单时，整节点原样导出，不做行拆分 ----
   // 对于住院证、知情同意书等单页表单，拆分反而会破坏 flex/grid 布局。
-  // 只有内容确实超过一页且未标记单页时，才走按行分页避免劈字。
   // data-single-page-cert: 单页表单标记，强制整节点导出不拆分（即使内容溢出也不分页）。
+  // 内容超一页时使用 scale-to-fit 等比缩放适配到内容区，保证永远单页。
   const isSinglePageCert = sourceNode.querySelector('[data-single-page-cert="true"]')
     || sourceNode.hasAttribute('data-single-page-cert');
   const srcCs = getComputedStyle(sourceNode);
@@ -961,10 +961,18 @@ const paginateByLines = (
       `padding: ${PAGE_PADDING_TOP_MM}mm ${PAGE_PADDING_SIDE_MM}mm ${PAGE_PADDING_BOTTOM_MM}mm ${PAGE_PADDING_SIDE_MM}mm`,
     ].join(';');
 
+    // 内容包裹层：用于缩放（transform-origin 设为顶部居中）
+    const scaleWrap = document.createElement('div');
+    scaleWrap.style.cssText = [
+      'width: 100%',
+      'transform-origin: top center',
+      'background: #fff',
+    ].join(';');
+
+    // 内容层：原样克隆源节点的子节点
     const contentLayer = document.createElement('div');
     contentLayer.style.cssText = [
       'width: 100%',
-      'height: 100%',
       'background: #fff',
     ].join(';');
 
@@ -972,7 +980,41 @@ const paginateByLines = (
       contentLayer.appendChild(child.cloneNode(true));
     }
 
-    page.appendChild(contentLayer);
+    scaleWrap.appendChild(contentLayer);
+    page.appendChild(scaleWrap);
+
+    // 计算内容实际高度，如果超过内容区可用高度则等比缩放
+    // 先放到离屏容器测量实际高度
+    const measureWrap = document.createElement('div');
+    measureWrap.style.cssText = `
+      position: fixed;
+      left: -99999px;
+      top: 0;
+      width: ${PAGE_WIDTH_MM}mm;
+      visibility: hidden;
+      pointer-events: none;
+      background: #fff;
+    `;
+    const measureContent = contentLayer.cloneNode(true) as HTMLElement;
+    measureWrap.appendChild(measureContent);
+    document.body.appendChild(measureWrap);
+    // 强制回流
+    void measureContent.offsetHeight;
+
+    const actualContentHeight = measureContent.offsetHeight;
+    const availableHeight = page.offsetHeight
+      - PAGE_PADDING_TOP_MM / PAGE_WIDTH_MM * page.offsetWidth
+      - PAGE_PADDING_BOTTOM_MM / PAGE_WIDTH_MM * page.offsetWidth;
+
+    if (actualContentHeight > availableHeight && availableHeight > 0) {
+      const scale = availableHeight / actualContentHeight;
+      scaleWrap.style.transform = `scale(${scale})`;
+    }
+
+    if (measureWrap.parentNode) {
+      measureWrap.parentNode.removeChild(measureWrap);
+    }
+
     return [page];
   }
 
