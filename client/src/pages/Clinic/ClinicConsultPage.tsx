@@ -28,9 +28,10 @@ import { Input } from '@client/src/components/ui/input';
     FileText,
     Upload,
     Settings,
-     Printer,
-     Download,
-     GripVertical,
+    Printer,
+    Download,
+    GripVertical,
+    Brain,
    } from 'lucide-react';
 import { medications, medicationCategories, type MedicationInfo } from '@client/src/data/medications';
 import {
@@ -63,7 +64,6 @@ import {
   formatPrescriptionDisplay,
   formatTreatmentPlanDisplay,
   TREATMENT_PLAN_OPTIONS,
-  getAssessmentScaleDisplayName,
   extractScaleKeysFromText,
   getScaleKeyFromAuxExamKey,
   getPresetTimeSlots,
@@ -75,8 +75,11 @@ import {
   type PrescriptionItem,
   type AuxExamChecked,
   type TreatmentPlanItem,
-  parseAuxExamText,
-} from '@client/src/data/clinic';
+   parseAuxExamText,
+   encodeAuxExamScalesIntoText,
+   decodeAuxExamScalesFromText,
+   stripSelfClinicianSuffix,
+ } from '@client/src/data/clinic';
 import {
   getClinicDepartmentDisplay as getDepartmentDisplay,
   isMultiConsult,
@@ -268,6 +271,75 @@ const ClinicConsultPage = () => {
     }
     auxExamRestoredRef.current = true;
   }, [record]);
+
+  // 兼容迁移：旧病历中心理测评在 treatmentPlan 里，迁移到辅助检查系统（auxExamChecked）
+  const psychMigratedRef = useRef(false);
+  useEffect(() => {
+    if (!record || psychMigratedRef.current) return;
+    const psychItem = record.treatmentPlan.find(
+      (t) => t.key === 'psychological-assessment',
+    );
+    const scaleKeysToMigrate: string[] = [];
+    let needsTreatmentPlanCleanup = false;
+
+    // 1. 从 treatmentPlan 的 psychological-assessment 项迁移
+    if (psychItem?.details) {
+      const keys = extractScaleKeysFromText(psychItem.details);
+      if (keys.length === 0) {
+        const parts = psychItem.details
+          .replace(/（扫码测评）/g, '')
+          .split(/[、,，]/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        scaleKeysToMigrate.push(...parts);
+      } else {
+        scaleKeysToMigrate.push(...keys);
+      }
+      needsTreatmentPlanCleanup = true;
+    }
+
+    // 2. 从旧的 auxiliaryExamScales 数组迁移
+    if (record.auxiliaryExamScales.length > 0) {
+      for (const sk of record.auxiliaryExamScales) {
+        if (!scaleKeysToMigrate.includes(sk)) {
+          scaleKeysToMigrate.push(sk);
+        }
+      }
+    }
+
+    // 将所有待迁移量表添加到 auxExamChecked（辅助检查系统）
+    if (scaleKeysToMigrate.length > 0) {
+      const nextChecked = { ...auxExamChecked };
+      for (const scaleKey of scaleKeysToMigrate) {
+        const itemKey = `scale-${scaleKey}`;
+        if (!nextChecked[itemKey]?.checked) {
+          nextChecked[itemKey] = {
+            checked: true,
+            result: '',
+            examSite: '',
+            clinicalPurpose: '',
+            clinicalDiagnosis: '',
+          };
+        }
+      }
+      setAuxExamChecked(nextChecked);
+      // 同步到 record 的 auxiliaryExam 文本
+      debouncedSyncAuxToRecord(nextChecked, auxExamOther, customExamNames);
+    }
+
+    // 从 treatmentPlan 中移除 psychological-assessment 项
+    if (needsTreatmentPlanCleanup) {
+      const newTreatmentPlan = record.treatmentPlan.filter(
+        (t) => t.key !== 'psychological-assessment',
+      );
+      setRecord({
+        ...record,
+        treatmentPlan: newTreatmentPlan,
+      });
+    }
+    psychMigratedRef.current = true;
+  }, [record]);
+
   const [auxPrescribeDialogOpen, setAuxPrescribeDialogOpen] = useState(false);
   // 开具检查弹窗草稿：勾选的项目 + 自定义名称
   const [auxExamDraft, setAuxExamDraft] = useState<AuxExamChecked>({});
@@ -334,14 +406,14 @@ const ClinicConsultPage = () => {
     surgeryDate: string;
     anesthesia: string;
     surgeon: string;
-    department: string;
+    departments: string[];
   }>({
     name: '',
     code: '',
     surgeryDate: '',
     anesthesia: '',
     surgeon: '',
-    department: '',
+    departments: [],
   });
 
   // 住院证弹窗
@@ -694,6 +766,14 @@ const ClinicConsultPage = () => {
         // 1. 先查本地缓存
         const existing = getRecordById(editId);
         if (existing) {
+          // 从 auxiliaryExam 文本中解码心理测评量表（兼容旧本地记录）
+          if ((!existing.auxiliaryExamScales || existing.auxiliaryExamScales.length === 0) && existing.auxiliaryExam) {
+            const decoded = decodeAuxExamScalesFromText(existing.auxiliaryExam);
+            if (decoded.scaleKeys.length > 0) {
+              existing.auxiliaryExamScales = decoded.scaleKeys;
+              existing.auxiliaryExam = decoded.cleanedText;
+            }
+          }
           if (!cancelled) setRecord(existing);
           return;
         }
@@ -749,6 +829,7 @@ const ClinicConsultPage = () => {
                   notes: serverRecord.physicalExam?.notes ?? '',
                 },
                 auxiliaryExam: serverRecord.auxiliaryExam || '',
+                auxiliaryExamScales: (serverRecord as { auxiliaryExamScales?: string[] })?.auxiliaryExamScales ?? [],
                 diagnoses: (serverRecord.diagnoses || []).map((d) => ({
                   diseaseKey: d.diseaseKey,
                   episodeType: d.episodeType,
@@ -817,6 +898,36 @@ const ClinicConsultPage = () => {
                  signatureHidden: serverRecord.signatureHidden || [],
                  createdAt: new Date(serverRecord.createdAt).getTime(),
               };
+              // 从 auxiliaryExam 文本中解码心理测评量表（兼容后端无 auxiliaryExamScales 字段）
+              if (localRecord.auxiliaryExamScales.length === 0 && localRecord.auxiliaryExam) {
+                const decoded = decodeAuxExamScalesFromText(localRecord.auxiliaryExam);
+                if (decoded.scaleKeys.length > 0) {
+                  localRecord.auxiliaryExamScales = decoded.scaleKeys;
+                  localRecord.auxiliaryExam = decoded.cleanedText;
+                }
+              }
+              // 兼容迁移：旧病历中心理测评在 treatmentPlan 里，迁移到 auxiliaryExamScales
+              if (localRecord.auxiliaryExamScales.length === 0) {
+                const psychItem = localRecord.treatmentPlan.find(
+                  (t) => t.key === 'psychological-assessment',
+                );
+                if (psychItem?.details) {
+                  const keys = extractScaleKeysFromText(psychItem.details);
+                  if (keys.length > 0) {
+                    localRecord.auxiliaryExamScales = keys;
+                  } else {
+                    const parts = psychItem.details
+                      .replace(/（扫码测评）/g, '')
+                      .split(/[、,，]/)
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    localRecord.auxiliaryExamScales = parts;
+                  }
+                  localRecord.treatmentPlan = localRecord.treatmentPlan.filter(
+                    (t) => t.key !== 'psychological-assessment',
+                  );
+                }
+              }
               // 缓存到本地，方便后续离线查看
               saveRecord(localRecord);
               setRecord(localRecord);
@@ -1964,7 +2075,7 @@ const ClinicConsultPage = () => {
 
   // 辅助检查已选列表里展示自定义项（合并普通项和自定义项）
   const selectedAuxExamItemsWithCustom = useMemo(() => {
-    const items: { key: string; name: string; result: string; examSite: string; clinicalPurpose: string; clinicalDiagnosis: string }[] = [];
+    const items: { key: string; name: string; result: string; examSite: string; clinicalPurpose: string; clinicalDiagnosis: string; isScale: boolean }[] = [];
     for (const cat of AUXILIARY_EXAM_CATEGORIES) {
       for (const item of cat.items) {
         const state = auxExamChecked[item.key];
@@ -1977,6 +2088,7 @@ const ClinicConsultPage = () => {
             examSite: state.examSite ?? '',
             clinicalPurpose: state.clinicalPurpose ?? '',
             clinicalDiagnosis: state.clinicalDiagnosis ?? '',
+            isScale: !!item.isScale,
           });
         }
       }
@@ -1993,6 +2105,7 @@ const ClinicConsultPage = () => {
           examSite: state.examSite ?? '',
           clinicalPurpose: state.clinicalPurpose ?? '',
           clinicalDiagnosis: state.clinicalDiagnosis ?? '',
+          isScale: false,
         });
       }
     }
@@ -2097,22 +2210,14 @@ const ClinicConsultPage = () => {
   };
 
   const openAssessmentDialog = () => {
-    const existing = record?.treatmentPlan.find(
-      (t) => t.key === 'psychological-assessment',
-    );
-    if (existing?.details) {
-      // 先用全量量表库提取 keys（名称/key 匹配）
-      const keys = extractScaleKeysFromText(existing.details);
-      if (keys.length > 0) {
-        setAssessmentDraft(keys);
-      } else {
-        // 兜底：按分隔符拆分（兼容旧格式）
-        const parts = existing.details.split(/[、,，]/).map((s) => s.trim()).filter(Boolean);
-        setAssessmentDraft(parts);
+    // 从辅助检查系统（auxExamChecked）中读取已选量表
+    const existingScales: string[] = [];
+    for (const [key, state] of Object.entries(auxExamChecked)) {
+      if (state?.checked && key.startsWith('scale-')) {
+        existingScales.push(key.slice('scale-'.length));
       }
-    } else {
-      setAssessmentDraft([]);
     }
+    setAssessmentDraft(existingScales);
     setAssessmentSearch('');
     setAssessmentCategory('all');
     setAssessmentDialogOpen(true);
@@ -2128,22 +2233,27 @@ const ClinicConsultPage = () => {
 
   const confirmAssessmentDialog = () => {
     if (!record) return;
-    const otherItems = record.treatmentPlan.filter(
-      (t) => t.key !== 'psychological-assessment',
-    );
-    if (assessmentDraft.length > 0) {
-      const details = assessmentDraft
-        .map((k) => getAssessmentScaleDisplayName(k))
-        .join('、') + '（扫码测评）';
-      const item: TreatmentPlanItem = {
-        key: 'psychological-assessment',
-        name: '心理测评',
-        details,
-      };
-      setRecord({ ...record, treatmentPlan: [...otherItems, item] });
-    } else {
-      setRecord({ ...record, treatmentPlan: otherItems });
+    // 将量表选择同步到辅助检查系统（auxExamChecked）
+    const nextChecked = { ...auxExamChecked };
+    // 先移除所有现有的 scale- 项
+    for (const key of Object.keys(nextChecked)) {
+      if (key.startsWith('scale-')) {
+        delete nextChecked[key];
+      }
     }
+    // 添加新选择的量表
+    for (const scaleKey of assessmentDraft) {
+      const itemKey = `scale-${scaleKey}`;
+      nextChecked[itemKey] = {
+        checked: true,
+        result: '',
+        examSite: '',
+        clinicalPurpose: '',
+        clinicalDiagnosis: '',
+      };
+    }
+    setAuxExamChecked(nextChecked);
+    debouncedSyncAuxToRecord(nextChecked, auxExamOther, customExamNames);
     setAssessmentDialogOpen(false);
   };
 
@@ -2157,16 +2267,31 @@ const ClinicConsultPage = () => {
       surgeryDate: new Date().toISOString().slice(0, 10),
       anesthesia: '',
       surgeon: '',
-      department: '',
+      departments: [],
     });
     setSurgeryDialogOpen(true);
   };
 
   const updateSurgeryDraftField = (
-    field: 'surgeryDate' | 'anesthesia' | 'surgeon' | 'department',
+    field: 'surgeryDate' | 'anesthesia' | 'surgeon',
     value: string,
   ) => {
     setSurgeryDraft((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const addSurgeryDepartment = (dept: string) => {
+    if (!dept.trim()) return;
+    setSurgeryDraft((prev) => {
+      if (prev.departments.includes(dept)) return prev;
+      return { ...prev, departments: [...prev.departments, dept] };
+    });
+  };
+
+  const removeSurgeryDepartment = (dept: string) => {
+    setSurgeryDraft((prev) => ({
+      ...prev,
+      departments: prev.departments.filter((d) => d !== dept),
+    }));
   };
 
   const handleSurgeryPickerSelect = (items: SurgeryEntry[]) => {
@@ -2192,7 +2317,7 @@ const ClinicConsultPage = () => {
       surgeryDate: surgeryDraft.surgeryDate,
       anesthesia: surgeryDraft.anesthesia,
       surgeon: surgeryDraft.surgeon,
-      department: surgeryDraft.department,
+      departments: surgeryDraft.departments,
       surgeryCode: surgeryDraft.code,
     };
     setRecord({
@@ -2306,7 +2431,7 @@ const ClinicConsultPage = () => {
       personalHistory: record.personalHistory,
       familyHistory: record.familyHistory,
       physicalExam: record.physicalExam,
-      auxiliaryExam: record.auxiliaryExam,
+      auxiliaryExam: encodeAuxExamScalesIntoText(record.auxiliaryExam, record.auxiliaryExamScales),
       diagnoses: apiDiagnoses,
       treatmentPlan: record.treatmentPlan,
       nonDrugTreatment: record.nonDrugTreatment,
@@ -2973,6 +3098,15 @@ const ClinicConsultPage = () => {
                  >
                    开具检查
                  </button>
+                 <button
+                   type="button"
+                   onClick={openAssessmentDialog}
+                   className="px-3 py-1.5 text-sm bg-[#3182ce] text-white rounded-[2px] hover:bg-[#2c5282] transition-colors inline-flex items-center gap-1"
+                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                 >
+                   <Brain className="w-3.5 h-3.5" />
+                   选择心理测评
+                 </button>
                </div>
                {(selectedAuxExamItemsWithCustom.length > 0 || auxExamOther.trim()) && (
                  <div className="space-y-1.5">
@@ -2987,7 +3121,7 @@ const ClinicConsultPage = () => {
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1">
                               <span className="text-xs text-[#3182ce] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                {item.name}
+                                {item.isScale ? stripSelfClinicianSuffix(item.name) : item.name}
                               </span>
                             </div>
                              <ComboboxSelect
@@ -3096,8 +3230,8 @@ const ClinicConsultPage = () => {
                         </div>
                       </div>
                       );
-                    })}
-                    {auxExamOther.trim() && (
+                    })} 
+                   {auxExamOther.trim() && (
                      <span
                        className="px-2 py-0.5 text-xs bg-[#f0fff4] text-[#38a169] border border-[#c6f6d5] rounded-[2px] inline-flex items-center gap-1 w-full"
                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
@@ -4086,18 +4220,14 @@ const ClinicConsultPage = () => {
                   治疗计划/处理：
                 </label>
                 <div className="flex flex-wrap gap-1">
-                   {TREATMENT_PLAN_OPTIONS.map((opt) => {
+                   {TREATMENT_PLAN_OPTIONS.filter((opt) => opt.key !== 'psychological-assessment').map((opt) => {
                      const active = record.treatmentPlan.some((t) => t.key === opt.key);
                      return (
                        <button
                          key={opt.key}
                          type="button"
                          onClick={() => {
-                           if (opt.key === 'psychological-assessment') {
-                             openAssessmentDialog();
-                           } else {
-                             toggleTreatmentPlan(opt.key, opt.name);
-                           }
+                           toggleTreatmentPlan(opt.key, opt.name);
                          }}
                          className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
@@ -4119,9 +4249,9 @@ const ClinicConsultPage = () => {
                      🔪 手术/操作
                    </button>
                  </div>
-                {record.treatmentPlan.length > 0 && (
+                {record.treatmentPlan.filter((t) => t.key !== 'psychological-assessment').length > 0 && (
                    <div className="flex flex-col gap-1.5 mt-2">
-                     {record.treatmentPlan.map((item) => (
+                     {record.treatmentPlan.filter((t) => t.key !== 'psychological-assessment').map((item) => (
                        item.type === 'surgery' ? (
                          <div
                            key={item.key}
@@ -4216,9 +4346,7 @@ const ClinicConsultPage = () => {
                            title={item.details || item.name}
                          >
                            <span>
-                             {item.key === 'psychological-assessment' && item.details
-                               ? `心理测评：${item.details}`
-                               : item.name}
+                             {item.name}
                              {item.refused && '（拒绝）'}
                            </span>
                           <button
@@ -5437,18 +5565,41 @@ const ClinicConsultPage = () => {
              {/* 手术科室 */}
              <div>
                <label className="text-xs text-[#4a5568] block mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                 手术科室
+                 手术科室（可多选）
                </label>
                <ComboboxSelect
-                 value={surgeryDraft.department}
-                 onChange={(val: string) => updateSurgeryDraftField('department', val)}
-                 options={SURGERY_DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
-                 placeholder="请选择手术科室"
+                 value={''}
+                 onChange={(val: string) => addSurgeryDepartment(val)}
+                 options={SURGERY_DEPARTMENTS
+                   .filter((dept) => !surgeryDraft.departments.includes(dept))
+                   .map((dept) => ({ value: dept, label: dept }))}
+                 placeholder="选择或输入科室后添加"
                  searchPlaceholder="搜索科室..."
                  allowCustom={true}
                  size="sm"
                  className="w-full"
                />
+               {surgeryDraft.departments.length > 0 && (
+                 <div className="flex flex-wrap gap-1.5 mt-2">
+                   {surgeryDraft.departments.map((dept) => (
+                     <span
+                       key={dept}
+                       className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] bg-[#ebf4ff] border border-[#bee3f8] text-[#2c5282] rounded-[2px]"
+                       style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                     >
+                       {dept}
+                       <button
+                         type="button"
+                         onClick={() => removeSurgeryDepartment(dept)}
+                         className="text-[#718096] hover:text-[#c53030]"
+                         aria-label={`删除${dept}`}
+                       >
+                         <X className="w-3 h-3" />
+                       </button>
+                     </span>
+                   ))}
+                 </div>
+               )}
              </div>
 
              {/* 手术日期 & 术者 */}

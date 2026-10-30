@@ -397,6 +397,9 @@ const ClinicRecordPage = () => {
         notes: typeof safeExam.notes === 'string' ? safeExam.notes : '',
       },
       auxiliaryExam: apiRecord.auxiliaryExam ?? '',
+      auxiliaryExamScales: Array.isArray((apiRecord as { auxiliaryExamScales?: string[] }).auxiliaryExamScales)
+        ? (apiRecord as { auxiliaryExamScales?: string[] }).auxiliaryExamScales!
+        : [],
       diagnoses: safeDiagnoses.map((d) => ({
         diseaseKey: d.diseaseKey ?? '',
         severity: d.severity,
@@ -514,7 +517,7 @@ const ClinicRecordPage = () => {
     }
     const vitalSigns = vitalSignsParts.length > 0
       ? vitalSignsParts.join('；')
-      : '心率：80次/分；血压：120/80mmHg；呼吸：18次/分；脉搏：80次/分';
+      : '';
 
     const pushTextSection = (
       key: string,
@@ -567,23 +570,19 @@ const ClinicRecordPage = () => {
             {vitalSigns}
           </p>
           <p className="pl-10 whitespace-pre-wrap">
-             神经精神检查：{neuroPsychItems.length > 0 ? '' : '未见明显异常'}
+             神经精神检查：{neuroPsychItems.length > 0 ? '' : ''}
            </p>
            {neuroPsychItems.map((item) => (
              <div key={item.label} className="pl-16">
                <p className="whitespace-pre-wrap">
-                 {item.label}：{item.items.join('、') || '未查'}
+                 {item.label}：{item.items.join('、')}
+                 {item.notes && <span>{item.notes}</span>}
                </p>
-               {item.notes && (
-                 <p className="whitespace-pre-wrap text-[#4a5568] pl-8">
-                   补充说明：{item.notes}
-                 </p>
-               )}
              </div>
            ))}
            {record.physicalExam.notes && (
              <p className="pl-10 whitespace-pre-wrap">
-               补充说明：{record.physicalExam.notes}
+               {record.physicalExam.notes}
              </p>
            )}
         </div>
@@ -1050,14 +1049,13 @@ const ClinicRecordPage = () => {
     const neuroPsychHtml = neuroPsychHtmlItems.length > 0
       ? neuroPsychHtmlItems.map((item) => `
         <div class="neuro-item">
-          <div>${item.label}：${item.items.join('、') || ''}</div>
-          ${item.notes ? `<div class="neuro-notes">补充说明：${item.notes}</div>` : ''}
+          <div>${item.label}：${item.items.join('、') || ''}${item.notes ? ` ${item.notes}` : ''}</div>
         </div>`).join('')
       : '';
 
     const vitalSigns = record.physicalExam.general
       ? `一般状况：${record.physicalExam.general}`
-      : '心率：80次/分；血压：120/80mmHg；呼吸：18次/分；脉搏：80次/分';
+      : '';
 
     const physicalExamHtml = `<div class="section">
       <div class="section-label">体 格 检 查：</div>
@@ -1065,7 +1063,7 @@ const ClinicRecordPage = () => {
         <div>${vitalSigns}</div>
         <div class="neuro-section">神经精神检查：</div>
         <div class="neuro-list">${neuroPsychHtml}</div>
-        ${record.physicalExam.notes ? `<div class="total-notes">补充说明：${record.physicalExam.notes}</div>` : ''}
+        ${record.physicalExam.notes ? `<div class="total-notes">${record.physicalExam.notes}</div>` : ''}
       </div>
     </div>`;
 
