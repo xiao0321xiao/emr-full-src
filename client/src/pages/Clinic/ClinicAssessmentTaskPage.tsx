@@ -67,14 +67,7 @@ function findScaleByKey(rawKey: string): ScaleConfig | null {
       briefIntro: '',
       intro: `本量表为${examMatch.name}，用于评估相关心理状态。请根据您最近一周的实际情况，如实回答以下问题。`,
       questions: [],
-      scoreRule: {
-        levels: [
-          { min: 0, max: 30, level: '正常', diagnosis: '心理状态整体良好', suggestion: '继续保持健康的生活方式，定期关注自身心理状态。' },
-          { min: 31, max: 50, level: '轻度', diagnosis: '存在轻度心理困扰', suggestion: '建议加强自我调节，保持规律作息，必要时寻求专业心理咨询。' },
-          { min: 51, max: 70, level: '中度', diagnosis: '心理问题较为明显', suggestion: '建议尽快寻求专业心理评估和干预。' },
-          { min: 71, max: 100, level: '重度', diagnosis: '心理问题严重', suggestion: '强烈建议立即寻求专业精神科诊治。' },
-        ],
-      },
+      scoreRule: { levels: [] },
     };
   }
 
@@ -108,14 +101,7 @@ function findScaleByKey(rawKey: string): ScaleConfig | null {
       briefIntro: '',
       intro: `本量表为${legacyMatch.name}，用于评估相关心理状态。请根据您最近一周的实际情况，如实回答以下问题。`,
       questions: [],
-      scoreRule: {
-        levels: [
-          { min: 0, max: 30, level: '正常', diagnosis: '心理状态整体良好', suggestion: '继续保持健康的生活方式，定期关注自身心理状态。' },
-          { min: 31, max: 50, level: '轻度', diagnosis: '存在轻度心理困扰', suggestion: '建议加强自我调节，保持规律作息，必要时寻求专业心理咨询。' },
-          { min: 51, max: 70, level: '中度', diagnosis: '心理问题较为明显', suggestion: '建议尽快寻求专业心理评估和干预。' },
-          { min: 71, max: 100, level: '重度', diagnosis: '心理问题严重', suggestion: '强烈建议立即寻求专业精神科诊治。' },
-        ],
-      },
+      scoreRule: { levels: [] },
     };
   }
 

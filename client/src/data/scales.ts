@@ -26973,20 +26973,8 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 100,
     aliases: ['TCI', 'TCI-R', '气质与性格量表', 'Cloninger气质性格量表', 'Temperament and Character Inventory', '七维度人格量表', '气质人格问卷', 'TCI人格量表'],
   },
-  {
-    key: 'disc',
-    name: 'DISC性格测试（DISC）（自评）',
-    category: 'personality',
-    price: 80,
-    aliases: ['DISC', 'DISC测试', 'DISC人格测验', 'DISC个性测验', 'DISC行为风格', 'DISC Personality Test', '支配影响稳健服从测验', 'DISC性格测评'],
-  },
-  {
-    key: 'holland',
-    name: '霍兰德职业兴趣量表（Holland）（自评）',
-    category: 'personality',
-    price: 100,
-    aliases: ['霍兰德', 'Holland', '霍兰德测验', '职业兴趣测验', 'RIASEC', '霍兰德类型论', 'Holland职业兴趣', '霍兰德六型人格', '职业兴趣量表'],
-  },
+
+
   {
     key: '16pf',
     name: '卡特尔16种人格因素问卷（16PF）（自评）',
@@ -27024,13 +27012,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 60,
     aliases: ['HADS', 'HAD', '医院焦虑抑郁量表', '综合医院焦虑抑郁量表', 'Hospital Anxiety and Depression Scale', '焦虑抑郁量表', 'HADS量表', '住院焦虑抑郁筛查'],
   },
-  {
-    key: 'madrs',
-    name: '蒙哥马利-艾斯伯格抑郁评定量表（MADRS）（他评）',
-    category: 'mood',
-    price: 100,
-    aliases: ['MADRS', '蒙哥马利抑郁量表', 'Montgomery-Asberg抑郁量表', 'Montgomery Asberg Depression Rating Scale', 'MADRS量表', '抑郁他评量表', '抗抑郁疗效评定量表'],
-  },
+
   {
     key: 'kads',
     name: '卡罗林斯卡抑郁量表（KADS）（自评）',
@@ -27038,20 +27020,8 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 70,
     aliases: ['KADS', 'Karolinska抑郁量表', '卡罗林斯卡抑郁自评', 'Karolinska Depression Scale', 'KADS量表', '瑞典抑郁量表', '卡罗林斯卡量表'],
   },
-  {
-    key: 'poms',
-    name: '情绪状态量表（POMS）（自评）',
-    category: 'mood',
-    price: 80,
-    aliases: ['POMS', '简明情绪状态量表', 'POMS-SF', '心境状态量表', 'Profile of Mood States', '情绪状态问卷', 'POMS量表', '六维情绪量表'],
-  },
-  {
-    key: 'panas',
-    name: '正负性情绪量表（PANAS）（自评）',
-    category: 'mood',
-    price: 50,
-    aliases: ['PANAS', '正性负性情绪量表', '积极消极情绪量表', 'Positive and Negative Affect Schedule', 'PANAS量表', '正负情绪问卷', 'PA-NA量表'],
-  },
+
+
   {
     key: 'phq-2',
     name: '患者健康问卷2项版（PHQ-2）（自评）',
@@ -27066,13 +27036,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 60,
     aliases: ['PHQ-15', 'PHQ15', '躯体症状量表', 'PHQ躯体症状', 'Patient Health Questionnaire-15', 'Somatic Symptom Scale', '躯体化筛查量表', 'PHQ15量表'],
   },
-  {
-    key: 'dsrsc',
-    name: '儿童抑郁障碍自评量表（DSRSC）（自评）',
-    category: 'mood',
-    price: 60,
-    aliases: ['DSRSC', '儿童抑郁自评量表', 'Depression Self-Rating Scale for Children', 'Birleson抑郁量表', 'DSRS', '儿童抑郁问卷', 'DSRSC量表', '少儿抑郁自评'],
-  },
+
   {
     key: 'cdrs-r',
     name: '儿童抑郁评定量表修订版（CDRS-R）（他评）',
@@ -27124,13 +27088,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 60,
     aliases: ['ASRM', 'Altman躁狂量表', 'Altman Self-Rating Mania Scale', 'ASRM量表', '躁狂自评量表', '轻躁狂自评', 'Altman量表'],
   },
-  {
-    key: 'ymrs',
-    name: '杨氏躁狂评定量表（YMRS）（他评）',
-    category: 'bipolar',
-    price: 120,
-    aliases: ['YMRS', 'Young躁狂量表', '杨氏躁狂量表', 'Young Mania Rating Scale', 'YMRS量表', '躁狂评定量表', 'Young氏躁狂评定'],
-  },
+
   {
     key: 'gi-bp',
     name: '双相障碍疗效总评量表（GI-BP）（他评）',
@@ -27154,13 +27112,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 100,
     aliases: ['PSP', '个人社会功能量表', 'Personal and Social Performance Scale', 'PSP量表', '社会功能评定量表', '个人与社会表现量表'],
   },
-  {
-    key: 'sdss',
-    name: '社会功能缺陷筛选量表（SDSS）（他评）',
-    category: 'psychotic',
-    price: 80,
-    aliases: ['SDSS', '社会功能缺陷筛选', 'Social Disability Screening Schedule', 'SDSS量表', '社会功能缺陷量表', '社区精神障碍功能筛查'],
-  },
+
   {
     key: 'gas',
     name: '大体评定量表（GAS）（他评）',
@@ -27168,13 +27120,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 80,
     aliases: ['GAS', '大体功能评定量表', 'Global Assessment Scale', 'GAS量表', '总体功能评定', '整体功能评定量表'],
   },
-  {
-    key: 'sans',
-    name: '阴性症状量表（SANS）（他评）',
-    category: 'psychotic',
-    price: 150,
-    aliases: ['SANS', '阴性症状评定量表', 'Scale for the Assessment of Negative Symptoms', 'SANS量表', '精神分裂症阴性症状量表', '思维贫乏情感淡漠量表'],
-  },
+
 
   // ===== 强迫 =====
   {
@@ -27251,20 +27197,8 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
   },
 
   // ===== 应激创伤 =====
-  {
-    key: 'ctq',
-    name: '儿童创伤问卷（CTQ）（自评）',
-    category: 'stress',
-    price: 70,
-    aliases: ['CTQ', 'CTQ-SF', 'Childhood Trauma Questionnaire', '童年创伤问卷', '童年期创伤经历量表', '儿童期创伤量表', 'CTQ量表', '情感虐待躯体虐待量表'],
-  },
-  {
-    key: 'les',
-    name: '生活事件量表（LES）（他评）',
-    category: 'stress',
-    price: 80,
-    aliases: ['LES', 'Life Events Scale', '生活事件评定量表', 'LES量表', '应激事件量表', '生活事件调查表', 'Holmes生活事件量表'],
-  },
+
+
   {
     key: 'des',
     name: '解离体验量表（DES）（自评）',
@@ -27288,13 +27222,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 60,
     aliases: ['MEQ', 'Morningness-Eveningness Questionnaire', '睡眠时型问卷', '清晨夜晚型量表', 'MEQ量表', 'Horne-Ostberg问卷', '睡眠节律问卷'],
   },
-  {
-    key: 'ess',
-    name: 'Epworth嗜睡量表（ESS）（自评）',
-    category: 'sleep',
-    price: 50,
-    aliases: ['ESS', 'Epworth Sleepiness Scale', '嗜睡量表', 'ESS量表', '白天嗜睡量表', '爱普沃斯嗜睡量表', '日间嗜睡评估'],
-  },
+
   {
     key: 'srss',
     name: '睡眠状况自评量表（SRSS）（自评）',
@@ -27302,13 +27230,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 50,
     aliases: ['SRSS', '睡眠状况自评量表', 'Self-Rating Scale of Sleep', 'SRSS量表', '睡眠自评量表', '睡眠质量自评', '失眠自评问卷'],
   },
-  {
-    key: 'isi',
-    name: '失眠严重程度指数（ISI）（自评）',
-    category: 'sleep',
-    price: 50,
-    aliases: ['ISI', 'Insomnia Severity Index', '失眠严重指数', 'ISI量表', '失眠严重度量表', 'Morin失眠量表', '失眠筛查量表'],
-  },
+
 
   // ===== 认知 =====
   {
@@ -27325,20 +27247,8 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 240,
     aliases: ['TOVA', 'Test of Variables of Attention', 'TOVA量表', '注意力变量测验', '持续注意测验', '注意变量测试', 'TOVA注意力测验'],
   },
-  {
-    key: 'stroop',
-    name: 'Stroop色词测验（Stroop）（他评）',
-    category: 'cognitive',
-    price: 180,
-    aliases: ['Stroop', '斯特鲁普测验', '色词干扰测验', 'Stroop Color and Word Test', 'Stroop色词干扰', '色词测验', 'Stroop测试'],
-  },
-  {
-    key: 'wcst',
-    name: '威斯康星卡片分类测验（WCST）（他评）',
-    category: 'cognitive',
-    price: 200,
-    aliases: ['WCST', 'Wisconsin Card Sorting Test', '威斯康星卡片分类', 'WCST量表', '卡片分类测验', '执行功能测验', '抽象概括能力测验'],
-  },
+
+
   {
     key: 'cantab',
     name: '剑桥神经心理自动化成套测验（CANTAB）（他评）',
@@ -27360,13 +27270,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 150,
     aliases: ['AVLT', 'HVLT', 'Auditory Verbal Learning Test', '词语学习测验', '听觉记忆测验', 'AVLT量表', 'Rey词语学习测验', '记忆成套测验'],
   },
-  {
-    key: 'tmt',
-    name: '连线测验（TMT）（他评）',
-    category: 'cognitive',
-    price: 150,
-    aliases: ['TMT', 'Trail Making Test', '连线测验A', '连线测验B', 'TMT量表', '轨迹连线测验', '注意执行功能测验'],
-  },
+
 
   // ===== 儿童青少年 =====
   {
@@ -27383,33 +27287,13 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 60,
     aliases: ['SDQ', 'Strengths and Difficulties Questionnaire', '长处与困难问卷', 'SDQ量表', '优势困难问卷', '儿童长处困难问卷', 'Rutter后继问卷'],
   },
-  {
-    key: 'wisc',
-    name: '韦氏儿童智力量表（WISC）（他评）',
-    category: 'children',
-    price: 300,
-    aliases: ['WISC', 'WISC-IV', 'WISC-V', 'Wechsler Intelligence Scale for Children', '韦氏儿童智力测验', '韦氏智力量表', 'WISC量表', '儿童智力测验'],
-  },
+
   {
     key: 'raven-cpm',
     name: '瑞文彩色推理测验（RCPM）（他评）',
     category: 'children',
     price: 200,
     aliases: ['CPM', 'RCPM', '瑞文儿童测验', 'Coloured Progressive Matrices', '彩色推理测验', '瑞文彩色测验', '儿童瑞文测验', '幼儿智力筛查'],
-  },
-  {
-    key: 'phcss',
-    name: '儿童自我意识量表（PHCSS）（自评）',
-    category: 'children',
-    price: 60,
-    aliases: ['PHCSS', 'Piers-Harris儿童自我意识量表', 'Piers-Harris Children\u0027s Self-Concept Scale', '儿童自我概念量表', 'PHCSS量表', '自我意识量表'],
-  },
-  {
-    key: 'cls',
-    name: '儿童孤独量表（CLS）（自评）',
-    category: 'children',
-    price: 60,
-    aliases: ['CLS', 'Children\u0027s Loneliness Scale', '儿童孤独感量表', 'CLS量表', 'Asher儿童孤独量表', '学龄儿童孤独问卷'],
   },
   {
     key: 'sas-a',
@@ -27464,13 +27348,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
   },
 
   // ===== 成瘾 =====
-  {
-    key: 'mast',
-    name: '密歇根酒精依赖筛查量表（MAST）（自评）',
-    category: 'addiction',
-    price: 60,
-    aliases: ['MAST', 'Michigan Alcohol Screening Test', '密歇根酒精筛查', '酒精依赖筛查量表', 'MAST量表', '酒精中毒筛查', 'MAST-G'],
-  },
+
   {
     key: 'sassi',
     name: '物质使用障碍隐蔽筛查量表（SASSI）（自评）',
@@ -27492,13 +27370,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 60,
     aliases: ['DDS', 'Drug Dependence Scale', '药物依赖程度量表', 'DDS量表', '成瘾严重程度量表', '物质依赖评定', '用药成瘾评估'],
   },
-  {
-    key: 'iat',
-    name: '互联网成瘾测验（IAT）（自评）',
-    category: 'addiction',
-    price: 60,
-    aliases: ['IAT', 'Internet Addiction Test', '网络成瘾测验', '网瘾量表', 'IAT量表', 'Young网络成瘾量表', '网络成瘾自评'],
-  },
+
 
   // ===== 冲动/情绪调节 =====
   {
@@ -27508,13 +27380,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 60,
     aliases: ['SOGS', 'South Oaks Gambling Screen', '赌博筛查量表', 'SOGS量表', '病理性赌博筛查', '赌博成瘾筛查', '南橡树赌博筛查'],
   },
-  {
-    key: 'ders',
-    name: '情绪调节困难量表（DERS）（自评）',
-    category: 'impulse',
-    price: 60,
-    aliases: ['DERS', 'DERS-36', 'Difficulties in Emotion Regulation Scale', '情绪调节困难问卷', 'DERS量表', '情绪失调量表', 'Gratz情绪调节量表'],
-  },
+
 
   // ===== 进食 =====
   {
@@ -27524,22 +27390,10 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 60,
     aliases: ['BIQ', 'Body Image Questionnaire', '体像障碍量表', '身体意象问卷', 'BIQ量表', '体像满意度量表', '身体形象问卷'],
   },
-  {
-    key: 'bes',
-    name: '暴食量表（BES）（自评）',
-    category: 'eating',
-    price: 60,
-    aliases: ['BES', 'Binge Eating Scale', '暴食行为量表', 'BES量表', '贪食量表', '暴食严重度问卷', '进食失控量表'],
-  },
+
 
   // ===== 社会功能与生活质量 =====
-  {
-    key: 'gwb',
-    name: '总体幸福感量表（GWB）（自评）',
-    category: 'social',
-    price: 60,
-    aliases: ['GWB', 'General Well-Being Schedule', '总体幸福量表', '主观幸福感量表', 'GWB量表', '幸福感量表', 'Fazio总体幸福感'],
-  },
+
   {
     key: 'ucla-ls',
     name: 'UCLA孤独量表（UCLA-LS）（自评）',
@@ -27547,13 +27401,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 50,
     aliases: ['UCLA', 'UCLA孤独量表', 'UCLA Loneliness Scale', '孤独量表', 'UCLA-LS', '孤独感量表', 'Russell孤独量表'],
   },
-  {
-    key: 'ecr',
-    name: '亲密关系体验量表（ECR）（自评）',
-    category: 'social',
-    price: 60,
-    aliases: ['ECR', 'ECR-R', 'Experiences in Close Relationships', '依恋量表', '成人依恋量表', 'ECR量表', '亲密关系依恋问卷', '依恋焦虑回避量表'],
-  },
+
   {
     key: 'tas-20',
     name: '多伦多述情障碍量表（TAS-20）（自评）',
@@ -27561,13 +27409,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 60,
     aliases: ['TAS-20', 'TAS', 'Toronto Alexithymia Scale', '述情障碍量表', 'TAS20', '情感表达不能量表', '多伦多述情量表'],
   },
-  {
-    key: 'scs',
-    name: '自悯量表（SCS）（自评）',
-    category: 'social',
-    price: 60,
-    aliases: ['SCS', 'Self-Compassion Scale', '自我关怀量表', '自我慈悲量表', 'SCS量表', 'Neff自悯量表', '自我同情量表'],
-  },
+
   {
     key: 'cd-risc',
     name: '心理韧性量表（CD-RISC）（自评）',
@@ -27603,20 +27445,8 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
     price: 60,
     aliases: ['MCMQ', 'Medical Coping Modes Questionnaire', '医学应对问卷', '应对方式问卷', 'MCMQ量表', '面对回避屈服问卷', '疾病应对量表'],
   },
-  {
-    key: 'pss',
-    name: '感知压力量表（PSS）（自评）',
-    category: 'social',
-    price: 50,
-    aliases: ['PSS', 'PSS-10', 'Perceived Stress Scale', '压力知觉量表', '知觉压力量表', 'PSS量表', 'Cohen压力知觉量表'],
-  },
-  {
-    key: 'ssrs',
-    name: '社会支持评定量表（SSRS）（自评）',
-    category: 'social',
-    price: 60,
-    aliases: ['SSRS', 'Social Support Rating Scale', '社会支持量表', 'SSRS量表', '肖水源社会支持量表', '社会支持评定量表', '客观支持主观支持量表'],
-  },
+
+
   {
     key: 'trust-scale',
     name: '信任量表（TS）（自评）',
@@ -27640,13 +27470,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
   },
 
   // ===== 婚恋 =====
-  {
-    key: 'mat',
-    name: '婚姻调适测验（MAT）（自评）',
-    category: 'marriage',
-    price: 60,
-    aliases: ['MAT', 'Locke-Wallace婚姻调适测验', 'Marital Adjustment Test', '婚姻适应量表', 'MAT量表', '婚姻满意度测验', 'Locke-Wallace量表'],
-  },
+
   {
     key: 'olson-mq',
     name: '婚姻质量问卷（Olson-MQ）（自评）',
@@ -27679,13 +27503,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
   },
 
   // ===== 性心理 =====
-  {
-    key: 'fsfi',
-    name: '女性性功能指数（FSFI）（自评）',
-    category: 'sexual',
-    price: 60,
-    aliases: ['FSFI', 'Female Sexual Function Index', '女性性功能量表', 'FSFI量表', '女性性功能障碍筛查', '性功能指数'],
-  },
+
   {
     key: 'iief-5',
     name: '国际勃起功能指数5项版（IIEF-5）（自评）',
@@ -27702,20 +27520,8 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
   },
 
   // ===== 职场 =====
-  {
-    key: 'mbti',
-    name: '迈尔斯-布里格斯类型指标（MBTI）（自评）',
-    category: 'career',
-    price: 150,
-    aliases: ['MBTI', 'Myers-Briggs Type Indicator', '迈尔斯布里格斯人格类型', 'MBTI性格测试', '16型人格', 'MBTI职业性格', '荣格类型量表'],
-  },
-  {
-    key: 'mbi',
-    name: '职业倦怠量表（MBI）（自评）',
-    category: 'career',
-    price: 80,
-    aliases: ['MBI', 'MBI-GS', 'Maslach Burnout Inventory', '职业倦怠问卷', '工作倦怠量表', 'MBI量表', 'Maslach倦怠量表', '情绪耗竭量表'],
-  },
+
+
   {
     key: 'jdi',
     name: '工作描述指数问卷（JDI）（自评）',
@@ -27732,13 +27538,7 @@ const EXTRA_EXAM_SCALES: ScaleForExam[] = [
   },
 
   // ===== 亲子 =====
-  {
-    key: 'embu',
-    name: '父母教养方式评价量表（EMBU）（自评）',
-    category: 'parenting',
-    price: 80,
-    aliases: ['EMBU', 'Egna Minnen Betraffande Uppfostran', '父母养育方式量表', '父母教养方式问卷', 'EMBU量表', '养育方式评价量表', '父母情感温暖量表'],
-  },
+
   {
     key: 'pbi',
     name: '父母教养方式问卷（PBI）（自评）',
