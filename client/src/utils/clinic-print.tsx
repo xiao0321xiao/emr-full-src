@@ -497,7 +497,7 @@ export function printClinicRecord(
       <div class="neuro-section">神经精神检查：</div>
       <div class="neuro-list">${neuroPsychHtml}</div>
       ${physExam?.notes?.trim()
-        ? `<div class="total-notes">${physExam.notes.trim()}</div>`
+        ? `<div class="total-notes">补充说明：${physExam.notes.trim()}</div>`
         : ''
       }
     </div>
