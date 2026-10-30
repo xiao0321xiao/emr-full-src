@@ -938,15 +938,18 @@ const paginateByLines = (
     return [];
   }
 
-  // ---- 快速路径：内容总高度 ≤ 1 页时，整节点原样导出，不做行拆分 ----
+  // ---- 快速路径：内容总高度 ≤ 1 页 或标记为单页表单时，整节点原样导出，不做行拆分 ----
   // 对于住院证、知情同意书等单页表单，拆分反而会破坏 flex/grid 布局。
-  // 只有内容确实超过一页时，才走按行分页避免劈字。
+  // 只有内容确实超过一页且未标记单页时，才走按行分页避免劈字。
+  // data-single-page-cert: 单页表单标记，强制整节点导出不拆分（即使内容溢出也不分页）。
+  const isSinglePageCert = sourceNode.querySelector('[data-single-page-cert="true"]')
+    || sourceNode.hasAttribute('data-single-page-cert');
   const srcCs = getComputedStyle(sourceNode);
   const srcPadTop = parseFloat(srcCs.paddingTop);
   const srcPadBottom = parseFloat(srcCs.paddingBottom);
   const totalContentHeight = sourceNode.scrollHeight - srcPadTop - srcPadBottom;
 
-  if (totalContentHeight <= contentHeight + 1) {
+  if (isSinglePageCert || totalContentHeight <= contentHeight + 1) {
     const page = document.createElement('div');
     page.style.cssText = [
       `width: ${PAGE_WIDTH_MM}mm`,

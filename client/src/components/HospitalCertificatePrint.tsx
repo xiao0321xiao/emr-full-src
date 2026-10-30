@@ -73,7 +73,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
       };
 
   return (
-    <div className={className} style={{ fontFamily: FONT }}>
+    <div className={className} style={{ fontFamily: FONT }} data-single-page-cert="true">
       <div style={outerStyle}>
         {/* 顶部区域：医院名 + 住院证（均居中），登记号（右上角小字号） */}
         <div style={{ position: 'relative', textAlign: 'center', marginBottom: 4 }}>

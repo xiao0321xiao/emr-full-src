@@ -4811,15 +4811,21 @@ export class HisService implements OnModuleInit {
   }
 
   // 预置门诊病历初始数据
+  // 用 app_settings 标记控制：首次启动插入种子并写入标记，之后不再回写
+  // 避免用户删除种子病历后，服务重启又被自动写回
   private async seedClinicRecords(): Promise<void> {
     try {
-      const existing = await this.db
-        .select({ recordNo: clinicRecords.recordNo })
-        .from(clinicRecords);
-      const existingNos = new Set(existing.map((r: { recordNo: string }) => r.recordNo));
+      const SEED_MARKER_KEY = 'seed_clinic_records_v1';
+      const [marker] = await this.db
+        .select({ settingValue: appSettings.settingValue })
+        .from(appSettings)
+        .where(eq(appSettings.settingKey, SEED_MARKER_KEY))
+        .limit(1);
+      if (marker) {
+        return;
+      }
 
-      const insertIfMissing = async (recordNo: string, values: Record<string, unknown>): Promise<void> => {
-        if (existingNos.has(recordNo)) return;
+      const insertRecord = async (recordNo: string, values: Record<string, unknown>): Promise<void> => {
         await this.db.insert(clinicRecords).values(values as any);
         this.logger.log(`HIS 初始门诊病历已插入：${recordNo}`);
       };
@@ -4997,7 +5003,7 @@ export class HisService implements OnModuleInit {
         '5. 若冲动加剧、暴力意念增强、行为失控，立即就诊干预',
       ].join('\n');
 
-      await insertIfMissing(xuexiRecordNo, {
+      await insertRecord(xuexiRecordNo, {
         recordNo: xuexiRecordNo,
         patientName: '学习哥',
         gender: '男',
@@ -5027,7 +5033,7 @@ export class HisService implements OnModuleInit {
         doctorName: xuexiDoctorName,
       });
 
-      await insertIfMissing(mdtRecordNo, {
+      await insertRecord(mdtRecordNo, {
         recordNo: mdtRecordNo,
         patientName: '李仁杰',
         gender: '男',
@@ -5127,7 +5133,7 @@ export class HisService implements OnModuleInit {
         '8. 痤疮治疗一般需8-12周方能见到明显效果，坚持用药，定期复诊，不要因短期内效果不明显而放弃',
       ].join('\n');
 
-      await insertIfMissing(leiRecordNo, {
+      await insertRecord(leiRecordNo, {
         recordNo: leiRecordNo,
         patientName: '雷琪媛',
         gender: '女',
@@ -5155,6 +5161,12 @@ export class HisService implements OnModuleInit {
         prescriptions: JSON.stringify(leiPrescriptions) as any,
         doctorName: leiDoctorName,
       });
+
+      await this.db.insert(appSettings).values({
+        settingKey: 'seed_clinic_records_v1',
+        settingValue: 'done',
+      });
+      this.logger.log('HIS 门诊病历种子数据标记已写入，后续启动不再回写');
     } catch (err) {
       this.logger.warn('HIS 初始门诊病历数据初始化失败，可能表结构不兼容，跳过: ' + (err as Error).message);
     }
