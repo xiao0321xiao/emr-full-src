@@ -13,7 +13,7 @@ import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
@@ -581,8 +581,8 @@ const ClinicRecordPage = () => {
              </div>
            ))}
            {record.physicalExam.notes && (
-             <p className="pl-10 whitespace-pre-wrap">
-               {record.physicalExam.notes}
+             <p className="pl-16 whitespace-pre-wrap">
+               补充说明：{record.physicalExam.notes}
              </p>
            )}
         </div>
@@ -622,7 +622,50 @@ const ClinicRecordPage = () => {
       }
       return line;
     }).filter((l) => l);
-    if (auxExamDisplayLines.length > 0) {
+    // 心理测评量表（优先用 auxiliaryExamScales，否则从 treatmentPlan 中提取）
+    const psychScaleKeys: string[] = [];
+    let psychRefused = false;
+    if (record.auxiliaryExamScales && record.auxiliaryExamScales.length > 0) {
+      psychScaleKeys.push(...record.auxiliaryExamScales);
+    } else {
+      const psychItem = record.treatmentPlan.find((t) => t.key === 'psychological-assessment');
+      if (psychItem?.details) {
+        const detailsZh = convertScaleDetailsToChinese(psychItem.details);
+        const keys = extractScaleKeysFromText(detailsZh);
+        psychScaleKeys.push(...keys);
+        if (psychItem.refused) psychRefused = true;
+      }
+    }
+
+    // 构建心理测评显示行：名称（去自评他评后缀） + 结果 + 扫码测评后缀
+    const psychDisplayLines: string[] = [];
+    if (psychScaleKeys.length > 0) {
+      const displayNames = psychScaleKeys.map((k) => getAssessmentScaleDisplayName(k));
+      const namesWithResults = appendResultsToScaleNames(
+        displayNames.join('、'),
+        assessmentResults,
+      );
+      const nameList = namesWithResults.split('、');
+      for (let i = 0; i < nameList.length; i++) {
+        const originalName = displayNames[i] || nameList[i];
+        const resultName = nameList[i] || originalName;
+        const hasResult = resultName !== originalName && resultName.includes('：');
+        const prefix = hasResult ? '' : '【待测评】';
+        const suffix = '（扫码测评）';
+        psychDisplayLines.push(`${prefix}${resultName}${suffix}`);
+      }
+    }
+
+    // 合并原有辅助检查行和心理测评行
+    const allAuxLines = [...auxExamDisplayLines, ...psychDisplayLines];
+
+    // 计算是否有待完成的量表（显示二维码用）
+    const pendingScaleKeys = psychScaleKeys.filter((k) =>
+      !assessmentResults.some((r) => r.scaleKey?.toLowerCase() === k.toLowerCase()),
+    );
+    const showPsychQR = pendingScaleKeys.length > 0 && !psychRefused;
+
+    if (allAuxLines.length > 0) {
       list.push({
         key: 'auxiliaryExamItems',
         node: (
@@ -632,8 +675,36 @@ const ClinicRecordPage = () => {
             </p>
             <div className="pl-10">
               <p className="whitespace-pre-wrap">
-                {auxExamDisplayLines.join('\n')}
+                {allAuxLines.join('\n')}
               </p>
+              {showPsychQR && (() => {
+                const params2 = new URLSearchParams({
+                  scales: psychScaleKeys.join(','),
+                });
+                if (record.patientName) params2.set('name', record.patientName);
+                if (record.gender) params2.set('gender', record.gender);
+                if (record.age) params2.set('age', String(record.age));
+                if (record.department) params2.set('department', record.department);
+                if (record.education) params2.set('education', record.education);
+                if (UUID_REGEX.test(record.id)) params2.set('clinicRecordId', record.id);
+                const batchUrl2 = resolveAppUrl(`/clinic/assessment-task?${params2.toString()}`);
+                return (
+                  <div className="flex items-start gap-4 mt-2">
+                    <div className="text-left" style={{ width: '96px' }}>
+                      <p className="text-[#718096] text-sm mb-1">待测评</p>
+                      <QRCodeSVG
+                        value={batchUrl2}
+                        size={96}
+                        level="M"
+                        includeMargin={false}
+                      />
+                      <p className="text-xs mt-1" style={{ fontSize: '11px', lineHeight: 1.3 }}>
+                        扫码完成全部测评
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         ),
@@ -740,62 +811,6 @@ const ClinicRecordPage = () => {
                         }, [])}
                     </p>
                   )}
-                  {(() => {
-                    const psychItem = record.treatmentPlan.find((t) => t.key === 'psychological-assessment');
-                    if (!psychItem?.details) return null;
-                    const refused = psychItem.refused;
-                    return (
-                      <>
-                        <p>
-                           心理测评：
-                           {psychItem.details
-                             ? appendResultsToScaleNames(
-                                 convertScaleDetailsToChinese(psychItem.details),
-                                 assessmentResults,
-                               )
-                             : ''}
-                           {refused ? '（患者拒绝）' : ''}
-                         </p>
-                       {(() => {
-                         const details = record.treatmentPlan.find((t) => t.key === 'psychological-assessment')?.details || '';
-                         const scaleKeys = extractScaleKeysFromText(details);
-                         if (scaleKeys.length === 0) return null;
-                         if (refused) return null;
-                          const completedCount = scaleKeys.filter((k) =>
-                            assessmentResults.some((r) => r.scaleKey?.toLowerCase() === k.toLowerCase()),
-                          ).length;
-                          const allCompleted = scaleKeys.length > 0 && completedCount === scaleKeys.length;
-                         if (allCompleted) return null;
-                         const params2 = new URLSearchParams({
-                           scales: scaleKeys.join(','),
-                         });
-                          if (record.patientName) params2.set('name', record.patientName);
-                          if (record.gender) params2.set('gender', record.gender);
-                          if (record.age) params2.set('age', String(record.age));
-                          if (record.department) params2.set('department', record.department);
-                          if (record.education) params2.set('education', record.education);
-                          if (UUID_REGEX.test(record.id)) params2.set('clinicRecordId', record.id);
-                         const batchUrl2 = resolveAppUrl(`/clinic/assessment-task?${params2.toString()}`);
-                         return (
-                           <div className="flex items-center gap-4 mt-2 ml-10">
-                             <div className="text-center" style={{ width: '96px' }}>
-                               <p className="text-[#718096] text-sm mb-1">待测评</p>
-                               <QRCodeSVG
-                                 value={batchUrl2}
-                                 size={96}
-                                 level="M"
-                                 includeMargin={false}
-                               />
-                               <p className="text-xs mt-1" style={{ fontSize: '11px', lineHeight: 1.3 }}>
-                                 扫码完成全部测评
-                               </p>
-                             </div>
-                           </div>
-                         );
-                       })()}
-                     </>
-                   );
-                  })()}
                 </>
               )}
               {record.nonDrugTreatment && (
