@@ -615,7 +615,11 @@ const ClinicRecordPage = () => {
       const idx = line.indexOf('：');
       if (idx === -1 || !line.slice(idx + 1).trim()) {
         const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
-        return name ? `【待查】${name}` : '';
+        if (!name) return '';
+        if (name.startsWith('【待查】') || name.startsWith('[待查]')) {
+          return name;
+        }
+        return `【待查】${name}`;
       }
       return line;
     }).filter((l) => l);
@@ -628,7 +632,7 @@ const ClinicRecordPage = () => {
               <span className="inline-block">辅助检查：</span>
             </p>
             <div className="pl-10">
-              <p className="whitespace-pre-wrap indent-8">
+              <p className="whitespace-pre-wrap">
                 {auxExamDisplayLines.join('\n')}
               </p>
             </div>
@@ -1127,7 +1131,11 @@ const ClinicRecordPage = () => {
          const idx = line.indexOf('：');
          if (idx === -1 || !line.slice(idx + 1).trim()) {
            const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
-           return name ? `【待查】${name}` : '';
+           if (!name) return '';
+           if (name.startsWith('【待查】') || name.startsWith('[待查]')) {
+             return name;
+           }
+           return `【待查】${name}`;
          }
          return line;
        })
@@ -1566,7 +1574,10 @@ const ClinicRecordPage = () => {
   ${textSection('个　人　史：', record.personalHistory, true)}
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
-   ${textSection('辅 助 检 查：', auxExamPrintDisplay || '', true)}
+   ${auxExamPrintDisplay ? `<div class="section">
+         <div class="section-label">辅 助 检 查：</div>
+         <div class="section-body whitespace-pre-wrap">${auxExamPrintDisplay}</div>
+       </div>` : ''}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
   ${treatmentHtml}

@@ -42,12 +42,14 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '血小板减少（65×10^9/L），白细胞及红细胞计数正常',
           '血小板增多（450×10^9/L），余各项正常',
         ],
+        aliases: ['血RT', '血Rt', '血象', 'CBC', '全血细胞计数'],
       },
       {
         key: 'cbc-crp',
         name: '血常规+CRP',
         defaultResult: '未见异常',
         presetResults: ['', '未见异常', '白细胞及CRP均升高', 'CRP升高', '白细胞升高'],
+        aliases: ['血常规加CRP', '血常规CRP', '血RT+CRP', 'CBC+CRP', '血象+CRP'],
       },
       {
         key: 'urine',
@@ -63,12 +65,14 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '白细胞尿：WBC 25-30/HP，考虑泌尿系感染',
           '酮体(+)，糖(-)，考虑饥饿性酮症',
         ],
+        aliases: ['尿RT', '尿Rt', '尿常规检查', '尿液分析'],
       },
       {
         key: 'stool',
         name: '便常规+潜血',
         defaultResult: '未见异常',
         presetResults: ['', '未见异常', '便潜血阳性', '白细胞增多', '红细胞增多', '脂肪球阳性'],
+        aliases: ['粪常规', '大便常规', '便潜血', '大便隐血'],
       },
       {
         key: 'reticulocyte',
@@ -117,6 +121,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '肝功能全套',
         defaultResult: '正常',
         presetResults: ['', '正常', 'ALT升高', 'AST升高', 'ALP升高', 'GGT升高', '总胆红素升高', '直接胆红素升高', '白蛋白降低', '球蛋白升高', '白球比倒置'],
+        aliases: ['肝功', '肝功能', '肝功全套', '肝脏功能'],
       },
       {
         key: 'renal-function',
@@ -129,6 +134,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '肌酐180μmol/L，尿素氮12mmol/L，肾功能不全',
           '尿酸520μmol/L，肌酐及尿素氮正常，高尿酸血症',
         ],
+        aliases: ['肾功', '肾功能全套', '肾功全套', '肾脏功能'],
       },
       {
         key: 'electrolytes',
@@ -141,6 +147,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '高钾血症（血钾5.8mmol/L），建议紧急处理',
           '低钠血症（血钠128mmol/L），需结合临床判断原因',
         ],
+        aliases: ['电解质四项', '离子', '血钾血钠', '电解质紊乱'],
       },
       {
         key: 'blood-glucose',
@@ -153,12 +160,14 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '空腹血糖8.5mmol/L，考虑糖尿病，建议OGTT检查',
           '空腹血糖3.2mmol/L，低血糖',
         ],
+        aliases: ['FPG', '血糖', '葡萄糖'],
       },
       {
         key: 'hba1c',
         name: '糖化血红蛋白',
         defaultResult: '正常（<6.5%）',
         presetResults: ['', '正常（<6.5%）', '6.5%（达标）', '7.5%（偏高）', '9.0%（控制不佳）'],
+        aliases: ['糖化', 'HbA1c', 'A1C', '糖基化血红蛋白'],
       },
       {
         key: 'ogtt',
@@ -171,6 +180,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '血脂全套（七项）',
         defaultResult: '各项血脂指标均在正常范围',
         presetResults: ['', 'TC、TG、LDL-C、HDL-C、apoA、apoB、Lp(a)均正常', '甘油三酯升高', '总胆固醇及LDL-C升高', '混合型高脂血症', 'HDL-C降低', 'Lp(a)升高'],
+        aliases: ['血脂', '血脂四项', '血脂分析', '血脂检查'],
       },
       {
         key: 'lipid-profile',
@@ -190,6 +200,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '生化全套（肝肾糖脂电解质）',
         defaultResult: '肝肾功能、电解质、血糖、血脂各项指标均在正常范围',
         presetResults: ['', '肝肾功能、电解质、血糖、血脂均正常', 'ALT轻度升高（58U/L），余正常', '甘油三酯升高（2.8mmol/L），余正常', '空腹血糖偏高（6.8mmol/L）', '尿酸升高（480μmol/L）', '肌酐轻度升高，余正常'],
+        aliases: ['生化', '大生化', '生化全项', '肝肾糖脂电解质', '肝肾功能'],
       },
       {
         key: 'homocysteine',
@@ -239,6 +250,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '心肌酶谱',
         defaultResult: '正常',
         presetResults: ['', '正常', 'CK升高', 'CK-MB升高', 'LDH升高', 'AST升高'],
+        aliases: ['心肌酶', '心肌酶全套', '心梗三项', '肌钙蛋白'],
       },
       {
         key: 'troponin-i',
@@ -282,12 +294,14 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '凝血功能全套',
         defaultResult: '各项凝血指标均正常',
         presetResults: ['', 'PT、APTT、TT、FIB、D-二聚体、INR均正常', 'PT延长', 'APTT延长', '纤维蛋白原降低', 'D-二聚体升高', 'INR延长'],
+        aliases: ['凝血四项', '凝血', '凝血功能检查', 'PT APTT'],
       },
       {
         key: 'coagulation-four',
         name: '凝血四项（PT/APTT/TT/FIB）',
         defaultResult: '正常',
         presetResults: ['', '正常', 'PT延长', 'APTT延长', 'TT延长', '纤维蛋白原降低', '纤维蛋白原升高'],
+        aliases: ['凝血', '凝血功能检查', 'PT APTT', '凝血四项'],
       },
       {
         key: 'coagulation-six',
@@ -386,7 +400,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '甲状腺功能全套（八项）',
         defaultResult: '各项甲状腺功能指标均正常',
         presetResults: ['', 'TSH、FT3、FT4、TT3、TT4、TGAb、TPOAb、TRAb均正常', '甲亢（TSH降低，FT3/FT4升高）', '甲减（TSH升高，FT3/FT4降低）', '亚临床甲亢', '亚临床甲减', '桥本甲状腺炎（抗体升高）'],
-        aliases: ['甲功八项', '甲功全套', '甲状腺功能全套', '甲状腺功能八项'],
+        aliases: ['甲功八项', '甲功全套', '甲状腺功能全套', '甲状腺功能八项', '甲功全项'],
       },
       {
         key: 'thyroid-function-five',
@@ -400,6 +414,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '性激素全套（七项）',
         defaultResult: '各项性激素水平均在正常范围',
         presetResults: ['', 'FSH、LH、E2、P、T、PRL、DHEA-S均正常', '睾酮降低（性腺功能减退）', '泌乳素升高（高泌乳素血症）', 'FSH升高（原发性性腺功能减退）', 'LH/FSH比值异常'],
+        aliases: ['性激素六项', '性激素7项', '激素六项', '内分泌六项', '性激素'],
       },
       // 激素-甲状腺
       {
@@ -652,12 +667,14 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '乙肝五项',
         defaultResult: '正常（全阴性）',
         presetResults: ['', '正常（全阴性）', '小三阳', '大三阳', '表面抗体阳性（有免疫力）', '小二阳'],
+        aliases: ['乙肝两对半', '乙型肝炎病毒标志物', '乙肝三系统', 'HBsAg乙肝五项'],
       },
       {
         key: 'hepatitis-b-five',
         name: '乙肝五项',
         defaultResult: '全阴性',
         presetResults: ['', '全阴性', '表面抗体阳性（有免疫力）', '大三阳（HBsAg+ HBeAg+ HBcAb+）', '小三阳（HBsAg+ HBeAb+ HBcAb+）', '既往感染恢复期'],
+        aliases: ['乙肝两对半', '乙型肝炎病毒标志物', '乙肝三系统', 'HBsAg乙肝五项'],
       },
       {
         key: 'hbv-dna',
@@ -670,12 +687,14 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '丙肝抗体（HCV-Ab）',
         defaultResult: '阴性',
         presetResults: ['', '阴性', '阳性'],
+        aliases: ['丙肝', '丙型肝炎抗体', '抗HCV', 'HCV抗体'],
       },
       {
         key: 'hcv-antibody',
         name: '丙肝抗体',
         defaultResult: '阴性',
         presetResults: ['', '阴性', '阳性'],
+        aliases: ['丙肝', '丙型肝炎抗体', '抗HCV', 'HCV抗体'],
       },
       {
         key: 'hcv-rna',
@@ -688,24 +707,28 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '艾滋病抗体（HIV-Ab）',
         defaultResult: '阴性',
         presetResults: ['', '阴性', '阳性（待确认）'],
+        aliases: ['艾滋', 'HIV', 'HIV抗体', '人类免疫缺陷病毒抗体', 'AIDS抗体'],
       },
       {
         key: 'hiv-antibody',
         name: '艾滋（HIV抗体）',
         defaultResult: '阴性',
         presetResults: ['', '阴性', '阳性'],
+        aliases: ['艾滋病', 'HIV', 'HIV抗体', '人类免疫缺陷病毒抗体', 'AIDS抗体'],
       },
       {
         key: 'tp-ab',
         name: '梅毒抗体（TP-Ab）',
         defaultResult: '阴性',
         presetResults: ['', '阴性', '阳性'],
+        aliases: ['梅毒', 'TP抗体', '梅毒螺旋体抗体', 'TPPA', 'RPR'],
       },
       {
         key: 'syphilis',
         name: '梅毒（RPR/TPPA）',
         defaultResult: '阴性',
         presetResults: ['', '均阴性', 'TPPA阳性RPR阴性（既往感染/治愈后）', '均阳性（活动性感染）'],
+        aliases: ['梅毒抗体', 'TP抗体', '梅毒螺旋体抗体', 'TPPA', 'RPR'],
       },
       {
         key: 'tb-ab',
@@ -978,6 +1001,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '胸片（DR）',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '肺纹理增粗', '肺部感染', '心影增大', '胸腔积液'],
+        aliases: ['胸部X光', '胸片', '胸部X线', '胸透', '胸部平片', 'X线胸片', 'DR胸片'],
       },
       {
         key: 'cervical-dr',
@@ -1074,6 +1098,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '胸片正侧位',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '肺纹理增多', '肺部感染', '肺结节', '心影增大', '胸腔积液'],
+        aliases: ['胸部正侧位片', '胸片正侧位片', '胸正侧位'],
       },
       // CT
       {
@@ -1088,24 +1113,28 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '颅内出血：左侧基底节区高密度影，约20ml',
           '蛛网膜下腔出血：侧裂池、纵裂池高密度影',
         ],
+        aliases: ['头部CT', '头CT', '脑CT', '头颅CT', '颅脑CT', '头部CT平扫', '脑CT平扫'],
       },
       {
         key: 'head-ct-enhanced',
         name: '头颅CT增强',
         defaultResult: '未见异常强化',
         presetResults: ['', '未见异常强化', '颅内占位性病变伴强化', '脑膜强化'],
+        aliases: ['头部CT增强', '头CT增强', '脑CT增强', '颅脑CT增强'],
       },
       {
         key: 'chest-ct',
         name: '胸部CT平扫',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '肺部感染', '肺结节', '肺气肿', '肺大疱', '纵隔淋巴结肿大', '胸腔积液'],
+        aliases: ['胸CT', '肺部CT', '胸部CT', '肺CT', '胸CT平扫'],
       },
       {
         key: 'chest-ct-enhanced',
         name: '胸部CT增强',
         defaultResult: '未见异常强化',
         presetResults: ['', '未见异常强化', '肺占位性病变', '纵隔占位', '肺动脉栓塞'],
+        aliases: ['胸CT增强', '肺部CT增强', '胸部增强CT'],
       },
       {
         key: 'chest-hrct',
@@ -1130,6 +1159,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '腹部CT',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '脂肪肝', '肝囊肿', '胆结石', '胰腺未见异常', '脾大'],
+        aliases: ['腹CT', '腹部CT平扫', '上腹部CT', '全腹CT'],
       },
       {
         key: 'pelvic-ct',
@@ -1172,6 +1202,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '头颈部CTA',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '颈动脉狭窄', '颅内动脉瘤', '血管闭塞'],
+        aliases: ['头颈CTA', '脑血管CTA', '头部CTA', '颈部CTA'],
       },
       {
         key: 'cta-chest',
@@ -1242,6 +1273,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '颅内占位性病变（建议增强）',
           '急性脑梗塞（DWI高信号）',
         ],
+        aliases: ['头部MRI', '头MRI', '脑MRI', '颅脑MRI', '头颅磁共振', '脑磁共振'],
       },
       {
         key: 'head-mri',
@@ -1257,12 +1289,14 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           'DWI未见弥散受限，MRA未见血管狭窄及动脉瘤',
           '脑积水：脑室系统对称性扩大，脑沟变浅',
         ],
+        aliases: ['头部MRI平扫', '头MRI平扫', '脑MRI平扫', '颅脑MRI平扫', '头颅磁共振平扫', '脑磁共振平扫'],
       },
       {
         key: 'head-mri-enhanced',
         name: '头颅MRI增强',
         defaultResult: '未见异常强化',
         presetResults: ['', '未见异常强化', '占位性病变伴强化', '脑膜强化', '多发强化灶'],
+        aliases: ['头部MRI增强', '脑MRI增强', '颅脑MRI增强', '头颅磁共振增强'],
       },
       {
         key: 'mra',
@@ -1344,6 +1378,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '脑血管MRA',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '血管狭窄', '动脉瘤', '血管畸形'],
+        aliases: ['头颅MRA', '头部MRA', '脑MRA', '脑血管造影MR'],
       },
       {
         key: 'mra-neck',
@@ -1419,6 +1454,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '腹部B超',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '脂肪肝', '胆囊结石', '胆囊息肉', '肝囊肿', '肾囊肿', '肾结石'],
+        aliases: ['腹部超声', '腹部彩超', '肝胆胰脾超声'],
       },
       {
         key: 'urinary-us-full',
@@ -1438,7 +1474,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '甲状腺弥漫性病变（考虑桥本）',
           '甲状腺左叶结节（TI-RADS 4b类，建议穿刺）',
         ],
-        aliases: ['甲状腺彩超', '甲状腺超声', '甲状腺彩色多普勒超声'],
+        aliases: ['甲状腺彩超', '甲状腺超声', '甲状腺彩色多普勒超声', '甲状腺B超', '甲状腺彩色多普勒'],
       },
       {
         key: 'cardiac-color-doppler',
@@ -1454,12 +1490,14 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '节段性室壁运动异常（考虑冠心病）',
           '左心功能减低，EF 45%',
         ],
+        aliases: ['心脏超声', '心超', '超声心动图', '心脏彩色多普勒'],
       },
       {
         key: 'carotid-artery-us',
         name: '颈动脉B超',
         defaultResult: '双侧颈动脉未见明显异常',
         presetResults: ['', '双侧颈动脉未见明显异常', '颈动脉内膜增厚', '颈动脉斑块形成', '颈动脉狭窄（轻度）', '颈动脉狭窄（中度以上）'],
+        aliases: ['颈动脉超声', '颈动脉彩超', '血管超声'],
       },
       {
         key: 'scrotum-color-us',
@@ -1480,6 +1518,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '腹部B超（肝胆胰脾肾）',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '脂肪肝', '胆囊结石', '胆囊息肉', '肝囊肿', '肾囊肿', '肾结石'],
+        aliases: ['腹部超声', '腹部彩超', '肝胆胰脾超声', '腹部B超'],
       },
       {
         key: 'adrenal-us',
@@ -1593,7 +1632,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '甲状腺肿大，实质回声增粗增强，考虑Graves病可能',
           '甲状腺左叶结节（TI-RADS 4b类），大小约1.2cm，建议穿刺活检',
         ],
-        aliases: ['甲状腺超声', '甲状腺彩超'],
+        aliases: ['甲状腺超声', '甲状腺彩超', '甲状腺B超'],
       },
       {
         key: 'breast-us',
@@ -1643,12 +1682,14 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '心脏彩超（超声心动图）',
         defaultResult: '心内结构未见明显异常',
         presetResults: ['', '心内结构未见明显异常', '左室舒张功能减退', '二尖瓣轻度返流', '三尖瓣轻度返流', 'EF：65%', '室壁运动异常'],
+        aliases: ['心脏超声', '心超', '超声心动图', '心脏彩色多普勒'],
       },
       {
         key: 'echocardiography',
         name: '心脏彩超',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '左室舒张功能减退', '瓣膜轻度反流', '左室肥厚', '心功能减低', '先天性心脏病'],
+        aliases: ['心脏超声', '心超', '超声心动图', '心脏彩色多普勒'],
       },
       {
         key: 'cardiac-ultrasound',
@@ -1661,6 +1702,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '颈部血管彩超',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '颈动脉内膜增厚', '颈动脉斑块（稳定型）', '颈动脉斑块（不稳定型）', '颈动脉狭窄'],
+        aliases: ['血管超声', '颈动脉彩超', '颈动脉超声', '血管彩超'],
       },
       {
         key: 'vertebral-us',
@@ -1703,6 +1745,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '经颅多普勒（TCD）',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '脑动脉硬化', '脑血管痉挛', '脑供血不足', '血流速度增快'],
+        aliases: ['TCD', '脑血流图', '经颅多普勒超声', '脑多普勒'],
       },
       // 其他
       {
@@ -1787,6 +1830,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '心房颤动，心室率约95次/分，心律绝对不齐',
           'QTc间期延长（480ms），注意用药安全',
         ],
+        aliases: ['心电图', 'ECG', 'EKG', '常规心电图', '十二导联心电图', '12导联心电图'],
       },
       {
         key: 'ecg-12-lead',
@@ -1810,6 +1854,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '24小时动态心电图（Holter）',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '偶发早搏', '频发早搏', '心肌缺血改变', '阵发性房颤'],
+        aliases: ['Holter', '24小时心电图', '动态心电图', '霍特', 'holter心电图'],
       },
       {
         key: 'treadmill-exercise',
@@ -1829,6 +1874,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '肺功能检查',
         defaultResult: '正常',
         presetResults: ['', '正常', '轻度阻塞性通气功能障碍', '中度阻塞性通气功能障碍', '限制性通气功能障碍', '混合性通气功能障碍'],
+        aliases: ['肺功能', '呼吸功能', '肺通气功能', 'PFT'],
       },
       {
         key: 'diffusion-capacity',
@@ -1856,24 +1902,28 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
           '可见痫样放电（棘波、尖波发放），考虑癫痫可能',
           '监测到临床发作同期痫样放电（发作期）',
         ],
+        aliases: ['EEG', '脑电', '脑电图检查', '常规脑电图'],
       },
       {
         key: 'video-eeg',
         name: '视频脑电图',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '痫样放电', '局灶性慢波', '弥漫性异常', '监测到临床发作'],
+        aliases: ['VEEG', '视频脑电', '长程视频脑电图', '长程脑电'],
       },
       {
         key: '24h-eeg',
         name: '24小时动态脑电图',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '可见痫样放电', '睡眠结构异常', '轻度异常'],
+        aliases: ['24小时脑电', '动态脑电图', '24h脑电图', 'AEEG'],
       },
       {
         key: 'ambulatory-eeg',
         name: '24小时动态脑电图',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '痫样放电', '局灶性异常', '弥漫性异常'],
+        aliases: ['24小时脑电', '动态脑电图', '24h脑电图', 'AEEG'],
       },
       {
         key: 'beam',
@@ -1892,24 +1942,28 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '视觉诱发电位（VEP）',
         defaultResult: '正常',
         presetResults: ['', '正常', 'P100潜伏期延长', '波幅降低'],
+        aliases: ['EP', '诱发电位', 'VEP'],
       },
       {
         key: 'baep',
         name: '听觉诱发电位（BAEP）',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '各波潜伏期延长', '波形分化不良', '未引出'],
+        aliases: ['EP', '诱发电位', 'BAEP', '脑干听觉诱发电位'],
       },
       {
         key: 'sep',
         name: '体感诱发电位（SEP）',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '潜伏期延长', '波幅降低', '中枢传导时间延长'],
+        aliases: ['EP', '诱发电位', 'SEP'],
       },
       {
         key: 'emg',
         name: '肌电图+神经传导速度（EMG+NCV）',
         defaultResult: '正常',
         presetResults: ['', '正常', '神经源性损害', '肌源性损害', '周围神经病变'],
+        aliases: ['EMG', '神经肌电图', '肌电'],
       },
       {
         key: 'ncv',
@@ -1929,6 +1983,7 @@ export const AUXILIARY_EXAM_CATEGORIES: AuxExamCategory[] = [
         name: '经颅多普勒（TCD）',
         defaultResult: '未见明显异常',
         presetResults: ['', '未见明显异常', '脑供血不足', '脑血管痉挛', '椎动脉血流减慢', '血流速度增快'],
+        aliases: ['TCD', '脑血流图', '经颅多普勒超声', '脑多普勒'],
       },
       // 胃肠动力
       {
