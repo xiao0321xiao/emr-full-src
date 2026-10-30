@@ -267,6 +267,13 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     aliases: ['轻躁狂', '轻躁狂发作', '轻躁状态', '轻躁狂状态', 'hypomania', '躁狂状态轻度'],
     namePattern: () => '轻躁狂状态',
   },
+  'mixed-state': {
+    baseName: '混合状态',
+    icd10: 'F31.6',
+    icd11: '8A13',
+    aliases: ['混合发作状态', '混合情感状态', '混合相'],
+    namePattern: () => '混合状态',
+  },
 
   // ============ 抑郁障碍 ============
   'major-depressive-disorder': {
@@ -361,6 +368,29 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     icd11: '8A20',
     aliases: ['抑郁状态', '抑郁发作状态', '抑郁状态待排查'],
     namePattern: () => '抑郁状态',
+  },
+
+  // ============ 精神病性症状状态 ============
+  'psychotic-state': {
+    baseName: '精神病性状态',
+    icd10: 'F29',
+    icd11: '8A29',
+    aliases: ['精神病状态', '精神病性症状状态', '急性精神病性状态'],
+    namePattern: () => '精神病性状态',
+  },
+  'paranoid-state': {
+    baseName: '偏执状态',
+    icd10: 'F22.0',
+    icd11: '8A21',
+    aliases: ['偏执症', '偏执性精神病', '妄想状态', '偏执状态待排查'],
+    namePattern: () => '偏执状态',
+  },
+  'hallucinatory-state': {
+    baseName: '幻觉状态',
+    icd10: 'F29',
+    icd11: '8A29',
+    aliases: ['幻觉症', '幻觉状态待排查'],
+    namePattern: () => '幻觉状态',
   },
 
   // ============ 焦虑障碍 ============
@@ -460,6 +490,13 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     aliases: ['焦虑状态', '焦虑状态待排查', '焦虑发作状态'],
     namePattern: () => '焦虑状态',
   },
+  'phobic-state': {
+    baseName: '恐惧状态',
+    icd10: 'F40',
+    icd11: '6B02',
+    aliases: ['恐怖状态', '恐惧状态待排查'],
+    namePattern: () => '恐惧状态',
+  },
 
   // ============ 强迫及相关障碍 ============
   'obsessive-compulsive-disorder': {
@@ -520,6 +557,13 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
       const sp = specifiers && specifiers.length > 0 ? `，${specifiers.join('、')}` : '';
       return `抓痕障碍（皮肤搔抓障碍）${sp}`;
     },
+  },
+  'obsessive-state': {
+    baseName: '强迫状态',
+    icd10: 'F42',
+    icd11: '6B20',
+    aliases: ['强迫症状态', '强迫状态待排查'],
+    namePattern: () => '强迫状态',
   },
 
   // ============ 创伤及应激相关障碍 ============
@@ -597,6 +641,20 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     aliases: ['脱抑制性社会参与障碍'],
     namePattern: () => '去抑制型社会参与障碍',
   },
+  'stress-state': {
+    baseName: '应激状态',
+    icd10: 'F43.9',
+    icd11: '6B40',
+    aliases: ['急性应激状态', '应激反应状态', '应激状态待排查'],
+    namePattern: () => '应激状态',
+  },
+  'adjustment-state': {
+    baseName: '适应障碍状态',
+    icd10: 'F43.2',
+    icd11: '6B27',
+    aliases: ['适应状态', '适应障碍待排查'],
+    namePattern: () => '适应障碍状态',
+  },
 
   // ============ 进食障碍 ============
   'anorexia-nervosa': {
@@ -660,6 +718,20 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
       if (severity) parts.push(severity);
       return parts.join('，');
     },
+  },
+  'anorexia-state': {
+    baseName: '神经性厌食状态',
+    icd10: 'F50.0',
+    icd11: '6B80',
+    aliases: ['厌食状态', '神经性厌食待排查'],
+    namePattern: () => '神经性厌食状态',
+  },
+  'bulimia-state': {
+    baseName: '神经性贪食状态',
+    icd10: 'F50.2',
+    icd11: '6B81',
+    aliases: ['贪食状态', '神经性贪食待排查'],
+    namePattern: () => '神经性贪食状态',
   },
 
   // ============ 神经发育障碍 ============
@@ -935,6 +1007,20 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
       return '游戏障碍（网络游戏障碍）';
     },
   },
+  'withdrawal-state': {
+    baseName: '戒断状态',
+    icd10: 'F10.3',
+    icd11: '6C40.3',
+    aliases: ['戒断反应状态', '戒断综合征', '戒断状态待排查'],
+    namePattern: () => '戒断状态',
+  },
+  'intoxication-state': {
+    baseName: '中毒状态',
+    icd10: 'F1x.0',
+    icd11: '6C40.0',
+    aliases: ['急性中毒状态', '中毒状态待排查', '药物中毒状态'],
+    namePattern: () => '中毒状态',
+  },
 
   // ============ 神经认知障碍 ============
   delirium: {
@@ -1009,6 +1095,48 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
       if (!subtype) return '轻度神经认知障碍';
       return `轻度神经认知障碍（${subtype}）`;
     },
+  },
+  'delirium-state': {
+    baseName: '谵妄状态',
+    icd10: 'F05',
+    icd11: '6D70',
+    aliases: ['谵妄', '急性意识障碍', '谵妄状态待排查'],
+    namePattern: () => '谵妄状态',
+  },
+  'dementia-state': {
+    baseName: '痴呆状态',
+    icd10: 'F03',
+    icd11: '8A20',
+    aliases: ['痴呆状态待排查', '认知障碍状态'],
+    namePattern: () => '痴呆状态',
+  },
+  'consciousness-disturbance-state': {
+    baseName: '意识障碍状态',
+    icd10: 'R40',
+    icd11: '8A20',
+    aliases: ['意识模糊状态', '意识不清状态', '意识障碍'],
+    namePattern: () => '意识障碍状态',
+  },
+  'stupor-state': {
+    baseName: '木僵状态',
+    icd10: 'F20.2',
+    icd11: '8A20',
+    aliases: ['木僵', '紧张性木僵', '木僵状态待排查'],
+    namePattern: () => '木僵状态',
+  },
+  'excitement-state': {
+    baseName: '兴奋状态',
+    icd10: 'F29',
+    icd11: '8A29',
+    aliases: ['精神运动性兴奋', '兴奋躁动状态', '兴奋状态待排查'],
+    namePattern: () => '兴奋状态',
+  },
+  'catatonic-state': {
+    baseName: '紧张状态',
+    icd10: 'F20.2',
+    icd11: '8A20',
+    aliases: ['紧张症', '紧张综合征', '紧张状态待排查'],
+    namePattern: () => '紧张状态',
   },
 
   // ============ 人格障碍 ============
@@ -1166,6 +1294,27 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
       return '做作性障碍';
     },
   },
+  'somatization-state': {
+    baseName: '躯体化状态',
+    icd10: 'F45.0',
+    icd11: '6B21',
+    aliases: ['躯体化障碍状态', '躯体化状态待排查', '躯体不适状态'],
+    namePattern: () => '躯体化状态',
+  },
+  'hypochondriacal-state': {
+    baseName: '疑病状态',
+    icd10: 'F45.2',
+    icd11: '6B25',
+    aliases: ['疑病症状态', '疑病状态待排查'],
+    namePattern: () => '疑病状态',
+  },
+  'neurasthenic-state': {
+    baseName: '神经衰弱状态',
+    icd10: 'F48.0',
+    icd11: '6B26',
+    aliases: ['神经衰弱状态待排查'],
+    namePattern: () => '神经衰弱状态',
+  },
 
   // ============ 分离性障碍 ============
   'dissociative-identity-disorder': {
@@ -1224,6 +1373,13 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
     icd11: '7A00',
     aliases: ['失眠', '失眠状态', '睡眠障碍状态'],
     namePattern: () => '失眠状态',
+  },
+  'hypersomnia-state': {
+    baseName: '嗜睡状态',
+    icd10: 'F51.1',
+    icd11: '7A01',
+    aliases: ['嗜睡状态待排查', '过度嗜睡状态'],
+    namePattern: () => '嗜睡状态',
   },
   'hypersomnolence-disorder': {
     baseName: '嗜睡障碍',
@@ -1475,6 +1631,20 @@ export const DIAGNOSIS_COMBO_OPTIONS: Record<string, DiagnosisCombo> = {
       if (!severity) return '冲动控制障碍';
       return `冲动控制障碍（${severity}）`;
     },
+  },
+  'impulsive-state': {
+    baseName: '冲动状态',
+    icd10: 'F63.9',
+    icd11: '6C7Z',
+    aliases: ['冲动控制障碍状态', '冲动状态待排查'],
+    namePattern: () => '冲动状态',
+  },
+  'emotional-instability-state': {
+    baseName: '情绪不稳状态',
+    icd10: 'F48.8',
+    icd11: '6B28',
+    aliases: ['情绪不稳定状态', '情绪波动状态', '情感不稳状态'],
+    namePattern: () => '情绪不稳状态',
   },
 
   // ============ 性欲倒错障碍 ============
@@ -4897,20 +5067,23 @@ export const DIAGNOSIS_CATEGORIES: DiagnosisCategoryGroup[] = [
     'schizophrenia', 'schizophreniform-disorder', 'schizotypal-personality-disorder',
     'delusional-disorder', 'brief-psychotic-disorder', 'delusional-disorder-induced',
     'schizoaffective-disorder', 'catatonia',
+    'psychotic-state', 'paranoid-state', 'hallucinatory-state',
+    'stupor-state', 'excitement-state', 'catatonic-state',
   ]},
   { key: 'mood-affective', name: '心境情感障碍', diseaseKeys: [
     'bipolar-i-disorder', 'bipolar-ii-disorder', 'cyclothymic-disorder', 'mixed-episode',
     'substance-induced-bipolar-disorder',
-    'manic-state', 'hypomanic-state',
+    'manic-state', 'hypomanic-state', 'mixed-state',
     'major-depressive-disorder', 'persistent-depressive-disorder', 'depressive-state',
     'disruptive-mood-dysregulation-disorder', 'premenstrual-dysphoric-disorder',
     'perinatal-depression', 'postpartum-depression', 'seasonal-affective-disorder',
     'schizoaffective-disorder',
+    'emotional-instability-state',
   ]},
   { key: 'bipolar', name: '双相及相关障碍', diseaseKeys: [
     'bipolar-i-disorder', 'bipolar-ii-disorder', 'cyclothymic-disorder', 'mixed-episode',
     'substance-induced-bipolar-disorder',
-    'manic-state', 'hypomanic-state',
+    'manic-state', 'hypomanic-state', 'mixed-state',
   ]},
   { key: 'depressive', name: '抑郁障碍', diseaseKeys: [
     'major-depressive-disorder', 'persistent-depressive-disorder', 'depressive-state',
@@ -4920,19 +5093,21 @@ export const DIAGNOSIS_CATEGORIES: DiagnosisCategoryGroup[] = [
   { key: 'anxiety', name: '焦虑障碍', diseaseKeys: [
     'generalized-anxiety-disorder', 'panic-disorder', 'agoraphobia',
     'social-anxiety-disorder', 'specific-phobia', 'separation-anxiety-disorder',
-    'selective-mutism', 'mixed-anxiety-depression', 'anxiety-state',
+    'selective-mutism', 'mixed-anxiety-depression', 'anxiety-state', 'phobic-state',
   ]},
   { key: 'ocd', name: '强迫及相关障碍', diseaseKeys: [
     'obsessive-compulsive-disorder', 'body-dysmorphic-disorder', 'hoarding-disorder',
-    'trichotillomania', 'excoriation',
+    'trichotillomania', 'excoriation', 'obsessive-state',
   ]},
   { key: 'trauma', name: '创伤及应激相关障碍', diseaseKeys: [
     'post-traumatic-stress-disorder', 'acute-stress-disorder',
     'adjustment-disorder', 'prolonged-grief-disorder', 'reactive-attachment-disorder',
+    'stress-state', 'adjustment-state',
   ]},
   { key: 'eating', name: '进食障碍', diseaseKeys: [
     'anorexia-nervosa', 'bulimia-nervosa', 'binge-eating-disorder',
     'avoidant-restrictive-food-intake', 'pica',
+    'anorexia-state', 'bulimia-state',
   ]},
   { key: 'neurodevelopmental', name: '神经发育障碍', diseaseKeys: [
     'intellectual-disability', 'global-developmental-delay',
@@ -4944,9 +5119,11 @@ export const DIAGNOSIS_CATEGORIES: DiagnosisCategoryGroup[] = [
     'tobacco-use-disorder', 'gambling-disorder',
     'caffeine-use-disorder', 'hallucinogen-use-disorder', 'inhalant-use-disorder',
     'gaming-disorder',
+    'withdrawal-state', 'intoxication-state',
   ]},
   { key: 'neurocognitive', name: '神经认知障碍', diseaseKeys: [
     'delirium', 'neurocognitive-disorder-mild', 'neurocognitive-disorder-major',
+    'delirium-state', 'dementia-state', 'consciousness-disturbance-state',
   ]},
   { key: 'personality', name: '人格障碍', diseaseKeys: [
     'personality-disorder-paranoid', 'personality-disorder-schizoid',
@@ -4958,13 +5135,14 @@ export const DIAGNOSIS_CATEGORIES: DiagnosisCategoryGroup[] = [
   { key: 'somatic', name: '躯体症状及相关障碍', diseaseKeys: [
     'somatic-symptom-disorder', 'illness-anxiety-disorder',
     'conversion-disorder', 'factitious-disorder',
+    'somatization-state', 'hypochondriacal-state', 'neurasthenic-state',
   ]},
   { key: 'dissociative', name: '分离性障碍', diseaseKeys: [
     'dissociative-identity-disorder', 'dissociative-amnesia',
     'depersonalization-derealization',
   ]},
   { key: 'sleep', name: '睡眠-觉醒障碍', diseaseKeys: [
-    'insomnia-disorder', 'insomnia-state', 'hypersomnolence-disorder', 'narcolepsy',
+    'insomnia-disorder', 'insomnia-state', 'hypersomnia-state', 'hypersomnolence-disorder', 'narcolepsy',
     'obstructive-sleep-apnea', 'central-sleep-apnea', 'sleep-related-hypoventilation',
     'circadian-rhythm-sleep-disorder',
     'nightmare', 'sleepwalking', 'rbd-disorder', 'restless-legs-syndrome',
@@ -4977,7 +5155,7 @@ export const DIAGNOSIS_CATEGORIES: DiagnosisCategoryGroup[] = [
   { key: 'disruptive', name: '破坏性、冲动控制和品行障碍', diseaseKeys: [
     'oppositional-defiant-disorder', 'conduct-disorder',
     'intermittent-explosive-disorder', 'pyromania', 'kleptomania',
-    'icd-unspecified-impulse-control',
+    'icd-unspecified-impulse-control', 'impulsive-state',
   ]},
   { key: 'paraphilic', name: '性欲倒错障碍', diseaseKeys: [
     'voyeuristic', 'exhibitionistic', 'frotteuristic',

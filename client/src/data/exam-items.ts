@@ -13621,6 +13621,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '全血（EDTA抗凝）',
     description: '白细胞、红细胞、血小板等23项指标及白细胞五分群分析',
+    aliases: ['血常规', '血Rt', '血象', '血细胞分析', '全血细胞计数', 'CBC', '血球分析', '外周血检查', '血液分析'],
   },
   {
     id: 'lab_002',
@@ -13632,6 +13633,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '全血（EDTA抗凝）',
     description: '白细胞总数及中性粒、淋巴、单核、嗜酸、嗜碱分类计数',
+    aliases: ['白细胞计数', 'WBC', '白血球', '白细胞分类', '白分'],
   },
   {
     id: 'lab_003',
@@ -13643,6 +13645,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '全血（EDTA抗凝）',
     description: '评估骨髓红系造血功能',
+    aliases: ['网织红', 'RET', '网红', '网织红细胞'],
   },
   {
     id: 'lab_004',
@@ -13654,6 +13657,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '全血（EDTA抗凝）',
     description: '血小板数量检测，评估凝血功能',
+    aliases: ['血小板', 'PLT', '凝血细胞', '血栓细胞'],
   },
   {
     id: 'lab_005',
@@ -13665,6 +13669,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '全血（EDTA抗凝）',
     description: '血红蛋白浓度测定，贫血筛查',
+    aliases: ['血红蛋白', 'HGB', 'Hb', '血色素', '血红素'],
   },
   {
     id: 'lab_006',
@@ -13676,6 +13681,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '全血（枸橼酸钠抗凝）',
     description: '炎症、感染、自身免疫病辅助诊断',
+    aliases: ['血沉', 'ESR', '红细胞沉降率', '血沉率'],
   },
 
   // —— 尿液检查 ——
@@ -13689,6 +13695,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '尿液（晨尿/随机尿）',
     description: '尿蛋白、尿糖、潜血、白细胞等干化学+尿沉渣镜检',
+    aliases: ['尿常规', '尿Rt', '尿液分析', '尿十项', '尿检查', '尿分析', '尿液常规', '尿液检查', '尿化验'],
   },
   {
     id: 'lab_008',
@@ -13700,6 +13707,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '24小时尿液',
     description: '24小时尿蛋白总量测定，肾病评估',
+    aliases: ['24小时尿蛋白', '尿蛋白定量', '24h尿蛋白', '尿蛋白24小时定量'],
   },
   {
     id: 'lab_009',
@@ -13725,6 +13733,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '粪便',
     description: '粪便常规镜检+隐血试验，消化道出血筛查',
+    aliases: ['便常规', '大便常规', '粪Rt', '粪便常规', '大便化验', '粪便检查', '粪常规加潜血', '隐血试验', 'OB试验'],
   },
 
   // —— 肝功能 ——
@@ -13738,6 +13747,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: 'ALT、AST、TBIL、DBIL、ALB、TP、GGT、ALP等12项',
+    aliases: ['肝功能', '肝功', '肝酶', '肝生化', '肝功全套', '大肝功', '肝功能检查', '肝脏功能'],
   },
   {
     id: 'lab_012',
@@ -13749,6 +13759,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '肝细胞损伤敏感指标',
+    aliases: ['谷丙转氨酶', 'ALT', '丙氨酸氨基转移酶', '谷丙', 'GPT'],
   },
   {
     id: 'lab_013',
@@ -13760,6 +13771,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '肝细胞及心肌细胞损伤指标',
+    aliases: ['谷草转氨酶', 'AST', '天门冬氨酸氨基转移酶', '谷草', 'GOT'],
   },
   {
     id: 'lab_014',
@@ -13771,6 +13783,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '黄疸鉴别诊断',
+    aliases: ['总胆红素', 'TBIL', 'T-BIL', '总胆', '血清总胆红素'],
   },
   {
     id: 'lab_015',
@@ -13782,6 +13795,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '营养状况及肝功能评估',
+    aliases: ['白蛋白', 'ALB', '清蛋白', '血清白蛋白'],
   },
   {
     id: 'lab_016',
@@ -13793,6 +13807,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '血清总蛋白测定',
+    aliases: ['总蛋白', 'TP', '血清总蛋白'],
   },
   {
     id: 'lab_017',
@@ -13804,6 +13819,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '胆道疾病及酒精性肝损伤指标',
+    aliases: ['谷氨酰转肽酶', 'GGT', 'γ-GT', '谷酰转肽酶', '伽马谷氨酰转肽酶'],
   },
 
   // —— 肾功能 ——
@@ -13817,6 +13833,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: 'Cr、BUN、UA、eGFR、β2微球蛋白等',
+    aliases: ['肾功能', '肾功', '肾生化', '肌酐尿素', '肾功全套', '大肾功', '肾功能检查', '肾脏功能'],
   },
   {
     id: 'lab_019',
@@ -13828,6 +13845,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '肾小球滤过功能评估',
+    aliases: ['肌酐', 'Cr', 'CREA', '血清肌酐', '血肌酐'],
   },
   {
     id: 'lab_020',
@@ -13839,6 +13857,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '肾功能及蛋白代谢评估',
+    aliases: ['尿素氮', 'BUN', '血尿素氮', '尿素', '血清尿素氮'],
   },
   {
     id: 'lab_021',
@@ -13862,6 +13881,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '基于肌酐的eGFR计算（CKD-EPI公式）',
+    aliases: ['eGFR', '肾小球滤过率', 'EGFR', '估算肾小球滤过率', 'GFR估算'],
   },
 
   // —— 血脂 ——
@@ -13875,6 +13895,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: 'TC、TG、HDL-C、LDL-C、apoA1、apoB、Lp(a)',
+    aliases: ['血脂', '血脂全套', '血脂谱', '血脂四项', '大血脂', '血脂检查', '血脂分析', '脂质谱'],
   },
   {
     id: 'lab_024',
@@ -13886,6 +13907,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '血清总胆固醇测定',
+    aliases: ['总胆固醇', 'TC', 'T-CHO', '胆固醇', '血清总胆固醇'],
   },
   {
     id: 'lab_025',
@@ -13897,6 +13919,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '血清甘油三酯测定',
+    aliases: ['甘油三酯', 'TG', '三酰甘油', '血甘油三酯', '血清甘油三酯'],
   },
   {
     id: 'lab_026',
@@ -13908,6 +13931,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '抗动脉粥样硬化指标',
+    aliases: ['高密度脂蛋白', 'HDL', 'HDL-C', '高密度脂蛋白胆固醇', '好胆固醇'],
   },
   {
     id: 'lab_027',
@@ -13919,6 +13943,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '动脉粥样硬化危险因素',
+    aliases: ['低密度脂蛋白', 'LDL', 'LDL-C', '低密度脂蛋白胆固醇', '坏胆固醇'],
   },
 
   // —— 血糖 ——
@@ -13932,6 +13957,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血浆（氟化钠抗凝）',
     description: '空腹静脉血糖测定',
+    aliases: ['血糖', 'GLU', '空腹血糖', 'FBG', 'FPG', '葡萄糖', '血葡萄糖', '空腹葡萄糖'],
   },
   {
     id: 'lab_029',
@@ -13943,6 +13969,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '全血（EDTA抗凝）',
     description: '反映近2-3个月平均血糖水平',
+    aliases: ['糖化血红蛋白', 'HbA1c', '糖基化血红蛋白', '糖化', '血红蛋白A1c', 'GHb', 'A1C'],
   },
   {
     id: 'lab_030',
@@ -13954,6 +13981,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血浆',
     description: '空腹及服糖后2小时血糖测定',
+    aliases: ['OGTT', '糖耐量试验', '葡萄糖耐量试验', '糖耐量', '服糖试验'],
   },
 
   // —— 电解质 ——
@@ -13967,6 +13995,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: 'K、Na、Cl、Ca、P五项',
+    aliases: ['电解质', '电介质', '离子', '血钾血钠', '电解质五项', '血电解质', '离子五项'],
   },
   {
     id: 'lab_032',
@@ -13978,6 +14007,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '血钾浓度测定',
+    aliases: ['血钾', '钾', 'K', '血清钾', '钾离子'],
   },
   {
     id: 'lab_033',
@@ -13989,6 +14019,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '血钠浓度测定',
+    aliases: ['血钠', '钠', 'Na', '血清钠', '钠离子'],
   },
   {
     id: 'lab_034',
@@ -14000,6 +14031,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '血氯浓度测定',
+    aliases: ['血氯', '氯', 'Cl', '血清氯', '氯离子'],
   },
   {
     id: 'lab_035',
@@ -14011,6 +14043,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '血钙浓度测定',
+    aliases: ['血钙', '钙', 'Ca', '血清钙', '钙离子'],
   },
 
   // —— 心肌损伤标志物 ——
@@ -14024,6 +14057,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: 'CK、CK-MB、LDH、AST、α-HBDH',
+    aliases: ['心肌酶', '心肌酶谱', '心梗三项', '心肌酶检查', '心肌酶学', '心脏酶'],
   },
   {
     id: 'lab_037',
@@ -14035,6 +14069,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清/血浆',
     description: '心肌损伤特异性标志物，急性心梗诊断',
+    aliases: ['肌钙蛋白', 'cTnI', 'CTNI', '心肌肌钙蛋白', '肌钙蛋白I', '心梗标志物'],
   },
   {
     id: 'lab_038',
@@ -14046,6 +14081,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '心肌损伤标志物',
+    aliases: ['CK-MB', 'CKMB', '肌酸激酶同工酶', '肌酸激酶MB同工酶'],
   },
   {
     id: 'lab_039',
@@ -14057,6 +14093,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '早期心肌损伤及横纹肌溶解指标',
+    aliases: ['肌红蛋白', 'Myo', 'MYO', '血清肌红蛋白', '心肌标志物'],
   },
   {
     id: 'lab_040',
@@ -14068,6 +14105,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血浆（EDTA抗凝）',
     description: '心力衰竭诊断及预后评估',
+    aliases: ['BNP', '脑钠肽', 'B型利钠肽', '利钠肽', '心衰标志物', 'B型脑钠肽'],
   },
 
   // —— 凝血功能 ——
@@ -14081,6 +14119,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血浆（枸橼酸钠抗凝）',
     description: 'PT、APTT、FIB、TT四项',
+    aliases: ['凝血四项', '凝血功能', '凝血象', '凝血检查', '凝血功能四项', '凝血四项检查'],
   },
   {
     id: 'lab_042',
@@ -14092,6 +14131,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血浆（枸橼酸钠抗凝）',
     description: '外源性凝血途径筛查',
+    aliases: ['PT', '凝血酶原时间', '凝血酶元时间', '凝血酶原活动度'],
   },
   {
     id: 'lab_043',
@@ -14103,6 +14143,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血浆（枸橼酸钠抗凝）',
     description: '内源性凝血途径筛查',
+    aliases: ['APTT', '部分凝血活酶时间', '活化部分凝血活酶时间', '部分凝血激酶时间'],
   },
   {
     id: 'lab_044',
@@ -14114,6 +14155,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血浆（枸橼酸钠抗凝）',
     description: '凝血因子I含量测定',
+    aliases: ['纤维蛋白原', 'FIB', 'Fbg', '凝血因子I', '纤维蛋白元'],
   },
   {
     id: 'lab_045',
@@ -14125,6 +14167,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血浆（枸橼酸钠抗凝）',
     description: '纤溶活性指标，DVT/PE排除诊断',
+    aliases: ['D-二聚体', 'D-Dimer', 'DD', 'D2聚体', '二聚体', 'D二聚体'],
   },
 
   // —— 甲状腺功能 ——
@@ -14138,7 +14181,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: 'TSH、FT3、FT4、TT3、TT4',
-    aliases: ['甲功五项', '甲状腺功能五项'],
+    aliases: ['甲功五项', '甲状腺功能五项', '甲功', '甲状腺功能', '甲功5项', '甲状腺5项', '甲亢检查', '甲减检查'],
   },
   {
     id: 'lab_047',
@@ -14150,7 +14193,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '甲功五项+TgAb+TPOAb',
-    aliases: ['甲功七项', '甲功7项', '甲状腺功能7项'],
+    aliases: ['甲功七项', '甲功7项', '甲状腺功能7项', '甲状腺七项', '甲功全套', '甲状腺功能全套'],
   },
   {
     id: 'lab_048',
@@ -14162,6 +14205,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '甲状腺功能首选筛查指标',
+    aliases: ['TSH', '促甲状腺激素', '促甲状腺素', '甲状腺刺激激素'],
   },
   {
     id: 'lab_049',
@@ -14173,6 +14217,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '活性甲状腺激素测定',
+    aliases: ['FT3', '游离T3', '游离三碘甲状腺原氨酸', '游离三碘甲腺原氨酸'],
   },
   {
     id: 'lab_050',
@@ -14184,6 +14229,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '活性甲状腺激素测定',
+    aliases: ['FT4', '游离T4', '游离甲状腺素', '游离四碘甲状腺原氨酸'],
   },
 
   // —— 肿瘤标志物 ——
@@ -14197,6 +14243,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: 'AFP、CEA、CA125、CA19-9、PSA（男）/CA153（女）',
+    aliases: ['肿瘤五项', '肿瘤标志物', '肿标', '肿瘤筛查', '肿瘤指标', '肿瘤标记物', 'TM', '癌标', '癌胚抗原五项'],
   },
   {
     id: 'lab_052',
@@ -14208,6 +14255,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '原发性肝癌及生殖细胞肿瘤标志物',
+    aliases: ['甲胎蛋白', 'AFP', '甲种胎儿球蛋白', '肝癌标志物'],
   },
   {
     id: 'lab_053',
@@ -14219,6 +14267,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '广谱肿瘤标志物，消化道肿瘤及肺癌监测',
+    aliases: ['癌胚抗原', 'CEA', '癌胚抗原CEA', '消化道肿瘤标志物'],
   },
   {
     id: 'lab_054',
@@ -14230,6 +14279,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '前列腺癌筛查及监测',
+    aliases: ['PSA', '前列腺特异性抗原', '前列腺特异抗原', '前列腺抗原'],
   },
   {
     id: 'lab_055',
@@ -14241,6 +14291,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '卵巢癌及子宫内膜异位症标志物',
+    aliases: ['CA125', '糖类抗原125', '糖链抗原125', '卵巢癌标志物'],
   },
   {
     id: 'lab_056',
@@ -14252,6 +14303,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '胰腺癌及消化道肿瘤标志物',
+    aliases: ['CA199', 'CA19-9', '糖类抗原19-9', '糖链抗原19-9', '胰腺癌标志物'],
   },
   {
     id: 'lab_057',
@@ -14263,6 +14315,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '乳腺癌监测标志物',
+    aliases: ['CA153', 'CA15-3', '糖类抗原15-3', '糖链抗原15-3', '乳腺癌标志物'],
   },
 
   // —— 感染性疾病筛查 ——
@@ -14276,6 +14329,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: 'HBsAg、HBsAb、HBeAg、HBeAb、HBcAb',
+    aliases: ['乙肝五项', '两对半', '乙肝两对半', '乙肝三系', '乙肝', '乙型肝炎五项', 'HBV五项', '乙肝两对半检查'],
   },
   {
     id: 'lab_059',
@@ -14287,6 +14341,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '丙型肝炎病毒抗体检测',
+    aliases: ['丙肝', 'HCV', '丙肝抗体', '丙型肝炎', '丙肝检查'],
   },
   {
     id: 'lab_060',
@@ -14298,6 +14353,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '梅毒螺旋体抗体筛查',
+    aliases: ['梅毒', '梅毒抗体', 'TP', '梅毒螺旋体抗体', '梅毒检查'],
   },
   {
     id: 'lab_061',
@@ -14309,6 +14365,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '人类免疫缺陷病毒抗体筛查',
+    aliases: ['HIV', '艾滋病', 'HIV抗体', '人类免疫缺陷病毒', '艾滋', 'AIDS'],
   },
 
   // —— 炎症/感染指标 ——
@@ -14322,6 +14379,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '急性时相反应蛋白，感染及炎症指标',
+    aliases: ['CRP', 'C反应蛋白', 'C-反应蛋白', 'C反应蛋白测定', '高敏C反应蛋白', '超敏C反应蛋白', 'hs-CRP'],
   },
   {
     id: 'lab_063',
@@ -14333,6 +14391,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '细菌感染特异性标志物，抗生素使用指导',
+    aliases: ['PCT', '降钙素原', '降钙元素', '降钙素原检测', '细菌感染指标'],
   },
   {
     id: 'lab_064',
@@ -14356,6 +14415,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '胰腺炎特异性诊断指标',
+    aliases: ['脂肪酶', 'LIPA', 'LPS', '血清脂肪酶', '胰脂肪酶'],
   },
 
   // —— 血气分析 ——
@@ -14369,6 +14429,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '动脉全血（肝素抗凝）',
     description: 'pH、PaO2、PaCO2、HCO3-、BE等酸碱氧合指标',
+    aliases: ['血气', '血气分析', '动脉血气', '血气测定', 'BG', '动脉血气分析'],
   },
 
   // —— 其他 ——
@@ -14382,6 +14443,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '心脑血管疾病危险因素',
+    aliases: ['同型半胱氨酸', 'HCY', 'Hcy', '同型半胱氨酸测定', '血同', '同型半胱胺酸'],
   },
   {
     id: 'lab_068',
@@ -14393,6 +14455,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '巨幼细胞性贫血及孕前筛查',
+    aliases: ['叶酸', 'FA', '血清叶酸', 'folic acid'],
   },
   {
     id: 'lab_069',
@@ -14404,6 +14467,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '巨幼细胞性贫血及神经系统疾病评估',
+    aliases: ['维生素B12', 'VB12', 'VitB12', '钴胺素', '氰钴胺', '维B12'],
   },
   {
     id: 'lab_070',
@@ -14415,6 +14479,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '铁储备及缺铁性贫血诊断',
+    aliases: ['铁蛋白', 'FER', 'Fer', '血清铁蛋白', '铁蛋白测定', 'ferritin'],
   },
 
   // —— 血药浓度监测（精神科） ——
@@ -14463,6 +14528,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '全血/血清',
     description: '锌、铜、铁、钙、镁等微量元素检测',
+    aliases: ['微量元素', '微量元素检测', '微量元素测定', '微量元数', '微量元数检测'],
   },
   {
     id: 'lab_075',
@@ -14488,6 +14554,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '全血（枸橼酸钠抗凝）',
     description: '红细胞沉降率，炎症/感染/自身免疫病辅助诊断',
+    aliases: ['血沉', 'ESR', '红细胞沉降率', '血沉率'],
   },
   {
     id: 'lab_077',
@@ -14499,6 +14566,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: 'C反应蛋白，急性时相反应蛋白',
+    aliases: ['CRP', 'C反应蛋白', 'C-反应蛋白', '超敏C反应蛋白', '高敏C反应蛋白'],
   },
   {
     id: 'lab_078',
@@ -14510,6 +14578,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '降钙素原，细菌感染标志物',
+    aliases: ['PCT', '降钙素原', '降钙元素', '细菌感染指标'],
   },
 
   // —— 凝血功能组合 ——
@@ -14523,6 +14592,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血浆（枸橼酸钠抗凝）',
     description: '凝血四项（PT、APTT、TT、FIB）',
+    aliases: ['凝血功能', '凝血四项', '凝血象', '凝血检查', '凝血功能检查', '凝血试验'],
   },
 
   // —— 乙肝五项 ——
@@ -14536,6 +14606,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '乙肝五项（两对半）：HBsAg、HBsAb、HBeAg、HBeAb、HBcAb',
+    aliases: ['乙肝五项', '两对半', '乙肝两对半', '乙肝三系', '乙肝', '乙型肝炎五项', 'HBV五项'],
   },
 
   // —— 甲状腺功能 ——
@@ -14549,7 +14620,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '甲状腺功能五项（TSH、FT3、FT4、TT3、TT4）',
-    aliases: ['甲功五项', '甲状腺功能五项', '甲功5项'],
+    aliases: ['甲功五项', '甲状腺功能五项', '甲功5项', '甲功', '甲状腺功能', '甲状腺5项', '甲亢检查', '甲减检查'],
   },
 
   // —— 肿瘤标志物 ——
@@ -14563,6 +14634,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '常用肿瘤标志物联合检测（AFP、CEA、CA199、CA125、PSA等）',
+    aliases: ['肿瘤标志物', '肿标', '肿瘤筛查', '肿瘤指标', '肿瘤标记物', 'TM', '癌标', '肿瘤全套'],
   },
 
   // —— 心肌酶谱组合 ——
@@ -14576,6 +14648,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '项',
     specimen: '血清',
     description: '心肌酶谱（CK、CK-MB、LDH、AST、α-HBDH）',
+    aliases: ['心肌酶', '心肌酶谱', '心梗三项', '心肌酶检查', '心肌酶学', '心脏酶', '心肌酶谱检查'],
   },
 
   // ============================================================
@@ -14593,6 +14666,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '胸部后前位数字化X线摄影',
     subCategory: 'DR',
+    aliases: ['胸片', '胸部X光', '胸部平片', '胸部DR', '胸正位片', '胸部正位', '肺片', '胸片正位'],
   },
   {
     id: 'rad_002',
@@ -14604,6 +14678,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '胸部侧位数字化X线摄影',
     subCategory: 'DR',
+    aliases: ['胸侧位片', '胸部侧位', '胸片侧位', '侧位胸片'],
   },
   {
     id: 'rad_003',
@@ -14615,6 +14690,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '急腹症筛查，观察膈下游离气体、气液平面',
     subCategory: 'DR',
+    aliases: ['腹平片', '腹部立位片', '腹部平片', 'KUB', '腹部X光片'],
   },
   {
     id: 'rad_004',
@@ -14626,6 +14702,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '颈椎正侧位X线检查',
     subCategory: 'DR',
+    aliases: ['颈椎片', '颈椎正侧位', '颈椎X光', '颈椎DR', '颈椎拍片', '颈椎正侧位片'],
   },
   {
     id: 'rad_005',
@@ -14637,6 +14714,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '腰椎正侧位X线检查',
     subCategory: 'DR',
+    aliases: ['腰椎片', '腰椎正侧位', '腰椎X光', '腰椎DR', '腰椎拍片', '腰椎正侧位片'],
   },
   {
     id: 'rad_006',
@@ -14648,6 +14726,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '骨盆正位X线检查',
     subCategory: 'DR',
+    aliases: ['骨盆片', '骨盆平片', '骨盆X光', '骨盆DR', '骨盆拍片', '骨盆正位'],
   },
   {
     id: 'rad_007',
@@ -14659,6 +14738,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '双侧乳腺钼靶摄片，乳腺癌筛查',
     subCategory: '乳腺钼靶',
+    aliases: ['钼靶', '乳腺钼靶', '乳腺X光', '乳腺摄影', '乳房钼靶', 'mammography', '钼靶检查'],
   },
   {
     id: 'rad_008',
@@ -14670,6 +14750,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '双能X线骨密度测定，骨质疏松诊断',
     subCategory: '其他',
+    aliases: ['骨密度', 'BMD', 'DEXA', '双能X线骨密度', '骨质疏松检查', '骨密度测定'],
   },
 
   // —— CT ——
@@ -14683,6 +14764,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '头颅CT平扫，脑出血/脑梗死筛查',
     subCategory: 'CT',
+    aliases: ['头颅CT', '脑CT', '头部CT', '颅脑CT', 'CT平扫头颅', '头部CT平扫'],
   },
   {
     id: 'rad_010',
@@ -14694,6 +14776,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '胸部CT平扫，肺结节筛查',
     subCategory: 'CT',
+    aliases: ['胸部CT', '肺CT', '胸CT', '胸部CT平扫', '肺部CT', '肺CT平扫', '胸部计算机断层扫描'],
   },
   {
     id: 'rad_011',
@@ -14705,6 +14788,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '胸部增强CT，含造影剂',
     subCategory: 'CT',
+    aliases: ['胸部增强CT', '胸部CT增强', '胸增强CT', '增强胸部CT'],
   },
   {
     id: 'rad_012',
@@ -14716,6 +14800,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '腹部CT平扫（肝胆胰脾双肾）',
     subCategory: 'CT',
+    aliases: ['腹部CT', '腹CT', '腹部CT平扫', '全腹CT', '上腹部CT', '腹部计算机断层扫描'],
   },
   {
     id: 'rad_013',
@@ -14727,6 +14812,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '腹部增强CT，含造影剂',
     subCategory: 'CT',
+    aliases: ['腹部增强CT', '腹部CT增强', '腹增强CT', '增强腹部CT', '增强CT腹部'],
   },
   {
     id: 'rad_014',
@@ -14738,6 +14824,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '腰椎间盘CT平扫',
     subCategory: 'CT',
+    aliases: ['腰椎CT', '腰CT', '腰椎CT平扫', '腰椎间盘CT'],
   },
   {
     id: 'rad_015',
@@ -14749,6 +14836,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '冠状动脉CT血管造影，冠心病筛查',
     subCategory: 'CT',
+    aliases: ['冠脉CTA', '冠状动脉CTA', 'CCTA', '冠脉CT', '心脏CTA', '冠状动脉CT血管造影'],
   },
 
   // —— MRI ——
@@ -14762,7 +14850,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '头颅磁共振平扫',
     subCategory: 'MRI',
-    aliases: ['头颅MRI', '头部磁共振'],
+    aliases: ['头颅MRI', '脑MRI', '头部MRI', '颅脑MRI', '头颅磁共振', '脑磁共振', '头部核磁共振', '头颅核磁共振'],
   },
   {
     id: 'rad_017',
@@ -14774,6 +14862,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '头颅磁共振增强扫描，含造影剂',
     subCategory: 'MRI',
+    aliases: ['头颅增强MRI', '头颅MRI增强', '头部增强MRI', '脑增强MRI', '增强头颅磁共振'],
   },
   {
     id: 'rad_018',
@@ -14785,6 +14874,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '颈椎磁共振平扫',
     subCategory: 'MRI',
+    aliases: ['颈椎MRI', '颈MRI', '颈椎磁共振', '颈椎核磁共振', '颈椎间盘MRI'],
   },
   {
     id: 'rad_019',
@@ -14796,6 +14886,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '腰椎磁共振平扫',
     subCategory: 'MRI',
+    aliases: ['腰椎MRI', '腰MRI', '腰椎磁共振', '腰椎核磁共振', '腰椎间盘MRI'],
   },
   {
     id: 'rad_020',
@@ -14807,6 +14898,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '膝关节磁共振平扫',
     subCategory: 'MRI',
+    aliases: ['膝关节MRI', '膝盖MRI', '膝关节磁共振', '膝关节核磁共振', '膝盖核磁共振'],
   },
   {
     id: 'rad_021',
@@ -14818,6 +14910,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '腹部磁共振平扫',
     subCategory: 'MRI',
+    aliases: ['腹部MRI', '腹MRI', '腹部磁共振', '腹部核磁共振', '上腹部MRI'],
   },
   {
     id: 'rad_022',
@@ -14829,6 +14922,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '胰胆管水成像，胆道梗阻评估',
     subCategory: 'MRI',
+    aliases: ['MRCP', '胰胆管成像', '磁共振胰胆管成像', '胆道水成像', '胰胆管水成像'],
   },
   {
     id: 'rad_023',
@@ -14840,6 +14934,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '部位',
     description: '头颅磁共振血管成像',
     subCategory: 'MRI',
+    aliases: ['MRA', '头颅MRA', '脑血管MRA', '脑血管成像', '脑部MRA', '磁共振血管成像'],
   },
 
   // ============================================================
@@ -14856,6 +14951,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '肝、胆、胰、脾超声检查',
     subCategory: '腹部超声',
+    aliases: ['腹部B超', '腹部超声', '肝胆胰脾超声', '肝胆脾B超', '腹部彩超', '肝胆胰脾B超', '上腹部B超', '腹部超声波'],
   },
   {
     id: 'us_002',
@@ -14867,6 +14963,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '双肾、输尿管、膀胱超声检查',
     subCategory: '泌尿系超声',
+    aliases: ['泌尿系B超', '泌尿系超声', '双肾B超', '肾输尿管膀胱B超', '泌尿系统B超', '泌尿系彩超', '肾B超', '双肾输尿管膀胱'],
   },
   {
     id: 'us_003',
@@ -14890,6 +14987,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '双侧乳腺彩色多普勒超声',
     subCategory: '浅表器官',
+    aliases: ['乳腺B超', '乳腺超声', '乳房B超', '乳房超声', '乳腺彩超', '乳腺彩色多普勒超声'],
   },
   {
     id: 'us_005',
@@ -14901,6 +14999,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '心脏结构及功能评估',
     subCategory: '心血管超声',
+    aliases: ['心脏彩超', '心脏超声', '心超', 'ECHO', '超声心动图', '彩超心动图', '心脏彩色多普勒超声'],
   },
   {
     id: 'us_006',
@@ -14912,6 +15011,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '双侧颈动脉彩色多普勒超声',
     subCategory: '心血管超声',
+    aliases: ['颈动脉超声', '颈动脉B超', '颈部血管彩超', '颈动脉彩超', '颈血管超声', '颈部血管超声'],
   },
   {
     id: 'us_007',
@@ -14923,6 +15023,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '下肢动静脉彩色多普勒超声',
     subCategory: '心血管超声',
+    aliases: ['下肢血管超声', '下肢血管B超', '下肢动静脉彩超', '下肢血管彩超', '下肢动静脉超声'],
   },
   {
     id: 'us_008',
@@ -14934,6 +15035,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '子宫附件经腹超声检查',
     subCategory: '妇产科超声',
+    aliases: ['妇科B超', '妇科超声', '子宫附件B超', '妇科彩超', '子宫附件超声', '盆腔B超', '盆腔超声'],
   },
   {
     id: 'us_009',
@@ -14945,6 +15047,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '胎儿生长发育超声评估',
     subCategory: '妇产科超声',
+    aliases: ['产科B超', '产科超声', '孕期B超', '孕期超声', '产检B超', '产科彩超', '怀孕B超'],
   },
   {
     id: 'us_010',
@@ -14956,6 +15059,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '睾丸附睾精索超声检查',
     subCategory: '浅表器官',
+    aliases: ['阴囊超声', '睾丸B超', '睾丸超声', '睾丸附睾B超', '阴囊彩超', '附睾B超'],
   },
   {
     id: 'us_011',
@@ -14967,6 +15071,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '颅内血流动力学检测',
     subCategory: '心血管超声',
+    aliases: ['TCD', '经颅多普勒', '脑血流图', '颅内多普勒', '脑多普勒', '经颅多普勒超声'],
   },
   {
     id: 'us_012',
@@ -14990,6 +15095,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     unit: '次',
     description: '盆腔脏器超声检查',
     subCategory: '妇产科超声',
+    aliases: ['盆腔超声', '盆腔彩超', '盆腔B超', '盆腔检查B超'],
   },
 
   // ============================================================
@@ -15004,7 +15110,8 @@ export const EXAM_ITEMS: ExamItem[] = [
     type: 'imaging',
     price: 30.0,
     unit: '次',
-    description: '标准12导联体表心电图',
+    description: '12导联同步心电图检查',
+    aliases: ['心电图', 'ECG', 'EKG', '常规心电图', '普通心电图', '12导联心电图', '心电图检查'],
   },
   {
     id: 'func_002',
@@ -15015,6 +15122,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 200.0,
     unit: '次',
     description: '24小时动态心电图监测',
+    aliases: ['动态心电图', 'Holter', '24小时心电图', 'Holter心电图', '动态心电', '24小时Holter', '动态心电监测'],
   },
   {
     id: 'func_003',
@@ -15025,6 +15133,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 150.0,
     unit: '次',
     description: '24小时动态血压监测',
+    aliases: ['动态血压', 'ABPM', '24小时血压', '动态血压监测', '24h动态血压', '血压监测', '24小时血压监测'],
   },
   {
     id: 'func_004',
@@ -15035,6 +15144,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 180.0,
     unit: '次',
     description: '运动负荷心电图试验，冠心病辅助诊断',
+    aliases: ['平板运动试验', '运动心电图', 'TMT', '运动平板', '运动负荷试验', '运动试验'],
   },
   {
     id: 'func_005',
@@ -15045,6 +15155,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 160.0,
     unit: '次',
     description: '通气功能+弥散功能测定',
+    aliases: ['肺功能', 'PFT', '肺功能测定', '肺功能检查', '呼吸功能检查', '肺活量检查', '肺通气功能'],
   },
   {
     id: 'func_006',
@@ -15055,6 +15166,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 150.0,
     unit: '次',
     description: '常规脑电图检查，癫痫及脑功能评估',
+    aliases: ['脑电图', 'EEG', '脑电', '常规脑电图', '普通脑电图', '脑电图检查'],
   },
   {
     id: 'func_007',
@@ -15065,6 +15177,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 250.0,
     unit: '次',
     description: '肌电图检查，神经肌肉疾病诊断',
+    aliases: ['肌电图', 'EMG', '肌电', '肌电图检查', '肌电检查'],
   },
   {
     id: 'func_008',
@@ -15075,6 +15188,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 200.0,
     unit: '次',
     description: '运动及感觉神经传导速度测定',
+    aliases: ['神经传导速度', 'NCV', '神经传导', '神经传导速度测定', '神经传导检查'],
   },
   {
     id: 'func_009',
@@ -15105,6 +15219,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 350.0,
     unit: '次',
     description: '24小时动态脑电图监测',
+    aliases: ['AEEG', '动态脑电图', '24小时脑电图', '24小时动态脑电图', '脑电Holter'],
   },
   {
     id: 'func_012',
@@ -17111,6 +17226,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 300.0,
     unit: '次',
     description: '上消化道内镜检查（食管、胃、十二指肠）',
+    aliases: ['胃镜', '普通胃镜', '上消化道内镜', '胃镜检查', '电子胃镜', '胃内窥镜'],
   },
   {
     id: 'endo_002',
@@ -17121,6 +17237,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 650.0,
     unit: '次',
     description: '静脉麻醉下胃镜检查，含麻醉费',
+    aliases: ['无痛胃镜', '麻醉胃镜', '全麻胃镜', '无痛胃肠镜'],
   },
   {
     id: 'endo_003',
@@ -17131,6 +17248,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 350.0,
     unit: '次',
     description: '全结肠内镜检查',
+    aliases: ['肠镜', '结肠镜', '大肠镜', '普通肠镜', '肠镜检查', '电子结肠镜', '结肠内镜'],
   },
   {
     id: 'endo_004',
@@ -17141,6 +17259,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 750.0,
     unit: '次',
     description: '静脉麻醉下结肠镜检查，含麻醉费',
+    aliases: ['无痛肠镜', '麻醉肠镜', '全麻肠镜', '无痛结肠镜'],
   },
   {
     id: 'endo_005',
@@ -17151,6 +17270,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 500.0,
     unit: '次',
     description: '支气管镜检查+活检/灌洗',
+    aliases: ['支气管镜', '纤支镜', '纤维支气管镜', '支气管镜检查', '支气管纤维镜'],
   },
   {
     id: 'endo_006',
@@ -17161,6 +17281,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 150.0,
     unit: '次',
     description: '电子喉镜检查，声带及喉部病变评估',
+    aliases: ['喉镜', '电子喉镜', '纤维喉镜', '喉镜检查', '喉部内镜'],
   },
   {
     id: 'endo_007',
@@ -17171,6 +17292,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 120.0,
     unit: '次',
     description: '鼻咽部内镜检查，鼻咽癌筛查',
+    aliases: ['鼻咽镜', '鼻内镜', '电子鼻咽镜', '鼻咽镜检查', '鼻腔镜'],
   },
   {
     id: 'endo_008',
@@ -17181,6 +17303,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 400.0,
     unit: '次',
     description: '膀胱尿道内镜检查',
+    aliases: ['膀胱镜', '膀胱镜检查', '膀胱镜检', '膀胱尿道镜'],
   },
   {
     id: 'endo_009',
@@ -17191,6 +17314,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 800.0,
     unit: '次',
     description: '宫腔内镜检查，子宫内膜病变评估',
+    aliases: ['宫腔镜', '宫腔镜检查', '子宫镜', '子宫内镜'],
   },
   {
     id: 'endo_010',
@@ -17201,6 +17325,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 1200.0,
     unit: '次',
     description: '关节内镜检查（膝/肩等），含关节腔探查',
+    aliases: ['关节镜', '关节镜检查', '膝关节镜', '肩关节镜', '关节内窥镜'],
   },
 
   // ============================================================
@@ -17216,6 +17341,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 150.0,
     unit: '例',
     description: '组织学常规病理诊断，含HE染色',
+    aliases: ['病理检查', '病理活检', '常规病理', '活检病理', '组织病理', '病理切片', '病理学检查'],
   },
   {
     id: 'path_002',
@@ -17226,6 +17352,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 350.0,
     unit: '例',
     description: '术中快速冰冻病理诊断，30分钟出报告',
+    aliases: ['冰冻切片', '术中冰冻', '冰冻病理', '快速病理', '冰冻切片检查', '术中快速病理'],
   },
   {
     id: 'path_003',
@@ -17236,6 +17363,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 120.0,
     unit: '项',
     description: '免疫组织化学染色（每项/每种抗体）',
+    aliases: ['免疫组化', 'IHC', '免疫组化染色', '免疫组织化学', '免疫组化检查'],
   },
   {
     id: 'path_004',
@@ -17246,6 +17374,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 150.0,
     unit: '项',
     description: '宫颈液基细胞学检查，宫颈癌筛查',
+    aliases: ['TCT', '液基细胞学', '宫颈细胞学', '液基薄层细胞学', '薄层液基细胞学', '宫颈TCT'],
   },
   {
     id: 'path_005',
@@ -17256,6 +17385,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 80.0,
     unit: '例',
     description: '脱落细胞学/穿刺细胞学检查',
+    aliases: ['细胞学', '细胞学检查', '脱落细胞学', '穿刺细胞学', '细胞病理'],
   },
   {
     id: 'path_006',
@@ -17276,6 +17406,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 200.0,
     unit: '例',
     description: '超声引导下细针穿刺细胞学检查',
+    aliases: ['FNAC', '细针穿刺', '穿刺细胞学', '细针穿刺活检', 'FNA', '细针抽吸细胞学'],
   },
   {
     id: 'path_008',
@@ -17296,6 +17427,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 1200.0,
     unit: '项',
     description: 'FISH基因检测，肿瘤靶向药物治疗指导',
+    aliases: ['FISH', '荧光原位杂交', 'FISH检测', 'FISH基因检测'],
   },
   {
     id: 'path_010',
@@ -17316,6 +17448,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 3500.0,
     unit: '项',
     description: '二代测序基因检测，肿瘤精准诊疗指导',
+    aliases: ['NGS', '基因检测', '二代测序', '分子病理', '分子检测', '肿瘤基因检测', '高通量测序'],
   },
   {
     id: 'path_012',
@@ -17341,6 +17474,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 800.0,
     unit: '次',
     description: '99mTc-MDP全身骨显像，骨转移瘤筛查',
+    aliases: ['骨扫描', 'ECT', 'ECT骨显像', '全身骨显像', '全身ECT', '骨显像', '全身骨扫描ECT'],
   },
   {
     id: 'nuc_002',
@@ -17351,6 +17485,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 350.0,
     unit: '次',
     description: '甲状腺核素显像，功能评估',
+    aliases: ['甲状腺显像', '甲状腺核素扫描', '甲状腺扫描', '甲状腺ECT', '甲状腺核素显像'],
   },
   {
     id: 'nuc_003',
@@ -17361,6 +17496,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 1200.0,
     unit: '次',
     description: '心肌灌注SPECT显像，冠心病心肌缺血评估',
+    aliases: ['心肌核素', '心肌灌注', 'MPI', '心肌显像', '心肌灌注显像', '心肌灌注扫描'],
   },
   {
     id: 'nuc_004',
@@ -17371,6 +17507,7 @@ export const EXAM_ITEMS: ExamItem[] = [
     price: 7500.0,
     unit: '次',
     description: '正电子发射断层显像，肿瘤分期/疗效评估',
+    aliases: ['PET-CT', 'PETCT', '派特CT', 'PETCT全身', '正电子发射断层扫描', 'PET'],
   },
   {
     id: 'nuc_005',

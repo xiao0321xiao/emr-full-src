@@ -94,6 +94,72 @@ export interface ParsedAuxExamResult {
 
 const SCALE_SUFFIX = '（扫码测评）';
 
+const AUX_EXAM_SCALES_MARKER = '【心理测评】';
+
+/**
+ * 将 auxiliaryExamScales 量表 key 数组编码进 auxiliaryExam 文本末尾。
+ * 用于后端持久化（后端没有 auxiliaryExamScales 字段，复用 auxiliaryExam 文本字段）。
+ * 格式：在末尾追加一行「【心理测评】量表1、量表2（扫码测评）」
+ */
+export function encodeAuxExamScalesIntoText(
+  auxExamText: string,
+  scaleKeys: string[],
+): string {
+  if (!scaleKeys || scaleKeys.length === 0) {
+    // 没有量表时，移除可能存在的旧标记行
+    return removeAuxExamScalesFromText(auxExamText);
+  }
+  const baseText = removeAuxExamScalesFromText(auxExamText);
+  const scaleNames = scaleKeys
+    .map((k) => getAssessmentScaleDisplayName(k))
+    .join('、');
+  const scalesLine = `${AUX_EXAM_SCALES_MARKER}${scaleNames}（扫码测评）`;
+  if (!baseText.trim()) return scalesLine;
+  return `${baseText}\n${scalesLine}`;
+}
+
+/**
+ * 从 auxiliaryExam 文本中移除心理测评标记行（用于重新生成）。
+ */
+function removeAuxExamScalesFromText(text: string): string {
+  if (!text) return '';
+  const lines = text.split('\n').filter((l) => !l.startsWith(AUX_EXAM_SCALES_MARKER));
+  return lines.join('\n').trim();
+}
+
+/**
+ * 从 auxiliaryExam 文本中解码出心理测评量表 key 数组。
+ * 同时返回清理后的 auxiliaryExam 文本（移除了标记行）。
+ */
+export function decodeAuxExamScalesFromText(text: string): {
+  cleanedText: string;
+  scaleKeys: string[];
+} {
+  if (!text || !text.includes(AUX_EXAM_SCALES_MARKER)) {
+    return { cleanedText: text || '', scaleKeys: [] };
+  }
+  const lines = text.split('\n');
+  const keptLines: string[] = [];
+  let scaleKeys: string[] = [];
+  for (const line of lines) {
+    if (line.startsWith(AUX_EXAM_SCALES_MARKER)) {
+      let content = line.slice(AUX_EXAM_SCALES_MARKER.length);
+      content = content.replace(/（扫码测评）/g, '').trim();
+      scaleKeys = extractScaleKeysFromText(content);
+      if (scaleKeys.length === 0) {
+        // 兜底：按分隔符拆分
+        scaleKeys = content
+          .split(/[、,，]/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+      }
+    } else {
+      keptLines.push(line);
+    }
+  }
+  return { cleanedText: keptLines.join('\n'), scaleKeys };
+}
+
 export function parseAuxExamText(
   text: string,
   categories: { key: string; items: { key: string; name: string; isScale?: boolean }[] }[],
@@ -217,6 +283,7 @@ export interface TreatmentPlanItem {
   refused?: boolean;
   surgeryCode?: string;
   department?: string;
+  departments?: string[];
 }
 
 export interface AuxExamState {
@@ -358,7 +425,6 @@ export interface PrescriptionDisplay {
 export function formatTreatmentPlanDisplay(items: TreatmentPlanItem[]): string {
   if (!items || items.length === 0) return '';
   const surgeryItems = items.filter((t) => t.type === 'surgery');
-  const assessmentItem = items.find((t) => t.key === 'psychological-assessment');
   const generalItems = items.filter(
     (t) => t.key !== 'psychological-assessment' && t.type !== 'surgery',
   );
@@ -379,9 +445,6 @@ export function formatTreatmentPlanDisplay(items: TreatmentPlanItem[]): string {
       })
       .join('、');
     parts.push(`手术：${surgeryStr}`);
-  }
-  if (assessmentItem && assessmentItem.details) {
-    parts.push(`心理测评：${assessmentItem.details}`);
   }
   return parts.join('；');
 }
@@ -404,7 +467,6 @@ export const TREATMENT_PLAN_OPTIONS = [
   { key: 'relaxation-mindfulness', name: '放松训练/正念治疗' },
   { key: 'psychodynamic', name: '精神分析/心理动力学治疗' },
   { key: 'hypnotherapy', name: '催眠治疗' },
-  { key: 'psychological-assessment', name: '心理测评' },
 ];
 
 export interface PsychologicalScale {
@@ -476,16 +538,24 @@ export const PSYCHOLOGICAL_ASSESSMENT_SCALES: PsychologicalScale[] = [
  * 找不到时回退到旧版 PSYCHOLOGICAL_ASSESSMENT_SCALES（兼容已保存病历中的旧 key）；
  * 都找不到则直接返回 key。
  */
+/**
+ * 去掉量表名称中的「（自评）」「（他评）」后缀。
+ * 保留「（扫码测评）」等其他后缀。
+ */
+export function stripSelfClinicianSuffix(name: string): string {
+  return name.replace(/[（(](?:自评|他评)[）)]/g, '').trim();
+}
+
 export const getAssessmentScaleDisplayName = (key: string): string => {
   const lowerKey = key.toLowerCase();
   const fullMatch = SCALE_LIST_FOR_EXAM.find(
     (s) => s.key.toLowerCase() === lowerKey,
   );
-  if (fullMatch) return fullMatch.name;
+  if (fullMatch) return stripSelfClinicianSuffix(fullMatch.name);
 
   const legacy = PSYCHOLOGICAL_ASSESSMENT_SCALES.find((x) => x.key === key);
   if (legacy) {
-    if (legacy.englishAbbr) return `${legacy.name}(${legacy.englishAbbr})`;
+    if (legacy.englishAbbr) return stripSelfClinicianSuffix(`${legacy.name}(${legacy.englishAbbr})`);
     return legacy.name;
   }
   return key;
@@ -864,6 +934,7 @@ export interface ClinicRecord {
   familyHistory: string;
   physicalExam: PhysicalExam;
   auxiliaryExam: string;
+  auxiliaryExamScales: string[];
   diagnoses: DiagnosisItem[];
   preliminaryDiagnoses: DiagnosisItem[];
   preliminaryImpressions: PreliminaryImpressionItem[];
@@ -1456,6 +1527,7 @@ export function createEmptyRecord(form: RegistrationForm): ClinicRecord {
        notes: '',
      },
     auxiliaryExam: '',
+    auxiliaryExamScales: [],
     diagnoses: [],
     preliminaryDiagnoses: [],
     preliminaryImpressions: [],

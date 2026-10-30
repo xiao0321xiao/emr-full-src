@@ -22,7 +22,7 @@ import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
-import { extractScaleKeysFromText, convertScaleDetailsToChinese } from '@client/src/data/clinic';
+import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText } from '@client/src/data/clinic';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -154,6 +154,21 @@ export function printClinicRecord(
     return;
   }
 
+  // 从 auxiliaryExam 文本中解码心理测评量表（兼容后端无 auxiliaryExamScales 字段）
+  // 同时清理 auxiliaryExam 文本，避免量表名重复显示
+  const recordWithScales = record as ClinicRecord & { auxiliaryExamScales?: string[] };
+  let effectiveAuxExamScales = recordWithScales.auxiliaryExamScales ?? [];
+  let effectiveAuxExamText = record.auxiliaryExam || '';
+  if (effectiveAuxExamScales.length === 0 && effectiveAuxExamText) {
+    const decoded = decodeAuxExamScalesFromText(effectiveAuxExamText);
+    if (decoded.scaleKeys.length > 0) {
+      effectiveAuxExamScales = decoded.scaleKeys;
+      effectiveAuxExamText = decoded.cleanedText;
+    }
+  }
+  // 使用处理后的值（替换 record 上的引用，避免修改原对象）
+  const effectiveRecord = { ...record, auxiliaryExam: effectiveAuxExamText };
+
   const visitDateStr = formatVisitDate(record.visitDate);
 
   // 初步印象 HTML
@@ -234,10 +249,16 @@ export function printClinicRecord(
             anesthesia?: string;
             surgeon?: string;
             refused?: boolean;
+            department?: string;
+            departments?: string[];
           };
           if (sd.surgeryDate) parts.push(sd.surgeryDate);
           if (sd.anesthesia) parts.push(sd.anesthesia);
           if (sd.surgeon) parts.push(`术者：${resolveSurgeonName(sd.surgeon)}`);
+          const depts = sd.departments && sd.departments.length > 0
+            ? sd.departments.join('、')
+            : sd.department;
+          if (depts) parts.push(`${depts}`);
           const base = parts.length > 0
             ? `${s.name}（${parts.join('，')}）`
             : s.name;
@@ -258,63 +279,36 @@ export function printClinicRecord(
     );
   }
 
-  // 心理测评 + 二维码（嵌入条目内） + 测评结果
+  // 心理测评量表：整合进辅助检查（不再作为独立区块）
+  // 旧数据兼容：从 treatmentPlan 的 psychological-assessment 项读取量表
   const psychItem = treatmentPlan.find(
     (t: ClinicTreatmentItem) => t.key === 'psychological-assessment',
   );
-  let psychAssessmentHtml = '';
-  let qrCodeHtml = '';
-  const safeResults = assessmentResults ?? [];
-  if (psychItem?.details) {
+  // 优先使用 auxiliaryExamScales 字段，兼容旧数据（从 treatmentPlan 的 psychological-assessment 项读取）
+  let psychScaleKeys: string[] = effectiveAuxExamScales;
+  if (psychScaleKeys.length === 0 && psychItem?.details) {
     const rawDetails = convertScaleDetailsToChinese(psychItem.details);
-    const details = appendResultsToScaleNames(rawDetails, safeResults);
-    const psychExtra = psychItem as { refused?: boolean };
-    const psychRefused = Boolean(psychExtra.refused);
-    const psychSuffix = psychRefused ? '（患者拒绝）' : '';
-    // 分数和级别已追加到量表名后，无需单独的 resultLines 区块
-    // 生成二维码（嵌入心理测评条目内部，紧跟详情下方）
-    const scaleKeys = extractScaleKeysFromText(rawDetails);
-    const completedCount = scaleKeys.filter((k: string) =>
-      safeResults.some((r: ClinicAssessmentResult) =>
-        r.scaleKey?.toLowerCase() === k.toLowerCase(),
-      ),
-    ).length;
-    const allCompleted =
-      scaleKeys.length > 0 && completedCount === scaleKeys.length;
-    if (scaleKeys.length > 0 && !allCompleted && !psychRefused) {
-      const patientParams = new URLSearchParams({
-        scales: scaleKeys.join(','),
-        clinicRecordId: record.id,
-      });
-      if (record.patientName) patientParams.set('name', record.patientName);
-      if (record.gender) patientParams.set('gender', record.gender);
-      if (record.age) patientParams.set('age', String(record.age));
-      if (record.department) patientParams.set('department', record.department);
-      const batchUrl = resolveAppUrl(
-        `/clinic/assessment-task?${patientParams.toString()}`,
-      );
-      const qrSvgString = renderToStaticMarkup(
-        <QRCodeSVG
-          value={batchUrl}
-          size={200}
-          level="Q"
-          includeMargin={false}
-        />,
-      );
-      qrCodeHtml = `
-        <div class="treatment-qr">
-          ${qrSvgString}
-          <div class="treatment-qr-text">扫码完成该病历专属测评</div>
-        </div>
-      `;
-    }
-    // 心理测评条目：详情（已含结果） + 二维码（二维码换行显示在文字下方左侧）
-    psychAssessmentHtml = `<div>心理测评：${details}${psychSuffix}${qrCodeHtml ? `<div class="qr-line-break">${qrCodeHtml}</div>` : ''}</div>`;
+    psychScaleKeys = extractScaleKeysFromText(rawDetails);
+  }
+  const safeResults = assessmentResults ?? [];
+
+  // 生成心理测评量表在辅助检查中的显示文本（含结果）
+  let psychAuxExamLines: string[] = [];
+  if (psychScaleKeys.length > 0) {
+    psychAuxExamLines = psychScaleKeys.map((k: string) => {
+      const displayName = getAssessmentScaleDisplayName(k);
+      const resultText = appendResultsToScaleNames(displayName, safeResults);
+      // 如果没有结果（名称未变化），标记为待测评
+      if (resultText === displayName) {
+        return `【待测评】${displayName}（扫码测评）`;
+      }
+      return `${resultText}（扫码测评）`;
+    });
   }
 
-  // 辅助检查 + 二维码（二维码放诊疗意见区，不放抬头）
-  const auxExamRaw = dedupAuxExam(record.auxiliaryExam) || '';
-  const auxExamPrintText = auxExamRaw
+  // 辅助检查 + 心理测评量表 + 二维码
+  const auxExamRaw = dedupAuxExam(effectiveRecord.auxiliaryExam) || '';
+  const auxExamLines = auxExamRaw
     .split('\n')
     .filter((l) => l.trim())
     .map((line) => {
@@ -325,13 +319,12 @@ export function printClinicRecord(
       }
       return line;
     })
-    .filter((l) => l)
-    .join('\n');
-  const auxExamScaleKeys = extractScaleKeysFromText(record.auxiliaryExam || '');
-  const treatmentScaleKeys = psychItem?.details
-    ? extractScaleKeysFromText(convertScaleDetailsToChinese(psychItem.details))
-    : [];
-  const allScaleKeys = Array.from(new Set([...treatmentScaleKeys, ...auxExamScaleKeys]));
+    .filter((l) => l);
+  // 合并：辅助检查原有条目 + 心理测评量表条目
+  const allAuxExamLines = [...auxExamLines, ...psychAuxExamLines];
+  const auxExamPrintText = allAuxExamLines.join('\n');
+  const auxExamScaleKeys = extractScaleKeysFromText(effectiveRecord.auxiliaryExam || '');
+  const allScaleKeys = Array.from(new Set([...auxExamScaleKeys, ...psychScaleKeys]));
   const allScalesCompleted =
     allScaleKeys.length > 0 &&
     allScaleKeys.filter((k: string) =>
@@ -339,10 +332,11 @@ export function printClinicRecord(
         r.scaleKey?.toLowerCase() === k.toLowerCase(),
       ),
     ).length === allScaleKeys.length;
+  // 二维码：放到辅助检查区末尾
   let auxExamQrHtml = '';
-  if (auxExamScaleKeys.length > 0 && !qrCodeHtml && !allScalesCompleted) {
+  if (allScaleKeys.length > 0 && !allScalesCompleted) {
     const auxPatientParams = new URLSearchParams({
-      scales: auxExamScaleKeys.join(','),
+      scales: allScaleKeys.join(','),
       clinicRecordId: record.id,
     });
     if (record.patientName) auxPatientParams.set('name', record.patientName);
@@ -368,17 +362,13 @@ export function printClinicRecord(
     `;
   }
 
-  // 诊疗意见区块：心理测评二维码已嵌入 psychAssessmentHtml 内部（紧跟详情/结果下方）
-  // 辅助检查二维码仅在没有心理测评时放在诊疗意见区底部
-  const hasTreatmentContent =
-    treatmentItems.length > 0 || psychAssessmentHtml || !!auxExamQrHtml;
+  // 诊疗意见区块：心理测评已移至辅助检查区，诊疗意见区不再显示二维码
+  const hasTreatmentContent = treatmentItems.length > 0;
   const treatmentHtml = hasTreatmentContent
     ? `<div class="section">
          <div class="section-label">诊 疗 意 见：</div>
          <div class="section-body indent-list">
            ${treatmentItems.join('')}
-           ${psychAssessmentHtml}
-           ${qrCodeHtml ? '' : auxExamQrHtml}
          </div>
        </div>`
     : '';
@@ -480,31 +470,34 @@ export function printClinicRecord(
     neuroPsychHtmlItems.length > 0
       ? neuroPsychHtmlItems
           .map(
-            (item) => `
+            (item) => {
+              const mainContent = item.items.join('、') || '';
+              const fullContent = item.notes
+                ? mainContent
+                  ? `${mainContent}，${item.notes}`
+                  : item.notes
+                : mainContent;
+              return `
         <div class="neuro-item">
-          <div>${item.label}：${item.items.join('、') || ''}</div>
-          ${
-            item.notes
-              ? `<div class="neuro-notes">补充说明：${item.notes}</div>`
-              : ''
-          }
-        </div>`,
+          <div>${item.label}：${fullContent}</div>
+        </div>`;
+            },
           )
           .join('')
       : '';
 
-  const vitalSigns = physExam?.general
-    ? `一般状况：${physExam.general}`
-      : '心率：80次/分；血压：120/80mmHg；呼吸：18次/分；脉搏：80次/分';
+  const vitalSigns = physExam?.general?.trim()
+    ? `一般状况：${physExam.general.trim()}`
+      : '';
 
   const physicalExamHtml = `<div class="section">
     <div class="section-label">体 格 检 查：</div>
     <div class="section-body indent-text">
-      <div>${vitalSigns}</div>
+      ${vitalSigns ? `<div>${vitalSigns}</div>` : ''}
       <div class="neuro-section">神经精神检查：</div>
       <div class="neuro-list">${neuroPsychHtml}</div>
-      ${physExam?.notes
-        ? `<div class="total-notes">补充说明：${physExam.notes}</div>`
+      ${physExam?.notes?.trim()
+        ? `<div class="total-notes">${physExam.notes.trim()}</div>`
         : ''
       }
     </div>
@@ -899,6 +892,7 @@ export function printClinicRecord(
   ${textSection('家　族　史：', record.familyHistory, true)}
   ${physicalExamHtml}
    ${textSection('辅 助 检 查：', auxExamPrintText || '', true)}
+   ${auxExamQrHtml ? `<div class="section"><div class="section-body indent-list"><div class="qr-line-break">${auxExamQrHtml}</div></div></div>` : ''}
   ${preliminaryDiagnosesHtml}
   ${diagnosesHtml}
   ${treatmentHtml}
