@@ -395,7 +395,22 @@ const ClinicConsultPage = () => {
   const [assessmentDialogOpen, setAssessmentDialogOpen] = useState(false);
   const [assessmentDraft, setAssessmentDraft] = useState<string[]>([]);
   const [assessmentSearch, setAssessmentSearch] = useState('');
+  const [debouncedAssessmentSearch, setDebouncedAssessmentSearch] = useState('');
   const [assessmentCategory, setAssessmentCategory] = useState<string>('all');
+  const [scaleVisibleCount, setScaleVisibleCount] = useState(100);
+
+  // 搜索防抖：300ms 延迟更新 debouncedAssessmentSearch
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedAssessmentSearch(assessmentSearch);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [assessmentSearch]);
+
+  // 切换分类 tab 时重置可见计数
+  useEffect(() => {
+    setScaleVisibleCount(100);
+  }, [assessmentCategory]);
 
   // 手术选择弹窗
   const [surgeryDialogOpen, setSurgeryDialogOpen] = useState(false);
@@ -5347,6 +5362,7 @@ const ClinicConsultPage = () => {
                 type="text"
                 value={assessmentSearch}
                 onChange={(e) => setAssessmentSearch(e.target.value)}
+                onWheel={(e) => { e.stopPropagation(); }}
                 placeholder="搜索量表名称 / 英文缩写 / 分类..."
                 className="w-full pl-8 pr-3 py-1.5 text-sm border border-[#cbd5e0] rounded-[2px] focus:outline-none focus:border-[#3182ce] bg-white"
                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
@@ -5362,7 +5378,7 @@ const ClinicConsultPage = () => {
           {/* 量表列表（分类 tabs + 搜索） */}
           <div className="flex-1 overflow-y-auto flex flex-col">
             {(() => {
-              const q = assessmentSearch.trim().toLowerCase();
+              const q = debouncedAssessmentSearch.trim().toLowerCase();
 
               // 1. 搜索过滤：名称 / key / 分类名
               let filtered: ScaleForExam[] = SCALE_LIST_FOR_EXAM;
@@ -5392,15 +5408,25 @@ const ClinicConsultPage = () => {
                 );
               }
 
-              // 2. 搜索模式：按分类分组展示
+              // 2. 搜索模式：按分类分组展示，最多显示 200 条
               if (q) {
+                const SEARCH_MAX = 200;
+                const truncated = filtered.slice(0, SEARCH_MAX);
                 const grouped = new Map<string, ScaleForExam[]>();
                 for (const cat of SCALE_CATEGORIES) {
-                  const items = filtered.filter((s) => s.category === cat.key);
+                  const items = truncated.filter((s) => s.category === cat.key);
                   if (items.length > 0) grouped.set(cat.name, items);
                 }
                 return (
                   <div className="px-5 py-3 space-y-3">
+                    {filtered.length > SEARCH_MAX && (
+                      <div
+                        className="text-xs text-[#dd6b20] bg-[#fffaf0] border border-[#feebc8] rounded-[2px] px-2 py-1.5"
+                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                      >
+                        搜索结果较多（共 {filtered.length} 条），仅显示前 {SEARCH_MAX} 条，请输入更精确的关键词
+                      </div>
+                    )}
                     {Array.from(grouped.entries()).map(([catName, items]) => (
                       <div key={catName}>
                         <div
@@ -5432,7 +5458,8 @@ const ClinicConsultPage = () => {
                 );
               }
 
-              // 3. 浏览模式：分类 tab + 量表网格
+              // 3. 浏览模式：分类 tab + 量表网格（分批渲染）
+              const visible = filtered.slice(0, scaleVisibleCount);
               return (
                 <>
                   <div className="px-5 py-2 border-b border-[#e2e8f0] bg-[#f7fafc] flex-shrink-0 flex gap-1 flex-wrap">
@@ -5473,7 +5500,7 @@ const ClinicConsultPage = () => {
                   </div>
                   <div className="flex-1 overflow-y-auto px-5 py-3">
                     <div className="flex flex-wrap gap-1.5">
-                      {filtered.map((scale) => {
+                      {visible.map((scale) => {
                         const active = assessmentDraft.includes(scale.key);
                         return (
                           <button
@@ -5489,6 +5516,18 @@ const ClinicConsultPage = () => {
                         );
                       })}
                     </div>
+                    {filtered.length > scaleVisibleCount && (
+                      <div className="mt-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setScaleVisibleCount((prev) => prev + 100)}
+                          className="px-3 py-1 text-xs border border-[#3182ce] text-[#3182ce] bg-white rounded-[2px] hover:bg-[#ebf8ff] transition-colors"
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        >
+                          加载更多（还有 {filtered.length - scaleVisibleCount} 个）
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </>
               );

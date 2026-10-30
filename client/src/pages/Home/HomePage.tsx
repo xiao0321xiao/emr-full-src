@@ -1,6 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, BookOpen, Building2, Pill, QrCode, Search } from 'lucide-react';
+import { Sparkles, BookOpen, Building2, Pill, QrCode, Search, ChevronDown } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { SCALE_CATEGORIES, SCALE_LIST_FOR_EXAM, scales, type ScaleForExam } from '@client/src/data/scales';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
@@ -17,13 +17,27 @@ import {
   DialogTitle,
 } from '@client/src/components/ui/dialog';
 
+const BATCH_SIZE = 50;
+
 const HomePage = () => {
   const navigate = useNavigate();
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [searchKeyword, setSearchKeyword] = useState<string>('');
+  const [debouncedSearchKeyword, setDebouncedSearchKeyword] = useState<string>('');
   const [showQrDialog, setShowQrDialog] = useState(false);
   const [selectedScales, setSelectedScales] = useState<string[]>([]);
   const [qrCategory, setQrCategory] = useState<string>('all');
+  const [visibleCount, setVisibleCount] = useState<number>(BATCH_SIZE);
+  const [expandedQrCategories, setExpandedQrCategories] = useState<Set<string>>(new Set());
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  // 搜索防抖：300ms
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchKeyword(searchKeyword);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchKeyword]);
 
   // 分类简介生成（用于 EXTRA 量表，原 scales 量表有自己的 briefIntro）
   const buildBriefIntro = (scale: ScaleForExam): string => {
@@ -74,7 +88,7 @@ const HomePage = () => {
 
   // 按搜索关键词过滤（搜索时忽略分类，直接在所有量表中搜索；匹配名称或别名）
   const filteredScales = useMemo(() => {
-    const keyword = searchKeyword.trim().toLowerCase();
+    const keyword = debouncedSearchKeyword.trim().toLowerCase();
     if (!keyword) {
       return effectiveCategory === 'all'
         ? displayScales
@@ -89,7 +103,52 @@ const HomePage = () => {
       }
       return false;
     });
-  }, [displayScales, effectiveCategory, searchKeyword]);
+  }, [displayScales, effectiveCategory, debouncedSearchKeyword]);
+
+  // 切换分类或搜索结果变化时，重置可见数量
+  useEffect(() => {
+    setVisibleCount(BATCH_SIZE);
+  }, [effectiveCategory, debouncedSearchKeyword]);
+
+  // 当前可见的量表列表
+  const visibleScales = useMemo(() => {
+    return filteredScales.slice(0, visibleCount);
+  }, [filteredScales, visibleCount]);
+
+  const hasMore = visibleCount < filteredScales.length;
+  const isSearchDebouncing = searchKeyword !== debouncedSearchKeyword;
+
+  // 无限滚动：监听底部 sentinel 元素
+  useEffect(() => {
+    if (!hasMore) return;
+
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) => Math.min(prev + BATCH_SIZE, filteredScales.length));
+        }
+      },
+      { rootMargin: '200px' },
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, filteredScales.length]);
+
+  const toggleQrCategoryExpand = useCallback((catKey: string) => {
+    setExpandedQrCategories((prev) => {
+      const next = new Set(prev);
+      if (next.has(catKey)) {
+        next.delete(catKey);
+      } else {
+        next.add(catKey);
+      }
+      return next;
+    });
+  }, []);
 
   const qrFilteredScales = qrCategory === 'all' || qrCategory === ''
     ? displayScales
@@ -131,6 +190,7 @@ const HomePage = () => {
   const handleOpenQr = () => {
     setSelectedScales([]);
     setQrCategory('all');
+    setExpandedQrCategories(new Set());
     setShowQrDialog(true);
   };
 
@@ -150,10 +210,13 @@ const HomePage = () => {
               className="pl-10 h-10 rounded-lg bg-[#f7fafc] border-gray-200 focus:border-[#3182ce] focus:ring-[#3182ce]/20"
             />
           </div>
-          <div className="max-w-xl mx-auto md:mx-0 mt-2">
+          <div className="max-w-xl mx-auto md:mx-0 mt-2 flex items-center justify-between">
             <span className="text-sm text-[#718096]">
               共 {filteredScales.length} 个量表
             </span>
+            {isSearchDebouncing && (
+              <span className="text-sm text-[#3182ce]">搜索中...</span>
+            )}
           </div>
         </div>
       </div>
@@ -242,11 +305,22 @@ const HomePage = () => {
         </div>
 
         {filteredScales.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredScales.map((scale) => (
-              <ScaleCard key={scale.key} scale={scale} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {visibleScales.map((scale) => (
+                <ScaleCard key={scale.key} scale={scale} />
+              ))}
+            </div>
+            {hasMore ? (
+              <div ref={sentinelRef} className="flex items-center justify-center py-8 text-sm text-[#718096]">
+                已加载 {visibleCount} / 共 {filteredScales.length} 个量表，向下滚动加载更多...
+              </div>
+            ) : filteredScales.length > BATCH_SIZE ? (
+              <div className="text-center py-4 text-sm text-[#718096]">
+                已加载全部 {filteredScales.length} 个量表
+              </div>
+            ) : null}
+          </>
         ) : (
           <div className="flex flex-col items-center justify-center py-20 text-[#718096]">
             <svg
@@ -298,43 +372,59 @@ const HomePage = () => {
                   </Button>
                 ))}
               </div>
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {qrCategory === 'all'
                   ? qrCategories.map((cat) => {
                       const catScales = displayScales.filter((s) => s.category === cat.key);
                       const allChecked = catScales.every((s) => selectedScales.includes(s.key));
+                      const isExpanded = expandedQrCategories.has(cat.key);
                       return (
-                        <div key={cat.key} className="space-y-2">
-                          <div className="flex items-center gap-2 px-2 py-1.5 bg-slate-50 rounded">
+                        <div key={cat.key} className="border border-slate-200 rounded-lg overflow-hidden">
+                          <button
+                            type="button"
+                            onClick={() => toggleQrCategoryExpand(cat.key)}
+                            className="w-full flex items-center gap-2 px-3 py-2 bg-slate-50 hover:bg-slate-100 transition-colors text-left"
+                          >
+                            <ChevronDown
+                              className={`w-4 h-4 text-slate-500 transition-transform flex-shrink-0 ${
+                                isExpanded ? 'rotate-180' : ''
+                              }`}
+                            />
                             <Checkbox
                               id={`cat-${cat.key}`}
                               checked={allChecked}
-                              onCheckedChange={(v) => toggleCategoryAll(cat.key, !!v)}
+                              onCheckedChange={(v) => {
+                                toggleCategoryAll(cat.key, !!v);
+                              }}
+                              onClick={(e) => e.stopPropagation()}
                             />
                             <label
                               htmlFor={`cat-${cat.key}`}
                               className="text-sm font-medium text-slate-700 cursor-pointer flex-1"
+                              onClick={(e) => e.stopPropagation()}
                             >
                               {cat.name}（{catScales.length}个）
                             </label>
-                          </div>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 pl-2">
-                            {catScales.map((scale) => (
-                              <div key={scale.key} className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-50 rounded">
-                                <Checkbox
-                                  id={`qr-scale-${scale.key}`}
-                                  checked={selectedScales.includes(scale.key)}
-                                  onCheckedChange={(v) => toggleScale(scale.key, !!v)}
-                                />
-                                <label
-                                  htmlFor={`qr-scale-${scale.key}`}
-                                  className="text-sm text-slate-600 cursor-pointer flex-1 break-words leading-snug"
-                                >
-                                  {scale.name}
-                                </label>
-                              </div>
-                            ))}
-                          </div>
+                          </button>
+                          {isExpanded && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-0.5 p-2">
+                              {catScales.map((scale) => (
+                                <div key={scale.key} className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-50 rounded">
+                                  <Checkbox
+                                    id={`qr-scale-${scale.key}`}
+                                    checked={selectedScales.includes(scale.key)}
+                                    onCheckedChange={(v) => toggleScale(scale.key, !!v)}
+                                  />
+                                  <label
+                                    htmlFor={`qr-scale-${scale.key}`}
+                                    className="text-sm text-slate-600 cursor-pointer flex-1 break-words leading-snug"
+                                  >
+                                    {scale.name}
+                                  </label>
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       );
                     })

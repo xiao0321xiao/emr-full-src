@@ -174,6 +174,8 @@ export function ExamRequestModal({
   const [activeTab, setActiveTab] = useState<'apply' | 'result'>('apply');
   const [customItemName, setCustomItemName] = useState('');
   const [customItemPrice, setCustomItemPrice] = useState('');
+  const [scaleSearchQuery, setScaleSearchQuery] = useState('');
+  const [debouncedScaleSearch, setDebouncedScaleSearch] = useState('');
 
   // 根据 mode 确定默认 tab
   useEffect(() => {
@@ -211,6 +213,8 @@ export function ExamRequestModal({
       setCurrentRecordId('');
     }
     setSearchQuery('');
+    setScaleSearchQuery('');
+    setDebouncedScaleSearch('');
     setCustomItemName('');
     setCustomItemPrice('');
   }, [open, initialRecordId]);
@@ -227,6 +231,43 @@ export function ExamRequestModal({
 
   // 量表 ExamItem 列表
   const scaleExamItems = useMemo(() => buildScaleExamItems(), []);
+
+  // 心理测评搜索防抖 300ms
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedScaleSearch(scaleSearchQuery);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [scaleSearchQuery]);
+
+  const isScaleSearching = scaleSearchQuery !== debouncedScaleSearch;
+
+  // 心理测评分类专属搜索结果（仅在全局搜索为空时使用）
+  const scaleSearchResults = useMemo(() => {
+    const kw = debouncedScaleSearch.trim().toLowerCase();
+    if (!kw) return [];
+    const filtered = scaleExamItems.filter(
+      (item: ExamItem) =>
+        item.name.toLowerCase().includes(kw) ||
+        item.code.toLowerCase().includes(kw) ||
+        (item.subCategory && item.subCategory.toLowerCase().includes(kw)) ||
+        (item.description && item.description.toLowerCase().includes(kw))
+    );
+    return filtered.slice(0, 100);
+  }, [debouncedScaleSearch, scaleExamItems]);
+
+  // 心理测评搜索匹配总数（用于提示，不受截断影响）
+  const scaleSearchTotalCount = useMemo(() => {
+    const kw = debouncedScaleSearch.trim().toLowerCase();
+    if (!kw) return 0;
+    return scaleExamItems.filter(
+      (item: ExamItem) =>
+        item.name.toLowerCase().includes(kw) ||
+        item.code.toLowerCase().includes(kw) ||
+        (item.subCategory && item.subCategory.toLowerCase().includes(kw)) ||
+        (item.description && item.description.toLowerCase().includes(kw))
+    ).length;
+  }, [debouncedScaleSearch, scaleExamItems]);
 
   // 按分类分组 + 搜索过滤
   const groupedItems = useMemo(() => {
@@ -398,6 +439,8 @@ export function ExamRequestModal({
   const handleReset = () => {
     setSelectedItems([]);
     setSearchQuery('');
+    setScaleSearchQuery('');
+    setDebouncedScaleSearch('');
     setCustomItemName('');
     setCustomItemPrice('');
   };
@@ -581,6 +624,10 @@ export function ExamRequestModal({
                   groupedItems.map((group) => {
                     const selectedCount = categorySelectedCount[group.category] || 0;
                     const totalCount = group.items.length;
+                    const isScaleCategory = group.category === SCALE_CATEGORY_NAME;
+                    const useScaleSearch = isScaleCategory && !searchQuery.trim();
+                    const displayItems = useScaleSearch ? scaleSearchResults : group.items;
+
                     return (
                       <div key={group.category} className="border border-slate-200 rounded-lg overflow-hidden bg-white">
                         {/* 分类标题栏 */}
@@ -594,74 +641,119 @@ export function ExamRequestModal({
                           </span>
                         </div>
 
-                        {/* 按子分组展示项目 */}
-                        <div>
-                          {groupItemsBySubCategory(group.items).map((subGroup) => (
-                            <div key={subGroup.subCategory}>
-                              {/* 子分组标题 */}
-                              <div className="px-3 py-1.5 bg-slate-50/50 border-b border-slate-100">
-                                <span className="text-xs font-medium text-slate-500">
-                                  {subGroup.subCategory}
-                                  <span className="text-slate-400 font-normal ml-1">
-                                    ({subGroup.items.length}项)
-                                  </span>
-                                </span>
-                              </div>
-                              {/* 子分组项目列表 */}
-                              <div className="divide-y divide-slate-100">
-                                {subGroup.items.map((item: ExamItem) => {
-                                  const selected = isItemSelected(item.id);
-                                  return (
-                                    <div
-                                      key={item.id}
-                                      className={`flex items-center gap-3 px-3 py-2.5 transition-colors ${
-                                        selected ? 'bg-blue-50/40' : 'bg-white hover:bg-slate-50'
-                                      } ${isReadonly ? 'cursor-default' : 'cursor-pointer'}`}
-                                      onClick={() => toggleItem(item)}
-                                    >
-                                      {/* 勾选框 */}
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          toggleItem(item);
-                                        }}
-                                        disabled={isReadonly}
-                                        className={`flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${
-                                          selected
-                                            ? 'border-blue-500 bg-blue-500 text-white'
-                                            : 'border-slate-300 hover:border-slate-400'
-                                        } ${isReadonly ? 'opacity-60 cursor-default' : ''}`}
-                                        aria-label={selected ? `取消选择 ${item.name}` : `选择 ${item.name}`}
-                                      >
-                                        {selected && <Check className="w-3.5 h-3.5" />}
-                                      </button>
-
-                                      {/* 项目名称 */}
-                                      <div className="flex-1 min-w-0">
-                                        <div className={`text-sm font-medium truncate ${
-                                          selected ? 'text-slate-800' : 'text-slate-700'
-                                        }`}>
-                                          {item.name}
-                                        </div>
-                                        {item.code && (
-                                          <div className="text-xs text-slate-400 truncate">
-                                            {item.code}
-                                          </div>
-                                        )}
-                                      </div>
-
-                                      {/* 价格 */}
-                                      <div className="flex-shrink-0 text-sm text-emerald-600 font-medium w-20 text-right">
-                                        {item.price > 0 ? `¥${item.price.toFixed(0)}` : '免费'}
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
+                        {/* 心理测评分类专属搜索框（全局搜索为空时显示） */}
+                        {useScaleSearch && (
+                          <div className="px-3 py-2.5 border-b border-slate-200 bg-white">
+                            <div className="relative">
+                              <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
+                              <Input
+                                value={scaleSearchQuery}
+                                onChange={(e) => setScaleSearchQuery(e.target.value)}
+                                placeholder="搜索量表名称、编码或分类..."
+                                className="pl-9 h-9 text-sm"
+                                disabled={isReadonly}
+                              />
                             </div>
-                          ))}
-                        </div>
+                          </div>
+                        )}
+
+                        {/* 心理测评搜索为空时的提示 */}
+                        {useScaleSearch && !debouncedScaleSearch.trim() && !isScaleSearching && (
+                          <div className="px-3 py-8 text-center text-slate-400 text-sm">
+                            请输入关键词搜索量表
+                          </div>
+                        )}
+
+                        {/* 心理测评搜索中状态 */}
+                        {useScaleSearch && isScaleSearching && (
+                          <div className="px-3 py-6 text-center text-slate-400 text-sm">
+                            搜索中...
+                          </div>
+                        )}
+
+                        {/* 心理测评搜索无结果 */}
+                        {useScaleSearch && debouncedScaleSearch.trim() && !isScaleSearching && scaleSearchResults.length === 0 && (
+                          <div className="px-3 py-6 text-center text-slate-400 text-sm">
+                            未找到匹配的量表
+                          </div>
+                        )}
+
+                        {/* 按子分组展示项目 */}
+                        {(!useScaleSearch || (debouncedScaleSearch.trim() && !isScaleSearching && scaleSearchResults.length > 0)) && (
+                          <div>
+                            {groupItemsBySubCategory(displayItems).map((subGroup) => (
+                              <div key={subGroup.subCategory}>
+                                {/* 子分组标题 */}
+                                <div className="px-3 py-1.5 bg-slate-50/50 border-b border-slate-100">
+                                  <span className="text-xs font-medium text-slate-500">
+                                    {subGroup.subCategory}
+                                    <span className="text-slate-400 font-normal ml-1">
+                                      ({subGroup.items.length}项)
+                                    </span>
+                                  </span>
+                                </div>
+                                {/* 子分组项目列表 */}
+                                <div className="divide-y divide-slate-100">
+                                  {subGroup.items.map((item: ExamItem) => {
+                                    const selected = isItemSelected(item.id);
+                                    return (
+                                      <div
+                                        key={item.id}
+                                        className={`flex items-center gap-3 px-3 py-2.5 transition-colors ${
+                                          selected ? 'bg-blue-50/40' : 'bg-white hover:bg-slate-50'
+                                        } ${isReadonly ? 'cursor-default' : 'cursor-pointer'}`}
+                                        onClick={() => toggleItem(item)}
+                                      >
+                                        {/* 勾选框 */}
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            toggleItem(item);
+                                          }}
+                                          disabled={isReadonly}
+                                          className={`flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${
+                                            selected
+                                              ? 'border-blue-500 bg-blue-500 text-white'
+                                              : 'border-slate-300 hover:border-slate-400'
+                                          } ${isReadonly ? 'opacity-60 cursor-default' : ''}`}
+                                          aria-label={selected ? `取消选择 ${item.name}` : `选择 ${item.name}`}
+                                        >
+                                          {selected && <Check className="w-3.5 h-3.5" />}
+                                        </button>
+
+                                        {/* 项目名称 */}
+                                        <div className="flex-1 min-w-0">
+                                          <div className={`text-sm font-medium truncate ${
+                                            selected ? 'text-slate-800' : 'text-slate-700'
+                                          }`}>
+                                            {item.name}
+                                          </div>
+                                          {item.code && (
+                                            <div className="text-xs text-slate-400 truncate">
+                                              {item.code}
+                                            </div>
+                                          )}
+                                        </div>
+
+                                        {/* 价格 */}
+                                        <div className="flex-shrink-0 text-sm text-emerald-600 font-medium w-20 text-right">
+                                          {item.price > 0 ? `¥${item.price.toFixed(0)}` : '免费'}
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            ))}
+                            {/* 搜索结果截断提示 */}
+                            {useScaleSearch && scaleSearchTotalCount > 100 && (
+                              <div className="px-3 py-2 bg-amber-50 border-t border-amber-100 text-xs text-amber-700 text-center">
+                                共 {scaleSearchTotalCount} 条匹配，仅显示前 100 条，请输入更精确的关键词
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })
