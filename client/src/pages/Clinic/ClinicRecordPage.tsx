@@ -13,7 +13,7 @@ import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { diseases } from '@client/src/data/encyclopedia';
 import { medications } from '@client/src/data/medications';
 import { GENERAL_MEDS_BY_KEY } from '@client/src/data/general-medications';
-import { getRecordById, saveRecord, getDiagnosisDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, getDiagnosisDisplay, deleteRecord, type ClinicRecord, type DiagnosisItem, type TreatmentPlanItem, formatPrescriptionDisplay, formatTreatmentPlanDisplay, extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/data/departments-extra';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
@@ -611,23 +611,62 @@ const ClinicRecordPage = () => {
     const { cleanedText: auxExamCleaned, scaleKeys: decodedScaleKeys } = decodeAuxExamScalesFromText(record.auxiliaryExam || '');
     const auxExamDeduped = dedupAuxExam(auxExamCleaned) || '';
     const auxExamAllLines = auxExamDeduped.split('\n').filter((l) => l.trim());
+
+    // 从辅助检查文本中识别心理测评量表行（带"扫码测评"后缀），去掉名称中的（自评）（他评）后缀
+    // 同时收集所有量表 keys 用于二维码判断
+    const auxExamScaleKeys: string[] = [];
     const auxExamDisplayLines = auxExamAllLines.map((line) => {
-      const idx = line.indexOf('：');
-      if (idx === -1 || !line.slice(idx + 1).trim()) {
-        const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
-        if (!name) return '';
-        if (name.startsWith('【待查】') || name.startsWith('[待查]')) {
-          return name;
+      if (!line.includes('（扫码测评）')) {
+        const idx = line.indexOf('：');
+        if (idx === -1 || !line.slice(idx + 1).trim()) {
+          const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
+          if (!name) return '';
+          if (name.startsWith('【待查】') || name.startsWith('[待查]')) {
+            return name;
+          }
+          return `【待查】${name}`;
         }
-        return `【待查】${name}`;
+        return line;
       }
-      return line;
+      // 心理测评量表行：提取名称部分，去掉（自评）（他评）后缀
+      const cleanLine = line.replace('（扫码测评）', '').trim();
+      let name = '';
+      let rest = '';
+      const idx = cleanLine.indexOf('：');
+      if (idx > 0) {
+        name = cleanLine.slice(0, idx).trim();
+        rest = cleanLine.slice(idx);
+      } else {
+        name = cleanLine;
+      }
+      // 去掉【待查】前缀再处理后缀
+      let prefix = '';
+      let pureName = name;
+      if (pureName.startsWith('【待查】')) {
+        prefix = '【待查】';
+        pureName = pureName.slice(4);
+      } else if (pureName.startsWith('[待查]')) {
+        prefix = '[待查]';
+        pureName = pureName.slice(5);
+      }
+      const strippedName = stripSelfClinicianSuffix(pureName);
+      // 从名称中提取量表 key
+      const keysFromName = extractScaleKeysFromText(strippedName);
+      if (keysFromName.length > 0) {
+        for (const k of keysFromName) {
+          if (!auxExamScaleKeys.includes(k)) auxExamScaleKeys.push(k);
+        }
+      }
+      return `${prefix}${strippedName}${rest}（扫码测评）`;
     }).filter((l) => l);
-    // 心理测评量表（优先用 auxiliaryExamScales，否则从 treatmentPlan 中提取）
+
+    // 心理测评量表 keys（优先用辅助检查文本提取的，兼容 auxiliaryExamScales 和旧 treatmentPlan 数据）
     const psychScaleKeys: string[] = [];
     let psychRefused = false;
     if (record.auxiliaryExamScales && record.auxiliaryExamScales.length > 0) {
       psychScaleKeys.push(...record.auxiliaryExamScales);
+    } else if (auxExamScaleKeys.length > 0) {
+      psychScaleKeys.push(...auxExamScaleKeys);
     } else if (decodedScaleKeys.length > 0) {
       psychScaleKeys.push(...decodedScaleKeys);
     } else {
@@ -659,8 +698,10 @@ const ClinicRecordPage = () => {
       }
     }
 
-    // 合并原有辅助检查行和心理测评行
-    const allAuxLines = [...auxExamDisplayLines, ...psychDisplayLines];
+    // 合并：如果量表行已包含在auxExamDisplayLines中（来自辅助检查系统），则不重复添加
+    // 只有当psychDisplayLines来自旧数据（treatmentPlan迁移）时才追加
+    const extraPsychLines = auxExamScaleKeys.length > 0 ? [] : psychDisplayLines;
+    const allAuxLines = [...auxExamDisplayLines, ...extraPsychLines];
 
     // 计算是否有待完成的量表（显示二维码用）
     const pendingScaleKeys = psychScaleKeys.filter((k) =>

@@ -22,7 +22,7 @@ import { getDepartmentDisplayName } from './department-map';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
-import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText } from '@client/src/data/clinic';
+import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix } from '@client/src/data/clinic';
 
 const formatVisitDate = (dateStr: string): string => {
   const now = new Date();
@@ -315,19 +315,45 @@ export function printClinicRecord(
   const auxExamLines = auxExamRaw
     .split('\n')
     .filter((l) => l.trim())
-    .map((line) => {
-      const idx = line.indexOf('：');
-      if (idx === -1 || !line.slice(idx + 1).trim()) {
-        const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
-        return name ? `【待查】${name}` : '';
+    .map((line: string) => {
+      if (!line.includes('（扫码测评）')) {
+        const idx = line.indexOf('：');
+        if (idx === -1 || !line.slice(idx + 1).trim()) {
+          const name = idx === -1 ? line.trim() : line.slice(0, idx).trim();
+          return name ? `【待查】${name}` : '';
+        }
+        return line;
       }
-      return line;
+      // 心理测评量表行：去掉名称中的（自评）（他评）后缀
+      const cleanLine = line.replace('（扫码测评）', '').trim();
+      let name = '';
+      let rest = '';
+      const idx = cleanLine.indexOf('：');
+      if (idx > 0) {
+        name = cleanLine.slice(0, idx).trim();
+        rest = cleanLine.slice(idx);
+      } else {
+        name = cleanLine;
+      }
+      let prefix = '';
+      let pureName = name;
+      if (pureName.startsWith('【待查】')) {
+        prefix = '【待查】';
+        pureName = pureName.slice(4);
+      } else if (pureName.startsWith('[待查]')) {
+        prefix = '[待查]';
+        pureName = pureName.slice(5);
+      }
+      const strippedName = stripSelfClinicianSuffix(pureName);
+      return `${prefix}${strippedName}${rest}（扫码测评）`;
     })
     .filter((l) => l);
-  // 合并：辅助检查原有条目 + 心理测评量表条目
-  const allAuxExamLines = [...auxExamLines, ...psychAuxExamLines];
+  // 从辅助检查文本中提取所有心理测评量表keys（用于二维码判断）
+  const auxExamScaleKeys = extractScaleKeysFromText(auxExamRaw || '');
+  // 合并：只有当辅助检查文本中没有量表行时，才添加psychAuxExamLines（兼容旧数据）
+  const extraPsychLines = auxExamScaleKeys.length > 0 ? [] : psychAuxExamLines;
+  const allAuxExamLines = [...auxExamLines, ...extraPsychLines];
   const auxExamPrintText = allAuxExamLines.join('\n');
-  const auxExamScaleKeys = extractScaleKeysFromText(effectiveRecord.auxiliaryExam || '');
   const allScaleKeys = Array.from(new Set([...auxExamScaleKeys, ...psychScaleKeys]));
   const allScalesCompleted =
     allScaleKeys.length > 0 &&
