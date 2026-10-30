@@ -4826,11 +4826,11 @@ export class HisService implements OnModuleInit {
         return;
       }
 
-      const leiRecordNo = 'MZ20261025018';
+      const seedRecordNos = ['MZ202610242199', 'MZ202610252200', 'MZ20261025018'];
       const [existingSample] = await this.db
         .select({ id: clinicRecords.id })
         .from(clinicRecords)
-        .where(eq(clinicRecords.recordNo, leiRecordNo))
+        .where(inArray(clinicRecords.recordNo, seedRecordNos))
         .limit(1);
       if (existingSample) {
         await this.db.insert(appSettings).values({
@@ -5076,6 +5076,7 @@ export class HisService implements OnModuleInit {
       });
 
       // 雷琪媛 - 妇科门诊常见病例（月经不调、面部痤疮）
+      const leiRecordNo = 'MZ20261025018';
       const leiDepartment = '妇科';
       const leiDoctorName = '乐怡';
 
