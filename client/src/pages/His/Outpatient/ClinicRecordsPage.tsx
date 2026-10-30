@@ -501,8 +501,6 @@ export default function ClinicRecordsPage() {
         removeLocalRecordsByIds([targetId]);
       }
       toast.success('删除成功');
-      removeLocalRecordsByIds([targetId]);
-      toast.success('删除成功');
     } catch (error: unknown) {
       // 失败回滚
       setRecords(previousRecords);
