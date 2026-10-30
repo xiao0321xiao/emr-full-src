@@ -1,0 +1,7 @@
+{"cases": [
+  {"id": 1, "priority": "p0", "description": "打开门诊病历列表，删除一条记录后列表刷新且刷新页面后不再出现"},
+  {"id": 2, "priority": "p0", "description": "打开门诊病历详情打印预览，签名区最左标签完整显示\"医师签名：\""},
+  {"id": 3, "priority": "p0", "description": "打开住院证详情导出图片，无报错提示且导出成功"},
+  {"id": 4, "priority": "p0", "description": "打开手术知情同意书导出图片，无报错提示且导出成功"},
+  {"id": 5, "priority": "p0", "description": "打开手术记录打印预览，术后诊断下方内容紧跟不留大片空白"}
+]}
