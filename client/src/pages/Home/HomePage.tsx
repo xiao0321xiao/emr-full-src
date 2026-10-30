@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Sparkles, BookOpen, Building2, Pill, QrCode } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
-import { SCALE_CATEGORIES, scales } from '@client/src/data/scales';
+import { SCALE_CATEGORIES, SCALE_LIST_FOR_EXAM, scales, type ScaleForExam } from '@client/src/data/scales';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import CategoryTabs from '@client/src/components/CategoryTabs';
 import ScaleCard from '@client/src/components/ScaleCard';
@@ -23,13 +23,43 @@ const HomePage = () => {
   const [selectedScales, setSelectedScales] = useState<string[]>([]);
   const [qrCategory, setQrCategory] = useState<string>('all');
 
-  const allScales = Object.values(scales);
+  // 分类简介生成（用于 EXTRA 量表，原 scales 量表有自己的 briefIntro）
+  const buildBriefIntro = (scale: ScaleForExam): string => {
+    const cat = SCALE_CATEGORIES.find((c) => c.key === scale.category);
+    return `专业心理测评量表，用于评估${cat?.name ?? '心理健康'}相关状态，帮助您了解自身心理状况。`;
+  };
 
-  // 只展示有量表的分类，避免空分类
+  // 将 ScaleForExam 转为卡片展示所需的轻量对象
+  // 对于 scales 中已有的量表，保留原 total 和 briefIntro；EXTRA 量表构造最小展示对象
+  const displayScales = useMemo(() => {
+    return SCALE_LIST_FOR_EXAM.map((s) => {
+      const fullScale = scales[s.key];
+      if (fullScale) {
+        return {
+          key: fullScale.key,
+          name: fullScale.name,
+          category: fullScale.category,
+          total: fullScale.total,
+          briefIntro: fullScale.briefIntro,
+          coverImage: fullScale.coverImage,
+        };
+      }
+      return {
+        key: s.key,
+        name: s.name,
+        category: s.category,
+        total: 20,
+        briefIntro: buildBriefIntro(s),
+        coverImage: '',
+      };
+    });
+  }, []);
+
+  // 展示所有在 SCALE_LIST_FOR_EXAM 中有量表的分类（覆盖 21 个全部分类）
   const validCategories = useMemo(() => {
-    const scaleCategories = new Set(allScales.map((s) => s.category));
+    const scaleCategories = new Set(displayScales.map((s) => s.category));
     return SCALE_CATEGORIES.filter((cat) => scaleCategories.has(cat.key));
-  }, [allScales]);
+  }, [displayScales]);
 
   // 确保当前分类有效，否则回退到第一个有量表的分类
   const effectiveCategory = useMemo(() => {
@@ -40,13 +70,13 @@ const HomePage = () => {
   }, [activeCategory, validCategories]);
 
   const categoryScales = useMemo(
-    () => allScales.filter((s) => s.category === effectiveCategory),
-    [allScales, effectiveCategory],
+    () => displayScales.filter((s) => s.category === effectiveCategory),
+    [displayScales, effectiveCategory],
   );
 
   const qrFilteredScales = qrCategory === 'all'
-    ? allScales
-    : allScales.filter((s) => s.category === qrCategory);
+    ? displayScales
+    : displayScales.filter((s) => s.category === qrCategory);
 
   const activeCategoryName =
     validCategories.find((c) => c.key === effectiveCategory)?.name ?? '';
@@ -58,7 +88,7 @@ const HomePage = () => {
   };
 
   const toggleCategoryAll = (categoryKey: string, checked: boolean) => {
-    const catScales = allScales.filter((s) => s.category === categoryKey).map((s) => s.key);
+    const catScales = displayScales.filter((s) => s.category === categoryKey).map((s) => s.key);
     setSelectedScales((prev) => {
       if (checked) {
         const merged = new Set(prev);
@@ -230,7 +260,7 @@ const HomePage = () => {
               <div className="space-y-3">
                 {qrCategory === 'all'
                   ? validCategories.map((cat) => {
-                      const catScales = allScales.filter((s) => s.category === cat.key);
+                      const catScales = displayScales.filter((s) => s.category === cat.key);
                       const allChecked = catScales.every((s) => selectedScales.includes(s.key));
                       return (
                         <div key={cat.key} className="space-y-2">

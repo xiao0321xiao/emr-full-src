@@ -5,8 +5,13 @@ import type { ScaleConfig } from '@client/src/data/scales';
 import { getScaleIllustration } from '@client/src/components/scale-illustrations';
 import Image from '@client/src/components/ui/image';
 
+export type ScaleCardDisplay = Pick<
+  ScaleConfig,
+  'key' | 'name' | 'category' | 'total' | 'briefIntro' | 'coverImage'
+>;
+
 interface ScaleCardProps {
-  scale: ScaleConfig;
+  scale: ScaleCardDisplay;
 }
 
 const ScaleCard = ({ scale }: ScaleCardProps) => {
@@ -45,7 +50,7 @@ const ScaleCard = ({ scale }: ScaleCardProps) => {
           </span>
         </div>
         <p className="text-sm text-[#4a5568] leading-relaxed mb-4 line-clamp-3 flex-1">
-          {scale.briefIntro || scale.intro}
+          {scale.briefIntro}
         </p>
         <Link
           to={`/assessment/${scale.key}`}

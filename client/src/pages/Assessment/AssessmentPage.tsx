@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Home, Loader2, AlertCircle } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@client/src/components/ui/dialog';
-import { scales } from '@client/src/data/scales';
+import { scales, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
 import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
 import { createAssessment, getPublicSettings, getUserProfile } from '@client/src/api/index';
 import { getClinicRecord } from '@client/src/api/clinic';
@@ -28,7 +28,35 @@ export const AssessmentPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const clinicRecordId = searchParams.get('clinicRecordId');
 
-  const scale = scaleKey ? ensureScaleWithQuestions(scales[scaleKey]) : undefined;
+  const scale = useMemo(() => {
+    if (!scaleKey) return undefined;
+
+    // 1. 先在完整量表中查找
+    if (scales[scaleKey]) {
+      return ensureScaleWithQuestions(scales[scaleKey]);
+    }
+
+    // 2. 在 SCALE_LIST_FOR_EXAM 中查找（EXTRA 量表）
+    const examMatch = SCALE_LIST_FOR_EXAM.find((s) => s.key === scaleKey);
+    if (examMatch) {
+      const minimal: typeof scales[string] = {
+        key: examMatch.key,
+        name: examMatch.name,
+        category: examMatch.category,
+        total: 20,
+        optionType: 4,
+        options: ['没有', '轻度', '中度', '重度'],
+        coverImage: '',
+        briefIntro: '',
+        intro: `本量表为${examMatch.name}，用于评估相关心理状态。请根据您最近一周的实际情况，如实回答以下问题。`,
+        questions: [],
+        scoreRule: { levels: [] },
+      };
+      return ensureScaleWithQuestions(minimal);
+    }
+
+    return undefined;
+  }, [scaleKey]);
 
   const [phase, setPhase] = useState<AssessmentPhase>('info');
   const [userInfo, setUserInfo] = useState<UserInfo>({

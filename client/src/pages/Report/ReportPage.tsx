@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { getAssessment, getPublicSettings } from '@client/src/api';
-import { scales } from '@client/src/data/scales';
+import { scales, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import ReportContent from '@client/src/components/ReportContent';
 import { printReport, exportImage, exportWord } from '@client/src/utils/reportExport';
@@ -58,8 +58,35 @@ const ReportPage: React.FC = () => {
     };
   }, [recordId]);
 
-  const rawScale = record ? scales[record.scaleKey] : null;
-  const scale = rawScale ? ensureScaleWithQuestions(rawScale) : null;
+  const scale = useMemo(() => {
+    if (!record) return null;
+
+    // 1. 先在完整量表中查找
+    if (scales[record.scaleKey]) {
+      return ensureScaleWithQuestions(scales[record.scaleKey]);
+    }
+
+    // 2. 在 SCALE_LIST_FOR_EXAM 中查找（EXTRA 量表）
+    const examMatch = SCALE_LIST_FOR_EXAM.find((s) => s.key === record.scaleKey);
+    if (examMatch) {
+      const minimal: typeof scales[string] = {
+        key: examMatch.key,
+        name: examMatch.name,
+        category: examMatch.category,
+        total: 20,
+        optionType: 4,
+        options: ['没有', '轻度', '中度', '重度'],
+        coverImage: '',
+        briefIntro: '',
+        intro: `本量表为${examMatch.name}，用于评估相关心理状态。`,
+        questions: [],
+        scoreRule: { levels: [] },
+      };
+      return ensureScaleWithQuestions(minimal);
+    }
+
+    return null;
+  }, [record]);
 
   // 基本字段校验：旧记录可能缺关键字段
   const isRecordIncomplete = record && (
