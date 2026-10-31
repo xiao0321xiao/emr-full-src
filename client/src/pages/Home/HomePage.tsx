@@ -94,15 +94,63 @@ const HomePage = () => {
         ? displayScales
         : displayScales.filter((s) => s.category === effectiveCategory);
     }
-    return displayScales.filter((s) => {
-      if (s.name.toLowerCase().includes(keyword)) return true;
-      // 从 SCALE_LIST_FOR_EXAM 中取对应的 aliases
-      const examItem = SCALE_LIST_FOR_EXAM.find((item) => item.key === s.key);
-      if (examItem?.aliases?.some((alias: string) => alias.toLowerCase().includes(keyword))) {
-        return true;
-      }
-      return false;
-    });
+
+    const isAbbrKeyword = /^[a-z][a-z0-9-]{1,8}$/.test(keyword);
+
+    const scored = displayScales
+      .map((s) => {
+        const nameLower = s.name.toLowerCase();
+        let score = 0;
+
+        // 1. 名称中括号内缩写精确匹配（优先级最高）
+        const bracketMatch = s.name.match(/[（(]([A-Za-z0-9\-]+)[)）]/);
+        if (bracketMatch && bracketMatch[1].toLowerCase() === keyword) {
+          score += 100;
+        }
+
+        // 2. 名称包含关键词
+        if (nameLower.includes(keyword)) {
+          // 关键词在开头或紧随括号后，加分
+          if (nameLower.startsWith(keyword)) score += 50;
+          else score += 30;
+        }
+
+        // 3. 别名匹配
+        const examItem = SCALE_LIST_FOR_EXAM.find((item) => item.key === s.key);
+        if (examItem?.aliases) {
+          for (const alias of examItem.aliases) {
+            const aliasLower = alias.toLowerCase();
+            if (aliasLower === keyword) {
+              score += 80; // 别名精确匹配
+              break;
+            }
+            if (isAbbrKeyword) {
+              // 缩写搜索时：别名中作为独立单词出现才算匹配（避免SDS匹配到SDSS）
+              const wordRegex = new RegExp(
+                `(^|[^a-z0-9])${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`,
+                'i',
+              );
+              if (wordRegex.test(alias)) {
+                score += 20;
+                break;
+              }
+            } else if (aliasLower.includes(keyword)) {
+              score += 10;
+              break;
+            }
+          }
+        }
+
+        // 4. key 精确匹配
+        if (s.key.toLowerCase() === keyword) score += 60;
+
+        return { scale: s, score };
+      })
+      .filter((item) => item.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((item) => item.scale);
+
+    return scored;
   }, [displayScales, effectiveCategory, debouncedSearchKeyword]);
 
   // 切换分类或搜索结果变化时，重置可见数量

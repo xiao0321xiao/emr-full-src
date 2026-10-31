@@ -5438,10 +5438,27 @@ const ClinicConsultPage = () => {
                   categoryKeyMap.set(cat.key, cat.name);
                 }
                 filtered = SCALE_LIST_FOR_EXAM.filter((s) => {
-                  const nameHit = s.name.toLowerCase().includes(q);
-                  const keyHit = s.key.toLowerCase().includes(q);
+                  const nameLower = s.name.toLowerCase();
+                  const keyLower = s.key.toLowerCase();
                   const catName = categoryKeyMap.get(s.category) ?? '';
-                  const catHit = catName.toLowerCase().includes(q);
+                  const catLower = catName.toLowerCase();
+
+                  const nameHit = nameLower.includes(q);
+                  const keyHit = keyLower.includes(q);
+                  const catHit = catLower.includes(q);
+
+                  // 缩写关键词时，额外检查括号内缩写精确匹配
+                  const isAbbrKeyword = /^[a-z][a-z0-9-]{1,8}$/.test(q);
+                  if (isAbbrKeyword) {
+                    const bracketMatch = s.name.match(/[（(]([A-Za-z0-9\-]+)[)）]/);
+                    if (bracketMatch && bracketMatch[1].toLowerCase() === q) {
+                      return true; // 括号内缩写精确匹配，命中
+                    }
+                    // 缩写搜索时，name/key 中的匹配需要是独立缩写
+                    if (nameHit || keyHit) return true;
+                    return false;
+                  }
+
                   return nameHit || keyHit || catHit;
                 });
               } else if (assessmentCategory !== 'all') {
