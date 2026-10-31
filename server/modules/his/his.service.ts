@@ -285,6 +285,7 @@ export class HisService implements OnModuleInit {
     // 初始账号 LEKE/010321、admin/123456，角色 admin
     const initAccounts = [
       { username: 'LEKE', password: '010321', realName: '系统管理员', employeeNo: '0001' },
+      { username: 'admin', password: '123456', realName: '管理员', employeeNo: '0002' },
     ];
     for (const acc of initAccounts) {
       try {

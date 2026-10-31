@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, Lock, Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
+import { Image } from '@client/src/components/ui/image';
 import {
   Dialog,
   DialogContent,
@@ -16,9 +18,18 @@ import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 interface HisLoginDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  redirectTo?: string;
+  onSuccess?: () => void;
+  showCancel?: boolean;
 }
 
-export default function HisLoginDialog({ open, onOpenChange }: HisLoginDialogProps) {
+export default function HisLoginDialog({
+  open,
+  onOpenChange,
+  redirectTo = '/his/dashboard',
+  onSuccess,
+  showCancel = false,
+}: HisLoginDialogProps) {
   const { login, isAuthenticated } = useHisAuth();
   const navigate = useNavigate();
   const [employeeNo, setEmployeeNo] = useState('');
@@ -41,9 +52,10 @@ export default function HisLoginDialog({ open, onOpenChange }: HisLoginDialogPro
   useEffect(() => {
     if (open && isAuthenticated) {
       onOpenChange(false);
-      navigate('/his/dashboard');
+      navigate(redirectTo);
+      onSuccess?.();
     }
-  }, [open, isAuthenticated, navigate, onOpenChange]);
+  }, [open, isAuthenticated, navigate, onOpenChange, redirectTo, onSuccess]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,7 +75,8 @@ export default function HisLoginDialog({ open, onOpenChange }: HisLoginDialogPro
     if (success) {
       toast.success('登录成功');
       onOpenChange(false);
-      navigate('/his/dashboard');
+      navigate(redirectTo);
+      onSuccess?.();
     } else {
       setError('工号或密码错误');
     }
@@ -73,12 +86,17 @@ export default function HisLoginDialog({ open, onOpenChange }: HisLoginDialogPro
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[420px]">
+        <div className="flex flex-col items-center mb-4">
+          <div className="w-16 h-16 mb-3">
+            <Image src={nailongEmblem} alt="医院院徽" className="w-full h-full rounded-full object-cover" />
+          </div>
+        </div>
         <DialogHeader>
-          <DialogTitle className="text-center text-lg font-bold text-[#dd6b20]">
-            奶龙国第一人民医院 HIS 系统登录
+          <DialogTitle className="text-center text-lg font-bold" style={{ color: '#dd6b20' }}>
+            奶龙国第一人民医院 HIS 系统
           </DialogTitle>
-          <DialogDescription className="text-center">
-            请使用您的工号登录 HIS 系统
+          <DialogDescription className="text-center text-sm">
+            请使用工号登录医院系统
           </DialogDescription>
         </DialogHeader>
 
@@ -137,14 +155,16 @@ export default function HisLoginDialog({ open, onOpenChange }: HisLoginDialogPro
             >
               {loading ? '登录中...' : '登 录'}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-              className="h-11 px-5 text-slate-500 border-slate-300"
-            >
-              取消
-            </Button>
+            {showCancel && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+                className="h-11 px-5 text-slate-500 border-slate-300"
+              >
+                取消
+              </Button>
+            )}
           </div>
 
         </form>

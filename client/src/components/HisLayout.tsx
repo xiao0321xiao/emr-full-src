@@ -569,14 +569,7 @@ export default function HisLayout() {
             </div>
           ))}
         </nav>
-        <div className="border-t border-slate-700 py-2 px-3 space-y-1.5 flex-shrink-0">
-          <NavLink
-            to="/hospital"
-            className="flex items-center text-sm text-slate-300 hover:text-white"
-          >
-            <LayoutGrid size={16} className="mr-2" />
-            返回医院导航
-          </NavLink>
+        <div className="border-t border-slate-700 py-2 px-3 flex-shrink-0">
           <NavLink
             to="/hospital"
             className="flex items-center text-sm text-slate-300 hover:text-white"
