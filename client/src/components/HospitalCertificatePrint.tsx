@@ -1,11 +1,13 @@
 import React from 'react';
 import type { HospitalCertificate } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
+import stampImg from '@client/src/assets/hospital-stamp.gif';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
   className?: string;
   embedded?: boolean;
+  stamped?: boolean;
 }
 
 const formatDate = (dateStr?: string): string => {
@@ -47,6 +49,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   data,
   className = '',
   embedded = false,
+  stamped = false,
 }) => {
   const FONT = '"SimSun", "宋体", serif';
   const FONT_SIZE = 22;
@@ -285,6 +288,23 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                   height: 44,
                 }}
               >
+                {stamped && (
+                  <Image
+                    src={stampImg}
+                    alt="业务专用章"
+                    style={{
+                      position: 'absolute',
+                      left: '50%',
+                      top: '50%',
+                      transform: 'translate(-50%, -50%)',
+                      width: '100px',
+                      height: '100px',
+                      zIndex: 0,
+                      opacity: 1,
+                      pointerEvents: 'none',
+                    }}
+                  />
+                )}
                 {data.doctorSignature ? (
                   <div
                     style={{
@@ -297,6 +317,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                       alignItems: 'center',
                       justifyContent: 'center',
                       overflow: 'hidden',
+                      zIndex: 1,
                     }}
                   >
                     <Image
@@ -324,6 +345,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                       fontSize: 26,
                       color: '#000',
                       whiteSpace: 'nowrap',
+                      zIndex: 1,
                     }}
                   >
                     {data.prescribingDoctorName || ''}
