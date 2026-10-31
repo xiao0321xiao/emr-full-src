@@ -165,13 +165,13 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
         <div style={{ color: '#000', fontSize: FONT_SIZE, fontFamily: FONT }}>
           {/* 第1行：姓名 / 性别 / 年龄（无下划线） */}
           <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT }}>
-            <span style={{ display: 'inline-block', width: '32%' }}>
-              姓名：{data.patientName || ''}
+            <span style={{ display: 'inline-block', width: '34%' }}>
+              姓{'　'}{'　'}名：{data.patientName || ''}
             </span>
-            <span style={{ display: 'inline-block', width: '32%' }}>
+            <span style={{ display: 'inline-block', width: '30%', paddingLeft: '1em' }}>
               性别：{data.patientGender || ''}
             </span>
-            <span style={{ display: 'inline-block', width: '32%' }}>
+            <span style={{ display: 'inline-block', width: '30%', paddingLeft: '1em' }}>
               年龄：{data.patientAge || ''}岁
             </span>
           </div>
@@ -184,7 +184,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           {/* 第3行：联系人 / 联系人电话（无下划线） */}
           <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT }}>
             <span style={{ display: 'inline-block', width: '48%' }}>
-              联系人：{data.contactPerson || ''}
+              联 {' '}系 {' '}人：{data.contactPerson || ''}
             </span>
             <span style={{ display: 'inline-block', width: '48%' }}>
               联系人电话：{data.contactPersonPhone || ''}

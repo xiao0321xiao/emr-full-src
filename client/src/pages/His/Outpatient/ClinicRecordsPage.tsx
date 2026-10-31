@@ -58,7 +58,13 @@ import { Image } from '@client/src/components/ui/image';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
-import { extractScaleKeysFromText } from '@client/src/data/clinic';
+import {
+  extractScaleKeysFromText,
+  decodeAuxExamScalesFromText,
+  encodeAuxExamScalesIntoText,
+  PSYCHOLOGICAL_ASSESSMENT_SCALES,
+  getAssessmentScaleDisplayName,
+} from '@client/src/data/clinic';
 import { printClinicRecord } from '@client/src/utils/clinic-print';
 import {
   DoctorSelect,
@@ -158,6 +164,9 @@ export default function ClinicRecordsPage() {
 
   const [assessmentResultsMap, setAssessmentResultsMap] = useState<Record<string, ClinicAssessmentResult[]>>({});
   const [detailAssessmentResults, setDetailAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
+  const [editScaleKeys, setEditScaleKeys] = useState<string[]>([]);
+  const [scaleSearchOpen, setScaleSearchOpen] = useState(false);
+  const [scaleKeyword, setScaleKeyword] = useState('');
   const [detailAssessmentLoading, setDetailAssessmentLoading] = useState(false);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
 
@@ -303,7 +312,7 @@ export default function ClinicRecordsPage() {
         prescriptions: full.prescriptions,
         treatmentPlan: full.treatmentPlan,
       });
-      // 加载测评结果
+      setEditScaleKeys(decodeAuxExamScalesFromText(full.auxiliaryExam).scaleKeys);
       setDetailAssessmentLoading(true);
       try {
         const results = await getAssessmentsByClinicRecordId(full.id);
@@ -370,6 +379,7 @@ export default function ClinicRecordsPage() {
         prescriptions: full.prescriptions,
         treatmentPlan: full.treatmentPlan,
       });
+      setEditScaleKeys(decodeAuxExamScalesFromText(full.auxiliaryExam).scaleKeys);
       setEditing(true);
     } catch (err: unknown) {
       logger.error('加载病历详情失败', err);
@@ -410,6 +420,8 @@ export default function ClinicRecordsPage() {
       prescriptions: detailRecord.prescriptions,
       treatmentPlan: detailRecord.treatmentPlan,
     });
+    setEditScaleKeys(decodeAuxExamScalesFromText(detailRecord.auxiliaryExam).scaleKeys);
+    setEditing(true);
   };
 
   const handleDeleteClick = (record: ClinicRecord) => {
@@ -519,7 +531,12 @@ export default function ClinicRecordsPage() {
     if (!detailRecord) return;
     setSaving(true);
     try {
-      await updateClinicRecord(detailRecord.id, editForm);
+      const auxExamWithScales = encodeAuxExamScalesIntoText(
+        editForm.auxiliaryExam || '',
+        editScaleKeys,
+      );
+      const saveData = { ...editForm, auxiliaryExam: auxExamWithScales };
+      await updateClinicRecord(detailRecord.id, saveData);
       toast.success('保存成功');
       setEditing(false);
       // 刷新列表
@@ -1328,9 +1345,102 @@ export default function ClinicRecordsPage() {
                   <h3 className="font-semibold text-slate-700 mb-2 text-sm">
                     辅助检查
                   </h3>
-                  {editing
-                    ? renderEditField('', 'auxiliaryExam', editForm.auxiliaryExam || '', true)
-                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.auxiliaryExam || '-'}</p>}
+                  {editing ? (
+                    <div className="space-y-3">
+                      {renderEditField('', 'auxiliaryExam', editForm.auxiliaryExam || '', true)}
+                      <div className="pt-2 border-t border-slate-100">
+                        <div className="text-xs text-slate-500 mb-2">心理测评</div>
+                        <div className="space-y-1.5 mb-2">
+                          {editScaleKeys.length === 0 ? (
+                            <span className="text-sm text-slate-400">暂无心理测评项目</span>
+                          ) : (
+                            editScaleKeys.map((scaleKey: string, i: number) => (
+                              <div
+                                key={scaleKey}
+                                className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
+                              >
+                                <span className="text-slate-800">
+                                  {getAssessmentScaleDisplayName(scaleKey)}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="text-slate-400 hover:text-red-500"
+                                  onClick={() =>
+                                    setEditScaleKeys((prev) =>
+                                      prev.filter((_, idx) => idx !== i),
+                                    )
+                                  }
+                                  aria-label="删除量表"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                        <div className="relative">
+                          <Input
+                            placeholder="搜索并添加心理测评量表..."
+                            value={scaleKeyword}
+                            onChange={(e) => {
+                              setScaleKeyword(e.target.value);
+                              setScaleSearchOpen(true);
+                            }}
+                            onFocus={() => setScaleSearchOpen(true)}
+                            onBlur={() => {
+                              setTimeout(() => setScaleSearchOpen(false), 150);
+                            }}
+                            className="text-sm"
+                          />
+                          {scaleSearchOpen && scaleKeyword && (
+                            <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                              {PSYCHOLOGICAL_ASSESSMENT_SCALES.filter((s) => {
+                                const kw = scaleKeyword.toLowerCase();
+                                return (
+                                  !editScaleKeys.includes(s.key) &&
+                                  (s.name.toLowerCase().includes(kw) ||
+                                    s.englishAbbr.toLowerCase().includes(kw))
+                                );
+                              }).length === 0 ? (
+                                <div className="px-3 py-2 text-sm text-slate-400">无匹配结果</div>
+                              ) : (
+                                PSYCHOLOGICAL_ASSESSMENT_SCALES.filter((s) => {
+                                  const kw = scaleKeyword.toLowerCase();
+                                  return (
+                                    !editScaleKeys.includes(s.key) &&
+                                    (s.name.toLowerCase().includes(kw) ||
+                                      s.englishAbbr.toLowerCase().includes(kw))
+                                  );
+                                })
+                                  .slice(0, 10)
+                                  .map((s) => (
+                                    <div
+                                      key={s.key}
+                                      role="button"
+                                      tabIndex={0}
+                                      className="px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer"
+                                      onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        setEditScaleKeys((prev) => [...prev, s.key]);
+                                        setScaleKeyword('');
+                                        setScaleSearchOpen(false);
+                                      }}
+                                    >
+                                      <span className="text-slate-800">{s.name}</span>
+                                      <span className="text-slate-400 ml-2 text-xs">
+                                        {s.englishAbbr}
+                                      </span>
+                                    </div>
+                                  ))
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.auxiliaryExam || '-'}</p>
+                  )}
                 </div>
 
                 {/* 诊断 */}
