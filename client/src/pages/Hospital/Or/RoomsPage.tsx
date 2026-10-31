@@ -70,7 +70,18 @@ export default function RoomsPage() {
     try {
       const parsed = JSON.parse(raw);
       const normalized = normalizeRooms(parsed);
-      if (JSON.stringify(normalized) !== raw) {
+      let changed = JSON.stringify(normalized) !== raw;
+
+      // 一次性迁移：所有手术间状态重置为空闲
+      const migrateKey = 'or_rooms_status_migrated_v1';
+      if (!window.localStorage.getItem(migrateKey)) {
+        const reset = normalized.map((r: OperationRoom) => ({ ...r, status: '空闲' as const, remark: r.status === '维护中' ? '' : r.remark }));
+        setRooms(reset);
+        window.localStorage.setItem(migrateKey, '1');
+        return;
+      }
+
+      if (changed) {
         setRooms(normalized);
       }
     } catch {

@@ -370,6 +370,36 @@ export default function SurgeryRequestPage() {
       createdAt: new Date().toISOString(),
     };
     setRequests((prev) => [...prev, newRequest]);
+
+    // 同步写入手术排班数据
+    try {
+      const raw = localStorage.getItem('or_surgeries');
+      const surgeries = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(surgeries)) {
+        const scheduleRecord = {
+          id: `SCH${newRequest.id}`,
+          room: '',
+          startTime: '08:00',
+          duration: 2,
+          patient: newRequest.patient,
+          surgeries: newRequest.surgeries,
+          surgeon: newRequest.doctor,
+          type: newRequest.dept,
+          anesthesiaType: newRequest.anesthesiaType,
+          surgeryDate: newRequest.date,
+          status: '已申请',
+          requestId: newRequest.id,
+          gender: newRequest.gender,
+          age: newRequest.age,
+          dept: newRequest.dept,
+        };
+        surgeries.push(scheduleRecord);
+        localStorage.setItem('or_surgeries', JSON.stringify(surgeries));
+      }
+    } catch {
+      // 写入失败不影响申请主流程
+    }
+
     setShowAddDialog(false);
     resetForm();
     toast.success(`手术申请已提交：${formData.patient} - ${formData.surgeries.filter((s) => s.trim()).join('、')}`);
@@ -856,14 +886,53 @@ export default function SurgeryRequestPage() {
         </div>
       </Card>
 
-      {/* 新增弹窗 */}
+      {/* 新增弹窗 - 左编辑 + 右A4实时预览 */}
       <Dialog open={showAddDialog} onOpenChange={(o) => { setShowAddDialog(o); if (!o) resetForm(); }}>
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>新增手术申请</DialogTitle>
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
+          <DialogHeader className="px-5 pt-4 pb-2">
+            <DialogTitle className="text-base font-medium">新增手术申请</DialogTitle>
           </DialogHeader>
-          {renderForm()}
-          <DialogFooter>
+          <div className="grid grid-cols-1 lg:grid-cols-[48%_52%] h-[calc(92vh-120px)]">
+            {/* 左侧编辑表单 */}
+            <div className="overflow-y-auto border-r border-slate-200 px-5 py-4">
+              {renderForm()}
+            </div>
+            {/* 右侧A4实时预览 */}
+            <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+              <div
+                style={{
+                  width: '210mm',
+                  minHeight: '297mm',
+                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                  flexShrink: 0,
+                  background: '#fff',
+                }}
+              >
+                <SurgeryRequestPrint
+                  data={{
+                    id: '预览',
+                    patient: formData.patient || '—',
+                    gender: formData.gender,
+                    age: Number(formData.age) || 0,
+                    dept: formData.dept || '—',
+                    bedNo: formData.bedNo || '',
+                    patientNo: formData.patientNo || '',
+                    surgeries: formData.surgeries.filter((s) => s.trim()),
+                    level: formData.level,
+                    date: formData.date,
+                    doctor: formData.doctor || '—',
+                    urgency: formData.urgency,
+                    anesthesiaType: formData.anesthesiaType,
+                    diagnosis: formData.diagnosis,
+                    directorSignName: '',
+                    anesthesiologistSignName: '',
+                    createdAt: '',
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
             <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
             <Button onClick={handleSubmitAdd}>提交申请</Button>
           </DialogFooter>
@@ -964,14 +1033,53 @@ export default function SurgeryRequestPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 编辑弹窗 */}
+      {/* 编辑弹窗 - 左编辑 + 右A4实时预览 */}
       <Dialog open={showEditDialog} onOpenChange={(o) => { setShowEditDialog(o); if (!o) setEditItem(null); }}>
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>编辑手术申请</DialogTitle>
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
+          <DialogHeader className="px-5 pt-4 pb-2">
+            <DialogTitle className="text-base font-medium">编辑手术申请</DialogTitle>
           </DialogHeader>
-          {renderForm()}
-          <DialogFooter>
+          <div className="grid grid-cols-1 lg:grid-cols-[48%_52%] h-[calc(92vh-120px)]">
+            {/* 左侧编辑表单 */}
+            <div className="overflow-y-auto border-r border-slate-200 px-5 py-4">
+              {renderForm()}
+            </div>
+            {/* 右侧A4实时预览 */}
+            <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+              <div
+                style={{
+                  width: '210mm',
+                  minHeight: '297mm',
+                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                  flexShrink: 0,
+                  background: '#fff',
+                }}
+              >
+                <SurgeryRequestPrint
+                  data={{
+                    id: editItem?.id || '预览',
+                    patient: formData.patient || '—',
+                    gender: formData.gender,
+                    age: Number(formData.age) || 0,
+                    dept: formData.dept || '—',
+                    bedNo: formData.bedNo || '',
+                    patientNo: formData.patientNo || '',
+                    surgeries: formData.surgeries.filter((s) => s.trim()),
+                    level: formData.level,
+                    date: formData.date,
+                    doctor: formData.doctor || '—',
+                    urgency: formData.urgency,
+                    anesthesiaType: formData.anesthesiaType,
+                    diagnosis: formData.diagnosis,
+                    directorSignName: editItem?.directorSignName || '',
+                    anesthesiologistSignName: editItem?.anesthesiologistSignName || '',
+                    createdAt: editItem?.createdAt || '',
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
             <Button variant="outline" onClick={() => { setShowEditDialog(false); setEditItem(null); }}>取消</Button>
             <Button onClick={handleSubmitEdit}>保存修改</Button>
           </DialogFooter>

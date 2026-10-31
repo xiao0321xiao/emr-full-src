@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -59,12 +59,20 @@ const menuItems: MenuItem[] = [
 
 export default function LisLayout() {
   const location = useLocation();
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({
-    query: true,
-  });
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    for (const item of menuItems) {
+      if (item.children && item.children.some((c) => location.pathname.startsWith(c.path))) {
+        setExpandedKey(item.key);
+        return;
+      }
+    }
+    setExpandedKey(null);
+  }, [location.pathname]);
 
   const toggle = (key: string) => {
-    setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
+    setExpandedKey((prev) => (prev === key ? null : key));
   };
 
   const isActive = (path?: string, children?: { path: string }[]) => {
@@ -104,10 +112,10 @@ export default function LisLayout() {
                     <span className="mr-3">{item.icon}</span>
                     <span>{item.label}</span>
                   </span>
-                  {expanded[item.key] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  {expandedKey === item.key ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
               )}
-              {item.children && expanded[item.key] && (
+              {item.children && expandedKey === item.key && (
                 <div className="bg-slate-900/50">
                   {item.children.map((child) => (
                     <NavLink

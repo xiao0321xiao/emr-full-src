@@ -367,8 +367,8 @@ export default function ConsentSurgeryPage() {
          .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
          .patient-info { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; background: #fafafa; }
          .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-         .risk-list { margin: 8px 0; padding-left: 20px; column-count: 2; column-gap: 24px; }
-         .risk-list li { margin: 4px 0; break-inside: avoid; }
+         .risk-list { margin: 8px 0; padding-left: 20px; column-count: 2; column-gap: 24px; text-align: left; }
+         .risk-list li { margin: 4px 0; break-inside: avoid; text-align: left; }
            .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 40px; }
            .signature-col { flex: 1; display: flex; flex-direction: column; }
            .signature-row { display: flex; align-items: flex-end; gap: 8px; }
@@ -378,7 +378,7 @@ export default function ConsentSurgeryPage() {
             .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; margin-left: 72px; }
             .signature-label-row { font-size: 14px; margin-bottom: 4px; line-height: 1.4; }
            .seal-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 42mm; height: 42mm; z-index: 0; pointer-events: none; opacity: 1; }
-           .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; padding: 8mm 0 4mm 0; margin-top: -8mm; break-inside: avoid; page-break-inside: avoid; }
+           .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; min-height: 42mm; padding: 4mm 0; break-inside: avoid; page-break-inside: avoid; overflow: visible; }
           .seal-date-text { position: relative; z-index: 1; }
       </style></head><body>
        <div class="print-header">
@@ -412,9 +412,9 @@ export default function ConsentSurgeryPage() {
         ${otherRisks ? `<li>${otherRisks}</li>` : ''}
       </ul>
       <div class="section-title">替代治疗方案</div>
-      <div style="white-space:pre-wrap;">${alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}</div>
+      <div style="white-space:pre-wrap;text-align:left;">${alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}</div>
       <div class="section-title">患者/家属意见</div>
-      <div>${consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : '我已详细阅读并理解以上内容，不同意手术。'}</div>
+      <div style="text-align:left;">${consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : '我已详细阅读并理解以上内容，不同意手术。'}</div>
         <div class="signature-block" style="${familyRelation === '本人' ? 'justify-content:center;' : ''}">
            <div class="signature-col">
              <div class="signature-row">
@@ -450,7 +450,7 @@ export default function ConsentSurgeryPage() {
              </div>
            </div>
          </div>
-         <div style="margin-top:24px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
+         <div style="margin-top:16px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;overflow:visible;">
             <div class="seal-date-wrap">
               <img src="${hospitalSeal}" class="seal-stamp" alt="医院公章" />
               <div class="seal-date-text">日期：${consentDate || new Date().toLocaleDateString('zh-CN')}</div>
@@ -543,9 +543,16 @@ export default function ConsentSurgeryPage() {
              margin: 15mm;
            }
            [data-seal-area],
-           .seal-area {
+           .seal-area,
+           [data-print-content] .seal-date-wrap {
              break-inside: avoid;
              page-break-inside: avoid;
+             overflow: visible !important;
+           }
+           [data-print-content] .card,
+           [data-print-content] .card-content,
+           [data-print-content] .overflow-hidden {
+             overflow: visible !important;
            }
             .print-header {
              text-align: center !important;
@@ -896,7 +903,7 @@ export default function ConsentSurgeryPage() {
                   <AlertTriangle className="w-4 h-4 text-amber-500" />
                   手术风险及可能发生的并发症
                 </label>
-                <p className="text-xs text-slate-500 mb-3">
+                <p className="text-xs text-slate-500 mb-3 text-left">
                   医生已向我详细告知以下手术风险，我已充分理解：
                 </p>
                 <div className="border border-slate-200 rounded-lg p-4 bg-amber-50/30 space-y-2">
@@ -949,7 +956,7 @@ export default function ConsentSurgeryPage() {
                   患者/家属意见
                 </label>
                 <div className="border border-slate-200 rounded-lg p-4 bg-blue-50/30">
-                  <p className="text-sm text-slate-700 mb-3 leading-relaxed">
+                  <p className="text-sm text-slate-700 mb-3 leading-relaxed text-left">
                     我已详细了解上述病情、手术方案、麻醉方式、手术风险及替代治疗方案。
                     经慎重考虑，我<span className="font-bold text-blue-600">（同意 / 不同意）</span>接受手术治疗。
                     我理解手术过程中可能出现各种情况，如遇紧急情况或术前未预料到的情况，
@@ -1055,16 +1062,16 @@ export default function ConsentSurgeryPage() {
                        </div>
                     </div>
                       <div 
-                        className="text-right mt-3 flex items-end justify-end"
-                        style={{ breakInside: 'avoid', pageBreakInside: 'avoid', marginTop: '-8mm' }}
+                        className="text-right mt-2 flex items-end justify-end"
+                        style={{ breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}
                       >
-                         <div className="relative inline-block px-4 text-center" style={{ padding: '8mm 0 4mm 0', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                         <div className="relative inline-block px-4 text-center" style={{ minHeight: '42mm', minWidth: '240px', padding: '4mm 0', breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}>
                             {/* 公章：42mm，水平垂直居中于日期中央 */}
                            <Image
                              src={hospitalSeal}
                              alt="医院公章"
                              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                             style={{ width: '42mm', height: '42mm', opacity: 1 }}
+                             style={{ width: '42mm', height: '42mm', opacity: 1, zIndex: 0 }}
                            />
                           <label className="relative z-10 text-sm text-slate-600 mb-1 block text-left">
                             <Calendar className="w-3.5 h-3.5 inline mr-1" />
@@ -1227,6 +1234,7 @@ export default function ConsentSurgeryPage() {
             paddingLeft: '20px',
             columnCount: 2,
             columnGap: '24px',
+            textAlign: 'left',
           }}
         >
           {selectedRisks.length > 0
@@ -1256,7 +1264,7 @@ export default function ConsentSurgeryPage() {
         >
           替代治疗方案
         </div>
-        <div style={{ whiteSpace: 'pre-wrap' }}>
+        <div style={{ whiteSpace: 'pre-wrap', textAlign: 'left' }}>
           {alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}
         </div>
 
@@ -1272,7 +1280,7 @@ export default function ConsentSurgeryPage() {
         >
           患者/家属意见
         </div>
-        <div>
+        <div style={{ textAlign: 'left' }}>
           {consentOpinion === 'agree'
             ? '我已详细阅读并理解以上内容，自愿同意手术。'
             : '我已详细阅读并理解以上内容，不同意手术。'}
@@ -1459,10 +1467,14 @@ export default function ConsentSurgeryPage() {
         {/* 公章+日期 */}
         <div
           style={{
-            marginTop: '24px',
+            marginTop: '16px',
             display: 'flex',
             justifyContent: 'flex-end',
+            breakInside: 'avoid',
+            pageBreakInside: 'avoid',
+            overflow: 'visible',
           }}
+          data-seal-area="true"
         >
           <div
             style={{
@@ -1470,8 +1482,11 @@ export default function ConsentSurgeryPage() {
               display: 'inline-block',
               minWidth: '240px',
               textAlign: 'center',
-              padding: '8mm 0 4mm 0',
-              marginTop: '-8mm',
+              minHeight: '42mm',
+              padding: '4mm 0',
+              breakInside: 'avoid',
+              pageBreakInside: 'avoid',
+              overflow: 'visible',
             }}
           >
             <Image

@@ -143,19 +143,25 @@ function getCurrentDoctor() {
 
 export default function EmrLayout() {
   const location = useLocation();
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({
-    dashboard: true,
-    inpatient: true,
-    quality: true,
-  });
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [doctor, setDoctor] = useState({ name: '乐可', department: '全科医学科' });
 
   useEffect(() => {
     setDoctor(getCurrentDoctor());
   }, []);
 
+  useEffect(() => {
+    for (const item of menuItems) {
+      if (item.children && item.children.some((c) => location.pathname.startsWith(c.path))) {
+        setExpandedKey(item.key);
+        return;
+      }
+    }
+    setExpandedKey(null);
+  }, [location.pathname]);
+
   const toggle = (key: string) => {
-    setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
+    setExpandedKey((prev) => (prev === key ? null : key));
   };
 
   const isActive = (path?: string, children?: { path: string }[]) => {
@@ -195,10 +201,10 @@ export default function EmrLayout() {
                     <span className="mr-3">{item.icon}</span>
                     <span>{item.label}</span>
                   </span>
-                  {expanded[item.key] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  {expandedKey === item.key ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                 </button>
               )}
-              {item.children && expanded[item.key] && (
+              {item.children && expandedKey === item.key && (
                 <div className="bg-slate-900/50">
                   {item.children.map((child) => (
                     <NavLink
