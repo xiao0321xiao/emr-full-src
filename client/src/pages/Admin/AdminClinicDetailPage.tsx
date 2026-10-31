@@ -28,10 +28,32 @@ import {
   Undo2,
   X,
   Search,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 import { formatAge } from '@client/src/utils/format-age';
+import { AUXILIARY_EXAM_CATEGORIES } from '@client/src/data/auxiliary-exam';
+import { parseAuxExamText } from '@client/src/data/clinic';
+import type { ParsedAuxExamResult } from '@client/src/data/clinic';
+import { Checkbox } from '@client/src/components/ui/checkbox';
+import { Input } from '@client/src/components/ui/input';
+import { Button } from '@client/src/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from '@client/src/components/ui/tabs';
+
 
 const DEPARTMENT_OPTIONS = [
   { value: '精神科', label: '精神科' },
@@ -124,6 +146,20 @@ const AdminClinicDetailPage: React.FC = () => {
   const printRef = useRef<HTMLDivElement>(null);
   const [doctorDeptFilter, setDoctorDeptFilter] = useState('');
 
+  // 辅助检查编辑器状态
+  const [auxExamState, setAuxExamState] = useState<ParsedAuxExamResult>({
+    checked: {},
+    customNames: {},
+    other: '',
+  });
+  const [examDialogOpen, setExamDialogOpen] = useState(false);
+  const [scaleDialogOpen, setScaleDialogOpen] = useState(false);
+  const [examDialogTab, setExamDialogTab] = useState('');
+  const [examDialogSearch, setExamDialogSearch] = useState('');
+  const [scaleDialogTab, setScaleDialogTab] = useState('');
+  const [scaleDialogSearch, setScaleDialogSearch] = useState('');
+  const [dialogSelected, setDialogSelected] = useState<Set<string>>(new Set());
+
   useEffect(() => {
     if (!isAdmin) {
       navigate('/admin/login', { replace: true });
@@ -201,7 +237,10 @@ const AdminClinicDetailPage: React.FC = () => {
     setError('');
     setSaveSuccess(false);
     try {
-      await adminUpdateClinicRecord(id, editForm);
+      // 序列化辅助检查状态为文本后保存
+      const auxExamText = serializeAuxExam(auxExamState);
+      const saveForm = { ...editForm, auxiliaryExam: auxExamText };
+      await adminUpdateClinicRecord(id, saveForm);
       setSaveSuccess(true);
       setIsEditing(false);
       // 重新拉取最新数据
@@ -241,6 +280,9 @@ const AdminClinicDetailPage: React.FC = () => {
        diagnoses: record.diagnoses ? [...record.diagnoses] : [],
        prescriptions: record.prescriptions ? [...record.prescriptions] : [],
      });
+     // 解析辅助检查文本为结构化状态
+     const parsed = parseAuxExamText(record.auxiliaryExam || '', AUXILIARY_EXAM_CATEGORIES);
+     setAuxExamState(parsed);
      setIsEditing(true);
      setSaveSuccess(false);
    };
@@ -250,6 +292,174 @@ const AdminClinicDetailPage: React.FC = () => {
     value: string,
   ) => {
     setEditForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  // ===== 辅助检查编辑器 =====
+  const GENERAL_PRESET_RESULTS = [
+    '正常',
+    '未见明显异常',
+    '轻度异常',
+    '异常',
+    '明显异常',
+  ];
+
+  // 非心理测评的分类（添加检查弹窗用）
+  const examCategories = AUXILIARY_EXAM_CATEGORIES.filter(
+    (c) => !c.items.every((item) => item.isScale),
+  );
+  // 心理测评分类（添加量表弹窗用）
+  const scaleCategories = AUXILIARY_EXAM_CATEGORIES.filter((c) =>
+    c.items.some((item) => item.isScale),
+  );
+
+  // 通过 key 查找检查项信息
+  const findExamItemByKey = (
+    key: string,
+  ): { item: typeof AUXILIARY_EXAM_CATEGORIES[number]['items'][number]; categoryName: string } | null => {
+    for (const cat of AUXILIARY_EXAM_CATEGORIES) {
+      const item = cat.items.find((it) => it.key === key);
+      if (item) {
+        return { item, categoryName: cat.name };
+      }
+    }
+    return null;
+  };
+
+  // 序列化辅助检查状态为文本（可被 parseAuxExamText 解析）
+  const serializeAuxExam = (state: ParsedAuxExamResult): string => {
+    const lines: string[] = [];
+    // 已选检查项
+    for (const [key, info] of Object.entries(state.checked)) {
+      if (!info.checked) continue;
+      const name = state.customNames[key] || findExamItemByKey(key)?.item.name || key;
+      if (info.result) {
+        lines.push(`${name}：${info.result}`);
+      } else {
+        lines.push(`【待查】${name}`);
+      }
+    }
+    // 其他说明
+    if (state.other.trim()) {
+      lines.push(`其他：${state.other.trim()}`);
+    }
+    return lines.join('\n');
+  };
+
+  // 打开添加检查弹窗
+  const openExamDialog = () => {
+    const initial = new Set<string>();
+    for (const [key, info] of Object.entries(auxExamState.checked)) {
+      if (info.checked && !key.startsWith('custom-exam-') && !key.startsWith('scale-')) {
+        initial.add(key);
+      }
+    }
+    setDialogSelected(initial);
+    if (examCategories.length > 0) {
+      setExamDialogTab(examCategories[0].key);
+    }
+    setExamDialogSearch('');
+    setExamDialogOpen(true);
+  };
+
+  // 打开添加心理测评弹窗
+  const openScaleDialog = () => {
+    const initial = new Set<string>();
+    for (const [key, info] of Object.entries(auxExamState.checked)) {
+      if (info.checked && key.startsWith('scale-')) {
+        initial.add(key);
+      }
+    }
+    setDialogSelected(initial);
+    if (scaleCategories.length > 0) {
+      setScaleDialogTab(scaleCategories[0].key);
+    }
+    setScaleDialogSearch('');
+    setScaleDialogOpen(true);
+  };
+
+  // 添加选中的检查项到已选列表
+  const addExamItemsFromDialog = (isScale: boolean) => {
+    setAuxExamState((prev) => {
+      const newChecked = { ...prev.checked };
+      // 先移除所有同类的已选项（非custom），再重新添加
+      const prefix = isScale ? 'scale-' : '';
+      if (!isScale) {
+        // 移除所有非 scale、非 custom 的已选项
+        for (const key of Object.keys(newChecked)) {
+          if (!key.startsWith('scale-') && !key.startsWith('custom-exam-')) {
+            if (!dialogSelected.has(key)) {
+              // 保留已有的结果信息，只保留选中的
+            }
+          }
+        }
+      }
+      // 用更简单的策略：dialogSelected 中的都确保存在且 checked=true
+      for (const key of dialogSelected) {
+        if (!newChecked[key]) {
+          newChecked[key] = {
+            checked: true,
+            result: '',
+            examSite: '',
+            clinicalPurpose: '',
+            clinicalDiagnosis: '',
+          };
+        } else {
+          newChecked[key] = { ...newChecked[key], checked: true };
+        }
+      }
+      // 对于非 custom、同类的项，如果不在 dialogSelected 中且之前是勾选状态，取消勾选
+      // 但这样用户之前已编辑好的结果会丢失，所以改为只加不减
+      // 用户可以在表格中单独删除
+      return { ...prev, checked: newChecked };
+    });
+    if (isScale) {
+      setScaleDialogOpen(false);
+    } else {
+      setExamDialogOpen(false);
+    }
+  };
+
+  // 删除已选检查项
+  const removeExamItem = (key: string) => {
+    setAuxExamState((prev) => {
+      const newChecked = { ...prev.checked };
+      delete newChecked[key];
+      const newCustomNames = { ...prev.customNames };
+      delete newCustomNames[key];
+      return { ...prev, checked: newChecked, customNames: newCustomNames };
+    });
+  };
+
+  // 更新检查项结果
+  const updateExamResult = (key: string, result: string) => {
+    setAuxExamState((prev) => {
+      const newChecked = { ...prev.checked };
+      if (newChecked[key]) {
+        newChecked[key] = { ...newChecked[key], result };
+      }
+      return { ...prev, checked: newChecked };
+    });
+  };
+
+  // 获取已选检查项列表（按分类排序）
+  const getSelectedExamList = (): { key: string; name: string; categoryName: string; result: string; isScale: boolean; presetResults: string[] }[] => {
+    const list: { key: string; name: string; categoryName: string; result: string; isScale: boolean; presetResults: string[] }[] = [];
+    for (const [key, info] of Object.entries(auxExamState.checked)) {
+      if (!info.checked) continue;
+      const found = findExamItemByKey(key);
+      const name = auxExamState.customNames[key] || found?.item.name || key;
+      const categoryName = found ? found.categoryName : '自定义检查';
+      const isScale = found?.item.isScale || false;
+      const presetResults = found?.item.presetResults || GENERAL_PRESET_RESULTS;
+      list.push({ key, name, categoryName, result: info.result, isScale, presetResults });
+    }
+    // 按分类名排序，心理测评放最后
+    list.sort((a, b) => {
+      if (a.isScale && !b.isScale) return 1;
+      if (!a.isScale && b.isScale) return -1;
+      return a.categoryName.localeCompare(b.categoryName);
+    });
+    return list;
   };
 
   if (!isAdmin) return null;
@@ -940,14 +1150,109 @@ const AdminClinicDetailPage: React.FC = () => {
                  辅助检查
                </h3>
                {isEditing ? (
-                 <textarea
-                   rows={4}
-                   value={editForm.auxiliaryExam || ''}
-                   onChange={(e) =>
-                     updateField('auxiliaryExam', e.target.value)
-                   }
-                   className={textareaClass}
-                 />
+                 <div className="space-y-3">
+                   {/* 操作按钮 */}
+                   <div className="flex items-center gap-2 flex-wrap">
+                     <Button
+                       variant="outline"
+                       size="sm"
+                       onClick={openExamDialog}
+                       className="text-[13px]"
+                     >
+                       <Plus className="w-4 h-4 mr-1" />
+                       添加检查
+                     </Button>
+                     <Button
+                       variant="outline"
+                       size="sm"
+                       onClick={openScaleDialog}
+                       className="text-[13px]"
+                     >
+                       <Plus className="w-4 h-4 mr-1" />
+                       添加心理测评
+                     </Button>
+                   </div>
+
+                   {/* 已选项目表格 */}
+                   {getSelectedExamList().length > 0 ? (
+                     <div className="border border-gray-200 rounded-md overflow-hidden">
+                       <div className="bg-gray-50 border-b border-gray-200 grid grid-cols-12 text-[13px] text-gray-600 font-medium">
+                         <div className="col-span-2 px-3 py-2">类型</div>
+                         <div className="col-span-4 px-3 py-2">项目名称</div>
+                         <div className="col-span-4 px-3 py-2">结果</div>
+                         <div className="col-span-2 px-3 py-2 text-center">操作</div>
+                       </div>
+                       {getSelectedExamList().map((item) => (
+                         <div
+                           key={item.key}
+                           className="grid grid-cols-12 text-[13px] border-b border-gray-100 last:border-b-0 items-center"
+                         >
+                           <div className="col-span-2 px-3 py-2">
+                             <span
+                               className={`inline-block px-2 py-0.5 text-[12px] rounded-full ${
+                                 item.isScale
+                                   ? 'bg-purple-100 text-purple-700'
+                                   : 'bg-blue-50 text-blue-700'
+                               }`}
+                             >
+                               {item.categoryName}
+                             </span>
+                           </div>
+                           <div className="col-span-4 px-3 py-2 text-gray-800 font-medium truncate">
+                             {item.name}
+                           </div>
+                           <div className="col-span-4 px-3 py-2">
+                             <ComboboxSelect
+                               value={item.result}
+                               onChange={(val) => updateExamResult(item.key, val)}
+                               options={item.presetResults
+                                 .filter(Boolean)
+                                 .map((r) => ({ value: r, label: r }))}
+                               placeholder="待查"
+                               allowCustom
+                               allowClear
+                               clearLabel="清除（恢复待查）"
+                               size="sm"
+                               ariaLabel={`${item.name}结果`}
+                             />
+                           </div>
+                           <div className="col-span-2 px-3 py-2 text-center">
+                             <button
+                               onClick={() => removeExamItem(item.key)}
+                               className="text-gray-400 hover:text-red-500 transition-colors"
+                               aria-label={`删除${item.name}`}
+                             >
+                               <Trash2 className="w-4 h-4" />
+                             </button>
+                           </div>
+                         </div>
+                       ))}
+                     </div>
+                   ) : (
+                     <div className="text-center py-6 text-[13px] text-gray-400 border border-dashed border-gray-200 rounded-md">
+                       暂无检查项，点击上方按钮添加
+                     </div>
+                   )}
+
+                   {/* 其他说明 */}
+                   <div>
+                     <label className="text-[13px] text-gray-600 font-medium mb-1 block">
+                       其他/补充说明
+                     </label>
+                     <textarea
+                       rows={2}
+                       value={auxExamState.other}
+                       onChange={(e) =>
+                         setAuxExamState((prev) => ({
+                           ...prev,
+                           other: e.target.value,
+                         }))
+                       }
+                       placeholder="其他需要补充说明的内容"
+                       className={textareaClass}
+                     />
+                   </div>
+                 </div>
                 ) : (
                   <p className="text-[14px] text-gray-800 leading-relaxed">
                     {(() => {
@@ -1358,6 +1663,178 @@ const AdminClinicDetailPage: React.FC = () => {
             <p className="text-gray-500 text-[14px]">未找到该病历记录</p>
           </div>
         )}
+
+        {/* 添加检查弹窗 */}
+        <Dialog open={examDialogOpen} onOpenChange={setExamDialogOpen}>
+          <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+            <DialogHeader>
+              <DialogTitle>添加检查项目</DialogTitle>
+            </DialogHeader>
+            <div className="flex items-center gap-2 mb-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder="搜索检查项目名称..."
+                  value={examDialogSearch}
+                  onChange={(e) => setExamDialogSearch(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+            </div>
+            {examCategories.length > 0 && (
+              <Tabs value={examDialogTab} onValueChange={setExamDialogTab} className="flex-1 flex flex-col min-h-0">
+                <TabsList className="flex-wrap h-auto">
+                  {examCategories.map((cat) => (
+                    <TabsTrigger key={cat.key} value={cat.key} className="text-[13px] py-1.5">
+                      {cat.name}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                {examCategories.map((cat) => (
+                  <TabsContent key={cat.key} value={cat.key} className="flex-1 min-h-0 overflow-y-auto mt-2">
+                    <div className="space-y-1">
+                      {cat.items
+                        .filter((item) => {
+                          if (!examDialogSearch.trim()) return true;
+                          const q = examDialogSearch.toLowerCase();
+                          if (item.name.toLowerCase().includes(q)) return true;
+                          if (item.aliases?.some((a) => a.toLowerCase().includes(q))) return true;
+                          return false;
+                        })
+                        .map((item) => (
+                          <label
+                            key={item.key}
+                            className="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-gray-50 cursor-pointer transition-colors"
+                          >
+                            <Checkbox
+                              checked={dialogSelected.has(item.key)}
+                              onCheckedChange={(checked) => {
+                                setDialogSelected((prev) => {
+                                  const next = new Set(prev);
+                                  if (checked) {
+                                    next.add(item.key);
+                                  } else {
+                                    next.delete(item.key);
+                                  }
+                                  return next;
+                                });
+                              }}
+                            />
+                            <span className="text-[14px] text-gray-800 flex-1">{item.name}</span>
+                          </label>
+                        ))}
+                      {cat.items.filter((item) => {
+                        if (!examDialogSearch.trim()) return true;
+                        const q = examDialogSearch.toLowerCase();
+                        if (item.name.toLowerCase().includes(q)) return true;
+                        if (item.aliases?.some((a) => a.toLowerCase().includes(q))) return true;
+                        return false;
+                      }).length === 0 && (
+                        <div className="text-center py-8 text-[13px] text-gray-400">
+                          未找到匹配的检查项目
+                        </div>
+                      )}
+                    </div>
+                  </TabsContent>
+                ))}
+              </Tabs>
+            )}
+            <DialogFooter className="pt-3 border-t border-gray-100">
+              <Button variant="outline" onClick={() => setExamDialogOpen(false)}>
+                取消
+              </Button>
+              <Button onClick={() => addExamItemsFromDialog(false)} style={{ backgroundColor: '#3182ce' }}>
+                确定
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 添加心理测评弹窗 */}
+        <Dialog open={scaleDialogOpen} onOpenChange={setScaleDialogOpen}>
+          <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+            <DialogHeader>
+              <DialogTitle>添加心理测评量表</DialogTitle>
+            </DialogHeader>
+            <div className="flex items-center gap-2 mb-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder="搜索量表名称..."
+                  value={scaleDialogSearch}
+                  onChange={(e) => setScaleDialogSearch(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+            </div>
+            {scaleCategories.length > 0 && (
+              <Tabs value={scaleDialogTab} onValueChange={setScaleDialogTab} className="flex-1 flex flex-col min-h-0">
+                <TabsList className="flex-wrap h-auto">
+                  {scaleCategories.map((cat) => (
+                    <TabsTrigger key={cat.key} value={cat.key} className="text-[13px] py-1.5">
+                      {cat.name}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                {scaleCategories.map((cat) => (
+                  <TabsContent key={cat.key} value={cat.key} className="flex-1 min-h-0 overflow-y-auto mt-2">
+                    <div className="space-y-1">
+                      {cat.items
+                        .filter((item) => {
+                          if (!scaleDialogSearch.trim()) return true;
+                          const q = scaleDialogSearch.toLowerCase();
+                          if (item.name.toLowerCase().includes(q)) return true;
+                          if (item.aliases?.some((a) => a.toLowerCase().includes(q))) return true;
+                          return false;
+                        })
+                        .map((item) => (
+                          <label
+                            key={item.key}
+                            className="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-gray-50 cursor-pointer transition-colors"
+                          >
+                            <Checkbox
+                              checked={dialogSelected.has(item.key)}
+                              onCheckedChange={(checked) => {
+                                setDialogSelected((prev) => {
+                                  const next = new Set(prev);
+                                  if (checked) {
+                                    next.add(item.key);
+                                  } else {
+                                    next.delete(item.key);
+                                  }
+                                  return next;
+                                });
+                              }}
+                            />
+                            <span className="text-[14px] text-gray-800 flex-1">{item.name}</span>
+                          </label>
+                        ))}
+                      {cat.items.filter((item) => {
+                        if (!scaleDialogSearch.trim()) return true;
+                        const q = scaleDialogSearch.toLowerCase();
+                        if (item.name.toLowerCase().includes(q)) return true;
+                        if (item.aliases?.some((a) => a.toLowerCase().includes(q))) return true;
+                        return false;
+                      }).length === 0 && (
+                        <div className="text-center py-8 text-[13px] text-gray-400">
+                          未找到匹配的量表
+                        </div>
+                      )}
+                    </div>
+                  </TabsContent>
+                ))}
+              </Tabs>
+            )}
+            <DialogFooter className="pt-3 border-t border-gray-100">
+              <Button variant="outline" onClick={() => setScaleDialogOpen(false)}>
+                取消
+              </Button>
+              <Button onClick={() => addExamItemsFromDialog(true)} style={{ backgroundColor: '#3182ce' }}>
+                确定
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );
