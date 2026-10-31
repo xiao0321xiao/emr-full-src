@@ -1,6 +1,7 @@
 import React from 'react';
 import type { HospitalCertificate } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
+import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 
 interface HospitalCertificatePrintProps {
@@ -30,7 +31,8 @@ const conditionLabel = (condition?: string): string => {
  */
 const formatDiagnosisList = (raw?: string): string => {
   if (!raw?.trim()) return '';
-  let parts = raw.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  const stripped = stripIcdCodeFromText(raw);
+  let parts = stripped.split(/\n+/).map((s) => s.trim()).filter(Boolean);
   parts = parts.flatMap((p) =>
     p.split(/[；;、]/).map((s) => s.trim()).filter(Boolean)
   );

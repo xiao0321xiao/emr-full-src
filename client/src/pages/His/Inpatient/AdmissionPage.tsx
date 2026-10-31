@@ -57,7 +57,7 @@ import HospitalCertificatePrint from '@client/src/components/HospitalCertificate
 import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
 import { Switch } from '@client/src/components/ui/switch';
-import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+import { getDiagnosisDisplayName, stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { generateWardName } from '@client/src/utils/ward-name';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
@@ -1387,7 +1387,7 @@ export default function AdmissionPage() {
                           {cert.targetDepartment}
                         </td>
                         <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
-                          {cert.diagnosis || '-'}
+                          {cert.diagnosis ? stripIcdCodeFromText(cert.diagnosis) : '-'}
                         </td>
                         <td className="px-3 py-2 text-slate-600">
                           {cert.doctorName}
@@ -1456,7 +1456,7 @@ export default function AdmissionPage() {
                           来自：{record.fromDepartment}
                         </td>
                         <td className="px-3 py-2 text-slate-600 max-w-[180px] truncate">
-                          {record.diagnosis || '-'}
+                          {record.diagnosis ? stripIcdCodeFromText(record.diagnosis) : '-'}
                         </td>
                         <td className="px-3 py-2 text-slate-600">
                           {record.fromDoctor}
