@@ -973,6 +973,8 @@ export default function AdmissionPage() {
               @page { size: A4; margin: 15mm 18mm; }
               body { margin: 0; padding: 0; }
               * { box-sizing: border-box; }
+              .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
+              .cert-line { page-break-inside: avoid; break-inside: avoid; }
             `}</style>
           </head>
           <body>

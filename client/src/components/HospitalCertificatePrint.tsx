@@ -73,7 +73,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
       };
 
   return (
-    <div className={className} style={{ fontFamily: FONT }} data-single-page-cert="true">
+    <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
         {/* 顶部区域：医院名 + 住院证（均居中），登记号（右上角小字号） */}
         <div style={{ position: 'relative', textAlign: 'center', marginBottom: 4 }}>
@@ -256,7 +256,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           </div>
 
           {/* 医生签字：横线居右，签名居中在横线内 */}
-          <div style={{ marginTop: 30, display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ marginTop: 30, display: 'flex', justifyContent: 'flex-end' }} className="no-break-inside">
             <div
               style={{
                 display: 'flex',
@@ -335,7 +335,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
         </div>
 
         {/* 底部粗黑横线 */}
-        <div style={{ borderBottom: '3px solid #000', marginTop: 30 }} />
+        <div style={{ borderBottom: '3px solid #000', marginTop: 30 }} className="no-break-inside" />
       </div>
     </div>
   );
