@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, ChevronDown, X, Plus } from 'lucide-react';
+import { Search, ChevronDown, X, Plus, Check } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
@@ -32,6 +32,10 @@ export interface SearchableSelectProps<T> {
   onSearch?: (keyword: string) => void;
   showChips?: boolean;
   disableClientFilter?: boolean;
+  /** 多选确认模式：打开后勾选不立即生效，点确认才提交，点取消则还原 */
+  confirmMode?: boolean;
+  /** 确认模式下的确认回调，未传则仍调用 onChange */
+  onConfirm?: (items: T[]) => void;
 }
 
 export function SearchableSelect<T extends object>({
@@ -56,22 +60,37 @@ export function SearchableSelect<T extends object>({
    onSearch,
    showChips = false,
    disableClientFilter = false,
+   confirmMode = false,
+   onConfirm,
   }: SearchableSelectProps<T>) {
   const [open, setOpen] = useState(false);
    const [search, setSearch] = useState('');
    const searchInputRef = useRef<HTMLInputElement>(null);
    const listRef = useRef<HTMLDivElement>(null);
+  // 多选确认模式下的临时选中项
+  const [tempValues, setTempValues] = useState<string[]>([]);
+  // 是否刚打开过（用于同步初始 tempValues）
+  const openedOnceRef = useRef(false);
 
   const valueArr = useMemo(
     () => (multiple ? (value as string[]) : value ? [value as string] : []),
     [value, multiple]
   );
 
+  // 多选确认模式：当前操作的 values（打开弹窗期间的临时状态）
+  const workingValues = multiple && confirmMode ? tempValues : valueArr;
+
   const getVal = (item: T, key: keyof T): unknown => item[key];
 
   const selectedItems = useMemo(
     () => items.filter((item) => valueArr.includes(String(getVal(item, valueKey)))),
     [items, valueArr, valueKey]
+  );
+
+  // 确认模式下的临时选中 items
+  const tempSelectedItems = useMemo(
+    () => items.filter((item) => tempValues.includes(String(getVal(item, valueKey)))),
+    [items, tempValues, valueKey]
   );
 
   const filteredItems = useMemo(() => {
@@ -93,24 +112,58 @@ export function SearchableSelect<T extends object>({
   }, [search, onSearch]);
 
   const isSelected = (item: T): boolean =>
-    valueArr.includes(String(getVal(item, valueKey)));
+    workingValues.includes(String(getVal(item, valueKey)));
 
   const handleSelect = (item: T) => {
     if (multiple) {
-      const current = value as string[];
+      const current = (multiple && confirmMode ? tempValues : value) as string[];
       const itemVal = String(getVal(item, valueKey));
       const next = current.includes(itemVal)
         ? current.filter((v) => v !== itemVal)
         : [...current, itemVal];
-      const nextItems = items.filter((it) =>
-        next.includes(String(getVal(it, valueKey)))
-      );
-      onChange(nextItems);
+      if (confirmMode) {
+        setTempValues(next);
+      } else {
+        const nextItems = items.filter((it) =>
+          next.includes(String(getVal(it, valueKey)))
+        );
+        onChange(nextItems);
+      }
     } else {
       onChange(item);
       setOpen(false);
       setSearch('');
     }
+  };
+
+  // 确认模式：打开时同步初始值，取消时清空临时值
+  const handleOpenChange = (o: boolean) => {
+    if (disabled) return;
+    if (o && multiple && confirmMode) {
+      setTempValues(valueArr.slice());
+      openedOnceRef.current = true;
+    }
+    if (!o && multiple && confirmMode) {
+      // 外部点击关闭 → 视为取消，保留原值
+      // 不主动 setTempValues，保持关闭时状态一致
+    }
+    setOpen(o);
+  };
+
+  const handleConfirm = () => {
+    if (!multiple || !confirmMode) return;
+    const nextItems = items.filter((it) =>
+      tempValues.includes(String(getVal(it, valueKey)))
+    );
+    if (onConfirm) onConfirm(nextItems);
+    onChange(nextItems);
+    setOpen(false);
+    setSearch('');
+  };
+
+  const handleCancel = () => {
+    setTempValues([]);
+    setOpen(false);
   };
 
   const handleCreate = () => {
@@ -121,6 +174,9 @@ export function SearchableSelect<T extends object>({
     }
     setSearch('');
     if (!multiple) setOpen(false);
+    if (multiple && confirmMode) {
+      setTempValues((prev) => [...prev, kw]);
+    }
   };
 
   const handleRemove = (itemVal: string, e: React.MouseEvent) => {
@@ -208,7 +264,7 @@ export function SearchableSelect<T extends object>({
   const showCreateOption = allowCreate && search.trim().length > 0;
 
   return (
-    <Popover open={open} onOpenChange={(o) => !disabled && setOpen(o)}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -396,6 +452,37 @@ export function SearchableSelect<T extends object>({
             </>
           )}
         </div>
+
+          {/* 多选确认模式底部操作栏 */}
+          {multiple && confirmMode && (
+            <div className="flex items-center justify-between px-3 py-2 border-t border-slate-200 bg-slate-50 flex-shrink-0 -mx-2 -mb-2 mt-2 rounded-b-md">
+              <span className="text-xs text-slate-500">
+                已选{' '}
+                <span className="font-semibold text-blue-600">
+                  {tempValues.length}
+                </span>{' '}
+                项
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleCancel}
+                  className="h-7 text-xs"
+                >
+                  取消
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={handleConfirm}
+                  disabled={tempValues.length === 0}
+                  className="h-7 text-xs bg-blue-600 hover:bg-blue-700"
+                >
+                  确认
+                </Button>
+              </div>
+            </div>
+          )}
       </PopoverContent>
     </Popover>
   );

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -98,6 +98,16 @@ export default function HrpLayout() {
     setExpanded((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  useEffect(() => {
+    const next: Record<string, boolean> = {};
+    for (const item of menuItems) {
+      if (item.children && item.children.some((c) => location.pathname.startsWith(c.path))) {
+        next[item.key] = true;
+      }
+    }
+    setExpanded((prev) => ({ ...prev, ...next }));
+  }, [location.pathname]);
+
   return (
     <div className="flex h-screen bg-slate-100 overflow-hidden">
       <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0">
@@ -154,9 +164,9 @@ export default function HrpLayout() {
           ))}
         </nav>
         <div className="border-t border-slate-700 p-3">
-          <NavLink to="/his" className="flex items-center text-sm text-slate-300 hover:text-white">
+          <NavLink to="/hospital" className="flex items-center text-sm text-slate-300 hover:text-white">
             <HomeIcon size={16} className="mr-2" />
-            返回HIS系统
+            返回医院导航
           </NavLink>
         </div>
       </aside>

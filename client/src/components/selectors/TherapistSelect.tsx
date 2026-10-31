@@ -29,23 +29,37 @@ const FALLBACK_THERAPISTS: TherapistItem[] = [
   { id: 'therapist_fallback_5', name: '乐清', department: '康复医学科', title: '作业治疗师' },
 ];
 
-interface TherapistSelectProps {
-  value: string;
-  onChange: (therapist: TherapistItem) => void;
+interface TherapistSelectBaseProps {
   placeholder?: string;
   width?: string;
   disabled?: boolean;
   allowCreate?: boolean;
 }
 
-export function TherapistSelect({
-  value,
-  onChange,
-  placeholder = '请选择治疗师',
-  width,
-  disabled,
-  allowCreate = true,
-}: TherapistSelectProps) {
+interface TherapistSelectSingleProps extends TherapistSelectBaseProps {
+  multiple?: false;
+  value: string;
+  onChange: (therapist: TherapistItem) => void;
+}
+
+interface TherapistSelectMultiProps extends TherapistSelectBaseProps {
+  multiple: true;
+  value: string[];
+  onChange: (therapists: TherapistItem[]) => void;
+}
+
+type TherapistSelectProps = TherapistSelectSingleProps | TherapistSelectMultiProps;
+
+export function TherapistSelect(props: TherapistSelectProps) {
+  const {
+    placeholder = '请选择治疗师',
+    width,
+    disabled,
+    allowCreate = true,
+  } = props;
+
+  const multiple = props.multiple ?? false;
+  const value = multiple ? props.value : props.value;
   const [serverTherapists, setServerTherapists] = useState<TherapistItem[]>([]);
   const [customTherapists, setCustomTherapists] = useState<TherapistItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,6 +106,11 @@ export function TherapistSelect({
     [serverTherapists, customTherapists]
   );
 
+  const valueArr = useMemo(
+    () => (multiple ? (value as string[]) : value ? [value as string] : []),
+    [value, multiple]
+  );
+
   const handleCreate = (keyword: string) => {
     const newTherapist: TherapistItem = {
       id: `therapist_custom_${Date.now()}`,
@@ -100,14 +119,27 @@ export function TherapistSelect({
       title: '康复治疗师',
     };
     setCustomTherapists((prev) => [...prev, newTherapist]);
-    onChange(newTherapist);
+    if (multiple) {
+      const current = allTherapists.filter((t) => valueArr.includes(t.id));
+      (props as TherapistSelectMultiProps).onChange([...current, newTherapist]);
+    } else {
+      (props as TherapistSelectSingleProps).onChange(newTherapist);
+    }
+  };
+
+  const handleChange = (v: TherapistItem | TherapistItem[]) => {
+    if (multiple) {
+      (props as TherapistSelectMultiProps).onChange(v as TherapistItem[]);
+    } else {
+      (props as TherapistSelectSingleProps).onChange(v as TherapistItem);
+    }
   };
 
   return (
     <SearchableSelect<TherapistItem>
       items={allTherapists}
-      value={value}
-      onChange={(v) => onChange(v as TherapistItem)}
+      value={(multiple ? valueArr : valueArr[0] ?? '') as string | string[]}
+      onChange={handleChange}
       searchKeys={['name', 'department', 'title']}
       labelKey="name"
       valueKey="id"
@@ -116,6 +148,7 @@ export function TherapistSelect({
       onCreate={handleCreate}
       width={width}
       disabled={disabled || loading}
+      multiple={multiple}
       emptyText="无匹配治疗师"
       createText={(kw) => `新建治疗师：${kw}`}
       renderItem={(item) => (

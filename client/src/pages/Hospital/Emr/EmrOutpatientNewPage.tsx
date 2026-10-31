@@ -37,6 +37,7 @@ import {
 } from '@client/src/components/ui/tabs';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
 import { Switch } from '@client/src/components/ui/switch';
+import { Label } from '@client/src/components/ui/label';
 import { Image } from '@client/src/components/ui/image';
 import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import {
@@ -241,6 +242,18 @@ export default function EmrOutpatientNewPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {/* 盖章开关（显眼位置） */}
+          <div className="flex items-center gap-2 mr-2 pr-3 border-r border-slate-200">
+            <Label htmlFor="emr-outpatient-stamp-top" className="text-sm font-medium text-slate-600 cursor-pointer select-none whitespace-nowrap">
+              加盖院章
+            </Label>
+            <Switch
+              id="emr-outpatient-stamp-top"
+              checked={showSeal}
+              onCheckedChange={setShowSeal}
+              aria-label="加盖院章"
+            />
+          </div>
           <Button variant="outline" onClick={handleSave}>
             <Save className="w-4 h-4 mr-1" />
             保存草稿

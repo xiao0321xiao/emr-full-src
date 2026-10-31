@@ -578,11 +578,11 @@ export default function HisLayout() {
             返回医院导航
           </NavLink>
           <NavLink
-            to="/clinic"
+            to="/hospital"
             className="flex items-center text-sm text-slate-300 hover:text-white"
           >
             <HomeIcon size={16} className="mr-2" />
-            返回门诊系统
+            返回医院导航
           </NavLink>
         </div>
       </aside>

@@ -21,23 +21,37 @@ function hisUserToPharmacist(user: HisUser): PharmacistItem {
   };
 }
 
-interface PharmacistSelectProps {
-  value: string;
-  onChange: (pharmacist: PharmacistItem) => void;
+interface PharmacistSelectBaseProps {
   placeholder?: string;
   width?: string;
   disabled?: boolean;
   allowCreate?: boolean;
 }
 
-export function PharmacistSelect({
-  value,
-  onChange,
-  placeholder = '请选择药师',
-  width,
-  disabled,
-  allowCreate = true,
-}: PharmacistSelectProps) {
+interface PharmacistSelectSingleProps extends PharmacistSelectBaseProps {
+  multiple?: false;
+  value: string;
+  onChange: (pharmacist: PharmacistItem) => void;
+}
+
+interface PharmacistSelectMultiProps extends PharmacistSelectBaseProps {
+  multiple: true;
+  value: string[];
+  onChange: (pharmacists: PharmacistItem[]) => void;
+}
+
+type PharmacistSelectProps = PharmacistSelectSingleProps | PharmacistSelectMultiProps;
+
+export function PharmacistSelect(props: PharmacistSelectProps) {
+  const {
+    placeholder = '请选择药师',
+    width,
+    disabled,
+    allowCreate = true,
+  } = props;
+
+  const multiple = props.multiple ?? false;
+  const value = multiple ? props.value : props.value;
   const [serverPharmacists, setServerPharmacists] = useState<PharmacistItem[]>([]);
   const [customPharmacists, setCustomPharmacists] = useState<PharmacistItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -70,6 +84,11 @@ export function PharmacistSelect({
     [serverPharmacists, customPharmacists]
   );
 
+  const valueArr = useMemo(
+    () => (multiple ? (value as string[]) : value ? [value as string] : []),
+    [value, multiple]
+  );
+
   const handleCreate = (keyword: string) => {
     const newPharmacist: PharmacistItem = {
       id: `pharmacist_custom_${Date.now()}`,
@@ -78,14 +97,27 @@ export function PharmacistSelect({
       title: '药师',
     };
     setCustomPharmacists((prev) => [...prev, newPharmacist]);
-    onChange(newPharmacist);
+    if (multiple) {
+      const current = allPharmacists.filter((p) => valueArr.includes(p.id));
+      (props as PharmacistSelectMultiProps).onChange([...current, newPharmacist]);
+    } else {
+      (props as PharmacistSelectSingleProps).onChange(newPharmacist);
+    }
+  };
+
+  const handleChange = (v: PharmacistItem | PharmacistItem[]) => {
+    if (multiple) {
+      (props as PharmacistSelectMultiProps).onChange(v as PharmacistItem[]);
+    } else {
+      (props as PharmacistSelectSingleProps).onChange(v as PharmacistItem);
+    }
   };
 
   return (
     <SearchableSelect<PharmacistItem>
       items={allPharmacists}
-      value={value}
-      onChange={(v) => onChange(v as PharmacistItem)}
+      value={(multiple ? valueArr : valueArr[0] ?? '') as string | string[]}
+      onChange={handleChange}
       searchKeys={['name', 'department', 'title']}
       labelKey="name"
       valueKey="id"
@@ -94,6 +126,7 @@ export function PharmacistSelect({
       onCreate={handleCreate}
       width={width}
       disabled={disabled || loading}
+      multiple={multiple}
       emptyText="无匹配药师"
       createText={(kw) => `新建药师：${kw}`}
       renderItem={(item) => (

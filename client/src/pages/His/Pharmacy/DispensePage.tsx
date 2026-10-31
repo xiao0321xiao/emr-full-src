@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { Plus, X, Pill, ChevronUp } from 'lucide-react';
+import { Plus, X, Pill, ChevronUp, Printer, Image as ImageIcon } from 'lucide-react';
 import * as hisApi from '@client/src/api/his';
 import type {
   HisPharmacyDispense,
@@ -28,6 +28,11 @@ import type { Patient } from '@client/src/data/patients';
 import type { HisDepartment } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 import type { PatientSearchItem } from '@shared/api.interface';
+import DispenseFormPrint, {
+  type DispenseFormData,
+  type DispenseFormDrugItem,
+} from '@client/src/components/DispenseFormPrint';
+import { Switch } from '@client/src/components/ui/switch';
 
 const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
 const OUTPATIENT_STORAGE_KEY = 'his_outpatient_records';
@@ -65,6 +70,124 @@ export default function DispensePage() {
     drugName?: string;
     pharmacistName: string;
   }>({ open: false, id: '', pharmacistName: '值班药师' });
+
+  // 发药单打印弹窗
+  const [printDialogOpen, setPrintDialogOpen] = useState(false);
+  const [printData, setPrintData] = useState<DispenseFormData | null>(null);
+  const [printStamped, setPrintStamped] = useState(false);
+
+  const buildPrintData = (item: HisPharmacyDispense): DispenseFormData => {
+    const drugs: DispenseFormDrugItem[] = [
+      {
+        name: item.drugName || '',
+        spec: item.specLabel || '',
+        quantity: item.quantity || 1,
+        unit: item.unit || '盒',
+        usage: item.unit ? `${item.unit}服用，遵医嘱` : '遵医嘱服用',
+      },
+    ];
+    return {
+      patientName: item.patientName || '',
+      patientNo: item.id,
+      gender: '',
+      age: '',
+      department: item.department || '',
+      doctor: item.orderingDoctor || '',
+      prescriptionNo: item.id,
+      dispenseDate: item.dispensedAt || item.createdAt || new Date().toISOString(),
+      dispenseType: item.dispenseType,
+      drugs,
+      pharmacistName: item.pharmacistName || '值班药师',
+    };
+  };
+
+  const handleOpenPrint = (item: HisPharmacyDispense) => {
+    setPrintData(buildPrintData(item));
+    setPrintStamped(false);
+    setPrintDialogOpen(true);
+  };
+
+  const handlePrintForm = async () => {
+    if (!printData) return;
+    try {
+      const PrintMod = await import('@client/src/components/DispenseFormPrint');
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const html = renderToStaticMarkup(
+        <html>
+          <head>
+            <meta charSet="UTF-8" />
+            <title>发药核对单 - {printData.prescriptionNo}</title>
+            <style>{
+              `
+                @page { size: A4; margin: 12mm 14mm; }
+                body { margin: 0; padding: 0; }
+                * { box-sizing: border-box; }
+                .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
+              `
+            }</style>
+          </head>
+          <body>
+            <PrintMod.default data={printData} stamped={printStamped} />
+          </body>
+        </html>
+      );
+      const printWin = window.open('', '_blank', 'width=900,height=700');
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(`<!DOCTYPE html>${html}`);
+        printWin.document.close();
+        printWin.onload = () => {
+          printWin.focus();
+          const imgs = printWin.document.querySelectorAll('img');
+          let loaded = 0;
+          const total = imgs.length;
+          const tryPrint = () => {
+            if (loaded >= total) {
+              printWin.print();
+            }
+          };
+          if (total === 0) {
+            printWin.print();
+          } else {
+            imgs.forEach((img) => {
+              if (img.complete) {
+                loaded += 1;
+                tryPrint();
+              } else {
+                img.onload = () => {
+                  loaded += 1;
+                  tryPrint();
+                };
+                img.onerror = () => {
+                  loaded += 1;
+                  tryPrint();
+                };
+              }
+            });
+            setTimeout(() => {
+              if (loaded < total) {
+                printWin.print();
+              }
+            }, 3000);
+          }
+        };
+      } else {
+        toast.error('请允许弹出窗口以打印发药单');
+      }
+    } catch (err: unknown) {
+      logger.error('打印发药单失败', err);
+      toast.error('打印发药单失败');
+    }
+  };
+
+  const handleExportPrintImage = () => {
+    const node = document.getElementById('dispense-form-print-area');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        exportA4PagedImages(node, { fileName: '发药核对单' }).catch(() => {});
+      }).catch(() => {});
+    }
+  };
 
   // 药品选择弹窗
   const [drugDialogOpen, setDrugDialogOpen] = useState(false);
@@ -688,12 +811,22 @@ export default function DispensePage() {
                       {formatDateTime(item.createdAt)}
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <button
-                        onClick={() => openDispenseDialog(item)}
-                        className="px-3 py-1.5 bg-blue-600 text-white rounded-md text-xs font-medium hover:bg-blue-700 transition-colors"
-                      >
-                        发药
-                      </button>
+                      <div className="flex items-center justify-center gap-1.5">
+                        <button
+                          onClick={() => openDispenseDialog(item)}
+                          className="px-3 py-1.5 bg-blue-600 text-white rounded-md text-xs font-medium hover:bg-blue-700 transition-colors"
+                        >
+                          发药
+                        </button>
+                        <button
+                          onClick={() => handleOpenPrint(item)}
+                          className="px-3 py-1.5 border border-slate-300 text-slate-600 rounded-md text-xs font-medium hover:bg-slate-50 transition-colors flex items-center gap-1"
+                          title="打印发药单"
+                        >
+                          <Printer size={12} />
+                          打印
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -742,13 +875,16 @@ export default function DispensePage() {
                 <th className="px-4 py-3 text-center font-semibold text-slate-700">
                   状态
                 </th>
+                <th className="px-4 py-3 text-center font-semibold text-slate-700">
+                  操作
+                </th>
               </tr>
             </thead>
             <tbody>
               {loading && (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-4 py-8 text-center text-slate-500"
                   >
                     加载中...
@@ -758,7 +894,7 @@ export default function DispensePage() {
               {!loading && filteredHistory.length === 0 && (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-4 py-8 text-center text-slate-500"
                   >
                     暂无发药记录
@@ -795,12 +931,78 @@ export default function DispensePage() {
                         已发药
                       </span>
                     </td>
+                    <td className="px-4 py-3 text-center">
+                      <button
+                        onClick={() => handleOpenPrint(item)}
+                        className="px-3 py-1.5 border border-slate-300 text-slate-600 rounded-md text-xs font-medium hover:bg-slate-50 transition-colors inline-flex items-center gap-1"
+                        title="打印发药单"
+                      >
+                        <Printer size={12} />
+                        打印
+                      </button>
+                    </td>
                   </tr>
                 ))}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* 发药单打印弹窗 */}
+      <Dialog open={printDialogOpen} onOpenChange={setPrintDialogOpen}>
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-lg text-center flex items-center justify-center gap-2">
+              <Printer size={18} />
+              打印发药核对单
+            </DialogTitle>
+          </DialogHeader>
+          <div className="py-2">
+            <div className="flex items-center justify-end gap-2 mb-3 pr-2">
+              <Label htmlFor="dispense-stamp-toggle" className="text-sm text-slate-600 cursor-pointer select-none">
+                加盖院章
+              </Label>
+              <Switch
+                id="dispense-stamp-toggle"
+                checked={printStamped}
+                onCheckedChange={setPrintStamped}
+                aria-label="加盖院章"
+              />
+              <span className={`text-xs ${printStamped ? 'text-green-600' : 'text-slate-400'}`}>
+                {printStamped ? '已盖章' : '未盖章'}
+              </span>
+            </div>
+            {printData && (
+              <div
+                id="dispense-form-print-area"
+                data-no-export-padding
+                style={{
+                  width: '210mm',
+                  padding: '15mm 18mm',
+                  margin: '0 auto',
+                  boxSizing: 'border-box',
+                  background: '#fff',
+                }}
+              >
+                <DispenseFormPrint data={printData} embedded stamped={printStamped} />
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPrintDialogOpen(false)}>
+              关闭
+            </Button>
+            <Button variant="outline" onClick={handleExportPrintImage}>
+              <ImageIcon size={16} className="mr-1.5" />
+              导出图片
+            </Button>
+            <Button onClick={handlePrintForm} className="bg-blue-600 hover:bg-blue-700">
+              <Printer size={16} className="mr-1.5" />
+              打印
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 发药确认弹窗 */}
       <Dialog open={dispenseDialog.open} onOpenChange={(o) => setDispenseDialog((prev) => ({ ...prev, open: o }))}>
