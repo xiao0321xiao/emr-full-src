@@ -160,20 +160,24 @@ const formatPrintTime = (): string => {
   return `${y}-${m}-${d} ${h}:${min}:${s}`;
 };
 
-const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string; isSuspected?: boolean }): string => {
+const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?: string; customName?: string; isSuspected?: boolean; icd10?: string }): string => {
   let base = '';
-  if (item.customName) {
+  let icd: string | undefined;
+  if ('customName' in item && item.customName) {
     base = item.customName;
-  } else if ((item as { displayName?: string }).displayName) {
+    icd = (item as { customIcd10?: string; icd10?: string }).customIcd10 ?? (item as { icd10?: string }).icd10;
+  } else if ('displayName' in item && (item as { displayName?: string }).displayName) {
     base = (item as { displayName: string }).displayName;
+    icd = (item as { icd10?: string }).icd10;
   } else {
     const d = diseases[item.diseaseKey];
     const baseName = d?.icdDiagnosisName || d?.name;
     base = getDiagnosisDisplay(item as DiagnosisItem, baseName || getDiagnosisDisplayName(item.diseaseKey));
-    // getDiagnosisDisplay already handles isSuspected, so return directly
     return base;
   }
-  // For customName / displayName paths, append ？ if suspected
+  if (icd) {
+    base = `${base}（${icd}）`;
+  }
   if (item.isSuspected) {
     return base + '？';
   }

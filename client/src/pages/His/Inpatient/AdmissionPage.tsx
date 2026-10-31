@@ -201,6 +201,7 @@ export default function AdmissionPage() {
   // 住院证打印弹窗
   const [certPrintOpen, setCertPrintOpen] = useState(false);
   const [printCertData, setPrintCertData] = useState<HospitalCertificate | null>(null);
+  const [certStamped, setCertStamped] = useState(false);
   // 住院证删除确认弹窗
   const [certDeleteOpen, setCertDeleteOpen] = useState(false);
   const [deletingCert, setDeletingCert] = useState<AdmissionCertificate | null>(null);
@@ -973,10 +974,12 @@ export default function AdmissionPage() {
               @page { size: A4; margin: 15mm 18mm; }
               body { margin: 0; padding: 0; }
               * { box-sizing: border-box; }
+              .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
+              .cert-line { page-break-inside: avoid; break-inside: avoid; }
             `}</style>
           </head>
           <body>
-            <HospitalCertificatePrintMod.default data={printCertData} />
+            <HospitalCertificatePrintMod.default data={printCertData} stamped={certStamped} />
           </body>
         </html>
       );
@@ -1808,6 +1811,23 @@ export default function AdmissionPage() {
              </DialogTitle>
            </DialogHeader>
            <div className="py-2">
+              <div className="flex items-center justify-end gap-2 mb-3 pr-2">
+                <label className="text-sm text-slate-600 cursor-pointer select-none" htmlFor="cert-stamp-toggle">
+                  是否盖章
+                </label>
+                <button
+                  type="button"
+                  id="cert-stamp-toggle"
+                  role="switch"
+                  aria-checked={certStamped}
+                  onClick={() => setCertStamped(!certStamped)}
+                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${certStamped ? 'bg-blue-600' : 'bg-slate-300'}`}
+                >
+                  <span
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${certStamped ? 'translate-x-5' : 'translate-x-0.5'}`}
+                  />
+                </button>
+              </div>
               {printCertData && (
                <div
                  id="hospital-cert-print-area"
@@ -1820,7 +1840,7 @@ export default function AdmissionPage() {
                    background: '#fff',
                  }}
                >
-                 <HospitalCertificatePrint data={printCertData} embedded />
+                 <HospitalCertificatePrint data={printCertData} embedded stamped={certStamped} />
                </div>
              )}
            </div>

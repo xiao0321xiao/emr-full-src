@@ -46,6 +46,8 @@ const INPATIENT_DEPARTMENTS: { name: string; wards: number }[] = [
   { name: '血液内科', wards: 2 },
   { name: '感染科', wards: 2 },
   { name: '风湿免疫科', wards: 2 },
+  { name: '全科医学科', wards: 2 },
+  { name: '老年病科', wards: 2 },
   // ===== 外科系统 =====
   { name: '普外科', wards: 3 },
   { name: '神经外科', wards: 2 },
@@ -54,6 +56,13 @@ const INPATIENT_DEPARTMENTS: { name: string; wards: number }[] = [
   { name: '胸外科', wards: 2 },
   { name: '肿瘤科', wards: 3 },
   { name: '肛肠科', wards: 2 },
+  { name: '心脏外科', wards: 2 },
+  { name: '肝胆外科', wards: 2 },
+  { name: '胃肠外科', wards: 2 },
+  { name: '乳腺外科', wards: 2 },
+  { name: '血管外科', wards: 2 },
+  { name: '烧伤整形科', wards: 2 },
+  { name: '疼痛科', wards: 1 },
   // ===== 妇儿眼耳鼻喉皮肤口腔 =====
   { name: '妇产科', wards: 3 },
   { name: '儿科', wards: 3 },
@@ -61,6 +70,9 @@ const INPATIENT_DEPARTMENTS: { name: string; wards: number }[] = [
   { name: '耳鼻喉科', wards: 2 },
   { name: '口腔科', wards: 2 },
   { name: '皮肤科', wards: 2 },
+  { name: '男科', wards: 1 },
+  { name: '围产医学科', wards: 2 },
+  { name: '新生儿科', wards: 2 },
   // ===== 急诊重症康复中医 =====
   { name: '急诊科', wards: 2 },
   { name: 'ICU', wards: 1 },
@@ -68,7 +80,9 @@ const INPATIENT_DEPARTMENTS: { name: string; wards: number }[] = [
   { name: '中医科', wards: 2 },
   { name: '针灸推拿科', wards: 0 },
   { name: '麻醉科', wards: 0 },
-  // ===== 医技科室（不设住院病区，仅占位，0个病区）=====
+  { name: '职业病科', wards: 1 },
+  { name: '临床药学科', wards: 0 },
+  // ===== 医技科室（不设住院病区或仅设少量床位）=====
   { name: '药剂科', wards: 0 },
   { name: '检验科', wards: 0 },
   { name: '放射科', wards: 0 },
@@ -77,6 +91,12 @@ const INPATIENT_DEPARTMENTS: { name: string; wards: number }[] = [
   { name: '心电图室', wards: 0 },
   { name: '病理科', wards: 0 },
   { name: '营养科', wards: 0 },
+  { name: '核医学科', wards: 1 },
+  { name: '介入放射科', wards: 1 },
+  { name: '放疗科', wards: 1 },
+  { name: '输血科', wards: 0 },
+  { name: '高压氧科', wards: 1 },
+  { name: '健康管理科', wards: 1 },
 ];
 
 // 中文数字 1-99

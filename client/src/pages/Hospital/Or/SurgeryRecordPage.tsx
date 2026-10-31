@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer, X, Image as ImageIcon } from 'lucide-react';
+import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer, X, Image as ImageIcon, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -150,6 +150,8 @@ export default function SurgeryRecordPage() {
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [viewItem, setViewItem] = useState<SurgeryRecord | null>(null);
   const [editItem, setEditItem] = useState<SurgeryRecord | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deletingRecord, setDeletingRecord] = useState<SurgeryRecord | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
   const [patientSearch, setPatientSearch] = useState('');
@@ -317,6 +319,19 @@ export default function SurgeryRecordPage() {
 
   const handleAdd = () => { resetForm(); setShowAddDialog(true); };
   const handleView = (r: SurgeryRecord) => { setViewItem(r); setShowViewDialog(true); };
+
+  const handleDeleteClick = (r: SurgeryRecord) => {
+    setDeletingRecord(r);
+    setDeleteConfirmOpen(true);
+  };
+
+  const handleDeleteConfirm = () => {
+    if (!deletingRecord) return;
+    setRecords((prev) => prev.filter((r) => r.id !== deletingRecord.id));
+    setDeleteConfirmOpen(false);
+    setDeletingRecord(null);
+    toast.success('手术记录已删除');
+  };
   const handleEdit = (r: SurgeryRecord) => {
     setEditItem(r);
     setFormData({
@@ -1057,6 +1072,9 @@ export default function SurgeryRecordPage() {
                             <Printer size={14} className="text-slate-600" />
                           </Button>
                         )}
+                        <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleDeleteClick(r)} aria-label="删除">
+                          <Trash2 size={14} className="text-red-500" />
+                        </Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -1066,6 +1084,22 @@ export default function SurgeryRecordPage() {
           </Table>
         </div>
       </Card>
+
+      {/* 删除确认 */}
+      <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>确认删除</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-slate-600">
+            确定要删除手术记录「{deletingRecord?.patient} - {deletingRecord?.surgeries[0] || ''}」吗？删除后无法恢复。
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteConfirmOpen(false)}>取消</Button>
+            <Button variant="destructive" onClick={handleDeleteConfirm}>确认删除</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 新增 */}
       <Dialog open={showAddDialog} onOpenChange={(o) => { setShowAddDialog(o); if (!o) resetForm(); }}>

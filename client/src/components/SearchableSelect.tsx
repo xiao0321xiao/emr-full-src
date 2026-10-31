@@ -291,6 +291,23 @@ export function SearchableSelect<T extends object>({
             width: 'var(--radix-popover-trigger-width)',
             maxHeight: 'min(var(--radix-popover-content-available-height, 320px), 320px)',
           }}
+          onWheel={(e) => {
+            const el = listRef.current;
+            if (!el) return;
+            const { scrollTop, scrollHeight, clientHeight } = el;
+            const goingDown = e.deltaY > 0;
+            const goingUp = e.deltaY < 0;
+            const atBottom = scrollTop + clientHeight >= scrollHeight - 1;
+            const atTop = scrollTop <= 0;
+            if ((goingDown && !atBottom) || (goingUp && !atTop)) {
+              el.scrollTop += e.deltaY;
+              e.stopPropagation();
+              e.preventDefault();
+            } else if ((goingDown && atBottom) || (goingUp && atTop)) {
+              e.stopPropagation();
+              e.preventDefault();
+            }
+          }}
         >
          <div className="flex items-center border-b border-slate-200 pb-2 mb-2 flex-shrink-0">
           <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />

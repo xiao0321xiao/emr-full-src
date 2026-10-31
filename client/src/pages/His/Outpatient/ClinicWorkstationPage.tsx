@@ -46,6 +46,7 @@ import { Input } from '@client/src/components/ui/input';
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Checkbox } from '@client/src/components/ui/checkbox';
+import { Switch } from '@client/src/components/ui/switch';
 import {
   Select,
   SelectTrigger,
@@ -109,6 +110,8 @@ import * as hisApi from '@client/src/api/his';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 // 蓝色圆形奶龙院徽
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+// 医院业务专用章（红色圆形）
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -898,6 +901,7 @@ export default function ClinicWorkstationPage() {
   const [pendingLoadAction, setPendingLoadAction] = useState<(() => void) | null>(null);
   const [admissionSigned, setAdmissionSigned] = useState(false);
   const [transferSigned, setTransferSigned] = useState(false);
+  const [recordStamped, setRecordStamped] = useState(false);
 
   // 当前登录医生姓名：优先 useHisAuth，其次 useDoctorProfile，最后 localStorage his_user
   const currentDoctorName: string = useMemo(() => {
@@ -5054,6 +5058,21 @@ export default function ClinicWorkstationPage() {
                          </div>
                        )}
                      </div>
+                     {/* 是否盖章开关 */}
+                     <div className="flex items-center gap-2 ml-4 pl-4 border-l border-slate-200">
+                       <Label htmlFor="record-stamp-switch" className="text-sm font-medium text-slate-700 cursor-pointer">
+                         是否盖章
+                       </Label>
+                       <Switch
+                         id="record-stamp-switch"
+                         checked={recordStamped}
+                         onCheckedChange={setRecordStamped}
+                         aria-label="是否盖章"
+                       />
+                       <span className={`text-xs ${recordStamped ? 'text-green-600' : 'text-slate-400'}`}>
+                         {recordStamped ? '已盖章' : '未盖章'}
+                       </span>
+                     </div>
                    </div>
                  </div>
                  {/* 签名操作行 */}
@@ -5072,17 +5091,36 @@ export default function ClinicWorkstationPage() {
                                key={doc.name}
                                className="relative inline-block min-w-[100px] border-b border-slate-400 pb-0.5"
                              >
+                               {/* 印章：衬于文字下方，居中覆盖签名区 */}
+                               {recordStamped && (
+                                 <Image
+                                   src={hospitalStampImg}
+                                   alt="业务专用章"
+                                   className="absolute pointer-events-none"
+                                   style={{
+                                     width: '110px',
+                                     height: '110px',
+                                     left: '50%',
+                                     top: '50%',
+                                     transform: 'translate(-50%, -50%)',
+                                     zIndex: 0,
+                                     opacity: 1,
+                                     objectFit: 'contain',
+                                     backgroundColor: 'transparent',
+                                   }}
+                                 />
+                               )}
                                <span
-                                 className="font-bold text-slate-800 text-base absolute bottom-1 left-0"
-                                 style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive' }}
+                                 className="font-bold text-slate-800 text-base absolute bottom-1 left-0 relative"
+                                 style={{ fontFamily: '"Ma Shan Zheng", "KaiTi", "楷体", cursive', zIndex: 1 }}
                                >
                                  {doc.name}
-                               </span>
+                                </span>
                                <Image
                                  src={getDoctorSignature(doc.name)}
                                  alt={`${doc.name}签名`}
-className="opacity-85 absolute right-0 -bottom-1"
-                                 style={{ maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent' }}
+                                 className="opacity-85 absolute right-0 -bottom-1"
+                                 style={{ maxHeight: '36px', width: 'auto', height: 'auto', objectFit: 'contain', backgroundColor: 'transparent', zIndex: 1 }}
                                />
                              </span>
                            ))}
