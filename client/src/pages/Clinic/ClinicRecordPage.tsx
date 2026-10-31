@@ -6,8 +6,8 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Printer, Download, AlertCircle, LogIn, Edit3 } from 'lucide-react';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
+import { ArrowLeft, Printer, Download, AlertCircle, LogIn, Edit3, Stamp } from 'lucide-react';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 
 import { diseases } from '@client/src/data/encyclopedia';
@@ -24,6 +24,7 @@ import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { getClinicRecord } from '@client/src/api/clinic';
 import { getAssessmentsByClinicRecordId } from '@client/src/api';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { useDoctors } from '@client/src/hooks/useDoctors';
@@ -187,6 +188,8 @@ const getDiseaseName = (item: DiagnosisItem | { diseaseKey: string; displayName?
 const ClinicRecordPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const locationState = location.state as { serverSaved?: boolean; localId?: string; isEdit?: boolean; stamped?: boolean } | null;
   // 屏幕端病历卡片容器（用于展示）
   const recordRef = useRef<HTMLDivElement>(null);
   // 打印/导出专用流式容器（连续内容，无分页卡片）
@@ -195,6 +198,7 @@ const ClinicRecordPage = () => {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
+  const [recordStamped, setRecordStamped] = useState(locationState?.stamped ?? false);
   const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
 
   const { doctors: doctorList } = useDoctors();
@@ -1138,9 +1142,14 @@ const ClinicRecordPage = () => {
     const printDoctorNames = (record.doctorName || '')
       .split(/[,，、]/)
       .filter((n) => n && n !== '未设置');
-    const printDisplayDoctors = printDoctorNames.length > 0 ? printDoctorNames : ['乐可'];
+     const printDisplayDoctors = printDoctorNames.length > 0 ? printDoctorNames : ['乐可'];
+     const stampAbsUrl = new URL(hospitalStampImg, window.location.href).href;
      const signaturesHtml = `<div class="signatures-row">
          <div class="signatures-flex">
+           ${recordStamped
+             ? `<img src="${stampAbsUrl}" class="record-stamp" alt="医院业务专用章"/>`
+             : ''
+           }
            ${printDisplayDoctors
               .map((name: string) => {
                 const sigUrl = resolveSignatureUrl(name);
@@ -1581,6 +1590,20 @@ const ClinicRecordPage = () => {
      .signature-blank {
        height: 36px;
        border-bottom: 1px solid #2d3748;
+     }
+     .record-stamp {
+       position: absolute;
+       right: 20px;
+       bottom: -8px;
+       width: 110px;
+       height: 110px;
+       z-index: 0;
+       opacity: 0.85;
+       pointer-events: none;
+       object-fit: contain;
+     }
+     .signatures-flex {
+       position: relative;
      }
      .psych-results {
        padding-left: 2em;
@@ -2075,12 +2098,24 @@ const ClinicRecordPage = () => {
                     ? '取消全部签名'
                     : '全部签名'}
                 </button>
-                <button
+                 <button
                   onClick={() => navigate(`/clinic/consult/${record.id}`)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
+                   className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors"
                 >
                   <Edit3 className="w-4 h-4" />
                   编辑
+                </button>
+                <button
+                  onClick={() => setRecordStamped(!recordStamped)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border rounded-[2px] transition-colors ${
+                    recordStamped
+                      ? 'bg-emerald-600 border-emerald-400 hover:bg-emerald-700'
+                      : 'border-white/30 hover:bg-white/10'
+                  }`}
+                  aria-label={recordStamped ? '取消盖章' : '加盖院章'}
+                >
+                  <Stamp className="w-4 h-4" />
+                  {recordStamped ? '已盖章' : '盖章'}
                 </button>
                 <button
                   onClick={handlePrint}
@@ -2153,9 +2188,28 @@ const ClinicRecordPage = () => {
                         flexWrap: 'wrap',
                         justifyContent: 'flex-end',
                         gap: '4px 20px',
-                        maxWidth: '100%',
+                         maxWidth: '100%',
+                         position: 'relative',
                       }}
                     >
+                      {recordStamped && (
+                        <Image
+                          src={hospitalStampImg}
+                          alt="医院业务专用章"
+                          style={{
+                            position: 'absolute',
+                            right: '20px',
+                            bottom: '-10px',
+                            width: '110px',
+                            height: '110px',
+                            zIndex: 0,
+                            opacity: 0.85,
+                            pointerEvents: 'none',
+                            objectFit: 'contain',
+                            backgroundColor: 'transparent',
+                          }}
+                        />
+                      )}
                        {displayDoctors.map((name: string) => {
                         const hasSig = resolveHasSignature(name);
                         const visible = signatureVisible[name] !== false;
@@ -2325,6 +2379,7 @@ const ClinicRecordPage = () => {
                      justifyContent: 'flex-end',
                      gap: '4px 20px',
                      maxWidth: '100%',
+                     position: 'relative',
                    }}
                   >
                     {displayDoctors.map((name: string) => {
@@ -2395,8 +2450,26 @@ const ClinicRecordPage = () => {
                            </div>
                         ) : null}
                       </div>
-                    );
+                    );  
                    })}
+                   {recordStamped && (
+                     <Image
+                       src={hospitalStampImg}
+                       alt="医院业务专用章"
+                       style={{
+                         position: 'absolute',
+                         right: '20px',
+                         bottom: '-10px',
+                         width: '110px',
+                         height: '110px',
+                         zIndex: 0,
+                         opacity: 0.85,
+                         pointerEvents: 'none',
+                         objectFit: 'contain',
+                         backgroundColor: 'transparent',
+                       }}
+                     />
+                   )}
                 </div>
              </div>
           </div>

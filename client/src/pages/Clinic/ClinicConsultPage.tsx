@@ -16,7 +16,7 @@ import {
 import { Input } from '@client/src/components/ui/input';
   import {
    Stethoscope,
-   Plus,
+    Plus,
    X,
    Save,
    Pencil,
@@ -32,7 +32,8 @@ import { Input } from '@client/src/components/ui/input';
     Download,
     GripVertical,
     Brain,
-   } from 'lucide-react';
+    Stamp,
+  } from 'lucide-react';
 import { medications, medicationCategories, type MedicationInfo } from '@client/src/data/medications';
 import {
   GENERAL_MEDICATIONS,
@@ -523,6 +524,8 @@ const ClinicConsultPage = () => {
   // 住院证打印弹窗
   const [hospitalCertPrintOpen, setHospitalCertPrintOpen] = useState(false);
   const [lastHospitalCert, setLastHospitalCert] = useState<HospitalCertificate | null>(null);
+  const [certStamped, setCertStamped] = useState(false);
+  const [recordStamped, setRecordStamped] = useState(false);
   const [certHistory, setCertHistory] = useState<HospitalCertificate[]>([]);
   const [certHistoryLoading, setCertHistoryLoading] = useState(false);
   const [certHistoryOpen, setCertHistoryOpen] = useState(false);
@@ -584,7 +587,7 @@ const ClinicConsultPage = () => {
             `}</style>
           </head>
           <body>
-            <HospitalCertificatePrintMod.default data={printData} />
+            <HospitalCertificatePrintMod.default data={printData} stamped={certStamped} />
           </body>
         </html>
       );
@@ -2656,7 +2659,7 @@ const ClinicConsultPage = () => {
         toast.success('保存成功（已同步）');
         setRecord(record);
         navigate(`/clinic/record/${record.id}`, {
-          state: { serverSaved: true, localId: record.id, isEdit: isEditMode },
+          state: { serverSaved: true, localId: record.id, isEdit: isEditMode, stamped: recordStamped },
         });
       } else {
         const result = await createClinicRecord(payload);
@@ -2670,7 +2673,7 @@ const ClinicConsultPage = () => {
         toast.success('保存成功（已同步）');
         setRecord(updatedRecord);
         navigate(`/clinic/record/${result.id}`, {
-          state: { serverSaved: true, localId: oldLocalId, isEdit: isEditMode },
+          state: { serverSaved: true, localId: oldLocalId, isEdit: isEditMode, stamped: recordStamped },
         });
       }
     } catch (err: unknown) {
@@ -6305,9 +6308,24 @@ const ClinicConsultPage = () => {
                     background: '#fff',
                   }}
                 >
-                  <HospitalCertificatePrint data={lastHospitalCert} embedded />
+                  <HospitalCertificatePrint data={lastHospitalCert} embedded stamped={certStamped} />
                 </div>
               )}
+            </div>
+            <div className="flex justify-end gap-2 pr-2 pb-2">
+              <button
+                type="button"
+                onClick={() => setCertStamped(!certStamped)}
+                className={`px-3 py-1.5 text-sm border rounded transition-colors flex items-center gap-1.5 ${
+                  certStamped
+                    ? 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700'
+                    : 'border-slate-300 text-slate-700 hover:bg-slate-50'
+                }`}
+                aria-label={certStamped ? '取消盖章' : '加盖院章'}
+              >
+                <Stamp size={14} />
+                {certStamped ? '已盖章' : '盖章'}
+              </button>
             </div>
              <DialogFooter>
                <button
@@ -6527,6 +6545,19 @@ const ClinicConsultPage = () => {
                  </PopoverContent>
                </Popover>
             </div>
+            <button
+              onClick={() => setRecordStamped(!recordStamped)}
+              className={`px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 flex-shrink-0 ${
+                recordStamped
+                  ? 'bg-emerald-600 hover:bg-emerald-700 border-emerald-400/50'
+                  : 'bg-white/5 hover:bg-white/10'
+              }`}
+              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              aria-label={recordStamped ? '取消盖章' : '加盖院章'}
+            >
+              <Stamp className="w-4 h-4" />
+              {recordStamped ? '已盖章' : '盖章'}
+            </button>
             <button
               onClick={openHospitalCertDialog}
               className="px-4 py-2 text-white rounded-[2px] transition-colors flex items-center gap-1.5 text-sm border border-white/20 bg-[#38a169] hover:bg-[#2f855a] flex-shrink-0"

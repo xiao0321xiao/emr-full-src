@@ -367,8 +367,8 @@ export default function ConsentSurgeryPage() {
          .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
          .patient-info { border: 1px solid #ccc; padding: 12px; margin-bottom: 16px; background: #fafafa; }
          .patient-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-         .risk-list { margin: 8px 0; padding-left: 20px; column-count: 2; column-gap: 24px; }
-         .risk-list li { margin: 4px 0; break-inside: avoid; }
+         .risk-list { margin: 8px 0; padding-left: 20px; column-count: 2; column-gap: 24px; text-align: left; }
+         .risk-list li { margin: 4px 0; break-inside: avoid; text-align: left; }
            .signature-block { margin-top: 30px; display: flex; justify-content: space-between; gap: 40px; }
            .signature-col { flex: 1; display: flex; flex-direction: column; }
            .signature-row { display: flex; align-items: flex-end; gap: 8px; }
@@ -412,9 +412,9 @@ export default function ConsentSurgeryPage() {
         ${otherRisks ? `<li>${otherRisks}</li>` : ''}
       </ul>
       <div class="section-title">替代治疗方案</div>
-      <div style="white-space:pre-wrap;">${alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}</div>
+      <div style="white-space:pre-wrap;text-align:left;">${alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}</div>
       <div class="section-title">患者/家属意见</div>
-      <div>${consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : '我已详细阅读并理解以上内容，不同意手术。'}</div>
+      <div style="text-align:left;">${consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : '我已详细阅读并理解以上内容，不同意手术。'}</div>
         <div class="signature-block" style="${familyRelation === '本人' ? 'justify-content:center;' : ''}">
            <div class="signature-col">
              <div class="signature-row">
@@ -903,7 +903,7 @@ export default function ConsentSurgeryPage() {
                   <AlertTriangle className="w-4 h-4 text-amber-500" />
                   手术风险及可能发生的并发症
                 </label>
-                <p className="text-xs text-slate-500 mb-3">
+                <p className="text-xs text-slate-500 mb-3 text-left">
                   医生已向我详细告知以下手术风险，我已充分理解：
                 </p>
                 <div className="border border-slate-200 rounded-lg p-4 bg-amber-50/30 space-y-2">
@@ -956,7 +956,7 @@ export default function ConsentSurgeryPage() {
                   患者/家属意见
                 </label>
                 <div className="border border-slate-200 rounded-lg p-4 bg-blue-50/30">
-                  <p className="text-sm text-slate-700 mb-3 leading-relaxed">
+                  <p className="text-sm text-slate-700 mb-3 leading-relaxed text-left">
                     我已详细了解上述病情、手术方案、麻醉方式、手术风险及替代治疗方案。
                     经慎重考虑，我<span className="font-bold text-blue-600">（同意 / 不同意）</span>接受手术治疗。
                     我理解手术过程中可能出现各种情况，如遇紧急情况或术前未预料到的情况，
@@ -1234,6 +1234,7 @@ export default function ConsentSurgeryPage() {
             paddingLeft: '20px',
             columnCount: 2,
             columnGap: '24px',
+            textAlign: 'left',
           }}
         >
           {selectedRisks.length > 0
@@ -1263,7 +1264,7 @@ export default function ConsentSurgeryPage() {
         >
           替代治疗方案
         </div>
-        <div style={{ whiteSpace: 'pre-wrap' }}>
+        <div style={{ whiteSpace: 'pre-wrap', textAlign: 'left' }}>
           {alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}
         </div>
 
@@ -1279,7 +1280,7 @@ export default function ConsentSurgeryPage() {
         >
           患者/家属意见
         </div>
-        <div>
+        <div style={{ textAlign: 'left' }}>
           {consentOpinion === 'agree'
             ? '我已详细阅读并理解以上内容，自愿同意手术。'
             : '我已详细阅读并理解以上内容，不同意手术。'}
