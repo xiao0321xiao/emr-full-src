@@ -169,22 +169,69 @@ function treatmentItemToExamItem(t: TreatmentItem): ExamItem {
 }
 
 // 心理治疗项目（ExamItem 格式）
-const PSYCHOTHERAPY_EXAM_ITEMS: ExamItem[] = TREATMENT_ITEMS
-  .filter((t) => t.category === '心理治疗')
-  .map(treatmentItemToExamItem);
+const PSYCHOTHERAPY_EXAM_ITEMS: ExamItem[] = [
+  {
+    id: 'category-header-psychotherapy',
+    name: '心理治疗',
+    code: 'CATEGORY',
+    category: '心理治疗',
+    type: 'lab' as const,
+    price: 0,
+    unit: '项',
+    subCategory: '',
+  },
+  ...TREATMENT_ITEMS
+    .filter((t) => t.category === '心理治疗')
+    .map(treatmentItemToExamItem),
+];
 
 // 物理/康复治疗项目（ExamItem 格式）
-const PHYSICAL_EXAM_ITEMS: ExamItem[] = TREATMENT_ITEMS
-  .filter((t) => t.category.includes('物理') || t.category.includes('康复') || t.category === '康复理疗类')
-  .map(treatmentItemToExamItem);
+const PHYSICAL_EXAM_ITEMS: ExamItem[] = [
+  {
+    id: 'category-header-physical',
+    name: '物理治疗',
+    code: 'CATEGORY',
+    category: '物理治疗',
+    type: 'lab' as const,
+    price: 0,
+    unit: '项',
+    subCategory: '',
+  },
+  ...TREATMENT_ITEMS
+    .filter((t) => t.category.includes('物理') || t.category.includes('康复') || t.category === '康复理疗类')
+    .map(treatmentItemToExamItem),
+];
 
 // 护理操作类项目（ExamItem 格式）
-const NURSING_EXAM_ITEMS: ExamItem[] = TREATMENT_ITEMS
-  .filter((t) => t.category === '护理操作类')
-  .map(treatmentItemToExamItem);
+const NURSING_EXAM_ITEMS: ExamItem[] = [
+  {
+    id: 'category-header-nursing',
+    name: '护理与照护',
+    code: 'CATEGORY',
+    category: '护理操作类',
+    type: 'lab' as const,
+    price: 0,
+    unit: '项',
+    subCategory: '',
+  },
+  ...TREATMENT_ITEMS
+    .filter((t) => t.category === '护理操作类')
+    .map(treatmentItemToExamItem),
+];
 
 // 心理测评量表（ExamItem 格式）
-const ASSESSMENT_EXAM_ITEMS: ExamItem[] = PSYCHOLOGICAL_ASSESSMENT_SCALES.map((s) => ({
+const ASSESSMENT_EXAM_ITEMS: ExamItem[] = [
+  {
+    id: 'category-header-assessment',
+    name: '心理测评',
+    code: 'CATEGORY',
+    category: '心理测评',
+    type: 'lab' as const,
+    price: 0,
+    unit: '项',
+    subCategory: '',
+  },
+  ...PSYCHOLOGICAL_ASSESSMENT_SCALES.map((s) => ({
   id: `scale:${s.key}`,
   name: s.name,
   code: s.englishAbbr || s.key,
@@ -193,7 +240,8 @@ const ASSESSMENT_EXAM_ITEMS: ExamItem[] = PSYCHOLOGICAL_ASSESSMENT_SCALES.map((s
   price: 0,
   unit: '项',
   subCategory: s.category,
-}));
+  })),
+];
 
 const formatDate = (dateStr: string): string => {
   if (!dateStr) return '-';
@@ -2317,6 +2365,28 @@ export default function ClinicRecordsPage() {
                                 ))
                               )}
                             </div>
+                            <button
+                              type="button"
+                              className="w-full text-left text-sm px-3 py-2 rounded border border-dashed border-slate-300 text-slate-600 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50/50 transition-colors"
+                              onClick={() => {
+                                const existing = editForm.treatmentPlan || [];
+                                if (existing.some((t) => t.key === 'category-header-drug')) {
+                                  toast.info('该条目已在列表中');
+                                  return;
+                                }
+                                const newItem: TreatmentPlanItem = {
+                                  key: 'category-header-drug',
+                                  name: '药物治疗',
+                                  type: 'drug',
+                                };
+                                setEditForm((prev) => ({
+                                  ...prev,
+                                  treatmentPlan: [...(prev.treatmentPlan || []), newItem],
+                                }));
+                              }}
+                            >
+                              + 添加『药物治疗』条目
+                            </button>
                             <DrugSelect
                               value={''}
                               onChange={(drug: DrugSpecItem) => {
@@ -2400,6 +2470,28 @@ export default function ClinicRecordsPage() {
                                 ))
                               )}
                             </div>
+                            <button
+                              type="button"
+                              className="w-full text-left text-sm px-3 py-2 rounded border border-dashed border-slate-300 text-slate-600 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50/50 transition-colors"
+                              onClick={() => {
+                                const existing = editForm.treatmentPlan || [];
+                                if (existing.some((t) => t.key === 'category-header-surgery')) {
+                                  toast.info('该条目已在列表中');
+                                  return;
+                                }
+                                const newItem: TreatmentPlanItem = {
+                                  key: 'category-header-surgery',
+                                  name: '手术安排',
+                                  type: 'surgery',
+                                };
+                                setEditForm((prev) => ({
+                                  ...prev,
+                                  treatmentPlan: [...(prev.treatmentPlan || []), newItem],
+                                }));
+                              }}
+                            >
+                              + 添加『手术安排』条目
+                            </button>
                             <SurgerySelect
                               value={[]}
                               multiple
@@ -2668,6 +2760,28 @@ export default function ClinicRecordsPage() {
                                 ))
                               )}
                             </div>
+                            <button
+                              type="button"
+                              className="w-full text-left text-sm px-3 py-2 rounded border border-dashed border-slate-300 text-slate-600 hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50/50 transition-colors"
+                              onClick={() => {
+                                const existing = editForm.treatmentPlan || [];
+                                if (existing.some((t) => t.key === 'category-header-exam')) {
+                                  toast.info('该条目已在列表中');
+                                  return;
+                                }
+                                const newItem: TreatmentPlanItem = {
+                                  key: 'category-header-exam',
+                                  name: '相关检查',
+                                  type: 'exam',
+                                };
+                                setEditForm((prev) => ({
+                                  ...prev,
+                                  treatmentPlan: [...(prev.treatmentPlan || []), newItem],
+                                }));
+                              }}
+                            >
+                              + 添加『相关检查』条目
+                            </button>
                             <ExamItemSelect
                               value={[]}
                               onChange={(items: ExamItem[]) => {
