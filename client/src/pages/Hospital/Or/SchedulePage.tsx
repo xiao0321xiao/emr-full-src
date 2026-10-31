@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import { INITIAL_ROOMS, normalizeRooms, type OperationRoom } from './constants';
 import {
@@ -59,6 +59,11 @@ interface Surgery {
   type: string;
   anesthesiaType: string;
   surgeryDate: string;
+  status: string;
+  requestId?: string;
+  gender?: string;
+  age?: number;
+  dept?: string;
 }
 
 export default function SchedulePage() {
@@ -82,6 +87,59 @@ export default function SchedulePage() {
       return next as (Surgery & { surgery?: string })[];
     });
   };
+  // 一次性迁移：将 or_surgery_requests 中的申请同步到 or_surgeries
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('or_surgery_requests');
+      if (!raw) return;
+      const requests = JSON.parse(raw) as Array<Record<string, unknown>>;
+      if (!Array.isArray(requests) || requests.length === 0) return;
+
+      setRawSurgeries((prevRaw) => {
+        const prevMapped: Surgery[] = prevRaw.map((s) => ({
+          ...s,
+          surgeries: s.surgeries ?? (typeof s.surgery === 'string' && s.surgery ? [s.surgery] : []),
+          status: s.status ?? '已排班',
+        }));
+        const existingRequestIds = new Set(
+          prevMapped.filter((s) => s.requestId).map((s) => s.requestId),
+        );
+        const toAdd: Surgery[] = [];
+        for (const r of requests) {
+          const rid = String(r.id ?? '');
+          if (!rid || existingRequestIds.has(rid)) continue;
+          const surgeriesArr = Array.isArray(r.surgeries)
+            ? r.surgeries.filter((s: unknown) => typeof s === 'string' && s.trim())
+            : typeof r.surgery === 'string' && r.surgery
+              ? [r.surgery]
+              : [];
+          toAdd.push({
+            id: `SCH${rid}${Date.now()}${Math.floor(Math.random() * 1000)}`,
+            room: '',
+            startTime: '08:00',
+            duration: 2,
+            patient: String(r.patient ?? ''),
+            surgeries: surgeriesArr as string[],
+            surgeon: String(r.doctor ?? ''),
+            type: String(r.dept ?? ''),
+            anesthesiaType: String(r.anesthesiaType ?? ''),
+            surgeryDate: String(r.date ?? ''),
+            status: '已申请',
+            requestId: rid,
+            gender: typeof r.gender === 'string' ? r.gender : undefined,
+            age: typeof r.age === 'number' ? r.age : undefined,
+            dept: String(r.dept ?? ''),
+          });
+        }
+        if (toAdd.length === 0) return prevRaw;
+        return [...prevRaw, ...toAdd] as (Surgery & { surgery?: string })[];
+      });
+    } catch {
+      // 迁移失败不影响主流程
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState('all');
@@ -192,6 +250,7 @@ export default function SchedulePage() {
        type: formData.surgeryType,
        anesthesiaType: formData.anesthesiaType,
        surgeryDate: formData.surgeryDate,
+       status: '已排班',
      };
     setSurgeries((prev) => [...prev, newSurgery]);
     setShowAddDialog(false);
@@ -325,13 +384,14 @@ export default function SchedulePage() {
                 <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">麻醉方式</th>
                 <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">手术类型</th>
                 <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">主刀医生</th>
+                <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">状态</th>
                 <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">时长</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {surgeries.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-400">
                     暂无手术安排
                   </td>
                 </tr>
@@ -362,6 +422,9 @@ export default function SchedulePage() {
                       </span>
                     </td>
                     <td className="px-4 py-2 text-slate-600">{s.surgeon}</td>
+                    <td className="px-4 py-2">
+                      <Badge variant="secondary" className="text-xs">{s.status || '已排班'}</Badge>
+                    </td>
                     <td className="px-4 py-2 text-slate-500">{s.duration}h</td>
                   </tr>
                 ))

@@ -378,7 +378,7 @@ export default function ConsentSurgeryPage() {
             .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; margin-left: 72px; }
             .signature-label-row { font-size: 14px; margin-bottom: 4px; line-height: 1.4; }
            .seal-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 42mm; height: 42mm; z-index: 0; pointer-events: none; opacity: 1; }
-           .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; padding: 8mm 0 4mm 0; margin-top: -8mm; break-inside: avoid; page-break-inside: avoid; }
+           .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; min-height: 42mm; padding: 4mm 0; break-inside: avoid; page-break-inside: avoid; overflow: visible; }
           .seal-date-text { position: relative; z-index: 1; }
       </style></head><body>
        <div class="print-header">
@@ -450,7 +450,7 @@ export default function ConsentSurgeryPage() {
              </div>
            </div>
          </div>
-         <div style="margin-top:24px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
+         <div style="margin-top:16px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;overflow:visible;">
             <div class="seal-date-wrap">
               <img src="${hospitalSeal}" class="seal-stamp" alt="医院公章" />
               <div class="seal-date-text">日期：${consentDate || new Date().toLocaleDateString('zh-CN')}</div>
@@ -543,9 +543,16 @@ export default function ConsentSurgeryPage() {
              margin: 15mm;
            }
            [data-seal-area],
-           .seal-area {
+           .seal-area,
+           [data-print-content] .seal-date-wrap {
              break-inside: avoid;
              page-break-inside: avoid;
+             overflow: visible !important;
+           }
+           [data-print-content] .card,
+           [data-print-content] .card-content,
+           [data-print-content] .overflow-hidden {
+             overflow: visible !important;
            }
             .print-header {
              text-align: center !important;
@@ -1055,16 +1062,16 @@ export default function ConsentSurgeryPage() {
                        </div>
                     </div>
                       <div 
-                        className="text-right mt-3 flex items-end justify-end"
-                        style={{ breakInside: 'avoid', pageBreakInside: 'avoid', marginTop: '-8mm' }}
+                        className="text-right mt-2 flex items-end justify-end"
+                        style={{ breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}
                       >
-                         <div className="relative inline-block px-4 text-center" style={{ padding: '8mm 0 4mm 0', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                         <div className="relative inline-block px-4 text-center" style={{ minHeight: '42mm', minWidth: '240px', padding: '4mm 0', breakInside: 'avoid', pageBreakInside: 'avoid', overflow: 'visible' }}>
                             {/* 公章：42mm，水平垂直居中于日期中央 */}
                            <Image
                              src={hospitalSeal}
                              alt="医院公章"
                              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                             style={{ width: '42mm', height: '42mm', opacity: 1 }}
+                             style={{ width: '42mm', height: '42mm', opacity: 1, zIndex: 0 }}
                            />
                           <label className="relative z-10 text-sm text-slate-600 mb-1 block text-left">
                             <Calendar className="w-3.5 h-3.5 inline mr-1" />
@@ -1459,10 +1466,14 @@ export default function ConsentSurgeryPage() {
         {/* 公章+日期 */}
         <div
           style={{
-            marginTop: '24px',
+            marginTop: '16px',
             display: 'flex',
             justifyContent: 'flex-end',
+            breakInside: 'avoid',
+            pageBreakInside: 'avoid',
+            overflow: 'visible',
           }}
+          data-seal-area="true"
         >
           <div
             style={{
@@ -1470,8 +1481,11 @@ export default function ConsentSurgeryPage() {
               display: 'inline-block',
               minWidth: '240px',
               textAlign: 'center',
-              padding: '8mm 0 4mm 0',
-              marginTop: '-8mm',
+              minHeight: '42mm',
+              padding: '4mm 0',
+              breakInside: 'avoid',
+              pageBreakInside: 'avoid',
+              overflow: 'visible',
             }}
           >
             <Image

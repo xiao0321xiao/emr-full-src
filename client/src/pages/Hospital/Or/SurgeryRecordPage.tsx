@@ -41,6 +41,7 @@ import { SearchableSelect } from '@client/src/components/SearchableSelect';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 import { User } from 'lucide-react';
 import SignatureSelect from '@client/src/components/SignatureSelect';
+import SurgeryRecordPrint from '@client/src/components/SurgeryRecordPrint';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 interface DiagnosisItem {
@@ -1101,12 +1102,51 @@ export default function SurgeryRecordPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 新增 */}
+      {/* 新增 - 左编辑 + 右A4实时预览 */}
       <Dialog open={showAddDialog} onOpenChange={(o) => { setShowAddDialog(o); if (!o) resetForm(); }}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>新增手术记录</DialogTitle></DialogHeader>
-          {renderForm()}
-          <DialogFooter>
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
+          <DialogHeader className="px-5 pt-4 pb-2">
+            <DialogTitle className="text-base font-medium">新增手术记录</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-1 lg:grid-cols-[48%_52%] h-[calc(92vh-120px)]">
+            {/* 左侧编辑表单 */}
+            <div className="overflow-y-auto border-r border-slate-200 px-5 py-4">
+              {renderForm()}
+            </div>
+            {/* 右侧A4实时预览 */}
+            <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+              <div
+                style={{
+                  width: '210mm',
+                  minHeight: '297mm',
+                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                  flexShrink: 0,
+                  background: '#fff',
+                }}
+              >
+                <SurgeryRecordPrint data={{
+                  id: '预览',
+                  patient: formData.patient || '—',
+                  dept: formData.dept || '—',
+                  surgeries: formData.surgeries.filter((s) => s.trim()),
+                  surgeon: formData.surgeon || '—',
+                  anesthetist: formData.anesthetist || '—',
+                  room: formData.room,
+                  date: formData.date,
+                  duration: formData.duration || '—',
+                  status: formData.status,
+                  anesthesiaType: formData.anesthesiaType,
+                  process: formData.process || '—',
+                  preDiagnosis: formData.preDiagnosis,
+                  postDiagnosis: formData.postDiagnosis,
+                  surgeonSign: formData.surgeonSign,
+                  anesthetistSign: formData.anesthetistSign,
+                  scrubNurseSign: formData.scrubNurseSign,
+                }} />
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
             <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
             <Button onClick={handleSubmitAdd}>保存</Button>
           </DialogFooter>
@@ -1244,12 +1284,51 @@ export default function SurgeryRecordPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 编辑 */}
+      {/* 编辑 - 左编辑 + 右A4实时预览 */}
       <Dialog open={showEditDialog} onOpenChange={(o) => { setShowEditDialog(o); if (!o) setEditItem(null); }}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>编辑手术记录</DialogTitle></DialogHeader>
-          {renderForm()}
-          <DialogFooter>
+        <DialogContent className="max-w-[1400px] max-h-[92vh] p-0 overflow-hidden">
+          <DialogHeader className="px-5 pt-4 pb-2">
+            <DialogTitle className="text-base font-medium">编辑手术记录</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-1 lg:grid-cols-[48%_52%] h-[calc(92vh-120px)]">
+            {/* 左侧编辑表单 */}
+            <div className="overflow-y-auto border-r border-slate-200 px-5 py-4">
+              {renderForm()}
+            </div>
+            {/* 右侧A4实时预览 */}
+            <div className="overflow-auto bg-slate-300 p-4 flex justify-center">
+              <div
+                style={{
+                  width: '210mm',
+                  minHeight: '297mm',
+                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                  flexShrink: 0,
+                  background: '#fff',
+                }}
+              >
+                <SurgeryRecordPrint data={{
+                  id: editItem?.id || '预览',
+                  patient: formData.patient || '—',
+                  dept: formData.dept || '—',
+                  surgeries: formData.surgeries.filter((s) => s.trim()),
+                  surgeon: formData.surgeon || '—',
+                  anesthetist: formData.anesthetist || '—',
+                  room: formData.room,
+                  date: formData.date,
+                  duration: formData.duration || '—',
+                  status: formData.status,
+                  anesthesiaType: formData.anesthesiaType,
+                  process: formData.process || '—',
+                  preDiagnosis: formData.preDiagnosis,
+                  postDiagnosis: formData.postDiagnosis,
+                  surgeonSign: formData.surgeonSign,
+                  anesthetistSign: formData.anesthetistSign,
+                  scrubNurseSign: formData.scrubNurseSign,
+                }} />
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2">
             <Button variant="outline" onClick={() => { setShowEditDialog(false); setEditItem(null); }}>取消</Button>
             <Button onClick={handleSubmitEdit}>保存修改</Button>
           </DialogFooter>
