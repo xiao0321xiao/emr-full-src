@@ -51,6 +51,7 @@ import {
      getHospitalCertificate,
   } from '@client/src/api/his/clinic-records';
 import { deleteHospitalCertificate } from '@client/src/api/his';
+import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -152,6 +153,9 @@ export default function ClinicRecordsPage() {
   const [certDeleteOpen, setCertDeleteOpen] = useState(false);
   const [deletingCert, setDeletingCert] = useState<import('@shared/api.interface').HospitalCertificate | null>(null);
   const [certDeleting, setCertDeleting] = useState(false);
+  const [certViewOpen, setCertViewOpen] = useState(false);
+  const [viewingCert, setViewingCert] = useState<import('@shared/api.interface').HospitalCertificate | null>(null);
+  const [certViewLoading, setCertViewLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editForm, setEditForm] = useState<UpdateClinicRecordRequest>({});
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -693,6 +697,21 @@ export default function ClinicRecordsPage() {
     } catch (err) {
       logger.error('导出住院证图片失败', err);
       toast.error('导出图片失败');
+    }
+  };
+
+  const handleViewHospitalCert = async (certId: string): Promise<void> => {
+    setCertViewLoading(true);
+    setCertViewOpen(true);
+    try {
+      const cert = await getHospitalCertificate(certId);
+      setViewingCert(cert);
+    } catch (err) {
+      logger.error('获取住院证详情失败', err);
+      toast.error('获取住院证详情失败');
+      setCertViewOpen(false);
+    } finally {
+      setCertViewLoading(false);
     }
   };
 
@@ -1880,7 +1899,15 @@ export default function ClinicRecordsPage() {
                               <span>开证医师：{cert.prescribingDoctorName || '-'}</span>
                             </div>
                           </div>
-                           <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+                          <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+                             <Button
+                               variant="outline"
+                               size="sm"
+                               onClick={() => handleViewHospitalCert(cert.id)}
+                             >
+                               <Eye className="w-3.5 h-3.5 mr-1" />
+                               查看
+                             </Button>
                              <Button
                                variant="outline"
                                size="sm"
@@ -1897,7 +1924,7 @@ export default function ClinicRecordsPage() {
                                <ImageIcon className="w-3.5 h-3.5 mr-1" />
                                导出图片
                              </Button>
-                            </div>
+                             </div>
                         </div>
                        ))}
                     </div>
@@ -2025,6 +2052,48 @@ export default function ClinicRecordsPage() {
                    确认删除
                  </>
                )}
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* 住院证查看弹窗 */}
+       <Dialog open={certViewOpen} onOpenChange={setCertViewOpen}>
+         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+           <DialogHeader className="flex-shrink-0">
+             <DialogTitle className="text-lg text-center flex items-center justify-center gap-2">
+               <FileText size={18} />
+               住院证详情
+               <span className="text-xs font-normal text-slate-500 bg-slate-100 px-2 py-0.5 rounded ml-1">
+                 只读预览
+               </span>
+             </DialogTitle>
+           </DialogHeader>
+           <div className="flex-1 overflow-y-auto py-2">
+             {certViewLoading ? (
+               <div className="flex items-center justify-center py-16 text-slate-400 text-sm">
+                 <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                 加载中...
+               </div>
+             ) : viewingCert ? (
+               <div
+                 data-no-export-padding
+                 style={{
+                   width: '210mm',
+                   padding: '18mm 20mm',
+                   margin: '0 auto',
+                   boxSizing: 'border-box',
+                   background: '#fff',
+                 }}
+               >
+                 <HospitalCertificatePrint data={viewingCert} embedded />
+               </div>
+             ) : null}
+           </div>
+           <DialogFooter className="flex-shrink-0">
+             <Button variant="outline" onClick={() => setCertViewOpen(false)}>
+               <X className="w-4 h-4 mr-2" />
+               关闭
              </Button>
            </DialogFooter>
          </DialogContent>
