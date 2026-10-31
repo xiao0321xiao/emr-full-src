@@ -363,11 +363,32 @@ export function parseAuxExamText(
   return { checked: result, customNames, other };
 }
 
+export type TreatmentPlanType =
+  | 'drug'
+  | 'surgery'
+  | 'psychotherapy'
+  | 'physical'
+  | 'nursing'
+  | 'assessment'
+  | 'exam'
+  | 'general';
+
+export const TREATMENT_PLAN_TABS: { key: TreatmentPlanType; label: string }[] = [
+  { key: 'drug', label: '药物治疗' },
+  { key: 'surgery', label: '手术安排' },
+  { key: 'psychotherapy', label: '心理治疗' },
+  { key: 'physical', label: '物理治疗' },
+  { key: 'nursing', label: '护理与照护' },
+  { key: 'assessment', label: '心理测评' },
+  { key: 'exam', label: '相关检查' },
+];
+
 export interface TreatmentPlanItem {
   key: string;
   name: string;
   details?: string;
-  type?: 'general' | 'surgery' | 'assessment';
+  type?: TreatmentPlanType;
+  // 手术专用
   surgeryDate?: string;
   anesthesia?: string;
   surgeon?: string;
@@ -375,6 +396,15 @@ export interface TreatmentPlanItem {
   surgeryCode?: string;
   department?: string;
   departments?: string[];
+  // 药物专用
+  dosage?: string;
+  usage?: string;
+  frequency?: string;
+  quantity?: number;
+  unit?: string;
+  // 规格/厂家（用于显示）
+  specLabel?: string;
+  manufacturer?: string;
 }
 
 export interface AuxExamState {

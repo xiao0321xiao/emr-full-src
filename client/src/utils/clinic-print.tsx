@@ -207,34 +207,47 @@ function buildPrintHtml(
          </div>`
       : '';
 
-  // 诊疗意见 HTML
+  // 诊疗意见 HTML：按治疗计划分类展示
   const treatmentItems: string[] = [];
   const treatmentPlan = record.treatmentPlan ?? [];
-  const isSurgeryItem = (t: ClinicTreatmentItem): boolean => {
+  type TreatmentPlanType = 'drug' | 'surgery' | 'psychotherapy' | 'physical' | 'nursing' | 'assessment' | 'exam' | 'general';
+
+  const normalizeType = (t: ClinicTreatmentItem): TreatmentPlanType => {
     const typeField = (t as ClinicTreatmentItem & { type?: string }).type;
-    if (typeField === 'surgery') return true;
-    // 兜底：按 key 规则判断手术项
-    if (t.key && t.key.startsWith('surgery-')) return true;
-    return false;
+    if (typeField === 'drug' || typeField === 'surgery' || typeField === 'psychotherapy'
+      || typeField === 'physical' || typeField === 'nursing' || typeField === 'assessment'
+      || typeField === 'exam' || typeField === 'general') {
+      return typeField;
+    }
+    // 向后兼容
+    if (t.key === 'psychological-assessment') return 'assessment';
+    if (t.key && t.key.startsWith('surgery-')) return 'surgery';
+    return 'general';
   };
-  const nonSurgical = treatmentPlan.filter(
-    (t: ClinicTreatmentItem) =>
-      t.key !== 'psychological-assessment' && !isSurgeryItem(t),
+
+  const drugs = treatmentPlan.filter((t) => normalizeType(t) === 'drug');
+  const surgeries = treatmentPlan.filter((t) => normalizeType(t) === 'surgery');
+  const psychotherapies = treatmentPlan.filter((t) => normalizeType(t) === 'psychotherapy');
+  const physicals = treatmentPlan.filter((t) => normalizeType(t) === 'physical');
+  const nursings = treatmentPlan.filter((t) => normalizeType(t) === 'nursing');
+  const exams = treatmentPlan.filter((t) => normalizeType(t) === 'exam');
+  const generals = treatmentPlan.filter(
+    (t) => normalizeType(t) === 'general' && t.key !== 'psychological-assessment',
   );
-  if (nonSurgical.length > 0) {
+
+  if (drugs.length > 0) {
     treatmentItems.push(
-      `<div>治疗计划：${nonSurgical
+      `<div>药物治疗：${drugs
         .map((t: ClinicTreatmentItem) => {
-          const extra = t as { refused?: boolean };
-          const suffix = extra.refused ? '（患者拒绝）' : '';
-          return `${t.name}${suffix}`;
+          const d = t as { dosage?: string; usage?: string; frequency?: string; specLabel?: string };
+          const spec = d.specLabel ? `（${d.specLabel}）` : '';
+          const usage = [d.dosage, d.usage, d.frequency].filter(Boolean).join('，');
+          return `${t.name}${spec}${usage ? `，${usage}` : ''}`;
         })
         .join('、')}</div>`,
     );
   }
-  const surgeries = treatmentPlan.filter(
-    (t: ClinicTreatmentItem) => isSurgeryItem(t),
-  );
+
   if (surgeries.length > 0) {
     treatmentItems.push(
       `<div>手术：${surgeries
@@ -264,6 +277,51 @@ function buildPrintHtml(
         .join('、')}</div>`,
     );
   }
+
+  if (psychotherapies.length > 0) {
+    treatmentItems.push(
+      `<div>心理治疗：${psychotherapies
+        .map((t: ClinicTreatmentItem) => t.name)
+        .join('、')}</div>`,
+    );
+  }
+
+  if (physicals.length > 0) {
+    treatmentItems.push(
+      `<div>物理治疗：${physicals
+        .map((t: ClinicTreatmentItem) => t.name)
+        .join('、')}</div>`,
+    );
+  }
+
+  if (nursings.length > 0) {
+    treatmentItems.push(
+      `<div>护理与照护：${nursings
+        .map((t: ClinicTreatmentItem) => t.name)
+        .join('、')}</div>`,
+    );
+  }
+
+  if (exams.length > 0) {
+    treatmentItems.push(
+      `<div>相关检查：${exams
+        .map((t: ClinicTreatmentItem) => t.name)
+        .join('、')}</div>`,
+    );
+  }
+
+  if (generals.length > 0) {
+    treatmentItems.push(
+      `<div>其他治疗：${generals
+        .map((t: ClinicTreatmentItem) => {
+          const extra = t as { refused?: boolean };
+          const suffix = extra.refused ? '（患者拒绝）' : '';
+          return `${t.name}${suffix}`;
+        })
+        .join('、')}</div>`,
+    );
+  }
+
   if (record.nonDrugTreatment) {
     treatmentItems.push(
       `<div class="whitespace-pre-wrap">${record.nonDrugTreatment}</div>`,
