@@ -316,7 +316,7 @@ export default function ClinicRecordsPage() {
         prescriptions: full.prescriptions,
         treatmentPlan: full.treatmentPlan,
       });
-      setEditScaleKeys(decodeAuxExamScalesFromText(full.auxiliaryExam).scaleKeys);
+      setEditScaleKeys(getMergedScaleKeys(full));
       setDetailAssessmentLoading(true);
       try {
         const results = await getAssessmentsByClinicRecordId(full.id);
@@ -383,7 +383,7 @@ export default function ClinicRecordsPage() {
         prescriptions: full.prescriptions,
         treatmentPlan: full.treatmentPlan,
       });
-      setEditScaleKeys(decodeAuxExamScalesFromText(full.auxiliaryExam).scaleKeys);
+      setEditScaleKeys(getMergedScaleKeys(full));
       setEditing(true);
     } catch (err: unknown) {
       logger.error('加载病历详情失败', err);
@@ -424,7 +424,7 @@ export default function ClinicRecordsPage() {
       prescriptions: detailRecord.prescriptions,
       treatmentPlan: detailRecord.treatmentPlan,
     });
-    setEditScaleKeys(decodeAuxExamScalesFromText(detailRecord.auxiliaryExam).scaleKeys);
+    setEditScaleKeys(getMergedScaleKeys(detailRecord));
     setEditing(true);
   };
 
@@ -531,6 +531,19 @@ export default function ClinicRecordsPage() {
     }
   };
 
+  const getMergedScaleKeys = (record: ClinicRecord): string[] => {
+    const auxKeys = decodeAuxExamScalesFromText(record.auxiliaryExam || '').scaleKeys;
+    if (auxKeys.length > 0) return auxKeys;
+    const psychItem = (record.treatmentPlan || []).find(
+      (t: ClinicTreatmentItem) => t.key === 'psychological-assessment',
+    );
+    if (psychItem?.details) {
+      const tpKeys = extractScaleKeysFromText(psychItem.details);
+      if (tpKeys.length > 0) return tpKeys;
+    }
+    return [];
+  };
+
   const handleSave = async () => {
     if (!detailRecord) return;
     setSaving(true);
@@ -539,7 +552,29 @@ export default function ClinicRecordsPage() {
         editForm.auxiliaryExam || '',
         editScaleKeys,
       );
-      const saveData = { ...editForm, auxiliaryExam: auxExamWithScales };
+      const currentPlan = editForm.treatmentPlan || [];
+      let newTreatmentPlan = currentPlan.filter(
+        (t: ClinicTreatmentItem) => t.key !== 'psychological-assessment',
+      );
+      if (editScaleKeys.length > 0) {
+        const scaleNames = editScaleKeys
+          .map((k) => getAssessmentScaleDisplayName(k))
+          .join('、');
+        newTreatmentPlan = [
+          ...newTreatmentPlan,
+          {
+            key: 'psychological-assessment',
+            name: '心理测评',
+            details: scaleNames,
+            type: 'assessment' as const,
+          },
+        ];
+      }
+      const saveData = {
+        ...editForm,
+        auxiliaryExam: auxExamWithScales,
+        treatmentPlan: newTreatmentPlan,
+      };
       await updateClinicRecord(detailRecord.id, saveData);
       toast.success('保存成功');
       setEditing(false);
