@@ -114,7 +114,7 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
     name?: string;
     sigSrc?: string;
   }> = ({ label, name, sigSrc }) => (
-    <div style={{ flex: 1, display: 'flex', alignItems: 'flex-end' }} className="no-break-inside">
+    <div style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'flex-end' }} className="no-break-inside">
       <span style={{ flexShrink: 0, whiteSpace: 'nowrap', fontFamily: FONT, fontSize: FONT_SIZE, color: '#000' }}>
         {label}：
       </span>
@@ -301,13 +301,16 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           </tbody>
         </table>
 
-        {/* 申请医师签名 + 申请日期 */}
+        {/* 申请医师签名 + 申请日期（并排） */}
         <div
           style={{
-            marginTop: 32,
+            marginTop: 28,
             display: 'flex',
+            flexDirection: 'row',
+            flexWrap: 'nowrap',
             justifyContent: 'space-between',
-            gap: 32,
+            alignItems: 'flex-end',
+            gap: 40,
           }}
           className="no-break-inside"
         >
@@ -315,13 +318,16 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
           <SignLine label="申请日期" name={formatDate(data.createdAt) || formatDate(data.date)} />
         </div>
 
-        {/* 审批签名区 */}
+        {/* 审批签名区（科主任 + 麻醉科 并排） */}
         <div
           style={{
-            marginTop: 40,
+            marginTop: 24,
             display: 'flex',
+            flexDirection: 'row',
+            flexWrap: 'nowrap',
             justifyContent: 'space-between',
-            gap: 32,
+            alignItems: 'flex-end',
+            gap: 40,
           }}
           className="no-break-inside"
         >
