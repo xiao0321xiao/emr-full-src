@@ -13,6 +13,7 @@ import { Illust_ias, Illust_ucla, Illust_its, Illust_shyness, Illust_iss, Illust
 import { Illust_kinsey, Illust_sexualsatisfaction, Illust_bsri, Illust_sexualattitude, Illust_fsfi, Illust_malesexualconfidence } from './batch-sexual';
 import { Illust_mbi, Illust_workstress, Illust_holland, Illust_jobsatisfaction, Illust_turnoverintention, Illust_organizationalcommitment, Illust_pcq24 } from './batch-career';
 import { Illust_parentchild, Illust_parentingstyle, Illust_fad, Illust_sei as Illust_sei_p, Illust_ippa as Illust_ippa_p } from './batch-parenting';
+import { Image } from '@client/src/components/ui/image';
 
 const scaleIllustrations: Record<string, React.FC> = {
   scl90: Illust_scl90,
@@ -177,214 +178,293 @@ function hashString(str: string): number {
   return Math.abs(hash);
 }
 
-function extractShortName(name: string): string {
-  const bracketMatch = name.match(/[（(]([A-Za-z0-9\-]+)[)）]/);
-  if (bracketMatch) return bracketMatch[1].slice(0, 6);
+// ========== 分类主题插画 ==========
+const CATEGORY_ILLUSTRATIONS: Record<string, string[]> = {
+  anxiety: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4uxnnmofy_ve_miaoda',
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4tqhbwgbo_ve_miaoda',
+  ],
+  mood: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4tj4hlihq_ve_miaoda',
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4tkdlswcq_ve_miaoda',
+  ],
+  sleep: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4vavy4seo_ve_miaoda',
+  ],
+  children: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4un5zambq_ve_miaoda',
+  ],
+  personality: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4u3wll6ha_ve_miaoda',
+  ],
+  stress: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4ttwaeygq_ve_miaoda',
+  ],
+  bipolar: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4tpz3sshq_ve_miaoda',
+  ],
+  psychotic: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4u6blpghi_ve_miaoda',
+  ],
+  ocd: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4u4ra4cfg_ve_miaoda',
+  ],
+  cognitive: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4u5cgdcjg_ve_miaoda',
+  ],
+  addiction: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4uxoo4sfi_ve_miaoda',
+  ],
+  eating: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4ufz4pwhq_ve_miaoda',
+  ],
+  suicide: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4u5cgqaey_ve_miaoda',
+  ],
+  symptom: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4u57bqqgi_ve_miaoda',
+  ],
+  social: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4ug753ebi_ve_miaoda',
+  ],
+  marriage: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4tzqqfscq_ve_miaoda',
+  ],
+  interpersonal: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4uxtt34dq_ve_miaoda',
+  ],
+  sexual: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4u64ioobq_ve_miaoda',
+  ],
+  career: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4u5uujskg_ve_miaoda',
+  ],
+  parenting: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4t7lynkdo_ve_miaoda',
+  ],
+  impulse: [
+    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4uyifvaoi_ve_miaoda',
+  ],
+};
 
-  const chineseChars = name.match(/[\u4e00-\u9fa5]/g);
-  if (chineseChars && chineseChars.length >= 2) return chineseChars.slice(0, 2).join('');
-
-  return name.slice(0, 4);
-}
+const FALLBACK_ILLUSTRATION = CATEGORY_ILLUSTRATIONS.mood[0];
 
 export function generateProceduralCover(
   key: string,
-  name: string,
+  _name: string,
   category: string,
 ): React.FC {
-  const h = hashString(key + name + category);
+  const h = hashString(key + category);
   const colors = categoryColors[category] || categoryColors.mood;
+  const illustrations = CATEGORY_ILLUSTRATIONS[category] || [FALLBACK_ILLUSTRATION];
 
-  const variant = h % 8;
-  const rotation = (h % 60) - 30;
-  const scale = 0.8 + (h % 40) / 100;
-  const gradAngle = h % 180;
+  // 差异化维度
+  const imgIndex = h % illustrations.length;
+  const imgSrc = illustrations[imgIndex];
 
-  const displayText = extractShortName(name);
+  // 裁切位置：9 种（左/中/右 × 上/中/下）
+  const cropVariant = h % 9;
+  const cropX = [-10, 0, 10][cropVariant % 3];
+  const cropY = [-10, 0, 10][Math.floor(cropVariant / 3)];
 
-  const dotRows = 4 + (h % 3);
-  const dotCols = 7 + (h % 4);
+  // 缩放比例：1.05 - 1.2
+  const imgScale = 1.05 + ((h >> 3) % 16) / 100;
 
-  const midCircle1X = 30 + (h % 60);
-  const midCircle1Y = 15 + ((h >> 3) % 40);
-  const midCircle1R = 6 + ((h >> 6) % 10);
+  // 色调叠加：6 种变体
+  const tintVariant = (h >> 6) % 6;
+  const tintOptions: Array<{ color: string; opacity: number; blend: string }> = [
+    { color: colors.primary, opacity: 0.2, blend: 'overlay' },
+    { color: colors.secondary, opacity: 0.18, blend: 'soft-light' },
+    { color: colors.accent, opacity: 0.15, blend: 'overlay' },
+    { color: colors.primary, opacity: 0.15, blend: 'soft-light' },
+    { color: colors.secondary, opacity: 0.22, blend: 'overlay' },
+    { color: colors.accent, opacity: 0.2, blend: 'soft-light' },
+  ];
+  const tint = tintOptions[tintVariant];
 
-  const midCircle2X = 340 - ((h >> 9) % 60);
-  const midCircle2Y = 110 - ((h >> 12) % 30);
-  const midCircle2R = 10 + ((h >> 15) % 12);
-
-  const accentCircleX = 360 - ((h >> 4) % 40);
-  const accentCircleY = 20 + ((h >> 7) % 30);
-  const accentCircleR = 4 + ((h >> 10) % 6);
-
-  const textSize = 40 + (h % 20);
-  const textOpacity = 0.1 + ((h >> 5) % 10) / 100;
+  // 装饰元素：6 种变体
+  const decorVariant = (h >> 9) % 6;
+  const decorX = 10 + ((h >> 12) % 80);
+  const decorY = 10 + ((h >> 15) % 70);
+  const decorOpacity = 0.06 + ((h >> 18) % 5) / 100;
 
   const CoverComponent = () => (
-    <svg
-      viewBox="0 0 400 160"
-      width="100%"
-      height="100%"
-      preserveAspectRatio="xMidYMid slice"
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        overflow: 'hidden',
+      }}
     >
-      <defs>
-        <linearGradient
-          id={`bg-${key}`}
-          x1="0%"
-          y1="0%"
-          x2="100%"
-          y2="100%"
-          gradientTransform={`rotate(${gradAngle} 200 80)`}
-        >
-          <stop offset="0%" stopColor={colors.primary} />
-          <stop offset="100%" stopColor={colors.secondary} />
-        </linearGradient>
-        <radialGradient id={`glow-${key}`} cx="50%" cy="50%" r="60%">
-          <stop offset="0%" stopColor={colors.accent} stopOpacity="0.25" />
-          <stop offset="100%" stopColor={colors.accent} stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`toplight-${key}`} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="white" stopOpacity="0.15" />
-          <stop offset="50%" stopColor="white" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id={`bottomshade-${key}`} x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="50%" stopColor="black" stopOpacity="0" />
-          <stop offset="100%" stopColor="black" stopOpacity="0.2" />
-        </linearGradient>
-      </defs>
+      {/* 第1层：主题插画 */}
+      <Image
+        src={imgSrc}
+        alt=""
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          transform: `translate(${cropX}%, ${cropY}%) scale(${imgScale})`,
+        }}
+      />
 
-      {/* 第1层：背景渐变 + 辉光 */}
-      <rect width="400" height="160" fill={`url(#bg-${key})`} />
-      <rect width="400" height="160" fill={`url(#glow-${key})`} />
+      {/* 第2层：色调叠加 */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundColor: tint.color,
+          opacity: tint.opacity,
+          mixBlendMode: tint.blend as React.CSSProperties['mixBlendMode'],
+        }}
+      />
 
-      {/* 第2层：大型装饰图形（8种变体） */}
-      <g
-        transform={`translate(200, 80) rotate(${rotation}) scale(${scale})`}
+      {/* 第3层：SVG 几何装饰元素（低透明度，微妙点缀） */}
+      <svg
+        width="100%"
+        height="100%"
+        viewBox="0 0 400 160"
+        preserveAspectRatio="xMidYMid slice"
+        style={{
+          position: 'absolute',
+          inset: 0,
+        }}
       >
-        {variant === 0 && (
-          <>
-            <circle cx="0" cy="0" r="70" fill="none" stroke="white" strokeOpacity="0.12" strokeWidth="2" />
-            <circle cx="0" cy="0" r="52" fill="none" stroke="white" strokeOpacity="0.18" strokeWidth="2" />
-            <circle cx="0" cy="0" r="34" fill="none" stroke="white" strokeOpacity="0.25" strokeWidth="2" />
-            <circle cx="0" cy="0" r="16" fill="white" fillOpacity="0.08" />
-          </>
+        {/* 光点装饰 */}
+        {decorVariant === 0 && (
+          <g transform={`translate(${decorX * 4}, ${decorY * 1.6})`}>
+            {Array.from({ length: 8 }).map((_, i) => {
+              const cx = (i * 47) % 380;
+              const cy = ((i * 23) % 140) + 10;
+              const r = 2 + (i % 3);
+              return (
+                <circle
+                  key={i}
+                  cx={cx}
+                  cy={cy}
+                  r={r}
+                  fill="white"
+                  fillOpacity={decorOpacity + 0.02}
+                />
+              );
+            })}
+          </g>
         )}
-        {variant === 1 && (
-          <>
-            <polygon
-              points="0,-60 52,-30 52,30 0,60 -52,30 -52,-30"
-              fill="white"
-              fillOpacity="0.08"
+
+        {/* 波浪线装饰 */}
+        {decorVariant === 1 && (
+          <g transform={`translate(0, ${(decorY - 40) * 0.8})`}>
+            <path
+              d="M 0 80 Q 100 40 200 80 T 400 80"
+              fill="none"
               stroke="white"
-              strokeOpacity="0.18"
+              strokeOpacity={decorOpacity + 0.04}
               strokeWidth="2"
             />
-            <polygon
-              points="0,-40 35,-20 35,20 0,40 -35,20 -35,-20"
-              fill="white"
-              fillOpacity="0.12"
+            <path
+              d="M 0 100 Q 100 60 200 100 T 400 100"
+              fill="none"
+              stroke="white"
+              strokeOpacity={decorOpacity + 0.02}
+              strokeWidth="1.5"
             />
-            <polygon
-              points="0,-20 17,-10 17,10 0,20 -17,10 -17,-10"
-              fill="white"
-              fillOpacity="0.15"
+          </g>
+        )}
+
+        {/* 几何边框装饰 */}
+        {decorVariant === 2 && (
+          <g>
+            <rect
+              x={decorX * 0.4}
+              y={decorY * 0.3}
+              width={400 - decorX * 0.8}
+              height={160 - decorY * 0.6}
+              fill="none"
+              stroke="white"
+              strokeOpacity={decorOpacity + 0.03}
+              strokeWidth="1"
             />
-          </>
+            <rect
+              x={decorX * 0.8}
+              y={decorY * 0.6}
+              width={400 - decorX * 1.6}
+              height={160 - decorY * 1.2}
+              fill="none"
+              stroke="white"
+              strokeOpacity={decorOpacity}
+              strokeWidth="0.5"
+            />
+          </g>
         )}
-        {variant === 2 && (
-          <>
-            <path d="M -160 0 Q -110 -35 -60 0 T 40 0 T 140 0 T 160 0" fill="none" stroke="white" strokeOpacity="0.18" strokeWidth="3" />
-            <path d="M -160 25 Q -110 -10 -60 25 T 40 25 T 140 25 T 160 25" fill="none" stroke="white" strokeOpacity="0.14" strokeWidth="2" />
-            <path d="M -160 -25 Q -110 -60 -60 -25 T 40 -25 T 140 -25 T 160 -25" fill="none" stroke="white" strokeOpacity="0.14" strokeWidth="2" />
-            <path d="M -160 50 Q -110 15 -60 50 T 40 50 T 140 50 T 160 50" fill="none" stroke="white" strokeOpacity="0.1" strokeWidth="2" />
-          </>
-        )}
-        {variant === 3 && (
-          <>
-            <polygon points="0,-65 50,0 0,65 -50,0" fill="white" fillOpacity="0.08" stroke="white" strokeOpacity="0.18" strokeWidth="2" />
-            <polygon points="0,-42 32,0 0,42 -32,0" fill="white" fillOpacity="0.12" />
-            <polygon points="0,-22 17,0 0,22 -17,0" fill="white" fillOpacity="0.18" />
-            <line x1="-65" y1="0" x2="65" y2="0" stroke="white" strokeOpacity="0.1" strokeWidth="1" />
-          </>
-        )}
-        {variant === 4 && (
-          <>
-            {Array.from({ length: dotRows }).map((_, i) =>
-              Array.from({ length: dotCols }).map((_, j) => {
-                const opacity = 0.08 + ((i + j) % 4) * 0.04;
-                const cx = -((dotCols - 1) * 20) / 2 + j * 20;
-                const cy = -((dotRows - 1) * 22) / 2 + i * 22;
-                const r = 2.5 + ((i * 3 + j) % 3);
-                return (
-                  <circle
-                    key={`${i}-${j}`}
-                    cx={cx}
-                    cy={cy}
-                    r={r}
-                    fill="white"
-                    fillOpacity={opacity}
-                  />
-                );
-              }),
-            )}
-          </>
-        )}
-        {variant === 5 && (
-          <>
-            <line x1="-130" y1="0" x2="130" y2="0" stroke="white" strokeOpacity="0.12" strokeWidth="2" />
-            <line x1="0" y1="-85" x2="0" y2="85" stroke="white" strokeOpacity="0.12" strokeWidth="2" />
-            <line x1="-90" y1="-60" x2="90" y2="60" stroke="white" strokeOpacity="0.08" strokeWidth="1.5" />
-            <line x1="-90" y1="60" x2="90" y2="-60" stroke="white" strokeOpacity="0.08" strokeWidth="1.5" />
-            <circle cx="0" cy="0" r="28" fill="none" stroke="white" strokeOpacity="0.2" strokeWidth="2" />
-            <circle cx="0" cy="0" r="14" fill="white" fillOpacity="0.08" />
-          </>
-        )}
-        {variant === 6 && (
-          <>
-            <polygon points="-120,55 -70,-25 -20,45" fill="white" fillOpacity="0.08" />
-            <polygon points="-40,55 10,-35 60,45" fill="white" fillOpacity="0.12" />
-            <polygon points="40,65 90,-15 140,55" fill="white" fillOpacity="0.08" />
-            <polygon points="100,70 150,5 200,65" fill="white" fillOpacity="0.06" />
-            <circle cx="0" cy="-50" r="4" fill="white" fillOpacity="0.4" />
-            <circle cx="80" cy="-60" r="3" fill="white" fillOpacity="0.3" />
-            <circle cx="-60" cy="-40" r="3" fill="white" fillOpacity="0.25" />
-          </>
-        )}
-        {variant === 7 && (
-          <>
-            <path d="M 0 0 m 0 -55 a 55 55 0 1 1 -0.1 0" fill="none" stroke="white" strokeOpacity="0.15" strokeWidth="2" />
-            <path d="M 0 0 m 0 -40 a 40 40 0 1 1 -0.1 0" fill="none" stroke="white" strokeOpacity="0.2" strokeWidth="2" />
-            <path d="M 0 0 m 0 -26 a 26 26 0 1 1 -0.1 0" fill="none" stroke="white" strokeOpacity="0.25" strokeWidth="2" />
-            <path d="M 0 0 m 0 -14 a 14 14 0 1 1 -0.1 0" fill="none" stroke="white" strokeOpacity="0.3" strokeWidth="2" />
-            <circle cx="0" cy="-55" r="3" fill={colors.accent} fillOpacity="0.6" />
-          </>
-        )}
-      </g>
 
-      {/* 第3层：中型装饰元素 */}
-      <circle cx={midCircle1X} cy={midCircle1Y} r={midCircle1R} fill="white" fillOpacity="0.1" />
-      <circle cx={midCircle2X} cy={midCircle2Y} r={midCircle2R} fill="white" fillOpacity="0.07" />
-      <circle cx={accentCircleX} cy={accentCircleY} r={accentCircleR} fill={colors.accent} fillOpacity="0.35" />
+        {/* 放射线条装饰 */}
+        {decorVariant === 3 && (
+          <g transform={`translate(${decorX * 2}, ${decorY})`}>
+            {Array.from({ length: 10 }).map((_, i) => {
+              const angle = (i * 36) * (Math.PI / 180);
+              const x2 = Math.cos(angle) * 50;
+              const y2 = Math.sin(angle) * 50;
+              return (
+                <line
+                  key={i}
+                  x1="0"
+                  y1="0"
+                  x2={x2}
+                  y2={y2}
+                  stroke="white"
+                  strokeOpacity={decorOpacity + 0.03}
+                  strokeWidth="1"
+                />
+              );
+            })}
+          </g>
+        )}
 
-      {/* 第4层：量表名称缩写 */}
-      <text
-        x="200"
-        y="95"
-        textAnchor="middle"
-        fontSize={textSize}
-        fontWeight="700"
-        fill="white"
-        fillOpacity={textOpacity}
-        fontFamily="system-ui, -apple-system, sans-serif"
-        letterSpacing="2"
-      >
-        {displayText}
-      </text>
+        {/* 气泡装饰 */}
+        {decorVariant === 4 && (
+          <g transform={`translate(${decorX * 3}, ${decorY})`}>
+            <circle cx="0" cy="0" r="20" fill="none" stroke="white" strokeOpacity={decorOpacity + 0.04} strokeWidth="1" />
+            <circle cx="35" cy="25" r="12" fill="none" stroke="white" strokeOpacity={decorOpacity + 0.02} strokeWidth="1" />
+            <circle cx="-20" cy="40" r="8" fill="none" stroke="white" strokeOpacity={decorOpacity} strokeWidth="0.5" />
+            <circle cx="50" cy="-10" r="6" fill="none" stroke="white" strokeOpacity={decorOpacity + 0.03} strokeWidth="0.5" />
+          </g>
+        )}
 
-      {/* 第5层：光影叠加 */}
-      <rect width="400" height="160" fill={`url(#toplight-${key})`} />
-      <rect width="400" height="160" fill={`url(#bottomshade-${key})`} />
-    </svg>
+        {/* 粒子装饰 */}
+        {decorVariant === 5 && (
+          <g>
+            {Array.from({ length: 15 }).map((_, i) => {
+              const cx = ((i * 73 + h) % 380) + 10;
+              const cy = ((i * 37 + (h >> 3)) % 140) + 10;
+              const r = 1 + (i % 2);
+              return (
+                <circle
+                  key={i}
+                  cx={cx}
+                  cy={cy}
+                  r={r}
+                  fill="white"
+                  fillOpacity={decorOpacity + 0.02 + (i % 3) * 0.01}
+                />
+              );
+            })}
+          </g>
+        )}
+      </svg>
+
+      {/* 第4层：光影渐变叠加（顶部高光 + 底部暗角） */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'linear-gradient(to bottom, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0) 40%, rgba(0,0,0,0) 60%, rgba(0,0,0,0.18) 100%)',
+          pointerEvents: 'none',
+        }}
+      />
+    </div>
   );
 
   return CoverComponent;

@@ -736,14 +736,16 @@ const ClinicRecordPage = () => {
                 const batchUrl2 = resolveAppUrl(`/clinic/assessment-task?${params2.toString()}`);
                 return (
                   <div className="flex items-start gap-4 mt-2">
-                    <div className="text-left" style={{ width: '96px' }}>
+                    <div className="text-center" style={{ width: '96px' }}>
                       <p className="text-[#718096] text-sm mb-1">待测评</p>
-                      <QRCodeSVG
-                        value={batchUrl2}
-                        size={96}
-                        level="M"
-                        includeMargin={false}
-                      />
+                      <div className="flex justify-center">
+                        <QRCodeSVG
+                          value={batchUrl2}
+                          size={96}
+                          level="M"
+                          includeMargin={false}
+                        />
+                      </div>
                       <p className="text-xs mt-1" style={{ fontSize: '11px', lineHeight: 1.3 }}>
                         扫码完成全部测评
                       </p>
@@ -1612,6 +1614,7 @@ const ClinicRecordPage = () => {
         width: 120px;
         height: 120px;
         display: block;
+        margin: 0 auto;
       }
     .treatment-qr-text {
       font-size: 9pt;
