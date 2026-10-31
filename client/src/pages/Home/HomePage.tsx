@@ -66,7 +66,7 @@ const HomePage = () => {
         category: s.category,
         total: 20,
         briefIntro: buildBriefIntro(s),
-        coverImage: '',
+        coverImage: s.coverImage ?? '',
       };
     });
   }, []);

@@ -51,6 +51,7 @@ import {
      getHospitalCertificate,
   } from '@client/src/api/his/clinic-records';
 import { deleteHospitalCertificate } from '@client/src/api/his';
+import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -58,7 +59,13 @@ import { Image } from '@client/src/components/ui/image';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import getDepartmentDisplayName from '@client/src/utils/department-map';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
-import { extractScaleKeysFromText } from '@client/src/data/clinic';
+import {
+  extractScaleKeysFromText,
+  decodeAuxExamScalesFromText,
+  encodeAuxExamScalesIntoText,
+  PSYCHOLOGICAL_ASSESSMENT_SCALES,
+  getAssessmentScaleDisplayName,
+} from '@client/src/data/clinic';
 import { printClinicRecord } from '@client/src/utils/clinic-print';
 import {
   DoctorSelect,
@@ -146,6 +153,9 @@ export default function ClinicRecordsPage() {
   const [certDeleteOpen, setCertDeleteOpen] = useState(false);
   const [deletingCert, setDeletingCert] = useState<import('@shared/api.interface').HospitalCertificate | null>(null);
   const [certDeleting, setCertDeleting] = useState(false);
+  const [certViewOpen, setCertViewOpen] = useState(false);
+  const [viewingCert, setViewingCert] = useState<import('@shared/api.interface').HospitalCertificate | null>(null);
+  const [certViewLoading, setCertViewLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editForm, setEditForm] = useState<UpdateClinicRecordRequest>({});
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -158,6 +168,9 @@ export default function ClinicRecordsPage() {
 
   const [assessmentResultsMap, setAssessmentResultsMap] = useState<Record<string, ClinicAssessmentResult[]>>({});
   const [detailAssessmentResults, setDetailAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
+  const [editScaleKeys, setEditScaleKeys] = useState<string[]>([]);
+  const [scaleSearchOpen, setScaleSearchOpen] = useState(false);
+  const [scaleKeyword, setScaleKeyword] = useState('');
   const [detailAssessmentLoading, setDetailAssessmentLoading] = useState(false);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
 
@@ -303,7 +316,7 @@ export default function ClinicRecordsPage() {
         prescriptions: full.prescriptions,
         treatmentPlan: full.treatmentPlan,
       });
-      // 加载测评结果
+      setEditScaleKeys(decodeAuxExamScalesFromText(full.auxiliaryExam).scaleKeys);
       setDetailAssessmentLoading(true);
       try {
         const results = await getAssessmentsByClinicRecordId(full.id);
@@ -370,6 +383,7 @@ export default function ClinicRecordsPage() {
         prescriptions: full.prescriptions,
         treatmentPlan: full.treatmentPlan,
       });
+      setEditScaleKeys(decodeAuxExamScalesFromText(full.auxiliaryExam).scaleKeys);
       setEditing(true);
     } catch (err: unknown) {
       logger.error('加载病历详情失败', err);
@@ -410,6 +424,8 @@ export default function ClinicRecordsPage() {
       prescriptions: detailRecord.prescriptions,
       treatmentPlan: detailRecord.treatmentPlan,
     });
+    setEditScaleKeys(decodeAuxExamScalesFromText(detailRecord.auxiliaryExam).scaleKeys);
+    setEditing(true);
   };
 
   const handleDeleteClick = (record: ClinicRecord) => {
@@ -519,7 +535,12 @@ export default function ClinicRecordsPage() {
     if (!detailRecord) return;
     setSaving(true);
     try {
-      await updateClinicRecord(detailRecord.id, editForm);
+      const auxExamWithScales = encodeAuxExamScalesIntoText(
+        editForm.auxiliaryExam || '',
+        editScaleKeys,
+      );
+      const saveData = { ...editForm, auxiliaryExam: auxExamWithScales };
+      await updateClinicRecord(detailRecord.id, saveData);
       toast.success('保存成功');
       setEditing(false);
       // 刷新列表
@@ -676,6 +697,21 @@ export default function ClinicRecordsPage() {
     } catch (err) {
       logger.error('导出住院证图片失败', err);
       toast.error('导出图片失败');
+    }
+  };
+
+  const handleViewHospitalCert = async (certId: string): Promise<void> => {
+    setCertViewLoading(true);
+    setCertViewOpen(true);
+    try {
+      const cert = await getHospitalCertificate(certId);
+      setViewingCert(cert);
+    } catch (err) {
+      logger.error('获取住院证详情失败', err);
+      toast.error('获取住院证详情失败');
+      setCertViewOpen(false);
+    } finally {
+      setCertViewLoading(false);
     }
   };
 
@@ -1328,9 +1364,102 @@ export default function ClinicRecordsPage() {
                   <h3 className="font-semibold text-slate-700 mb-2 text-sm">
                     辅助检查
                   </h3>
-                  {editing
-                    ? renderEditField('', 'auxiliaryExam', editForm.auxiliaryExam || '', true)
-                    : <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.auxiliaryExam || '-'}</p>}
+                  {editing ? (
+                    <div className="space-y-3">
+                      {renderEditField('', 'auxiliaryExam', editForm.auxiliaryExam || '', true)}
+                      <div className="pt-2 border-t border-slate-100">
+                        <div className="text-xs text-slate-500 mb-2">心理测评</div>
+                        <div className="space-y-1.5 mb-2">
+                          {editScaleKeys.length === 0 ? (
+                            <span className="text-sm text-slate-400">暂无心理测评项目</span>
+                          ) : (
+                            editScaleKeys.map((scaleKey: string, i: number) => (
+                              <div
+                                key={scaleKey}
+                                className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
+                              >
+                                <span className="text-slate-800">
+                                  {getAssessmentScaleDisplayName(scaleKey)}
+                                </span>
+                                <button
+                                  type="button"
+                                  className="text-slate-400 hover:text-red-500"
+                                  onClick={() =>
+                                    setEditScaleKeys((prev) =>
+                                      prev.filter((_, idx) => idx !== i),
+                                    )
+                                  }
+                                  aria-label="删除量表"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                        <div className="relative">
+                          <Input
+                            placeholder="搜索并添加心理测评量表..."
+                            value={scaleKeyword}
+                            onChange={(e) => {
+                              setScaleKeyword(e.target.value);
+                              setScaleSearchOpen(true);
+                            }}
+                            onFocus={() => setScaleSearchOpen(true)}
+                            onBlur={() => {
+                              setTimeout(() => setScaleSearchOpen(false), 150);
+                            }}
+                            className="text-sm"
+                          />
+                          {scaleSearchOpen && scaleKeyword && (
+                            <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
+                              {PSYCHOLOGICAL_ASSESSMENT_SCALES.filter((s) => {
+                                const kw = scaleKeyword.toLowerCase();
+                                return (
+                                  !editScaleKeys.includes(s.key) &&
+                                  (s.name.toLowerCase().includes(kw) ||
+                                    s.englishAbbr.toLowerCase().includes(kw))
+                                );
+                              }).length === 0 ? (
+                                <div className="px-3 py-2 text-sm text-slate-400">无匹配结果</div>
+                              ) : (
+                                PSYCHOLOGICAL_ASSESSMENT_SCALES.filter((s) => {
+                                  const kw = scaleKeyword.toLowerCase();
+                                  return (
+                                    !editScaleKeys.includes(s.key) &&
+                                    (s.name.toLowerCase().includes(kw) ||
+                                      s.englishAbbr.toLowerCase().includes(kw))
+                                  );
+                                })
+                                  .slice(0, 10)
+                                  .map((s) => (
+                                    <div
+                                      key={s.key}
+                                      role="button"
+                                      tabIndex={0}
+                                      className="px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer"
+                                      onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        setEditScaleKeys((prev) => [...prev, s.key]);
+                                        setScaleKeyword('');
+                                        setScaleSearchOpen(false);
+                                      }}
+                                    >
+                                      <span className="text-slate-800">{s.name}</span>
+                                      <span className="text-slate-400 ml-2 text-xs">
+                                        {s.englishAbbr}
+                                      </span>
+                                    </div>
+                                  ))
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-slate-800 whitespace-pre-wrap">{detailRecord.auxiliaryExam || '-'}</p>
+                  )}
                 </div>
 
                 {/* 诊断 */}
@@ -1770,7 +1899,15 @@ export default function ClinicRecordsPage() {
                               <span>开证医师：{cert.prescribingDoctorName || '-'}</span>
                             </div>
                           </div>
-                           <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+                          <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+                             <Button
+                               variant="outline"
+                               size="sm"
+                               onClick={() => handleViewHospitalCert(cert.id)}
+                             >
+                               <Eye className="w-3.5 h-3.5 mr-1" />
+                               查看
+                             </Button>
                              <Button
                                variant="outline"
                                size="sm"
@@ -1787,7 +1924,7 @@ export default function ClinicRecordsPage() {
                                <ImageIcon className="w-3.5 h-3.5 mr-1" />
                                导出图片
                              </Button>
-                            </div>
+                             </div>
                         </div>
                        ))}
                     </div>
@@ -1915,6 +2052,48 @@ export default function ClinicRecordsPage() {
                    确认删除
                  </>
                )}
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* 住院证查看弹窗 */}
+       <Dialog open={certViewOpen} onOpenChange={setCertViewOpen}>
+         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+           <DialogHeader className="flex-shrink-0">
+             <DialogTitle className="text-lg text-center flex items-center justify-center gap-2">
+               <FileText size={18} />
+               住院证详情
+               <span className="text-xs font-normal text-slate-500 bg-slate-100 px-2 py-0.5 rounded ml-1">
+                 只读预览
+               </span>
+             </DialogTitle>
+           </DialogHeader>
+           <div className="flex-1 overflow-y-auto py-2">
+             {certViewLoading ? (
+               <div className="flex items-center justify-center py-16 text-slate-400 text-sm">
+                 <Loader2 className="w-5 h-5 animate-spin mr-2" />
+                 加载中...
+               </div>
+             ) : viewingCert ? (
+               <div
+                 data-no-export-padding
+                 style={{
+                   width: '210mm',
+                   padding: '18mm 20mm',
+                   margin: '0 auto',
+                   boxSizing: 'border-box',
+                   background: '#fff',
+                 }}
+               >
+                 <HospitalCertificatePrint data={viewingCert} embedded />
+               </div>
+             ) : null}
+           </div>
+           <DialogFooter className="flex-shrink-0">
+             <Button variant="outline" onClick={() => setCertViewOpen(false)}>
+               <X className="w-4 h-4 mr-2" />
+               关闭
              </Button>
            </DialogFooter>
          </DialogContent>
