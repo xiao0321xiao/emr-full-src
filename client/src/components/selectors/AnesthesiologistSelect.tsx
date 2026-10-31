@@ -21,23 +21,37 @@ function hisUserToAnesthesiologist(user: HisUser): AnesthesiologistItem {
   };
 }
 
-interface AnesthesiologistSelectProps {
-  value: string;
-  onChange: (anesthesiologist: AnesthesiologistItem) => void;
+interface AnesthesiologistSelectBaseProps {
   placeholder?: string;
   width?: string;
   disabled?: boolean;
   allowCreate?: boolean;
 }
 
-export function AnesthesiologistSelect({
-  value,
-  onChange,
-  placeholder = '请选择麻醉医师',
-  width,
-  disabled,
-  allowCreate = true,
-}: AnesthesiologistSelectProps) {
+interface AnesthesiologistSelectSingleProps extends AnesthesiologistSelectBaseProps {
+  multiple?: false;
+  value: string;
+  onChange: (anesthesiologist: AnesthesiologistItem) => void;
+}
+
+interface AnesthesiologistSelectMultiProps extends AnesthesiologistSelectBaseProps {
+  multiple: true;
+  value: string[];
+  onChange: (anesthesiologists: AnesthesiologistItem[]) => void;
+}
+
+type AnesthesiologistSelectProps = AnesthesiologistSelectSingleProps | AnesthesiologistSelectMultiProps;
+
+export function AnesthesiologistSelect(props: AnesthesiologistSelectProps) {
+  const {
+    placeholder = '请选择麻醉医师',
+    width,
+    disabled,
+    allowCreate = true,
+  } = props;
+
+  const multiple = props.multiple ?? false;
+  const value = multiple ? props.value : props.value;
   const [serverAnes, setServerAnes] = useState<AnesthesiologistItem[]>([]);
   const [customAnes, setCustomAnes] = useState<AnesthesiologistItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -74,6 +88,11 @@ export function AnesthesiologistSelect({
     [serverAnes, customAnes]
   );
 
+  const valueArr = useMemo(
+    () => (multiple ? (value as string[]) : value ? [value as string] : []),
+    [value, multiple]
+  );
+
   const handleCreate = (keyword: string) => {
     const newItem: AnesthesiologistItem = {
       id: `anes_custom_${Date.now()}`,
@@ -82,14 +101,27 @@ export function AnesthesiologistSelect({
       title: '麻醉医师',
     };
     setCustomAnes((prev) => [...prev, newItem]);
-    onChange(newItem);
+    if (multiple) {
+      const current = allAnes.filter((a) => valueArr.includes(a.id));
+      (props as AnesthesiologistSelectMultiProps).onChange([...current, newItem]);
+    } else {
+      (props as AnesthesiologistSelectSingleProps).onChange(newItem);
+    }
+  };
+
+  const handleChange = (v: AnesthesiologistItem | AnesthesiologistItem[]) => {
+    if (multiple) {
+      (props as AnesthesiologistSelectMultiProps).onChange(v as AnesthesiologistItem[]);
+    } else {
+      (props as AnesthesiologistSelectSingleProps).onChange(v as AnesthesiologistItem);
+    }
   };
 
   return (
     <SearchableSelect<AnesthesiologistItem>
       items={allAnes}
-      value={value}
-      onChange={(v) => onChange(v as AnesthesiologistItem)}
+      value={(multiple ? valueArr : valueArr[0] ?? '') as string | string[]}
+      onChange={handleChange}
       searchKeys={['name', 'department', 'title']}
       labelKey="name"
       valueKey="id"
@@ -98,6 +130,7 @@ export function AnesthesiologistSelect({
       onCreate={handleCreate}
       width={width}
       disabled={disabled || loading}
+      multiple={multiple}
       emptyText="无匹配麻醉医师"
       createText={(kw) => `新建麻醉医师：${kw}`}
       renderItem={(item) => (

@@ -23,6 +23,7 @@ import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCir
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
+import { createPrescriptionFromHisOrders } from '@client/src/utils/pharmacy-data';
 
 const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
 const ORDER_EXTRAS_STORAGE_KEY = 'his_order_extras';
@@ -679,6 +680,30 @@ export default function OrdersPage() {
       setOrders(enriched);
       // 同步到 localStorage
       syncOrdersToStorage(enriched);
+
+      // 药品医嘱同步到药房系统
+      if (orderCategory === 'drug' && selectedDrug) {
+        const newDrugOrders = enriched.filter(
+          (o) => o.orderCategory === 'drug' && !orders.find((prev) => prev.id === o.id),
+        );
+        if (newDrugOrders.length > 0) {
+          try {
+            createPrescriptionFromHisOrders({
+              orders: newDrugOrders,
+              patient: selectedPatient.patientName,
+              patientNo: selectedPatient.inpatientNo,
+              patientId: selectedPatient.id,
+              dept: selectedPatient.currentDeptName || '—',
+              doctor: doctorName || '开方医生',
+              diagnosis: selectedPatient.diagnosis || undefined,
+              allergy: selectedPatient.allergyHistory || undefined,
+              type: 'inpatient',
+            });
+          } catch (err) {
+            logger.error('同步处方到药房失败', err);
+          }
+        }
+      }
 
       setShowSignature(true);
       toast('医嘱开具成功');

@@ -109,66 +109,14 @@ const NIS_DEPARTMENTS = EXTRA_DEPARTMENTS.map((d, i) => ({
   beds: 20 + ((i * 7) % 40),
 }));
 
-// 按科室生成确定性模拟数据
-function generateDeptData(deptName: string): {
+// 按科室生成数据（当前为空态，无模拟数据）
+function generateDeptData(_deptName: string): {
   beds: BedItem[];
   tasks: TaskItem[];
   workload: WorkloadItem[];
   totalBeds: number;
 } {
-  const dept = NIS_DEPARTMENTS.find((d) => d.name === deptName) ?? NIS_DEPARTMENTS[0];
-  const seed = deptName.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0);
-  const bedCount = Math.max(8, dept.beds - (seed % 20));
-  const surnames = ['张', '李', '王', '刘', '陈', '杨', '赵', '黄', '周', '吴'];
-  const givenNames = ['伟', '芳', '娜', '敏', '静', '丽', '强', '磊', '军', '洋'];
-  const diagnoses = [
-    '冠心病', '高血压', '糖尿病', '脑梗塞', '肺炎',
-    '胃溃疡', '骨折', '心律失常', '心衰', '慢阻肺',
-  ];
-  const levels = ['特级护理', '一级护理', '二级护理', '三级护理'];
-  const statuses = ['normal', 'normal', 'normal', 'critical'];
-  const nurses = ['张护士', '李护士', '王护士', '赵护士', '陈护士'];
-  const beds: BedItem[] = [];
-  for (let i = 0; i < bedCount; i++) {
-    const s = (seed + i * 7) % 100;
-    beds.push({
-      no: `${String(Math.floor(i / 4) + 1).padStart(2, '0')}${(i % 4) + 1}`,
-      name: surnames[s % surnames.length] + givenNames[(s + 3) % givenNames.length],
-      age: 25 + (s % 60),
-      diagnosis: diagnoses[s % diagnoses.length],
-      level: levels[s % levels.length],
-      status: statuses[s % statuses.length],
-      nurse: nurses[s % nurses.length],
-    });
-  }
-  const taskTypes = ['vital', 'medication', 'infusion', 'treatment', 'blood', 'skin'];
-  const taskContents = [
-    '测量生命体征', '口服给药', '静脉输液', '换药治疗',
-    '采血化验', '压疮护理', '血糖监测', '吸氧护理',
-  ];
-  const tasks: TaskItem[] = [];
-  const taskCount = Math.min(12, bedCount);
-  for (let i = 0; i < taskCount; i++) {
-    const s = (seed + i * 11) % 100;
-    const bedIdx = s % bedCount;
-    tasks.push({
-      id: i + 1,
-      type: taskTypes[s % taskTypes.length],
-      patient: beds[bedIdx].name,
-      bed: beds[bedIdx].no,
-      content: taskContents[s % taskContents.length],
-      time: `${8 + Math.floor(s / 10)}:${(s * 3) % 60 < 10 ? '0' : ''}${(s * 3) % 60}`,
-      level: s % 3 === 0 ? '高' : '普通',
-      status: s % 4 === 0 ? 'done' : 'pending',
-    });
-  }
-  const workload: WorkloadItem[] = nurses.map((name, idx) => ({
-    name,
-    tasks: 5 + ((seed + idx * 3) % 8),
-    patients: 4 + ((seed + idx * 2) % 6),
-    score: 60 + ((seed + idx * 7) % 35),
-  }));
-  return { beds, tasks, workload, totalBeds: dept.beds };
+  return { beds: [], tasks: [], workload: [], totalBeds: 0 };
 }
 
 export default function NisDashboardPage() {
@@ -324,7 +272,7 @@ export default function NisDashboardPage() {
             {beds.length === 0 ? (
               <div className="text-center py-12 text-slate-400 text-sm">
                 <BedDouble className="w-10 h-10 mx-auto mb-2 opacity-40" />
-                暂无床位数据
+                暂无在院患者
               </div>
             ) : (
               <div className="grid grid-cols-5 gap-2">
@@ -386,7 +334,7 @@ export default function NisDashboardPage() {
             {workload.length === 0 ? (
               <div className="text-center py-8 text-slate-400 text-sm">
                 <UserCheck className="w-8 h-8 mx-auto mb-2 opacity-40" />
-                暂无工作量数据
+                暂无数据
               </div>
             ) : (
               workload.map((nurse) => (

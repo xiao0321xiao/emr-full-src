@@ -6,9 +6,7 @@ import * as api from '@client/src/api/his';
 import type { HisInpatient, PatientSearchItem } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 
-interface PatientSelectProps {
-  value: string;
-  onChange: (patient: Patient) => void;
+interface PatientSelectBaseProps {
   allowCreate?: boolean;
   onCreate?: (keyword: string) => void;
   placeholder?: string;
@@ -18,6 +16,20 @@ interface PatientSelectProps {
   onSearch?: (keyword: string) => void;
   patientType?: 'inpatient' | 'outpatient' | 'all';
 }
+
+interface PatientSelectSingleProps extends PatientSelectBaseProps {
+  multiple?: false;
+  value: string;
+  onChange: (patient: Patient) => void;
+}
+
+interface PatientSelectMultiProps extends PatientSelectBaseProps {
+  multiple: true;
+  value: string[];
+  onChange: (patients: Patient[]) => void;
+}
+
+type PatientSelectProps = PatientSelectSingleProps | PatientSelectMultiProps;
 
 function searchItemToPatient(item: PatientSearchItem): Patient {
   return {
@@ -57,18 +69,20 @@ function inpatientToPatient(ip: HisInpatient): Patient {
   };
 }
 
-export function PatientSelect({
-  value,
-  onChange,
-  allowCreate = false,
-  onCreate,
-  placeholder = '请选择患者',
-  width,
-  disabled,
-  items,
-  onSearch,
-  patientType = 'all',
-}: PatientSelectProps) {
+export function PatientSelect(props: PatientSelectProps) {
+  const {
+    allowCreate = false,
+    onCreate,
+    placeholder = '请选择患者',
+    width,
+    disabled,
+    items,
+    onSearch,
+    patientType = 'all',
+  } = props;
+
+  const multiple = props.multiple ?? false;
+
   const [searchResults, setSearchResults] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -79,26 +93,34 @@ export function PatientSelect({
 
   const useStaticItems = items !== undefined;
 
+  const valueArr = useMemo(() => {
+    if (!multiple) return props.value ? [props.value] : [];
+    return props.value;
+  }, [multiple, props]);
+
   useEffect(() => {
-    if (!value) {
-      setSelectedPatient(null);
-      return;
+    if (!multiple) {
+      const val = (props as PatientSelectSingleProps).value;
+      if (!val) {
+        setSelectedPatient(null);
+        return;
+      }
+      const found = customItems.find((p) => p.id === val);
+      if (found) {
+        setSelectedPatient(found);
+        return;
+      }
+      if (useStaticItems && items) {
+        const p = items.find((x) => x.id === val);
+        if (p) setSelectedPatient(p);
+        return;
+      }
+      const fromSearch = searchResults.find((p) => p.id === val);
+      if (fromSearch) {
+        setSelectedPatient(fromSearch);
+      }
     }
-    const found = customItems.find((p) => p.id === value);
-    if (found) {
-      setSelectedPatient(found);
-      return;
-    }
-    if (useStaticItems && items) {
-      const p = items.find((x) => x.id === value);
-      if (p) setSelectedPatient(p);
-      return;
-    }
-    const fromSearch = searchResults.find((p) => p.id === value);
-    if (fromSearch) {
-      setSelectedPatient(fromSearch);
-    }
-  }, [value, customItems, useStaticItems, items, searchResults]);
+  }, [valueArr, customItems, useStaticItems, items, searchResults, multiple, props]);
 
   useEffect(() => {
     if (useStaticItems) return;
@@ -149,11 +171,20 @@ export function PatientSelect({
   const allItems = useMemo(() => {
     const base = useStaticItems && items ? items : searchResults;
     const result = [...base, ...customItems];
-    if (selectedPatient && !result.some((p) => p.id === selectedPatient.id)) {
-      result.unshift(selectedPatient);
+    // 确保已选项在列表中
+    const existingIds = new Set(result.map((p) => p.id));
+    const selectedProp = multiple
+      ? (props as PatientSelectMultiProps).value
+      : props.value
+      ? [(props as PatientSelectSingleProps).value]
+      : [];
+    for (const v of selectedProp) {
+      if (!existingIds.has(v) && selectedPatient && selectedPatient.id === v) {
+        result.unshift(selectedPatient);
+      }
     }
     return result;
-  }, [useStaticItems, items, searchResults, customItems, selectedPatient]);
+  }, [useStaticItems, items, searchResults, customItems, selectedPatient, multiple, props]);
 
   const handleSearch = (kw: string) => {
     setKeyword(kw);
@@ -176,10 +207,23 @@ export function PatientSelect({
       diagnosis: '',
     };
     setCustomItems((prev) => [...prev, newPatient]);
-    setSelectedPatient(newPatient);
-    onChange(newPatient);
+    if (multiple) {
+      const current = allItems.filter((p) => valueArr.includes(p.id));
+      (props as PatientSelectMultiProps).onChange([...current, newPatient]);
+    } else {
+      setSelectedPatient(newPatient);
+      (props as PatientSelectSingleProps).onChange(newPatient);
+    }
     if (onCreate) {
       onCreate(kw);
+    }
+  };
+
+  const handleChange = (v: Patient | Patient[]) => {
+    if (multiple) {
+      (props as PatientSelectMultiProps).onChange(v as Patient[]);
+    } else {
+      (props as PatientSelectSingleProps).onChange(v as Patient);
     }
   };
 
@@ -194,18 +238,18 @@ export function PatientSelect({
   return (
     <SearchableSelect<Patient>
       items={allItems}
-      value={value}
-      onChange={(v) => onChange(v as Patient)}
+      value={(multiple ? valueArr : valueArr[0] ?? '') as string | string[]}
+      onChange={handleChange}
       searchKeys={['name', 'patientNo', 'department']}
       labelKey="name"
       valueKey="id"
-      subLabelKey="patientNo"
       placeholder={placeholder}
       allowCreate={allowCreate}
       onCreate={handleCreate}
       width={width}
       disabled={disabled}
       emptyText={emptyText}
+      multiple={multiple}
       createText={(kw) => `新建患者：${kw}`}
       renderItem={(item, selected) => (
         <div className="flex items-center gap-2">
@@ -216,11 +260,16 @@ export function PatientSelect({
             <div className="text-sm font-medium">
               {item.name}
               <span className="text-xs text-slate-500 ml-2 font-normal">
-                （{item.gender || '—'}，{item.age != null && item.age !== undefined ? `${item.age}岁` : '年龄不详'}）
+                （{item.gender || '—'}，
+                {item.age != null && item.age !== undefined
+                  ? `${item.age}岁`
+                  : '年龄不详'}
+                ）
               </span>
             </div>
             <div className="text-xs text-slate-500 truncate">
-              {item.department} · {item.bedNo || '—'}床 · {item.patientNo || '—'}
+              {item.department} · {item.bedNo || '—'}床 ·{' '}
+              {item.patientNo || '—'}
             </div>
           </div>
         </div>

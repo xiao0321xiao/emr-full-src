@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
 import {
   Activity,
@@ -10,8 +10,13 @@ import {
   Wind,
   Thermometer,
   AlertTriangle,
+  Eye,
+  Printer,
+  Image as ImageIcon,
 } from 'lucide-react';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
+import { AnesthesiaPrint } from '@client/src/components/AnesthesiaPrint';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
@@ -126,6 +131,7 @@ export default function AnesthesiaPage() {
   const [showAddVitalDialog, setShowAddVitalDialog] = useState(false);
   const [showAddDrugDialog, setShowAddDrugDialog] = useState(false);
   const [showSelectPatientDialog, setShowSelectPatientDialog] = useState(false);
+  const [showPrintDialog, setShowPrintDialog] = useState(false);
   const [selectedPatientId, setSelectedPatientId] = useState('');
   const [selectedPatientInfo, setSelectedPatientInfo] = useState<Patient | null>(null);
   const [approvedRequests, setApprovedRequests] = useState<SurgeryRequestSource[]>([]);
@@ -263,6 +269,115 @@ export default function AnesthesiaPage() {
 
   const latestVital = vitalRecords.length > 0 ? vitalRecords[vitalRecords.length - 1] : null;
 
+  // 新窗口打印麻醉记录单
+  const handlePrint = useCallback(async (): Promise<void> => {
+    if (!patient) return;
+    try {
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const html = renderToStaticMarkup(
+        <html>
+          <head>
+            <meta charSet="UTF-8" />
+            <title>麻醉记录单 - {patient.name}</title>
+            <style>{`
+              @page { size: A4; margin: 15mm 18mm; }
+              body { margin: 0; padding: 0; }
+              * { box-sizing: border-box; }
+              .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
+            `}</style>
+          </head>
+          <body>
+            <AnesthesiaPrint
+              data={{
+                patient: patient.name,
+                gender: patient.gender,
+                age: patient.age,
+                dept: patient.dept,
+                bedNo: '-',
+                patientNo: '-',
+                surgeries: patient.surgeries,
+                surgeryDate: new Date().toLocaleDateString('zh-CN'),
+                anesthesiaType: patient.anesthesiaType,
+                anesthetist: patient.anesthetist || '',
+                anesthesiaStartTime: vitalRecords.length > 0 ? vitalRecords[0].time : '',
+                anesthesiaEndTime: vitalRecords.length > 0 ? vitalRecords[vitalRecords.length - 1].time : '',
+                premedication: '',
+                vitalRecords,
+                drugRecords,
+                bloodLoss: '',
+                infusionVolume: '',
+                transfusionVolume: '',
+                urineVolume: '',
+                anesthesiaEffect: '待评估',
+                awakeningTime: '',
+                extubationTime: '',
+                awakeningScore: '',
+                signatureDate: new Date().toLocaleDateString('zh-CN'),
+              }}
+            />
+          </body>
+        </html>
+      );
+      const printWin = window.open('', '_blank', 'width=900,height=1200');
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(`<!DOCTYPE html>${html}`);
+        printWin.document.close();
+        printWin.onload = () => {
+          printWin.focus();
+          const imgs = printWin.document.querySelectorAll('img');
+          let loaded = 0;
+          const total = imgs.length;
+          const tryPrint = () => {
+            if (loaded >= total) {
+              printWin.print();
+            }
+          };
+          if (total === 0) {
+            printWin.print();
+          } else {
+            imgs.forEach((img) => {
+              if (img.complete) {
+                loaded += 1;
+                tryPrint();
+              } else {
+                img.onload = () => {
+                  loaded += 1;
+                  tryPrint();
+                };
+                img.onerror = () => {
+                  loaded += 1;
+                  tryPrint();
+                };
+              }
+            });
+            setTimeout(() => {
+              if (loaded < total) {
+                printWin.print();
+              }
+            }, 3000);
+          }
+        };
+      } else {
+        toast.error('请允许弹出窗口以打印麻醉记录单');
+      }
+    } catch (err: unknown) {
+      logger.error('打印麻醉记录单失败', err);
+      toast.error('打印失败');
+    }
+  }, [patient, vitalRecords, drugRecords]);
+
+  // 导出麻醉记录单为图片
+  const handleExportImage = useCallback(() => {
+    const node = document.getElementById('anesthesia-print-area');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        const patientName = patient?.name || '';
+        exportA4PagedImages(node, { fileName: `麻醉记录_${patientName}` }).catch(() => {});
+      }).catch(() => {});
+    }
+  }, [patient]);
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -278,6 +393,15 @@ export default function AnesthesiaPage() {
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowSelectPatientDialog(true)}>
             选择患者
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowPrintDialog(true)}
+            disabled={!patient}
+          >
+            <Eye className="w-4 h-4 mr-1" />
+            查看
           </Button>
         </div>
       </div>
@@ -548,6 +672,69 @@ export default function AnesthesiaPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* 打印预览弹窗 */}
+      <Dialog open={showPrintDialog} onOpenChange={setShowPrintDialog}>
+        <DialogContent className="max-w-[980px] max-h-[92vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base font-medium">麻醉记录单 - 打印预览</DialogTitle>
+          </DialogHeader>
+          {patient && (
+            <div
+              className="flex justify-center py-6 bg-slate-200 rounded-md overflow-x-auto"
+              id="anesthesia-print-area"
+            >
+              <div
+                style={{
+                  width: '210mm',
+                  minHeight: '297mm',
+                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                  flexShrink: 0,
+                  background: '#fff',
+                }}
+              >
+                <AnesthesiaPrint
+                  data={{
+                    patient: patient.name,
+                    gender: patient.gender,
+                    age: patient.age,
+                    dept: patient.dept,
+                    bedNo: '-',
+                    patientNo: '-',
+                    surgeries: patient.surgeries,
+                    surgeryDate: new Date().toLocaleDateString('zh-CN'),
+                    anesthesiaType: patient.anesthesiaType,
+                    anesthetist: patient.anesthetist || '',
+                    anesthesiaStartTime: vitalRecords.length > 0 ? vitalRecords[0].time : '',
+                    anesthesiaEndTime: vitalRecords.length > 0 ? vitalRecords[vitalRecords.length - 1].time : '',
+                    premedication: '',
+                    vitalRecords,
+                    drugRecords,
+                    bloodLoss: '',
+                    infusionVolume: '',
+                    transfusionVolume: '',
+                    urineVolume: '',
+                    anesthesiaEffect: '待评估',
+                    awakeningTime: '',
+                    extubationTime: '',
+                    awakeningScore: '',
+                    signatureDate: new Date().toLocaleDateString('zh-CN'),
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowPrintDialog(false)}>关闭</Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1.5" /> 导出图片
+            </Button>
+            <Button onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1.5" /> 打印
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 选择患者弹窗 */}
        <Dialog open={showSelectPatientDialog} onOpenChange={(o) => {

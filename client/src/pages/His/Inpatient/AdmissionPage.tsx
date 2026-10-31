@@ -55,6 +55,8 @@ import {
 } from '@client/src/components/ui/dialog';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
+import { Switch } from '@client/src/components/ui/switch';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
 import { generateWardName } from '@client/src/utils/ward-name';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
@@ -1210,19 +1212,36 @@ export default function AdmissionPage() {
           <ClipboardList className="text-blue-600 mr-3" size={22} />
           <h1 className="text-xl font-bold text-slate-800">入院登记</h1>
         </div>
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-auto">
-          <TabsList>
-            <TabsTrigger value="pending" className="relative">
-              待入院申请
-              {allRequestsCount > 0 && (
-                <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 bg-emerald-500 text-white text-[10px] font-medium rounded-full">
-                  {allRequestsCount}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="admission">入院登记</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="flex items-center gap-4">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-auto">
+            <TabsList>
+              <TabsTrigger value="pending" className="relative">
+                待入院申请
+                {allRequestsCount > 0 && (
+                  <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 bg-emerald-500 text-white text-[10px] font-medium rounded-full">
+                    {allRequestsCount}
+                  </span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="admission">入院登记</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          {/* 盖章开关（显眼位置，点击打印前可直接设置） */}
+          <div className="flex items-center gap-2 pl-4 border-l border-slate-200">
+            <Label htmlFor="admission-stamp-header" className="text-sm font-medium text-slate-600 cursor-pointer select-none whitespace-nowrap">
+              加盖院章
+            </Label>
+            <Switch
+              id="admission-stamp-header"
+              checked={certStamped}
+              onCheckedChange={setCertStamped}
+              aria-label="加盖院章"
+            />
+            <span className={`text-xs ${certStamped ? 'text-green-600' : 'text-slate-400'}`}>
+              {certStamped ? '已盖章' : '未盖章'}
+            </span>
+          </div>
+        </div>
       </div>
 
       {error && (

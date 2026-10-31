@@ -20,23 +20,37 @@ function hisUserToNurse(user: HisUser): NurseItem {
   };
 }
 
-interface NurseSelectProps {
-  value: string;
-  onChange: (nurse: NurseItem) => void;
+interface NurseSelectBaseProps {
   placeholder?: string;
   width?: string;
   disabled?: boolean;
   allowCreate?: boolean;
 }
 
-export function NurseSelect({
-  value,
-  onChange,
-  placeholder = '请选择护士',
-  width,
-  disabled,
-  allowCreate = true,
-}: NurseSelectProps) {
+interface NurseSelectSingleProps extends NurseSelectBaseProps {
+  multiple?: false;
+  value: string;
+  onChange: (nurse: NurseItem) => void;
+}
+
+interface NurseSelectMultiProps extends NurseSelectBaseProps {
+  multiple: true;
+  value: string[];
+  onChange: (nurses: NurseItem[]) => void;
+}
+
+type NurseSelectProps = NurseSelectSingleProps | NurseSelectMultiProps;
+
+export function NurseSelect(props: NurseSelectProps) {
+  const {
+    placeholder = '请选择护士',
+    width,
+    disabled,
+    allowCreate = true,
+  } = props;
+
+  const multiple = props.multiple ?? false;
+  const value = multiple ? props.value : props.value;
   const [serverNurses, setServerNurses] = useState<NurseItem[]>([]);
   const [customNurses, setCustomNurses] = useState<NurseItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,21 +80,26 @@ export function NurseSelect({
     [serverNurses, customNurses]
   );
 
+  const valueArr = useMemo(
+    () => (multiple ? (value as string[]) : value ? [value as string] : []),
+    [value, multiple]
+  );
+
   // 确保选中护士在 items 中，避免回显原始 ID
   const displayItems = useMemo(() => {
-    if (!value) return allNurses;
-    if (allNurses.find((n) => n.id === value)) return allNurses;
-    // value 不在列表中，构造一个回显项（仅显示名称，至少不显示 UUID）
-    // 如果 value 是 name_ 前缀（旧格式），直接用姓名构造
-    if (value.startsWith('name_')) {
-      const name = value.slice(5);
-      return [
-        { id: value, name, department: '自定义', title: '护士' },
-        ...allNurses,
-      ];
-    }
-    return allNurses;
-  }, [allNurses, value]);
+    if (valueArr.length === 0) return allNurses;
+    const existingIds = new Set(allNurses.map((n) => n.id));
+    const missing = valueArr.filter((v) => !existingIds.has(v));
+    if (missing.length === 0) return allNurses;
+    const missingItems = missing.map((v) => {
+      if (v.startsWith('name_')) {
+        const name = v.slice(5);
+        return { id: v, name, department: '自定义', title: '护士' };
+      }
+      return { id: v, name: v, department: '自定义', title: '护士' };
+    });
+    return [...missingItems, ...allNurses];
+  }, [allNurses, valueArr, multiple]);
 
   const handleCreate = (keyword: string) => {
     const newNurse: NurseItem = {
@@ -90,14 +109,27 @@ export function NurseSelect({
       title: '护士',
     };
     setCustomNurses((prev) => [...prev, newNurse]);
-    onChange(newNurse);
+    if (multiple) {
+      const current = allNurses.filter((n) => valueArr.includes(n.id));
+      (props as NurseSelectMultiProps).onChange([...current, newNurse]);
+    } else {
+      (props as NurseSelectSingleProps).onChange(newNurse);
+    }
+  };
+
+  const handleChange = (v: NurseItem | NurseItem[]) => {
+    if (multiple) {
+      (props as NurseSelectMultiProps).onChange(v as NurseItem[]);
+    } else {
+      (props as NurseSelectSingleProps).onChange(v as NurseItem);
+    }
   };
 
   return (
     <SearchableSelect<NurseItem>
       items={displayItems}
-      value={value}
-      onChange={(v) => onChange(v as NurseItem)}
+      value={(multiple ? valueArr : valueArr[0] ?? '') as string | string[]}
+      onChange={handleChange}
       searchKeys={['name', 'department', 'title']}
       labelKey="name"
       valueKey="id"
@@ -106,6 +138,7 @@ export function NurseSelect({
       onCreate={handleCreate}
       width={width}
       disabled={disabled || loading}
+      multiple={multiple}
       emptyText="无匹配护士"
       createText={(kw) => `新建护士：${kw}`}
       renderItem={(item) => (

@@ -15,9 +15,7 @@ function formatBedNo(bedNo: string): string {
   return `${String(rel).padStart(3, '0')}床`;
 }
 
-interface BedSelectProps {
-  value: string;
-  onChange: (bed: BedItem) => void;
+interface BedSelectBaseProps {
   department?: string;
   onlyEmpty?: boolean;
   placeholder?: string;
@@ -28,23 +26,44 @@ interface BedSelectProps {
   items?: BedItem[];
 }
 
-export function BedSelect({
-  value,
-  onChange,
-  department,
-  onlyEmpty = false,
-  placeholder = '请选择床位',
-  width,
-  disabled,
-  allowCreate = false,
-  onCreate,
-  items: itemsProp,
-}: BedSelectProps) {
+interface BedSelectSingleProps extends BedSelectBaseProps {
+  multiple?: false;
+  value: string;
+  onChange: (bed: BedItem) => void;
+}
+
+interface BedSelectMultiProps extends BedSelectBaseProps {
+  multiple: true;
+  value: string[];
+  onChange: (beds: BedItem[]) => void;
+}
+
+type BedSelectProps = BedSelectSingleProps | BedSelectMultiProps;
+
+export function BedSelect(props: BedSelectProps) {
+  const {
+    department,
+    onlyEmpty = false,
+    placeholder = '请选择床位',
+    width,
+    disabled,
+    allowCreate = false,
+    onCreate,
+    items: itemsProp,
+  } = props;
+
+  const multiple = props.multiple ?? false;
+  const value = multiple ? props.value : props.value;
   const baseItems = itemsProp ?? BED_LIST;
   const [customItems, setCustomItems] = useState<BedItem[]>([]);
   const allItems = useMemo(
     () => [...baseItems, ...customItems],
     [baseItems, customItems]
+  );
+
+  const valueArr = useMemo(
+    () => (multiple ? (value as string[]) : value ? [value as string] : []),
+    [value, multiple]
   );
 
   const displayItems = useMemo(() => {
@@ -64,17 +83,20 @@ export function BedSelect({
       items = items.filter((bed) => bed.status === 'empty');
     }
     // 确保选中床位在列表中，避免回显原始 ID
-    if (value) {
-      const found = items.find((bed) => bed.id === value);
-      if (!found) {
-        const selected = allItems.find((bed) => bed.id === value);
-        if (selected) {
-          return [selected, ...items];
+    if (valueArr.length > 0) {
+      const existingIds = new Set(items.map((b) => b.id));
+      const missing = valueArr.filter((v) => !existingIds.has(v));
+      if (missing.length > 0) {
+        const missingItems = missing
+          .map((v) => allItems.find((b) => b.id === v))
+          .filter((b): b is BedItem => b != null);
+        if (missingItems.length > 0) {
+          return [...missingItems, ...items];
         }
       }
     }
     return items;
-  }, [allItems, department, onlyEmpty, value]);
+  }, [allItems, department, onlyEmpty, valueArr, multiple]);
 
   const handleCreate = (keyword: string) => {
     if (onCreate) {
@@ -91,7 +113,20 @@ export function BedSelect({
         price: 0,
       };
       setCustomItems((prev) => [...prev, newBed]);
-      onChange(newBed);
+      if (multiple) {
+        const current = allItems.filter((b) => valueArr.includes(b.id));
+        (props as BedSelectMultiProps).onChange([...current, newBed]);
+      } else {
+        (props as BedSelectSingleProps).onChange(newBed);
+      }
+    }
+  };
+
+  const handleChange = (v: BedItem | BedItem[]) => {
+    if (multiple) {
+      (props as BedSelectMultiProps).onChange(v as BedItem[]);
+    } else {
+      (props as BedSelectSingleProps).onChange(v as BedItem);
     }
   };
 
@@ -105,8 +140,8 @@ export function BedSelect({
   return (
     <SearchableSelect<BedItem>
       items={displayItems}
-      value={value}
-      onChange={(v) => onChange(v as BedItem)}
+      value={(multiple ? valueArr : valueArr[0] ?? '') as string | string[]}
+      onChange={handleChange}
       searchKeys={['bedNo', 'department', 'ward']}
       labelKey="bedNo"
       valueKey="id"
@@ -115,6 +150,7 @@ export function BedSelect({
       onCreate={handleCreate}
       width={width}
       disabled={disabled}
+      multiple={multiple}
       emptyText="无匹配床位"
       createText={(kw) => `新建床位：${kw}`}
       renderSelectedLabel={(item) => formatBedNo(item.bedNo)}

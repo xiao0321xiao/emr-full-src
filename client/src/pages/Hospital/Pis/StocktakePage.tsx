@@ -6,6 +6,7 @@ import {
   Filter,
   FileText,
   Eye,
+  Package,
   CheckCircle2,
   XCircle,
   Edit3,
@@ -33,6 +34,7 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Label } from '@client/src/components/ui/label';
 import { useLocalStorage, genId } from './utils/useLocalStorage';
+import { getInventory, subscribeInventory, type InventoryItem } from '@client/src/utils/pharmacy-data';
 
 interface StocktakeItem {
   drugId: string;
@@ -161,6 +163,45 @@ export default function StocktakePage() {
         return { ...o, items, diffSummary };
       }),
     );
+  };
+
+  // 从当前库存导入所有药品到盘点单
+  const importFromInventory = (orderId: string) => {
+    const inventory: InventoryItem[] = getInventory();
+    if (inventory.length === 0) {
+      toast.error('当前库存数据为空');
+      return;
+    }
+    const newItems: StocktakeItem[] = inventory.map((inv) => ({
+      drugId: inv.id,
+      drugName: inv.drugName,
+      specLabel: inv.specLabel,
+      unit: inv.unit,
+      systemQty: inv.quantity,
+      actualQty: inv.quantity,
+      diffQty: 0,
+      batchNo: inv.batchNo || '',
+    }));
+    setOrders((prev) =>
+      prev.map((o) => {
+        if (o.id !== orderId) return o;
+        // 合并：已有的保留，没有的新增
+        const existingMap = new Map(o.items.map((it) => [it.drugId, it]));
+        for (const item of newItems) {
+          if (!existingMap.has(item.drugId)) {
+            existingMap.set(item.drugId, item);
+          }
+        }
+        const items = Array.from(existingMap.values());
+        const diffSummary = {
+          more: items.filter((i) => i.diffQty > 0).length,
+          less: items.filter((i) => i.diffQty < 0).length,
+          matched: items.filter((i) => i.diffQty === 0).length,
+        };
+        return { ...o, items, diffSummary };
+      }),
+    );
+    toast.success(`已从库存导入 ${newItems.length} 种药品`);
   };
 
   const addItemToOrder = (orderId: string) => {
@@ -468,9 +509,14 @@ export default function StocktakePage() {
                 <div className="flex items-center justify-between mb-2">
                   <h4 className="font-medium text-slate-700">盘点明细</h4>
                   {viewOrder.status === 'processing' && (
-                    <Button size="sm" variant="outline" onClick={() => addItemToOrder(viewOrder.id)}>
-                      <Plus size={14} className="mr-1" /> 添加药品
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button size="sm" variant="outline" onClick={() => importFromInventory(viewOrder.id)}>
+                        <Package size={14} className="mr-1" /> 从库存导入
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => addItemToOrder(viewOrder.id)}>
+                        <Plus size={14} className="mr-1" /> 添加药品
+                      </Button>
+                    </div>
                   )}
                 </div>
                 {viewOrder.items.length === 0 ? (

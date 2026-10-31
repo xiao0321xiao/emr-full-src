@@ -14,9 +14,11 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
+import { Switch } from '@client/src/components/ui/switch';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -52,6 +54,7 @@ export default function EmrAdmissionNotePage() {
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useState<Patient | null>(null);
+  const [showSeal, setShowSeal] = useState(false);
 
   const STORAGE_KEY = 'emr_admission_note';
 
@@ -170,6 +173,16 @@ export default function EmrAdmissionNotePage() {
                   {isEditing ? '预览' : '编辑'}
                 </Button>
               )}
+              <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 border border-blue-200 rounded-md">
+                <Switch
+                  id="seal-toggle"
+                  checked={showSeal}
+                  onCheckedChange={setShowSeal}
+                />
+                <label htmlFor="seal-toggle" className="text-sm font-medium text-blue-700 cursor-pointer select-none whitespace-nowrap">
+                  加盖医院公章
+                </label>
+              </div>
               <Button variant="outline" onClick={handlePrint}>
                 <Printer className="w-4 h-4 mr-1" />
                 打印
@@ -241,7 +254,7 @@ export default function EmrAdmissionNotePage() {
               </pre>
             )}
             <div className="flex justify-end mt-8 pt-4 border-t border-slate-100">
-              <div className="text-right">
+              <div className="text-right relative">
                 <SignatureSelect
                   role="doctor"
                   value={signingDoctor || undefined}
@@ -257,7 +270,23 @@ export default function EmrAdmissionNotePage() {
                     toast.info('已撤销医师签名');
                   }}
                 />
-                <div className="text-sm text-slate-600 mt-2">2024-01-10 11:30</div>
+                <div className="text-sm text-slate-600 mt-2 relative z-10">2024-01-10 11:30</div>
+                {showSeal && (
+                  <Image
+                    src={hospitalSeal}
+                    alt="医院公章"
+                    style={{
+                      position: 'absolute',
+                      right: '-20px',
+                      bottom: '-30px',
+                      width: '42mm',
+                      height: '42mm',
+                      zIndex: 0,
+                      pointerEvents: 'none',
+                      opacity: 0.85,
+                    }}
+                  />
+                )}
               </div>
             </div>
           </div>
@@ -304,9 +333,16 @@ export default function EmrAdmissionNotePage() {
                 )}
               </div>
             </div>
-            <div className="print-signature-row">
+            <div className="print-signature-row print-seal-row">
               <div className="print-signature-label">日期：</div>
-              <div className="print-signature-value">{printDate}</div>
+              <div className="print-signature-value print-seal-date-value">{printDate}</div>
+              {showSeal && (
+                <Image
+                  src={hospitalSeal}
+                  alt="医院公章"
+                  className="print-seal-stamp"
+                />
+              )}
             </div>
           </div>
         </div>
@@ -425,6 +461,24 @@ export default function EmrAdmissionNotePage() {
             padding-bottom: 4px !important;
             font-size: 14px !important;
             text-align: right !important;
+          }
+          .print-seal-row {
+            position: relative !important;
+            overflow: visible !important;
+          }
+          .print-seal-date-value {
+            position: relative !important;
+            z-index: 1 !important;
+          }
+          .print-seal-stamp {
+            position: absolute !important;
+            right: -30px !important;
+            bottom: -40px !important;
+            width: 42mm !important;
+            height: 42mm !important;
+            z-index: 0 !important;
+            pointer-events: none !important;
+            opacity: 1 !important;
           }
           body {
             overflow: visible !important;

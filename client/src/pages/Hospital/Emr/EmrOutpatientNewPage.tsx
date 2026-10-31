@@ -36,6 +36,10 @@ import {
   TabsContent,
 } from '@client/src/components/ui/tabs';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { Switch } from '@client/src/components/ui/switch';
+import { Label } from '@client/src/components/ui/label';
+import { Image } from '@client/src/components/ui/image';
+import hospitalSeal from '@client/src/assets/hospital/hospital-seal-new.gif';
 import {
   AUXILIARY_EXAM_CATEGORIES,
   type AuxExamItem,
@@ -91,6 +95,7 @@ export default function EmrOutpatientNewPage() {
   const [auxExamDraftCustomNames, setAuxExamDraftCustomNames] = useState<Record<string, string>>({});
   const [auxExamSearch, setAuxExamSearch] = useState('');
   const [auxExamCustomName, setAuxExamCustomName] = useState('');
+  const [showSeal, setShowSeal] = useState(false);
 
   const toggleDraftAuxExamItem = (itemKey: string) => {
     setAuxExamDraft((prev) => {
@@ -237,6 +242,18 @@ export default function EmrOutpatientNewPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {/* 盖章开关（显眼位置） */}
+          <div className="flex items-center gap-2 mr-2 pr-3 border-r border-slate-200">
+            <Label htmlFor="emr-outpatient-stamp-top" className="text-sm font-medium text-slate-600 cursor-pointer select-none whitespace-nowrap">
+              加盖院章
+            </Label>
+            <Switch
+              id="emr-outpatient-stamp-top"
+              checked={showSeal}
+              onCheckedChange={setShowSeal}
+              aria-label="加盖院章"
+            />
+          </div>
           <Button variant="outline" onClick={handleSave}>
             <Save className="w-4 h-4 mr-1" />
             保存草稿
@@ -390,9 +407,46 @@ export default function EmrOutpatientNewPage() {
               </div>
             ))}
 
-            {/* 医师签名 */}
-            <div className="flex justify-end items-center gap-8 pt-4 border-t border-slate-200">
-              <DoctorSignature doctorName="乐可" showImage />
+            {/* 医师签名 & 盖章 */}
+            <div className="pt-4 border-t border-slate-200">
+              {/* 盖章开关 */}
+              <div className="flex items-center justify-end gap-3 mb-4">
+                <label
+                  htmlFor="seal-switch"
+                  className="text-sm font-medium text-slate-700 cursor-pointer select-none flex items-center gap-2"
+                >
+                  <span className="inline-block w-2 h-2 rounded-full bg-red-500" />
+                  加盖医院公章
+                </label>
+                <Switch
+                  id="seal-switch"
+                  checked={showSeal}
+                  onCheckedChange={setShowSeal}
+                />
+              </div>
+
+              <div
+                className="flex items-end justify-between gap-6 flex-wrap"
+                style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+              >
+                <div />
+                <div className="relative inline-block text-center px-4 py-6">
+                  {showSeal && (
+                    <Image
+                      src={hospitalSeal}
+                      alt="医院公章"
+                      className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
+                      style={{ width: '36mm', height: '36mm', opacity: 1 }}
+                    />
+                  )}
+                  <div className="relative z-10">
+                    <DoctorSignature doctorName="乐可" showImage />
+                  </div>
+                  <div className="relative z-10 text-xs text-slate-500 mt-2">
+                    {new Date().toLocaleDateString('zh-CN')}
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </CardContent>

@@ -3380,6 +3380,18 @@ export default function ClinicWorkstationPage() {
           <DialogHeader className="flex flex-row items-center justify-between">
              <DialogTitle className="text-lg text-center w-full" style={{ marginLeft: '80px' }}>门诊病历书写</DialogTitle>
              <div className="flex items-center gap-2">
+               {/* 盖章开关（显眼位置） */}
+               <div className="flex items-center gap-2 mr-2 pl-3 border-l border-slate-200 print:hidden">
+                 <Label htmlFor="header-stamp-switch" className="text-sm font-medium text-slate-700 cursor-pointer select-none whitespace-nowrap">
+                   加盖院章
+                 </Label>
+                 <Switch
+                   id="header-stamp-switch"
+                   checked={recordStamped}
+                   onCheckedChange={setRecordStamped}
+                   aria-label="加盖院章"
+                 />
+               </div>
               <Button
                 variant="outline"
                 size="sm"

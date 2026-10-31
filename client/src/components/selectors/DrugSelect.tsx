@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { Search, Pill, Plus } from 'lucide-react';
+import { Search, Pill, Plus, Check } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -76,15 +76,29 @@ const FREQUENCY_OPTIONS = [
   '必要时(PRN)', '睡前(QN)', '晨起空腹', '餐中', '餐后',
 ];
 
-interface DrugSelectProps {
-  value: string;
-  onChange: (drug: DrugSpecItem) => void;
+interface DrugSelectBaseProps {
   placeholder?: string;
   disabled?: boolean;
   /** 是否允许自定义添加（默认 true） */
   allowCustom?: boolean;
   className?: string;
 }
+
+interface DrugSelectSingleProps extends DrugSelectBaseProps {
+  multiple?: false;
+  value: string;
+  onChange: (drug: DrugSpecItem) => void;
+}
+
+interface DrugSelectMultiProps extends DrugSelectBaseProps {
+  multiple: true;
+  value: string[];
+  onChange: (drugs: DrugSpecItem[]) => void;
+  onConfirm?: (drugs: DrugSpecItem[]) => void;
+  selected?: DrugSpecItem[];
+}
+
+type DrugSelectProps = DrugSelectSingleProps | DrugSelectMultiProps;
 
 /**
  * 将医保库药品转换为 DrugSpecItem 格式（兼容核心字段）
@@ -137,20 +151,28 @@ function hisDrugToDrugSpec(inv: HisDrugInventory): DrugSpecItem {
  * - 只匹配到通用名层级（同一通用名多个规格）→ 弹出规格选择弹窗
  * - 处方行显示格式："通用名（商品名）剂型 规格 厂家"
  */
-export function DrugSelect({
-  value,
-  onChange,
-  placeholder = '搜索药品（通用名/商品名/规格/厂家）...',
-  disabled = false,
-  allowCustom = true,
-  className = '',
-}: DrugSelectProps) {
+export function DrugSelect(props: DrugSelectProps) {
+  const {
+    placeholder = '搜索药品（通用名/商品名/规格/厂家）...',
+    disabled = false,
+    allowCustom = true,
+    className = '',
+  } = props;
+
+  const multiple = props.multiple ?? false;
+  const value = multiple ? props.value : props.value;
+
   const [open, setOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [results, setResults] = useState<DrugSpecItem[]>([]);
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+
+  // 多选模式下的临时选中项
+  const [tempSelected, setTempSelected] = useState<Map<string, DrugSpecItem>>(
+    new Map(),
+  );
 
   // 药品来源：common=常用药品(默认), nhsa=医保药品库
   const [drugSource, setDrugSource] = useState<DrugSource>('common');
@@ -330,30 +352,66 @@ export function DrugSelect({
   const handleSelectNhsa = (d: NhsaDrugItem) => {
     // 医保库来源：直接选中，不弹规格选择窗
     const drug = nhsaDrugToDrugSpec(d);
-    onChange(drug);
-    setOpen(false);
-    setKeyword(formatDrugDisplayName(drug));
-  };
-
-  const handleSelect = (drug: DrugSpecItem) => {
-    // 常用药品：同一通用名多个规格 → 弹出规格选择窗
-    const sameGeneric = findByGenericName(drug.genericName);
-    if (sameGeneric.length > 1) {
-      setSpecGroup(sameGeneric);
-      setSpecGenericName(drug.genericName);
-      setSpecDialogOpen(true);
-      setOpen(false);
+    if (multiple) {
+      // 多选模式：切换勾选
+      setTempSelected((prev) => {
+        const next = new Map(prev);
+        if (next.has(drug.id)) {
+          next.delete(drug.id);
+        } else {
+          next.set(drug.id, drug);
+        }
+        return next;
+      });
     } else {
-      onChange(drug);
+      (props as DrugSelectSingleProps).onChange(drug);
       setOpen(false);
       setKeyword(formatDrugDisplayName(drug));
     }
   };
 
+  const handleSelect = (drug: DrugSpecItem) => {
+    if (multiple) {
+      // 多选模式：直接切换勾选，不弹规格选择窗
+      setTempSelected((prev) => {
+        const next = new Map(prev);
+        if (next.has(drug.id)) {
+          next.delete(drug.id);
+        } else {
+          next.set(drug.id, drug);
+        }
+        return next;
+      });
+    } else {
+      // 单选：同一通用名多个规格 → 弹出规格选择窗
+      const sameGeneric = findByGenericName(drug.genericName);
+      if (sameGeneric.length > 1) {
+        setSpecGroup(sameGeneric);
+        setSpecGenericName(drug.genericName);
+        setSpecDialogOpen(true);
+        setOpen(false);
+      } else {
+        (props as DrugSelectSingleProps).onChange(drug);
+        setOpen(false);
+        setKeyword(formatDrugDisplayName(drug));
+      }
+    }
+  };
+
   const handleConfirmSpec = (drug: DrugSpecItem) => {
-    onChange(drug);
-    setSpecDialogOpen(false);
-    setKeyword(formatDrugDisplayName(drug));
+    if (multiple) {
+      setTempSelected((prev) => {
+        const next = new Map(prev);
+        next.set(drug.id, drug);
+        return next;
+      });
+      setSpecDialogOpen(false);
+      setOpen(true);
+    } else {
+      (props as DrugSelectSingleProps).onChange(drug);
+      setSpecDialogOpen(false);
+      setKeyword(formatDrugDisplayName(drug));
+    }
   };
 
   // 自定义药品弹窗
@@ -477,11 +535,20 @@ export function DrugSelect({
       category: customForm.category,
     };
     saveCustomDrug(customDrug);
-    onChange(customDrug);
-    setCustomDialogOpen(false);
-    setOpen(false);
-    setSpecDialogOpen(false);
-    setKeyword(formatDrugDisplayName(customDrug));
+    if (multiple) {
+      setTempSelected((prev) => {
+        const next = new Map(prev);
+        next.set(customDrug.id, customDrug);
+        return next;
+      });
+      setCustomDialogOpen(false);
+    } else {
+      (props as DrugSelectSingleProps).onChange(customDrug);
+      setCustomDialogOpen(false);
+      setOpen(false);
+      setSpecDialogOpen(false);
+      setKeyword(formatDrugDisplayName(customDrug));
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -547,6 +614,57 @@ export function DrugSelect({
   const currentResultsCount = drugSource === 'nhsa' ? nhsaResults.length : results.length;
   const showCustomOption = allowCustom && keyword;
 
+  // 多选模式：打开时同步已选项到临时状态
+  const syncTempSelected = () => {
+    if (!multiple) return;
+    const selectedProp = (props as DrugSelectMultiProps).selected;
+    const valArr = Array.isArray(value) ? value : [];
+    const map = new Map<string, DrugSpecItem>();
+    if (selectedProp && selectedProp.length > 0) {
+      for (const d of selectedProp) map.set(d.id, d);
+    }
+    // 从搜索结果中补全
+    for (const d of results) {
+      if (valArr.includes(d.id) && !map.has(d.id)) map.set(d.id, d);
+    }
+    setTempSelected(map);
+  };
+
+  // 包裹 handleFocus 同步多选临时状态
+  const originalHandleFocus = handleFocus;
+  const handleFocusWrapped = () => {
+    if (multiple) syncTempSelected();
+    originalHandleFocus();
+  };
+
+  const handleConfirmMulti = () => {
+    const items = Array.from(tempSelected.values());
+    const multiProps = props as DrugSelectMultiProps;
+    if (multiProps.onConfirm) multiProps.onConfirm(items);
+    multiProps.onChange(items);
+    setOpen(false);
+    setKeyword('');
+    setTempSelected(new Map());
+  };
+
+  const handleCancelMulti = () => {
+    setTempSelected(new Map());
+    setOpen(false);
+  };
+
+  const displayText = (() => {
+    if (!multiple) return keyword;
+    const selectedProp = (props as DrugSelectMultiProps).selected;
+    if (selectedProp && selectedProp.length > 0) {
+      if (selectedProp.length <= 2) {
+        return selectedProp.map((d) => formatDrugDisplayName(d)).join('、');
+      }
+      return `${formatDrugDisplayName(selectedProp[0])} 等${selectedProp.length}项`;
+    }
+    const valArr = Array.isArray(value) ? value : [];
+    return valArr.length > 0 ? `已选 ${valArr.length} 项` : '';
+  })();
+
   return (
     <div className={`relative ${className}`}>
       <div className="relative">
@@ -555,9 +673,9 @@ export function DrugSelect({
           ref={inputRef}
           className={`pl-9 ${value ? '' : ''}`}
           placeholder={displayPlaceholder}
-          value={keyword}
+          value={open ? keyword : displayText}
           onChange={(e) => handleSearch(e.target.value)}
-          onFocus={handleFocus}
+          onFocus={handleFocusWrapped}
           onKeyDown={handleKeyDown}
           disabled={disabled || loading}
         />
@@ -652,16 +770,23 @@ export function DrugSelect({
             ) : (
               <>
                 {drugSource === 'common'
-                  ? results.map((drug, idx) => (
+                  ? results.map((drug, idx) => {
+                    const selected = multiple && tempSelected.has(drug.id);
+                    return (
                       <div
                         key={drug.id}
-                        className={`px-3 py-2 cursor-pointer border-b border-slate-50 last:border-b-0 ${
-                          idx === activeIndex ? 'bg-blue-50' : 'hover:bg-slate-50'
-                        }`}
+                        className={`px-3 py-2 cursor-pointer border-b border-slate-50 last:border-b-0 ${selected ? 'bg-blue-50/70' : ''} ${idx === activeIndex ? 'bg-blue-50' : 'hover:bg-slate-50'}`}
                         onClick={() => handleSelect(drug)}
                         onMouseEnter={() => setActiveIndex(idx)}
                       >
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2">
+                          {multiple && (
+                            <div
+                              className={`flex-shrink-0 w-4 h-4 rounded border-2 flex items-center justify-center mt-0.5 ${selected ? 'border-blue-500 bg-blue-500 text-white' : 'border-slate-300'}`}
+                            >
+                              {selected && <Check className="w-3 h-3" />}
+                            </div>
+                          )}
                           <div className="flex-1 min-w-0">
                              <div className="text-sm font-medium text-slate-800 truncate flex items-center gap-1.5">
                                {drug.genericName}
@@ -670,7 +795,7 @@ export function DrugSelect({
                                )}
                                {drug.id.startsWith('custom_') && (
                                  <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 font-normal bg-purple-50 text-purple-700 border-purple-100">
-                                   自定义
+                                    自定义
                                  </Badge>
                                )}
                              </div>
@@ -690,17 +815,26 @@ export function DrugSelect({
                           </div>
                         </div>
                       </div>
-                    ))
-                  : nhsaResults.map((d, idx) => (
+                    );
+                  })
+                  : nhsaResults.map((d, idx) => {
+                    const drug = nhsaDrugToDrugSpec(d);
+                    const selected = multiple && tempSelected.has(drug.id);
+                    return (
                       <div
                         key={d.code}
-                        className={`px-3 py-2 cursor-pointer border-b border-slate-50 last:border-b-0 ${
-                          idx === activeIndex ? 'bg-blue-50' : 'hover:bg-slate-50'
-                        }`}
+                        className={`px-3 py-2 cursor-pointer border-b border-slate-50 last:border-b-0 ${selected ? 'bg-blue-50/70' : ''} ${idx === activeIndex ? 'bg-blue-50' : 'hover:bg-slate-50'}`}
                         onClick={() => handleSelectNhsa(d)}
                         onMouseEnter={() => setActiveIndex(idx)}
                       >
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2">
+                          {multiple && (
+                            <div
+                              className={`flex-shrink-0 w-4 h-4 rounded border-2 flex items-center justify-center mt-0.5 ${selected ? 'border-blue-500 bg-blue-500 text-white' : 'border-slate-300'}`}
+                            >
+                              {selected && <Check className="w-3 h-3" />}
+                            </div>
+                          )}
                           <div className="flex-1 min-w-0">
                             <div className="text-sm font-medium text-slate-800 truncate flex items-center gap-1.5">
                               {d.genericName}
@@ -735,7 +869,8 @@ export function DrugSelect({
                           </div>
                         </div>
                       </div>
-                    ))}
+                    );
+                  })}
                   {showCustomOption && currentResultsCount > 0 && drugSource === 'common' && (
                     <div
                       className={`px-3 py-2 cursor-pointer border-t border-slate-100 ${
@@ -757,6 +892,28 @@ export function DrugSelect({
               </>
             )}
           </div>
+
+          {/* 多选模式底部操作栏 */}
+          {multiple && (
+            <div className="flex items-center justify-between px-3 py-2 border-t border-slate-200 bg-slate-50 flex-shrink-0">
+              <span className="text-xs text-slate-500">
+                已选 <span className="font-semibold text-blue-600">{tempSelected.size}</span> 项
+              </span>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={handleCancelMulti} className="h-7 text-xs">
+                  取消
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={handleConfirmMulti}
+                  disabled={tempSelected.size === 0}
+                  className="h-7 text-xs bg-blue-600 hover:bg-blue-700"
+                >
+                  确认
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
