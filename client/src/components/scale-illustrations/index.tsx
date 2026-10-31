@@ -139,18 +139,259 @@ const scaleIllustrations: Record<string, React.FC> = {
   fad: Illust_fad,
 };
 
-export const DefaultIllustration = () => (
-  <svg viewBox="0 0 400 150" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <rect width="400" height="150" fill="#dbeafe" />
-    <circle cx="300" cy="75" r="50" fill="#93c5fd" opacity="0.5" />
-    <circle cx="120" cy="50" r="30" fill="#bfdbfe" opacity="0.6" />
-    <path d="M 180 55 Q 200 35 220 55 Q 240 75 220 95 Q 200 115 180 95 Q 160 75 180 55" fill="#3b82f6" />
-    <path d="M 220 70 L 245 85 L 245 115 L 195 115 L 195 85 Z" fill="#1e40af" />
-    <circle cx="207" cy="50" r="6" fill="#1e40af" />
-    <circle cx="233" cy="50" r="6" fill="#1e40af" />
-    <path d="M 210 62 Q 220 58 230 62" stroke="#1e40af" strokeWidth="2" fill="none" />
-  </svg>
-);
+// ========== 程序化生成封面 ==========
+// 基于量表 key + name + category 生成唯一的 SVG 封面
+// 多层次渐变 + 抽象几何装饰 + 名称缩写，风格向真实质感插画靠拢
+
+const categoryColors: Record<string, { primary: string; secondary: string; accent: string }> = {
+  mood:       { primary: '#6366f1', secondary: '#8b5cf6', accent: '#ec4899' },
+  anxiety:    { primary: '#0ea5e9', secondary: '#06b6d4', accent: '#22d3ee' },
+  bipolar:    { primary: '#8b5cf6', secondary: '#f59e0b', accent: '#c084fc' },
+  psychotic:  { primary: '#4f46e5', secondary: '#3730a3', accent: '#818cf8' },
+  ocd:        { primary: '#7c3aed', secondary: '#5b21b6', accent: '#a78bfa' },
+  personality:{ primary: '#8b5cf6', secondary: '#6366f1', accent: '#c4b5fd' },
+  stress:     { primary: '#0d9488', secondary: '#14b8a6', accent: '#2dd4bf' },
+  sleep:      { primary: '#1e3a8a', secondary: '#312e81', accent: '#fbbf24' },
+  cognitive:  { primary: '#2563eb', secondary: '#1d4ed8', accent: '#60a5fa' },
+  children:   { primary: '#f472b6', secondary: '#fb923c', accent: '#facc15' },
+  addiction:  { primary: '#be185d', secondary: '#9d174d', accent: '#ec4899' },
+  impulse:    { primary: '#dc2626', secondary: '#ea580c', accent: '#f97316' },
+  eating:     { primary: '#059669', secondary: '#10b981', accent: '#34d399' },
+  suicide:    { primary: '#dc2626', secondary: '#f87171', accent: '#fca5a5' },
+  symptom:    { primary: '#b91c1c', secondary: '#991b1b', accent: '#f87171' },
+  social:     { primary: '#0891b2', secondary: '#06b6d4', accent: '#67e8f9' },
+  marriage:   { primary: '#ec4899', secondary: '#f472b6', accent: '#fbcfe8' },
+  interpersonal:{ primary: '#0284c7', secondary: '#38bdf8', accent: '#7dd3fc' },
+  sexual:     { primary: '#c026d3', secondary: '#d946ef', accent: '#f0abfc' },
+  career:     { primary: '#1e40af', secondary: '#1d4ed8', accent: '#fbbf24' },
+  parenting:  { primary: '#059669', secondary: '#34d399', accent: '#a3e635' },
+};
+
+function hashString(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash);
+}
+
+function extractShortName(name: string): string {
+  const bracketMatch = name.match(/[（(]([A-Za-z0-9\-]+)[)）]/);
+  if (bracketMatch) return bracketMatch[1].slice(0, 6);
+
+  const chineseChars = name.match(/[\u4e00-\u9fa5]/g);
+  if (chineseChars && chineseChars.length >= 2) return chineseChars.slice(0, 2).join('');
+
+  return name.slice(0, 4);
+}
+
+export function generateProceduralCover(
+  key: string,
+  name: string,
+  category: string,
+): React.FC {
+  const h = hashString(key + name + category);
+  const colors = categoryColors[category] || categoryColors.mood;
+
+  const variant = h % 8;
+  const rotation = (h % 60) - 30;
+  const scale = 0.8 + (h % 40) / 100;
+  const gradAngle = h % 180;
+
+  const displayText = extractShortName(name);
+
+  const dotRows = 4 + (h % 3);
+  const dotCols = 7 + (h % 4);
+
+  const midCircle1X = 30 + (h % 60);
+  const midCircle1Y = 15 + ((h >> 3) % 40);
+  const midCircle1R = 6 + ((h >> 6) % 10);
+
+  const midCircle2X = 340 - ((h >> 9) % 60);
+  const midCircle2Y = 110 - ((h >> 12) % 30);
+  const midCircle2R = 10 + ((h >> 15) % 12);
+
+  const accentCircleX = 360 - ((h >> 4) % 40);
+  const accentCircleY = 20 + ((h >> 7) % 30);
+  const accentCircleR = 4 + ((h >> 10) % 6);
+
+  const textSize = 40 + (h % 20);
+  const textOpacity = 0.1 + ((h >> 5) % 10) / 100;
+
+  const CoverComponent = () => (
+    <svg
+      viewBox="0 0 400 160"
+      width="100%"
+      height="100%"
+      preserveAspectRatio="xMidYMid slice"
+    >
+      <defs>
+        <linearGradient
+          id={`bg-${key}`}
+          x1="0%"
+          y1="0%"
+          x2="100%"
+          y2="100%"
+          gradientTransform={`rotate(${gradAngle} 200 80)`}
+        >
+          <stop offset="0%" stopColor={colors.primary} />
+          <stop offset="100%" stopColor={colors.secondary} />
+        </linearGradient>
+        <radialGradient id={`glow-${key}`} cx="50%" cy="50%" r="60%">
+          <stop offset="0%" stopColor={colors.accent} stopOpacity="0.25" />
+          <stop offset="100%" stopColor={colors.accent} stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`toplight-${key}`} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="white" stopOpacity="0.15" />
+          <stop offset="50%" stopColor="white" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={`bottomshade-${key}`} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="50%" stopColor="black" stopOpacity="0" />
+          <stop offset="100%" stopColor="black" stopOpacity="0.2" />
+        </linearGradient>
+      </defs>
+
+      {/* 第1层：背景渐变 + 辉光 */}
+      <rect width="400" height="160" fill={`url(#bg-${key})`} />
+      <rect width="400" height="160" fill={`url(#glow-${key})`} />
+
+      {/* 第2层：大型装饰图形（8种变体） */}
+      <g
+        transform={`translate(200, 80) rotate(${rotation}) scale(${scale})`}
+      >
+        {variant === 0 && (
+          <>
+            <circle cx="0" cy="0" r="70" fill="none" stroke="white" strokeOpacity="0.12" strokeWidth="2" />
+            <circle cx="0" cy="0" r="52" fill="none" stroke="white" strokeOpacity="0.18" strokeWidth="2" />
+            <circle cx="0" cy="0" r="34" fill="none" stroke="white" strokeOpacity="0.25" strokeWidth="2" />
+            <circle cx="0" cy="0" r="16" fill="white" fillOpacity="0.08" />
+          </>
+        )}
+        {variant === 1 && (
+          <>
+            <polygon
+              points="0,-60 52,-30 52,30 0,60 -52,30 -52,-30"
+              fill="white"
+              fillOpacity="0.08"
+              stroke="white"
+              strokeOpacity="0.18"
+              strokeWidth="2"
+            />
+            <polygon
+              points="0,-40 35,-20 35,20 0,40 -35,20 -35,-20"
+              fill="white"
+              fillOpacity="0.12"
+            />
+            <polygon
+              points="0,-20 17,-10 17,10 0,20 -17,10 -17,-10"
+              fill="white"
+              fillOpacity="0.15"
+            />
+          </>
+        )}
+        {variant === 2 && (
+          <>
+            <path d="M -160 0 Q -110 -35 -60 0 T 40 0 T 140 0 T 160 0" fill="none" stroke="white" strokeOpacity="0.18" strokeWidth="3" />
+            <path d="M -160 25 Q -110 -10 -60 25 T 40 25 T 140 25 T 160 25" fill="none" stroke="white" strokeOpacity="0.14" strokeWidth="2" />
+            <path d="M -160 -25 Q -110 -60 -60 -25 T 40 -25 T 140 -25 T 160 -25" fill="none" stroke="white" strokeOpacity="0.14" strokeWidth="2" />
+            <path d="M -160 50 Q -110 15 -60 50 T 40 50 T 140 50 T 160 50" fill="none" stroke="white" strokeOpacity="0.1" strokeWidth="2" />
+          </>
+        )}
+        {variant === 3 && (
+          <>
+            <polygon points="0,-65 50,0 0,65 -50,0" fill="white" fillOpacity="0.08" stroke="white" strokeOpacity="0.18" strokeWidth="2" />
+            <polygon points="0,-42 32,0 0,42 -32,0" fill="white" fillOpacity="0.12" />
+            <polygon points="0,-22 17,0 0,22 -17,0" fill="white" fillOpacity="0.18" />
+            <line x1="-65" y1="0" x2="65" y2="0" stroke="white" strokeOpacity="0.1" strokeWidth="1" />
+          </>
+        )}
+        {variant === 4 && (
+          <>
+            {Array.from({ length: dotRows }).map((_, i) =>
+              Array.from({ length: dotCols }).map((_, j) => {
+                const opacity = 0.08 + ((i + j) % 4) * 0.04;
+                const cx = -((dotCols - 1) * 20) / 2 + j * 20;
+                const cy = -((dotRows - 1) * 22) / 2 + i * 22;
+                const r = 2.5 + ((i * 3 + j) % 3);
+                return (
+                  <circle
+                    key={`${i}-${j}`}
+                    cx={cx}
+                    cy={cy}
+                    r={r}
+                    fill="white"
+                    fillOpacity={opacity}
+                  />
+                );
+              }),
+            )}
+          </>
+        )}
+        {variant === 5 && (
+          <>
+            <line x1="-130" y1="0" x2="130" y2="0" stroke="white" strokeOpacity="0.12" strokeWidth="2" />
+            <line x1="0" y1="-85" x2="0" y2="85" stroke="white" strokeOpacity="0.12" strokeWidth="2" />
+            <line x1="-90" y1="-60" x2="90" y2="60" stroke="white" strokeOpacity="0.08" strokeWidth="1.5" />
+            <line x1="-90" y1="60" x2="90" y2="-60" stroke="white" strokeOpacity="0.08" strokeWidth="1.5" />
+            <circle cx="0" cy="0" r="28" fill="none" stroke="white" strokeOpacity="0.2" strokeWidth="2" />
+            <circle cx="0" cy="0" r="14" fill="white" fillOpacity="0.08" />
+          </>
+        )}
+        {variant === 6 && (
+          <>
+            <polygon points="-120,55 -70,-25 -20,45" fill="white" fillOpacity="0.08" />
+            <polygon points="-40,55 10,-35 60,45" fill="white" fillOpacity="0.12" />
+            <polygon points="40,65 90,-15 140,55" fill="white" fillOpacity="0.08" />
+            <polygon points="100,70 150,5 200,65" fill="white" fillOpacity="0.06" />
+            <circle cx="0" cy="-50" r="4" fill="white" fillOpacity="0.4" />
+            <circle cx="80" cy="-60" r="3" fill="white" fillOpacity="0.3" />
+            <circle cx="-60" cy="-40" r="3" fill="white" fillOpacity="0.25" />
+          </>
+        )}
+        {variant === 7 && (
+          <>
+            <path d="M 0 0 m 0 -55 a 55 55 0 1 1 -0.1 0" fill="none" stroke="white" strokeOpacity="0.15" strokeWidth="2" />
+            <path d="M 0 0 m 0 -40 a 40 40 0 1 1 -0.1 0" fill="none" stroke="white" strokeOpacity="0.2" strokeWidth="2" />
+            <path d="M 0 0 m 0 -26 a 26 26 0 1 1 -0.1 0" fill="none" stroke="white" strokeOpacity="0.25" strokeWidth="2" />
+            <path d="M 0 0 m 0 -14 a 14 14 0 1 1 -0.1 0" fill="none" stroke="white" strokeOpacity="0.3" strokeWidth="2" />
+            <circle cx="0" cy="-55" r="3" fill={colors.accent} fillOpacity="0.6" />
+          </>
+        )}
+      </g>
+
+      {/* 第3层：中型装饰元素 */}
+      <circle cx={midCircle1X} cy={midCircle1Y} r={midCircle1R} fill="white" fillOpacity="0.1" />
+      <circle cx={midCircle2X} cy={midCircle2Y} r={midCircle2R} fill="white" fillOpacity="0.07" />
+      <circle cx={accentCircleX} cy={accentCircleY} r={accentCircleR} fill={colors.accent} fillOpacity="0.35" />
+
+      {/* 第4层：量表名称缩写 */}
+      <text
+        x="200"
+        y="95"
+        textAnchor="middle"
+        fontSize={textSize}
+        fontWeight="700"
+        fill="white"
+        fillOpacity={textOpacity}
+        fontFamily="system-ui, -apple-system, sans-serif"
+        letterSpacing="2"
+      >
+        {displayText}
+      </text>
+
+      {/* 第5层：光影叠加 */}
+      <rect width="400" height="160" fill={`url(#toplight-${key})`} />
+      <rect width="400" height="160" fill={`url(#bottomshade-${key})`} />
+    </svg>
+  );
+
+  return CoverComponent;
+}
+
+// 兜底默认封面（程序化风格，mood 分类基准）
+export const DefaultIllustration = generateProceduralCover('default', '心理量表', 'mood');
 
 export function getScaleIllustration(key: string): React.FC {
   return scaleIllustrations[key] || DefaultIllustration;

@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import type { ScaleConfig } from '@client/src/data/scales';
-import { getScaleIllustration } from '@client/src/components/scale-illustrations';
-import Image from '@client/src/components/ui/image';
+import { Image } from '@client/src/components/ui/image';
+import { generateProceduralCover } from '@client/src/components/scale-illustrations';
 
 export type ScaleCardDisplay = Pick<
   ScaleConfig,
@@ -15,9 +15,12 @@ interface ScaleCardProps {
 }
 
 const ScaleCard = ({ scale }: ScaleCardProps) => {
-  const IllustComponent = getScaleIllustration(scale.key);
   const hasCoverImage = !!scale.coverImage && scale.coverImage.trim() !== '';
   const [imgError, setImgError] = useState(false);
+  const ProceduralCover = useMemo(
+    () => generateProceduralCover(scale.key, scale.name, scale.category),
+    [scale.key, scale.name, scale.category],
+  );
   const showCoverImage = hasCoverImage && !imgError;
 
   return (
@@ -36,7 +39,7 @@ const ScaleCard = ({ scale }: ScaleCardProps) => {
             onError={() => setImgError(true)}
           />
         ) : (
-          <IllustComponent />
+          <ProceduralCover />
         )}
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/5 pointer-events-none" />
       </div>
