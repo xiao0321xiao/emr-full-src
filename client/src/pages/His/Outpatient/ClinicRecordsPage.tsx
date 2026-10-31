@@ -64,8 +64,18 @@ import {
   decodeAuxExamScalesFromText,
   encodeAuxExamScalesIntoText,
   PSYCHOLOGICAL_ASSESSMENT_SCALES,
+  PSYCHOLOGICAL_ASSESSMENT_CATEGORIES,
   getAssessmentScaleDisplayName,
+  parseAuxExamText,
+  type AuxExamCheckedItem,
+  type ParsedAuxExamResult,
 } from '@client/src/data/clinic';
+import {
+  AUXILIARY_EXAM_CATEGORIES,
+  type AuxExamCategory,
+  type AuxExamItem,
+} from '@client/src/data/auxiliary-exam';
+import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { printClinicRecord, exportClinicRecordImage } from '@client/src/utils/clinic-print';
 import {
   DoctorSelect,
@@ -169,8 +179,17 @@ export default function ClinicRecordsPage() {
   const [assessmentResultsMap, setAssessmentResultsMap] = useState<Record<string, ClinicAssessmentResult[]>>({});
   const [detailAssessmentResults, setDetailAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
   const [editScaleKeys, setEditScaleKeys] = useState<string[]>([]);
-  const [scaleSearchOpen, setScaleSearchOpen] = useState(false);
-  const [scaleKeyword, setScaleKeyword] = useState('');
+
+  // 辅助检查交互面板状态
+  const [auxExamState, setAuxExamState] = useState<ParsedAuxExamResult | null>(null);
+  const [examDialogOpen, setExamDialogOpen] = useState(false);
+  const [examDialogCategory, setExamDialogCategory] = useState<string>('');
+  const [examDialogKeyword, setExamDialogKeyword] = useState('');
+  const [examDialogChecked, setExamDialogChecked] = useState<Set<string>>(new Set());
+  const [scaleDialogOpen, setScaleDialogOpen] = useState(false);
+  const [scaleDialogCategory, setScaleDialogCategory] = useState<string>('all');
+  const [scaleDialogKeyword, setScaleDialogKeyword] = useState('');
+  const [scaleDialogChecked, setScaleDialogChecked] = useState<Set<string>>(new Set());
   const [detailAssessmentLoading, setDetailAssessmentLoading] = useState(false);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
 
@@ -317,6 +336,7 @@ export default function ClinicRecordsPage() {
         treatmentPlan: full.treatmentPlan,
       });
       setEditScaleKeys(getMergedScaleKeys(full));
+      initAuxExamState(full.auxiliaryExam || '');
       setDetailAssessmentLoading(true);
       try {
         const results = await getAssessmentsByClinicRecordId(full.id);
@@ -384,6 +404,7 @@ export default function ClinicRecordsPage() {
         treatmentPlan: full.treatmentPlan,
       });
       setEditScaleKeys(getMergedScaleKeys(full));
+      initAuxExamState(full.auxiliaryExam || '');
       setEditing(true);
     } catch (err: unknown) {
       logger.error('加载病历详情失败', err);
@@ -425,6 +446,7 @@ export default function ClinicRecordsPage() {
       treatmentPlan: detailRecord.treatmentPlan,
     });
     setEditScaleKeys(getMergedScaleKeys(detailRecord));
+    initAuxExamState(detailRecord.auxiliaryExam || '');
     setEditing(true);
   };
 
@@ -531,6 +553,104 @@ export default function ClinicRecordsPage() {
     }
   };
 
+  // 通用预设结果（项目没有 presetResults 时使用）
+  const GENERIC_PRESET_RESULTS = [
+    '正常',
+    '未见明显异常',
+    '轻度异常',
+    '异常',
+    '明显异常',
+  ];
+
+  // 获取检查项的分类名和显示名
+  const getAuxExamItemInfo = (itemKey: string): { categoryName: string; itemName: string; presetResults: string[] } => {
+    // 先从 AUXILIARY_EXAM_CATEGORIES 找
+    for (const cat of AUXILIARY_EXAM_CATEGORIES) {
+      for (const item of cat.items) {
+        if (item.key === itemKey) {
+          return {
+            categoryName: cat.name,
+            itemName: item.name,
+            presetResults: item.presetResults?.length ? item.presetResults.filter(Boolean) : GENERIC_PRESET_RESULTS,
+          };
+        }
+      }
+    }
+    // 心理测评量表
+    if (itemKey.startsWith('scale-')) {
+      const scaleKey = itemKey.slice('scale-'.length);
+      const scaleInfo = PSYCHOLOGICAL_ASSESSMENT_SCALES.find((s) => s.key === scaleKey);
+      if (scaleInfo) {
+        const cat = PSYCHOLOGICAL_ASSESSMENT_CATEGORIES.find((c) => c.key === scaleInfo.category);
+        return {
+          categoryName: `心理测评${cat ? `-${cat.name}` : ''}`,
+          itemName: scaleInfo.name,
+          presetResults: [],
+        };
+      }
+    }
+    // custom 项目
+    if (itemKey.startsWith('custom-exam-')) {
+      const customName = auxExamState?.customNames?.[itemKey] || itemKey.replace('custom-exam-', '');
+      return {
+        categoryName: '自定义',
+        itemName: customName,
+        presetResults: GENERIC_PRESET_RESULTS,
+      };
+    }
+    return { categoryName: '其他', itemName: itemKey, presetResults: GENERIC_PRESET_RESULTS };
+  };
+
+  // 将 auxExamState 序列化为文本（保存用）
+  const serializeAuxExamState = (state: ParsedAuxExamResult): string => {
+    const lines: string[] = [];
+    for (const [key, item] of Object.entries(state.checked)) {
+      if (!item.checked) continue;
+      const info = getAuxExamItemInfo(key);
+      if (item.result && item.result.trim()) {
+        lines.push(`${info.itemName}：${item.result.trim()}`);
+      } else {
+        lines.push(`【待查】${info.itemName}`);
+      }
+    }
+    if (state.other && state.other.trim()) {
+      lines.push(`其他：${state.other.trim()}`);
+    }
+    return lines.join('\n');
+  };
+
+  // 从 auxExamState 提取心理测评量表 key
+  const extractScaleKeysFromState = (state: ParsedAuxExamResult): string[] => {
+    const keys: string[] = [];
+    for (const [key, item] of Object.entries(state.checked)) {
+      if (!item.checked) continue;
+      if (key.startsWith('scale-')) {
+        keys.push(key.slice('scale-'.length));
+      }
+    }
+    return keys;
+  };
+
+  // 初始化辅助检查状态（进入编辑时调用）
+  const initAuxExamState = (auxExamText: string) => {
+    const { cleanedText, scaleKeys } = decodeAuxExamScalesFromText(auxExamText || '');
+    const parsed = parseAuxExamText(cleanedText, AUXILIARY_EXAM_CATEGORIES);
+    // 合并量表 keys
+    for (const sk of scaleKeys) {
+      const fullKey = `scale-${sk}`;
+      if (!parsed.checked[fullKey]) {
+        parsed.checked[fullKey] = {
+          checked: true,
+          result: '',
+          examSite: '',
+          clinicalPurpose: '',
+          clinicalDiagnosis: '',
+        };
+      }
+    }
+    setAuxExamState(parsed);
+  };
+
   const getMergedScaleKeys = (record: ClinicRecord): string[] => {
     const auxKeys = decodeAuxExamScalesFromText(record.auxiliaryExam || '').scaleKeys;
     if (auxKeys.length > 0) return auxKeys;
@@ -548,16 +668,25 @@ export default function ClinicRecordsPage() {
     if (!detailRecord) return;
     setSaving(true);
     try {
+      // 从 auxExamState 生成文本和量表 keys
+      let auxExamText = '';
+      let finalScaleKeys: string[] = editScaleKeys;
+      if (auxExamState) {
+        auxExamText = serializeAuxExamState(auxExamState);
+        finalScaleKeys = extractScaleKeysFromState(auxExamState);
+      } else {
+        auxExamText = editForm.auxiliaryExam || '';
+      }
       const auxExamWithScales = encodeAuxExamScalesIntoText(
-        editForm.auxiliaryExam || '',
-        editScaleKeys,
+        auxExamText,
+        finalScaleKeys,
       );
       const currentPlan = editForm.treatmentPlan || [];
       let newTreatmentPlan = currentPlan.filter(
         (t: ClinicTreatmentItem) => t.key !== 'psychological-assessment',
       );
-      if (editScaleKeys.length > 0) {
-        const scaleNames = editScaleKeys
+      if (finalScaleKeys.length > 0) {
+        const scaleNames = finalScaleKeys
           .map((k) => getAssessmentScaleDisplayName(k))
           .join('、');
         newTreatmentPlan = [
@@ -1425,95 +1554,161 @@ export default function ClinicRecordsPage() {
                   </h3>
                   {editing ? (
                     <div className="space-y-3">
-                      {renderEditField('', 'auxiliaryExam', editForm.auxiliaryExam || '', true)}
-                      <div className="pt-2 border-t border-slate-100">
-                        <div className="text-xs text-slate-500 mb-2">心理测评</div>
-                        <div className="space-y-1.5 mb-2">
-                          {editScaleKeys.length === 0 ? (
-                            <span className="text-sm text-slate-400">暂无心理测评项目</span>
-                          ) : (
-                            editScaleKeys.map((scaleKey: string, i: number) => (
-                              <div
-                                key={scaleKey}
-                                className="flex items-center justify-between text-sm bg-slate-50 px-3 py-1.5 rounded"
-                              >
-                                <span className="text-slate-800">
-                                  {getAssessmentScaleDisplayName(scaleKey)}
-                                </span>
-                                <button
-                                  type="button"
-                                  className="text-slate-400 hover:text-red-500"
-                                  onClick={() =>
-                                    setEditScaleKeys((prev) =>
-                                      prev.filter((_, idx) => idx !== i),
-                                    )
-                                  }
-                                  aria-label="删除量表"
-                                >
-                                  ×
-                                </button>
-                              </div>
-                            ))
-                          )}
+                      {/* 已选项目表格 */}
+                      <div className="border border-slate-200 rounded-lg overflow-hidden">
+                        <div className="flex items-center bg-slate-50 border-b border-slate-200 text-xs font-medium text-slate-500">
+                          <div className="w-24 px-3 py-2 flex-shrink-0">类型</div>
+                          <div className="flex-1 px-3 py-2 min-w-0">项目名称</div>
+                          <div className="w-48 px-3 py-2 flex-shrink-0">结果</div>
+                          <div className="w-16 px-3 py-2 text-center flex-shrink-0">操作</div>
                         </div>
-                        <div className="relative">
-                          <Input
-                            placeholder="搜索并添加心理测评量表..."
-                            value={scaleKeyword}
-                            onChange={(e) => {
-                              setScaleKeyword(e.target.value);
-                              setScaleSearchOpen(true);
-                            }}
-                            onFocus={() => setScaleSearchOpen(true)}
-                            onBlur={() => {
-                              setTimeout(() => setScaleSearchOpen(false), 150);
-                            }}
-                            className="text-sm"
-                          />
-                          {scaleSearchOpen && scaleKeyword && (
-                            <div className="absolute z-10 w-full mt-1 bg-white border border-slate-200 rounded-md shadow-lg max-h-60 overflow-y-auto">
-                              {PSYCHOLOGICAL_ASSESSMENT_SCALES.filter((s) => {
-                                const kw = scaleKeyword.toLowerCase();
+                        {!auxExamState || Object.keys(auxExamState.checked).filter((k) => auxExamState.checked[k].checked).length === 0 ? (
+                          <div className="px-3 py-6 text-center text-sm text-slate-400">
+                            暂无检查项目，点击下方按钮添加
+                          </div>
+                        ) : (
+                          <div className="max-h-64 overflow-y-auto">
+                            {Object.entries(auxExamState.checked)
+                              .filter(([, item]) => item.checked)
+                              .map(([key, item]) => {
+                                const info = getAuxExamItemInfo(key);
+                                const resultOptions = info.presetResults.map((r: string) => ({
+                                  value: r,
+                                  label: r || '待查',
+                                }));
                                 return (
-                                  !editScaleKeys.includes(s.key) &&
-                                  (s.name.toLowerCase().includes(kw) ||
-                                    s.englishAbbr.toLowerCase().includes(kw))
-                                );
-                              }).length === 0 ? (
-                                <div className="px-3 py-2 text-sm text-slate-400">无匹配结果</div>
-                              ) : (
-                                PSYCHOLOGICAL_ASSESSMENT_SCALES.filter((s) => {
-                                  const kw = scaleKeyword.toLowerCase();
-                                  return (
-                                    !editScaleKeys.includes(s.key) &&
-                                    (s.name.toLowerCase().includes(kw) ||
-                                      s.englishAbbr.toLowerCase().includes(kw))
-                                  );
-                                })
-                                  .slice(0, 10)
-                                  .map((s) => (
-                                    <div
-                                      key={s.key}
-                                      role="button"
-                                      tabIndex={0}
-                                      className="px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer"
-                                      onMouseDown={(e) => {
-                                        e.preventDefault();
-                                        setEditScaleKeys((prev) => [...prev, s.key]);
-                                        setScaleKeyword('');
-                                        setScaleSearchOpen(false);
-                                      }}
-                                    >
-                                      <span className="text-slate-800">{s.name}</span>
-                                      <span className="text-slate-400 ml-2 text-xs">
-                                        {s.englishAbbr}
+                                  <div
+                                    key={key}
+                                    className="flex items-center border-b border-slate-100 last:border-b-0 text-sm hover:bg-slate-50/50"
+                                  >
+                                    <div className="w-24 px-3 py-2 flex-shrink-0">
+                                      <span className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-600 whitespace-nowrap">
+                                        {info.categoryName}
                                       </span>
                                     </div>
-                                  ))
-                              )}
-                            </div>
-                          )}
-                        </div>
+                                    <div className="flex-1 px-3 py-2 min-w-0 truncate text-slate-800">
+                                      {info.itemName}
+                                    </div>
+                                    <div className="w-48 px-3 py-2 flex-shrink-0">
+                                      <ComboboxSelect
+                                        value={item.result || ''}
+                                        onChange={(val: string) => {
+                                          setAuxExamState((prev) => {
+                                            if (!prev) return prev;
+                                            return {
+                                              ...prev,
+                                              checked: {
+                                                ...prev.checked,
+                                                [key]: {
+                                                  ...prev.checked[key],
+                                                  result: val,
+                                                },
+                                              },
+                                            };
+                                          });
+                                        }}
+                                        options={resultOptions}
+                                        placeholder="待查"
+                                        searchPlaceholder="搜索或输入结果..."
+                                        allowCustom
+                                        allowClear
+                                        clearLabel="清除（恢复待查）"
+                                        size="sm"
+                                        ariaLabel={`${info.itemName}结果`}
+                                      />
+                                    </div>
+                                    <div className="w-16 px-3 py-2 text-center flex-shrink-0">
+                                      <button
+                                        type="button"
+                                        className="text-slate-400 hover:text-red-500 text-lg leading-none"
+                                        onClick={() => {
+                                          setAuxExamState((prev) => {
+                                            if (!prev) return prev;
+                                            const next = { ...prev, checked: { ...prev.checked } };
+                                            delete next.checked[key];
+                                            return next;
+                                          });
+                                        }}
+                                        aria-label={`删除${info.itemName}`}
+                                      >
+                                        ×
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 添加按钮 */}
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            // 初始化检查弹窗
+                            const nonPsychCategories = AUXILIARY_EXAM_CATEGORIES.filter(
+                              (c) => !['psych-assessment-dept', 'psych-assessment', 'physio-eval'].includes(c.key),
+                            );
+                            const firstCat = nonPsychCategories[0]?.key || '';
+                            setExamDialogCategory(firstCat);
+                            setExamDialogKeyword('');
+                            const checked = new Set<string>();
+                            if (auxExamState) {
+                              for (const [k, v] of Object.entries(auxExamState.checked)) {
+                                if (v.checked && !k.startsWith('scale-') && !k.startsWith('custom-exam-')) {
+                                  checked.add(k);
+                                }
+                              }
+                            }
+                            setExamDialogChecked(checked);
+                            setExamDialogOpen(true);
+                          }}
+                          className="gap-1"
+                        >
+                          <CheckSquare className="w-3.5 h-3.5" />
+                          添加检查
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setScaleDialogCategory('all');
+                            setScaleDialogKeyword('');
+                            const checked = new Set<string>();
+                            if (auxExamState) {
+                              for (const [k, v] of Object.entries(auxExamState.checked)) {
+                                if (v.checked && k.startsWith('scale-')) {
+                                  checked.add(k.slice('scale-'.length));
+                                }
+                              }
+                            }
+                            setScaleDialogChecked(checked);
+                            setScaleDialogOpen(true);
+                          }}
+                          className="gap-1"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          添加心理测评
+                        </Button>
+                      </div>
+
+                      {/* 其他说明 */}
+                      <div className="space-y-1.5 pt-1">
+                        <Label className="text-xs text-slate-500">其他说明</Label>
+                        <Textarea
+                          value={auxExamState?.other || ''}
+                          onChange={(e) => {
+                            setAuxExamState((prev) => {
+                              if (!prev) return prev;
+                              return { ...prev, other: e.target.value };
+                            });
+                          }}
+                          placeholder="其他补充说明..."
+                          rows={2}
+                          className="text-sm"
+                        />
                       </div>
                     </div>
                   ) : (
@@ -2153,6 +2348,289 @@ export default function ClinicRecordsPage() {
              <Button variant="outline" onClick={() => setCertViewOpen(false)}>
                <X className="w-4 h-4 mr-2" />
                关闭
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* 添加检查弹窗 */}
+       <Dialog open={examDialogOpen} onOpenChange={setExamDialogOpen}>
+         <DialogContent className="sm:max-w-xl max-h-[80vh] overflow-hidden flex flex-col">
+           <DialogHeader>
+             <DialogTitle className="text-base">添加检查项目</DialogTitle>
+           </DialogHeader>
+           {/* 分类 tab */}
+           <div className="flex items-center gap-1 flex-wrap border-b border-slate-200 pb-2 mb-2">
+             {AUXILIARY_EXAM_CATEGORIES.filter(
+               (c) => !['psych-assessment-dept', 'psych-assessment', 'physio-eval'].includes(c.key),
+             ).map((cat) => (
+               <button
+                 key={cat.key}
+                 type="button"
+                 onClick={() => setExamDialogCategory(cat.key)}
+                 className={`text-xs px-2.5 py-1 rounded transition-colors ${
+                   examDialogCategory === cat.key
+                     ? 'bg-blue-50 text-blue-600 font-medium'
+                     : 'text-slate-500 hover:bg-slate-100'
+                 }`}
+               >
+                 {cat.name}
+               </button>
+             ))}
+           </div>
+           {/* 搜索 */}
+           <div className="mb-2 flex-shrink-0">
+             <div className="relative">
+               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+               <Input
+                 placeholder="搜索检查项目名称..."
+                 value={examDialogKeyword}
+                 onChange={(e) => setExamDialogKeyword(e.target.value)}
+                 className="pl-9 text-sm"
+               />
+             </div>
+           </div>
+           {/* 项目列表 */}
+           <div className="flex-1 overflow-y-auto border border-slate-200 rounded-lg">
+             {(() => {
+               const cat = AUXILIARY_EXAM_CATEGORIES.find((c) => c.key === examDialogCategory);
+               const items = cat?.items || [];
+               const filtered = items.filter((item) => {
+                 if (!examDialogKeyword.trim()) return true;
+                 const kw = examDialogKeyword.toLowerCase();
+                 if (item.name.toLowerCase().includes(kw)) return true;
+                 if (item.aliases?.some((a: string) => a.toLowerCase().includes(kw))) return true;
+                 return false;
+               });
+               if (filtered.length === 0) {
+                 return (
+                   <div className="px-3 py-8 text-center text-sm text-slate-400">
+                     无匹配项目
+                   </div>
+                 );
+               }
+               return filtered.map((item) => {
+                 const isChecked = examDialogChecked.has(item.key);
+                 return (
+                   <div
+                     key={item.key}
+                     role="button"
+                     tabIndex={0}
+                     className="flex items-center gap-2 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 hover:bg-slate-50 cursor-pointer"
+                     onClick={() => {
+                       setExamDialogChecked((prev) => {
+                         const next = new Set(prev);
+                         if (next.has(item.key)) next.delete(item.key);
+                         else next.add(item.key);
+                         return next;
+                       });
+                     }}
+                     onKeyDown={(e) => {
+                       if (e.key === 'Enter' || e.key === ' ') {
+                         e.preventDefault();
+                         setExamDialogChecked((prev) => {
+                           const next = new Set(prev);
+                           if (next.has(item.key)) next.delete(item.key);
+                           else next.add(item.key);
+                           return next;
+                         });
+                       }
+                     }}
+                   >
+                     {isChecked ? (
+                       <CheckSquare className="w-4 h-4 text-blue-600 fill-blue-100 flex-shrink-0" />
+                     ) : (
+                       <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
+                     )}
+                     <span className="text-slate-800">{item.name}</span>
+                   </div>
+                 );
+               });
+             })()}
+           </div>
+           <DialogFooter className="pt-3">
+             <Button variant="outline" onClick={() => setExamDialogOpen(false)}>
+               取消
+             </Button>
+             <Button
+               onClick={() => {
+                 setAuxExamState((prev) => {
+                   if (!prev) return prev;
+                   const nextChecked = { ...prev.checked };
+                   // 移除之前所有非 scale、非 custom 的检查项
+                   for (const k of Object.keys(nextChecked)) {
+                     if (!k.startsWith('scale-') && !k.startsWith('custom-exam-')) {
+                       if (!examDialogChecked.has(k)) {
+                         delete nextChecked[k];
+                       }
+                     }
+                   }
+                   // 添加新勾选的
+                   for (const key of examDialogChecked) {
+                     if (!nextChecked[key]) {
+                       nextChecked[key] = {
+                         checked: true,
+                         result: '',
+                         examSite: '',
+                         clinicalPurpose: '',
+                         clinicalDiagnosis: '',
+                       };
+                     }
+                   }
+                   return { ...prev, checked: nextChecked };
+                 });
+                 setExamDialogOpen(false);
+               }}
+             >
+               确定（{examDialogChecked.size}项）
+             </Button>
+           </DialogFooter>
+         </DialogContent>
+       </Dialog>
+
+       {/* 添加心理测评弹窗 */}
+       <Dialog open={scaleDialogOpen} onOpenChange={setScaleDialogOpen}>
+         <DialogContent className="sm:max-w-xl max-h-[80vh] overflow-hidden flex flex-col">
+           <DialogHeader>
+             <DialogTitle className="text-base">添加心理测评量表</DialogTitle>
+           </DialogHeader>
+           {/* 分类 tab */}
+           <div className="flex items-center gap-1 flex-wrap border-b border-slate-200 pb-2 mb-2">
+             <button
+               type="button"
+               onClick={() => setScaleDialogCategory('all')}
+               className={`text-xs px-2.5 py-1 rounded transition-colors ${
+                 scaleDialogCategory === 'all'
+                   ? 'bg-blue-50 text-blue-600 font-medium'
+                   : 'text-slate-500 hover:bg-slate-100'
+               }`}
+             >
+               全部
+             </button>
+             {PSYCHOLOGICAL_ASSESSMENT_CATEGORIES.map((cat) => (
+               <button
+                 key={cat.key}
+                 type="button"
+                 onClick={() => setScaleDialogCategory(cat.key)}
+                 className={`text-xs px-2.5 py-1 rounded transition-colors ${
+                   scaleDialogCategory === cat.key
+                     ? 'bg-blue-50 text-blue-600 font-medium'
+                     : 'text-slate-500 hover:bg-slate-100'
+                 }`}
+               >
+                 {cat.name}
+               </button>
+             ))}
+           </div>
+           {/* 搜索 */}
+           <div className="mb-2 flex-shrink-0">
+             <div className="relative">
+               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+               <Input
+                 placeholder="搜索量表名称或缩写..."
+                 value={scaleDialogKeyword}
+                 onChange={(e) => setScaleDialogKeyword(e.target.value)}
+                 className="pl-9 text-sm"
+               />
+             </div>
+           </div>
+           {/* 量表列表 */}
+           <div className="flex-1 overflow-y-auto border border-slate-200 rounded-lg">
+             {(() => {
+               const filtered = PSYCHOLOGICAL_ASSESSMENT_SCALES.filter((s) => {
+                 if (scaleDialogCategory !== 'all' && s.category !== scaleDialogCategory) return false;
+                 if (!scaleDialogKeyword.trim()) return true;
+                 const kw = scaleDialogKeyword.toLowerCase();
+                 return (
+                   s.name.toLowerCase().includes(kw) ||
+                   s.englishAbbr.toLowerCase().includes(kw) ||
+                   s.key.toLowerCase().includes(kw)
+                 );
+               });
+               if (filtered.length === 0) {
+                 return (
+                   <div className="px-3 py-8 text-center text-sm text-slate-400">
+                     无匹配量表
+                   </div>
+                 );
+               }
+               return filtered.map((scale) => {
+                 const isChecked = scaleDialogChecked.has(scale.key);
+                 return (
+                   <div
+                     key={scale.key}
+                     role="button"
+                     tabIndex={0}
+                     className="flex items-center gap-2 px-3 py-2 text-sm border-b border-slate-100 last:border-b-0 hover:bg-slate-50 cursor-pointer"
+                     onClick={() => {
+                       setScaleDialogChecked((prev) => {
+                         const next = new Set(prev);
+                         if (next.has(scale.key)) next.delete(scale.key);
+                         else next.add(scale.key);
+                         return next;
+                       });
+                     }}
+                     onKeyDown={(e) => {
+                       if (e.key === 'Enter' || e.key === ' ') {
+                         e.preventDefault();
+                         setScaleDialogChecked((prev) => {
+                           const next = new Set(prev);
+                           if (next.has(scale.key)) next.delete(scale.key);
+                           else next.add(scale.key);
+                           return next;
+                         });
+                       }
+                     }}
+                   >
+                     {isChecked ? (
+                       <CheckSquare className="w-4 h-4 text-blue-600 fill-blue-100 flex-shrink-0" />
+                     ) : (
+                       <Square className="w-4 h-4 text-slate-300 flex-shrink-0" />
+                     )}
+                     <span className="text-slate-800 flex-1">{scale.name}</span>
+                     <span className="text-xs text-slate-400 flex-shrink-0">{scale.englishAbbr}</span>
+                   </div>
+                 );
+               });
+             })()}
+           </div>
+           <DialogFooter className="pt-3">
+             <Button variant="outline" onClick={() => setScaleDialogOpen(false)}>
+               取消
+             </Button>
+             <Button
+               onClick={() => {
+                 setAuxExamState((prev) => {
+                   if (!prev) return prev;
+                   const nextChecked = { ...prev.checked };
+                   // 移除之前所有 scale 项
+                   for (const k of Object.keys(nextChecked)) {
+                     if (k.startsWith('scale-')) {
+                       const scaleKey = k.slice('scale-'.length);
+                       if (!scaleDialogChecked.has(scaleKey)) {
+                         delete nextChecked[k];
+                       }
+                     }
+                   }
+                   // 添加新勾选的
+                   for (const sk of scaleDialogChecked) {
+                     const fullKey = `scale-${sk}`;
+                     if (!nextChecked[fullKey]) {
+                       nextChecked[fullKey] = {
+                         checked: true,
+                         result: '',
+                         examSite: '',
+                         clinicalPurpose: '',
+                         clinicalDiagnosis: '',
+                       };
+                     }
+                   }
+                   return { ...prev, checked: nextChecked };
+                 });
+                 setScaleDialogOpen(false);
+               }}
+             >
+               确定（{scaleDialogChecked.size}项）
              </Button>
            </DialogFooter>
          </DialogContent>
