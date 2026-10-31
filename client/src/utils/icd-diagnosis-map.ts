@@ -142,16 +142,22 @@ function getGeneralDiagnosisMap(): Record<string, string> {
 
 /**
  * 获取诊断展示名
- * 查找优先级：
- * 1. ICD_DIAGNOSIS_MAP 精确匹配
- * 2. 去掉 custom- 前缀后再查 ICD_DIAGNOSIS_MAP
- * 3. GENERAL_DIAGNOSES 精确匹配
- * 4. 去掉 custom- 前缀后查 GENERAL_DIAGNOSES
- * 5. fallback 名称
- * 6. 去掉 custom-/custom-user- 前缀后的 key（兜底显示至少去掉前缀）
+ * 查找优先级（保存什么显示什么，别名仅用于搜索命中）：
+ * 1. fallback（即 displayName）：调用方传入的用户保存名称，直接返回（最高优先级）
+ * 2. ICD_DIAGNOSIS_MAP 精确匹配 diseaseKey
+ * 3. 去掉 custom- 前缀后再查 ICD_DIAGNOSIS_MAP
+ * 4. GENERAL_DIAGNOSES 精确匹配
+ * 5. 去掉 custom- 前缀后查 GENERAL_DIAGNOSES
+ * 6. custom-user- 前缀去掉后显示原文
+ * 7. 去掉 custom- 前缀后的 key（兜底显示至少去掉前缀）
  */
 export function getDiagnosisDisplayName(diseaseKey: string, fallback?: string): string {
   if (!diseaseKey) return fallback || '';
+  // displayName / fallback 最高优先级：保存什么显示什么
+  if (fallback && fallback !== diseaseKey && !fallback.startsWith('custom-')) {
+    return fallback;
+  }
+
   if (ICD_DIAGNOSIS_MAP[diseaseKey]) return ICD_DIAGNOSIS_MAP[diseaseKey];
 
   const noCustomPrefix = diseaseKey.replace(/^custom-/, '');
@@ -165,17 +171,11 @@ export function getDiagnosisDisplayName(diseaseKey: string, fallback?: string): 
     return generalMap[noCustomPrefix];
   }
 
-  if (fallback && fallback !== diseaseKey) {
+  // fallback 是 custom- 前缀时，去前缀查字典再尝试
+  if (fallback && fallback.startsWith('custom-') && fallback !== diseaseKey) {
     const fallbackNoCustom = fallback.replace(/^custom-/, '');
-    if (fallback.startsWith('custom-') && ICD_DIAGNOSIS_MAP[fallbackNoCustom]) {
-      return ICD_DIAGNOSIS_MAP[fallbackNoCustom];
-    }
-    if (fallback.startsWith('custom-') && generalMap[fallbackNoCustom]) {
-      return generalMap[fallbackNoCustom];
-    }
-    if (!fallback.startsWith('custom-')) {
-      return fallback;
-    }
+    if (ICD_DIAGNOSIS_MAP[fallbackNoCustom]) return ICD_DIAGNOSIS_MAP[fallbackNoCustom];
+    if (generalMap[fallbackNoCustom]) return generalMap[fallbackNoCustom];
   }
 
   if (diseaseKey.startsWith('custom-user-')) {

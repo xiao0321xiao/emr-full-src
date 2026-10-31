@@ -299,33 +299,30 @@ const ClinicConsultPage = () => {
   const [customExamNames, setCustomExamNames] = useState<Record<string, string>>({});
   const auxExamRestoredRef = useRef(false);
 
+  // 初始化：一次性完成「文本解析 + 量表迁移」，避免两个 useEffect 状态竞争导致检查项丢失
   useEffect(() => {
     if (!record || auxExamRestoredRef.current) return;
-    const text = record.auxiliaryExam || '';
-    if (!text.trim()) {
-      auxExamRestoredRef.current = true;
-      return;
-    }
-    const parsed = parseAuxExamText(text, AUXILIARY_EXAM_CATEGORIES);
-    if (Object.keys(parsed.checked).length > 0) {
-      setAuxExamChecked(parsed.checked);
-      setCustomExamNames(parsed.customNames);
-      setAuxExamOther(parsed.other);
-    }
     auxExamRestoredRef.current = true;
-  }, [record]);
 
-  // 兼容迁移：旧病历中心理测评在 treatmentPlan 里，迁移到辅助检查系统（auxExamChecked）
-  const psychMigratedRef = useRef(false);
-  useEffect(() => {
-    if (!record || psychMigratedRef.current) return;
-    const psychItem = record.treatmentPlan.find(
-      (t) => t.key === 'psychological-assessment',
-    );
+    // 1. 从 auxiliaryExam 文本解析已勾选检查项
+    const text = record.auxiliaryExam || '';
+    let nextChecked: AuxExamChecked = {};
+    let nextCustomNames: Record<string, string> = {};
+    let nextOther = '';
+    if (text.trim()) {
+      const parsed = parseAuxExamText(text, AUXILIARY_EXAM_CATEGORIES);
+      nextChecked = { ...parsed.checked };
+      nextCustomNames = { ...parsed.customNames };
+      nextOther = parsed.other;
+    }
+
+    // 2. 兼容迁移：旧病历中心理测评在 treatmentPlan / auxiliaryExamScales 里，迁移到辅助检查系统
     const scaleKeysToMigrate: string[] = [];
     let needsTreatmentPlanCleanup = false;
 
-    // 1. 从 treatmentPlan 的 psychological-assessment 项迁移
+    const psychItem = record.treatmentPlan.find(
+      (t) => t.key === 'psychological-assessment',
+    );
     if (psychItem?.details) {
       const keys = extractScaleKeysFromText(psychItem.details);
       if (keys.length === 0) {
@@ -341,8 +338,7 @@ const ClinicConsultPage = () => {
       needsTreatmentPlanCleanup = true;
     }
 
-    // 2. 从旧的 auxiliaryExamScales 数组迁移
-    if (record.auxiliaryExamScales.length > 0) {
+    if (record.auxiliaryExamScales && record.auxiliaryExamScales.length > 0) {
       for (const sk of record.auxiliaryExamScales) {
         if (!scaleKeysToMigrate.includes(sk)) {
           scaleKeysToMigrate.push(sk);
@@ -350,27 +346,24 @@ const ClinicConsultPage = () => {
       }
     }
 
-    // 将所有待迁移量表添加到 auxExamChecked（辅助检查系统）
-    if (scaleKeysToMigrate.length > 0) {
-      const nextChecked = { ...auxExamChecked };
-      for (const scaleKey of scaleKeysToMigrate) {
-        const itemKey = `scale-${scaleKey}`;
-        if (!nextChecked[itemKey]?.checked) {
-          nextChecked[itemKey] = {
-            checked: true,
-            result: '',
-            examSite: '',
-            clinicalPurpose: '',
-            clinicalDiagnosis: '',
-          };
-        }
+    for (const scaleKey of scaleKeysToMigrate) {
+      const itemKey = `scale-${scaleKey}`;
+      if (!nextChecked[itemKey]?.checked) {
+        nextChecked[itemKey] = {
+          checked: true,
+          result: '',
+          examSite: '',
+          clinicalPurpose: '',
+          clinicalDiagnosis: '',
+        };
       }
-      setAuxExamChecked(nextChecked);
-      // 同步到 record 的 auxiliaryExam 文本
-      debouncedSyncAuxToRecord(nextChecked, auxExamOther, customExamNames);
     }
 
-    // 从 treatmentPlan 中移除 psychological-assessment 项
+    setAuxExamChecked(nextChecked);
+    setCustomExamNames(nextCustomNames);
+    setAuxExamOther(nextOther);
+
+    // 从 treatmentPlan 中移除 psychological-assessment 项（已迁移到辅助检查系统）
     if (needsTreatmentPlanCleanup) {
       const newTreatmentPlan = record.treatmentPlan.filter(
         (t) => t.key !== 'psychological-assessment',
@@ -378,9 +371,9 @@ const ClinicConsultPage = () => {
       setRecord({
         ...record,
         treatmentPlan: newTreatmentPlan,
+        auxiliaryExamScales: scaleKeysToMigrate,
       });
     }
-    psychMigratedRef.current = true;
   }, [record]);
 
   const [auxPrescribeDialogOpen, setAuxPrescribeDialogOpen] = useState(false);
@@ -3196,6 +3189,8 @@ const ClinicConsultPage = () => {
                                placeholder="待查"
                                searchPlaceholder="搜索或输入结果..."
                                allowCustom={true}
+                               allowClear={true}
+                               clearLabel="清除（恢复待查）"
                                size="sm"
                                className="w-full mt-1"
                                ariaLabel={`${item.name}检查结果`}

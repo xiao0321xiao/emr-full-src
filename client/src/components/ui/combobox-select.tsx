@@ -14,7 +14,7 @@ import {
   CommandList,
   CommandSeparator,
 } from '@client/src/components/ui/command';
-import { ChevronsUpDown, Check, Plus } from 'lucide-react';
+import { ChevronsUpDown, Check, Plus, X } from 'lucide-react';
 import { cn } from '@client/src/lib/utils';
 
 export interface ComboboxSelectOption {
@@ -29,6 +29,8 @@ interface ComboboxSelectProps {
   placeholder?: string;
   searchPlaceholder?: string;
   allowCustom?: boolean;
+  allowClear?: boolean;
+  clearLabel?: string;
   className?: string;
   disabled?: boolean;
   size?: 'sm' | 'default';
@@ -42,6 +44,8 @@ export function ComboboxSelect({
   placeholder = '请选择',
   searchPlaceholder = '搜索...',
   allowCustom = false,
+  allowClear = false,
+  clearLabel = '清除（恢复待查）',
   className,
   disabled = false,
   size = 'default',
@@ -94,7 +98,19 @@ export function ComboboxSelect({
           )}
         >
           <span className="truncate">{displayLabel}</span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          <span className="flex items-center gap-1">
+            {allowClear && value && !disabled && (
+              <X
+                className="h-4 w-4 shrink-0 opacity-50 hover:opacity-100 hover:text-destructive"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChange('');
+                }}
+                aria-label={clearLabel}
+              />
+            )}
+            <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+          </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent className="p-0 min-w-48" align="start" sideOffset={2}>
@@ -112,6 +128,16 @@ export function ComboboxSelect({
               {allowCustom ? '无匹配项，可手动新增' : '无匹配项'}
             </CommandEmpty>
             <CommandGroup>
+              {value && (
+                <CommandItem
+                  value="__clear__"
+                  onSelect={() => handleSelect('')}
+                  className="text-slate-500"
+                >
+                  <X className="mr-2 h-4 w-4" />
+                  {clearLabel}
+                </CommandItem>
+              )}
               {options.map((option) => (
                 <CommandItem
                   key={option.value}
