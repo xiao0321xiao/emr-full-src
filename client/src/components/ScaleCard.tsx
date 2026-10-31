@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import type { ScaleConfig } from '@client/src/data/scales';
-import { getCategoryIllustration } from '@client/src/components/scale-illustrations';
+import { Image } from '@client/src/components/ui/image';
+import { generateProceduralCover } from '@client/src/components/scale-illustrations';
 
 export type ScaleCardDisplay = Pick<
   ScaleConfig,
@@ -14,7 +15,13 @@ interface ScaleCardProps {
 }
 
 const ScaleCard = ({ scale }: ScaleCardProps) => {
-  const CategoryIllust = getCategoryIllustration(scale.category);
+  const hasCoverImage = !!scale.coverImage && scale.coverImage.trim() !== '';
+  const [imgError, setImgError] = useState(false);
+  const ProceduralCover = useMemo(
+    () => generateProceduralCover(scale.key, scale.name, scale.category),
+    [scale.key, scale.name, scale.category],
+  );
+  const showCoverImage = hasCoverImage && !imgError;
 
   return (
     <div
@@ -24,7 +31,16 @@ const ScaleCard = ({ scale }: ScaleCardProps) => {
       onMouseLeave={(e) => { e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.06)'; }}
     >
       <div className="relative w-full h-[160px] bg-gradient-to-br from-[#ebf4ff] to-[#c9deff] flex items-center justify-center overflow-hidden">
-        <CategoryIllust />
+        {showCoverImage ? (
+          <Image
+            src={scale.coverImage}
+            alt={scale.name}
+            className="w-full h-full object-cover"
+            onError={() => setImgError(true)}
+          />
+        ) : (
+          <ProceduralCover />
+        )}
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-black/5 pointer-events-none" />
       </div>
       <div className="p-5 md:p-6 flex flex-col flex-1">

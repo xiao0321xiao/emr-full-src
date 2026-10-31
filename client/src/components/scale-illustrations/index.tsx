@@ -139,549 +139,259 @@ const scaleIllustrations: Record<string, React.FC> = {
   fad: Illust_fad,
 };
 
-// ========== 分类主题封面 ==========
-// 抽象几何风格，无人形图案，医疗蓝为主色调
+// ========== 程序化生成封面 ==========
+// 基于量表 key + name + category 生成唯一的 SVG 封面
+// 多层次渐变 + 抽象几何装饰 + 名称缩写，风格向真实质感插画靠拢
 
-const IllustCategory_mood: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="mood-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#6366f1" />
-        <stop offset="100%" stopColor="#3b82f6" />
-      </linearGradient>
-      <radialGradient id="mood-ripple1" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor="#ffffff" stopOpacity="0.3" />
-        <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-      </radialGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#mood-bg)" />
-    <circle cx="200" cy="80" r="70" fill="none" stroke="#ffffff" strokeWidth="1.5" opacity="0.25" />
-    <circle cx="200" cy="80" r="50" fill="none" stroke="#ffffff" strokeWidth="1.5" opacity="0.35" />
-    <circle cx="200" cy="80" r="30" fill="none" stroke="#ffffff" strokeWidth="1.5" opacity="0.5" />
-    <path d="M200 62 C 185 50, 170 60, 170 78 C 170 95, 200 112, 200 112 C 200 112, 230 95, 230 78 C 230 60, 215 50, 200 62 Z" fill="#f472b6" opacity="0.85" />
-    <circle cx="340" cy="40" r="35" fill="url(#mood-ripple1)" />
-    <circle cx="60" cy="120" r="25" fill="url(#mood-ripple1)" />
-  </svg>
-);
-
-const IllustCategory_anxiety: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="anx-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#0891b2" />
-        <stop offset="100%" stopColor="#06b6d4" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#anx-bg)" />
-    <circle cx="200" cy="80" r="65" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.2" />
-    <circle cx="200" cy="80" r="50" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.3" />
-    <circle cx="200" cy="80" r="35" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.45" />
-    <circle cx="200" cy="80" r="20" fill="#ffffff" opacity="0.6" />
-    <path d="M 280 40 Q 310 60 280 80" stroke="#ffffff" strokeWidth="1.5" fill="none" opacity="0.4" />
-    <path d="M 120 80 Q 90 100 120 120" stroke="#ffffff" strokeWidth="1.5" fill="none" opacity="0.4" />
-    <circle cx="320" cy="120" r="3" fill="#ffffff" opacity="0.6" />
-    <circle cx="80" cy="40" r="2" fill="#ffffff" opacity="0.5" />
-    <circle cx="350" cy="70" r="2.5" fill="#ffffff" opacity="0.4" />
-  </svg>
-);
-
-const IllustCategory_bipolar: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="bip-top" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#1e3a8a" />
-        <stop offset="100%" stopColor="#3b82f6" />
-      </linearGradient>
-      <linearGradient id="bip-bot" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#fb923c" />
-        <stop offset="100%" stopColor="#f97316" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="80" fill="url(#bip-top)" />
-    <rect y="80" width="400" height="80" fill="url(#bip-bot)" />
-    <circle cx="200" cy="80" r="50" fill="#1e3a8a" />
-    <circle cx="200" cy="80" r="50" fill="url(#bip-bot)" opacity="0" />
-    <path d="M 200 30 A 50 50 0 0 1 200 130 A 25 25 0 0 1 200 80 A 25 25 0 0 0 200 30" fill="#fb923c" />
-    <circle cx="200" cy="55" r="8" fill="#1e3a8a" />
-    <circle cx="200" cy="105" r="8" fill="#fb923c" />
-    <circle cx="60" cy="40" r="15" fill="#ffffff" opacity="0.1" />
-    <circle cx="340" cy="120" r="20" fill="#ffffff" opacity="0.1" />
-  </svg>
-);
-
-const IllustCategory_psychotic: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="psy-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#334155" />
-        <stop offset="100%" stopColor="#475569" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#psy-bg)" />
-    <circle cx="200" cy="80" r="55" fill="none" stroke="#60a5fa" strokeWidth="1.5" opacity="0.5" />
-    <circle cx="200" cy="80" r="40" fill="none" stroke="#60a5fa" strokeWidth="1.5" opacity="0.6" />
-    <circle cx="200" cy="80" r="25" fill="none" stroke="#60a5fa" strokeWidth="1.5" opacity="0.7" />
-    <circle cx="200" cy="80" r="10" fill="#93c5fd" opacity="0.8" />
-    <path d="M 200 25 L 200 15 M 200 145 L 200 135 M 25 80 L 35 80 M 375 80 L 365 80" stroke="#60a5fa" strokeWidth="1.5" opacity="0.4" />
-    <path d="M 140 80 m -6 0 a 6 6 0 1 0 12 0 a 6 6 0 1 0 -12 0" fill="#60a5fa" opacity="0.3" />
-    <path d="M 260 80 m -6 0 a 6 6 0 1 0 12 0 a 6 6 0 1 0 -12 0" fill="#60a5fa" opacity="0.3" />
-    <circle cx="200" cy="30" r="3" fill="#60a5fa" opacity="0.4" />
-    <circle cx="200" cy="130" r="3" fill="#60a5fa" opacity="0.4" />
-  </svg>
-);
-
-const IllustCategory_ocd: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="ocd-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#4338ca" />
-        <stop offset="100%" stopColor="#6366f1" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#ocd-bg)" />
-    <circle cx="200" cy="80" r="50" fill="none" stroke="#ffffff" strokeWidth="3" opacity="0.25" />
-    <circle cx="200" cy="80" r="35" fill="none" stroke="#ffffff" strokeWidth="3" opacity="0.4" />
-    <circle cx="200" cy="80" r="20" fill="none" stroke="#ffffff" strokeWidth="3" opacity="0.6" />
-    <path d="M 200 60 A 20 20 0 0 1 220 80" stroke="#fbbf24" strokeWidth="3" fill="none" strokeLinecap="round" />
-    <polygon points="218,74 225,80 218,86" fill="#fbbf24" />
-    <circle cx="100" cy="50" r="4" fill="#ffffff" opacity="0.4" />
-    <circle cx="300" cy="110" r="5" fill="#ffffff" opacity="0.3" />
-    <circle cx="350" cy="40" r="3" fill="#ffffff" opacity="0.5" />
-  </svg>
-);
-
-const IllustCategory_personality: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="per-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#6d28d9" />
-        <stop offset="100%" stopColor="#8b5cf6" />
-      </linearGradient>
-      <linearGradient id="per-dia" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#c4b5fd" />
-        <stop offset="100%" stopColor="#a78bfa" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#per-bg)" />
-    <polygon points="200,30 260,60 260,100 200,130 140,100 140,60" fill="url(#per-dia)" opacity="0.85" />
-    <line x1="200" y1="30" x2="200" y2="130" stroke="#ffffff" strokeWidth="1" opacity="0.4" />
-    <line x1="140" y1="60" x2="260" y2="100" stroke="#ffffff" strokeWidth="1" opacity="0.3" />
-    <line x1="260" y1="60" x2="140" y2="100" stroke="#ffffff" strokeWidth="1" opacity="0.3" />
-    <polygon points="200,30 230,45 200,60 170,45" fill="#ffffff" opacity="0.15" />
-    <circle cx="70" cy="40" r="20" fill="#ffffff" opacity="0.1" />
-    <circle cx="330" cy="120" r="25" fill="#ffffff" opacity="0.08" />
-  </svg>
-);
-
-const IllustCategory_stress: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="str-bg" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#064e3b" />
-        <stop offset="100%" stopColor="#059669" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#str-bg)" />
-    <path d="M 0 120 L 80 60 L 140 100 L 200 40 L 260 85 L 320 50 L 400 110 L 400 160 L 0 160 Z" fill="#10b981" opacity="0.4" />
-    <path d="M 0 135 L 70 90 L 130 115 L 200 70 L 270 100 L 340 80 L 400 125 L 400 160 L 0 160 Z" fill="#34d399" opacity="0.5" />
-    <polygon points="200,35 225,75 175,75" fill="#fbbf24" opacity="0.6" />
-    <circle cx="200" cy="60" r="5" fill="#ffffff" opacity="0.8" />
-    <circle cx="60" cy="50" r="8" fill="#ffffff" opacity="0.15" />
-    <circle cx="340" cy="35" r="12" fill="#ffffff" opacity="0.1" />
-  </svg>
-);
-
-const IllustCategory_sleep: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="slp-bg" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#1e1b4b" />
-        <stop offset="100%" stopColor="#312e81" />
-      </linearGradient>
-      <radialGradient id="slp-moon" cx="30%" cy="30%" r="70%">
-        <stop offset="0%" stopColor="#fef3c7" />
-        <stop offset="100%" stopColor="#fcd34d" />
-      </radialGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#slp-bg)" />
-    <circle cx="150" cy="75" r="35" fill="url(#slp-moon)" />
-    <circle cx="165" cy="65" r="30" fill="#312e81" />
-    <circle cx="290" cy="50" r="3" fill="#fef3c7" opacity="0.8" />
-    <circle cx="330" cy="90" r="2" fill="#fef3c7" opacity="0.6" />
-    <circle cx="270" cy="110" r="2.5" fill="#fef3c7" opacity="0.7" />
-    <circle cx="350" cy="35" r="2" fill="#fef3c7" opacity="0.5" />
-    <circle cx="80" cy="40" r="2" fill="#fef3c7" opacity="0.6" />
-    <circle cx="50" cy="100" r="1.5" fill="#fef3c7" opacity="0.5" />
-    <text x="300" y="95" fontFamily="serif" fontSize="28" fontWeight="bold" fill="#fbbf24" opacity="0.8">Z</text>
-    <text x="325" y="60" fontFamily="serif" fontSize="20" fontWeight="bold" fill="#fbbf24" opacity="0.6">z</text>
-  </svg>
-);
-
-const IllustCategory_cognitive: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="cog-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#0c4a6e" />
-        <stop offset="100%" stopColor="#0284c7" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#cog-bg)" />
-    <circle cx="120" cy="60" r="6" fill="#7dd3fc" />
-    <circle cx="200" cy="40" r="7" fill="#7dd3fc" />
-    <circle cx="280" cy="65" r="5" fill="#7dd3fc" />
-    <circle cx="150" cy="100" r="5" fill="#7dd3fc" />
-    <circle cx="220" cy="115" r="6" fill="#7dd3fc" />
-    <circle cx="290" cy="100" r="7" fill="#7dd3fc" />
-    <circle cx="340" cy="80" r="4" fill="#7dd3fc" />
-    <circle cx="70" cy="90" r="4" fill="#7dd3fc" />
-    <circle cx="200" cy="80" r="8" fill="#38bdf8" />
-    <line x1="120" y1="60" x2="200" y2="40" stroke="#7dd3fc" strokeWidth="1" opacity="0.5" />
-    <line x1="200" y1="40" x2="280" y2="65" stroke="#7dd3fc" strokeWidth="1" opacity="0.5" />
-    <line x1="120" y1="60" x2="150" y2="100" stroke="#7dd3fc" strokeWidth="1" opacity="0.4" />
-    <line x1="150" y1="100" x2="220" y2="115" stroke="#7dd3fc" strokeWidth="1" opacity="0.5" />
-    <line x1="220" y1="115" x2="290" y2="100" stroke="#7dd3fc" strokeWidth="1" opacity="0.5" />
-    <line x1="290" y1="100" x2="280" y2="65" stroke="#7dd3fc" strokeWidth="1" opacity="0.4" />
-    <line x1="200" y1="80" x2="200" y2="40" stroke="#7dd3fc" strokeWidth="1" opacity="0.6" />
-    <line x1="200" y1="80" x2="220" y2="115" stroke="#7dd3fc" strokeWidth="1" opacity="0.6" />
-    <line x1="200" y1="80" x2="280" y2="65" stroke="#7dd3fc" strokeWidth="1" opacity="0.5" />
-    <line x1="70" y1="90" x2="120" y2="60" stroke="#7dd3fc" strokeWidth="1" opacity="0.3" />
-    <line x1="290" y1="100" x2="340" y2="80" stroke="#7dd3fc" strokeWidth="1" opacity="0.4" />
-  </svg>
-);
-
-const IllustCategory_children: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="chd-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#e0f2fe" />
-        <stop offset="100%" stopColor="#bae6fd" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#chd-bg)" />
-    <path d="M 60 100 Q 100 40 160 100" stroke="#ef4444" strokeWidth="6" fill="none" strokeLinecap="round" />
-    <path d="M 90 100 Q 130 50 190 100" stroke="#f97316" strokeWidth="6" fill="none" strokeLinecap="round" />
-    <path d="M 120 100 Q 170 60 220 100" stroke="#eab308" strokeWidth="6" fill="none" strokeLinecap="round" />
-    <path d="M 150 100 Q 200 70 250 100" stroke="#22c55e" strokeWidth="6" fill="none" strokeLinecap="round" />
-    <path d="M 180 100 Q 230 55 280 100" stroke="#3b82f6" strokeWidth="6" fill="none" strokeLinecap="round" />
-    <path d="M 210 100 Q 260 45 310 100" stroke="#8b5cf6" strokeWidth="6" fill="none" strokeLinecap="round" />
-    <polygon points="340,50 347,65 363,65 350,74 355,90 340,80 325,90 330,74 317,65 333,65" fill="#fbbf24" />
-    <circle cx="55" cy="50" r="12" fill="#f87171" opacity="0.7" />
-    <rect x="320" y="110" width="18" height="18" rx="3" fill="#4ade80" opacity="0.8" transform="rotate(15 329 119)" />
-    <circle cx="80" cy="125" r="8" fill="#60a5fa" opacity="0.7" />
-  </svg>
-);
-
-const IllustCategory_addiction: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="add-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#581c87" />
-        <stop offset="100%" stopColor="#7e22ce" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#add-bg)" />
-    <path d="M 200 80 m -55 0 a 55 55 0 1 1 110 0 a 55 55 0 1 1 -110 0" fill="none" stroke="#c084fc" strokeWidth="2" opacity="0.3" strokeDasharray="4 4" />
-    <path d="M 200 80 m -40 0 a 40 40 0 1 1 80 0 a 40 40 0 1 1 -80 0" fill="none" stroke="#c084fc" strokeWidth="2" opacity="0.45" />
-    <path d="M 200 80 m -25 0 a 25 25 0 1 1 50 0 a 25 25 0 1 1 -50 0" fill="none" stroke="#e9d5ff" strokeWidth="2.5" opacity="0.6" />
-    <path d="M 200 80 m -10 0 a 10 10 0 1 1 20 0 a 10 10 0 1 1 -20 0" fill="#f0abfc" opacity="0.8" />
-    <path d="M 200 30 Q 280 50 260 100 Q 240 135 200 130 Q 170 125 180 95 Q 190 70 210 70 Q 225 70 220 85 Q 215 95 205 90" stroke="#f0abfc" strokeWidth="2" fill="none" opacity="0.5" />
-    <circle cx="70" cy="50" r="15" fill="#ffffff" opacity="0.08" />
-    <circle cx="330" cy="110" r="20" fill="#ffffff" opacity="0.06" />
-  </svg>
-);
-
-const IllustCategory_impulse: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="imp-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#9a3412" />
-        <stop offset="100%" stopColor="#ea580c" />
-      </linearGradient>
-      <linearGradient id="imp-bolt" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#fef08a" />
-        <stop offset="100%" stopColor="#fbbf24" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#imp-bg)" />
-    <polygon points="200,20 170,85 200,85 185,140 240,70 210,70 225,20" fill="url(#imp-bolt)" />
-    <polygon points="200,20 185,65 215,65 225,20" fill="#fef9c3" opacity="0.6" />
-    <circle cx="100" cy="40" r="20" fill="#ffffff" opacity="0.1" />
-    <circle cx="300" cy="120" r="25" fill="#ffffff" opacity="0.08" />
-    <line x1="60" y1="80" x2="80" y2="80" stroke="#fde047" strokeWidth="2" opacity="0.5" />
-    <line x1="55" y1="70" x2="70" y2="70" stroke="#fde047" strokeWidth="1.5" opacity="0.4" />
-    <line x1="330" y1="60" x2="350" y2="60" stroke="#fde047" strokeWidth="2" opacity="0.5" />
-    <line x1="340" y1="45" x2="355" y2="45" stroke="#fde047" strokeWidth="1.5" opacity="0.4" />
-  </svg>
-);
-
-const IllustCategory_eating: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="eat-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#0d9488" />
-        <stop offset="100%" stopColor="#2dd4bf" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#eat-bg)" />
-    <ellipse cx="200" cy="95" rx="70" ry="20" fill="#ffffff" opacity="0.9" />
-    <ellipse cx="200" cy="90" rx="70" ry="20" fill="#ccfbf1" opacity="0.95" />
-    <line x1="200" y1="30" x2="200" y2="70" stroke="#ffffff" strokeWidth="3" opacity="0.7" />
-    <circle cx="200" cy="25" r="10" fill="#ffffff" opacity="0.8" />
-    <circle cx="170" cy="88" r="6" fill="#5eead4" opacity="0.8" />
-    <circle cx="215" cy="85" r="5" fill="#2dd4bf" opacity="0.7" />
-    <circle cx="235" cy="90" r="4" fill="#14b8a6" opacity="0.6" />
-    <path d="M 80 60 L 80 100 M 60 80 L 100 80" stroke="#ffffff" strokeWidth="2" opacity="0.5" />
-    <circle cx="80" cy="80" r="22" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.35" />
-    <circle cx="320" cy="80" r="22" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.35" />
-    <path d="M 300 80 L 340 80" stroke="#ffffff" strokeWidth="2" opacity="0.5" />
-  </svg>
-);
-
-const IllustCategory_suicide: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="sui-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#dc2626" />
-        <stop offset="100%" stopColor="#f87171" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#sui-bg)" />
-    <circle cx="200" cy="80" r="45" fill="none" stroke="#fef3c7" strokeWidth="6" opacity="0.9" />
-    <circle cx="200" cy="80" r="35" fill="none" stroke="#ffffff" strokeWidth="2" opacity="0.5" />
-    <path d="M 200 55 L 200 105 M 175 80 L 225 80" stroke="#ffffff" strokeWidth="5" strokeLinecap="round" opacity="0.9" />
-    <path d="M 130 60 Q 100 80 130 100" stroke="#ffffff" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.6" />
-    <path d="M 270 60 Q 300 80 270 100" stroke="#ffffff" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.6" />
-    <circle cx="70" cy="50" r="15" fill="#fef3c7" opacity="0.2" />
-    <circle cx="330" cy="110" r="18" fill="#fef3c7" opacity="0.15" />
-  </svg>
-);
-
-const IllustCategory_symptom: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="sym-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#7f1d1d" />
-        <stop offset="100%" stopColor="#b91c1c" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#sym-bg)" />
-    <circle cx="200" cy="80" r="50" fill="none" stroke="#fca5a5" strokeWidth="2" opacity="0.4" />
-    <circle cx="200" cy="80" r="35" fill="none" stroke="#fca5a5" strokeWidth="2" opacity="0.6" />
-    <circle cx="200" cy="80" r="20" fill="#fecaca" opacity="0.85" />
-    <circle cx="200" cy="80" r="8" fill="#dc2626" opacity="0.9" />
-    <line x1="200" y1="25" x2="200" y2="15" stroke="#fca5a5" strokeWidth="2" opacity="0.5" />
-    <line x1="200" y1="145" x2="200" y2="135" stroke="#fca5a5" strokeWidth="2" opacity="0.5" />
-    <line x1="385" y1="80" x2="375" y2="80" stroke="#fca5a5" strokeWidth="2" opacity="0.5" />
-    <line x1="15" y1="80" x2="25" y2="80" stroke="#fca5a5" strokeWidth="2" opacity="0.5" />
-    <circle cx="80" cy="50" r="4" fill="#fecaca" opacity="0.5" />
-    <circle cx="320" cy="110" r="5" fill="#fecaca" opacity="0.4" />
-    <circle cx="340" cy="45" r="3" fill="#fecaca" opacity="0.6" />
-  </svg>
-);
-
-const IllustCategory_social: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="soc-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#0f766e" />
-        <stop offset="100%" stopColor="#14b8a6" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#soc-bg)" />
-    <circle cx="100" cy="70" r="8" fill="#99f6e4" />
-    <circle cx="180" cy="50" r="6" fill="#99f6e4" />
-    <circle cx="250" cy="65" r="7" fill="#99f6e4" />
-    <circle cx="320" cy="55" r="5" fill="#99f6e4" />
-    <circle cx="140" cy="105" r="6" fill="#99f6e4" />
-    <circle cx="210" cy="115" r="7" fill="#99f6e4" />
-    <circle cx="290" cy="105" r="8" fill="#99f6e4" />
-    <circle cx="350" cy="100" r="5" fill="#99f6e4" />
-    <circle cx="60" cy="100" r="5" fill="#99f6e4" />
-    <line x1="100" y1="70" x2="180" y2="50" stroke="#99f6e4" strokeWidth="1" opacity="0.5" />
-    <line x1="180" y1="50" x2="250" y2="65" stroke="#99f6e4" strokeWidth="1" opacity="0.5" />
-    <line x1="250" y1="65" x2="320" y2="55" stroke="#99f6e4" strokeWidth="1" opacity="0.4" />
-    <line x1="100" y1="70" x2="140" y2="105" stroke="#99f6e4" strokeWidth="1" opacity="0.4" />
-    <line x1="140" y1="105" x2="210" y2="115" stroke="#99f6e4" strokeWidth="1" opacity="0.5" />
-    <line x1="210" y1="115" x2="290" y2="105" stroke="#99f6e4" strokeWidth="1" opacity="0.5" />
-    <line x1="290" y1="105" x2="350" y2="100" stroke="#99f6e4" strokeWidth="1" opacity="0.4" />
-    <line x1="180" y1="50" x2="210" y2="115" stroke="#99f6e4" strokeWidth="1" opacity="0.3" />
-    <line x1="250" y1="65" x2="290" y2="105" stroke="#99f6e4" strokeWidth="1" opacity="0.4" />
-    <line x1="100" y1="70" x2="60" y2="100" stroke="#99f6e4" strokeWidth="1" opacity="0.3" />
-    <line x1="60" y1="100" x2="140" y2="105" stroke="#99f6e4" strokeWidth="1" opacity="0.3" />
-  </svg>
-);
-
-const IllustCategory_marriage: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="mar-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#be185d" />
-        <stop offset="100%" stopColor="#f472b6" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#mar-bg)" />
-    <circle cx="165" cy="80" r="38" fill="none" stroke="#fbcfe8" strokeWidth="5" opacity="0.85" />
-    <circle cx="235" cy="80" r="38" fill="none" stroke="#fce7f3" strokeWidth="5" opacity="0.85" />
-    <path d="M 200 45 Q 215 65 200 80 Q 185 65 200 45" fill="#ffffff" opacity="0.25" />
-    <path d="M 200 115 Q 215 95 200 80 Q 185 95 200 115" fill="#ffffff" opacity="0.25" />
-    <circle cx="165" cy="80" r="25" fill="#ffffff" opacity="0.08" />
-    <circle cx="235" cy="80" r="25" fill="#ffffff" opacity="0.08" />
-    <circle cx="70" cy="45" r="15" fill="#ffffff" opacity="0.15" />
-    <circle cx="330" cy="115" r="20" fill="#ffffff" opacity="0.1" />
-    <circle cx="350" cy="40" r="5" fill="#fbcfe8" opacity="0.6" />
-    <circle cx="50" cy="120" r="4" fill="#fbcfe8" opacity="0.5" />
-  </svg>
-);
-
-const IllustCategory_interpersonal: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="int-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#0369a1" />
-        <stop offset="100%" stopColor="#38bdf8" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#int-bg)" />
-    <path d="M 80 50 Q 140 30 200 55 Q 195 75 200 95 Q 140 120 80 100 Q 75 75 80 50" fill="#e0f2fe" opacity="0.9" />
-    <path d="M 320 50 Q 260 30 200 55 Q 205 75 200 95 Q 260 120 320 100 Q 325 75 320 50" fill="#e0f2fe" opacity="0.9" />
-    <path d="M 130 60 L 160 60" stroke="#ffffff" strokeWidth="2" opacity="0.5" />
-    <path d="M 130 75 L 170 75" stroke="#ffffff" strokeWidth="2" opacity="0.4" />
-    <path d="M 240 60 L 270 60" stroke="#ffffff" strokeWidth="2" opacity="0.5" />
-    <path d="M 230 75 L 270 75" stroke="#ffffff" strokeWidth="2" opacity="0.4" />
-    <path d="M 185 72 L 215 72" stroke="#bae6fd" strokeWidth="3" strokeLinecap="round" opacity="0.6" />
-    <circle cx="200" cy="72" r="4" fill="#bae6fd" opacity="0.8" />
-    <circle cx="60" cy="40" r="10" fill="#ffffff" opacity="0.15" />
-    <circle cx="340" cy="120" r="15" fill="#ffffff" opacity="0.1" />
-  </svg>
-);
-
-const IllustCategory_sexual: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="sex-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#9d174d" />
-        <stop offset="100%" stopColor="#e879f9" />
-      </linearGradient>
-      <radialGradient id="sex-center" cx="50%" cy="40%" r="60%">
-        <stop offset="0%" stopColor="#fce7f3" />
-        <stop offset="100%" stopColor="#f0abfc" />
-      </radialGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#sex-bg)" />
-    <ellipse cx="200" cy="110" rx="12" ry="30" fill="url(#sex-center)" opacity="0.8" />
-    <ellipse cx="165" cy="80" rx="25" ry="15" fill="url(#sex-center)" opacity="0.75" transform="rotate(-30 165 80)" />
-    <ellipse cx="235" cy="80" rx="25" ry="15" fill="url(#sex-center)" opacity="0.75" transform="rotate(30 235 80)" />
-    <ellipse cx="145" cy="55" rx="18" ry="10" fill="#fbcfe8" opacity="0.6" transform="rotate(-45 145 55)" />
-    <ellipse cx="255" cy="55" rx="18" ry="10" fill="#fbcfe8" opacity="0.6" transform="rotate(45 255 55)" />
-    <circle cx="200" cy="55" r="8" fill="#fdf4ff" opacity="0.9" />
-    <circle cx="70" cy="60" r="20" fill="#ffffff" opacity="0.08" />
-    <circle cx="330" cy="100" r="25" fill="#ffffff" opacity="0.06" />
-  </svg>
-);
-
-const IllustCategory_career: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="car-bg" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#0c1a3b" />
-        <stop offset="100%" stopColor="#1e3a5f" />
-      </linearGradient>
-      <linearGradient id="car-gold" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#fde047" />
-        <stop offset="100%" stopColor="#f59e0b" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#car-bg)" />
-    <rect x="80" y="120" width="60" height="10" fill="url(#car-gold)" opacity="0.85" rx="2" />
-    <rect x="150" y="95" width="60" height="10" fill="url(#car-gold)" opacity="0.85" rx="2" />
-    <rect x="220" y="70" width="60" height="10" fill="url(#car-gold)" opacity="0.85" rx="2" />
-    <rect x="290" y="45" width="40" height="10" fill="url(#car-gold)" opacity="0.85" rx="2" />
-    <polygon points="310,25 325,45 295,45" fill="url(#car-gold)" opacity="0.9" />
-    <line x1="110" y1="120" x2="180" y2="100" stroke="#fbbf24" strokeWidth="2" opacity="0.5" strokeDasharray="3 4" />
-    <line x1="180" y1="95" x2="250" y2="75" stroke="#fbbf24" strokeWidth="2" opacity="0.5" strokeDasharray="3 4" />
-    <line x1="250" y1="70" x2="310" y2="50" stroke="#fbbf24" strokeWidth="2" opacity="0.5" strokeDasharray="3 4" />
-    <circle cx="60" cy="40" r="2" fill="#fde047" opacity="0.7" />
-    <circle cx="350" cy="120" r="2.5" fill="#fde047" opacity="0.6" />
-    <circle cx="200" cy="30" r="1.5" fill="#fde047" opacity="0.5" />
-  </svg>
-);
-
-const IllustCategory_parenting: React.FC = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="par-bg" x1="0%" y1="0%" x2="0%" y2="100%">
-        <stop offset="0%" stopColor="#14532d" />
-        <stop offset="100%" stopColor="#4ade80" />
-      </linearGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#par-bg)" />
-    <path d="M 120 130 L 120 90 L 160 55 L 200 90 L 200 130 Z" fill="#86efac" opacity="0.8" />
-    <path d="M 120 130 L 120 100 L 160 75 L 200 100 L 200 130 Z" fill="#bbf7d0" opacity="0.7" />
-    <path d="M 240 130 L 240 100 L 280 70 L 320 100 L 320 130 Z" fill="#86efac" opacity="0.75" />
-    <path d="M 240 130 L 240 108 L 280 85 L 320 108 L 320 130 Z" fill="#bbf7d0" opacity="0.6" />
-    <rect x="155" y="100" width="10" height="30" fill="#166534" opacity="0.6" />
-    <rect x="275" y="105" width="10" height="25" fill="#166534" opacity="0.5" />
-    <path d="M 80 130 Q 200 30 320 130" fill="none" stroke="#bbf7d0" strokeWidth="3" opacity="0.5" />
-    <circle cx="200" cy="35" r="8" fill="#fef3c7" opacity="0.8" />
-    <circle cx="60" cy="50" r="15" fill="#ffffff" opacity="0.08" />
-    <circle cx="340" cy="60" r="12" fill="#ffffff" opacity="0.1" />
-    <rect y="140" width="400" height="20" fill="#166534" opacity="0.3" />
-  </svg>
-);
-
-const categoryIllustrations: Record<string, React.FC> = {
-  mood: IllustCategory_mood,
-  anxiety: IllustCategory_anxiety,
-  bipolar: IllustCategory_bipolar,
-  psychotic: IllustCategory_psychotic,
-  ocd: IllustCategory_ocd,
-  personality: IllustCategory_personality,
-  stress: IllustCategory_stress,
-  sleep: IllustCategory_sleep,
-  cognitive: IllustCategory_cognitive,
-  children: IllustCategory_children,
-  addiction: IllustCategory_addiction,
-  impulse: IllustCategory_impulse,
-  eating: IllustCategory_eating,
-  suicide: IllustCategory_suicide,
-  symptom: IllustCategory_symptom,
-  social: IllustCategory_social,
-  marriage: IllustCategory_marriage,
-  interpersonal: IllustCategory_interpersonal,
-  sexual: IllustCategory_sexual,
-  career: IllustCategory_career,
-  parenting: IllustCategory_parenting,
+const categoryColors: Record<string, { primary: string; secondary: string; accent: string }> = {
+  mood:       { primary: '#6366f1', secondary: '#8b5cf6', accent: '#ec4899' },
+  anxiety:    { primary: '#0ea5e9', secondary: '#06b6d4', accent: '#22d3ee' },
+  bipolar:    { primary: '#8b5cf6', secondary: '#f59e0b', accent: '#c084fc' },
+  psychotic:  { primary: '#4f46e5', secondary: '#3730a3', accent: '#818cf8' },
+  ocd:        { primary: '#7c3aed', secondary: '#5b21b6', accent: '#a78bfa' },
+  personality:{ primary: '#8b5cf6', secondary: '#6366f1', accent: '#c4b5fd' },
+  stress:     { primary: '#0d9488', secondary: '#14b8a6', accent: '#2dd4bf' },
+  sleep:      { primary: '#1e3a8a', secondary: '#312e81', accent: '#fbbf24' },
+  cognitive:  { primary: '#2563eb', secondary: '#1d4ed8', accent: '#60a5fa' },
+  children:   { primary: '#f472b6', secondary: '#fb923c', accent: '#facc15' },
+  addiction:  { primary: '#be185d', secondary: '#9d174d', accent: '#ec4899' },
+  impulse:    { primary: '#dc2626', secondary: '#ea580c', accent: '#f97316' },
+  eating:     { primary: '#059669', secondary: '#10b981', accent: '#34d399' },
+  suicide:    { primary: '#dc2626', secondary: '#f87171', accent: '#fca5a5' },
+  symptom:    { primary: '#b91c1c', secondary: '#991b1b', accent: '#f87171' },
+  social:     { primary: '#0891b2', secondary: '#06b6d4', accent: '#67e8f9' },
+  marriage:   { primary: '#ec4899', secondary: '#f472b6', accent: '#fbcfe8' },
+  interpersonal:{ primary: '#0284c7', secondary: '#38bdf8', accent: '#7dd3fc' },
+  sexual:     { primary: '#c026d3', secondary: '#d946ef', accent: '#f0abfc' },
+  career:     { primary: '#1e40af', secondary: '#1d4ed8', accent: '#fbbf24' },
+  parenting:  { primary: '#059669', secondary: '#34d399', accent: '#a3e635' },
 };
 
-export function getCategoryIllustration(category: string): React.FC {
-  return categoryIllustrations[category] || DefaultIllustration;
+function hashString(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash);
 }
 
-export const DefaultIllustration = () => (
-  <svg viewBox="0 0 400 160" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-    <defs>
-      <linearGradient id="default-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#3b82f6" />
-        <stop offset="100%" stopColor="#1d4ed8" />
-      </linearGradient>
-      <radialGradient id="default-glow" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor="#ffffff" stopOpacity="0.2" />
-        <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-      </radialGradient>
-    </defs>
-    <rect width="400" height="160" fill="url(#default-bg)" />
-    <circle cx="200" cy="80" r="55" fill="none" stroke="#93c5fd" strokeWidth="2" opacity="0.35" />
-    <circle cx="200" cy="80" r="38" fill="none" stroke="#bfdbfe" strokeWidth="2" opacity="0.5" />
-    <circle cx="200" cy="80" r="22" fill="#ffffff" opacity="0.15" />
-    <circle cx="200" cy="80" r="10" fill="#60a5fa" opacity="0.8" />
-    <circle cx="80" cy="50" r="30" fill="url(#default-glow)" />
-    <circle cx="320" cy="110" r="40" fill="url(#default-glow)" />
-    <circle cx="350" cy="40" r="4" fill="#ffffff" opacity="0.5" />
-    <circle cx="50" cy="110" r="3" fill="#ffffff" opacity="0.4" />
-    <circle cx="120" cy="130" r="2.5" fill="#ffffff" opacity="0.35" />
-    <circle cx="280" cy="30" r="3" fill="#ffffff" opacity="0.4" />
-  </svg>
-);
+function extractShortName(name: string): string {
+  const bracketMatch = name.match(/[（(]([A-Za-z0-9\-]+)[)）]/);
+  if (bracketMatch) return bracketMatch[1].slice(0, 6);
+
+  const chineseChars = name.match(/[\u4e00-\u9fa5]/g);
+  if (chineseChars && chineseChars.length >= 2) return chineseChars.slice(0, 2).join('');
+
+  return name.slice(0, 4);
+}
+
+export function generateProceduralCover(
+  key: string,
+  name: string,
+  category: string,
+): React.FC {
+  const h = hashString(key + name + category);
+  const colors = categoryColors[category] || categoryColors.mood;
+
+  const variant = h % 8;
+  const rotation = (h % 60) - 30;
+  const scale = 0.8 + (h % 40) / 100;
+  const gradAngle = h % 180;
+
+  const displayText = extractShortName(name);
+
+  const dotRows = 4 + (h % 3);
+  const dotCols = 7 + (h % 4);
+
+  const midCircle1X = 30 + (h % 60);
+  const midCircle1Y = 15 + ((h >> 3) % 40);
+  const midCircle1R = 6 + ((h >> 6) % 10);
+
+  const midCircle2X = 340 - ((h >> 9) % 60);
+  const midCircle2Y = 110 - ((h >> 12) % 30);
+  const midCircle2R = 10 + ((h >> 15) % 12);
+
+  const accentCircleX = 360 - ((h >> 4) % 40);
+  const accentCircleY = 20 + ((h >> 7) % 30);
+  const accentCircleR = 4 + ((h >> 10) % 6);
+
+  const textSize = 40 + (h % 20);
+  const textOpacity = 0.1 + ((h >> 5) % 10) / 100;
+
+  const CoverComponent = () => (
+    <svg
+      viewBox="0 0 400 160"
+      width="100%"
+      height="100%"
+      preserveAspectRatio="xMidYMid slice"
+    >
+      <defs>
+        <linearGradient
+          id={`bg-${key}`}
+          x1="0%"
+          y1="0%"
+          x2="100%"
+          y2="100%"
+          gradientTransform={`rotate(${gradAngle} 200 80)`}
+        >
+          <stop offset="0%" stopColor={colors.primary} />
+          <stop offset="100%" stopColor={colors.secondary} />
+        </linearGradient>
+        <radialGradient id={`glow-${key}`} cx="50%" cy="50%" r="60%">
+          <stop offset="0%" stopColor={colors.accent} stopOpacity="0.25" />
+          <stop offset="100%" stopColor={colors.accent} stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`toplight-${key}`} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="white" stopOpacity="0.15" />
+          <stop offset="50%" stopColor="white" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id={`bottomshade-${key}`} x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="50%" stopColor="black" stopOpacity="0" />
+          <stop offset="100%" stopColor="black" stopOpacity="0.2" />
+        </linearGradient>
+      </defs>
+
+      {/* 第1层：背景渐变 + 辉光 */}
+      <rect width="400" height="160" fill={`url(#bg-${key})`} />
+      <rect width="400" height="160" fill={`url(#glow-${key})`} />
+
+      {/* 第2层：大型装饰图形（8种变体） */}
+      <g
+        transform={`translate(200, 80) rotate(${rotation}) scale(${scale})`}
+      >
+        {variant === 0 && (
+          <>
+            <circle cx="0" cy="0" r="70" fill="none" stroke="white" strokeOpacity="0.12" strokeWidth="2" />
+            <circle cx="0" cy="0" r="52" fill="none" stroke="white" strokeOpacity="0.18" strokeWidth="2" />
+            <circle cx="0" cy="0" r="34" fill="none" stroke="white" strokeOpacity="0.25" strokeWidth="2" />
+            <circle cx="0" cy="0" r="16" fill="white" fillOpacity="0.08" />
+          </>
+        )}
+        {variant === 1 && (
+          <>
+            <polygon
+              points="0,-60 52,-30 52,30 0,60 -52,30 -52,-30"
+              fill="white"
+              fillOpacity="0.08"
+              stroke="white"
+              strokeOpacity="0.18"
+              strokeWidth="2"
+            />
+            <polygon
+              points="0,-40 35,-20 35,20 0,40 -35,20 -35,-20"
+              fill="white"
+              fillOpacity="0.12"
+            />
+            <polygon
+              points="0,-20 17,-10 17,10 0,20 -17,10 -17,-10"
+              fill="white"
+              fillOpacity="0.15"
+            />
+          </>
+        )}
+        {variant === 2 && (
+          <>
+            <path d="M -160 0 Q -110 -35 -60 0 T 40 0 T 140 0 T 160 0" fill="none" stroke="white" strokeOpacity="0.18" strokeWidth="3" />
+            <path d="M -160 25 Q -110 -10 -60 25 T 40 25 T 140 25 T 160 25" fill="none" stroke="white" strokeOpacity="0.14" strokeWidth="2" />
+            <path d="M -160 -25 Q -110 -60 -60 -25 T 40 -25 T 140 -25 T 160 -25" fill="none" stroke="white" strokeOpacity="0.14" strokeWidth="2" />
+            <path d="M -160 50 Q -110 15 -60 50 T 40 50 T 140 50 T 160 50" fill="none" stroke="white" strokeOpacity="0.1" strokeWidth="2" />
+          </>
+        )}
+        {variant === 3 && (
+          <>
+            <polygon points="0,-65 50,0 0,65 -50,0" fill="white" fillOpacity="0.08" stroke="white" strokeOpacity="0.18" strokeWidth="2" />
+            <polygon points="0,-42 32,0 0,42 -32,0" fill="white" fillOpacity="0.12" />
+            <polygon points="0,-22 17,0 0,22 -17,0" fill="white" fillOpacity="0.18" />
+            <line x1="-65" y1="0" x2="65" y2="0" stroke="white" strokeOpacity="0.1" strokeWidth="1" />
+          </>
+        )}
+        {variant === 4 && (
+          <>
+            {Array.from({ length: dotRows }).map((_, i) =>
+              Array.from({ length: dotCols }).map((_, j) => {
+                const opacity = 0.08 + ((i + j) % 4) * 0.04;
+                const cx = -((dotCols - 1) * 20) / 2 + j * 20;
+                const cy = -((dotRows - 1) * 22) / 2 + i * 22;
+                const r = 2.5 + ((i * 3 + j) % 3);
+                return (
+                  <circle
+                    key={`${i}-${j}`}
+                    cx={cx}
+                    cy={cy}
+                    r={r}
+                    fill="white"
+                    fillOpacity={opacity}
+                  />
+                );
+              }),
+            )}
+          </>
+        )}
+        {variant === 5 && (
+          <>
+            <line x1="-130" y1="0" x2="130" y2="0" stroke="white" strokeOpacity="0.12" strokeWidth="2" />
+            <line x1="0" y1="-85" x2="0" y2="85" stroke="white" strokeOpacity="0.12" strokeWidth="2" />
+            <line x1="-90" y1="-60" x2="90" y2="60" stroke="white" strokeOpacity="0.08" strokeWidth="1.5" />
+            <line x1="-90" y1="60" x2="90" y2="-60" stroke="white" strokeOpacity="0.08" strokeWidth="1.5" />
+            <circle cx="0" cy="0" r="28" fill="none" stroke="white" strokeOpacity="0.2" strokeWidth="2" />
+            <circle cx="0" cy="0" r="14" fill="white" fillOpacity="0.08" />
+          </>
+        )}
+        {variant === 6 && (
+          <>
+            <polygon points="-120,55 -70,-25 -20,45" fill="white" fillOpacity="0.08" />
+            <polygon points="-40,55 10,-35 60,45" fill="white" fillOpacity="0.12" />
+            <polygon points="40,65 90,-15 140,55" fill="white" fillOpacity="0.08" />
+            <polygon points="100,70 150,5 200,65" fill="white" fillOpacity="0.06" />
+            <circle cx="0" cy="-50" r="4" fill="white" fillOpacity="0.4" />
+            <circle cx="80" cy="-60" r="3" fill="white" fillOpacity="0.3" />
+            <circle cx="-60" cy="-40" r="3" fill="white" fillOpacity="0.25" />
+          </>
+        )}
+        {variant === 7 && (
+          <>
+            <path d="M 0 0 m 0 -55 a 55 55 0 1 1 -0.1 0" fill="none" stroke="white" strokeOpacity="0.15" strokeWidth="2" />
+            <path d="M 0 0 m 0 -40 a 40 40 0 1 1 -0.1 0" fill="none" stroke="white" strokeOpacity="0.2" strokeWidth="2" />
+            <path d="M 0 0 m 0 -26 a 26 26 0 1 1 -0.1 0" fill="none" stroke="white" strokeOpacity="0.25" strokeWidth="2" />
+            <path d="M 0 0 m 0 -14 a 14 14 0 1 1 -0.1 0" fill="none" stroke="white" strokeOpacity="0.3" strokeWidth="2" />
+            <circle cx="0" cy="-55" r="3" fill={colors.accent} fillOpacity="0.6" />
+          </>
+        )}
+      </g>
+
+      {/* 第3层：中型装饰元素 */}
+      <circle cx={midCircle1X} cy={midCircle1Y} r={midCircle1R} fill="white" fillOpacity="0.1" />
+      <circle cx={midCircle2X} cy={midCircle2Y} r={midCircle2R} fill="white" fillOpacity="0.07" />
+      <circle cx={accentCircleX} cy={accentCircleY} r={accentCircleR} fill={colors.accent} fillOpacity="0.35" />
+
+      {/* 第4层：量表名称缩写 */}
+      <text
+        x="200"
+        y="95"
+        textAnchor="middle"
+        fontSize={textSize}
+        fontWeight="700"
+        fill="white"
+        fillOpacity={textOpacity}
+        fontFamily="system-ui, -apple-system, sans-serif"
+        letterSpacing="2"
+      >
+        {displayText}
+      </text>
+
+      {/* 第5层：光影叠加 */}
+      <rect width="400" height="160" fill={`url(#toplight-${key})`} />
+      <rect width="400" height="160" fill={`url(#bottomshade-${key})`} />
+    </svg>
+  );
+
+  return CoverComponent;
+}
+
+// 兜底默认封面（程序化风格，mood 分类基准）
+export const DefaultIllustration = generateProceduralCover('default', '心理量表', 'mood');
 
 export function getScaleIllustration(key: string): React.FC {
   return scaleIllustrations[key] || DefaultIllustration;

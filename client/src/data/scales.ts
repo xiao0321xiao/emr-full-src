@@ -33594,7 +33594,7 @@ export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
       ...(aliases ? { aliases } : {}),
     };
   }),
-  ...EXTRA_EXAM_SCALES.map((s): ScaleForExam => {
+  ...EXTRA_EXAM_SCALES.filter((s) => !scales[s.key]).map((s): ScaleForExam => {
     const price = SCALE_PRICE_BY_CATEGORY[s.category] ?? s.price;
     return {
       key: s.key,
