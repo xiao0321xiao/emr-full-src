@@ -419,10 +419,14 @@ import {
   getDiagnosisFullDisplay,
   getIcd10,
   getIcd11,
+  getItemIcd10,
+  resolveComboKey,
   type DiagnosisCombo,
 } from './diagnosis-combo';
 
 Object.assign(DIAGNOSIS_COMBO_OPTIONS, FULL_COMBO as Record<string, DiagnosisCombo>);
+
+export { resolveComboKey, getItemIcd10 };
 
 export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: string): string {
   let base = '';
@@ -453,7 +457,11 @@ export function getDiagnosisDisplay(item: DiagnosisItem, diseaseNameFallback?: s
     }
   }
   if (item.isSuspected) {
-    return base + '？';
+    base = base + '？';
+  }
+  const icd = getDiagnosisItemIcd10(item);
+  if (icd) {
+    base = `${base}（${icd}）`;
   }
   return base;
 }
@@ -464,7 +472,12 @@ export function getDiagnosisIcd10(diseaseKey: string): string | undefined {
 
 export function getDiagnosisItemIcd10(item: DiagnosisItem): string | undefined {
   if (item.customIcd10) return item.customIcd10;
-  return getIcd10(item.diseaseKey);
+  return getItemIcd10({
+    diseaseKey: item.diseaseKey,
+    episodeType: item.episodeType,
+    severity: item.severity,
+    subtype: item.subtype,
+  });
 }
 
 export function getDiagnosisIcd11(diseaseKey: string): string | undefined {
@@ -486,9 +499,12 @@ export type {
 };
 
 // 合并精神科诊断组合 + 全科疾病，用于问诊页诊断选择器搜索
+// 去重规则：combo 优先；general 中与 combo 同名/同 ICD 的条目跳过（避免同一诊断出现两次导致跳过亚型窗）
 export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?: string; icd11?: string; aliases?: string[]; source: 'combo' | 'general'; }[] {
   const results: { key: string; name: string; icd10?: string; icd11?: string; aliases?: string[]; source: 'combo' | 'general'; }[] = [];
   const seenKeys = new Set<string>();
+  const seenNames = new Set<string>();
+  const seenIcd10 = new Set<string>();
   for (const [key, combo] of Object.entries(DIAGNOSIS_COMBO_OPTIONS)) {
     results.push({
       key,
@@ -499,9 +515,16 @@ export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?:
       source: 'combo',
     });
     seenKeys.add(key);
+    seenNames.add(combo.baseName);
+    if (combo.icd10) seenIcd10.add(combo.icd10);
+    if (combo.aliases) {
+      for (const alias of combo.aliases) seenNames.add(alias);
+    }
   }
   for (const d of GENERAL_DIAGNOSES) {
     if (seenKeys.has(d.key)) continue;
+    if (d.name && seenNames.has(d.name)) continue;
+    if (d.icd10 && seenIcd10.has(d.icd10)) continue;
     results.push({
       key: d.key,
       name: d.name,
@@ -511,6 +534,8 @@ export function getAllDiagnosesForSearch(): { key: string; name: string; icd10?:
       source: 'general',
     });
     seenKeys.add(d.key);
+    if (d.name) seenNames.add(d.name);
+    if (d.icd10) seenIcd10.add(d.icd10);
   }
   return results;
 }

@@ -40,9 +40,16 @@ const getDiseaseName = (item: {
   diseaseKey: string;
   displayName?: string;
   customName?: string;
+  icd10?: string;
+  subtype?: string;
+  severity?: string;
+  episodeType?: string;
 }): string => {
-  if (item.customName) return item.customName;
-  return getDiagnosisDisplayName(item.diseaseKey, item.displayName);
+  const base = item.customName || getDiagnosisDisplayName(item.diseaseKey, item.displayName);
+  if (item.icd10) {
+    return `${base}（${item.icd10}）`;
+  }
+  return base;
 };
 
 /**

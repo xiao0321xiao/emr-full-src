@@ -78,8 +78,9 @@ import {
    parseAuxExamText,
    encodeAuxExamScalesIntoText,
    decodeAuxExamScalesFromText,
-   stripSelfClinicianSuffix,
- } from '@client/src/data/clinic';
+  stripSelfClinicianSuffix,
+  resolveComboKey,
+} from '@client/src/data/clinic';
 import {
   getClinicDepartmentDisplay as getDepartmentDisplay,
   isMultiConsult,
@@ -1229,19 +1230,23 @@ const ClinicConsultPage = () => {
     setComboModalOpen(true);
   };
 
-  // 诊断添加：按 diseaseKey 添加一条诊断
-  // 业务规则：1) 已存在则不重复添加；2) 若为精神科诊断组合（含亚型/严重程度等选项），先打开组合编辑弹窗
+  // 诊断添加/取消：点击已存在的诊断则移除（toggle），否则添加
+  // 业务规则：1) 已存在则移除（支持取消勾选）；2) 若为精神科诊断组合（含亚型/严重程度等选项），先打开组合编辑弹窗
   const addDiagnosis = (diseaseKey: string) => {
     if (!record) return;
-    // 去重：已存在则不添加
-    if (record.diagnoses.some((d: DiagnosisItem) => d.diseaseKey === diseaseKey)) {
+    const existingIndex = record.diagnoses.findIndex(
+      (d: DiagnosisItem) => d.diseaseKey === diseaseKey,
+    );
+    if (existingIndex >= 0) {
+      removeDiagnosis(existingIndex);
       return;
     }
-    const combo = DIAGNOSIS_COMBO_OPTIONS[diseaseKey];
+    const resolvedKey = resolveComboKey(diseaseKey) ?? diseaseKey;
+    const combo = DIAGNOSIS_COMBO_OPTIONS[resolvedKey];
     if (combo && hasComboOptions(combo)) {
-      openComboModal(diseaseKey);
+      openComboModal(resolvedKey);
     } else {
-      const item: DiagnosisItem = { diseaseKey };
+      const item: DiagnosisItem = { diseaseKey: resolvedKey };
       setRecord({
         ...record,
         diagnoses: [...record.diagnoses, item],
@@ -1253,7 +1258,11 @@ const ClinicConsultPage = () => {
   // ICD-10 编码存入 customIcd10；ICD-11 编码暂存到 subtype 字段（复用现有类型结构）
   const addIcdDiagnosis = (entry: IcdEntry) => {
     if (!record) return;
-    if (record.diagnoses.some((d: DiagnosisItem) => d.diseaseKey === entry.key)) {
+    const existingIndex = record.diagnoses.findIndex(
+      (d: DiagnosisItem) => d.diseaseKey === entry.key,
+    );
+    if (existingIndex >= 0) {
+      removeDiagnosis(existingIndex);
       return;
     }
     const item: DiagnosisItem = {
@@ -2396,9 +2405,13 @@ const ClinicConsultPage = () => {
         const isIcd11 = di.diseaseKey.startsWith('icd11:');
         let displayName = '';
         if (isCustom && di.customName) {
-          displayName = di.customName;
+          displayName = di.customIcd10
+            ? `${di.customName}（${di.customIcd10}）`
+            : di.customName;
         } else if (isIcd10 || isIcd11) {
-          displayName = di.customName || di.diseaseKey;
+          const name = di.customName || di.diseaseKey;
+          const code = isIcd10 ? di.customIcd10 : di.subtype;
+          displayName = code ? `${name}（${code}）` : name;
         } else {
           displayName = getDiagnosisDisplay(di);
         }
@@ -3748,15 +3761,20 @@ const ClinicConsultPage = () => {
                           type="button"
                           onClick={() => {
                             if (isCustom) {
-                              // 从自定义历史中选择：创建新的诊断项（生成新 key，避免与历史 key 冲突）
                               if (!record) return;
+                              const existingIndex = record.diagnoses.findIndex(
+                                (diag: DiagnosisItem) => diag.customName === d.baseName,
+                              );
+                              if (existingIndex >= 0) {
+                                removeDiagnosis(existingIndex);
+                                return;
+                              }
                               const rand = Math.random().toString(36).slice(2, 8);
                               const item: DiagnosisItem = {
                                 diseaseKey: `custom-user-${rand}`,
                                 customName: d.baseName,
                                 customIcd10: d.icd10,
                               };
-                              if (record.diagnoses.some((di: DiagnosisItem) => di.diseaseKey === item.diseaseKey)) return;
                               setRecord({
                                 ...record,
                                 diagnoses: [...record.diagnoses, item],
@@ -3772,11 +3790,10 @@ const ClinicConsultPage = () => {
                               addDiagnosis(d.key);
                             }
                           }}
-                          disabled={d.selected}
                           className={`w-full px-2 py-1.5 text-left text-sm flex items-center gap-2 border-b border-[#e2e8f0] last:border-b-0 transition-colors ${
                             d.selected
-                              ? 'bg-[#f7fafc] text-[#a0aec0] cursor-not-allowed'
-                              : 'hover:bg-[#ebf8ff] text-[#1a202c]'
+                              ? 'bg-[#ebf8ff] text-[#2b6cb0] hover:bg-[#bee3f8]'
+                              : 'hover:bg-[#f7fafc] text-[#1a202c]'
                           }`}
                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
                         >
@@ -3869,15 +3886,14 @@ const ClinicConsultPage = () => {
                                         key={dk}
                                         type="button"
                                         onClick={() => addDiagnosis(dk)}
-                                        disabled={selected}
                                         className={`px-1.5 py-0.5 text-xs border rounded-[2px] transition-colors flex items-center gap-1 ${
                                           selected
-                                            ? 'bg-[#edf2f7] text-[#a0aec0] border-[#e2e8f0] cursor-not-allowed'
+                                            ? 'bg-[#bee3f8] text-[#2b6cb0] border-[#3182ce] hover:bg-[#90cdf4]'
                                             : 'bg-white text-[#1a202c] border-[#cbd5e0] hover:border-[#3182ce] hover:text-[#3182ce]'
                                         }`}
                                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
                                       >
-                                        {selected && <Check className="w-3 h-3 text-[#38a169]" />}
+                                        {selected && <Check className="w-3 h-3 text-[#2b6cb0]" />}
                                         <span>{combo.baseName}</span>
                                         {combo.icd10 && (
                                           <span className="text-[#a0aec0]">
@@ -3931,10 +3947,9 @@ const ClinicConsultPage = () => {
                                         key={dk}
                                         type="button"
                                         onClick={() => addDiagnosis(dk)}
-                                        disabled={selected}
                                         className={`px-1.5 py-0.5 text-xs border rounded-[2px] transition-colors flex items-center gap-1 ${
                                           selected
-                                            ? 'bg-[#edf2f7] text-[#a0aec0] border-[#e2e8f0] cursor-not-allowed'
+                                            ? 'bg-[#c6f6d5] text-[#276749] border-[#38a169] hover:bg-[#9ae6b4]'
                                             : 'bg-white text-[#1a202c] border-[#cbd5e0] hover:border-[#38a169] hover:text-[#38a169]'
                                         }`}
                                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
