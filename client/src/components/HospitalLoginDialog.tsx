@@ -177,7 +177,7 @@ export default function HospitalLoginDialog({
             </Button>
 
             <p className="text-center text-xs text-slate-400">
-              测试账号：LEKE / 010321 或 admin / 123456
+              请输入工号和密码登录医院系统
             </p>
           </form>
         </div>
