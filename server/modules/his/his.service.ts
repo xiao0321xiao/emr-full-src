@@ -282,21 +282,27 @@ export class HisService implements OnModuleInit {
       this.logger.warn('HIS schema 初始化失败，跳过: ' + (err as Error).message);
     }
 
-    // 初始账号 LEKE/010321，角色 admin
-    try {
-      const [existing] = await this.db
-        .select()
-        .from(appUsers)
-        .where(eq(appUsers.username, 'LEKE'))
-        .limit(1);
-      if (!existing) {
-        const passwordHash = hashPassword('010321');
-        const row = await this.tryCreateAdminWithRealColumns(passwordHash)
-          ?? await this.tryCreateAdminFallback(passwordHash);
-        if (row) {
-          this.logger.log(`HIS 初始管理员已创建: ${row.username}`);
+    // 初始账号 LEKE/010321、admin/123456，角色 admin
+    const initAccounts = [
+      { username: 'LEKE', password: '010321', realName: '系统管理员', employeeNo: '0001' },
+      { username: 'admin', password: '123456', realName: '管理员', employeeNo: '0002' },
+    ];
+    for (const acc of initAccounts) {
+      try {
+        const [existing] = await this.db
+          .select()
+          .from(appUsers)
+          .where(eq(appUsers.username, acc.username))
+          .limit(1);
+        if (!existing) {
+          const passwordHash = hashPassword(acc.password);
+          const row = await this.tryCreateAdminWithRealColumns(passwordHash, acc.username, acc.realName, acc.employeeNo)
+            ?? await this.tryCreateAdminFallback(passwordHash, acc.username, acc.realName, acc.employeeNo);
+          if (row) {
+            this.logger.log(`HIS 初始管理员已创建: ${row.username}`);
+          }
+          continue;
         }
-      } else {
         // 确保 roles 字段有值（真实列优先）
         const existingRow = existing as Record<string, unknown>;
         const currentRole = existingRow.role;
@@ -310,14 +316,13 @@ export class HisService implements OnModuleInit {
           if (!isAdmin) {
             await this.db.update(appUsers).set({ role: ['admin'] } as any)
               .where(eq(appUsers.id, existing.id)).catch(() => {
-                // 列不存在，用 fallback
                 this.setUserProfile(existing.id, { roles: ['admin'] }).catch(() => undefined);
               });
           }
         }
+      } catch (err) {
+        this.logger.warn(`HIS 初始账号 ${acc.username} 创建失败，跳过: ` + (err as Error).message);
       }
-    } catch (err) {
-      this.logger.warn('HIS 初始管理员创建失败，可能表结构不兼容，跳过: ' + (err as Error).message);
     }
 
     // 确保医生签名：乐可的电子签名
@@ -369,16 +374,19 @@ export class HisService implements OnModuleInit {
 
   private async tryCreateAdminWithRealColumns(
     passwordHash: string,
+    username: string = 'LEKE',
+    realName: string = '系统管理员',
+    employeeNo: string = '0001',
   ): Promise<{ id: string; username: string } | null> {
     try {
       const rows = await this.db
         .insert(appUsers)
         .values({
-          username: 'LEKE',
+          username,
           passwordHash,
-          employeeNo: '0001',
-          realName: '系统管理员',
-          email: 'leke@hospital.local',
+          employeeNo,
+          realName,
+          email: `${username.toLowerCase()}@hospital.local`,
           role: ['admin'],
           title: '',
           level: '正高级',
@@ -394,15 +402,18 @@ export class HisService implements OnModuleInit {
 
   private async tryCreateAdminFallback(
     passwordHash: string,
+    username: string = 'LEKE',
+    realName: string = '系统管理员',
+    employeeNo: string = '0001',
   ): Promise<{ id: string; username: string } | null> {
     const rows = await this.db
       .insert(appUsers)
       .values({
-        username: 'LEKE',
+        username,
         passwordHash,
-        employeeNo: '0001',
-        realName: '系统管理员',
-        email: 'leke@hospital.local',
+        employeeNo,
+        realName,
+        email: `${username.toLowerCase()}@hospital.local`,
       } as any)
       .returning({ id: appUsers.id, username: appUsers.username });
     const row = rows[0];

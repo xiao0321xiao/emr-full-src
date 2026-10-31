@@ -491,7 +491,7 @@ const RoutesComponent = () => {
         <Route path="clinic/my-records" element={<ClinicListPage />} />
         <Route path="clinic/assessment-task" element={<ClinicAssessmentTaskPage />} />
         <Route path="his/login" element={<HisLoginPage />} />
-        <Route path="his" element={<HisLayout />}>
+        <Route path="his" element={<HisAuthGuard><HisLayout /></HisAuthGuard>}>
           <Route index element={<HisDashboardPage />} />
           <Route path="dashboard" element={<HisDashboardPage />} />
           <Route path="inpatient" element={<InpatientListPage />} />
@@ -558,7 +558,7 @@ const RoutesComponent = () => {
           <Route path="integration/insurance" element={<InsuranceSettlePage />} />
           <Route path="integration/operation-log" element={<OperationLogPage />} />
         </Route>
-        <Route path="hospital">
+        <Route path="hospital" element={<HisAuthGuard><Outlet /></HisAuthGuard>}>
           <Route index element={<HospitalNavPage />} />
           <Route path="emr" element={<EmrLayout />}>
             <Route index element={<EmrDashboardPage />} />

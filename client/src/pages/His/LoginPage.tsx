@@ -22,7 +22,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [activeRole, setActiveRole] = useState<RoleType>('管理员');
 
-  const from = (location.state as { from?: string } | null)?.from || '/his/dashboard';
+  const from = (location.state as { from?: string } | null)?.from || '/hospital';
 
   useEffect(() => {
     if (isAuthenticated) {
