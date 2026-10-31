@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
-import { Stethoscope, Plus, Search, Eye, Edit, Download, AlertTriangle, X } from 'lucide-react';
+import { Stethoscope, Plus, Search, Eye, Edit, Download, AlertTriangle, X, Printer, ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -42,6 +43,7 @@ import { exportToCsv } from '@client/src/utils/csv-export';
 import type { Patient } from '@client/src/data/patients';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
+import { PreopVisitPrint } from '@client/src/components/PreopVisitPrint';
 
 interface DiagnosisItem {
   key: string;
@@ -386,6 +388,88 @@ export default function PreopVisitPage() {
     setEditItem(null);
     resetForm();
     toast.success('术前访视记录已更新');
+  };
+
+  // 新窗口打印术前访视记录单
+  const handlePrint = async (): Promise<void> => {
+    if (!viewItem) return;
+    try {
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const html = renderToStaticMarkup(
+        <html>
+          <head>
+            <meta charSet="UTF-8" />
+            <title>术前访视记录单 - {viewItem.patient}</title>
+            <style>{`
+              @page { size: A4; margin: 15mm 18mm; }
+              body { margin: 0; padding: 0; }
+              * { box-sizing: border-box; }
+              .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
+            `}</style>
+          </head>
+          <body>
+            <PreopVisitPrint data={{ ...viewItem }} />
+          </body>
+        </html>
+      );
+      const printWin = window.open('', '_blank', 'width=900,height=1200');
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(`<!DOCTYPE html>${html}`);
+        printWin.document.close();
+        printWin.onload = () => {
+          printWin.focus();
+          const imgs = printWin.document.querySelectorAll('img');
+          let loaded = 0;
+          const total = imgs.length;
+          const tryPrint = () => {
+            if (loaded >= total) {
+              printWin.print();
+            }
+          };
+          if (total === 0) {
+            printWin.print();
+          } else {
+            imgs.forEach((img) => {
+              if (img.complete) {
+                loaded += 1;
+                tryPrint();
+              } else {
+                img.onload = () => {
+                  loaded += 1;
+                  tryPrint();
+                };
+                img.onerror = () => {
+                  loaded += 1;
+                  tryPrint();
+                };
+              }
+            });
+            setTimeout(() => {
+              if (loaded < total) {
+                printWin.print();
+              }
+            }, 3000);
+          }
+        };
+      } else {
+        toast.error('请允许弹出窗口以打印术前访视记录单');
+      }
+    } catch (err: unknown) {
+      logger.error('打印术前访视记录单失败', err);
+      toast.error('打印失败');
+    }
+  };
+
+  // 导出术前访视记录单为图片
+  const handleExportImage = () => {
+    const node = document.getElementById('preop-visit-print-area');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        const patientName = viewItem?.patient || '';
+        exportA4PagedImages(node, { fileName: `术前访视记录_${patientName}` }).catch(() => {});
+      }).catch(() => {});
+    }
   };
 
   const handleExport = () => {
@@ -801,95 +885,38 @@ export default function PreopVisitPage() {
         </DialogContent>
       </Dialog>
 
-      {/* 查看弹窗 */}
+      {/* 查看弹窗 - 打印预览 */}
       <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>术前访视详情</DialogTitle></DialogHeader>
+        <DialogContent className="max-w-[980px] max-h-[92vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base font-medium">术前访视记录 - 打印预览</DialogTitle>
+          </DialogHeader>
           {viewItem && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">访视单号</div>
-                  <div className="font-mono text-slate-800">{viewItem.id}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">状态</div>
-                  <div>{getStatusBadge(viewItem.status)}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">患者</div>
-                  <div className="font-medium text-slate-800">{viewItem.patient}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">性别 / 年龄</div>
-                  <div className="text-slate-800">{viewItem.gender} / {viewItem.age}岁</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">科室</div>
-                  <div className="text-slate-800">{viewItem.dept}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">麻醉医师</div>
-                  <div className="text-slate-800">{viewItem.anesthetist}</div>
-                </div>
-                <div className="space-y-1 col-span-1">
-                  <div className="text-xs text-slate-400">手术名称</div>
-                  <div className="text-slate-800">
-                    <div className="space-y-0.5">
-                      {viewItem.surgeries.length > 0 ? (
-                        viewItem.surgeries.map((s, i) => (
-                          <div key={i} className="leading-tight">{s}</div>
-                        ))
-                      ) : (
-                        <span className="text-slate-400">-</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">麻醉方式</div>
-                  <div className="text-slate-800">{viewItem.anesthesiaType}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">手术级别</div>
-                  <div className="text-slate-800">{viewItem.surgeryLevel || '-'}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">ASA分级</div>
-                  <Badge variant="outline" className="text-xs">{viewItem.asa}</Badge>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">风险等级</div>
-                  {getRiskBadge(viewItem.risk)}
-                </div>
-              </div>
-              <div className="space-y-1">
-                <div className="text-xs text-slate-400">术前诊断</div>
-                <div className="flex flex-wrap gap-1 mt-1">
-                  {viewItem.diagnosis && viewItem.diagnosis.length > 0 ? (
-                    viewItem.diagnosis.map((d) => (
-                      <Badge key={d.key} variant="outline" className="text-xs font-normal">
-                        {d.name}
-                        {d.code && <span className="text-slate-400 font-mono ml-1">[{d.code}]</span>}
-                      </Badge>
-                    ))
-                  ) : (
-                    <span className="text-sm text-slate-400">无</span>
-                  )}
-                </div>
-              </div>
-              <div className="space-y-1">
-                <div className="text-xs text-slate-400">麻醉评估</div>
-                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.evaluation || ''}</div>
-              </div>
-              <div className="space-y-1">
-                <div className="text-xs text-slate-400">访视建议</div>
-                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.advice || ''}</div>
+            <div
+              className="flex justify-center py-6 bg-slate-200 rounded-md overflow-x-auto"
+              id="preop-visit-print-area"
+            >
+              <div
+                style={{
+                  width: '210mm',
+                  minHeight: '297mm',
+                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                  flexShrink: 0,
+                  background: '#fff',
+                }}
+              >
+                <PreopVisitPrint data={{ ...viewItem }} />
               </div>
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
+            <Button variant="outline" onClick={handleExportImage}>
+              <ImageIcon className="w-4 h-4 mr-1.5" /> 导出图片
+            </Button>
+            <Button onClick={handlePrint}>
+              <Printer className="w-4 h-4 mr-1.5" /> 打印
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

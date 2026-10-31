@@ -1,7 +1,11 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
-import { Receipt, Plus, Search, Download, Trash2, Calculator, FileText } from 'lucide-react';
+import {
+  Receipt, Plus, Search, Download, Trash2, Calculator, FileText, Eye, Printer,
+  Upload, StickyNote, QrCode, ImageIcon,
+} from 'lucide-react';
 import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -23,6 +27,7 @@ import {
 } from '@client/src/components/ui/select';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { exportToCsv } from '@client/src/utils/csv-export';
+import SurgeryBillPrint, { type SurgeryBillData, type BillDetailItem } from '@client/src/components/SurgeryBillPrint';
 
 interface BillingItem {
   id: string;
@@ -39,12 +44,143 @@ interface BillingItem {
 
 const BILLING_ITEMS: BillingItem[] = [];
 
+// 手术级别价格配置
+const SURGERY_LEVEL_PRICES: Record<string, { surgery: number; supplies: number; drugBonus: number }> = {
+  '一级': { surgery: 2000, supplies: 500, drugBonus: 300 },
+  '二级': { surgery: 4000, supplies: 1000, drugBonus: 600 },
+  '三级': { surgery: 8000, supplies: 2000, drugBonus: 1200 },
+  '四级': { surgery: 15000, supplies: 4000, drugBonus: 2400 },
+};
+
+// 麻醉方式价格
+const ANESTHESIA_PRICES: Record<string, number> = {
+  '全身麻醉（气管插管全麻）': 3000,
+  '全身麻醉（静脉全麻）': 3000,
+  '椎管内麻醉': 1500,
+  '椎管内麻醉（腰麻）': 1500,
+  '椎管内麻醉（硬膜外）': 1500,
+  '神经阻滞麻醉': 800,
+  '局部麻醉': 300,
+  '表面麻醉': 300,
+};
+
+const BASE_DRUG_PRICE = 500;
+const MONITORING_PRICE = 200;
+
+// 从麻醉方式全名中提取类型
+const extractAnesthesiaType = (fullType: string): string => {
+  if (fullType.startsWith('全身麻醉')) return '全身麻醉';
+  if (fullType.startsWith('椎管内麻醉')) return '椎管内麻醉';
+  if (fullType.startsWith('神经阻滞')) return '神经阻滞麻醉';
+  if (fullType.startsWith('局部') || fullType.startsWith('表面')) return '局部麻醉';
+  return fullType;
+};
+
+// 根据手术申请自动核算费用明细
+const calculateBillItems = (level: string, anesthesiaType: string): BillDetailItem[] => {
+  const levelCfg = SURGERY_LEVEL_PRICES[level] || SURGERY_LEVEL_PRICES['二级'];
+  const anesthesiaFee = ANESTHESIA_PRICES[anesthesiaType] ?? ANESTHESIA_PRICES['全身麻醉（气管插管全麻）'] ?? 3000;
+  const anesType = extractAnesthesiaType(anesthesiaType);
+
+  const items: BillDetailItem[] = [];
+  let idx = 1;
+
+  // 手术费
+  items.push({
+    id: `BILL_${Date.now()}_${idx++}`,
+    category: '手术费',
+    name: `${level}手术费`,
+    spec: level,
+    qty: 1,
+    unit: '次',
+    price: levelCfg.surgery,
+    amount: levelCfg.surgery,
+  });
+
+  // 麻醉费
+  items.push({
+    id: `BILL_${Date.now()}_${idx++}`,
+    category: '麻醉费',
+    name: `${anesType}`,
+    spec: anesType,
+    qty: 1,
+    unit: '次',
+    price: anesthesiaFee,
+    amount: anesthesiaFee,
+  });
+
+  // 耗材费
+  items.push({
+    id: `BILL_${Date.now()}_${idx++}`,
+    category: '耗材费',
+    name: '手术耗材费',
+    spec: `${level}标准`,
+    qty: 1,
+    unit: '套',
+    price: levelCfg.supplies,
+    amount: levelCfg.supplies,
+  });
+
+  // 药品费
+  const drugTotal = BASE_DRUG_PRICE + levelCfg.drugBonus;
+  items.push({
+    id: `BILL_${Date.now()}_${idx++}`,
+    category: '药品费',
+    name: '手术用药',
+    spec: `基础+${level}加成`,
+    qty: 1,
+    unit: '份',
+    price: drugTotal,
+    amount: drugTotal,
+  });
+
+  // 监测费
+  items.push({
+    id: `BILL_${Date.now()}_${idx++}`,
+    category: '监测费',
+    name: '术中生命体征监测',
+    spec: '标准监测',
+    qty: 1,
+    unit: '次',
+    price: MONITORING_PRICE,
+    amount: MONITORING_PRICE,
+  });
+
+  return items;
+};
+
+// 手术申请类型（从localStorage读取，兼容字段）
+interface SurgeryRequestLite {
+  id: string;
+  patient: string;
+  gender: string;
+  age: number;
+  dept: string;
+  bedNo: string;
+  patientNo: string;
+  surgeries: string[];
+  level: string;
+  date: string;
+  anesthesiaType: string;
+  status?: string;
+}
+
 export default function BillingPage() {
   const [items, setItems] = useLocalStorage<BillingItem[]>('or_billing_items', BILLING_ITEMS);
+  const [bills, setBills] = useLocalStorage<SurgeryBillData[]>('or_surgery_bills', []);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [patient, setPatient] = useState('');
+
+  // 查看/打印弹窗
+  const [showViewDialog, setShowViewDialog] = useState(false);
+  const [viewBill, setViewBill] = useState<SurgeryBillData | null>(null);
+
+  // 导入手术申请弹窗
+  const [showImportDialog, setShowImportDialog] = useState(false);
+  const [surgeryRequests, setSurgeryRequests] = useState<SurgeryRequestLite[]>([]);
+  const [selectedRequestId, setSelectedRequestId] = useState('');
 
   const [formData, setFormData] = useState({
     category: '手术费',
@@ -56,7 +192,7 @@ export default function BillingPage() {
     time: new Date().toISOString().slice(0, 16),
   });
 
-  const CATEGORIES = ['手术费', '麻醉费', '药品费', '耗材费', '检查费', '化验费', '床位费', '护理费', '其他'];
+  const CATEGORIES = ['手术费', '麻醉费', '药品费', '耗材费', '检查费', '化验费', '床位费', '护理费', '监测费', '其他'];
   const UNITS = ['次', '项', '个', '支', '瓶', '盒', '小时', '日', '份'];
 
   const filtered = items.filter((item) => {
@@ -140,10 +276,193 @@ export default function BillingPage() {
       '化验费': 'bg-pink-100 text-pink-700',
       '床位费': 'bg-slate-100 text-slate-700',
       '护理费': 'bg-rose-100 text-rose-700',
+      '监测费': 'bg-indigo-100 text-indigo-700',
       '其他': 'bg-slate-100 text-slate-600',
     };
     return map[cat] || map['其他'];
   };
+
+  // 打开导入手术申请弹窗
+  const handleOpenImportDialog = () => {
+    try {
+      const raw = localStorage.getItem('or_surgery_requests');
+      if (raw) {
+        const parsed = JSON.parse(raw) as (SurgeryRequestLite & { surgery?: string })[];
+        const list: SurgeryRequestLite[] = parsed.map((r) => ({
+          ...r,
+          surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+        }));
+        setSurgeryRequests(list);
+      } else {
+        setSurgeryRequests([]);
+      }
+    } catch (e: unknown) {
+      logger.warn('读取手术申请失败', e);
+      setSurgeryRequests([]);
+    }
+    setSelectedRequestId('');
+    setShowImportDialog(true);
+  };
+
+  // 从手术申请生成费用单
+  const handleGenerateFromRequest = () => {
+    const req = surgeryRequests.find((r) => r.id === selectedRequestId);
+    if (!req) {
+      toast.error('请选择手术申请');
+      return;
+    }
+
+    // 检查是否已生成
+    const existing = bills.find((b) => b.id.includes(req.id));
+    if (existing) {
+      toast.error('该手术申请已生成过费用单');
+      return;
+    }
+
+    const billItems = calculateBillItems(req.level, req.anesthesiaType);
+    const billTotal = billItems.reduce((s, it) => s + it.amount, 0);
+    const billNo = `SF${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${String(bills.length + 1).padStart(3, '0')}`;
+
+    const newBill: SurgeryBillData = {
+      id: `BILL_${req.id}`,
+      billNo,
+      patient: req.patient,
+      gender: req.gender,
+      age: req.age,
+      dept: req.dept,
+      bedNo: req.bedNo,
+      patientNo: req.patientNo,
+      surgeryName: req.surgeries.join('、'),
+      surgeryDate: req.date,
+      surgeryLevel: req.level,
+      anesthesiaType: req.anesthesiaType,
+      items: billItems,
+      total: Number(billTotal.toFixed(2)),
+      status: 'pending',
+      cashier: '当前操作员',
+      createdAt: new Date().toISOString(),
+    };
+
+    setBills((prev) => [...prev, newBill]);
+
+    // 同时把明细也加到 items 列表（兼容现有逻辑）
+    const billingItems: BillingItem[] = billItems.map((bi) => ({
+      ...bi,
+      time: new Date().toISOString().slice(0, 16),
+      operator: '自动核算',
+    }));
+    setItems((prev) => [...prev, ...billingItems]);
+
+    setShowImportDialog(false);
+    toast.success(`已生成 ${req.patient} 的手术费用单，合计 ¥${billTotal.toFixed(2)}`);
+  };
+
+  // 查看费用单
+  const handleViewBill = (bill: SurgeryBillData) => {
+    setViewBill(bill);
+    setShowViewDialog(true);
+  };
+
+  // 删除费用单
+  const handleDeleteBill = (bill: SurgeryBillData) => {
+    setBills((prev) => prev.filter((b) => b.id !== bill.id));
+    toast.success(`已删除费用单：${bill.billNo}`);
+  };
+
+  // 打印费用单
+  const handlePrintBill = async (): Promise<void> => {
+    if (!viewBill) return;
+    try {
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const html = renderToStaticMarkup(
+        <html>
+          <head>
+            <meta charSet="UTF-8" />
+            <title>手术费用单 - {viewBill.patient}</title>
+            <style>{`
+              @page { size: A4; margin: 0; }
+              body { margin: 0; padding: 0; }
+              * { box-sizing: border-box; }
+              .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
+            `}</style>
+          </head>
+          <body>
+            <SurgeryBillPrint data={viewBill} />
+          </body>
+        </html>
+      );
+      const printWin = window.open('', '_blank', 'width=900,height=1200');
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(`<!DOCTYPE html>${html}`);
+        printWin.document.close();
+        printWin.onload = () => {
+          printWin.focus();
+          const imgs = printWin.document.querySelectorAll('img');
+          let loaded = 0;
+          const total = imgs.length;
+          const tryPrint = () => {
+            if (loaded >= total) {
+              printWin.print();
+            }
+          };
+          if (total === 0) {
+            printWin.print();
+          } else {
+            imgs.forEach((img) => {
+              if (img.complete) {
+                loaded += 1;
+                tryPrint();
+              } else {
+                img.onload = () => {
+                  loaded += 1;
+                  tryPrint();
+                };
+                img.onerror = () => {
+                  loaded += 1;
+                  tryPrint();
+                };
+              }
+            });
+            setTimeout(() => {
+              if (loaded < total) {
+                printWin.print();
+              }
+            }, 3000);
+          }
+        };
+      } else {
+        toast.error('请允许弹出窗口以打印费用单');
+      }
+    } catch (err: unknown) {
+      logger.error('打印手术费用单失败', err);
+      toast.error('打印失败');
+    }
+  };
+
+  // 导出费用单为图片
+  const handleExportImage = () => {
+    const node = document.getElementById('surgery-bill-print-area');
+    if (!(node instanceof HTMLElement)) {
+      toast.error('未找到打印区域');
+      return;
+    }
+    import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+      const fileName = `手术费用单_${viewBill?.patient || '患者'}`;
+      exportA4PagedImages(node, { fileName }).catch(() => {
+        toast.error('导出图片失败');
+      });
+    }).catch(() => {
+      toast.error('导出图片失败');
+    });
+  };
+
+  const billOptions = useMemo(() => {
+    return surgeryRequests.map((r) => ({
+      value: r.id,
+      label: `${r.patient} - ${r.surgeries.join('、')} (${r.level})`,
+    }));
+  }, [surgeryRequests]);
 
   return (
     <div className="space-y-4">
@@ -158,6 +477,9 @@ export default function BillingPage() {
           </div>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={handleOpenImportDialog}>
+            <Upload className="w-4 h-4 mr-1" /> 导入手术申请
+          </Button>
           <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="w-4 h-4 mr-1" /> 导出费用清单
           </Button>
@@ -179,6 +501,10 @@ export default function BillingPage() {
             </div>
             <div className="md:col-span-2 flex items-center justify-end gap-6">
               <div className="text-right">
+                <div className="text-xs text-slate-400">费用单数</div>
+                <div className="text-xl font-semibold text-slate-700">{bills.length} 单</div>
+              </div>
+              <div className="text-right">
                 <div className="text-xs text-slate-400">项目数</div>
                 <div className="text-xl font-semibold text-slate-700">{items.length} 项</div>
               </div>
@@ -192,6 +518,74 @@ export default function BillingPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* 手术费用单列表 */}
+      {bills.length > 0 && (
+        <Card className="overflow-hidden">
+          <CardHeader className="py-3 px-4 border-b border-slate-200">
+            <CardTitle className="text-base font-medium flex items-center gap-2">
+              <StickyNote className="w-4 h-4 text-emerald-600" />
+              手术费用单
+              <Badge variant="secondary" className="ml-1 text-xs">共 {bills.length} 单</Badge>
+            </CardTitle>
+          </CardHeader>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50">
+                  <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">单号</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">患者</th>
+                  <th className="px-4 py-2 text-left text-xs font-medium text-slate-500">手术名称</th>
+                  <th className="px-4 py-2 text-center text-xs font-medium text-slate-500">手术级别</th>
+                  <th className="px-4 py-2 text-center text-xs font-medium text-slate-500">项目数</th>
+                  <th className="px-4 py-2 text-right text-xs font-medium text-slate-500">合计金额</th>
+                  <th className="px-4 py-2 text-center text-xs font-medium text-slate-500">状态</th>
+                  <th className="px-4 py-2 text-center text-xs font-medium text-slate-500">操作</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {bills.map((bill) => (
+                  <tr key={bill.id} className="hover:bg-slate-50">
+                    <td className="px-4 py-2 text-slate-600 text-xs font-mono">{bill.billNo}</td>
+                    <td className="px-4 py-2 font-medium text-slate-800">{bill.patient}</td>
+                    <td className="px-4 py-2 text-slate-600 text-xs max-w-[200px] truncate">{bill.surgeryName}</td>
+                    <td className="px-4 py-2 text-center text-slate-600">{bill.surgeryLevel}</td>
+                    <td className="px-4 py-2 text-center text-slate-700">{bill.items.length}</td>
+                    <td className="px-4 py-2 text-right font-semibold text-slate-800">¥ {bill.total.toFixed(2)}</td>
+                    <td className="px-4 py-2 text-center">
+                      <Badge className={bill.status === 'paid' ? 'text-xs bg-emerald-100 text-emerald-700' : 'text-xs bg-amber-100 text-amber-700'}>
+                        {bill.status === 'paid' ? '已缴费' : '待缴费'}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-2 text-center">
+                      <div className="flex items-center justify-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => handleViewBill(bill)}
+                          aria-label="查看打印"
+                        >
+                          <Eye size={14} className="text-blue-500" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => handleDeleteBill(bill)}
+                          aria-label="删除"
+                        >
+                          <Trash2 size={14} className="text-red-500" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
 
       {/* 分类统计 */}
       <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2">
@@ -383,6 +777,125 @@ export default function BillingPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => { setShowAddDialog(false); resetForm(); }}>取消</Button>
             <Button onClick={handleAddItem}>添加</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 导入手术申请弹窗 */}
+      <Dialog open={showImportDialog} onOpenChange={setShowImportDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>从手术申请生成费用单</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label className="text-xs">选择手术申请</Label>
+              <Select
+                value={selectedRequestId}
+                onValueChange={setSelectedRequestId}
+              >
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue placeholder="请选择手术申请" />
+                </SelectTrigger>
+                <SelectContent>
+                  {billOptions.length === 0 ? (
+                    <SelectItem value="" disabled>暂无手术申请</SelectItem>
+                  ) : (
+                    billOptions.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+            {selectedRequestId && (() => {
+              const req = surgeryRequests.find((r) => r.id === selectedRequestId);
+              if (!req) return null;
+              const previewItems = calculateBillItems(req.level, req.anesthesiaType);
+              const previewTotal = previewItems.reduce((s, it) => s + it.amount, 0);
+              return (
+                <div className="space-y-2">
+                  <div className="text-xs text-slate-500 font-medium">费用预览</div>
+                  <div className="border border-slate-200 rounded divide-y divide-slate-100">
+                    {previewItems.map((it) => (
+                      <div key={it.id} className="flex justify-between items-center py-1.5 px-3 text-xs">
+                        <span className="text-slate-700">
+                          <Badge className={`text-[10px] mr-2 ${getCategoryColor(it.category)}`}>{it.category}</Badge>
+                          {it.name}
+                        </span>
+                        <span className="font-medium text-slate-800">¥ {it.amount.toFixed(2)}</span>
+                      </div>
+                    ))}
+                    <div className="flex justify-between items-center py-2 px-3 bg-slate-50 text-sm font-bold">
+                      <span className="text-slate-700">合计</span>
+                      <span className="text-emerald-600">¥ {previewTotal.toFixed(2)}</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+            {surgeryRequests.length === 0 && (
+              <div className="text-center py-6 text-slate-400 text-sm">
+                暂无手术申请记录，请先在手术申请模块提交申请
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowImportDialog(false)}>取消</Button>
+            <Button
+              onClick={handleGenerateFromRequest}
+              disabled={!selectedRequestId || surgeryRequests.length === 0}
+            >
+              生成费用单
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 查看/打印费用单弹窗 */}
+      <Dialog open={showViewDialog} onOpenChange={(o) => { setShowViewDialog(o); if (!o) setViewBill(null); }}>
+        <DialogContent className="max-w-[250mm]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <QrCode className="w-5 h-5 text-blue-600" />
+              手术费用单 - {viewBill?.patient || ''}
+            </DialogTitle>
+          </DialogHeader>
+          <div
+            className="max-h-[75vh] overflow-auto"
+            style={{
+              background: '#e8eaed',
+              padding: '20px 0',
+              borderRadius: '8px',
+            }}
+          >
+            <div
+              id="surgery-bill-print-area"
+              style={{
+                width: '210mm',
+                margin: '0 auto',
+                boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+              }}
+            >
+              {viewBill && <SurgeryBillPrint data={viewBill} />}
+            </div>
+          </div>
+          <DialogFooter className="flex justify-between sm:justify-between">
+            <Button variant="outline" onClick={() => setShowViewDialog(false)}>
+              关闭
+            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={handleExportImage}>
+                <ImageIcon className="w-4 h-4 mr-1" />
+                导出图片
+              </Button>
+              <Button onClick={handlePrintBill}>
+                <Printer className="w-4 h-4 mr-1" />
+                打印
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>

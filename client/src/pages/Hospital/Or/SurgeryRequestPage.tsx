@@ -51,6 +51,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import type { Patient } from '@client/src/data/patients';
 import { searchIcd, type IcdEntry } from '@client/src/data/icd-search';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
+import SignatureSelect from '@client/src/components/SignatureSelect';
 import SurgeryRequestPrint from '@client/src/components/SurgeryRequestPrint';
 
 interface DiagnosisItem {
@@ -75,6 +76,9 @@ interface SurgeryRequest {
   urgency: string;
   anesthesiaType: string;
   diagnosis: DiagnosisItem[];
+  directorSignName?: string;
+  anesthesiologistSignName?: string;
+  createdAt?: string;
 }
 
 const MOCK_REQUESTS: SurgeryRequest[] = [];
@@ -135,6 +139,8 @@ export default function SurgeryRequestPage() {
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [viewItem, setViewItem] = useState<SurgeryRequest | null>(null);
+  const [viewDirectorSign, setViewDirectorSign] = useState('');
+  const [viewAnesSign, setViewAnesSign] = useState('');
   const [editItem, setEditItem] = useState<SurgeryRequest | null>(null);
   const [formData, setFormData] = useState<FormData>(emptyForm);
   const [selectedPatientId, setSelectedPatientId] = useState('');
@@ -218,6 +224,8 @@ export default function SurgeryRequestPage() {
 
   const handleView = (r: SurgeryRequest) => {
     setViewItem(r);
+    setViewDirectorSign(r.directorSignName || '');
+    setViewAnesSign(r.anesthesiologistSignName || '');
     setShowViewDialog(true);
   };
 
@@ -240,7 +248,7 @@ export default function SurgeryRequestPage() {
             `}</style>
           </head>
           <body>
-            <SurgeryRequestPrintMod.default data={viewItem} />
+            <SurgeryRequestPrintMod.default data={{ ...viewItem, directorSignName: viewDirectorSign, anesthesiologistSignName: viewAnesSign }} />
           </body>
         </html>
       );
@@ -359,6 +367,7 @@ export default function SurgeryRequestPage() {
       urgency: formData.urgency,
       anesthesiaType: formData.anesthesiaType,
       diagnosis: formData.diagnosis,
+      createdAt: new Date().toISOString(),
     };
     setRequests((prev) => [...prev, newRequest]);
     setShowAddDialog(false);
@@ -863,13 +872,84 @@ export default function SurgeryRequestPage() {
 
       {/* 查看弹窗 - 打印预览 */}
       <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-        <DialogContent className="max-w-[860px] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-[980px] max-h-[92vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-base font-medium">手术申请表 - 打印预览</DialogTitle>
           </DialogHeader>
+          {/* 审批签名选择区 */}
+          <div className="mb-3 p-3 bg-slate-50 border border-slate-200 rounded-md">
+            <div className="text-xs text-slate-500 mb-2 font-medium">审批签名</div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label className="text-xs mb-1.5 block">科主任审批签名</Label>
+                <SignatureSelect
+                  role="doctor"
+                  value={viewDirectorSign}
+                  label="选择科主任"
+                  editable
+                  onSelect={(person) => {
+                    setViewDirectorSign(person.name);
+                    setRequests((prev) =>
+                      prev.map((r) =>
+                        r.id === viewItem?.id ? { ...r, directorSignName: person.name } : r
+                      )
+                    );
+                  }}
+                  onRevoke={() => {
+                    setViewDirectorSign('');
+                    setRequests((prev) =>
+                      prev.map((r) =>
+                        r.id === viewItem?.id ? { ...r, directorSignName: '' } : r
+                      )
+                    );
+                  }}
+                  variant="button"
+                />
+              </div>
+              <div>
+                <Label className="text-xs mb-1.5 block">麻醉科审批签名</Label>
+                <SignatureSelect
+                  role="anesthesia"
+                  value={viewAnesSign}
+                  label="选择麻醉医生"
+                  editable
+                  onSelect={(person) => {
+                    setViewAnesSign(person.name);
+                    setRequests((prev) =>
+                      prev.map((r) =>
+                        r.id === viewItem?.id ? { ...r, anesthesiologistSignName: person.name } : r
+                      )
+                    );
+                  }}
+                  onRevoke={() => {
+                    setViewAnesSign('');
+                    setRequests((prev) =>
+                      prev.map((r) =>
+                        r.id === viewItem?.id ? { ...r, anesthesiologistSignName: '' } : r
+                      )
+                    );
+                  }}
+                  variant="button"
+                />
+              </div>
+            </div>
+          </div>
           {viewItem && (
-            <div className="bg-slate-100 p-4 rounded-md overflow-x-auto" id="surgery-request-print-area">
-              <SurgeryRequestPrint data={viewItem} embedded />
+            <div
+              className="flex justify-center py-6 bg-slate-200 rounded-md overflow-x-auto"
+              id="surgery-request-print-area"
+            >
+              <div
+                style={{
+                  width: '210mm',
+                  minHeight: '297mm',
+                  boxShadow: '0 4px 24px rgba(0,0,0,0.18)',
+                  flexShrink: 0,
+                  background: '#fff',
+                }}
+              >
+                <SurgeryRequestPrint data={{ ...viewItem, directorSignName: viewDirectorSign, anesthesiologistSignName: viewAnesSign }} />
+              </div>
             </div>
           )}
           <DialogFooter className="gap-2">

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useLocalStorage } from './utils/useLocalStorage';
-import { HeartPulse, Search, Eye, Edit, Download, Activity, Clock, AlertTriangle, CheckCircle } from 'lucide-react';
+import { HeartPulse, Search, Eye, Edit, Download, Activity, Clock, AlertTriangle, CheckCircle, Printer, Image } from 'lucide-react';
 import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -33,6 +34,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import { exportToCsv } from '@client/src/utils/csv-export';
+import { PacuPrint } from '@client/src/components/PacuPrint';
 
 interface PacuRecord {
   id: string;
@@ -104,7 +106,7 @@ export default function PacuPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [records, setRecords] = useLocalStorage<PacuRecord[]>('or_pacu_records', MOCK_RECORDS);
-  const [showViewDialog, setShowViewDialog] = useState(false);
+  const [showPrintDialog, setShowPrintDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [viewItem, setViewItem] = useState<PacuRecord | null>(null);
   const [editItem, setEditItem] = useState<PacuRecord | null>(null);
@@ -155,7 +157,7 @@ export default function PacuPage() {
 
   const resetForm = () => setFormData(emptyForm);
 
-  const handleView = (r: PacuRecord) => { setViewItem(r); setShowViewDialog(true); };
+  const handleView = (r: PacuRecord) => { setViewItem(r); setShowPrintDialog(true); };
   const handleEdit = (r: PacuRecord) => {
     setEditItem(r);
     setFormData({
@@ -236,6 +238,87 @@ export default function PacuPage() {
       `PACU复苏记录_${new Date().toISOString().slice(0, 10)}.csv`,
     );
     toast.success(`已导出 ${filtered.length} 条PACU记录`);
+  };
+
+  // A4打印预览弹窗
+  const handlePrint = async (): Promise<void> => {
+    if (!viewItem) return;
+    try {
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const html = renderToStaticMarkup(
+        <html>
+          <head>
+            <meta charSet="UTF-8" />
+            <title>术后复苏记录单 - {viewItem.patient}</title>
+            <style>{`
+              @page { size: A4; margin: 15mm 18mm; }
+              body { margin: 0; padding: 0; }
+              * { box-sizing: border-box; }
+              .no-break-inside { page-break-inside: avoid; break-inside: avoid; }
+            `}</style>
+          </head>
+          <body>
+            <PacuPrint data={{ ...viewItem }} />
+          </body>
+        </html>
+      );
+      const printWin = window.open('', '_blank', 'width=900,height=1200');
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(`<!DOCTYPE html>${html}`);
+        printWin.document.close();
+        printWin.onload = () => {
+          printWin.focus();
+          const imgs = printWin.document.querySelectorAll('img');
+          let loaded = 0;
+          const total = imgs.length;
+          const tryPrint = () => {
+            if (loaded >= total) {
+              printWin.print();
+            }
+          };
+          if (total === 0) {
+            printWin.print();
+          } else {
+            imgs.forEach((img) => {
+              if (img.complete) {
+                loaded += 1;
+                tryPrint();
+              } else {
+                img.onload = () => {
+                  loaded += 1;
+                  tryPrint();
+                };
+                img.onerror = () => {
+                  loaded += 1;
+                  tryPrint();
+                };
+              }
+            });
+            setTimeout(() => {
+              if (loaded < total) {
+                printWin.print();
+              }
+            }, 3000);
+          }
+        };
+      } else {
+        toast.error('请允许弹出窗口以打印术后复苏记录单');
+      }
+    } catch (err: unknown) {
+      logger.error('打印术后复苏记录单失败', err);
+      toast.error('打印失败');
+    }
+  };
+
+  const handleExportImage = () => {
+    const node = document.getElementById('pacu-print-area');
+    if (node instanceof HTMLElement) {
+      import('@client/src/utils/export-a4-image').then(({ exportA4PagedImages }) => {
+        const patientName = viewItem?.patient || '';
+        exportA4PagedImages(node, { fileName: `术后复苏记录_${patientName}` }).catch(() => {});
+      }).catch(() => {});
+    }
   };
 
   const stats = {
@@ -522,63 +605,40 @@ export default function PacuPage() {
         </div>
       </Card>
 
-      {/* 查看 */}
-      <Dialog open={showViewDialog} onOpenChange={setShowViewDialog}>
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>PACU记录详情</DialogTitle></DialogHeader>
-          {viewItem && (
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">记录号</div>
-                  <div className="font-mono text-slate-800">{viewItem.id}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">状态</div>
-                  {getStatusBadge(viewItem.status)}
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">患者</div>
-                  <div className="font-medium text-slate-800">{viewItem.patient}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">性别 / 年龄</div>
-                  <div className="text-slate-800">{viewItem.gender} / {viewItem.age}岁</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">手术名称</div>
-                  <div className="text-slate-800">{viewItem.surgery}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">复苏床位</div>
-                  <div className="text-slate-800">{viewItem.room}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">入室时间</div>
-                  <div className="text-slate-800">{viewItem.inTime}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">出室时间</div>
-                  <div className="text-slate-800">{viewItem.outTime || '-'}</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">Aldrete评分</div>
-                  <div className={getScoreColor(viewItem.score)}>{viewItem.score}分</div>
-                </div>
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-400">麻醉医师</div>
-                  <div className="text-slate-800">{viewItem.anesthetist || '-'}</div>
-                </div>
-              </div>
-              <div className="space-y-1">
-                <div className="text-xs text-slate-400">观察记录</div>
-                <div className="text-sm text-slate-700 bg-slate-50 rounded p-3">{viewItem.note || ''}</div>
-              </div>
+      {/* A4打印预览弹窗 */}
+      <Dialog open={showPrintDialog} onOpenChange={setShowPrintDialog}>
+        <DialogContent className="max-w-[900px] p-0 overflow-hidden">
+          <div
+            style={{
+              background: '#e5e7eb',
+              padding: '20px 16px',
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'flex-start',
+              maxHeight: 'calc(90vh - 70px)',
+              overflow: 'auto',
+            }}
+          >
+            <div
+              id="pacu-print-area"
+              style={{
+                boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
+              }}
+            >
+              {viewItem && <PacuPrint data={{ ...viewItem }} />}
             </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowViewDialog(false)}>关闭</Button>
-          </DialogFooter>
+          </div>
+          <div className="flex justify-end gap-2 px-4 py-3 border-t border-slate-200 bg-white">
+            <Button variant="outline" size="sm" onClick={() => setShowPrintDialog(false)}>
+              关闭
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleExportImage}>
+              <Image size={14} className="mr-1" /> 导出图片
+            </Button>
+            <Button size="sm" onClick={handlePrint}>
+              <Printer size={14} className="mr-1" /> 打印
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

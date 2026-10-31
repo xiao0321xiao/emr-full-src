@@ -77,6 +77,7 @@ export default function RoomsPage() {
     name: '',
     level: '万级',
     type: '洁净手术室',
+    floor: '3楼',
     equipment: [] as string[],
     remark: '',
   });
@@ -103,7 +104,7 @@ export default function RoomsPage() {
 
   const openAddDialog = () => {
     setEditingRoom(null);
-    setFormData({ code: '', name: '', level: '万级', type: '洁净手术室', equipment: [], remark: '' });
+    setFormData({ code: '', name: '', level: '万级', type: '洁净手术室', floor: '3楼', equipment: [], remark: '' });
     setShowAddDialog(true);
   };
 
@@ -114,6 +115,7 @@ export default function RoomsPage() {
       name: room.name,
       level: room.level,
       type: room.type,
+      floor: room.floor,
       equipment: [...room.equipment],
       remark: room.remark,
     });
@@ -146,6 +148,7 @@ export default function RoomsPage() {
         name: formData.name,
         level: formData.level,
         type: formData.type,
+        floor: formData.floor,
         status: '空闲',
         equipment: formData.equipment,
         remark: formData.remark,
