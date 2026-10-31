@@ -65,10 +65,62 @@ interface DiagnosisOption {
   code: string;
 }
 
+function isSubcategory(name: string): boolean {
+  if (!name) return false;
+  // 1. 括号残缺
+  if (name.startsWith('（') || name.endsWith('）')) return true;
+  // 2. 以"伴"开头
+  if (name.startsWith('伴') || name.startsWith('伴有') || name.startsWith('不伴')) return true;
+  // 3. 严重程度词
+  if (['轻度', '中度', '重度', '极重度'].includes(name)) return true;
+  // 4. 以"起病"结尾
+  if (name.endsWith('起病')) return true;
+  // 5. 以"指向"结尾
+  if (name.endsWith('指向')) return true;
+  // 6. 短修饰语（长度<=6且不含诊断关键词）
+  if (name.length <= 6 && !/障碍|症|病|综合征/.test(name)) return true;
+  return false;
+}
+
+function mergeDiagnosisSubcategories(items: DiagnosisOption[]): DiagnosisOption[] {
+  if (!items || items.length === 0) return [];
+  const result: DiagnosisOption[] = [];
+  for (const item of items) {
+    const last = result[result.length - 1];
+    if (last && isSubcategory(item.name)) {
+      let mergedName: string;
+      const lastEndsWithOpenParen = last.name.endsWith('（');
+      const itemHasCloseParen = item.name.includes('）');
+      if (lastEndsWithOpenParen && itemHasCloseParen) {
+        // 前条以"（"结尾且本条有"）"：把本条内容拼进括号，去掉本条首字的"（"如果有
+        const inner = item.name.startsWith('（') ? item.name.slice(1) : item.name;
+        mergedName = last.name + inner;
+      } else if (last.name.includes('（') && last.name.endsWith('）')) {
+        // 前条已有完整括号，在括号内追加
+        const idx = last.name.lastIndexOf('）');
+        mergedName = last.name.slice(0, idx) + '，' + item.name + last.name.slice(idx);
+      } else {
+        // 其他情况：在前条末尾加括号包裹
+        mergedName = last.name + '（' + item.name + '）';
+      }
+      // code 合并：主诊断有code用主诊断的，否则用亚分类的
+      const mergedCode = last.code || item.code;
+      result[result.length - 1] = {
+        key: last.key,
+        name: mergedName,
+        code: mergedCode,
+      };
+    } else {
+      result.push({ ...item });
+    }
+  }
+  return result;
+}
+
 function parseDiagnosisString(str: string): DiagnosisOption[] {
   if (!str || !str.trim()) return [];
   const lines = str.split('\n').filter((line: string) => line.trim());
-  return lines.map((line: string, i: number) => {
+  const raw = lines.map((line: string, i: number) => {
     const name = line.replace(/^\d+\.\s*/, '').trim();
     return {
       key: `init-custom-${i}-${name}`,
@@ -76,11 +128,13 @@ function parseDiagnosisString(str: string): DiagnosisOption[] {
       code: '',
     };
   });
+  return mergeDiagnosisSubcategories(raw);
 }
 
 function formatDiagnosisString(items: DiagnosisOption[]): string {
   if (!items || items.length === 0) return '';
-  return items.map((item: DiagnosisOption, i: number) => `${i + 1}. ${item.name}`).join('\n');
+  const merged = mergeDiagnosisSubcategories(items);
+  return merged.map((item: DiagnosisOption, i: number) => `${i + 1}. ${item.name}${item.code ? `（${item.code}）` : ''}`).join('\n');
 }
 
 export default function ConsentSurgeryPage() {
@@ -296,9 +350,10 @@ export default function ConsentSurgeryPage() {
       .map((id: string) => SURGERY_RISKS.find((o) => o.id === id)?.name)
       .filter(Boolean)
       .join('、');
-    const diagnosisStr = preDiagnosisItems
-      .map((d: DiagnosisOption, i: number) => `${i + 1}. ${d.name}${d.code ? `（${d.code}）` : ''}`)
-      .join('\n');
+    const mergedDiagnosis = mergeDiagnosisSubcategories(preDiagnosisItems);
+    const diagnosisHtml = mergedDiagnosis.length > 0
+      ? `<div style="display:flex;flex-wrap:wrap;gap:4px 24px;line-height:1.8;">${mergedDiagnosis.map((d: DiagnosisOption, i: number) => `<div style="flex:1 1 calc(50% - 12px);min-width:0;">${i + 1}. ${d.name}${d.code ? `（${d.code}）` : ''}</div>`).join('')}</div>`
+      : '';
     const printWindow = window.open('', '_blank');
     if (!printWindow) return;
     printWindow.document.write(`
@@ -330,7 +385,7 @@ export default function ConsentSurgeryPage() {
             .signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; margin-left: 72px; }
             .signature-label-row { font-size: 14px; margin-bottom: 4px; line-height: 1.4; }
            .seal-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 42mm; height: 42mm; z-index: 0; pointer-events: none; opacity: 1; }
-           .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; padding: 18mm 0; break-inside: avoid; page-break-inside: avoid; }
+           .seal-date-wrap { position: relative; display: inline-block; min-width: 240px; text-align: center; padding: 8mm 0 4mm 0; margin-top: -8mm; break-inside: avoid; page-break-inside: avoid; }
           .seal-date-text { position: relative; z-index: 1; }
       </style></head><body>
        <div class="print-header">
@@ -353,7 +408,7 @@ export default function ConsentSurgeryPage() {
         </div>
       </div>
       <div class="info-row"><span class="info-label">术前诊断：</span></div>
-      <div style="white-space:pre-wrap;margin-bottom:12px;">${diagnosisStr || customDiagnoses || '—'}</div>
+      <div style="margin-bottom:12px;">${diagnosisHtml || '—'}</div>
       <div class="info-row"><span class="info-label">拟行手术：</span>${surgeryDisplayText || '—'}</div>
        <div class="info-row"><span class="info-label">手术分级：</span>${surgeryGrade || '—'}</div>
 
@@ -367,7 +422,7 @@ export default function ConsentSurgeryPage() {
       <div style="white-space:pre-wrap;">${alternative || '药物保守治疗、介入治疗等，具体根据病情选择'}</div>
       <div class="section-title">患者/家属意见</div>
       <div>${consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : '我已详细阅读并理解以上内容，不同意手术。'}</div>
-       <div class="signature-block">
+        <div class="signature-block" style="${familyRelation === '本人' ? 'justify-content:center;' : ''}">
            <div class="signature-col">
              <div class="signature-row">
                <div class="signature-label">患者签名：</div>
@@ -376,6 +431,7 @@ export default function ConsentSurgeryPage() {
                </div>
              </div>
            </div>
+           ${familyRelation !== '本人' ? `
            <div class="signature-col">
              <div class="signature-row">
                <div class="signature-label">家属签名：</div>
@@ -385,6 +441,7 @@ export default function ConsentSurgeryPage() {
              </div>
              <div class="signature-sub">与患者关系：${familyRelation || '______'}</div>
            </div>
+           ` : ''}
          </div>
          <div class="signature-block" style="margin-top:16px;border-top:1px dashed #ccc;padding-top:16px;">
            <div class="signature-col">
@@ -727,8 +784,18 @@ export default function ConsentSurgeryPage() {
                     )}
                   />
                 </div>
-                <div className="hidden print:block text-sm text-slate-800 min-h-[24px] whitespace-pre-wrap leading-relaxed">
-                  {formatDiagnosisString(preDiagnosisItems) || FULL_WIDTH_SPACES}
+                <div className="hidden print:block text-sm text-slate-800 min-h-[24px] leading-relaxed">
+                  {preDiagnosisItems.length > 0 ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 24px', lineHeight: '1.8' }}>
+                      {mergeDiagnosisSubcategories(preDiagnosisItems).map((d: DiagnosisOption, i: number) => (
+                        <div key={d.key} style={{ flex: '1 1 calc(50% - 12px)', minWidth: 0 }}>
+                          {i + 1}. {d.name}{d.code ? `（${d.code}）` : ''}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    FULL_WIDTH_SPACES
+                  )}
                 </div>
               </div>
 
@@ -922,7 +989,7 @@ export default function ConsentSurgeryPage() {
                  <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">
                    签 字 区
                  </h3>
-                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                   <div className={`grid grid-cols-1 gap-4 ${familyRelation === '本人' ? 'md:grid-cols-1' : 'md:grid-cols-2'}`}>
                      {/* 患者签字 */}
                      <div className="flex flex-col">
                        <div className="flex items-end gap-2">
@@ -936,32 +1003,34 @@ export default function ConsentSurgeryPage() {
                        </div>
                      </div>
                      {/* 家属签字 */}
-                     <div className="flex flex-col">
-                       <div className="flex items-end gap-2">
-                         <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 w-20 text-right pb-0.5">家属签名：</span>
-                         <Input
-                           value={familySignature}
-                           onChange={(e) => setFamilySignature(e.target.value)}
-                           className="flex-1 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
-                           placeholder="请输入家属签名"
-                         />
-                       </div>
-                       <div className="flex items-center gap-2 flex-wrap ml-24 mt-1">
-                         <div className="w-28">
-                          <Select value={familyRelation} onValueChange={setFamilyRelation}>
-                            <SelectTrigger className="h-8 text-sm">
-                              <SelectValue placeholder="关系" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {SIGNATURE_RELATIONS.map((rel) => (
-                                <SelectItem key={rel} value={rel}>{rel}</SelectItem>
-                              ))}
-                            </SelectContent>
-                           </Select>
+                     {familyRelation !== '本人' && (
+                       <div className="flex flex-col">
+                         <div className="flex items-end gap-2">
+                           <span className="text-sm text-slate-700 whitespace-nowrap flex-shrink-0 w-20 text-right pb-0.5">家属签名：</span>
+                           <Input
+                             value={familySignature}
+                             onChange={(e) => setFamilySignature(e.target.value)}
+                             className="flex-1 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                             placeholder="请输入家属签名"
+                           />
                          </div>
-                         <span className="text-xs text-slate-600">与患者关系</span>
+                         <div className="flex items-center gap-2 flex-wrap ml-24 mt-1">
+                           <div className="w-28">
+                            <Select value={familyRelation} onValueChange={setFamilyRelation}>
+                              <SelectTrigger className="h-8 text-sm">
+                                <SelectValue placeholder="关系" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {SIGNATURE_RELATIONS.map((rel) => (
+                                  <SelectItem key={rel} value={rel}>{rel}</SelectItem>
+                                ))}
+                              </SelectContent>
+                              </Select>
+                           </div>
+                           <span className="text-xs text-slate-600">与患者关系</span>
+                         </div>
                        </div>
-                     </div>
+                     )}
                    </div>
 
                   {/* 医师签名 */}
@@ -994,10 +1063,10 @@ export default function ConsentSurgeryPage() {
                     </div>
                       <div 
                         className="text-right mt-3 flex items-end justify-end"
-                        style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+                        style={{ breakInside: 'avoid', pageBreakInside: 'avoid', marginTop: '-8mm' }}
                       >
-                         <div className="relative inline-block px-4 py-[18mm] text-center" style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
-                           {/* 公章：42mm，水平垂直居中于日期中央 */}
+                         <div className="relative inline-block px-4 text-center" style={{ padding: '8mm 0 4mm 0', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                            {/* 公章：42mm，水平垂直居中于日期中央 */}
                            <Image
                              src={hospitalSeal}
                              alt="医院公章"
@@ -1034,18 +1103,27 @@ export default function ConsentSurgeryPage() {
         onClose={() => setSurgeryPickerOpen(false)}
         onSelect={(items: SurgeryEntry[]) => {
           if (items.length > 0) {
-            const item = items[0];
+            // 追加到 surgeries 数组末尾，去重
             setSurgeries((prev) => {
-              const next = [...prev];
-              next[surgeryPickerTargetIndex] = item.name;
-              return next;
+              const existing = new Set(prev.filter((s: string) => s.trim()));
+              const toAdd = items
+                .map((it: SurgeryEntry) => it.name)
+                .filter((n: string) => !existing.has(n));
+              // 保留原有的空行结构，追加新项到末尾，空行放最后
+              const nonEmpty = prev.filter((s: string) => s.trim());
+              const hasEmpty = prev.some((s: string) => !s.trim());
+              return [...nonEmpty, ...toAdd, ...(hasEmpty ? [''] : [])];
             });
-            setSurgeryIcd9(item.code);
+            // ICD-9 编码取第一个选中手术的编码
+            const firstItem = items[0];
+            if (firstItem?.code) {
+              setSurgeryIcd9(firstItem.code);
+            }
             setSurgeryGrade('');
           }
         }}
         title="选择手术"
-        mode="single"
+        mode="multiple"
         defaultSystem="icd9cm3"
       />
     </div>
